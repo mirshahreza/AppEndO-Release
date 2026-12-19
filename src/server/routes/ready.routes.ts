@@ -1,0 +1,51 @@
+import type { Express } from 'express';
+import type { Pool } from 'pg';
+import type { NodeCapability } from '../../shared/nodeCapabilities';
+import { recordFreeze, readClientDiagnostics } from '../diagnostics/clientDiagnosticsStore';
+import { evaluateNodeReadiness } from '../services/nodeReadiness.service';
+import { mountAboutRoute } from './about.routes';
+
+function mountClientDiagnosticsRoute(app: Express): void {
+  app.post('/api/client-diagnostics', (req, res) => {
+    const body = req.body as { route?: unknown; durationMs?: unknown; name?: unknown } | undefined;
+    const durationMs = Number(body?.durationMs);
+    if (Number.isFinite(durationMs) && durationMs >= 2_000) {
+      recordFreeze({
+        route: typeof body?.route === 'string' ? body.route.slice(0, 200) : '',
+        durationMs,
+        name: typeof body?.name === 'string' ? body.name.slice(0, 80) : 'longtask',
+        at: new Date().toISOString(),
+      });
+    }
+    res.json({ success: true });
+  });
+  app.get('/api/client-diagnostics', (_req, res) => {
+    res.json({ success: true, ...readClientDiagnostics() });
+  });
+}
+
+export function mountReadyRoute(
+  app: Express,
+  input: {
+    pool?: Pool;
+    settingsPath: string;
+    capabilities: readonly NodeCapability[];
+    nodeName: string;
+  },
+): void {
+  app.get('/api/ready', async (_req, res) => {
+    const report = await evaluateNodeReadiness({
+      pool: input.pool,
+      settingsPath: input.settingsPath,
+      capabilities: input.capabilities,
+      nodeName: input.nodeName,
+    });
+    if (report.status === 'ready') {
+      res.json(report);
+      return;
+    }
+    res.status(503).json(report);
+  });
+  mountAboutRoute(app);
+  mountClientDiagnosticsRoute(app);
+}

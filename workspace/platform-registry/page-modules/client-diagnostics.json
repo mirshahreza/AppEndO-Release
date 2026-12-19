@@ -1,0 +1,15 @@
+{
+  "pageKey": "client-diagnostics",
+  "title": "Client diagnostics",
+  "loaderKind": "core",
+  "loaderRef": "core:ClientDiagnostics",
+  "defaultRoles": ["ADMIN"],
+  "enabled": true,
+  "ownerPluginId": null,
+  "ownerPluginVersion": null,
+  "source": "manual",
+  "createdAt": "2026-12-02T17:40:00.000Z",
+  "createdBy": null,
+  "updatedAt": "2026-12-02T17:40:00.000Z",
+  "updatedBy": null
+}

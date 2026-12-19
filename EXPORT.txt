@@ -1,0 +1,2 @@
+Destined for mirshahreza/AppEndO-Release.
+Electron, Docker, packages, package-staging, dist-staging, and secrets are left out.

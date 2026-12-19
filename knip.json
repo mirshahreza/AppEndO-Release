@@ -1,0 +1,60 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/main.tsx",
+    "src/boot/appBootSplashOrbit.tsx",
+    "src/server/index.ts",
+    "index.html",
+    "vite.config.ts",
+    "scripts/**/*.{ts,mjs}"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "scripts/**/*.{ts,mjs}",
+    "vite.config.ts"
+  ],
+  "ignore": [
+    "src/generated/**",
+    "runtime/**",
+    "scripts/archive/**",
+    "src/domain/component-designer/DesignerBaseInfoRecordFormField.tsx",
+    "src/domain/component-designer/DesignerRelationTagsListField.tsx",
+    "src/shared/lib/endo/v5Baseline/**",
+  ],
+  "ignoreDependencies": [
+    "@fontsource/ibm-plex-mono",
+    "@fontsource/ibm-plex-sans",
+    "@fontsource/ibm-plex-sans-arabic",
+    "@fontsource/inter",
+    "@fontsource/noto-sans-arabic",
+    "@fontsource/parastoo",
+    "@fontsource/rubik",
+    "@fontsource/source-sans-3",
+    "@fontsource/vazirmatn",
+    "mongodb",
+    "mysql2",
+    "oracledb",
+    "swagger-ui-dist",
+    "react-doodle-icons",
+    "@tabler/icons-react",
+    "@phosphor-icons/react",
+    "@heroicons/react",
+    "@solar-icons/react",
+    "@iconify-json/marketeq",
+    "@iconify/react",
+    "@iconify-json/simple-icons",
+    "animate.css",
+    "@huggingface/transformers",
+    "sqlite3",
+    "tedious",
+    "vite"
+  ],
+  "rules": {
+    "files": "error",
+    "exports": "warn",
+    "types": "warn",
+    "dependencies": "warn",
+    "devDependencies": "warn",
+    "duplicates": "warn"
+  }
+}

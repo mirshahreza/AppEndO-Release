@@ -1,0 +1,15 @@
+---
+description: Record-scoped audit and change tracking use base_record_events, not new side tables
+alwaysApply: true
+---
+
+# Record audit → record events (default)
+
+When a task needs **tracking or history of what happened to a record** (field/status/association changes, dossier actions on a member or user, Timeline / History UI, change reason on writes) and it fits the record-events model (`subject_kind` + `subject_id`, append-only events):
+
+- Use **`base_record_events`** — `emitRecordEvent`, Data API / studio-meta `history`, `PLATFORM_HISTORY_MARKS`, or documented package payload kinds (e.g. private-vertical `verticalDossierKind`).
+- **Do not** design or add new per-entity `*_history`, `*_change_log`, or parallel audit tables for that purpose on greenfield work. Legacy tables are migrate-in / read-union until ETL; then events are canonical.
+
+**Not this rule:** HTTP app logs, auth audit, message dispatch, and other non–record-subject ledgers — each shard names its own table.
+
+Canonical prose: `docs/standards/record-event-log.md` · hub `AGENTS.md` always-on rule 11 · `projectStandards` id `record-event-log.prefer-over-sidecar-tables`.

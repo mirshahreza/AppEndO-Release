@@ -1,0 +1,7 @@
+{
+  "verticalProductSrcPhysicalLines": 0,
+  "verticalPackAdjacentPhysicalLines": 0,
+  "verticalServerRoutesColocatedPhysicalLines": 0,
+  "verticalPackBuildTreePhysicalLines": 0,
+  "percentVerticalStillInMonolithSrc": 100
+}

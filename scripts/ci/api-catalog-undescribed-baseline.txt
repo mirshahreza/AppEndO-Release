@@ -1,0 +1,2 @@
+# #321 — routes without an API catalog description (scripts/ci/apiCatalogCoverage.ts --write).
+# Only shrinks: describe a route next to it, then remove its line. New routes must be described.

@@ -1,0 +1,2 @@
+# Existing FSD import-graph violations. Fix one, then delete its line.
+# New violations fail src/shared/lib/__tests__/fsdImportBoundaries.test.ts.

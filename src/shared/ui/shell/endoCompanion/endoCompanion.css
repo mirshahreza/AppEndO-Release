@@ -1,0 +1,626 @@
+.endo-companion {
+	--endo-look-x: 0;
+	--endo-look-y: 0;
+	--endo-glass-hi: #fff8f3;
+	--endo-glass-mid: #ffdcc9;
+	--endo-glass-lo: #f0b396;
+	--endo-glass-glow: #ffc4b8;
+	--endo-glass-rim: #f3d4c6;
+	--endo-shadow: rgb(92 42 28);
+	--endo-blush: #ff9ea0;
+	--endo-ink: #2a221c;
+	--endo-spark: #ffd38a;
+	--endo-leaf: #6faf62;
+	--endo-stem: #6a4b32;
+	--endo-beak: #f0b45c;
+	--endo-accent-edge: color-mix(in srgb, var(--endo-ink) 28%, var(--endo-glass-lo));
+	position: fixed;
+	z-index: 105;
+	width: 72px;
+	height: 82px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-drag: none;
+	outline: none;
+}
+
+.endo-companion:focus-visible {
+	border-radius: 999px;
+	box-shadow: 0 0 0 3px rgb(var(--app-accent-rgb, 0 162 138) / 0.28);
+}
+
+.endo-companion.is-dragging {
+	cursor: grabbing;
+	transition: none;
+}
+
+.endo-companion:not(.is-dragging):not(.is-reduced) {
+	transition: left 180ms cubic-bezier(0.22, 1, 0.36, 1), top 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.endo-companion.is-panel-open {
+	width: 54px;
+	height: 62px;
+}
+
+.endo-companion.is-tucked {
+	width: 22px;
+	height: 56px;
+	overflow: hidden;
+}
+
+.endo-companion.is-dropping:not(.is-reduced) {
+	animation: endo-companion-drop 560ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.endo-companion-stage {
+	--endo-look-x: 0;
+	--endo-look-y: 0;
+	--endo-glass-hi: #fff8f3;
+	--endo-glass-mid: #ffdcc9;
+	--endo-glass-lo: #f0b396;
+	--endo-glass-glow: #ffc4b8;
+	--endo-glass-rim: #f3d4c6;
+	--endo-shadow: rgb(92 42 28);
+	--endo-blush: #ff9ea0;
+	--endo-ink: #2a221c;
+	--endo-spark: #ffd38a;
+	--endo-leaf: #6faf62;
+	--endo-stem: #6a4b32;
+	--endo-beak: #f0b45c;
+	--endo-accent-edge: color-mix(in srgb, var(--endo-ink) 28%, var(--endo-glass-lo));
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.endo-companion-glass {
+	opacity: 0.9;
+}
+
+.endo-companion-cast {
+	pointer-events: none;
+}
+
+.endo-companion-schematic-stroke {
+	fill: var(--endo-schematic, #b7b0a8);
+	fill-rule: evenodd;
+	stroke: none;
+}
+
+.endo-companion-ink.is-schematic {
+	stroke: var(--endo-ink);
+	fill: var(--endo-ink);
+}
+
+.endo-companion-breathe {
+	transform-origin: 50px 96px;
+	transform-box: fill-box;
+}
+
+.endo-companion:not(.is-reduced):not(.is-dragging):not([data-face='sleepy']) .endo-companion-breathe {
+	animation: endo-companion-breathe 4.2s ease-in-out infinite;
+}
+
+.endo-companion[data-face='grabbed'] .endo-companion-breathe {
+	animation: none;
+	transform: scaleX(1.1) scaleY(0.84);
+	transform-origin: 50px 98px;
+}
+
+.endo-companion[data-face='curious']:not(.is-reduced) .endo-companion-breathe {
+	transform: rotate(-7deg) translate(1px, -1px);
+}
+
+.endo-companion[data-face='surprised']:not(.is-reduced) .endo-companion-breathe {
+	animation: endo-companion-pop 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.endo-companion[data-face='celebrate']:not(.is-reduced) .endo-companion-breathe {
+	animation: endo-companion-hop 760ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.endo-companion[data-face='oops']:not(.is-reduced) .endo-companion-breathe {
+	animation: endo-companion-shake 480ms ease-in-out;
+}
+
+.endo-companion-look {
+	transform: translate(
+		calc(var(--endo-look-x) * 3.4px),
+		calc(var(--endo-look-y) * 2.8px)
+	);
+}
+
+.endo-companion-stage {
+	--endo-trim-motion: 0.7;
+	--endo-rim-mood-x: 0;
+	--endo-rim-mood-y: 0;
+	--endo-rim-mood-rot: 0;
+}
+
+.endo-companion-trim-shine.is-live {
+	transform-origin: 34px 36px;
+	transform-box: fill-box;
+	animation: endo-trim-drift calc(9.2s - var(--endo-trim-motion) * 3.4s) ease-in-out infinite;
+}
+
+.endo-companion-trim-caustic.is-live {
+	transform-origin: 70px 72px;
+	transform-box: fill-box;
+	animation: endo-trim-drift-b calc(11.4s - var(--endo-trim-motion) * 4s) ease-in-out infinite;
+}
+
+.endo-companion-inner-trim.is-live {
+	transform-origin: 46px 54px;
+	transform-box: fill-box;
+	animation: endo-rim-sway calc(7.6s - var(--endo-trim-motion) * 2.2s) ease-in-out infinite;
+}
+
+.endo-companion-rim-spin.is-live {
+	transform-origin: 47px 56px;
+	transform-box: fill-box;
+	animation: endo-rim-sway calc(8.4s - var(--endo-trim-motion) * 2.6s) ease-in-out infinite;
+}
+
+.endo-companion-rim-travel {
+	stroke-dasharray: 8 46;
+	opacity: 0.55;
+	animation: endo-rim-travel calc(10s - var(--endo-trim-motion) * 4.2s) linear infinite;
+}
+
+.endo-companion-accent-leaf,
+.endo-companion-accent-sprout {
+	fill: var(--endo-leaf);
+	stroke: none;
+}
+
+.endo-companion-accent-stem {
+	fill: var(--endo-stem);
+	stroke: none;
+}
+
+.endo-companion-accent-beak {
+	fill: var(--endo-beak);
+}
+
+.endo-companion-pore {
+	fill: color-mix(in srgb, var(--endo-ink) 24%, var(--endo-glass-lo));
+	stroke: none;
+}
+
+.endo-companion-clothes-shirt {
+	fill: color-mix(in srgb, #fffaf0 82%, var(--endo-glass-hi));
+	stroke: none;
+}
+
+.endo-companion-clothes-pants {
+	fill: color-mix(in srgb, #7a3f1c 74%, var(--endo-glass-lo));
+	stroke: none;
+}
+
+.endo-companion-clothes-tie {
+	fill: #d4452e;
+	stroke: none;
+}
+
+.endo-companion-clothes-belt {
+	fill: color-mix(in srgb, var(--endo-ink) 62%, #5a3a22);
+	stroke: none;
+}
+
+.endo-companion-clothes-buckle {
+	fill: color-mix(in srgb, #e8c44a 72%, var(--endo-spark));
+	stroke: none;
+}
+
+.endo-companion-clothes-sock {
+	fill: color-mix(in srgb, #fffaf0 90%, var(--endo-glass-hi));
+	stroke: none;
+}
+
+.endo-companion-clothes-sock-stripe {
+	fill: #c43b2e;
+	stroke: none;
+}
+
+.endo-companion-shoe {
+	fill: color-mix(in srgb, var(--endo-ink) 86%, #3a2418);
+	stroke: none;
+}
+
+.endo-companion-trim-leaf.is-live {
+	transform-box: view-box;
+	animation: endo-leaf-sway 4.8s ease-in-out infinite;
+}
+
+.endo-companion-trim-sprout.is-live {
+	transform-origin: 50px 24px;
+	transform-box: fill-box;
+	animation: endo-leaf-sway 5.4s ease-in-out infinite;
+}
+
+.endo-companion-trim-wing.is-live {
+	transform-origin: 24px 66px;
+	transform-box: fill-box;
+	animation: endo-wing-flap 3.6s ease-in-out infinite;
+}
+
+.endo-companion-stage[data-emotion='thinking'] .endo-companion-spark,
+.endo-companion[data-face='thinking']:not(.is-reduced) .endo-companion-spark {
+	animation: endo-companion-spark 1.4s ease-in-out infinite;
+}
+
+.endo-companion-stage[data-emotion='celebrate'] .endo-companion-spark,
+.endo-companion[data-face='celebrate']:not(.is-reduced) .endo-companion-spark {
+	animation: endo-companion-spark-pop 700ms ease-out;
+}
+
+.endo-companion-stage[data-emotion='sleepy'] .endo-companion-zzz,
+.endo-companion[data-face='sleepy']:not(.is-reduced) .endo-companion-zzz {
+	animation: endo-companion-zzz 2.4s ease-in-out infinite;
+}
+
+.endo-companion-studio:not(.is-reduced) .endo-companion-breathe {
+	animation: endo-companion-breathe 4.2s ease-in-out infinite;
+}
+
+.endo-companion-studio[data-emotion='sleepy'] .endo-companion-breathe,
+.endo-companion-studio[data-emotion='grabbed'] .endo-companion-breathe {
+	animation: none;
+}
+
+.endo-companion-studio[data-emotion='grabbed'] .endo-companion-breathe {
+	transform: scaleX(1.1) scaleY(0.84);
+	transform-origin: 50px 98px;
+}
+
+.endo-companion-studio[data-emotion='curious'] .endo-companion-breathe {
+	transform: rotate(-7deg) translate(1px, -1px);
+}
+
+.endo-companion-studio[data-emotion='surprise'] .endo-companion-breathe {
+	animation: endo-companion-pop 420ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.endo-companion-studio[data-emotion='celebrate'] .endo-companion-breathe {
+	animation: endo-companion-hop 760ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.endo-companion-studio[data-emotion='worry'] .endo-companion-breathe,
+.endo-companion-studio[data-emotion='fear'] .endo-companion-breathe {
+	animation: endo-companion-shake 480ms ease-in-out;
+}
+
+.endo-companion-studio[data-emotion='anger'] .endo-companion-breathe {
+	transform: scale(1.04, 0.96);
+}
+
+.endo-accessory {
+	transform-box: fill-box;
+	transform:
+		translate(calc(var(--acc-x, 0) * 1px), calc(var(--acc-y, 0) * 1px))
+		rotate(calc(var(--acc-tilt, 0) * 1deg))
+		scale(var(--acc-scale, 1));
+}
+
+.endo-companion-stage[data-emotion='surprise'] .endo-accessory-hat,
+.endo-companion-stage[data-emotion='fear'] .endo-accessory-hat,
+.endo-companion-stage[data-emotion='celebrate'] .endo-accessory-hat {
+	animation: endo-hat-pop 560ms cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.endo-companion-stage[data-emotion='curious'] .endo-accessory-hat,
+.endo-companion-stage[data-emotion='thinking'] .endo-accessory-hat,
+.endo-companion-stage[data-emotion='worry'] .endo-accessory-hat {
+	animation: endo-hat-search 1.7s ease-in-out infinite;
+}
+
+.endo-companion-stage[data-emotion='surprise'] .endo-accessory-glasses,
+.endo-companion-stage[data-emotion='fear'] .endo-accessory-glasses {
+	animation: endo-glasses-wide 480ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.endo-companion-stage[data-emotion='curious'] .endo-accessory-glasses,
+.endo-companion-stage[data-emotion='thinking'] .endo-accessory-glasses {
+	animation: endo-glasses-search 1.55s ease-in-out infinite;
+}
+
+.endo-companion-stage[data-emotion='thinking'] .endo-accessory-headphones {
+	animation: endo-headphones-think 2s ease-in-out infinite;
+}
+
+.endo-companion-stage[data-emotion='sleepy'] .endo-accessory-headphones,
+.endo-companion-stage[data-emotion='sleepy'] .endo-accessory-hat,
+.endo-companion-stage[data-emotion='sleepy'] .endo-accessory-glasses {
+	animation: endo-accessory-slip 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.endo-companion,
+	.endo-companion-breathe,
+	.endo-companion-spark,
+	.endo-companion-zzz,
+	.endo-companion-trim-shine,
+	.endo-companion-trim-caustic,
+	.endo-companion-inner-trim,
+	.endo-companion-rim-mood,
+	.endo-companion-rim-spin,
+	.endo-companion-rim-travel,
+	.endo-companion-trim-leaf,
+	.endo-companion-trim-sprout,
+	.endo-companion-trim-wing,
+	.endo-companion-trim-ring,
+	.endo-accessory,
+	.endo-accessory-hat,
+	.endo-accessory-glasses,
+	.endo-accessory-headphones {
+		animation: none !important;
+		transition: none !important;
+	}
+}
+
+@keyframes endo-companion-breathe {
+	0%,
+	100% {
+		transform: scale(1, 1);
+	}
+	50% {
+		transform: scale(1.05, 1.035);
+	}
+}
+
+@keyframes endo-companion-drop {
+	0% {
+		transform: scale(1.1, 0.88);
+	}
+	55% {
+		transform: scale(0.95, 1.08);
+	}
+	100% {
+		transform: scale(1, 1);
+	}
+}
+
+@keyframes endo-companion-pop {
+	0% {
+		transform: scale(1);
+	}
+	40% {
+		transform: scale(1.14);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+
+@keyframes endo-companion-hop {
+	0% {
+		transform: translateY(0) rotate(0deg);
+	}
+	35% {
+		transform: translateY(-11px) rotate(-8deg);
+	}
+	70% {
+		transform: translateY(2px) rotate(6deg);
+	}
+	100% {
+		transform: translateY(0) rotate(0deg);
+	}
+}
+
+@keyframes endo-companion-shake {
+	0%,
+	100% {
+		transform: translateX(0) rotate(0deg);
+	}
+	25% {
+		transform: translateX(-3px) rotate(-7deg);
+	}
+	75% {
+		transform: translateX(3px) rotate(7deg);
+	}
+}
+
+@keyframes endo-companion-spark {
+	0%,
+	100% {
+		transform: translate(0, 0) rotate(0deg) scale(0.92);
+		opacity: 0.7;
+	}
+	50% {
+		transform: translate(1px, -2px) rotate(18deg) scale(1.08);
+		opacity: 1;
+	}
+}
+
+@keyframes endo-companion-spark-pop {
+	0% {
+		transform: scale(0.4) rotate(-20deg);
+		opacity: 0;
+	}
+	40% {
+		transform: scale(1.2) rotate(12deg);
+		opacity: 1;
+	}
+	100% {
+		transform: scale(1) rotate(0deg);
+		opacity: 1;
+	}
+}
+
+@keyframes endo-companion-zzz {
+	0%,
+	100% {
+		transform: translate(0, 0);
+		opacity: 0.35;
+	}
+	50% {
+		transform: translate(3px, -6px);
+		opacity: 0.9;
+	}
+}
+
+@keyframes endo-trim-drift {
+	0%,
+	100% {
+		transform: translate(0, 0) rotate(-2deg) scale(1);
+	}
+	50% {
+		transform: translate(calc(var(--endo-trim-motion) * 2.4px), calc(var(--endo-trim-motion) * -1.8px)) rotate(3deg) scale(1.04);
+	}
+}
+
+@keyframes endo-trim-drift-b {
+	0%,
+	100% {
+		transform: translate(0, 0) rotate(1.5deg);
+	}
+	50% {
+		transform: translate(calc(var(--endo-trim-motion) * -2.1px), calc(var(--endo-trim-motion) * 1.6px)) rotate(-2.4deg);
+	}
+}
+
+@keyframes endo-rim-sway {
+	0%,
+	100% {
+		transform:
+			translate(calc(var(--endo-rim-mood-x) * 1px), calc(var(--endo-rim-mood-y) * 1px))
+			rotate(calc(var(--endo-trim-motion) * -1.5deg + var(--endo-rim-mood-rot) * -0.45deg))
+			scale(1);
+	}
+	50% {
+		transform:
+			translate(calc(var(--endo-rim-mood-x) * -0.55px), calc(var(--endo-rim-mood-y) * -0.7px))
+			rotate(calc(var(--endo-trim-motion) * 1.9deg + var(--endo-rim-mood-rot) * 1deg))
+			scale(calc(1 + var(--endo-trim-motion) * 0.012));
+	}
+}
+
+@keyframes endo-rim-travel {
+	to {
+		stroke-dashoffset: -54;
+	}
+}
+
+@keyframes endo-leaf-sway {
+	0%,
+	100% {
+		transform: rotate(-8deg);
+	}
+	50% {
+		transform: rotate(11deg);
+	}
+}
+
+@keyframes endo-wing-flap {
+	0%,
+	100% {
+		transform: rotate(0deg) translate(0, 0);
+	}
+	50% {
+		transform: rotate(-9deg) translate(-1px, 1px);
+	}
+}
+
+@keyframes endo-hat-pop {
+	0%,
+	100% {
+		transform:
+			translate(calc(var(--acc-x, 0) * 1px), calc(var(--acc-y, 0) * 1px))
+			rotate(calc(var(--acc-tilt, 0) * 1deg))
+			scale(var(--acc-scale, 1));
+	}
+	42% {
+		transform:
+			translate(calc(var(--acc-x, 0) * 1px), calc((var(--acc-y, 0) - 7) * 1px))
+			rotate(calc((var(--acc-tilt, 0) - 6) * 1deg))
+			scale(calc(var(--acc-scale, 1) * 1.06));
+	}
+}
+
+@keyframes endo-hat-search {
+	0%,
+	100% {
+		transform:
+			translate(calc(var(--acc-x, 0) * 1px), calc(var(--acc-y, 0) * 1px))
+			rotate(calc(var(--acc-tilt, 0) * 1deg))
+			scale(var(--acc-scale, 1));
+	}
+	50% {
+		transform:
+			translate(calc((var(--acc-x, 0) + 1.4) * 1px), calc((var(--acc-y, 0) - 3.2) * 1px))
+			rotate(calc((var(--acc-tilt, 0) + 6) * 1deg))
+			scale(var(--acc-scale, 1));
+	}
+}
+
+@keyframes endo-glasses-wide {
+	0%,
+	100% {
+		transform:
+			translate(calc(var(--acc-x, 0) * 1px), calc(var(--acc-y, 0) * 1px))
+			rotate(calc(var(--acc-tilt, 0) * 1deg))
+			scale(var(--acc-scale, 1));
+	}
+	40% {
+		transform:
+			translate(calc(var(--acc-x, 0) * 1px), calc(var(--acc-y, 0) * 1px))
+			rotate(calc(var(--acc-tilt, 0) * 1deg))
+			scale(calc(var(--acc-scale, 1) * 1.12));
+	}
+}
+
+@keyframes endo-glasses-search {
+	0%,
+	100% {
+		transform:
+			translate(calc(var(--acc-x, 0) * 1px), calc(var(--acc-y, 0) * 1px))
+			rotate(calc(var(--acc-tilt, 0) * 1deg))
+			scale(var(--acc-scale, 1));
+	}
+	50% {
+		transform:
+			translate(calc(var(--acc-x, 0) * 1px), calc((var(--acc-y, 0) - 0.8) * 1px))
+			rotate(calc(var(--acc-tilt, 0) * 1deg))
+			scale(calc(var(--acc-scale, 1) * 1.06));
+	}
+}
+
+@keyframes endo-headphones-think {
+	0%,
+	100% {
+		transform:
+			translate(calc(var(--acc-x, 0) * 1px), calc(var(--acc-y, 0) * 1px))
+			rotate(calc(var(--acc-tilt, 0) * 1deg))
+			scale(var(--acc-scale, 1));
+	}
+	50% {
+		transform:
+			translate(calc(var(--acc-x, 0) * 1px), calc((var(--acc-y, 0) - 1.8) * 1px))
+			rotate(calc((var(--acc-tilt, 0) - 4) * 1deg))
+			scale(var(--acc-scale, 1));
+	}
+}
+
+@keyframes endo-accessory-slip {
+	0%,
+	100% {
+		transform:
+			translate(calc(var(--acc-x, 0) * 1px), calc(var(--acc-y, 0) * 1px))
+			rotate(calc(var(--acc-tilt, 0) * 1deg))
+			scale(var(--acc-scale, 1));
+	}
+	50% {
+		transform:
+			translate(calc((var(--acc-x, 0) + 1.2) * 1px), calc((var(--acc-y, 0) + 1.6) * 1px))
+			rotate(calc((var(--acc-tilt, 0) + 5) * 1deg))
+			scale(var(--acc-scale, 1));
+	}
+}

@@ -1,0 +1,30 @@
+---
+description: Workflow Engine testing — data/design first; no per-workflow hardcoding
+globs:
+  - src/server/domain/workflow/**
+  - src/features/workflows/**
+  - src/features/work-items/**
+  - scripts/*workflow*
+  - scripts/seed-example-workflows.ts
+alwaysApply: false
+---
+
+# Workflow Engine — testing boundary
+
+**Load shard:** [`docs/standards/workflow-engine-testing.md`](../../docs/standards/workflow-engine-testing.md) · `get_project_standards({ shard: "workflow-engine-testing" })`
+
+## While testing the engine
+
+1. **Default:** fix **workflow design / DB data** (AWM model, publish, input, assignment, edges, instance rows) — not app code.
+2. **Code only for:** engine **bugs** (vs normative docs) or **generic** platform capabilities all workflows can use.
+3. **Never:** hardcode a specific `WorkflowDefinition.key`, scenario-named hooks, bootstrap `ensure*Workflow*`, or Work Item UI branches for one workflow.
+
+## Quick checks before editing `src/**`
+
+- Does the fix name one workflow? → redesign data instead.
+- Would only this scenario use the code? → reject; use Designer + runtime input.
+- Is inbox/dispatch/publication wrong for **every** workflow? → engine bug — fix with tests under `src/server/domain/workflow/`.
+
+## Preferred start during tests
+
+`MANUAL_API` via runtime API or `scripts/` — not domain CRUD hooks — until a generic trigger primitive is approved.

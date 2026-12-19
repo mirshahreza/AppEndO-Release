@@ -1,0 +1,13 @@
+---
+description: Shared UI primitives — HeroUI v3 wrappers and surface tokens
+globs:
+  - src/shared/ui/**
+alwaysApply: false
+---
+
+# Shared UI (`src/shared/ui/`)
+
+- **Catalog:** `/studio/base-components` — match the living sample. Do not invent parallel base controls or raw HTML form inputs.
+- **Tokens:** `docs/standards/ui-design-system.md`
+- **Interaction:** `docs/standards/ui-core.md` · `ui-toolbar.md` · `ui-grid.md` · `ui-dialog.md` · nested-editor inspector `ui-inspector-rail.md`
+- Wrappers live here (`AppButton`, `AppTableGrid`, `CreateEditModalShell`, `FormField`, `UiInput`, …).

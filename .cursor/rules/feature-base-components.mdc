@@ -1,0 +1,13 @@
+---
+description: Base Components — BaseComponentsWorkspace entry
+globs:
+  - src/features/base-components/**
+alwaysApply: false
+---
+
+# Base Components (`pageKey: base-components`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "base-components" })`
+- **Surface:** workspace `src/features/base-components/components/BaseComponentsWorkspace.tsx` · page `src/features/base-components/BaseComponentsPage.tsx` → `core:BaseComponents`
+- **Edit lock:** page is **locked** under policy `all-locked` — do **not** edit these paths unless the operator's **current prompt** explicitly names `pageKey: base-components`, route `base-components/*`, or this page label.
+- **Policy:** `.cursor/rules/operator-page-edit-lock.mdc` · manifest `docs/ai/page-edit-locks.json`

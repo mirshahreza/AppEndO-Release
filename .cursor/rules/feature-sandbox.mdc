@@ -1,0 +1,14 @@
+---
+description: Sandbox — SandboxWorkspace entry
+globs:
+  - src/features/sandbox/**
+alwaysApply: false
+---
+
+# Sandbox (`pageKey: sandbox`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "sandbox" })`
+- **Surface:** workspace `src/features/sandbox/components/SandboxWorkspace.tsx` · page `src/features/sandbox/SandboxPage.tsx` → `core:Sandbox`
+- **Visual chrome:** follow product restraint from [`docs/standards/data-studio-modeler.md`](../../docs/standards/data-studio-modeler.md) — tokens in `sandboxVisualTokens.ts` (slate page/title, neutral nav active, dashed empties, soft selection). Per-section **icon hue only** via `sandboxSectionTheme.ts`; no rainbow title/nav washes. FormSection tones inside demos stay as teaching tools. Floating-panel sandbox can preview modeler chrome presets (`studioChrome`).
+- **Inside-section layout:** use `sandboxConfiguratorLayout.ts` — `SANDBOX_PREVIEW_BODY_CLASS` / `SANDBOX_PREVIEW_SHELL_CLASS` for preview pads (`gap-3 p-3`); configurator sections use `SANDBOX_CONFIG_SECTION_STACK_CLASS` (`gap-4`) + `tone={SANDBOX_CONFIG_SECTION_TONE}` (slate) — **no** `divided` and no rainbow FormSection titles; fields use `SANDBOX_CONFIG_FIELDS_CLASS` (2-col) with controls `w-full`; `reserveHintSlot={false}` when no hint; `SandboxResetButton` for Reset. Labeled buttons lead with Lucide `h-3.5`. Edge-to-edge grids omit preview body pad.
+- **Relations section:** live catalog (`RelationsSandboxWorkspace` → `RelationFormWidgetGallery`) — canonical Form Widget reference for Data Studio modeler; options filtered by relation kind via `relationFormWidgetOptionsForKind`

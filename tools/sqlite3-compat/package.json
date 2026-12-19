@@ -1,0 +1,8 @@
+{
+  "name": "sqlite3",
+  "version": "0.0.0",
+  "private": true,
+  "description": "sqlite3 callback API implemented on better-sqlite3 so Sequelize can open SQLite without the deprecated sqlite3 native addon.",
+  "main": "index.cjs",
+  "type": "commonjs"
+}

@@ -1,0 +1,17 @@
+---
+description: Users — UsersWorkspace entry
+globs:
+  - src/features/users/**
+  - src/server/routes/profile.routes.ts
+  - src/server/services/users/**
+alwaysApply: false
+---
+
+# Users (`pageKey: users`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "users" })`
+- **Surface:** workspace `src/features/users/components/UsersWorkspace.tsx` · page `src/features/users/UsersPage.tsx` → `core:Users` · API /api/users · /api/profile · routes `src/server/routes/users.routes.ts` · `src/server/routes/profile.routes.ts`
+- **Contracts:** `src/shared/api/contracts/users/`
+- **Standards:** `docs/standards/crud-pages.md` · `docs/standards/data-model.md`
+- **Edit lock:** page is **locked** under policy `all-locked` — do **not** edit these paths unless the operator's **current prompt** explicitly names `pageKey: users`, route `users`, or this page label.
+- **Policy:** `.cursor/rules/operator-page-edit-lock.mdc` · manifest `docs/ai/page-edit-locks.json`

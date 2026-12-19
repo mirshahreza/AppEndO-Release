@@ -1,0 +1,15 @@
+{
+  "clear-logs.md": "logs",
+  "export-logs.md": "logs",
+  "filter-application-logs.md": "logs",
+  "view-application-logs.md": "logs",
+  "filter-jobs-grid.md": "jobs",
+  "retry-failed-job.md": "jobs",
+  "cancel-running-job.md": "jobs",
+  "view-jobs-list.md": "jobs",
+  "create-my-api-connection.md": "my-apis",
+  "view-my-apis.md": "my-apis",
+  "view-dashboard.md": "dashboard",
+  "customize-dashboard-widgets.md": "dashboard",
+  "edit-navigation.md": "platform-navigations"
+}

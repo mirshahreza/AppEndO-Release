@@ -1,0 +1,30 @@
+{
+  "id": 213,
+  "mountId": "studio",
+  "routePattern": "client-diagnostics",
+  "pageKey": "client-diagnostics",
+  "enabled": true,
+  "auth": {
+    "accessMode": "specific",
+    "allowRoles": ["ADMIN"],
+    "allowUsers": [],
+    "denyRoles": [],
+    "denyUsers": []
+  },
+  "nav": {
+    "label": "Client diagnostics",
+    "icon": "Activity",
+    "group": "Records",
+    "order": 8,
+    "description": "Recent main-thread freezes and server 5xx errors.",
+    "color": "text-rose-500"
+  },
+  "ownerPackageId": null,
+  "ownerPluginVersion": null,
+  "source": "experience-manifest",
+  "createdAt": "2026-12-02T17:40:00.000Z",
+  "createdBy": null,
+  "updatedAt": "2026-12-02T17:40:00.000Z",
+  "updatedBy": null,
+  "createdByUsername": null
+}

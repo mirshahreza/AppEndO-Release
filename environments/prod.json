@@ -1,0 +1,6 @@
+{
+  "name": "prod",
+  "description": "Production servers of each product. Secret values never live here: only their names, kept on the server in <deployRoot>/persistent/secrets.env.",
+  "server": true,
+  "secretsFile": "persistent/secrets.env"
+}

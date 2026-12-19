@@ -1,0 +1,38 @@
+{
+  "schema": "component-designer-publish-index",
+  "updatedAt": "2026-12-14T15:35:00.000Z",
+  "components": {
+    "general/studio-insights-ops": {
+      "draftId": "studio-insights-ops",
+      "componentPath": "general/studio-insights-ops",
+      "publishedVersion": 1,
+      "loaderRef": "general/studio-insights-ops@v1",
+      "publishedAt": "2026-09-14T03:26:55.541Z",
+      "publishedBy": "platform-ops-dashboards"
+    },
+    "general/studio-insights-work": {
+      "draftId": "studio-insights-work",
+      "componentPath": "general/studio-insights-work",
+      "publishedVersion": 1,
+      "loaderRef": "general/studio-insights-work@v1",
+      "publishedAt": "2026-09-14T03:26:55.655Z",
+      "publishedBy": "platform-ops-dashboards"
+    },
+    "general/studio-insights-people": {
+      "draftId": "studio-insights-people",
+      "componentPath": "general/studio-insights-people",
+      "publishedVersion": 1,
+      "loaderRef": "general/studio-insights-people@v1",
+      "publishedAt": "2026-09-14T03:26:55.764Z",
+      "publishedBy": "platform-ops-dashboards"
+    },
+    "general/member-dossier": {
+      "draftId": "draft-member-dossier",
+      "componentPath": "general/member-dossier",
+      "publishedVersion": 1,
+      "loaderRef": "general/member-dossier@v1",
+      "publishedAt": "2026-12-14T15:35:00.000Z",
+      "publishedBy": "issue-678"
+    }
+  }
+}

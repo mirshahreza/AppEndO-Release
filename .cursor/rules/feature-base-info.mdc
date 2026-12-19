@@ -1,0 +1,14 @@
+---
+description: Base Info — BaseInfoWorkspace entry
+globs:
+  - src/features/base-info/**
+alwaysApply: false
+---
+
+# Base Info (`pageKey: base-info`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "base-info" })`
+- **Surface:** workspace `src/features/base-info/components/BaseInfoWorkspace.tsx` · page `src/features/base-info/BaseInfoPage.tsx` → `core:BaseInfo` · API /api/base-info · routes `src/server/routes/base-info.routes.ts`
+- **Contracts:** `src/shared/api/contracts/base-info/`
+- **Edit lock:** page is **locked** under policy `all-locked` — do **not** edit these paths unless the operator's **current prompt** explicitly names `pageKey: base-info`, route `base-info`, or this page label.
+- **Policy:** `.cursor/rules/operator-page-edit-lock.mdc` · manifest `docs/ai/page-edit-locks.json`

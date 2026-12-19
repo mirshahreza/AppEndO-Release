@@ -1,0 +1,18 @@
+---
+description: Server Functions — ServerFunctionsWorkspace entry
+globs:
+  - src/features/server-functions/**
+  - src/server/routes/server-functions.routes.ts
+  - src/server/routes/functions.routes.ts
+alwaysApply: false
+---
+
+# Server Functions (`pageKey: server-functions`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "server-functions" })`
+- **Surface:** workspace `src/features/server-functions/components/ServerFunctionsWorkspace.tsx` · page `src/features/server-functions/ServerFunctionsPage.tsx` → `core:ServerFunctions` · API /api/core/server-functions · /api/functions · routes `src/server/routes/server-functions.routes.ts` · `src/server/routes/functions.routes.ts`
+- **Contracts:** `src/shared/api/contracts/server-functions/`
+- **Data API configure dialog:** `src/features/data-studio/components/ConfigureDataApiDialog.tsx`
+- **Standards:** `docs/standards/data-studio.md` · `docs/standards/server-functions-openapi.md`
+- **Edit lock:** page is **locked** under policy `all-locked` — do **not** edit these paths unless the operator's **current prompt** explicitly names `pageKey: server-functions`, route `server-functions`, or this page label.
+- **Policy:** `.cursor/rules/operator-page-edit-lock.mdc` · manifest `docs/ai/page-edit-locks.json`

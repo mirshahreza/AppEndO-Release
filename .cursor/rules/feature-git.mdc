@@ -1,0 +1,14 @@
+---
+description: Git workspace optional package (not core builtin)
+globs:
+  - packages/git/workspace/**
+  - src/server/services/git-workspace/**
+  - src/server/services/platform-git/**
+---
+
+# Git workspace (optional package)
+
+- **Surface:** `packages/git/workspace/features/git/components/GitPageView.tsx` · page `packages/git/workspace/features/git/GitPage.tsx` → `git:git` (package loader) · API `/api/git` · routes `packages/git/workspace/server/routes/git.routes.ts`
+- **Runtime shim:** `src/server/services/git-workspace/gitWorkspaceRuntime.ts` mounts routes and nav only when package `git` is installed.
+- **Platform GitHub (EndO plans):** `src/server/services/platform-git/` — does not require the Git workspace package.
+- **Tests:** `packages/git/workspace/features/git/__tests__/` · `packages/git/workspace/server/services/git/__tests__/`

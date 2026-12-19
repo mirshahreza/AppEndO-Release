@@ -1,0 +1,25 @@
+{
+  "root": {
+    "AGENTS.md": { "action": "keep", "note": "AI agent hub" },
+    "CHANGELOG.md": { "action": "keep", "note": "Release history" },
+    "CLAUDE.md": { "action": "keep", "note": "Pointer to AGENTS.md" },
+    "CODE_OF_CONDUCT.md": { "action": "keep", "note": "Community governance" },
+    "CONTRIBUTING.md": { "action": "keep", "note": "Contributor entry" },
+    "README.md": { "action": "keep", "note": "Product README" },
+    "SECURITY.md": { "action": "keep", "note": "Security reporting" },
+    "document.md": { "action": "merge", "canonical": "docs/product/overview.md", "note": "Legacy product essay" }
+  },
+  "prefixRules": [
+    { "prefix": "docs/standards/", "action": "keep", "note": "Constraint shards" },
+    { "prefix": "docs/architecture/", "action": "keep", "note": "Architecture contracts" },
+    { "prefix": "docs/product/", "action": "keep", "note": "User conceptual docs" },
+    { "prefix": "docs/developer/", "action": "keep", "note": "Developer onboarding" },
+    { "prefix": "docs/how-to/", "action": "keep", "note": "Task HowTos" },
+    { "prefix": "docs/compare/", "action": "keep", "note": "Positioning pack" },
+    { "prefix": "docs/governance/", "action": "keep", "note": "Doc governance" },
+    { "prefix": "docs/backlog/", "action": "deprecate", "canonical": "https://github.com/mirshahreza/AppEndO/issues", "note": "Use issues" },
+    { "prefix": "docs/analysis/", "action": "deprecate", "canonical": "docs/archive/", "note": "Historical" },
+    { "prefix": "specs/", "action": "keep", "note": "Feature specs" }
+  ],
+  "default": { "action": "keep", "note": "Review in next DOC pass" }
+}

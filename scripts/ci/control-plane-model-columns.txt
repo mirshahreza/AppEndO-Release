@@ -1,0 +1,719 @@
+base_ai_agent_apply_snapshots.applied_at NULL
+base_ai_agent_apply_snapshots.change_sets_json NOT NULL
+base_ai_agent_apply_snapshots.id NOT NULL
+base_ai_agent_apply_snapshots.proposal_id NOT NULL
+base_ai_agent_apply_snapshots.rolled_back_at NULL
+base_ai_agent_apply_snapshots.session_id NULL
+base_ai_agent_apply_snapshots.snapshots_json NOT NULL
+base_ai_agent_apply_snapshots.summary NULL
+base_ai_agent_apply_snapshots.user_id NOT NULL
+base_ai_agent_runs.cancel_requested_at NULL
+base_ai_agent_runs.chat_session_id NULL
+base_ai_agent_runs.ended_at NULL
+base_ai_agent_runs.error NULL
+base_ai_agent_runs.heartbeat_at NULL
+base_ai_agent_runs.id NOT NULL
+base_ai_agent_runs.resume_state NULL
+base_ai_agent_runs.run_key NOT NULL
+base_ai_agent_runs.started_at NULL
+base_ai_agent_runs.status NOT NULL
+base_ai_agent_runs.trigger NOT NULL
+base_ai_agent_runs.user_id NOT NULL
+base_ai_agent_traces.args_hash NULL
+base_ai_agent_traces.created_at NULL
+base_ai_agent_traces.duration_ms NULL
+base_ai_agent_traces.error NULL
+base_ai_agent_traces.id NOT NULL
+base_ai_agent_traces.iteration NOT NULL
+base_ai_agent_traces.mode NOT NULL
+base_ai_agent_traces.model_id NULL
+base_ai_agent_traces.ok NULL
+base_ai_agent_traces.policy_action NULL
+base_ai_agent_traces.session_id NULL
+base_ai_agent_traces.summary NULL
+base_ai_agent_traces.tokens_estimate NULL
+base_ai_agent_traces.tool_name NULL
+base_ai_agent_traces.user_id NOT NULL
+base_ai_chat_sessions.agent_capability_scope_json NULL
+base_ai_chat_sessions.context_history_summary NULL
+base_ai_chat_sessions.created_at NULL
+base_ai_chat_sessions.created_by NULL
+base_ai_chat_sessions.deleted_at NULL
+base_ai_chat_sessions.id NOT NULL
+base_ai_chat_sessions.message_count NOT NULL
+base_ai_chat_sessions.messages_json NOT NULL
+base_ai_chat_sessions.model_id NULL
+base_ai_chat_sessions.title NOT NULL
+base_ai_chat_sessions.total_input_tokens NOT NULL
+base_ai_chat_sessions.total_output_tokens NOT NULL
+base_ai_chat_sessions.updated_at NULL
+base_ai_chat_sessions.updated_by NULL
+base_ai_chat_sessions.user_id NOT NULL
+base_auth_refresh_tokens.created_at NULL
+base_auth_refresh_tokens.created_by NULL
+base_auth_refresh_tokens.expires_at NOT NULL
+base_auth_refresh_tokens.id NOT NULL
+base_auth_refresh_tokens.ip_address NULL
+base_auth_refresh_tokens.replaced_by_jti NULL
+base_auth_refresh_tokens.revoked_at NULL
+base_auth_refresh_tokens.token_hash NOT NULL
+base_auth_refresh_tokens.token_jti NOT NULL
+base_auth_refresh_tokens.updated_at NULL
+base_auth_refresh_tokens.updated_by NULL
+base_auth_refresh_tokens.user_agent NULL
+base_auth_refresh_tokens.user_id NOT NULL
+base_contact_messages.created_at NULL
+base_contact_messages.created_by NULL
+base_contact_messages.id NOT NULL
+base_contact_messages.note NOT NULL
+base_contact_messages.title NOT NULL
+base_contact_messages.topic_code NOT NULL
+base_contact_messages.updated_at NULL
+base_contact_messages.updated_by NULL
+base_files.created_at NULL
+base_files.file_key NOT NULL
+base_files.id NOT NULL
+base_files.mime_type NOT NULL
+base_files.name NOT NULL
+base_files.owner_user_id NOT NULL
+base_files.purpose NOT NULL
+base_files.sha256 NOT NULL
+base_files.size_bytes NOT NULL
+base_files.storage_key NOT NULL
+base_info.created_at NULL
+base_info.created_by NULL
+base_info.id NOT NULL
+base_info.is_active NOT NULL
+base_info.metadata NULL
+base_info.note NULL
+base_info.parent_id NULL
+base_info.short_name NULL
+base_info.title NULL
+base_info.ui_color NULL
+base_info.ui_html NULL
+base_info.updated_at NULL
+base_info.updated_by NULL
+base_info.value NULL
+base_info.view_order NULL
+base_jobs.attempt_count NOT NULL
+base_jobs.cancel_requested NOT NULL
+base_jobs.created_at NULL
+base_jobs.created_by NULL
+base_jobs.error_message NULL
+base_jobs.finished_at NULL
+base_jobs.id NOT NULL
+base_jobs.job_type NOT NULL
+base_jobs.max_attempts NOT NULL
+base_jobs.payload_json NULL
+base_jobs.progress NOT NULL
+base_jobs.progress_message NULL
+base_jobs.queued_at NULL
+base_jobs.result_json NULL
+base_jobs.started_at NULL
+base_jobs.status NOT NULL
+base_jobs.updated_at NULL
+base_jobs.updated_by NULL
+base_logs_app.actor NOT NULL
+base_logs_app.call_success NULL
+base_logs_app.context NOT NULL
+base_logs_app.created_at NULL
+base_logs_app.created_by NULL
+base_logs_app.duration_ms NULL
+base_logs_app.failure_reason NULL
+base_logs_app.has_meta NOT NULL
+base_logs_app.id NOT NULL
+base_logs_app.level NOT NULL
+base_logs_app.message NOT NULL
+base_logs_app.message_size NOT NULL
+base_logs_app.meta_json NULL
+base_logs_app.meta_size NOT NULL
+base_logs_app.updated_at NULL
+base_logs_app.updated_by NULL
+base_logs_auth_audit.created_at NULL
+base_logs_auth_audit.created_by NULL
+base_logs_auth_audit.email NULL
+base_logs_auth_audit.event_type NOT NULL
+base_logs_auth_audit.id NOT NULL
+base_logs_auth_audit.ip_address NULL
+base_logs_auth_audit.metadata_json NULL
+base_logs_auth_audit.reason NULL
+base_logs_auth_audit.success NOT NULL
+base_logs_auth_audit.updated_at NULL
+base_logs_auth_audit.updated_by NULL
+base_logs_auth_audit.user_agent NULL
+base_logs_auth_audit.user_id NULL
+base_otp_challenges.channel NOT NULL
+base_otp_challenges.created_at NULL
+base_otp_challenges.created_by NULL
+base_otp_challenges.expires_at NOT NULL
+base_otp_challenges.id NOT NULL
+base_otp_challenges.otp_hash NOT NULL
+base_otp_challenges.purpose NOT NULL
+base_otp_challenges.target NOT NULL
+base_otp_challenges.used_at NULL
+base_otp_challenges.user_id NULL
+base_role_mcp_grants.created_at NULL
+base_role_mcp_grants.created_by NULL
+base_role_mcp_grants.id NOT NULL
+base_role_mcp_grants.resource_id NOT NULL
+base_role_mcp_grants.resource_kind NOT NULL
+base_role_mcp_grants.role_name NOT NULL
+base_role_mcp_grants.updated_at NULL
+base_role_mcp_grants.updated_by NULL
+base_roles_attributes.created_at NULL
+base_roles_attributes.created_by NULL
+base_roles_attributes.definition_id NOT NULL
+base_roles_attributes.id NOT NULL
+base_roles_attributes.role_name NOT NULL
+base_roles_attributes.updated_at NULL
+base_roles_attributes.updated_by NULL
+base_roles_attributes.value_text NULL
+base_roles.created_at NULL
+base_roles.created_by NULL
+base_roles.id NOT NULL
+base_roles.name NOT NULL
+base_roles.note NULL
+base_roles.updated_at NULL
+base_roles.updated_by NULL
+base_sample_mock_comments.author_id NULL
+base_sample_mock_comments.body NOT NULL
+base_sample_mock_comments.created_at NULL
+base_sample_mock_comments.created_by NULL
+base_sample_mock_comments.id NOT NULL
+base_sample_mock_comments.record_id NOT NULL
+base_sample_mock_comments.updated_at NULL
+base_sample_mock_comments.updated_by NULL
+base_sample_mock_details.city NOT NULL
+base_sample_mock_details.created_at NULL
+base_sample_mock_details.created_by NULL
+base_sample_mock_details.id NOT NULL
+base_sample_mock_details.note NULL
+base_sample_mock_details.record_id NOT NULL
+base_sample_mock_details.updated_at NULL
+base_sample_mock_details.updated_by NULL
+base_sample_mock_people.created_at NULL
+base_sample_mock_people.created_by NULL
+base_sample_mock_people.display_name NOT NULL
+base_sample_mock_people.email NULL
+base_sample_mock_people.id NOT NULL
+base_sample_mock_people.updated_at NULL
+base_sample_mock_people.updated_by NULL
+base_sample_mock_people.username NOT NULL
+base_sample_mock_record_tags.record_id NOT NULL
+base_sample_mock_record_tags.tag_id NOT NULL
+base_sample_mock_records.active NOT NULL
+base_sample_mock_records.approved_at NULL
+base_sample_mock_records.approved_by NULL
+base_sample_mock_records.code NOT NULL
+base_sample_mock_records.created_at NULL
+base_sample_mock_records.created_by NULL
+base_sample_mock_records.id NOT NULL
+base_sample_mock_records.latitude NULL
+base_sample_mock_records.locked NOT NULL
+base_sample_mock_records.locked_at NULL
+base_sample_mock_records.locked_by NULL
+base_sample_mock_records.longitude NULL
+base_sample_mock_records.owner_id NULL
+base_sample_mock_records.parent_id NULL
+base_sample_mock_records.photo NULL
+base_sample_mock_records.sort_order NOT NULL
+base_sample_mock_records.status_id NOT NULL
+base_sample_mock_records.subtitle NULL
+base_sample_mock_records.title NOT NULL
+base_sample_mock_records.unlocked_at NULL
+base_sample_mock_records.unlocked_by NULL
+base_sample_mock_records.updated_at NULL
+base_sample_mock_records.updated_by NULL
+base_sample_mock_records.website NULL
+base_sample_mock_statuses.code NOT NULL
+base_sample_mock_statuses.created_at NULL
+base_sample_mock_statuses.created_by NULL
+base_sample_mock_statuses.id NOT NULL
+base_sample_mock_statuses.sort_order NOT NULL
+base_sample_mock_statuses.title NOT NULL
+base_sample_mock_statuses.updated_at NULL
+base_sample_mock_statuses.updated_by NULL
+base_sample_mock_tags.created_at NULL
+base_sample_mock_tags.created_by NULL
+base_sample_mock_tags.id NOT NULL
+base_sample_mock_tags.slug NOT NULL
+base_sample_mock_tags.title NOT NULL
+base_sample_mock_tags.updated_at NULL
+base_sample_mock_tags.updated_by NULL
+base_scope_membership_events.actor_user_id NULL
+base_scope_membership_events.created_at NULL
+base_scope_membership_events.dimension_key NOT NULL
+base_scope_membership_events.event_type NOT NULL
+base_scope_membership_events.id NOT NULL
+base_scope_membership_events.node_id NOT NULL
+base_scope_membership_events.user_id NOT NULL
+base_scope_memberships.created_at NULL
+base_scope_memberships.created_by NULL
+base_scope_memberships.dimension_key NOT NULL
+base_scope_memberships.id NOT NULL
+base_scope_memberships.node_id NOT NULL
+base_scope_memberships.updated_at NULL
+base_scope_memberships.updated_by NULL
+base_scope_memberships.user_id NOT NULL
+base_scope_role_membership_events.actor_user_id NULL
+base_scope_role_membership_events.created_at NULL
+base_scope_role_membership_events.dimension_key NOT NULL
+base_scope_role_membership_events.event_type NOT NULL
+base_scope_role_membership_events.id NOT NULL
+base_scope_role_membership_events.node_id NOT NULL
+base_scope_role_membership_events.role_name NOT NULL
+base_scope_role_memberships.created_at NULL
+base_scope_role_memberships.created_by NULL
+base_scope_role_memberships.dimension_key NOT NULL
+base_scope_role_memberships.id NOT NULL
+base_scope_role_memberships.node_id NOT NULL
+base_scope_role_memberships.role_name NOT NULL
+base_scope_role_memberships.updated_at NULL
+base_scope_role_memberships.updated_by NULL
+base_settings_attributes.base_info_root_id NULL
+base_settings_attributes.cardinality NOT NULL
+base_settings_attributes.created_at NULL
+base_settings_attributes.created_by NULL
+base_settings_attributes.data_type NULL
+base_settings_attributes.id NOT NULL
+base_settings_attributes.is_active NOT NULL
+base_settings_attributes.is_builtin NOT NULL
+base_settings_attributes.is_required NOT NULL
+base_settings_attributes.key NOT NULL
+base_settings_attributes.label NULL
+base_settings_attributes.max_selections NULL
+base_settings_attributes.min_selections NULL
+base_settings_attributes.profile_field NULL
+base_settings_attributes.scope NOT NULL
+base_settings_attributes.source_type NOT NULL
+base_settings_attributes.updated_at NULL
+base_settings_attributes.updated_by NULL
+base_settings_attributes.user_edit_policy NOT NULL
+base_settings_attributes.user_editable NOT NULL
+base_settings_attributes.view_order NOT NULL
+base_settings_attributes.visibility NOT NULL
+base_settings_profile_fields.context_key NOT NULL
+base_settings_profile_fields.created_at NULL
+base_settings_profile_fields.created_by NULL
+base_settings_profile_fields.is_active NOT NULL
+base_settings_profile_fields.label_en NULL
+base_settings_profile_fields.profile_field NOT NULL
+base_settings_profile_fields.updated_at NULL
+base_settings_profile_fields.updated_by NULL
+base_settings_profile_fields.user_edit_policy NOT NULL
+base_settings_profile_fields.view_order NOT NULL
+base_settings_profile_fields.visibility NOT NULL
+base_settings_sections.created_at NULL
+base_settings_sections.created_by NULL
+base_settings_sections.section_key NOT NULL
+base_settings_sections.updated_at NULL
+base_settings_sections.updated_by NULL
+base_settings_sections.value NOT NULL
+base_user_identities.created_at NULL
+base_user_identities.created_by NULL
+base_user_identities.email NULL
+base_user_identities.email_verified NOT NULL
+base_user_identities.id NOT NULL
+base_user_identities.last_login_at NULL
+base_user_identities.linked_at NULL
+base_user_identities.profile_json NULL
+base_user_identities.provider_id NOT NULL
+base_user_identities.provider_kind NOT NULL
+base_user_identities.subject NOT NULL
+base_user_identities.updated_at NULL
+base_user_identities.updated_by NULL
+base_user_identities.user_id NOT NULL
+base_user_notification_digest_items.body NOT NULL
+base_user_notification_digest_items.created_at NOT NULL
+base_user_notification_digest_items.href NULL
+base_user_notification_digest_items.id NOT NULL
+base_user_notification_digest_items.metadata_json NULL
+base_user_notification_digest_items.sent_at NULL
+base_user_notification_digest_items.source NOT NULL
+base_user_notification_digest_items.title NOT NULL
+base_user_notification_digest_items.user_id NOT NULL
+base_user_notification_preferences.channel NOT NULL
+base_user_notification_preferences.created_at NOT NULL
+base_user_notification_preferences.digest NOT NULL
+base_user_notification_preferences.event_type NOT NULL
+base_user_notification_preferences.id NOT NULL
+base_user_notification_preferences.updated_at NOT NULL
+base_user_notification_preferences.user_id NOT NULL
+base_user_notifications.body NOT NULL
+base_user_notifications.created_at NOT NULL
+base_user_notifications.href NULL
+base_user_notifications.id NOT NULL
+base_user_notifications.metadata_json NULL
+base_user_notifications.read_at NULL
+base_user_notifications.seen_at NULL
+base_user_notifications.severity NOT NULL
+base_user_notifications.source NOT NULL
+base_user_notifications.title NOT NULL
+base_user_notifications.user_id NOT NULL
+base_user_profiles.birth_day NULL
+base_user_profiles.birth_month NULL
+base_user_profiles.birth_year NULL
+base_user_profiles.company_name NULL
+base_user_profiles.created_at NULL
+base_user_profiles.created_by NULL
+base_user_profiles.fathername NULL
+base_user_profiles.firstname NULL
+base_user_profiles.gender_code NULL
+base_user_profiles.grandfathername NULL
+base_user_profiles.lastname NULL
+base_user_profiles.national_code NULL
+base_user_profiles.nickname NULL
+base_user_profiles.person_type_code NULL
+base_user_profiles.phone NULL
+base_user_profiles.profile_image_body NULL
+base_user_profiles.profile_image_body_xs NULL
+base_user_profiles.profile_image_mime NULL
+base_user_profiles.profile_image_size NULL
+base_user_profiles.registration_number NULL
+base_user_profiles.updated_at NULL
+base_user_profiles.updated_by NULL
+base_user_profiles.user_id NOT NULL
+base_user_profiles.website NULL
+base_user_roles.created_at NULL
+base_user_roles.created_by NULL
+base_user_roles.role_name NOT NULL
+base_user_roles.updated_at NULL
+base_user_roles.user_id NOT NULL
+base_users_attributes.created_at NULL
+base_users_attributes.created_by NULL
+base_users_attributes.definition_id NOT NULL
+base_users_attributes.id NOT NULL
+base_users_attributes.updated_at NULL
+base_users_attributes.updated_by NULL
+base_users_attributes.user_id NOT NULL
+base_users_attributes.value_text NULL
+base_users.created_at NULL
+base_users.created_by NULL
+base_users.email NULL
+base_users.email_verified_at NULL
+base_users.id NOT NULL
+base_users.is_builtin NOT NULL
+base_users.last_login_at NULL
+base_users.locked NOT NULL
+base_users.locked_at NULL
+base_users.locked_by NULL
+base_users.login_fail_count NOT NULL
+base_users.login_fail_last_at NULL
+base_users.mobile NULL
+base_users.mobile_verified_at NULL
+base_users.must_change_password NOT NULL
+base_users.password_hash NOT NULL
+base_users.unlocked_at NULL
+base_users.unlocked_by NULL
+base_users.updated_at NULL
+base_users.updated_by NULL
+base_users.username NOT NULL
+base_work_item_attachments.created_at NOT NULL
+base_work_item_attachments.data NOT NULL
+base_work_item_attachments.filename NOT NULL
+base_work_item_attachments.id NOT NULL
+base_work_item_attachments.mime_type NOT NULL
+base_work_item_attachments.size_bytes NOT NULL
+base_work_item_attachments.uploaded_by_user_id NOT NULL
+base_work_item_attachments.work_item_id NOT NULL
+base_work_item_comments.author_user_id NOT NULL
+base_work_item_comments.created_at NOT NULL
+base_work_item_comments.id NOT NULL
+base_work_item_comments.mentioned_user_ids_json NULL
+base_work_item_comments.text NOT NULL
+base_work_item_comments.work_item_id NOT NULL
+base_work_item_delegation_rules.created_at NOT NULL
+base_work_item_delegation_rules.delegate_user_id NOT NULL
+base_work_item_delegation_rules.end_at NOT NULL
+base_work_item_delegation_rules.id NOT NULL
+base_work_item_delegation_rules.start_at NOT NULL
+base_work_item_delegation_rules.user_id NOT NULL
+base_work_item_escalations.action_type NOT NULL
+base_work_item_escalations.actor_type NOT NULL
+base_work_item_escalations.completed_at NULL
+base_work_item_escalations.created_at NULL
+base_work_item_escalations.error_code NULL
+base_work_item_escalations.evidence_json NULL
+base_work_item_escalations.execution_number NOT NULL
+base_work_item_escalations.id NOT NULL
+base_work_item_escalations.policy_step_key NOT NULL
+base_work_item_escalations.started_at NOT NULL
+base_work_item_escalations.status NOT NULL
+base_work_item_escalations.work_item_id NOT NULL
+base_work_item_saved_filters.created_at NOT NULL
+base_work_item_saved_filters.filter_json NOT NULL
+base_work_item_saved_filters.id NOT NULL
+base_work_item_saved_filters.name NOT NULL
+base_work_item_saved_filters.user_id NOT NULL
+base_work_item_transitions.actor_id NULL
+base_work_item_transitions.actor_type NOT NULL
+base_work_item_transitions.evidence_json NULL
+base_work_item_transitions.from_status NOT NULL
+base_work_item_transitions.id NOT NULL
+base_work_item_transitions.occurred_at NOT NULL
+base_work_item_transitions.reason_code NULL
+base_work_item_transitions.to_status NOT NULL
+base_work_item_transitions.transition_type NOT NULL
+base_work_item_transitions.work_item_id NOT NULL
+base_work_item_transitions.work_item_state_version_after NOT NULL
+base_work_items.allowed_outcomes_json NOT NULL
+base_work_items.approval_group_key NULL
+base_work_items.assignment_evidence_json NULL
+base_work_items.assignment_strategy NULL
+base_work_items.claimed_at NULL
+base_work_items.claimed_by_user_id NULL
+base_work_items.completed_at NULL
+base_work_items.created_at NULL
+base_work_items.due_at NULL
+base_work_items.follow_up_at NULL
+base_work_items.id NOT NULL
+base_work_items.input_json NOT NULL
+base_work_items.node_instance_id NOT NULL
+base_work_items.outcome NULL
+base_work_items.output_json NULL
+base_work_items.output_schema_json NULL
+base_work_items.priority NOT NULL
+base_work_items.state_version NOT NULL
+base_work_items.status NOT NULL
+base_work_items.summary_text NULL
+base_work_items.title_text NOT NULL
+base_work_items.updated_at NULL
+base_work_items.work_item_type NOT NULL
+base_work_items.workflow_instance_id NOT NULL
+base_workflow_branch_tokens.branch_edge_key NOT NULL
+base_workflow_branch_tokens.created_at NOT NULL
+base_workflow_branch_tokens.id NOT NULL
+base_workflow_branch_tokens.join_node_key NOT NULL
+base_workflow_branch_tokens.split_node_key NOT NULL
+base_workflow_branch_tokens.state_version NOT NULL
+base_workflow_branch_tokens.status NOT NULL
+base_workflow_branch_tokens.terminal_at NULL
+base_workflow_branch_tokens.workflow_instance_id NOT NULL
+base_workflow_business_hours_calendar.end_time NOT NULL
+base_workflow_business_hours_calendar.holidays_json NOT NULL
+base_workflow_business_hours_calendar.id NOT NULL
+base_workflow_business_hours_calendar.start_time NOT NULL
+base_workflow_business_hours_calendar.timezone NOT NULL
+base_workflow_business_hours_calendar.updated_at NOT NULL
+base_workflow_business_hours_calendar.working_days_json NOT NULL
+base_workflow_dead_letters.attempt_id NULL
+base_workflow_dead_letters.created_at NULL
+base_workflow_dead_letters.error_class NULL
+base_workflow_dead_letters.error_code NULL
+base_workflow_dead_letters.error_message NULL
+base_workflow_dead_letters.evidence_json NULL
+base_workflow_dead_letters.id NOT NULL
+base_workflow_dead_letters.node_instance_id NOT NULL
+base_workflow_dead_letters.node_key NOT NULL
+base_workflow_dead_letters.resolution_note NULL
+base_workflow_dead_letters.resolved_at NULL
+base_workflow_dead_letters.resolved_by_user_id NULL
+base_workflow_dead_letters.state_version NOT NULL
+base_workflow_dead_letters.status NOT NULL
+base_workflow_dead_letters.updated_at NULL
+base_workflow_dead_letters.workflow_instance_id NOT NULL
+base_workflow_definitions.created_at NULL
+base_workflow_definitions.created_by NULL
+base_workflow_definitions.created_from_definition_id NULL
+base_workflow_definitions.created_from_revision_id NULL
+base_workflow_definitions.creation_mode NOT NULL
+base_workflow_definitions.current_published_revision_id NULL
+base_workflow_definitions.draft_definition_json NOT NULL
+base_workflow_definitions.draft_version NOT NULL
+base_workflow_definitions.id NOT NULL
+base_workflow_definitions.key NOT NULL
+base_workflow_definitions.last_published_at NULL
+base_workflow_definitions.last_published_by NULL
+base_workflow_definitions.last_unpublished_at NULL
+base_workflow_definitions.last_unpublished_by NULL
+base_workflow_definitions.lifecycle_status NOT NULL
+base_workflow_definitions.next_revision_number NOT NULL
+base_workflow_definitions.scope_key NOT NULL
+base_workflow_definitions.state_version NOT NULL
+base_workflow_definitions.updated_at NULL
+base_workflow_definitions.updated_by NULL
+base_workflow_designer_views.created_at NULL
+base_workflow_designer_views.draft_identity_key NOT NULL
+base_workflow_designer_views.draft_version NULL
+base_workflow_designer_views.id NOT NULL
+base_workflow_designer_views.revision_identity_key NOT NULL
+base_workflow_designer_views.updated_at NULL
+base_workflow_designer_views.updated_by NULL
+base_workflow_designer_views.view_json NOT NULL
+base_workflow_designer_views.view_schema_version NOT NULL
+base_workflow_designer_views.workflow_definition_id NOT NULL
+base_workflow_designer_views.workflow_revision_id NULL
+base_workflow_event_inbox.correlation_encoder_version NULL
+base_workflow_event_inbox.correlation_hash_algorithm NULL
+base_workflow_event_inbox.correlation_value_hash NULL
+base_workflow_event_inbox.created_at NULL
+base_workflow_event_inbox.deduplication_key NOT NULL
+base_workflow_event_inbox.event_name NOT NULL
+base_workflow_event_inbox.event_source_identity NOT NULL
+base_workflow_event_inbox.id NOT NULL
+base_workflow_event_inbox.lease_expires_at NULL
+base_workflow_event_inbox.lease_owner_id NULL
+base_workflow_event_inbox.payload_json NULL
+base_workflow_event_inbox.processed_at NULL
+base_workflow_event_inbox.provider_event_id NULL
+base_workflow_event_inbox.received_at NOT NULL
+base_workflow_event_inbox.recheck_until NULL
+base_workflow_event_inbox.source NULL
+base_workflow_event_inbox.state_version NOT NULL
+base_workflow_event_inbox.status NOT NULL
+base_workflow_event_inbox.updated_at NULL
+base_workflow_execution_attempts.action_key NULL
+base_workflow_execution_attempts.action_version NULL
+base_workflow_execution_attempts.attempt_number NOT NULL
+base_workflow_execution_attempts.completed_at NULL
+base_workflow_execution_attempts.created_at NULL
+base_workflow_execution_attempts.deadline_at NULL
+base_workflow_execution_attempts.error_class NULL
+base_workflow_execution_attempts.error_code NULL
+base_workflow_execution_attempts.error_message NULL
+base_workflow_execution_attempts.id NOT NULL
+base_workflow_execution_attempts.idempotency_key NOT NULL
+base_workflow_execution_attempts.logical_invocation_id NOT NULL
+base_workflow_execution_attempts.logical_invocation_window_ms NULL
+base_workflow_execution_attempts.node_instance_id NOT NULL
+base_workflow_execution_attempts.result_metadata_json NULL
+base_workflow_execution_attempts.selected_provider_fingerprint NULL
+base_workflow_execution_attempts.selected_provider_id NULL
+base_workflow_execution_attempts.selected_provider_version NULL
+base_workflow_execution_attempts.started_at NULL
+base_workflow_execution_attempts.state_version NOT NULL
+base_workflow_execution_attempts.status NOT NULL
+base_workflow_execution_attempts.updated_at NULL
+base_workflow_execution_attempts.workflow_instance_id NOT NULL
+base_workflow_instances.context_json NULL
+base_workflow_instances.created_at NULL
+base_workflow_instances.id NOT NULL
+base_workflow_instances.input_json NULL
+base_workflow_instances.next_trace_sequence_number NOT NULL
+base_workflow_instances.output_json NULL
+base_workflow_instances.start_type NULL
+base_workflow_instances.started_by_id NULL
+base_workflow_instances.started_by_type NOT NULL
+base_workflow_instances.state_version NOT NULL
+base_workflow_instances.status NOT NULL
+base_workflow_instances.updated_at NULL
+base_workflow_instances.workflow_revision_id NOT NULL
+base_workflow_join_arrivals.arrived_at NOT NULL
+base_workflow_join_arrivals.branch_token_id NOT NULL
+base_workflow_join_arrivals.id NOT NULL
+base_workflow_join_arrivals.join_node_instance_id NOT NULL
+base_workflow_join_arrivals.workflow_instance_id NOT NULL
+base_workflow_node_instances.branch_token_id NULL
+base_workflow_node_instances.created_at NULL
+base_workflow_node_instances.id NOT NULL
+base_workflow_node_instances.input_json NULL
+base_workflow_node_instances.join_group_key NULL
+base_workflow_node_instances.lease_expires_at NULL
+base_workflow_node_instances.lease_owner_id NULL
+base_workflow_node_instances.next_attempt_number NOT NULL
+base_workflow_node_instances.next_eligible_at NULL
+base_workflow_node_instances.output_json NULL
+base_workflow_node_instances.selected_incoming_edge_key NULL
+base_workflow_node_instances.semantic_node_key NOT NULL
+base_workflow_node_instances.state_version NOT NULL
+base_workflow_node_instances.status NOT NULL
+base_workflow_node_instances.updated_at NULL
+base_workflow_node_instances.workflow_instance_id NOT NULL
+base_workflow_revisions.action_bindings_json NOT NULL
+base_workflow_revisions.binding_status NOT NULL
+base_workflow_revisions.created_at NULL
+base_workflow_revisions.created_by NULL
+base_workflow_revisions.definition_json NOT NULL
+base_workflow_revisions.id NOT NULL
+base_workflow_revisions.publication_status NOT NULL
+base_workflow_revisions.published_at NULL
+base_workflow_revisions.revision_number NOT NULL
+base_workflow_revisions.schema_projections_json NULL
+base_workflow_revisions.semantic_fingerprint NOT NULL
+base_workflow_revisions.source_draft_version NOT NULL
+base_workflow_revisions.state_version NOT NULL
+base_workflow_revisions.updated_at NULL
+base_workflow_revisions.updated_by NULL
+base_workflow_revisions.validation_report_id NULL
+base_workflow_revisions.workflow_definition_id NOT NULL
+base_workflow_secret_references.created_at NULL
+base_workflow_secret_references.created_by NULL
+base_workflow_secret_references.description NULL
+base_workflow_secret_references.encrypted_value_json NULL
+base_workflow_secret_references.id NOT NULL
+base_workflow_secret_references.label NOT NULL
+base_workflow_secret_references.name NOT NULL
+base_workflow_secret_references.updated_at NULL
+base_workflow_secret_references.updated_by NULL
+base_workflow_simulation_runs.completed_at NULL
+base_workflow_simulation_runs.created_at NOT NULL
+base_workflow_simulation_runs.created_by_id NULL
+base_workflow_simulation_runs.created_by_type NOT NULL
+base_workflow_simulation_runs.fixture_set_fingerprint NOT NULL
+base_workflow_simulation_runs.id NOT NULL
+base_workflow_simulation_runs.mode NOT NULL
+base_workflow_simulation_runs.result_summary_json NULL
+base_workflow_simulation_runs.scenario_key NULL
+base_workflow_simulation_runs.simulation_resolved_snapshot_fingerprint NOT NULL
+base_workflow_simulation_runs.source_draft_version NULL
+base_workflow_simulation_runs.source_revision_id NULL
+base_workflow_simulation_runs.start_node_key NULL
+base_workflow_simulation_runs.state_version NOT NULL
+base_workflow_simulation_runs.status NOT NULL
+base_workflow_simulation_runs.workflow_definition_id NOT NULL
+base_workflow_traces.actor_id NULL
+base_workflow_traces.actor_type NOT NULL
+base_workflow_traces.core_evidence_json NOT NULL
+base_workflow_traces.data_classification NOT NULL
+base_workflow_traces.diagnostic_payload_json NULL
+base_workflow_traces.id NOT NULL
+base_workflow_traces.node_instance_id NULL
+base_workflow_traces.occurred_at NOT NULL
+base_workflow_traces.payload_schema_version NOT NULL
+base_workflow_traces.sequence_number NOT NULL
+base_workflow_traces.trace_type NOT NULL
+base_workflow_traces.workflow_instance_id NOT NULL
+base_workflow_validation_reports.coverage_summary_json NULL
+base_workflow_validation_reports.created_at NOT NULL
+base_workflow_validation_reports.draft_version NOT NULL
+base_workflow_validation_reports.id NOT NULL
+base_workflow_validation_reports.issues_json NOT NULL
+base_workflow_validation_reports.revision_id NULL
+base_workflow_validation_reports.status NOT NULL
+base_workflow_validation_reports.validator_version NOT NULL
+base_workflow_validation_reports.workflow_definition_id NOT NULL
+base_workflow_vector_documents.collection NOT NULL
+base_workflow_vector_documents.created_at NOT NULL
+base_workflow_vector_documents.document_key NOT NULL
+base_workflow_vector_documents.embedding_json NOT NULL
+base_workflow_vector_documents.id NOT NULL
+base_workflow_vector_documents.metadata_json NULL
+base_workflow_vector_documents.text NOT NULL
+base_workflow_vector_documents.updated_at NOT NULL
+base_workflow_waits.child_instance_id NULL
+base_workflow_waits.correlation_encoder_version NULL
+base_workflow_waits.correlation_hash_algorithm NULL
+base_workflow_waits.correlation_key NULL
+base_workflow_waits.correlation_value_hash NULL
+base_workflow_waits.created_at NULL
+base_workflow_waits.due_at NULL
+base_workflow_waits.event_name NULL
+base_workflow_waits.id NOT NULL
+base_workflow_waits.owning_node_instance_id NOT NULL
+base_workflow_waits.result_payload_json NULL
+base_workflow_waits.satisfied_at NULL
+base_workflow_waits.state_version NOT NULL
+base_workflow_waits.status NOT NULL
+base_workflow_waits.timeout_at NULL
+base_workflow_waits.updated_at NULL
+base_workflow_waits.wait_type NOT NULL
+base_workflow_waits.work_item_id NULL
+base_workflow_waits.workflow_instance_id NOT NULL
+base_workflow_webhook_bindings.created_at NOT NULL
+base_workflow_webhook_bindings.created_by NULL
+base_workflow_webhook_bindings.enabled NOT NULL
+base_workflow_webhook_bindings.id NOT NULL
+base_workflow_webhook_bindings.rotated_at NULL
+base_workflow_webhook_bindings.secret_hash NOT NULL
+base_workflow_webhook_bindings.workflow_definition_id NOT NULL
+base_workflow_webhook_bindings.workflow_revision_id NOT NULL

@@ -1,0 +1,11 @@
+---
+description: Workflow Designer — WorkflowDesignerWorkspace entry
+globs:
+  - src/features/workflow-designer/**
+alwaysApply: false
+---
+
+# Workflow Designer (`pageKey: workflow-designer`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "workflow-designer" })`
+- **Surface:** workspace `src/features/workflow-designer/components/WorkflowDesignerWorkspace.tsx` · page `src/features/workflow-designer/WorkflowDesignerPage.tsx` → `core:WorkflowDesigner` · API /api/workflow-designer · routes `src/server/routes/workflow-designer.routes.ts`

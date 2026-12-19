@@ -1,0 +1,216 @@
+{
+  "edgeModelId": "em_784d292c4bbcac55",
+  "tags": [
+    "vertical",
+    "nakhebin",
+    "read-only"
+  ],
+  "columnMeta": [
+    {
+      "columnName": "id",
+      "icon": "lucide:hash",
+      "formWidget": "number",
+      "required": true,
+      "searchRole": "basic",
+      "group": "Identity",
+      "sortOrder": 10
+    },
+    {
+      "columnName": "family_code",
+      "icon": "lucide:users",
+      "formWidget": "text",
+      "searchRole": "basic",
+      "group": "Identity",
+      "sortOrder": 20
+    },
+    {
+      "columnName": "first_name",
+      "formWidget": "text",
+      "searchRole": "basic",
+      "group": "Identity",
+      "sortOrder": 30
+    },
+    {
+      "columnName": "father_name",
+      "formWidget": "text",
+      "searchRole": "advanced",
+      "group": "Identity",
+      "sortOrder": 40
+    },
+    {
+      "columnName": "grandfather_name",
+      "formWidget": "text",
+      "searchRole": "advanced",
+      "group": "Identity",
+      "sortOrder": 50
+    },
+    {
+      "columnName": "family_name",
+      "formWidget": "text",
+      "searchRole": "basic",
+      "group": "Identity",
+      "sortOrder": 60
+    },
+    {
+      "columnName": "birth_year",
+      "formWidget": "text",
+      "searchRole": "basic",
+      "group": "Identity",
+      "sortOrder": 70
+    },
+    {
+      "columnName": "gender_code",
+      "formWidget": "lookup",
+      "searchRole": "advanced",
+      "group": "Identity",
+      "sortOrder": 80
+    },
+    {
+      "columnName": "phone1",
+      "formWidget": "text",
+      "searchRole": "basic",
+      "interfaceNotes": "Legacy VERTICAL_Nakhebin.Mobile.",
+      "group": "Contact",
+      "sortOrder": 90
+    },
+    {
+      "columnName": "phone2",
+      "formWidget": "text",
+      "searchRole": "advanced",
+      "interfaceNotes": "Legacy VERTICAL_Nakhebin.Phone.",
+      "group": "Contact",
+      "sortOrder": 100
+    },
+    {
+      "columnName": "region_id",
+      "formWidget": "number",
+      "developerNotes": "Electoral region; title from geo.",
+      "group": "Geo",
+      "sortOrder": 110
+    },
+    {
+      "columnName": "maktab_id",
+      "formWidget": "number",
+      "developerNotes": "Maktab id from geo.",
+      "group": "Geo",
+      "sortOrder": 120
+    },
+    {
+      "columnName": "member_id",
+      "icon": "lucide:link",
+      "formWidget": "lookup",
+      "searchRole": "advanced",
+      "group": "Link",
+      "sortOrder": 130
+    },
+    {
+      "columnName": "registered_case_code",
+      "formWidget": "lookup",
+      "searchRole": "advanced",
+      "developerNotes": "Picker filter: parent_id=220.015 (Nakhebin Join Tasjil State).",
+      "interfaceNotes": "Legacy Rigestered_Case_Id — مسجل on nakhebin roll.",
+      "group": "Election",
+      "sortOrder": 140
+    },
+    {
+      "columnName": "voted_on_2021",
+      "formWidget": "text",
+      "searchRole": "none",
+      "group": "Election",
+      "sortOrder": 150
+    },
+    {
+      "columnName": "voted_on_2023",
+      "formWidget": "text",
+      "searchRole": "none",
+      "group": "Election",
+      "sortOrder": 160
+    },
+    {
+      "columnName": "voted_on_2025",
+      "formWidget": "text",
+      "searchRole": "none",
+      "group": "Election",
+      "sortOrder": 170
+    },
+    {
+      "columnName": "created_at",
+      "formWidget": "datetime",
+      "searchRole": "none",
+      "group": "Audit",
+      "sortOrder": 180
+    },
+    {
+      "columnName": "updated_at",
+      "formWidget": "datetime",
+      "searchRole": "none",
+      "group": "Audit",
+      "sortOrder": 190
+    }
+  ],
+  "associationMeta": [
+    {
+      "relationKey": "ea_2bf8b29dbd344a4d",
+      "displayLabel": "Linked member",
+      "icon": "lucide:user",
+      "formWidget": "lookup"
+    },
+    {
+      "relationKey": "ea_e8cf8576d5314974",
+      "displayLabel": "Gender",
+      "formWidget": "lookup",
+      "developerNotes": "Shared platform gender vocab when available."
+    },
+    {
+      "relationKey": "physical:vertical_members.nakhebin_id->vertical_nakhebin.id:FK_vertical_members_nakhebin_id",
+      "displayLabel": "Members (nakhebin link)"
+    },
+    {
+      "relationKey": "physical:vertical_nakhebin.member_id->vertical_members.id:FK_vertical_nakhebin_member_id",
+      "displayLabel": "Nakhebin rows"
+    }
+  ],
+  "extensions": {
+    "story": "## Purpose\n\nRead-only national voter roll (~29M rows). Search with pagination only — never full grid load.\n\n## Scenarios\n\n- **S7** — search + link from call-center wizard (**S2** step 2).\n- **S2** — mandatory link for approved members; temporary area link type.\n\n## Rules\n\n- PK = legacy PerId.\n- `member_id` back-link when linked; geo titles from Geographic Divisions.",
+    "scenarioIds": [
+      "S2",
+      "S7"
+    ],
+    "columnGroupOrder": [
+      "Identity",
+      "Contact",
+      "Geo",
+      "Link",
+      "Election",
+      "Audit"
+    ],
+    "columnGroupPresentation": {
+      "Identity": {
+        "icon": "lucide:user",
+        "color": "text-amber-600"
+      },
+      "Contact": {
+        "icon": "lucide:phone",
+        "color": "text-sky-600"
+      },
+      "Geo": {
+        "icon": "lucide:map",
+        "color": "text-emerald-600"
+      },
+      "Link": {
+        "icon": "lucide:link",
+        "color": "text-cyan-600"
+      },
+      "Election": {
+        "icon": "lucide:vote",
+        "color": "text-indigo-600"
+      },
+      "Audit": {
+        "icon": "lucide:clock",
+        "color": "text-slate-500"
+      }
+    }
+  },
+  "created_at": "2026-09-16T13:15:04.897Z",
+  "updated_at": "2026-11-08T18:48:29.466Z"
+}

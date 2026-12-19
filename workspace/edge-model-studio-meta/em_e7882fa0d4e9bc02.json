@@ -1,0 +1,214 @@
+{
+  "edgeModelId": "em_e7882fa0d4e9bc02",
+  "tags": [
+    "vertical",
+    "security"
+  ],
+  "columnMeta": [
+    {
+      "columnName": "id",
+      "formWidget": "hidden",
+      "group": "Identity card",
+      "sortOrder": 10
+    },
+    {
+      "columnName": "member_id",
+      "formWidget": "lookup",
+      "required": true,
+      "searchRole": "basic",
+      "group": "Identity card",
+      "sortOrder": 20
+    },
+    {
+      "columnName": "can_get_identity_card_code",
+      "formWidget": "lookup",
+      "developerNotes": "Picker filter: parent_id=220.008 (Security Clearance Answer).",
+      "group": "Identity card",
+      "sortOrder": 30
+    },
+    {
+      "columnName": "can_get_identity_card_note",
+      "formWidget": "multiline",
+      "formWidgetProps": {
+        "rows": 2
+      },
+      "group": "Identity card",
+      "sortOrder": 40
+    },
+    {
+      "columnName": "can_get_responsibility_code",
+      "formWidget": "lookup",
+      "developerNotes": "Picker filter: parent_id=220.008 (Security Clearance Answer).",
+      "group": "Responsibility",
+      "sortOrder": 50
+    },
+    {
+      "columnName": "can_get_responsibility_note",
+      "formWidget": "multiline",
+      "formWidgetProps": {
+        "rows": 2
+      },
+      "group": "Responsibility",
+      "sortOrder": 60
+    },
+    {
+      "columnName": "allows_responsibility_code",
+      "formWidget": "lookup",
+      "developerNotes": "Picker filter: parent_id=220.008 (Security Clearance Answer).",
+      "group": "Responsibility",
+      "sortOrder": 70
+    },
+    {
+      "columnName": "allows_responsibility_note",
+      "formWidget": "multiline",
+      "formWidgetProps": {
+        "rows": 2
+      },
+      "group": "Responsibility",
+      "sortOrder": 80
+    },
+    {
+      "columnName": "can_join_general_body_code",
+      "formWidget": "lookup",
+      "developerNotes": "Picker filter: parent_id=220.008 (Security Clearance Answer).",
+      "group": "General body",
+      "sortOrder": 90
+    },
+    {
+      "columnName": "can_join_general_body_note",
+      "formWidget": "multiline",
+      "formWidgetProps": {
+        "rows": 2
+      },
+      "group": "General body",
+      "sortOrder": 100
+    },
+    {
+      "columnName": "created_by",
+      "formWidget": "lookup",
+      "searchRole": "none",
+      "group": "Audit",
+      "sortOrder": 110
+    },
+    {
+      "columnName": "created_at",
+      "formWidget": "datetime",
+      "searchRole": "advanced",
+      "group": "Audit",
+      "sortOrder": 120
+    }
+  ],
+  "associationMeta": [
+    {
+      "relationKey": "ea_1aafaa50c7d042b3",
+      "displayLabel": "Responsibility allowance",
+      "formWidget": "lookup",
+      "targetFilter": [
+        {
+          "column": "parent_id",
+          "op": "eq",
+          "value": "220.008"
+        },
+        {
+          "column": "is_active",
+          "op": "eq",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "relationKey": "ea_1c9b8066263b43b2",
+      "displayLabel": "General body clearance",
+      "formWidget": "lookup",
+      "targetFilter": [
+        {
+          "column": "parent_id",
+          "op": "eq",
+          "value": "220.008"
+        },
+        {
+          "column": "is_active",
+          "op": "eq",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "relationKey": "ea_2b431b3775304ab9",
+      "displayLabel": "Created by",
+      "icon": "lucide:user",
+      "formWidget": "lookup"
+    },
+    {
+      "relationKey": "ea_2e29fc64cc774a86",
+      "displayLabel": "Identity card clearance",
+      "formWidget": "lookup",
+      "targetFilter": [
+        {
+          "column": "parent_id",
+          "op": "eq",
+          "value": "220.008"
+        },
+        {
+          "column": "is_active",
+          "op": "eq",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "relationKey": "ea_b42893d8bfea45bb",
+      "displayLabel": "Member",
+      "formWidget": "lookup"
+    },
+    {
+      "relationKey": "ea_e9ca8c5a0e0b4512",
+      "displayLabel": "Responsibility clearance",
+      "formWidget": "lookup",
+      "targetFilter": [
+        {
+          "column": "parent_id",
+          "op": "eq",
+          "value": "220.008"
+        },
+        {
+          "column": "is_active",
+          "op": "eq",
+          "value": "true"
+        }
+      ]
+    }
+  ],
+  "extensions": {
+    "story": "## Purpose\n\nAppend-only structured security clearance rows per member (rename of legacy SecurityProfile table).\n\n## Scenarios\n\n- **S4** — identity card / responsibility / general body permissions.\n\n## Rules\n\n- Multiple rows per member allowed (history).\n- Answer codes: private-vertical / Security Clearance Answer.",
+    "scenarioIds": [
+      "S4"
+    ],
+    "columnGroupOrder": [
+      "Identity card",
+      "Responsibility",
+      "General body",
+      "Audit"
+    ],
+    "columnGroupPresentation": {
+      "Identity card": {
+        "icon": "lucide:id-card",
+        "color": "text-rose-600"
+      },
+      "Responsibility": {
+        "icon": "lucide:shield",
+        "color": "text-amber-600"
+      },
+      "General body": {
+        "icon": "lucide:users",
+        "color": "text-indigo-600"
+      },
+      "Audit": {
+        "icon": "lucide:clock",
+        "color": "text-slate-500"
+      }
+    }
+  },
+  "created_at": "2026-09-16T13:15:04.963Z",
+  "updated_at": "2026-11-08T18:48:31.281Z"
+}

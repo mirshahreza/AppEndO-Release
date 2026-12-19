@@ -1,0 +1,1 @@
+WFM-14 asset attachment payload

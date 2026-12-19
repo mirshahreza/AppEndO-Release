@@ -1,0 +1,39 @@
+import {
+  canAccessFunctionDoc,
+  type FunctionDocAccessPrincipal,
+  type ManagedFunctionOpenApiInput,
+} from '../../../shared/api/openapi/buildManagedFunctionOpenApi';
+import { openApiSpecService } from '../openApiSpec.service';
+import type { RouteAccessChecker } from './operationRegistry';
+import { normalizeRouteShape } from '../../../shared/api/contracts/api-catalog/routeShape';
+
+const ROUTE_INDEX_TTL_MS = 30_000;
+
+const routeKey = (method: string, path: string): string => `${method.toUpperCase()} ${normalizeRouteShape(path)}`;
+
+/**
+ * Same access rule the route's own guard applies to catalogued routes (Function Access Control on
+ * the built-in or managed function). A route that is not catalogued falls back to admin only, like
+ * `createBuiltInRouteGuard('ADMIN')`. The Express route is still the real gate (R1); this decides
+ * only what EndO may see and attempt (R2).
+ */
+export const createRouteAccessChecker = (
+  loadRoutes: () => Promise<ManagedFunctionOpenApiInput[]> = () => openApiSpecService.listAllRouteInputs(),
+): RouteAccessChecker => {
+  let index: Promise<Map<string, ManagedFunctionOpenApiInput>> | null = null;
+  let loadedAt = 0;
+  const getIndex = () => {
+    // Function access can change in Studio; a short TTL keeps EndO in step without a hook.
+    if (!index || Date.now() - loadedAt > ROUTE_INDEX_TTL_MS) {
+      loadedAt = Date.now();
+      index = loadRoutes().then((routes) => new Map(routes.map((route) => [routeKey(route.method, route.path), route])));
+      index.catch(() => { index = null; });
+    }
+    return index;
+  };
+  return async (route, principal: FunctionDocAccessPrincipal) => {
+    const input = (await getIndex()).get(routeKey(route.method, route.path));
+    if (!input) return principal.isAdmin;
+    return canAccessFunctionDoc(principal, input);
+  };
+};

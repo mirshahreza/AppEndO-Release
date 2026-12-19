@@ -1,0 +1,19 @@
+---
+description: Data Studio — EdgeModelModelerWorkspace entry
+globs:
+  - src/features/data-studio/**
+  - src/features/data-sources/**
+  - src/server/routes/data-sources.routes.ts
+  - src/server/routes/data-source-schema.routes.ts
+alwaysApply: false
+---
+
+# Data Studio (`pageKey: data-studio`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "data-studio" })`
+- **Surface:** workspace `src/features/data-studio/components/EdgeModelModelerWorkspace.tsx` · page `src/widgets/data-studio/DataStudioPage.tsx` → `core:DataStudio` · API /api/data-api · /api/data-sources · routes `src/server/routes/data-api.routes.ts` · `src/server/routes/data-sources.routes.ts` · `src/server/routes/data-source-schema.routes.ts`
+- **Contracts:** `src/shared/api/contracts/data-sources/`
+- **Connections:** create/edit UI on Data Sources page (`src/features/data-sources/`)
+- **Tests:** `src/features/data-studio/**/__tests__/`
+- **Edit lock:** page is **locked** under policy `all-locked` — do **not** edit these paths unless the operator's **current prompt** explicitly names `pageKey: data-studio`, route `data-studio`, or this page label.
+- **Policy:** `.cursor/rules/operator-page-edit-lock.mdc` · manifest `docs/ai/page-edit-locks.json`

@@ -1,0 +1,54 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ReleaseInfoService } from '../releaseInfo.service';
+
+const tempRoots: string[] = [];
+
+afterEach(() => {
+  for (const root of tempRoots.splice(0)) {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+function miniRepo(): string {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-release-svc-'));
+  tempRoots.push(root);
+  fs.mkdirSync(path.join(root, 'public'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'scripts', 'release-cut'), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, 'public', 'release-info.json'),
+    JSON.stringify({
+      releaseTag: 'release/v0.0.5',
+      platformVersion: '0.0.5',
+      verticalProductPackageVersion: '0.3.0',
+      standardsVersion: '1.0.0',
+      buildDateUtc: '2026-02-01T00:00:00.000Z',
+      commitSha: '11112222',
+    }),
+  );
+  fs.writeFileSync(
+    path.join(root, 'CHANGELOG.md'),
+    '# Changelog\n\n## [0.0.5] - 2026-02-01\n\n### Added\n\n- Item\n',
+  );
+  return root;
+}
+
+describe('ReleaseInfoService', () => {
+  it('reads release-info.json without leaking extra keys', () => {
+    const root = miniRepo();
+    const service = new ReleaseInfoService(root);
+    const info = service.getReleaseInfo();
+    expect(info.releaseTag).toBe('release/v0.0.5');
+    expect(info.commitSha).toBe('11112222');
+  });
+
+  it('parses changelog sections', () => {
+    const root = miniRepo();
+    const service = new ReleaseInfoService(root);
+    const changelog = service.getChangelog();
+    expect(changelog.sections).toHaveLength(1);
+    expect(changelog.sections[0].version).toBe('0.0.5');
+  });
+});

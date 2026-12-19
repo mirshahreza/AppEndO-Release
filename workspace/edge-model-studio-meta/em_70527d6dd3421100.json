@@ -1,0 +1,77 @@
+{
+  "edgeModelId": "em_70527d6dd3421100",
+  "tags": [
+    "vertical",
+    "username"
+  ],
+  "columnMeta": [
+    {
+      "columnName": "id",
+      "formWidget": "hidden",
+      "group": "Reservation",
+      "sortOrder": 10
+    },
+    {
+      "columnName": "username",
+      "formWidget": "text",
+      "required": true,
+      "searchRole": "basic",
+      "group": "Reservation",
+      "sortOrder": 20
+    },
+    {
+      "columnName": "member_id",
+      "formWidget": "lookup",
+      "searchRole": "basic",
+      "group": "Reservation",
+      "sortOrder": 30
+    },
+    {
+      "columnName": "reserved_at",
+      "formWidget": "datetime",
+      "searchRole": "advanced",
+      "group": "Reservation",
+      "sortOrder": 40
+    },
+    {
+      "columnName": "released_at",
+      "formWidget": "datetime",
+      "searchRole": "none",
+      "group": "Reservation",
+      "sortOrder": 50
+    }
+  ],
+  "associationMeta": [
+    {
+      "relationKey": "ea_1ae1accf7e9a4ddb",
+      "displayLabel": "Member",
+      "formWidget": "lookup"
+    },
+    {
+      "relationKey": "physical:vertical_username_repo.member_id->vertical_members.id:FK_vertical_username_repo_member_id",
+      "displayLabel": "Username reservations"
+    }
+  ],
+  "extensions": {
+    "story": "## Purpose\n\nPool of membership numbers (الرقم التياري). Public applicant tracking uses `vertical_members.id` only.\n\n## Scenarios\n\n- **S1** — numbers with `member_id IS NULL` are picked at random when local verification approves to active (`vertical_membership_apply_local_decision`).",
+    "scenarioIds": [
+      "S1"
+    ],
+    "columnGroupOrder": [
+      "Reservation",
+      "Audit"
+    ],
+    "columnGroupPresentation": {
+      "Reservation": {
+        "icon": "lucide:at-sign",
+        "color": "text-neutral-600"
+      },
+      "Audit": {
+        "icon": "lucide:clock",
+        "color": "text-slate-400"
+      }
+    }
+  },
+  "created_at": "2026-09-16T13:15:05.011Z",
+  "updated_at": "2026-11-08T18:48:31.563Z"
+}

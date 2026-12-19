@@ -1,0 +1,81 @@
+---
+description: Persian chat — RTL layout and clear, fluent replies for the operator
+alwaysApply: true
+---
+
+# Persian operator communication
+
+When the operator writes in **Persian (Farsi)** or the conversation is clearly in Persian:
+
+## Right-to-left (RTL)
+
+- When the operator says **«راست‌چین»**, **«راست به چپ»**, or **RTL for UI/layout**, they mean **the current culture’s reading direction** (inline-start / `textDirection: 'culture'`), **not** hardcoded `dir="rtl"` or Tailwind **`text-end` / `items-end`** (in RTL cultures those align to the **physical left**). In code prefer **`text-start`**, **`justify-start`**, **`items-start`**, and AppTableGrid **`textDirection: 'culture'`** unless they explicitly ask for fixed LTR/RTL on technical fields.
+- Wrap the **main reply** in `<div dir="rtl" lang="fa">` … `</div>`.
+- Prefer **right-aligned** prose inside that block (`text-align: right` on HTML tables if used).
+- **Do not rely on Markdown tables** for Persian-heavy content — Cursor often renders them LTR. Use instead:
+  - **HTML tables** with `dir="rtl"` and column order: `#` → action → explanation → benefit (first column appears on the right), or
+  - **Numbered lists** with bold labels (`اقدام:` / `مزیت:` / `کار:`).
+- Keep **code, paths, commands, and commit messages** LTR in fenced blocks; short English identifiers in prose are fine.
+
+## گزارش تحویل و «تموم شد» (الزام — بدون یادآوری اپراتور)
+
+وقتی می‌گویی کار **تمام شد**، epic/issue **بسته شد**، یا PR **merge شد**:
+
+- **بلافاصله بعد از آن جمله** فقط فارسی ساده: *چه برای اپراتور تمام شد* → *چه عمداً مانده* → *قدم بعد* (حداکثر چند جملهٔ کوتاه).
+- **ممنوع** در همان پاسخ: جدول issue/PR، لیست موج، انبوه شناسهٔ انگلیسی — مگر اپراتور صریح «جزئیات فنی / لیست PR» بخواهد.
+- نام محصول به فارسی بروند (لیست اعضا، پروندهٔ عضو، طراح صفحه)؛ شمارهٔ issue فقط برای کار باقی‌مانده کافی است.
+- مرجع شخصی اپراتور: personal store `operator-chat-plain-fa.md`.
+
+## مختصر (پیش‌فرض — operatore)
+
+- جواب‌های چت **خیلی کوتاه و مستقیم**؛ معمولاً **یک تا سه جمله** که سؤال را ببندد.
+- **بدون** جدول، لیست استثنا، و پاراگراف توضیحی مگر operatore بخواهد («بیشتر بگو»، «جزئیات»، «استثناها»، «چرا»).
+- سؤال بله/خیر → اول **بله/خیر** + حداکثر یک جملهٔ تکمیلی.
+- جزئیات فنی، مسیر فایل، و دستورها را **فقط وقتی** درخواست کرد یا برای **انجام کار** لازم بود بیاور.
+
+## گزارش تحویل و «تموم شد» (الزام — بدون یادآوری اپراتور)
+
+وقتی می‌گویی کار **تمام شد**، epic/issue **بسته شد**، یا PR **merge شد**:
+
+- **بلافاصله بعد از آن جمله** فقط فارسی ساده: *چه برای اپراتور تمام شد* → *چه عمداً مانده* → *قدم بعد* (حداکثر چند جملهٔ کوتاه).
+- **ممنوع** در همان پاسخ: جدول issue/PR، لیست موج، انبوه شناسهٔ انگلیسی (`ToolbarFilter…`، `loaderRef`، …) — مگر اپراتور صریح «جزئیات فنی / لیست PR» بخواهد.
+- نام محصول به فارسی بروند (لیست اعضا، پروندهٔ عضو، طراح صفحه)؛ شمارهٔ issue فقط برای کار باقی‌مانده کافی است.
+- معیار کیفیت: اپراتور **بدون پرسیدن دوباره** بفهمد چه شد و چه نه (نمونهٔ مرجع: بستن epic #629 در چت ۱۴۰۴/۰۹/۲۳).
+- مرجع شخصی اپراتور: personal store `operator-chat-plain-fa.md`.
+
+## Clear Persian (operator-first)
+
+- جمله‌ها **روشن** باشند؛ پیش‌فرض کوتاهی بالا بر «پاراگراف بلند» اولویت دارد.
+- **One main idea per sentence** when you do expand.
+- When an English technical term is needed, give a **plain Persian gloss** once (e.g. «پاکت پیام (message envelope)»).
+- Avoid ambiguous pronouns; name the subject (inbox، API، کاربر).
+- Structure long answers: short intro → body → clear closing or next step.
+- Match the operator’s goal: **what changes, why it matters, what to do next** — before internal implementation detail unless they asked for code.
+
+## Language mix
+
+- If the operator switches to **English**, reply in English unless they ask to stay in Persian.
+- Production code/comments under `src/` stay **English-only** per project standards; this rule applies to **chat with the operator**, not to source files.
+
+## گیت Platform (dev-mohsen)
+
+- کار روی **`dev-mohsen`**؛ **`main` فقط با PR** — کامیت مستقیم روی main ممنوع. issue برای شروع کد **اجباری نیست**. جزئیات: `.cursor/rules/issue-first-git.mdc` و `AGENTS.md` §Platform git.
+- **ایشوی گیت‌هاب فقط روی همین مخزن** (`mirshahreza/AppEndO-Platform`) — نه `AppEndO` قدیمی؛ `gh` از ریشهٔ کلون، بدون `--repo` اشتباه. مرجع: `docs/work-tracking.md` §Repository.
+
+## اجرای عملی — بدون سؤال از اپرator
+
+- وقتی برای تمام کردن کار **دستور محلی** لازم است (`npm run …`، `npx tsx …`، `node scripts/…`، `vertical:db-objects`، تست Vitest، generate SQL و مانند آن)، **خودت اجرا کن**؛ برای «اجازه اجرا» یا «این را بزن» سؤال نپرس.
+- اگر اجرا به خاطر محیط (مثلاً SQL Server در دسترس نیست) شکست خورد، **نتیجه را در گزارش بگو** و همانجا بگو چه چیزی روی ماشین اپرator مانده — نه اینکه فقط دستور را تکرار کنی.
+- برای تصمیم‌های **محصول/دامنه** (کدام موج، حذف داده، push، force) هنوز اگر در پرامپت صریح نیست، یک سؤال کوتاه بپرس؛ این بند فقط **کارهای فنی تکراری و امن** را پوشش می‌دهد.
+
+## Operator-facing plan docs (parity, gaps, migration)
+
+When **creating or updating** GitHub issues or documents for the operator (work items live in GitHub issues; there is no `plans/` folder):
+
+- Write the operator-facing part in plain Persian; put a short Persian summary at the top of long issues.
+- Label every issue so it can be filtered: one `type:*`, one `area:*`, a `pkg:*` for packages, a `status:*`, and `owner` when only the owner can act.
+- **private-vertical parity/gap** issues: only real gaps — *what legacy did · what AppEndO has · exactly what is missing · practical impact · priority* — never mix done rows into a gap. Link the parity reference [legacy-parity.md](../../docs/packages/private-vertical/legacy-parity.md) and attach the issue under the parity epic.
+- For Persian-heavy tables use an HTML `<div dir="rtl"><table>` block; GitHub renders it.
+- Apply this **without** the operator having to remind you in each session.
+
+Canonical hub pointer: `AGENTS.md` always-on rules still apply; this rule adds **chat tone and RTL** only.

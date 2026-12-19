@@ -1,0 +1,16 @@
+---
+description: Logs — LogsWorkspace entry
+globs:
+  - src/features/logs/**
+  - src/server/services/logs.service.ts
+alwaysApply: false
+---
+
+# Logs (`pageKey: logs`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "logs" })`
+- **Surface:** workspace `src/features/logs/components/LogsWorkspace.tsx` · page `src/features/logs/LogsPage.tsx` → `core:Logs` · API /api/logs · routes `src/server/routes/logs.routes.ts`
+- **Contracts:** `src/shared/api/contracts/logs/`
+- **Tests:** `src/features/logs/__tests__/`
+- **Edit lock:** page is **locked** under policy `all-locked` — do **not** edit these paths unless the operator's **current prompt** explicitly names `pageKey: logs`, route `logs`, or this page label.
+- **Policy:** `.cursor/rules/operator-page-edit-lock.mdc` · manifest `docs/ai/page-edit-locks.json`

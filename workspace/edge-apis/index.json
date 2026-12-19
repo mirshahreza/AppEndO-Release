@@ -1,0 +1,59 @@
+{
+  "schema": "append-edge-apis-index",
+  "schemaVersion": "1.0.0",
+  "updatedAt": "2026-12-17T13:20:12.687Z",
+  "apis": [
+    {
+      "id": "ea_ops_data_sources_pivot",
+      "fileName": "ea_ops_data_sources_pivot.json"
+    },
+    {
+      "id": "ea_ops_workflow_instances_pivot",
+      "fileName": "ea_ops_workflow_instances_pivot.json"
+    },
+    {
+      "id": "ea_ops_workflow_defs_pivot",
+      "fileName": "ea_ops_workflow_defs_pivot.json"
+    },
+    {
+      "id": "ea_ops_dead_letters_pivot",
+      "fileName": "ea_ops_dead_letters_pivot.json"
+    },
+    {
+      "id": "ea_ops_feedback_pivot",
+      "fileName": "ea_ops_feedback_pivot.json"
+    },
+    {
+      "id": "ea_ops_identities_pivot",
+      "fileName": "ea_ops_identities_pivot.json"
+    },
+    {
+      "id": "ea_ops_scope_memberships_pivot",
+      "fileName": "ea_ops_scope_memberships_pivot.json"
+    },
+    {
+      "id": "ea_ops_work_queue_pivot",
+      "fileName": "ea_ops_work_queue_pivot.json"
+    },
+    {
+      "id": "ea_ops_user_directory_pivot",
+      "fileName": "ea_ops_user_directory_pivot.json"
+    },
+    {
+      "id": "ea_ops_people_roles_pivot",
+      "fileName": "ea_ops_people_roles_pivot.json"
+    },
+    {
+      "id": "ea_ops_auth_events_pivot",
+      "fileName": "ea_ops_auth_events_pivot.json"
+    },
+    {
+      "id": "ea_ops_jobs_pivot",
+      "fileName": "ea_ops_jobs_pivot.json"
+    },
+    {
+      "id": "ea_ops_logs_pivot",
+      "fileName": "ea_ops_logs_pivot.json"
+    }
+  ]
+}

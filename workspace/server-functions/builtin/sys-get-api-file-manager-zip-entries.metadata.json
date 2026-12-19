@@ -1,0 +1,21 @@
+{
+  "schema": "append-builtin-function-metadata",
+  "schemaVersion": "1.0.0",
+  "id": "sys-get-api-file-manager-zip-entries",
+  "method": "GET",
+  "path": "/api/file-manager/zip/entries",
+  "createdAt": "2026-12-14T20:05:03.466Z",
+  "createdBy": null,
+  "updatedAt": "2026-12-14T20:05:03.466Z",
+  "updatedBy": null,
+  "accessControl": {
+    "accessMode": "specific",
+    "allowRoles": [
+      "DEVELOPER",
+      "ADMIN"
+    ],
+    "allowUsers": [],
+    "denyRoles": [],
+    "denyUsers": []
+  }
+}

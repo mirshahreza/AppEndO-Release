@@ -1,0 +1,872 @@
+[
+  {
+    "folder": "ai-assistant",
+    "file": "confirm-agent-destructive-action.md",
+    "titleFa": "چطور confirm gate برای git-write/… را بزنیم"
+  },
+  {
+    "folder": "ai-assistant",
+    "file": "open-ai-panel.md",
+    "titleFa": "چطور پنل AI را باز کنیم"
+  },
+  {
+    "folder": "ai-assistant",
+    "file": "resume-ai-session.md",
+    "titleFa": "چطور session AI را ادامه دهیم"
+  },
+  {
+    "folder": "ai-assistant",
+    "file": "select-agent-capabilities.md",
+    "titleFa": "چطور capability packs و MCP servers را انتخاب کنیم"
+  },
+  {
+    "folder": "ai-assistant",
+    "file": "start-new-ai-chat.md",
+    "titleFa": "چطور چت جدید AI شروع کنیم"
+  },
+  {
+    "folder": "ai-assistant",
+    "file": "switch-ai-mode-plan-ask-agent.md",
+    "titleFa": "چطور بین Plan / Ask / Agent جابه‌جا شویم"
+  },
+  {
+    "folder": "ai-assistant",
+    "file": "view-ai-trace-or-tool-calls.md",
+    "titleFa": "چطور trace/tool calls را ببینیم"
+  },
+  {
+    "folder": "auth",
+    "file": "change-own-password.md",
+    "titleFa": "چطور رمز خود را عوض کنیم"
+  },
+  {
+    "folder": "auth",
+    "file": "delete-own-account.md",
+    "titleFa": "چطور حساب خود را حذف کنیم"
+  },
+  {
+    "folder": "auth",
+    "file": "forgot-password.md",
+    "titleFa": "چطور بازیابی رمز را درخواست کنیم"
+  },
+  {
+    "folder": "auth",
+    "file": "login.md",
+    "titleFa": "چطور وارد سیستم شویم"
+  },
+  {
+    "folder": "auth",
+    "file": "logout.md",
+    "titleFa": "چطور خارج شویم"
+  },
+  {
+    "folder": "auth",
+    "file": "register.md",
+    "titleFa": "چطور ثبت‌نام کنیم (اگر فعال باشد)"
+  },
+  {
+    "folder": "auth",
+    "file": "reset-password.md",
+    "titleFa": "چطور رمز را با لینک reset عوض کنیم"
+  },
+  {
+    "folder": "auth",
+    "file": "revoke-a-session.md",
+    "titleFa": "چطور یک session را لغو کنیم"
+  },
+  {
+    "folder": "auth",
+    "file": "revoke-all-sessions.md",
+    "titleFa": "چطور همه sessionها را لغو کنیم"
+  },
+  {
+    "folder": "auth",
+    "file": "verify-email.md",
+    "titleFa": "چطور ایمیل را تأیید کنیم"
+  },
+  {
+    "folder": "auth",
+    "file": "view-active-sessions.md",
+    "titleFa": "چطور sessionهای فعال را ببینیم"
+  },
+  {
+    "folder": "auth",
+    "file": "view-my-audit-logs.md",
+    "titleFa": "چطور audit log خود را ببینیم"
+  },
+  {
+    "folder": "auto-crud",
+    "file": "auto-crud-configure-routes.md",
+    "titleFa": "چطور routeها را در ویزارد تنظیم کنیم"
+  },
+  {
+    "folder": "auto-crud",
+    "file": "auto-crud-create-functions-from-wizard.md",
+    "titleFa": "چطور functionهای ویزارد را persist کنیم"
+  },
+  {
+    "folder": "auto-crud",
+    "file": "auto-crud-pick-schema-table.md",
+    "titleFa": "چطور جدول/schema را در ویزارد انتخاب کنیم"
+  },
+  {
+    "folder": "auto-crud",
+    "file": "auto-crud-preview-generated-code.md",
+    "titleFa": "چطور کد تولیدشده را preview کنیم"
+  },
+  {
+    "folder": "auto-crud",
+    "file": "launch-auto-crud-wizard.md",
+    "titleFa": "چطور ویزارد Auto-CRUD را باز کنیم"
+  },
+  {
+    "folder": "base-info",
+    "file": "create-base-info-entry.md",
+    "titleFa": "چطور ردیف Base Info ایجاد کنیم"
+  },
+  {
+    "folder": "base-info",
+    "file": "delete-base-info-entry.md",
+    "titleFa": "چطور ردیف Base Info حذف کنیم"
+  },
+  {
+    "folder": "base-info",
+    "file": "edit-base-info-entry.md",
+    "titleFa": "چطور ردیف Base Info ویرایش کنیم"
+  },
+  {
+    "folder": "base-info",
+    "file": "expand-collapse-base-info-tree.md",
+    "titleFa": "چطور Expand/Collapse All درخت کنیم"
+  },
+  {
+    "folder": "base-info",
+    "file": "reorder-base-info-tree.md",
+    "titleFa": "چطور ترتیب درخت را تغییر دهیم"
+  },
+  {
+    "folder": "base-info",
+    "file": "search-base-info.md",
+    "titleFa": "چطور در Base Info جستجو کنیم"
+  },
+  {
+    "folder": "cache",
+    "file": "flush-all-cache.md",
+    "titleFa": "چطور همه cache را flush کنیم"
+  },
+  {
+    "folder": "cache",
+    "file": "flush-cache-namespace.md",
+    "titleFa": "چطور یک namespace cache را flush کنیم"
+  },
+  {
+    "folder": "cache",
+    "file": "open-cache-settings-modal.md",
+    "titleFa": "چطور Cache Settings modal را باز کنیم"
+  },
+  {
+    "folder": "cache",
+    "file": "view-cache-stats.md",
+    "titleFa": "چطور آمار cache را ببینیم"
+  },
+  {
+    "folder": "chat-history",
+    "file": "delete-chat-session.md",
+    "titleFa": "چطور session چت را حذف کنیم"
+  },
+  {
+    "folder": "chat-history",
+    "file": "open-chat-session-detail.md",
+    "titleFa": "چطور جزئیات یک session چت را باز کنیم"
+  },
+  {
+    "folder": "chat-history",
+    "file": "view-chat-history.md",
+    "titleFa": "چطور تاریخچه چت AI را ببینیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "add-component-from-palette.md",
+    "titleFa": "چطور از palette کامپوننت اضافه کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "create-new-layout.md",
+    "titleFa": "چطور layout جدید بسازیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "delete-layout.md",
+    "titleFa": "چطور layout را حذف کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "duplicate-layout.md",
+    "titleFa": "چطور layout را duplicate کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "edit-component-properties.md",
+    "titleFa": "چطور properties کامپوننت را ویرایش کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "edit-layout-canvas.md",
+    "titleFa": "چطور روی canvas ویرایش کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "edit-style-class-names.md",
+    "titleFa": "چطور Style/Class Name editor را استفاده کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "export-layout-to-git.md",
+    "titleFa": "چطور Export to Git کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "how-to-bind-component-data.md",
+    "titleFa": "چطور دادهٔ کامپوننت را bind کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "how-to-connect-api-binding.md",
+    "titleFa": "چطور API binding را وصل کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "how-to-customize-layout-grid-columns.md",
+    "titleFa": "چطور ستون‌های layout grid را سفارشی کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "open-component-designer.md",
+    "titleFa": "چطور Designer را باز کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "preview-layout.md",
+    "titleFa": "چطور preview بگیریم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "publish-layout.md",
+    "titleFa": "چطور layout را publish کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "rename-layout.md",
+    "titleFa": "چطور layout را rename کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "save-layout-draft.md",
+    "titleFa": "چطور draft را save کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "search-palette-components.md",
+    "titleFa": "چطور در palette جستجو کنیم"
+  },
+  {
+    "folder": "component-designer",
+    "file": "undo-redo-designer-changes.md",
+    "titleFa": "چطور Undo/Redo در Designer (اگر exposed)"
+  },
+  {
+    "folder": "dashboard",
+    "file": "customize-dashboard-widgets.md",
+    "titleFa": "چطور widgetهای dashboard را تنظیم کنیم (اگر UI دارد)"
+  },
+  {
+    "folder": "dashboard",
+    "file": "view-dashboard.md",
+    "titleFa": "چطور Dashboard را بخوانیم"
+  },
+  {
+    "folder": "data-sources",
+    "file": "create-data-source.md",
+    "titleFa": "چطور data source جدید اضافه کنیم"
+  },
+  {
+    "folder": "data-sources",
+    "file": "delete-data-source.md",
+    "titleFa": "چطور data source را حذف کنیم"
+  },
+  {
+    "folder": "data-sources",
+    "file": "edit-data-source.md",
+    "titleFa": "چطور data source را ویرایش کنیم"
+  },
+  {
+    "folder": "data-sources",
+    "file": "filter-sort-data-sources-grid.md",
+    "titleFa": "چطور grid data sources را فیلتر/مرتب کنیم"
+  },
+  {
+    "folder": "data-sources",
+    "file": "test-all-data-sources.md",
+    "titleFa": "چطور Test All connections بزنیم"
+  },
+  {
+    "folder": "data-sources",
+    "file": "test-data-source-connection.md",
+    "titleFa": "چطور اتصال یک source را تست کنیم"
+  },
+  {
+    "folder": "git",
+    "file": "configure-git-preferences.md",
+    "titleFa": "چطور Git preferences را تنظیم کنیم"
+  },
+  {
+    "folder": "git",
+    "file": "connect-git-repository.md",
+    "titleFa": "چطور repository را connect کنیم"
+  },
+  {
+    "folder": "git",
+    "file": "create-branch.md",
+    "titleFa": "چطور branch جدید بسازیم"
+  },
+  {
+    "folder": "git",
+    "file": "discard-local-changes.md",
+    "titleFa": "چطور تغییرات local را discard کنیم"
+  },
+  {
+    "folder": "git",
+    "file": "fetch-remote.md",
+    "titleFa": "چطور fetch کنیم"
+  },
+  {
+    "folder": "git",
+    "file": "pull-from-remote.md",
+    "titleFa": "چطور pull کنیم"
+  },
+  {
+    "folder": "git",
+    "file": "push-to-remote.md",
+    "titleFa": "چطور push کنیم"
+  },
+  {
+    "folder": "git",
+    "file": "stage-and-commit-changes.md",
+    "titleFa": "چطور stage و commit کنیم"
+  },
+  {
+    "folder": "git",
+    "file": "switch-branch.md",
+    "titleFa": "چطور branch عوض کنیم"
+  },
+  {
+    "folder": "git",
+    "file": "view-diff.md",
+    "titleFa": "چطور diff را ببینیم"
+  },
+  {
+    "folder": "git",
+    "file": "view-git-status.md",
+    "titleFa": "چطور status را ببینیم"
+  },
+  {
+    "folder": "jobs",
+    "file": "cancel-running-job.md",
+    "titleFa": "چطور job در حال اجرا را cancel کنیم (اگر UI دارد)"
+  },
+  {
+    "folder": "jobs",
+    "file": "filter-jobs-grid.md",
+    "titleFa": "چطور Jobs را فیلتر کنیم"
+  },
+  {
+    "folder": "jobs",
+    "file": "retry-failed-job.md",
+    "titleFa": "چطور job failed را retry کنیم (اگر UI دارد)"
+  },
+  {
+    "folder": "jobs",
+    "file": "view-jobs-list.md",
+    "titleFa": "چطور لیست Jobs را ببینیم"
+  },
+  {
+    "folder": "logs",
+    "file": "clear-logs.md",
+    "titleFa": "چطور Logs را clear کنیم (اگر UI دارد)"
+  },
+  {
+    "folder": "logs",
+    "file": "export-logs.md",
+    "titleFa": "چطور Logs را export کنیم (اگر UI دارد)"
+  },
+  {
+    "folder": "logs",
+    "file": "filter-application-logs.md",
+    "titleFa": "چطور Logs را فیلتر کنیم"
+  },
+  {
+    "folder": "logs",
+    "file": "view-application-logs.md",
+    "titleFa": "چطور Logs را ببینیم"
+  },
+  {
+    "folder": "my-apis",
+    "file": "create-my-api-connection.md",
+    "titleFa": "چطور connection شخصی API بسازیم (AC prep)"
+  },
+  {
+    "folder": "my-apis",
+    "file": "view-my-apis.md",
+    "titleFa": "چطور My APIs را ببینیم"
+  },
+  {
+    "folder": "platform-navigations",
+    "file": "edit-navigation.md",
+    "titleFa": "چطور navigation tree را ویرایش کنیم"
+  },
+  {
+    "folder": "platform-portals",
+    "file": "create-portal.md",
+    "titleFa": "چطور Portal جدید بسازیم"
+  },
+  {
+    "folder": "platform-portals",
+    "file": "delete-portal.md",
+    "titleFa": "چطور Portal را حذف کنیم"
+  },
+  {
+    "folder": "platform-portals",
+    "file": "edit-portal.md",
+    "titleFa": "چطور Portal را ویرایش کنیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "create-extension-package.md",
+    "titleFa": "چطور extension-only package بسازیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "create-plugin-via-builder.md",
+    "titleFa": "چطور با Package Builder plugin بسازیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "create-vertical-app-package.md",
+    "titleFa": "چطور vertical-app package بسازیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "delete-plugin.md",
+    "titleFa": "چطور plugin را حذف کنیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "disable-plugin.md",
+    "titleFa": "چطور plugin را غیرفعال کنیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "enable-plugin.md",
+    "titleFa": "چطور plugin را فعال کنیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "export-functions-to-package.md",
+    "titleFa": "چطور functionها را به package export کنیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "export-mount-to-package.md",
+    "titleFa": "چطور mount را به package export کنیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "export-theme-package.md",
+    "titleFa": "چطور theme package export کنیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "open-package-studio.md",
+    "titleFa": "چطور Package Studio را باز کنیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "preview-package-before-install.md",
+    "titleFa": "چطور manifest/conflict را قبل از install ببینیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "refresh-plugins-list.md",
+    "titleFa": "چطور لیست plugins را refresh کنیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "review-plugin-deployment-proposal.md",
+    "titleFa": "چطور deployment proposal را بررسی کنیم"
+  },
+  {
+    "folder": "plugins",
+    "file": "upload-install-plugin.md",
+    "titleFa": "چطور plugin ZIP نصب کنیم"
+  },
+  {
+    "folder": "roles",
+    "file": "create-role.md",
+    "titleFa": "چطور نقش جدید ایجاد کنیم"
+  },
+  {
+    "folder": "roles",
+    "file": "delete-role.md",
+    "titleFa": "چطور نقش را حذف کنیم"
+  },
+  {
+    "folder": "roles",
+    "file": "edit-role.md",
+    "titleFa": "چطور نقش را ویرایش کنیم"
+  },
+  {
+    "folder": "roles",
+    "file": "filter-sort-roles-grid.md",
+    "titleFa": "چطور grid نقش‌ها را فیلتر/مرتب کنیم"
+  },
+  {
+    "folder": "roles",
+    "file": "manage-role-attributes.md",
+    "titleFa": "چطور attributeهای نقش را ویرایش کنیم"
+  },
+  {
+    "folder": "scheduled-tasks",
+    "file": "create-scheduled-task.md",
+    "titleFa": "چطور Scheduled Task بسازیم"
+  },
+  {
+    "folder": "scheduled-tasks",
+    "file": "delete-scheduled-task.md",
+    "titleFa": "چطور Scheduled Task حذف کنیم"
+  },
+  {
+    "folder": "scheduled-tasks",
+    "file": "edit-scheduled-task.md",
+    "titleFa": "چطور Scheduled Task ویرایش کنیم"
+  },
+  {
+    "folder": "scheduled-tasks",
+    "file": "enable-disable-scheduled-task.md",
+    "titleFa": "چطور task را فعال/غیرفعال کنیم"
+  },
+  {
+    "folder": "server-functions",
+    "file": "configure-edge-function-settings.md",
+    "titleFa": "چطور Settings یک function را تنظیم کنیم"
+  },
+  {
+    "folder": "server-functions",
+    "file": "create-edge-function.md",
+    "titleFa": "چطور Server Function جدید بسازیم"
+  },
+  {
+    "folder": "server-functions",
+    "file": "delete-edge-function.md",
+    "titleFa": "چطور function را حذف کنیم"
+  },
+  {
+    "folder": "server-functions",
+    "file": "duplicate-edge-function.md",
+    "titleFa": "چطور function را duplicate کنیم (اگر UI دارد)"
+  },
+  {
+    "folder": "server-functions",
+    "file": "edit-edge-function-code.md",
+    "titleFa": "چطور کد function را ویرایش کنیم"
+  },
+  {
+    "folder": "server-functions",
+    "file": "filter-sort-server-functions-grid.md",
+    "titleFa": "چطور grid functions را فیلتر/مرتب کنیم"
+  },
+  {
+    "folder": "server-functions",
+    "file": "test-edge-function.md",
+    "titleFa": "چطور function را تست کنیم"
+  },
+  {
+    "folder": "server-functions",
+    "file": "view-edge-function-openapi.md",
+    "titleFa": "چطور Swagger/OpenAPI function را ببینیم"
+  },
+  {
+    "folder": "settings",
+    "file": "configure-auth-security-settings.md",
+    "titleFa": "چطور Auth &amp; Security را تنظیم کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "configure-cache-settings-section.md",
+    "titleFa": "چطور بخش Cache در Settings را تنظیم کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "configure-email-smtp.md",
+    "titleFa": "چطور Email/SMTP را تنظیم کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "configure-logging-settings.md",
+    "titleFa": "چطور تنظیمات Logs را عوض کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "configure-mcp-builtin-pack.md",
+    "titleFa": "چطور built-in MCP pack را تنظیم کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "configure-mcp-http-allowlist.md",
+    "titleFa": "چطور HTTP allowlist MCP را تنظیم کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "configure-mcp-inbound-host.md",
+    "titleFa": "چطور inbound MCP host را تنظیم کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "configure-mcp-web-search.md",
+    "titleFa": "چطور Web Search MCP را تنظیم کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "configure-pwa-settings.md",
+    "titleFa": "چطور PWA را تنظیم کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "configure-server-functions-settings.md",
+    "titleFa": "چطور تنظیمات سراسری Server Functions را عوض کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "create-ai-model.md",
+    "titleFa": "چطور AI Model اضافه کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "create-ai-provider.md",
+    "titleFa": "چطور AI Provider اضافه کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "create-mcp-server.md",
+    "titleFa": "چطور MCP Server اضافه کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "create-role-attribute-definition.md",
+    "titleFa": "چطور تعریف Role Attribute بسازیم"
+  },
+  {
+    "folder": "settings",
+    "file": "create-user-attribute-definition.md",
+    "titleFa": "چطور تعریف User Attribute بسازیم"
+  },
+  {
+    "folder": "settings",
+    "file": "delete-ai-model.md",
+    "titleFa": "چطور AI Model حذف کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "delete-ai-provider.md",
+    "titleFa": "چطور AI Provider حذف کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "delete-mcp-server.md",
+    "titleFa": "چطور MCP Server حذف کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "delete-role-attribute-definition.md",
+    "titleFa": "چطور Role Attribute را حذف کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "delete-user-attribute-definition.md",
+    "titleFa": "چطور User Attribute را حذف کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "edit-ai-model.md",
+    "titleFa": "چطور AI Model ویرایش کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "edit-ai-provider.md",
+    "titleFa": "چطور AI Provider ویرایش کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "edit-mcp-server.md",
+    "titleFa": "چطور MCP Server ویرایش کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "edit-role-attribute-definition.md",
+    "titleFa": "چطور Role Attribute را ویرایش کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "edit-user-attribute-definition.md",
+    "titleFa": "چطور User Attribute را ویرایش کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "manage-profile-fields.md",
+    "titleFa": "چطور Profile Fields را مدیریت کنیم"
+  },
+  {
+    "folder": "settings",
+    "file": "save-settings-changes.md",
+    "titleFa": "چطور تغییرات Settings را Save کنیم"
+  },
+  {
+    "folder": "shell",
+    "file": "change-grid-page-size.md",
+    "titleFa": "چطور page size grid را عوض کنیم"
+  },
+  {
+    "folder": "shell",
+    "file": "collapse-expand-sidebar.md",
+    "titleFa": "چطور sidebar را collapse/expand کنیم"
+  },
+  {
+    "folder": "shell",
+    "file": "how-to-configure-shell-navigation.md",
+    "titleFa": "چطور navigation پوسته را تنظیم کنیم"
+  },
+  {
+    "folder": "shell",
+    "file": "how-to-customize-shell-logo.md",
+    "titleFa": "چطور لوگوی پوسته را سفارشی کنیم"
+  },
+  {
+    "folder": "shell",
+    "file": "how-to-design-app-shell.md",
+    "titleFa": "چطور App Shell را طراحی کنیم"
+  },
+  {
+    "folder": "shell",
+    "file": "navigate-sidebar.md",
+    "titleFa": "چطور در sidebar navigate کنیم"
+  },
+  {
+    "folder": "shell",
+    "file": "open-profile-drawer.md",
+    "titleFa": "چطور profile drawer را باز کنیم"
+  },
+  {
+    "folder": "shell",
+    "file": "sort-filter-grid-column.md",
+    "titleFa": "چطور sort/filter ستون grid را استفاده کنیم"
+  },
+  {
+    "folder": "shell",
+    "file": "switch-grid-paging-infinite.md",
+    "titleFa": "چطور بین Paging و Infinite Scroll در grid عوض کنیم"
+  },
+  {
+    "folder": "shell",
+    "file": "use-about-app-modal.md",
+    "titleFa": "چطور About App را ببینیم"
+  },
+  {
+    "folder": "themes",
+    "file": "activate-theme.md",
+    "titleFa": "چطور theme را فعال کنیم"
+  },
+  {
+    "folder": "themes",
+    "file": "delete-theme.md",
+    "titleFa": "چطور theme را حذف کنیم"
+  },
+  {
+    "folder": "themes",
+    "file": "preview-theme.md",
+    "titleFa": "چطور theme را preview کنیم"
+  },
+  {
+    "folder": "themes",
+    "file": "set-default-theme.md",
+    "titleFa": "چطور theme پیش‌فرض تنظیم کنیم"
+  },
+  {
+    "folder": "themes",
+    "file": "upload-theme.md",
+    "titleFa": "چطور theme ZIP آپلود کنیم"
+  },
+  {
+    "folder": "users",
+    "file": "assign-user-roles.md",
+    "titleFa": "چطور نقش به کاربر بدهیم"
+  },
+  {
+    "folder": "users",
+    "file": "change-user-password-admin.md",
+    "titleFa": "چطور رمز کاربر را عوض کنیم (admin)"
+  },
+  {
+    "folder": "users",
+    "file": "create-user.md",
+    "titleFa": "چطور کاربر جدید ایجاد کنیم"
+  },
+  {
+    "folder": "users",
+    "file": "delete-user.md",
+    "titleFa": "چطور کاربر را حذف کنیم"
+  },
+  {
+    "folder": "users",
+    "file": "edit-user-profile.md",
+    "titleFa": "چطور پروفایل کاربر را ویرایش کنیم"
+  },
+  {
+    "folder": "users",
+    "file": "filter-sort-page-users-grid.md",
+    "titleFa": "چطور در grid کاربران فیلتر/مرتب‌سازی/صفحه‌بندی کنیم"
+  },
+  {
+    "folder": "users",
+    "file": "lock-user.md",
+    "titleFa": "چطور کاربر را قفل کنیم"
+  },
+  {
+    "folder": "users",
+    "file": "login-as-user.md",
+    "titleFa": "چطور Login As انجام دهیم"
+  },
+  {
+    "folder": "users",
+    "file": "manage-user-attributes.md",
+    "titleFa": "چطور attributeهای کاربر را ویرایش کنیم"
+  },
+  {
+    "folder": "users",
+    "file": "reset-user-password-admin.md",
+    "titleFa": "چطور رمز کاربر را reset کنیم (admin)"
+  },
+  {
+    "folder": "users",
+    "file": "unlock-user.md",
+    "titleFa": "چطور قفل کاربر را باز کنیم"
+  },
+  {
+    "folder": "users",
+    "file": "upload-user-profile-image.md",
+    "titleFa": "چطور تصویر پروفایل کاربر آپلود کنیم"
+  },
+  {
+    "folder": "users",
+    "file": "view-user-session-preview.md",
+    "titleFa": "چطور پیش‌نمایش session کاربر را ببینیم"
+  }
+]

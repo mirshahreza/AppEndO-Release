@@ -1,0 +1,163 @@
+import React from 'react';
+import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
+import { RouteNotFoundPage } from '../../shared/ui/RouteNotFoundPage';
+import { AppRouteLoading } from '../../components/AppRouteLoading';
+import { InstallGate } from '../../components/InstallGate';
+import {
+  DashboardSnapshotPage,
+  ForgotPasswordPage,
+  InstallPage,
+  RegisterPage,
+  ResetPasswordPage,
+  SharedWorkbookPage,
+  VerifyEmailPage,
+} from '../routes/lazyPages';
+import { Login } from '../../pages/Login';
+import { ComponentDesignerOutlinePreviewRoute } from './ComponentDesignerOutlinePreviewRoute';
+import { useAuth } from '../../contexts/AuthContext';
+import { ForcedPasswordChangePage } from '../../features/auth/ForcedPasswordChangePage';
+import { useOptionalPlatformConfig } from './PlatformConfigProvider';
+import { getEnabledCulturePackIds } from '../../core/culture/CultureRegistry';
+import { getRememberedCulturePackIds } from './cultureMountSessionCache';
+import { getNonCultureEnabledMounts } from './platformConfigHelpers';
+import { RootZonePage } from './RootZonePage';
+import { PublicCultureScope } from './PublicCultureScope';
+import { resolveInvalidCulturePrefixRedirect } from './LegacyAdminUrlResolver';
+import { getPublicPortalExtension } from './clientVerticalExtension';
+
+const ExperienceHost = React.lazy(() => {
+  void import('./LazyExperienceMountRuntimeProviders').then((module) => {
+    void module.preloadExperienceMountRuntimeProviders();
+  });
+  return import('./ExperienceHost').then((module) => ({ default: module.ExperienceHost }));
+});
+
+const UnmatchedPlatformRoute: React.FC = () => {
+  const { pathname } = useLocation();
+  const redirectPath = resolveInvalidCulturePrefixRedirect(pathname);
+  if (redirectPath) {
+    return <Navigate to={redirectPath} replace />;
+  }
+  return <RouteNotFoundPage variant="fullscreen" />;
+};
+
+const BootedPlatformRoutes: React.FC = () => {
+  const platformConfig = useOptionalPlatformConfig();
+  if (!platformConfig) {
+    return <AppRouteLoading />;
+  }
+  const { config, version, enabledCulturePackIds } = platformConfig;
+  const nonCultureMounts = getNonCultureEnabledMounts(config);
+  const rememberedCulturePackIds = getRememberedCulturePackIds();
+  const cultureRouteIds = (enabledCulturePackIds?.length ?? 0) > 0
+    ? enabledCulturePackIds
+    : rememberedCulturePackIds.length > 0
+      ? rememberedCulturePackIds
+      : getEnabledCulturePackIds();
+
+  return (
+    <Routes>
+      <Route path="/" element={<RootZonePage />} />
+      {nonCultureMounts.map((mount) => {
+        const routePath = mount.pathPrefix.replace(/^\//, '');
+        return (
+          <Route
+            key={`${mount.id}:${version}`}
+            path={`${routePath}/*`}
+            element={<ExperienceHost mountId={mount.id} />}
+          />
+        );
+      })}
+      {cultureRouteIds.map((cultureId) => (
+        <Route
+          key={`shared-workbook:${cultureId}:${version}`}
+          path={`${cultureId}/shared/workbooks/:workbookId`}
+          element={withPublicCulture(<SharedWorkbookPage />)}
+        />
+      ))}
+      {cultureRouteIds.map((cultureId) => (
+        <Route
+          key={`shared-dashboard-snapshot:${cultureId}:${version}`}
+          path={`${cultureId}/shared/dashboard-snapshots/:snapshotId`}
+          element={withPublicCulture(<DashboardSnapshotPage />)}
+        />
+      ))}
+      {cultureRouteIds.map((cultureId) => (
+        <Route
+          key={`culture:${cultureId}`}
+          path={`${cultureId}/*`}
+          element={<ExperienceHost mountId={cultureId} />}
+        />
+      ))}
+      <Route path="*" element={withPublicCulture(<UnmatchedPlatformRoute />)} />
+    </Routes>
+  );
+};
+
+const withPublicCulture = (element: React.ReactElement) => (
+  <PublicCultureScope>{element}</PublicCultureScope>
+);
+
+/** Member-facing public portal routes registered by the installed vertical, per culture. */
+const renderPublicPortalRoutes = (): React.ReactNode => {
+  const portal = getPublicPortalExtension();
+  if (!portal) {
+    return null;
+  }
+  const { Gate } = portal;
+  return (
+    <>
+      {getEnabledCulturePackIds().map((cultureId) => (
+        <React.Fragment key={`public-portal-${cultureId}`}>
+          {portal.routes.flatMap((route) => route.suffixPaths.map((suffixPath) => (
+            <Route
+              key={`${cultureId}:${route.key}:${suffixPath}`}
+              path={`${cultureId}/${portal.portalSegment}${suffixPath}`}
+              element={withPublicCulture(<Gate><route.Page /></Gate>)}
+            />
+          )))}
+        </React.Fragment>
+      ))}
+      {portal.legacyRedirects.map((redirect) => (
+        <Route
+          key={`legacy-redirect:${redirect.path}`}
+          path={redirect.path}
+          element={<Navigate to={redirect.to} replace />}
+        />
+      ))}
+    </>
+  );
+};
+
+/**
+ * #437 — a user who must change their password sees only the change-password screen. The server
+ * serves such a session the anonymous boot, so the signed-in experiences never resolve; the gate
+ * sits here, before experience routing.
+ */
+const SignedInPlatformRoutes: React.FC = () => {
+  const { isAuthenticated, mustChangePassword } = useAuth();
+  if (isAuthenticated && mustChangePassword) {
+    return withPublicCulture(<ForcedPasswordChangePage />);
+  }
+  return <BootedPlatformRoutes />;
+};
+
+export const PlatformAppRoutes: React.FC = () => (
+  <InstallGate>
+    <React.Suspense fallback={<AppRouteLoading />}>
+      <Routes>
+        <Route path="/install" element={withPublicCulture(<InstallPage />)} />
+        <Route path="/login" element={withPublicCulture(<Login />)} />
+        {renderPublicPortalRoutes()}
+        <Route path="/register" element={withPublicCulture(<RegisterPage />)} />
+        <Route path="/forgot-password" element={withPublicCulture(<ForgotPasswordPage />)} />
+        <Route path="/reset-password" element={withPublicCulture(<ResetPasswordPage />)} />
+        <Route path="/verify-email" element={withPublicCulture(<VerifyEmailPage />)} />
+        <Route path="/shared/workbooks/:workbookId" element={withPublicCulture(<SharedWorkbookPage />)} />
+        <Route path="/shared/dashboard-snapshots/:snapshotId" element={withPublicCulture(<DashboardSnapshotPage />)} />
+        <Route path="/studio/component-preview" element={<ComponentDesignerOutlinePreviewRoute />} />
+        <Route path="*" element={<SignedInPlatformRoutes />} />
+      </Routes>
+    </React.Suspense>
+  </InstallGate>
+);

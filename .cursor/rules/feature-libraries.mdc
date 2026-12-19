@@ -1,0 +1,17 @@
+---
+description: Libraries — LibrariesWorkspace entry
+globs:
+  - src/features/libraries/**
+  - src/server/routes/libraries.routes.ts
+  - src/server/services/libraries/**
+  - src/shared/api/contracts/libraries/**
+alwaysApply: false
+---
+
+# Libraries (`pageKey: libraries`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "libraries" })`
+- **Surface:** workspace `src/features/libraries/components/LibrariesWorkspace.tsx` · page `src/features/libraries/LibrariesPage.tsx` → `core:Libraries` · API /api/libraries · routes `src/server/routes/libraries.routes.ts`
+- **Contracts:** `src/shared/api/contracts/libraries/`
+- **Edit lock:** page is **locked** under policy `all-locked` — do **not** edit these paths unless the operator's **current prompt** explicitly names `pageKey: libraries`, route `libraries`, or this page label.
+- **Policy:** `.cursor/rules/operator-page-edit-lock.mdc` · manifest `docs/ai/page-edit-locks.json`

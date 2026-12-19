@@ -1,15 +1,153 @@
-# Operator-local — see source/CLONE_PROFILE.md
-source/settings.json
-source/settings.json.*
-source/settings.json.*.tmp
-source/settings.json.install-backup
-source/.env
-source/.env.*
-!source/.env.example
+node_modules/
+# Also a symlink/junction named node_modules (worktrees link it); `node_modules/` alone matches only directories.
+/node_modules
+build/
+release/
+dist/
+.release-cut-runs/
+.appendo-release-staging/
+.appendo-vertical-pack-staging/
+.appendo-vertical-pack-built-staging/
+.appendo-vertical-pack-bundles/
+.appendo-clone-work/
+releases/public/
+dev-dist/
+coverage/
+test-results/
+scripts/liveModelEval/results/
+tmp-prof/
+.DS_Store
+*.log
+.vertical-etl-*.log
+.tmp-*
+.env*
+!.env.example
+# Operator control-plane file at the repo root. Do not use a bare name — it also ignores
+# src/config/platform-registry/page-modules/settings.json.
 /settings.json
+/settings.json.*.tmp
 /deploy.bootstrap.local.json
 /deploy.secrets.env
 /deploy.secrets.json
+# Repo-root scratch — use workspace/temp/ (see runtimeDirs.workspaceTemp)
+/tmp-*
+/t[0-9].png
+/eua-usage.jsonl
+/knip-out.json
+/knip-safe-unexport.json
+/repair-*.log
+/settings.json.clone-oss-snapshot.json
+/settings.json.install-backup
+.appendo-git-credentials.json
+.appendo-workers-disabled
+
+# QA / smoke / overnight runner artifacts (keep run-*.mjs, README, QUEUE docs)
+workspace/**/screenshots/
+workspace/**/progress.json
+workspace/**/run.log
+workspace/**/overnight.log
+workspace/**/overnight.lock
+workspace/**/captures-after-smoke.done
+workspace/functional-pass/exhaustive-progress.json
+workspace/functional-pass/exhaustive-run.log
+workspace/functional-pass/exhaustive-catalog-matrix.json
+workspace/functional-pass/results.json
+workspace/functional-pass/*.out.log
+workspace/smoke-pass/queue-results*.json
+workspace/optimization-pass/reports/
+plugins-storage/
+packages-storage/
+# Package trees, overlay storage, and zip artifacts stay out of AppEndO-Platform.
+/packages/
+packages-storage-overlay/
+scripts/git-pack/*.zip
+runtime/package-artifacts/
+runtime/vertical-pack-backups/
+runtime/vertical-pack-cache/
+runtime/platform-ui-build.json
+workspace/temp/
+
+# Machine-local Studio overlays: auto-imported edge models / studio-meta for data
+# sources that are not the committed product source (ds_default_local). Merged at runtime.
+workspace/local/
+# Safety net if an overlay file is ever written under the tracked trees by mistake.
+workspace/edge-models/local/
+workspace/edge-model-studio-meta/local/
+workspace/culture-export/
+workspace/**/locks/
+workspace/designer/preview-logs/
+# Runtime draft catalog (reconciled from gitignored drafts/) — never dirty tracked index.json
+workspace/designer/index.runtime.json
+workspace/designer/drafts/
+workspace/designer/connectors/
+workspace/designer/exports/
+workspace/designer/audit/
+workspace/designer/comments/
+workspace/designer/staging-tokens/
+# Demo / personal publish history (keep .gitkeep tracked)
+workspace/designer/snapshots/math/
+workspace/designer/snapshots/test/
+workspace/designer/snapshots/portal-layouts/
+workspace/designer/snapshots/general/math-sum-two-numbers-calculator/
+workspace/endo/
+workspace/appendoo/
+workspace/models/
+workspace/feedback-attachments/
+workspace/files/
+workspace/**/workspace-embeddings.json
+*.onnx
+.ai-session-work/
+# Ephemeral agent scratch at repo root (issue bodies, epic JSON) — not product source
+/.agent-*
+/.issue-*.json
+# Cursor IDE scratch (issue/PR bodies, commit msg drafts) — not product source
+.cursor/tmp-*
+# Machine-local Claude Code launch profiles (skills under .claude/ stay tracked).
+.claude/launch.json
+# .NET build output embeds absolute machine paths. The public export skips obj/ and bin/ too.
+tools/olap-bridge/obj/
+tools/olap-bridge/bin/
+# Runtime log directory at the repo root (Pino). A bare `logs/` also ignores source folders
+# such as src/features/logs and src/server/domain/logs.
 /logs/
-/source/logs/
-.env
+
+# Local HTTP cookie jars / session dumps (never commit)
+cookies.txt
+*cookies.txt
+*-cookies.txt
+*.cookies
+
+# Optional product CSV import staging (optionalProductImportCsvStorage)
+/data/vertical-pack-imports/
+/data/vertical-pack-media/
+
+# Generated or local-only files that were committed by mistake
+/stats.html
+/stats-data.json
+/trace-out/
+/undefined
+runtime/designer/preview-logs/
+runtime/server-functions/locks/
+
+# Local file-manager package zip output (not committed artifacts)
+scripts/file-manager-pack/
+
+# Private keys and local throwaway optional-product license keypairs. Never commit these.
+scripts/vertical-pack/dev-license-*.pem
+*private*.pem
+*private*.key
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+id_ecdsa_sk
+id_ed25519_sk
+*.p12
+*.pfx
+
+/.ci-mssql-sa
+
+# appendo dev: per-worktree instance file and settings copy
+.appendo/
+# ci:local incremental tsc cache (scripts/ci/run-local.sh)
+/.cache/

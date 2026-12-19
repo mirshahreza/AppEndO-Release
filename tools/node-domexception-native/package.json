@@ -1,0 +1,8 @@
+{
+  "name": "node-domexception",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Native DOMException for packages that still import the deprecated node-domexception polyfill.",
+  "main": "index.cjs",
+  "type": "commonjs"
+}

@@ -1,7 +1,7 @@
 # Codebase Index (AI Navigation)
 
 > **Generated** — do not edit tables by hand. Regenerate: `npm run codegen:ai-index`
-> **Source:** `src/config/platform-registry/navigation/studio.json` · 2026-12-18T04:26:27.628Z
+> **Source:** `src/config/platform-registry/navigation/studio.json` · 2026-12-19T00:59:09.282Z
 
 This map answers **where things live**. Constraints: `AGENTS.md` + one `docs/standards/` shard (`docs/standards/INDEX.md`). Human-only bulk docs: `docs/archive/` (AI-index excluded).
 
@@ -51,6 +51,7 @@ See [`docs/architecture/experience-routing.md`](../architecture/experience-routi
 | `jobs` | Background Tasks | `src/features/jobs/` | /api/jobs | `JobsWorkspace` |
 | `libraries` | Libraries | `src/features/libraries/` | /api/libraries | `LibrariesWorkspace` |
 | `package-manager` | Package Manager | `src/features/packages/` | /api/packages, /api/package | `PackagesWorkspace` |
+| `page-comments` | Page comments | `—` | — | `—` |
 | `platform-portals` | Portals | `src/features/platform-portals/` | /api/platform | `PortalsPageView` |
 | `server-functions` | Server Functions | `src/features/server-functions/` | /api/core/server-functions, /api/functions | `ServerFunctionsWorkspace` |
 | `settings` | Settings | `src/features/settings/` | /api/settings, /api/ai, /api/mcp | `SettingsWorkspace` |
@@ -74,6 +75,7 @@ See [`docs/architecture/experience-routing.md`](../architecture/experience-routi
 | pageKey | Label | Feature | Notes |
 |---------|-------|---------|-------|
 | `api-talk` | api-talk | `src/features/api-talk/` | — |
+| `db-enrichment` | db-enrichment | `src/features/db-enrichment/` | — |
 | `dev-reference` | dev-reference | `src/features/dev-reference/` | — |
 | `feedback-inbox` | feedback-inbox | `—` | — |
 | `geographic-divisions` | geographic-divisions | `src/features/org-geo/` | Scoped Geographic Divisions tree UI over base_info root 100.5 (under Base) |
@@ -82,7 +84,6 @@ See [`docs/architecture/experience-routing.md`](../architecture/experience-routi
 | `my-inbox` | my-inbox | `—` | — |
 | `my-workbooks` | my-workbooks | `src/features/workbooks/` | — |
 | `organization-chart` | organization-chart | `src/features/org-geo/` | Scoped Organization tree UI over base_info root 100.4 (under Base) |
-| `page-comments` | page-comments | `—` | — |
 | `platform-navigations` | platform-navigations | `src/features/platform-navigations/` | — |
 | `platform-transfer` | platform-transfer | `src/features/platform-transfer/` | — |
 | `scheduled-tasks` | scheduled-tasks | `src/features/scheduled-tasks/` | — |

@@ -1,0 +1,32 @@
+{
+  "id": 214,
+  "mountId": "studio",
+  "routePattern": "db-enrichment",
+  "pageKey": "db-enrichment",
+  "enabled": true,
+  "auth": {
+    "accessMode": "specific",
+    "allowRoles": [
+      "ADMIN"
+    ],
+    "allowUsers": [],
+    "denyRoles": [],
+    "denyUsers": []
+  },
+  "nav": {
+    "label": "DB Enrichment",
+    "icon": "Sparkles",
+    "group": "Development",
+    "order": 7,
+    "description": "AI documentation of your databases: table purposes, column meanings, open questions and generated docs.",
+    "color": "text-violet-500"
+  },
+  "ownerPackageId": null,
+  "ownerPluginVersion": null,
+  "source": "experience-manifest",
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "createdBy": null,
+  "updatedAt": "2026-12-19T00:00:00.000Z",
+  "updatedBy": null,
+  "createdByUsername": null
+}

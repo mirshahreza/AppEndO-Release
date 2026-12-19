@@ -105,6 +105,24 @@
                 "denyRoles": [],
                 "denyUsers": []
               }
+            },
+            {
+              "pageKey": "db-enrichment",
+              "routePattern": "db-enrichment",
+              "label": "DB Enrichment",
+              "icon": "Sparkles",
+              "description": "AI documentation of your databases: table purposes, column meanings, open questions and generated docs.",
+              "iconColor": "text-violet-500",
+              "order": 3,
+              "auth": {
+                "accessMode": "specific",
+                "allowRoles": [
+                  "ADMIN"
+                ],
+                "allowUsers": [],
+                "denyRoles": [],
+                "denyUsers": []
+              }
             }
           ]
         },

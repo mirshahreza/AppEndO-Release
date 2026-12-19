@@ -253,7 +253,7 @@ Background job queue — scheduled and ad-hoc work claimed by the Jobs worker. S
 
 1. **Enqueue** — insert \`pending\` with \`job_type\`, payload, \`max_attempts\`, and optional not-before window.
 2. **Claim** — worker leases the row; only the lease holder may complete or fail it.
-3. **Run** — dispatch by \`job_type\`: \`edge_function\` (managed Server Function) or \`agent_task\`. Unknown types fail with a clear error.
+3. **Run** — dispatch by \`job_type\`: \`edge_function\` (managed Server Function), \`agent_task\`, or \`db_enrichment\`. Unknown types fail with a clear error.
 4. **Complete / fail** — success is terminal; failure retries until \`max_attempts\`, then stays failed for operator review.
 
 ## Rules

@@ -6,6 +6,11 @@ import {
   getAiChatSessionModel,
   getRoleMcpGrantModel,
 } from '../domain/ai/aiControlPlaneSequelizeModels';
+import {
+  getDbEnrichmentKnowledgeModel,
+  getDbEnrichmentQuestionModel,
+  getDbEnrichmentRunModel,
+} from '../domain/db-enrichment/dbEnrichmentSequelizeModels';
 import { getSettingsProfileFieldModel, getSettingsSectionModel } from '../domain/settings/settingsSequelizeModels';
 import { getBaseInfoModel, getContactMessageModel } from '../domain/base-info/baseInfoSequelizeModels';
 import {
@@ -84,6 +89,9 @@ export const CONTROL_PLANE_TABLE_MODELS: ReadonlyArray<(sequelize: Sequelize) =>
   getAiAgentRunModel,
   getStoredFileModel,
   getRoleMcpGrantModel,
+  getDbEnrichmentRunModel,
+  getDbEnrichmentQuestionModel,
+  getDbEnrichmentKnowledgeModel,
   getHotAppLogModel,
   getHotAuthAuditModel,
   getSampleMockStatusModel,

@@ -167,6 +167,36 @@ export const CONTROL_PLANE_TABLE_CONSTRAINTS: Readonly<Record<string, ControlPla
       },
     ],
   },
+  base_db_enrichment_knowledge: {
+    indexes: [
+      { name: 'uq_db_enrichment_knowledge_object', columns: ['data_source_id', 'object_type', 'object_name'], unique: true },
+      { name: 'idx_db_enrichment_knowledge_source', columns: ['data_source_id'], unique: false },
+    ],
+    foreignKeys: [],
+  },
+  base_db_enrichment_questions: {
+    indexes: [
+      { name: 'idx_db_enrichment_questions_source_status', columns: ['data_source_id', 'status', 'created_at DESC'], unique: false },
+      { name: 'idx_db_enrichment_questions_run', columns: ['run_id'], unique: false },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_db_enrichment_questions_run_id_fkey',
+        columns: ['run_id'],
+        table: 'base_db_enrichment_runs',
+        referencedColumns: ['id'],
+        onDelete: 'SET NULL',
+        onUpdate: 'NO ACTION',
+      },
+    ],
+  },
+  base_db_enrichment_runs: {
+    indexes: [
+      { name: 'idx_db_enrichment_runs_source_created', columns: ['data_source_id', 'created_at DESC'], unique: false },
+      { name: 'idx_db_enrichment_runs_status', columns: ['status'], unique: false },
+    ],
+    foreignKeys: [],
+  },
   base_info: {
     indexes: [
       { name: 'idx_base_info_parent_id', columns: ['parent_id'], unique: false },

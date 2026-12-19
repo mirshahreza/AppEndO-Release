@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "generatedAt": "2026-12-18T04:26:27.628Z",
+  "generatedAt": "2026-12-19T00:59:09.282Z",
   "source": {
     "navigation": "src/config/platform-registry/navigation/studio.json",
     "pageModulesDir": "src/config/platform-registry/page-modules"
@@ -249,6 +249,36 @@
       },
       "tests": "src/features/data-studio/__tests__/",
       "notes": "Schema explorer and EdgeModel APIs; connection create/edit UI also in Data Sources page"
+    },
+    {
+      "pageKey": "db-enrichment",
+      "label": "db-enrichment",
+      "menuGroup": null,
+      "routePattern": "db-enrichment",
+      "inStudioMenu": false,
+      "ui": {
+        "pageModule": "src/config/platform-registry/page-modules/db-enrichment.json",
+        "loaderRef": "core:DbEnrichment",
+        "page": "src/features/db-enrichment/DbEnrichmentPage.tsx",
+        "feature": "src/features/db-enrichment/",
+        "domain": null,
+        "workspace": "DbEnrichmentPageView"
+      },
+      "api": {
+        "routes": [
+          "src/server/routes/db-enrichment.routes.ts"
+        ],
+        "apiPrefixes": [
+          "/api/db-enrichment"
+        ],
+        "contracts": "src/shared/api/contracts/db-enrichment/",
+        "services": [
+          "src/server/services/db-enrichment/",
+          "src/server/domain/db-enrichment/"
+        ]
+      },
+      "tests": "src/features/db-enrichment/__tests__/",
+      "notes": null
     },
     {
       "pageKey": "dev-reference",
@@ -652,10 +682,10 @@
     },
     {
       "pageKey": "page-comments",
-      "label": "page-comments",
-      "menuGroup": null,
+      "label": "Page comments",
+      "menuGroup": "Development",
       "routePattern": "page-comments",
-      "inStudioMenu": false,
+      "inStudioMenu": true,
       "ui": {
         "pageModule": "src/config/platform-registry/page-modules/page-comments.json",
         "loaderRef": "core:PageCommentsHub",

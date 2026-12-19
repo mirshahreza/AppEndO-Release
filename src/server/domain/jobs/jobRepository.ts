@@ -1,6 +1,8 @@
 import type {
   AgentTaskJobEnvelope,
+  DbEnrichmentJobEnvelope,
   EnqueueAgentTaskJobInput,
+  EnqueueDbEnrichmentJobInput,
   EnqueueServerFunctionJobInput,
   JobRecord,
   JobStatus,
@@ -207,6 +209,56 @@ export const enqueueAgentTaskJob = async (input: EnqueueAgentTaskJobInput): Prom
   return fromDbId(row.get('id'));
 };
 
+export const buildDbEnrichmentJobPayload = (input: EnqueueDbEnrichmentJobInput): string => {
+  const envelope: DbEnrichmentJobEnvelope = {
+    runId: input.runId,
+    dataSourceId: input.dataSourceId,
+    scope: input.scope,
+    tables: input.tables,
+    modelId: input.modelId,
+    title: input.title ?? `DB enrichment for ${input.dataSourceId}`,
+  };
+  return JSON.stringify(envelope);
+};
+
+export const parseDbEnrichmentJobPayload = (raw: string | null): DbEnrichmentJobEnvelope | null => {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<DbEnrichmentJobEnvelope>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.runId || !parsed.dataSourceId) {
+      return null;
+    }
+    return {
+      runId: Number(parsed.runId),
+      dataSourceId: String(parsed.dataSourceId),
+      scope: parsed.scope === 'TABLES' ? 'TABLES' : 'FULL',
+      tables: Array.isArray(parsed.tables) ? parsed.tables.map(String) : undefined,
+      modelId: parsed.modelId ? String(parsed.modelId) : undefined,
+      title: parsed.title ? String(parsed.title) : undefined,
+    };
+  } catch {
+    return null;
+  }
+};
+
+export const enqueueDbEnrichmentJob = async (input: EnqueueDbEnrichmentJobInput): Promise<number> => {
+  const payloadJson = buildDbEnrichmentJobPayload(input);
+  const actor = input.createdBy !== undefined && input.createdBy !== null ? toDbBigint(input.createdBy) : null;
+
+  const row = await getJobModel().create({
+    jobType: 'db_enrichment',
+    status: 'pending',
+    progress: 0,
+    payloadJson,
+    createdBy: actor,
+    updatedBy: actor,
+    queuedAt: new Date(),
+    attemptCount: 0,
+    maxAttempts: 1, // a half-finished enrichment isn't safely retryable without dedup logic — a fresh manual run is the retry path.
+  });
+
+  return fromDbId(row.get('id'));
+};
 
 export const findActiveJobByCronSlot = async (
   scheduledTaskId: string,

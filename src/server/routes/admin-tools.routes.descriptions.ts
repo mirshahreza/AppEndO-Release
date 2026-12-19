@@ -4,9 +4,12 @@ import { coreOperation } from '../services/api-catalog/coreOperation';
 /**
  * #321 Phase 2 wave 2 — description contract of user-message-dispatches.routes.ts,
  * admin-user-message-dispatches.routes.ts, retention.routes.ts (dry run and destinations; running
- * retention deletes or archives history and is `chat-excluded`).
+ * retention deletes or archives history and is `chat-excluded`) and db-enrichment.routes.ts (the AI
+ * knowledge base about a database: runs, documentation, and the questions it asks admins).
  */
 
+const dataSourceId = { type: 'string', description: 'Data source id (from core.dataSources.list).', minLength: 1, maxLength: 200 } as const;
+const questionId = { type: 'integer', description: 'Question id (from core.dbEnrichment.questions).', minimum: 1 } as const;
 const dispatchFilters = {
   channel: { type: 'string', description: 'Only this channel, such as EMAIL or IN_APP.', maxLength: 40 },
   deliveryStatus: { type: 'string', description: 'Only this delivery state, such as SENT or FAILED.', maxLength: 40 },
@@ -96,6 +99,97 @@ export const ADMIN_TOOL_OPERATIONS: OperationDefinition[] = [
       properties: { scope: { type: 'string', description: 'logs, recordEvents, or all.', enum: ['logs', 'recordEvents', 'all'] } },
       additionalProperties: false,
     },
+    risk: 'write',
+    tags: ['idempotent'],
+  }),
+  coreOperation('core.dbEnrichment.runs', {
+    routes: [{ method: 'GET', path: '/api/db-enrichment/runs' }],
+    summary: 'Lists the AI enrichment runs of a database: when they ran and how they ended (admins).',
+    purpose: 'Answer "when was the database last documented".',
+    input: { type: 'object', properties: { dataSourceId }, required: ['dataSourceId'], additionalProperties: false },
+    output: { fields: [{ name: 'items', description: 'Enrichment runs, newest first: id, status, started and finished time, tables processed and error.' }] },
+    risk: 'read',
+    tags: ['idempotent'],
+  }),
+  coreOperation('core.dbEnrichment.start', {
+    routes: [{ method: 'POST', path: '/api/db-enrichment/runs' }],
+    summary: 'Starts an AI enrichment run, using the AI provider, that documents a database\'s tables and columns (admins).',
+    purpose: 'Build or refresh the knowledge base about a database.',
+    input: {
+      type: 'object',
+      properties: {
+        dataSourceId,
+        scope: { type: 'string', description: 'FULL (every table, default) or TABLES (only the tables named).', enum: ['FULL', 'TABLES'] },
+        tables: { type: 'array', description: 'Tables to document when scope is TABLES.', items: { type: 'string' } },
+      },
+      required: ['dataSourceId'],
+      additionalProperties: false,
+    },
+    risk: 'write',
+  }),
+  coreOperation('core.dbEnrichment.metrics', {
+    routes: [{ method: 'GET', path: '/api/db-enrichment/metrics' }],
+    summary: 'Reads how much of a database the knowledge base covers (admins).',
+    purpose: 'Answer "how well is this database documented".',
+    input: { type: 'object', properties: { dataSourceId }, required: ['dataSourceId'], additionalProperties: false },
+    output: { fields: [{ name: 'metrics', description: 'Coverage of the database: tables total and enriched, coverage, overall confidence, open questions, resolved and ambiguous columns.' }] },
+    risk: 'read',
+    tags: ['idempotent'],
+  }),
+  coreOperation('core.dbEnrichment.documentation', {
+    routes: [{ method: 'GET', path: '/api/db-enrichment/documentation' }],
+    summary: 'Reads the documentation the knowledge base built for a database (admins).',
+    purpose: 'Answer "what is the orders table for".',
+    input: { type: 'object', properties: { dataSourceId }, required: ['dataSourceId'], additionalProperties: false },
+    output: { fields: [{ name: 'documentation', description: 'Per table and view: purpose, column meanings, relations and confidence.' }] },
+    risk: 'read',
+    tags: ['idempotent'],
+  }),
+  coreOperation('core.dbEnrichment.questions', {
+    routes: [{ method: 'GET', path: '/api/db-enrichment/questions' }],
+    summary: 'Lists the questions the knowledge base asked admins about a database (admins).',
+    purpose: 'Answer "what does the AI need us to explain about our data".',
+    lookupFor: 'enrichment question',
+    input: {
+      type: 'object',
+      properties: {
+        dataSourceId,
+        status: { type: 'string', description: 'open, answered, dismissed, or all.', enum: ['open', 'answered', 'dismissed', 'all'] },
+      },
+      additionalProperties: false,
+    },
+    output: { fields: [{ name: 'items', description: 'Questions: id, table or column, question text, status, answer and when it was asked.' }] },
+    risk: 'read',
+    tags: ['idempotent'],
+  }),
+  coreOperation('core.dbEnrichment.answer', {
+    routes: [{ method: 'PATCH', path: '/api/db-enrichment/questions/:id' }],
+    summary: 'Answers a question of the knowledge base (admins).',
+    purpose: 'Teach the knowledge base what a table or column means.',
+    input: { type: 'object', properties: { id: questionId, answer: { type: 'string', description: 'The answer.', minLength: 1, maxLength: 8000 } }, required: ['id', 'answer'], additionalProperties: false },
+    risk: 'write',
+  }),
+  coreOperation('core.dbEnrichment.draftAnswer', {
+    routes: [{ method: 'POST', path: '/api/db-enrichment/questions/:id/draft' }],
+    summary: 'Drafts an answer to a question of the knowledge base with the AI provider, without saving it (admins).',
+    purpose: 'Suggest what a table or column means before an admin answers.',
+    input: {
+      type: 'object',
+      properties: {
+        id: questionId,
+        modelId: { type: 'string', description: 'Chat model to use; the default model when omitted.', minLength: 1, maxLength: 200 },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    output: { fields: [{ name: 'draft', description: 'The suggested answer text.' }] },
+    risk: 'write',
+  }),
+  coreOperation('core.dbEnrichment.dismiss', {
+    routes: [{ method: 'POST', path: '/api/db-enrichment/questions/:id/dismiss' }],
+    summary: 'Dismisses a question of the knowledge base without answering (admins).',
+    purpose: 'Clear a question that does not matter.',
+    input: { type: 'object', properties: { id: questionId }, required: ['id'], additionalProperties: false },
     risk: 'write',
     tags: ['idempotent'],
   }),

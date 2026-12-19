@@ -85,6 +85,7 @@ export const PAGE_KEY_TO_FEATURE: Record<string, string> = {
   'my-apis': 'my-apis',
   'base-components-dialog': 'base-components',
   'sql-console': 'sql-console',
+  'db-enrichment': 'db-enrichment',
   workbooks: 'workbooks',
   'my-workbooks': 'workbooks',
   'idea-foundry': 'idea-foundry',
@@ -125,6 +126,7 @@ const LOADER_REF_TO_FEATURE_PAGE: Record<string, string> = {
   'core:PlatformNavigations': 'src/features/platform-navigations/PlatformNavigationsPage.tsx',
   'core:PlatformTransfer': 'src/features/platform-transfer/PlatformTransferPage.tsx',
   'core:SqlConsole': 'src/features/sql-console/SqlConsolePage.tsx',
+  'core:DbEnrichment': 'src/features/db-enrichment/DbEnrichmentPage.tsx',
   'core:Workbooks': 'src/features/workbooks/WorkbooksPage.tsx',
   'core:MyWorkbooks': 'src/features/workbooks/MyWorkbooksPage.tsx',
   'core:IdeaFoundry': 'src/features/idea-foundry/IdeaFoundryPage.tsx',
@@ -255,6 +257,12 @@ const PAGE_API_MAP: Record<string, PageApiEntry> = {
     ],
     apiPrefixes: ['/api/data-sources'],
     contracts: 'src/shared/api/contracts/data-sources/',
+  },
+  'db-enrichment': {
+    routes: ['src/server/routes/db-enrichment.routes.ts'],
+    apiPrefixes: ['/api/db-enrichment'],
+    contracts: 'src/shared/api/contracts/db-enrichment/',
+    services: ['src/server/services/db-enrichment/', 'src/server/domain/db-enrichment/'],
   },
   'sql-console': {
     routes: ['src/server/routes/sql-console.routes.ts'],

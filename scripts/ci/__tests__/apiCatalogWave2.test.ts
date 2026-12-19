@@ -14,7 +14,7 @@ beforeAll(async () => {
 });
 
 /** Modules this wave describes in full. */
-const WAVE_2_PREFIX = /^\/api\/(feedback|workbooks|profile|record-policy|dashboard|about|user-message-dispatches|admin\/user-message-dispatches|retention|http-connections)(\/|$)/;
+const WAVE_2_PREFIX = /^\/api\/(feedback|workbooks|profile|record-policy|dashboard|about|user-message-dispatches|admin\/user-message-dispatches|db-enrichment|retention|http-connections)(\/|$)/;
 
 describe('wave 2 coverage (#321 Phase 2)', () => {
   it('leaves no wave-2 route undescribed (the old leftovers were decided in #31 Phase 2)', async () => {
@@ -49,6 +49,8 @@ const PROMPTS: Array<[string, string]> = [
   ['call the SMS service', 'core.httpConnections.call'],
   ['did the welcome email reach Ali', 'core.messageDispatches.all'],
   ['how much would retention clean up', 'core.retention.dryRun'],
+  ['questions the AI has about our database', 'core.dbEnrichment.questions'],
+  ['پایگاه دادهٔ اصلی را مستند کن', 'core.dbEnrichment.start'],
 ];
 
 describe('wave 2 search quality (#321 Phase 2)', () => {

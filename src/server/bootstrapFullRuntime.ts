@@ -89,6 +89,7 @@ import { ensureReservedScheduledStartFunctionRegistered } from './domain/workflo
 import { registerCoreActionPack } from './domain/workflow/actions/corePack';
 import { mountDataSourcesRoutes } from './routes/data-sources.routes';
 import { mountDashboardCanvasRoutes, mountDataSourcePivotRoute } from './routes/dashboard-canvas.routes';
+import { mountDbEnrichmentRoutes } from './routes/db-enrichment.routes';
 import { mountDataApiRoutes } from './routes/data-api.routes';
 import { mountServerFunctionRoutes } from './routes/server-functions.routes';
 import { mountFunctionsRoutes } from './routes/functions.routes';
@@ -334,6 +335,7 @@ export async function mountFullServerRoutes(
   mountDataSourcesRoutes(routeHost, { settingsPath, edgeDbQuery });
   mountDashboardCanvasRoutes(routeHost);
   mountDataSourcePivotRoute(routeHost);
+  mountDbEnrichmentRoutes(routeHost, { settingsPath, edgeDbQuery });
   mountDataApiRoutes(routeHost, { settingsPath, edgeDbQuery });
   mountFunctionsRoutes(routeHost, {
     discoverSystemRoutes: createSystemRouteDiscovery({ includePreviewCode: true }),

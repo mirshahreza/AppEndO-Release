@@ -1,8 +1,8 @@
 {
   "version": "1",
-  "generatedAt": "2026-12-18T04:26:27.704Z",
+  "generatedAt": "2026-12-19T00:59:09.310Z",
   "policy": "all-locked",
-  "pageCount": 43,
+  "pageCount": 45,
   "pages": [
     {
       "pageKey": "api-talk",
@@ -105,6 +105,19 @@
         "src/server/routes",
         "src/shared/api/contracts/data-sources",
         "src/server/services/data-api"
+      ],
+      "source": "feature-graph"
+    },
+    {
+      "pageKey": "db-enrichment",
+      "label": "db-enrichment",
+      "routePattern": "db-enrichment",
+      "searchRoots": [
+        "src/features/db-enrichment",
+        "src/server/routes",
+        "src/shared/api/contracts/db-enrichment",
+        "src/server/services/db-enrichment",
+        "src/server/domain/db-enrichment"
       ],
       "source": "feature-graph"
     },
@@ -269,6 +282,13 @@
         "src/server/services/package",
         "src/server/services/package-runtime"
       ],
+      "source": "feature-graph"
+    },
+    {
+      "pageKey": "page-comments",
+      "label": "Page comments",
+      "routePattern": "page-comments",
+      "searchRoots": [],
       "source": "feature-graph"
     },
     {

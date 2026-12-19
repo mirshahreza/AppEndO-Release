@@ -4,6 +4,7 @@ import { readControlPlaneDatabaseSettings } from './controlPlaneDatabase';
 import { parseSqlServerConnectionUrl } from './sqlServerControlPlaneUrl';
 import { isVerticalProductRuntimeEnabled } from '../verticals/serverVerticalImportBridge';
 import { readInstallSettings } from './installSettingsStore';
+import { ensureDbEnrichmentRunProgressLogColumn } from './controlPlaneEnrichmentSchemaPatches';
 import {
   CONTROL_PLANE_BOOT_MARKER_KEYS,
   CONTROL_PLANE_RUNTIME_PATCHES_VERSION,
@@ -63,6 +64,7 @@ export const ensureControlPlaneRuntimePatches = async (
   await ensureSqlServerUnicodeTextColumns(provider);
   await ensureSqlServerPerformanceIndexes(provider);
   await ensureUserProfileLegalEntityColumns(provider);
+  await ensureDbEnrichmentRunProgressLogColumn(provider);
   await ensureNationalCodeCheckDropped(provider);
   if (shouldRunVerticalProductRuntimePatches()) {
     await ensureVerticalNakhebinPhoneSchema(provider);

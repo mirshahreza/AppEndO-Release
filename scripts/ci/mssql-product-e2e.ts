@@ -346,7 +346,7 @@ async function main(): Promise<void> {
       // Wave 2
       'core.feedback.setStatus', 'core.workbooks.share', 'core.profile.setField', 'core.recordPolicy.explain',
       'core.settings.attributes', 'core.workflows.publish', 'core.dataApi.publish', 'core.httpConnections.call',
-      'core.messageDispatches.all', 'core.messageDispatches.send',
+      'core.messageDispatches.all', 'core.messageDispatches.send', 'core.dbEnrichment.questions',
     ];
     const missingWaveOps = waveIds.filter((id) => !operationsText.includes(`"${id}"`));
     if (missingWaveOps.length > 0) {

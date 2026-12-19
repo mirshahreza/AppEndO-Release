@@ -164,6 +164,21 @@
       "fileName": "em_77a1864205985a4f.json"
     },
     {
+      "schemaKey": "ds_default_local::TABLE::base_db_enrichment_knowledge",
+      "edgeModelId": "em_d2e99a751f346ff0",
+      "fileName": "em_d2e99a751f346ff0.json"
+    },
+    {
+      "schemaKey": "ds_default_local::TABLE::base_db_enrichment_questions",
+      "edgeModelId": "em_c319178dfbabc4e3",
+      "fileName": "em_c319178dfbabc4e3.json"
+    },
+    {
+      "schemaKey": "ds_default_local::TABLE::base_db_enrichment_runs",
+      "edgeModelId": "em_a075974987ca4a9d",
+      "fileName": "em_a075974987ca4a9d.json"
+    },
+    {
       "schemaKey": "ds_default_local::TABLE::base_idea_build_items",
       "edgeModelId": "em_145c38f55f23c7e2",
       "fileName": "em_145c38f55f23c7e2.json"

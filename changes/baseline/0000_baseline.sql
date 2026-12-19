@@ -424,6 +424,71 @@ IF OBJECT_ID(N'dbo.base_data_sources', N'U') IS NULL
     PRIMARY KEY CLUSTERED ([id])
   );
 
+IF OBJECT_ID(N'dbo.base_db_enrichment_knowledge', N'U') IS NULL
+  CREATE TABLE dbo.[base_db_enrichment_knowledge] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [data_source_id] nvarchar(1000) NOT NULL,
+    [object_type] nvarchar(1000) NOT NULL,
+    [object_name] nvarchar(1000) NOT NULL,
+    [table_purpose] nvarchar(max) NULL,
+    [table_confidence] float NULL,
+    [columns_json] nvarchar(max) NOT NULL CONSTRAINT [base_db_enrichment_knowledge_columns_json_df] DEFAULT ('[]'),
+    [relations_json] nvarchar(max) NOT NULL CONSTRAINT [base_db_enrichment_knowledge_relations_json_df] DEFAULT ('[]'),
+    [source_of_truth] nvarchar(1000) NOT NULL CONSTRAINT [base_db_enrichment_knowledge_source_of_truth_df] DEFAULT ('INFERRED'),
+    [last_enriched_run_id] bigint NULL,
+    [stale_since] datetime2(7) NULL,
+    [created_at] datetime2(7) NULL CONSTRAINT [base_db_enrichment_knowledge_created_at_df] DEFAULT (getdate()),
+    [updated_at] datetime2(7) NULL CONSTRAINT [base_db_enrichment_knowledge_updated_at_df] DEFAULT (getdate()),
+    CONSTRAINT [base_db_enrichment_knowledge_pkey] PRIMARY KEY CLUSTERED ([id]),
+    CONSTRAINT [uq_db_enrichment_knowledge_object] UNIQUE NONCLUSTERED ([data_source_id], [object_type], [object_name])
+  );
+
+IF OBJECT_ID(N'dbo.base_db_enrichment_questions', N'U') IS NULL
+  CREATE TABLE dbo.[base_db_enrichment_questions] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [data_source_id] nvarchar(1000) NOT NULL,
+    [run_id] bigint NULL,
+    [object_type] nvarchar(1000) NOT NULL,
+    [object_name] nvarchar(1000) NOT NULL,
+    [column_name] nvarchar(1000) NULL,
+    [kind] nvarchar(1000) NOT NULL,
+    [question] nvarchar(max) NOT NULL,
+    [reason_json] nvarchar(max) NOT NULL,
+    [candidates_json] nvarchar(max) NULL,
+    [status] nvarchar(1000) NOT NULL CONSTRAINT [base_db_enrichment_questions_status_df] DEFAULT ('open'),
+    [answer] nvarchar(max) NULL,
+    [answered_by] bigint NULL,
+    [answered_at] datetime2(7) NULL,
+    [created_at] datetime2(7) NULL CONSTRAINT [base_db_enrichment_questions_created_at_df] DEFAULT (getdate()),
+    [updated_at] datetime2(7) NULL CONSTRAINT [base_db_enrichment_questions_updated_at_df] DEFAULT (getdate()),
+    CONSTRAINT [base_db_enrichment_questions_pkey] PRIMARY KEY CLUSTERED ([id])
+  );
+
+IF OBJECT_ID(N'dbo.base_db_enrichment_runs', N'U') IS NULL
+  CREATE TABLE dbo.[base_db_enrichment_runs] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [data_source_id] nvarchar(1000) NOT NULL,
+    [scope] nvarchar(1000) NOT NULL CONSTRAINT [base_db_enrichment_runs_scope_df] DEFAULT ('FULL'),
+    [scope_tables_json] nvarchar(max) NULL,
+    [status] nvarchar(1000) NOT NULL CONSTRAINT [base_db_enrichment_runs_status_df] DEFAULT ('pending'),
+    [job_id] bigint NULL,
+    [model_id] nvarchar(1000) NULL,
+    [tables_total] int NOT NULL CONSTRAINT [base_db_enrichment_runs_tables_total_df] DEFAULT ((0)),
+    [tables_processed] int NOT NULL CONSTRAINT [base_db_enrichment_runs_tables_processed_df] DEFAULT ((0)),
+    [columns_resolved] int NOT NULL CONSTRAINT [base_db_enrichment_runs_columns_resolved_df] DEFAULT ((0)),
+    [columns_ambiguous] int NOT NULL CONSTRAINT [base_db_enrichment_runs_columns_ambiguous_df] DEFAULT ((0)),
+    [questions_created] int NOT NULL CONSTRAINT [base_db_enrichment_runs_questions_created_df] DEFAULT ((0)),
+    [overall_confidence] float NULL,
+    [progress_log_json] nvarchar(max) NULL,
+    [error_message] nvarchar(max) NULL,
+    [started_at] datetime2(7) NULL,
+    [finished_at] datetime2(7) NULL,
+    [created_at] datetime2(7) NULL CONSTRAINT [base_db_enrichment_runs_created_at_df] DEFAULT (getdate()),
+    [created_by] bigint NULL,
+    [updated_at] datetime2(7) NULL CONSTRAINT [base_db_enrichment_runs_updated_at_df] DEFAULT (getdate()),
+    CONSTRAINT [base_db_enrichment_runs_pkey] PRIMARY KEY CLUSTERED ([id])
+  );
+
 IF OBJECT_ID(N'dbo.base_direct_message_attachments', N'U') IS NULL
   CREATE TABLE dbo.[base_direct_message_attachments] (
     [id] bigint IDENTITY(1,1) NOT NULL,
@@ -1792,6 +1857,21 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_dashboard_widget_comments') AND name = N'ix_dash_widget_comments_thread')
   CREATE NONCLUSTERED INDEX [ix_dash_widget_comments_thread] ON dbo.[base_dashboard_widget_comments] ([page_id], [widget_node_id], [created_at]);
 
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_db_enrichment_knowledge') AND name = N'idx_db_enrichment_knowledge_source')
+  CREATE NONCLUSTERED INDEX [idx_db_enrichment_knowledge_source] ON dbo.[base_db_enrichment_knowledge] ([data_source_id]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_db_enrichment_questions') AND name = N'idx_db_enrichment_questions_run')
+  CREATE NONCLUSTERED INDEX [idx_db_enrichment_questions_run] ON dbo.[base_db_enrichment_questions] ([run_id]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_db_enrichment_questions') AND name = N'idx_db_enrichment_questions_source_status')
+  CREATE NONCLUSTERED INDEX [idx_db_enrichment_questions_source_status] ON dbo.[base_db_enrichment_questions] ([data_source_id], [status], [created_at] DESC);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_db_enrichment_runs') AND name = N'idx_db_enrichment_runs_source_created')
+  CREATE NONCLUSTERED INDEX [idx_db_enrichment_runs_source_created] ON dbo.[base_db_enrichment_runs] ([data_source_id], [created_at] DESC);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_db_enrichment_runs') AND name = N'idx_db_enrichment_runs_status')
+  CREATE NONCLUSTERED INDEX [idx_db_enrichment_runs_status] ON dbo.[base_db_enrichment_runs] ([status]);
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_direct_message_attachments') AND name = N'ix_direct_message_attachments_message')
   CREATE NONCLUSTERED INDEX [ix_direct_message_attachments_message] ON dbo.[base_direct_message_attachments] ([message_id]);
 
@@ -2166,6 +2246,9 @@ IF OBJECT_ID(N'dbo.base_contact_messages_topic_code_fkey', N'F') IS NULL
 
 IF OBJECT_ID(N'dbo.base_contact_messages_created_by_fkey', N'F') IS NULL
   ALTER TABLE dbo.[base_contact_messages] ADD CONSTRAINT [base_contact_messages_created_by_fkey] FOREIGN KEY ([created_by]) REFERENCES dbo.[base_users] ([id]);
+
+IF OBJECT_ID(N'dbo.base_db_enrichment_questions_run_id_fkey', N'F') IS NULL
+  ALTER TABLE dbo.[base_db_enrichment_questions] ADD CONSTRAINT [base_db_enrichment_questions_run_id_fkey] FOREIGN KEY ([run_id]) REFERENCES dbo.[base_db_enrichment_runs] ([id]);
 
 IF OBJECT_ID(N'dbo.base_info_parent_id_fkey', N'F') IS NULL
   ALTER TABLE dbo.[base_info] ADD CONSTRAINT [base_info_parent_id_fkey] FOREIGN KEY ([parent_id]) REFERENCES dbo.[base_info] ([id]);

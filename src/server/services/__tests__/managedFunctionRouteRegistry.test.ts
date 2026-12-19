@@ -73,6 +73,7 @@ describe('ManagedFunctionRouteRegistry', () => {
     expect(registry.isReservedApiPath('/api/idea-foundry/idea-1')).toBe(true);
     expect(registry.isReservedApiPath('/api/workbooks')).toBe(true);
     expect(registry.isReservedApiPath('/api/workbooks/wb-1/access')).toBe(true);
+    expect(registry.isReservedApiPath('/api/db-enrichment/questions/1/draft')).toBe(true);
     expect(registry.isReservedApiPath('/api/vertical-product/targhin-requests')).toBe(true);
     expect(registry.isReservedApiPath('/api/vertical-product/business-rules/docs')).toBe(true);
     expect(registry.isReservedApiPath('/api/vertical-product/targhin-requests/members/42/nego-notes')).toBe(true);

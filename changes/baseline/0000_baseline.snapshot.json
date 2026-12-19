@@ -3538,6 +3538,593 @@
       "checks": []
     },
     {
+      "name": "base_db_enrichment_knowledge",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "data_source_id",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "object_type",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "object_name",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "table_purpose",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "table_confidence",
+          "type": "float",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "columns_json",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_knowledge_columns_json_df",
+            "definition": "('[]')"
+          }
+        },
+        {
+          "name": "relations_json",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_knowledge_relations_json_df",
+            "definition": "('[]')"
+          }
+        },
+        {
+          "name": "source_of_truth",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_knowledge_source_of_truth_df",
+            "definition": "('INFERRED')"
+          }
+        },
+        {
+          "name": "last_enriched_run_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "stale_since",
+          "type": "datetime2(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetime2(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_knowledge_created_at_df",
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime2(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_knowledge_updated_at_df",
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_db_enrichment_knowledge_source",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "data_source_id"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "base_db_enrichment_knowledge_pkey",
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_db_enrichment_knowledge_object",
+          "kind": "unique-constraint",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "data_source_id",
+            "object_type",
+            "object_name"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [],
+      "checks": []
+    },
+    {
+      "name": "base_db_enrichment_questions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "data_source_id",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "run_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "object_type",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "object_name",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "column_name",
+          "type": "nvarchar(1000)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "kind",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "question",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "reason_json",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "candidates_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_questions_status_df",
+            "definition": "('open')"
+          }
+        },
+        {
+          "name": "answer",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "answered_by",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "answered_at",
+          "type": "datetime2(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetime2(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_questions_created_at_df",
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime2(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_questions_updated_at_df",
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_db_enrichment_questions_run",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "run_id"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "idx_db_enrichment_questions_source_status",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "data_source_id",
+            "status",
+            "created_at DESC"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "base_db_enrichment_questions_pkey",
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_db_enrichment_questions_run_id_fkey",
+          "columns": [
+            "run_id"
+          ],
+          "refTable": "base_db_enrichment_runs",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "NO_ACTION",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "name": "base_db_enrichment_runs",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "data_source_id",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "scope",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_runs_scope_df",
+            "definition": "('FULL')"
+          }
+        },
+        {
+          "name": "scope_tables_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_runs_status_df",
+            "definition": "('pending')"
+          }
+        },
+        {
+          "name": "job_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "model_id",
+          "type": "nvarchar(1000)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "tables_total",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_runs_tables_total_df",
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "tables_processed",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_runs_tables_processed_df",
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "columns_resolved",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_runs_columns_resolved_df",
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "columns_ambiguous",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_runs_columns_ambiguous_df",
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "questions_created",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_runs_questions_created_df",
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "overall_confidence",
+          "type": "float",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "progress_log_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "error_message",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "started_at",
+          "type": "datetime2(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "finished_at",
+          "type": "datetime2(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetime2(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_runs_created_at_df",
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "created_by",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "datetime2(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_runs_updated_at_df",
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_db_enrichment_runs_source_created",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "data_source_id",
+            "created_at DESC"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "idx_db_enrichment_runs_status",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "status"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "base_db_enrichment_runs_pkey",
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [],
+      "checks": []
+    },
+    {
       "name": "base_direct_message_attachments",
       "columns": [
         {

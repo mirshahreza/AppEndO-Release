@@ -4,6 +4,7 @@ export const APP_GRID_IDS = {
   roles: 'roles',
   plugins: 'plugins',
   dataSources: 'data-sources',
+  dbEnrichmentQuestions: 'db-enrichment.questions',
   logs: 'logs',
   recordEvents: 'record-events',
   recordEventHistory: 'record-event-history',

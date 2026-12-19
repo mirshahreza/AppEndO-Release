@@ -14,7 +14,7 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 | Numbered changes (`changes/*.sql`) | 12 |
 | App files with Sequelize `sync` (alter at boot) | 20 |
 | App files with `CREATE TABLE` | 6 |
-| App files with `ALTER TABLE` | 8 |
+| App files with `ALTER TABLE` | 9 |
 | App files with index DDL | 4 |
 | App files with procedure / view DDL | 1 |
 | App files that drop or rename | 5 |
@@ -28,6 +28,7 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 | --- | --- | --- |
 | `src/core/db/database.ts` | create-table, alter-table, index, drop-rename | `base_ai_agent_apply_snapshots`, `base_ai_agent_traces`, `base_ai_chat_sessions`, `base_auth_refresh_tokens`, `base_contact_messages`, `base_info` +15 |
 | `src/server/db/controlPlaneBootMarkers.ts` | create-table | — |
+| `src/server/db/controlPlaneEnrichmentSchemaPatches.ts` | alter-table | — |
 | `src/server/db/controlPlaneOwnedTables.ts` | create-table | — |
 | `src/server/db/controlPlaneProfileSchemaPatches.ts` | alter-table, drop-rename | `base_user_profiles` |
 | `src/server/db/controlPlaneSeed.ts` | alter-table | — |

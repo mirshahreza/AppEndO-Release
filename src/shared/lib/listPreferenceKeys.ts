@@ -23,6 +23,7 @@ export const APP_LIST_PREFERENCE_KEYS = {
   workbooks: 'workbooks',
   myWorkbooks: 'my-workbooks',
   ideaFoundry: 'idea-foundry',
+  dbEnrichmentQuestions: 'db-enrichment.questions',
   webFonts: 'web-fonts',
   aiModels: 'ai-models',
   platformPortals: 'platform-portals',

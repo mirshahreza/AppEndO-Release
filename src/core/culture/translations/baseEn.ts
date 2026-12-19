@@ -87,6 +87,8 @@ export const TRANSLATION_BASE_EN: Record<string, string> = {
   'nav.file-manager.description': 'Browse, preview, and manage files in workspace/ with optional project-root access.',
   'nav.sql-console': 'SQL Console',
   'nav.sql-console.description': 'Run read-only SELECT queries in a multi-document SQL console.',
+  'nav.db-enrichment': 'DB Enrichment',
+  'nav.db-enrichment.description': 'AI documentation of your databases: table purposes, column meanings, open questions and generated docs.',
   'nav.api-talk': 'API Talk',
   'nav.api-talk.description': 'Send HTTP requests, organize collections, and inspect responses from Studio.',
   'nav.group.development': 'Development',

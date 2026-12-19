@@ -45,6 +45,7 @@ export const PLATFORM_BUILTIN_PAGE_KEY_EXACT = [
   'client-components',
   'client-diagnostics',
   'data-api',
+  'db-enrichment',
   'geographic-divisions',
   'idea-foundry',
   'in-app-notifications',

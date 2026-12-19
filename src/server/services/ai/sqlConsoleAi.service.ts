@@ -13,6 +13,8 @@ import {
   tokenizeIdentifier,
 } from '../../utils/sqlSchemaSemantics';
 import type { DataSourcesService } from '../data-sources.service';
+import * as dbEnrichmentRepository from '../../domain/db-enrichment/dbEnrichmentRepository';
+import type { DbEnrichmentKnowledge } from '../../../shared/api/contracts/db-enrichment';
 
 const MAX_SNAPSHOT_CHARS = 4_000;
 const MAX_HISTORY_ITEMS = 20;
@@ -182,12 +184,35 @@ const buildSchemaContext = async (
     }),
   ]);
 
+  // Enrichment knowledge is a higher-trust layer in front of bare structure: when present at
+  // decent confidence, its one-line "meaning" rides along the plain name:type column entry.
+  // Structure (columns/types/PK) always still comes from live introspection above - enrichment
+  // is never the source of truth for structure, only for meaning, so schema drift can't go stale.
+  const MIN_KNOWLEDGE_CONFIDENCE = 0.7;
+  const knowledgeList = await dbEnrichmentRepository.listKnowledgeForDataSource(dataSourceId).catch((): DbEnrichmentKnowledge[] => []);
+  const knowledgeByObject = new Map(knowledgeList.map((entry) => [`${entry.objectType}:${entry.objectName}`, entry]));
+
   const lines = fieldEntries.map(({ item, fields }) => {
+    const knowledge = knowledgeByObject.get(`${item.objectType}:${item.name}`);
+    const columnMeaningByName = new Map((knowledge?.columns ?? [])
+      .filter((column) => column.confidence >= MIN_KNOWLEDGE_CONFIDENCE && column.meaning)
+      .map((column) => [column.columnName, column.meaning]));
+
     const columns = fields
       .slice(0, MAX_COLUMNS_PER_OBJECT)
-      .map((field) => `${field.name}${field.isPrimaryKey ? ' PK' : ''}:${field.dataType}`)
+      .map((field) => {
+        const base = `${field.name}${field.isPrimaryKey ? ' PK' : ''}:${field.dataType}`;
+        const meaning = columnMeaningByName.get(field.name);
+        return meaning ? `${base} — ${meaning}` : base;
+      })
       .join(', ');
-    return columns ? `${item.objectType} ${item.name} (${columns})` : `${item.objectType} ${item.name}`;
+    const purpose = knowledge?.tableConfidence !== null
+      && knowledge?.tableConfidence !== undefined
+      && knowledge.tableConfidence >= MIN_KNOWLEDGE_CONFIDENCE
+      && knowledge.tablePurpose
+      ? ` — ${knowledge.tablePurpose}`
+      : '';
+    return columns ? `${item.objectType} ${item.name}${purpose} (${columns})` : `${item.objectType} ${item.name}${purpose}`;
   });
 
   const uniqueRelations = new Map<string, SchemaRelationEdge>();
@@ -210,6 +235,18 @@ const buildSchemaContext = async (
     .slice(0, MAX_REFERENCE_EDGES_SAMPLED);
 
   const referenceDataLines = (await mapWithConcurrency(referenceEdgeCandidates, SCHEMA_INTROSPECTION_CONCURRENCY, async (edge) => {
+    // Enrichment already resolved this exact FK column's values with a real value glossary -
+    // skip the live sampling round trip entirely and use the stored answer.
+    const sourceKnowledge = knowledgeByObject.get(`TABLE:${edge.fromTable}`) ?? knowledgeByObject.get(`VIEW:${edge.fromTable}`);
+    const sourceColumnKnowledge = sourceKnowledge?.columns.find((column) => column.columnName === edge.fromColumn);
+    if (
+      sourceColumnKnowledge
+      && sourceColumnKnowledge.confidence >= 0.7
+      && sourceColumnKnowledge.valueGlossary?.length
+    ) {
+      return `Reference data for ${edge.toTable} (values used by ${edge.fromTable}.${edge.fromColumn}, from DB Enricher, use these exact stored values, do not guess): ${JSON.stringify(sourceColumnKnowledge.valueGlossary)}`;
+    }
+
     const sampleSql = buildScopedReferenceRowsSql(source.type, edge, MAX_REFERENCE_TABLE_ROWS + 1);
     if (!sampleSql) {
       return null;

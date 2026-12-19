@@ -13,7 +13,7 @@ Every Express route found under `src/server/routes` (issue #290). Rules: [`api-e
   server functions and Data API (edge API) routes whose access control is public. They are
   public only through those labels; their rate-limit group is inferred from the path.
 
-Totals: 758 routes, 49 public, 709 internal.
+Totals: 766 routes, 49 public, 717 internal.
 
 | Method | Path | Route check | Exposure | Rule | Group | File |
 |---|---|---|---|---|---|---|
@@ -292,6 +292,14 @@ Totals: 758 routes, 49 public, 709 internal.
 | GET | `/api/data-sources/schema-catalog` | session | internal |  |  | data-sources.routes.ts |
 | POST | `/api/data-sources/test-all` | session | internal |  |  | data-sources.routes.ts |
 | POST | `/api/data-sources/test-draft` | session | internal |  |  | data-sources.routes.ts |
+| GET | `/api/db-enrichment/documentation` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/metrics` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/questions` | none | internal |  |  | db-enrichment.routes.ts |
+| PATCH | `/api/db-enrichment/questions/:id([^/]+)` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/questions/:id([^/]+)/dismiss` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/questions/:id([^/]+)/draft` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/runs` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/runs` | none | internal |  |  | db-enrichment.routes.ts |
 | GET | `/api/dev-session` | none | public | core.dev-session | panel-bootstrap | devSession.routes.ts |
 | POST | `/api/dev-toolbar/impersonate` | session | internal |  |  | dev-toolbar.routes.ts |
 | DELETE | `/api/dev-toolbar/impersonate/:grantId` | session | internal |  |  | dev-toolbar.routes.ts |

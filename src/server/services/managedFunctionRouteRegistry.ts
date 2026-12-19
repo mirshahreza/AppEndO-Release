@@ -28,6 +28,7 @@ const RESERVED_API_PREFIXES = [
   '/api/api-catalog',
   '/api/functions',
   '/api/data-sources',
+  '/api/db-enrichment',
   '/api/data-api',
   '/api/core',
   '/api/packages',

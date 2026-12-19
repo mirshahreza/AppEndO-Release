@@ -1,0 +1,17 @@
+{
+  "pageKey": "db-enrichment",
+  "title": "DB Enrichment",
+  "loaderKind": "core",
+  "loaderRef": "core:DbEnrichment",
+  "defaultRoles": [
+    "ADMIN"
+  ],
+  "enabled": true,
+  "ownerPluginId": null,
+  "ownerPluginVersion": null,
+  "source": "manual",
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "createdBy": null,
+  "updatedAt": "2026-12-19T00:00:00.000Z",
+  "updatedBy": null
+}

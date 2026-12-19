@@ -89,3 +89,17 @@ export type EnqueueAgentTaskJobInput = {
   createdBy?: number | null;
 };
 
+/** DB Enricher — one job per DbEnrichmentRun row. */
+export type DbEnrichmentJobEnvelope = {
+  runId: number;
+  dataSourceId: string;
+  scope: 'FULL' | 'TABLES';
+  tables?: string[];
+  modelId?: string;
+  title?: string;
+};
+
+export type EnqueueDbEnrichmentJobInput = Omit<DbEnrichmentJobEnvelope, 'runId'> & {
+  runId: number;
+  createdBy?: number | null;
+};

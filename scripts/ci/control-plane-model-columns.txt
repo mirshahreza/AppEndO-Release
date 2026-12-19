@@ -70,6 +70,55 @@ base_contact_messages.title NOT NULL
 base_contact_messages.topic_code NOT NULL
 base_contact_messages.updated_at NULL
 base_contact_messages.updated_by NULL
+base_db_enrichment_knowledge.columns_json NOT NULL
+base_db_enrichment_knowledge.created_at NULL
+base_db_enrichment_knowledge.data_source_id NOT NULL
+base_db_enrichment_knowledge.id NOT NULL
+base_db_enrichment_knowledge.last_enriched_run_id NULL
+base_db_enrichment_knowledge.object_name NOT NULL
+base_db_enrichment_knowledge.object_type NOT NULL
+base_db_enrichment_knowledge.relations_json NOT NULL
+base_db_enrichment_knowledge.source_of_truth NOT NULL
+base_db_enrichment_knowledge.stale_since NULL
+base_db_enrichment_knowledge.table_confidence NULL
+base_db_enrichment_knowledge.table_purpose NULL
+base_db_enrichment_knowledge.updated_at NULL
+base_db_enrichment_questions.answer NULL
+base_db_enrichment_questions.answered_at NULL
+base_db_enrichment_questions.answered_by NULL
+base_db_enrichment_questions.candidates_json NULL
+base_db_enrichment_questions.column_name NULL
+base_db_enrichment_questions.created_at NULL
+base_db_enrichment_questions.data_source_id NOT NULL
+base_db_enrichment_questions.id NOT NULL
+base_db_enrichment_questions.kind NOT NULL
+base_db_enrichment_questions.object_name NOT NULL
+base_db_enrichment_questions.object_type NOT NULL
+base_db_enrichment_questions.question NOT NULL
+base_db_enrichment_questions.reason_json NOT NULL
+base_db_enrichment_questions.run_id NULL
+base_db_enrichment_questions.status NOT NULL
+base_db_enrichment_questions.updated_at NULL
+base_db_enrichment_runs.columns_ambiguous NOT NULL
+base_db_enrichment_runs.columns_resolved NOT NULL
+base_db_enrichment_runs.created_at NULL
+base_db_enrichment_runs.created_by NULL
+base_db_enrichment_runs.data_source_id NOT NULL
+base_db_enrichment_runs.error_message NULL
+base_db_enrichment_runs.finished_at NULL
+base_db_enrichment_runs.id NOT NULL
+base_db_enrichment_runs.job_id NULL
+base_db_enrichment_runs.model_id NULL
+base_db_enrichment_runs.overall_confidence NULL
+base_db_enrichment_runs.progress_log_json NULL
+base_db_enrichment_runs.questions_created NOT NULL
+base_db_enrichment_runs.scope NOT NULL
+base_db_enrichment_runs.scope_tables_json NULL
+base_db_enrichment_runs.started_at NULL
+base_db_enrichment_runs.status NOT NULL
+base_db_enrichment_runs.tables_processed NOT NULL
+base_db_enrichment_runs.tables_total NOT NULL
+base_db_enrichment_runs.updated_at NULL
 base_files.created_at NULL
 base_files.file_key NOT NULL
 base_files.id NOT NULL

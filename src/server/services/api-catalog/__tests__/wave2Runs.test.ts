@@ -35,7 +35,7 @@ const fakeDispatch = (reads: Record<string, unknown>) => {
 
 describe('route shapes', () => {
   it('drop a parameter pattern that contains a slash', () => {
-    expect(normalizeRouteShape('/api/feedback/items/:id([^/]+)/dismiss')).toBe('/api/feedback/items/:/dismiss');
+    expect(normalizeRouteShape('/api/db-enrichment/questions/:id([^/]+)/dismiss')).toBe('/api/db-enrichment/questions/:/dismiss');
     expect(normalizeRouteShape('/api/settings/attributes/:id(\\d+)')).toBe('/api/settings/attributes/:');
   });
 });

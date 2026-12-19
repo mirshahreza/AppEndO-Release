@@ -43,6 +43,7 @@ const CORE_REGISTRY_SYNC_PAGE_KEYS = [
   'idea-foundry',
   'my-workbooks',
   'in-app-notifications',
+  'db-enrichment',
 ] as const;
 
 const CORE_SHELL_SYNC_KEYS: readonly string[] = [];

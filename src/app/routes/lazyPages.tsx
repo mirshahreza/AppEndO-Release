@@ -77,6 +77,11 @@ export const DataStudioPage = lazyNamed(
   'DataStudioPage',
 );
 
+export const DbEnrichmentPage = lazyNamed(
+  () => import('../../features/db-enrichment/DbEnrichmentPage'),
+  'DbEnrichmentPage',
+);
+
 export const SqlConsolePage = lazyNamed(
   () => import('../../features/sql-console/SqlConsolePage'),
   'SqlConsolePage',

@@ -6,14 +6,17 @@ import {
   isJobCancelRequested,
   markJobCancelled,
   parseAgentTaskJobPayload,
+  parseDbEnrichmentJobPayload,
   parseServerFunctionJobPayload,
   updateJobProgress,
 } from '../../domain/jobs/jobRepository';
+import { failRun as failEnrichmentRun, appendRunLog as appendEnrichmentRunLog } from '../../domain/db-enrichment/dbEnrichmentRepository';
 import type { JobRecord } from '../../domain/jobs/jobTypes';
 import type { EdgeDbQueryFn } from '../server-function.service';
 import type { DataSourcesService } from '../data-sources.service';
 import { executeManagedFunctionForJob } from './jobServerFunctionExecutor';
 import { executeAgentTaskForJob, type AgentTaskJobResult } from './agentTaskJobExecutor';
+import { runEnrichment } from '../db-enrichment/dbEnrichmentService';
 import { findChatSessionForUser, updateChatSession } from '../../domain/ai/chatHistoryRepository';
 import { dispatchNotification } from '../notifications/notificationDispatch';
 import type { AgentTaskJobEnvelope } from '../../domain/jobs/jobTypes';
@@ -192,6 +195,46 @@ const processAgentTaskJob = async (job: JobRecord) => {
   }
 };
 
+/** DB Enricher — background schema/data understanding pass, one job per DbEnrichmentRun row. */
+const processDbEnrichmentJob = async (job: JobRecord, deps: JobWorkerDeps) => {
+  const envelope = parseDbEnrichmentJobPayload(job.payload_json);
+  if (!envelope) {
+    await failJob(job.id, 'Job payload is missing a valid DB enrichment envelope.');
+    return;
+  }
+
+  await updateJobProgress(job.id, 5, 'Starting DB enrichment…');
+  if (await isJobCancelRequested(job.id)) {
+    await markJobCancelled(job.id);
+    return;
+  }
+
+  try {
+    await runEnrichment(envelope, deps.dataSourcesService, async (processed, total, message) => {
+      const progress = total > 0 ? Math.round((processed / total) * 90) + 5 : 50;
+      await updateJobProgress(job.id, progress, message);
+    });
+
+    await updateJobProgress(job.id, 100, 'Completed');
+    await completeJob(job.id, { runId: envelope.runId, dataSourceId: envelope.dataSourceId });
+    logger.info('JobWorker', `Job #${job.id} completed (db enrichment run ${envelope.runId}).`, {
+      jobId: job.id,
+      runId: envelope.runId,
+      dataSourceId: envelope.dataSourceId,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'DB enrichment job execution failed.';
+    await failEnrichmentRun(envelope.runId, message).catch(() => undefined);
+    await appendEnrichmentRunLog(envelope.runId, `Failed: ${message}`).catch(() => undefined);
+    await failJob(job.id, message);
+    logger.error('JobWorker', `Job #${job.id} failed: ${message}`, {
+      jobId: job.id,
+      runId: envelope.runId,
+      dataSourceId: envelope.dataSourceId,
+    });
+  }
+};
+
 const processRetentionJob = async (job: JobRecord) => {
   const { executeRetention } = await import('../../domain/retention/retentionExecutor');
   const dryRun = (() => {
@@ -251,6 +294,8 @@ const processNextJob = async (deps: JobWorkerDeps): Promise<boolean> => {
       await processEdgeFunctionJob(job, deps);
     } else if (job.job_type === 'agent_task') {
       await processAgentTaskJob(job);
+    } else if (job.job_type === 'db_enrichment') {
+      await processDbEnrichmentJob(job, deps);
     } else if (job.job_type === 'record_event_purge') {
       await processRecordEventPurgeJob(job);
     } else if (job.job_type === 'record_event_retention' || job.job_type === 'log_retention') {

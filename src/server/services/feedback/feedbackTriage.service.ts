@@ -12,8 +12,10 @@ import {
   buildWorkTextUserPrompt,
   parseModelJson,
   platformFeedbackTextToolsAi,
+  type FeedbackAnswerSpec,
   type FeedbackTextToolsAi,
 } from './feedbackTextTools.service';
+import { z } from 'zod';
 
 /**
  * AI help with Feedback triage (#443): for one ticket, suggest a Subject (its label) and a
@@ -37,6 +39,21 @@ Suggest:
 Every reason is one short sentence. Never invent facts that are not in the ticket.
 Reply with one JSON object only, no markdown:
 {"subjectId":"<id or null>","subjectReason":"...","priority":"<priority>","priorityReason":"...","duplicates":[{"ticketId":"<id>","reason":"..."}],"questions":["..."]}`;
+
+/** #31 A5 — the answer's schema (structured output and repair rounds). */
+const triageIdValue = z.union([z.string(), z.number()]);
+export const TRIAGE_ANSWER: FeedbackAnswerSpec = {
+  task: 'feedback-triage',
+  name: 'ticket_triage',
+  schema: z.object({
+    subjectId: z.union([triageIdValue, z.null()]),
+    subjectReason: z.string().optional(),
+    priority: z.string(),
+    priorityReason: z.string().optional(),
+    duplicates: z.array(z.object({ ticketId: triageIdValue, reason: z.string() })),
+    questions: z.array(z.string()),
+  }),
+};
 
 const clip = (text: string | null, max: number): string => {
   const value = (text ?? '').replace(/\s+/g, ' ').trim();
@@ -149,7 +166,7 @@ export class FeedbackTriageService {
     ]);
     let raw: string;
     try {
-      raw = await this.ai.complete(TRIAGE_SYSTEM_PROMPT, buildTriageUserPrompt(ticket, subjects, candidates));
+      raw = await this.ai.complete(TRIAGE_SYSTEM_PROMPT, buildTriageUserPrompt(ticket, subjects, candidates), TRIAGE_ANSWER);
     } catch (error) {
       if (error instanceof FeedbackServiceError) throw error;
       const detail = error instanceof Error ? error.message : String(error);

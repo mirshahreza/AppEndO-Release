@@ -77,9 +77,6 @@ export async function executeInlineCodeAction(
     };
   }
 
-  if (workerResult.error) {
-    return { status: 'FAILED', errorCode: 'INLINE_CODE_EXECUTION_ERROR', errorClass: 'EXECUTION_ERROR', safeMessage: workerResult.error };
-  }
   if (!workerResult.responseCaptured) {
     return { status: 'FAILED', errorCode: 'INLINE_CODE_NO_RESPONSE', errorClass: 'EXECUTION_ERROR', safeMessage: 'Inline code did not call res.json(...) / res.send(...).' };
   }

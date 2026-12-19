@@ -52,6 +52,7 @@ async function listPlatformBlobSections(): Promise<PlatformBlobSectionRow[]> {
           'git',
           'appearancePortalDefaults',
           'platformRouteLoading',
+          'platformMessaging',
         ],
       },
     },

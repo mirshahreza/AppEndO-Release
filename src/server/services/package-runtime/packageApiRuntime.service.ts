@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import vm from 'vm';
 import AdmZip from 'adm-zip';
 import type { PackageManifest } from '../../../core/packages/PackageManifestValidator';
 import { transpileSandboxSource } from './sandboxTranspile';
@@ -13,9 +12,15 @@ import {
   isSafeRelativeEntry,
   resolveRuntimeEntryPath,
 } from './packageUiRuntime.service';
-import { safeRegexMatch } from '../../utils/safeRegex';
-import { validateJsonSchema } from '../../utils/jsonSchemaValidate';
-import { createDeveloperLibraryRequire } from '../libraries/developerLibraryRequire';
+import { runInIsolate } from '../../../core/api/isolate/isolatePool';
+import { ISOLATE_LIBRARY_REQUIRE_SOURCE } from '../../../core/api/isolate/isolateLibraryRequire';
+import { getDeveloperLibrariesRoot } from '../libraries/developerLibrariesStore';
+import {
+  PACKAGE_ISOLATE_MEMORY_MB,
+  PACKAGE_MODULE_SOURCE,
+  clampPackageTimeoutMs,
+  wrapPackageEntry,
+} from './packageIsolate';
 
 type ApiRuntimeExtractResult =
   | { ok: true; extractedCount: number }
@@ -320,6 +325,56 @@ function readApiHandlerSource(packageId: string, version: string, entry: string)
   return fs.readFileSync(absPath, 'utf8');
 }
 
+/**
+ * Package API handler surface on the isolate engine. The handler sees `module` / `exports`, `req`
+ * (body, query, params, method, headers, auth.roles), `res` (status / json / send / headersSent()),
+ * `util` (regexMatch / validateSchema) and `require` for developer libraries (source from the
+ * libraries folder only), plus the standard JavaScript built-ins. The response is captured inside
+ * the isolate and written to the HTTP response when the handler finishes.
+ */
+const PACKAGE_API_PRELUDE = String.raw`
+(() => {
+  const isolate = globalThis.__isolate;
+  delete globalThis.__isolate;
+  const data = isolate.data;
+
+  let responseStatusCode = 200;
+  let responseCaptured = false;
+  let responseContentType = 'json';
+  let responseBody;
+  const res = {
+    status: (statusCode) => {
+      responseStatusCode = Number(statusCode) || 200;
+      return res;
+    },
+    json: (body) => {
+      responseCaptured = true;
+      responseContentType = 'json';
+      responseBody = body;
+    },
+    send: (body) => {
+      responseCaptured = true;
+      responseContentType = 'send';
+      responseBody = body;
+    },
+    headersSent: () => responseCaptured,
+  };
+
+  const util = {
+    regexMatch: (pattern, text, options) => isolate.sync('regexMatch', [pattern, text, options]),
+    validateSchema: (schema, value) => isolate.sync('validateSchema', [schema, value]),
+  };
+
+  ${ISOLATE_LIBRARY_REQUIRE_SOURCE}
+  ${PACKAGE_MODULE_SOURCE}
+
+  Object.assign(globalThis, { req: data.req, res, util, require });
+  Object.defineProperty(globalThis, '__isolateOutput', {
+    value: () => isolate.encode({ responseStatusCode, responseCaptured, responseContentType, responseBody }),
+  });
+})();
+`;
+
 export async function executePluginApiHandler(
   match: PackageApiRouteMatch,
   req: Record<string, unknown>,
@@ -340,10 +395,7 @@ export async function executePluginApiHandler(
     };
   }
 
-  const timeoutMs = Math.min(
-    60_000,
-    Math.max(1_000, match.api.timeoutMs ?? options.timeoutMs ?? 3_000),
-  );
+  const timeoutMs = clampPackageTimeoutMs(match.api.timeoutMs ?? options.timeoutMs ?? 3_000);
 
   let compiledCode = '';
   try {
@@ -353,60 +405,57 @@ export async function executePluginApiHandler(
     return { ok: false, error: `Compile error: ${message}`, statusCode: 400 };
   }
 
-  const wrappedCode = `(async () => {
-    ${compiledCode}
-    const __pluginApiHandler = module.exports?.default ?? module.exports;
-    if (typeof __pluginApiHandler !== 'function') {
-      throw new Error('Package API handler must export a default async function.');
-    }
-    await __pluginApiHandler(req, res);
-  })()`;
-
-  const moduleRef = { exports: {} as Record<string, unknown> };
-  const sandboxEnv = {
-    module: moduleRef,
-    exports: moduleRef.exports,
-    req: {
-      ...req,
-      params: {
-        ...(typeof req.params === 'object' && req.params !== null ? req.params as Record<string, unknown> : {}),
-        ...match.params,
-      },
-      auth: {
-        roles: Array.isArray(options.authRoles) ? options.authRoles : [],
-      },
-    },
-    res: {
-      status: (statusCode: number) => {
-        res.status(statusCode);
-        return sandboxEnv.res;
-      },
-      json: (body: unknown) => {
-        res.json(body);
-      },
-      send: (body: unknown) => {
-        res.send(body);
-      },
-      headersSent: () => res.headersSent,
-    },
-    util: {
-      regexMatch: safeRegexMatch,
-      validateSchema: validateJsonSchema,
-    },
-    require: createDeveloperLibraryRequire(),
-  };
-
-  try {
-    const script = new vm.Script(wrappedCode, { filename: `package-api-${match.packageId}.js` });
-    const context = vm.createContext(sandboxEnv);
-    const execution = script.runInContext(context, { timeout: timeoutMs }) as Promise<void>;
-    await execution;
-    return { ok: true };
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Package API handler failed.';
+  const fail = (message: string): PackageApiHandlerResult => {
     if (!res.headersSent) {
       res.status(500).json({ success: false, error: message });
     }
     return { ok: false, error: message, statusCode: 500 };
+  };
+
+  let result;
+  try {
+    result = await runInIsolate({
+      label: 'Package API handler',
+      prelude: PACKAGE_API_PRELUDE,
+      code: wrapPackageEntry(compiledCode, { kind: 'Package API handler', callArgs: 'req, res' }),
+      filename: `package-api-${match.packageId}.js`,
+      data: {
+        req: {
+          ...req,
+          params: {
+            ...(typeof req.params === 'object' && req.params !== null ? req.params as Record<string, unknown> : {}),
+            ...match.params,
+          },
+          auth: {
+            roles: Array.isArray(options.authRoles) ? options.authRoles : [],
+          },
+        },
+      },
+      timeoutMs,
+      memoryLimitMb: PACKAGE_ISOLATE_MEMORY_MB,
+      libsRoot: getDeveloperLibrariesRoot(),
+    });
+  } catch (error: unknown) {
+    return fail(error instanceof Error ? error.message : 'Package API handler failed.');
   }
+
+  if (!result.ok) {
+    return fail(result.error);
+  }
+  const output = (result.output && typeof result.output === 'object' ? result.output : {}) as Record<string, unknown>;
+  if (output.responseCaptured !== true) {
+    return fail(result.stalled
+      ? 'Package API handler never finished: it awaited something that can never complete.'
+      : 'Package API handler finished without sending a response.');
+  }
+  if (res.headersSent) {
+    return { ok: true };
+  }
+  const reply = res.status(Number(output.responseStatusCode) || 200);
+  if (output.responseContentType === 'send') {
+    reply.send(output.responseBody);
+  } else {
+    reply.json(output.responseBody);
+  }
+  return { ok: true };
 }

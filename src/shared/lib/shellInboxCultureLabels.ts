@@ -2,10 +2,11 @@ import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { resolveCultureLabel } from '../../core/culture/cultureShellKeys';
 import type { PersonalInboxItem } from '../api/contracts/personal-inbox/types';
 const formatDispatchChannel = (t: TranslationFn | undefined, channel: string): string => {
-  if (channel === 'IN_APP') {
+  const kind = channel.split(':')[0];
+  if (kind === 'IN_APP') {
     return resolveCultureLabel(t, 'shell.inbox.messagesLedger.channel.inApp', 'In-app');
   }
-  if (channel === 'EMAIL') {
+  if (kind === 'EMAIL') {
     return resolveCultureLabel(t, 'shell.inbox.messagesLedger.channel.email', 'Email');
   }
   return channel;

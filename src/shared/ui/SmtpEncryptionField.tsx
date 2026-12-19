@@ -1,5 +1,6 @@
 import React from 'react';
 import { Lock, ShieldCheck } from 'lucide-react';
+import { useCultureT } from '../../core/culture/CultureContext';
 import {
   SMTP_ENCRYPTION_OPTIONS,
   smtpEncryptionToSecure,
@@ -36,6 +37,7 @@ export const SmtpEncryptionField: React.FC<SmtpEncryptionFieldProps> = ({
   accentClassName = 'border-rose-300 bg-rose-50/50',
   accentIconClassName = 'text-rose-700',
 }) => {
+  const t = useCultureT();
   const mode = smtpSecureToEncryption(value);
 
   const selectOption = (next: string) => {
@@ -51,8 +53,8 @@ export const SmtpEncryptionField: React.FC<SmtpEncryptionFieldProps> = ({
     <UiOptionCardGroup
       value={mode}
       onChange={selectOption}
-      ariaLabel="SMTP encryption"
-      label={showLabel ? 'Encryption' : undefined}
+      ariaLabel={t('settings.forms.email.encryption.label')}
+      label={showLabel ? t('settings.forms.email.encryption.label') : undefined}
       disabled={disabled}
       density={density}
       columns={2}
@@ -61,10 +63,10 @@ export const SmtpEncryptionField: React.FC<SmtpEncryptionFieldProps> = ({
       accentIconClassName={accentIconClassName}
       options={SMTP_ENCRYPTION_OPTIONS.map((option) => ({
         value: option.value,
-        title: option.title,
-        description: option.description,
-        shortDescription: option.shortDescription,
-        meta: `Typical port: ${option.typicalPort}`,
+        title: t(`settings.forms.email.encryption.${option.value}.title`),
+        description: t(`settings.forms.email.encryption.${option.value}.description`),
+        shortDescription: t(`settings.forms.email.encryption.${option.value}.short`),
+        meta: t('settings.forms.email.encryption.typicalPort').replace('{port}', String(option.typicalPort)),
         icon: SMTP_ENCRYPTION_ICONS[option.value],
       }))}
     />

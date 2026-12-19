@@ -170,6 +170,7 @@ export const buildDataApiManagedFunctionMetadata = (
     pathPattern: operation.pathPattern,
     query: operation.query,
     fields: operation.fields,
+    ...(operation.chatDescription ? { chatDescription: operation.chatDescription } : {}),
   },
   model: {
     objectName: model.objectName,

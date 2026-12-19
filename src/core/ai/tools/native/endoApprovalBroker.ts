@@ -32,6 +32,8 @@ export type EndoApprovalAsk = {
   detail?: string;
   /** #321 — translation key of the operation title shown above the subject. */
   titleKey?: string;
+  /** #31 (decision 13) — a runtime API's own title by culture id; shown instead of `titleKey`. */
+  titleTexts?: Record<string, string>;
   /**
    * #31 (decision 18) — an API call: the operation's input fields, pre-filled with the model's
    * arguments (secret values left out); the user may edit them, or fill in `missing` ones.

@@ -1,5 +1,8 @@
 import type { PackageManifest } from '../../../core/packages/PackageManifestValidator';
-import { validatePackageApiCatalogDocument } from '../../../core/packages/packageApiCatalogSidecar';
+import {
+  checkPackageApiCatalogDescriptions,
+  loadPackageApiCatalog,
+} from '../../../core/packages/packageApiCatalogDescriptions';
 import { parseManifestFile, resolveVersionForInstall } from '../../domain/package-domain/manifestRepository';
 import { getEnabledInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
 import { apiCatalogRepository } from '../../domain/api-catalog/apiCatalogRepository';
@@ -10,7 +13,7 @@ import {
   PKG_VERTICAL_SECONDARY_CATALOG_ID,
   // private-vertical-product-exclude:end
 } from '../../../shared/api/contracts/api-catalog/types';
-import { operationRegistry, type OperationDefinition } from '../api-catalog/operationRegistry';
+import { operationRegistry } from '../api-catalog/operationRegistry';
 import { readPackageZipTextEntry } from '../package/packageWorkspaceAssetInstall.service';
 import { isVerticalAppManifest, type AnyPackageManifest } from '../../../core/packages/PackageManifestValidator';
 
@@ -22,62 +25,49 @@ const PROTECTED_CATALOG_IDS = new Set<string>([
   // private-vertical-product-exclude:end
 ]);
 
-const readApiCatalogCapability = (
-  manifest: AnyPackageManifest,
-): { entry: string } | null => {
-  const caps = manifest.capabilities as { api_catalog?: Array<{ entry: string }> };
-  const entry = caps.api_catalog?.[0]?.entry?.trim();
-  return entry ? { entry } : null;
-};
+const zipEntryReader = (packageId: string, version: string) => (
+  (entry: string): string | null => readPackageZipTextEntry(packageId, version, entry)
+);
 
-const readDocument = (
+/**
+ * #31 Phase 2 (decision 13) — refuses a package whose operations fall short of the description bar,
+ * with the texts the package ships. Install and reinstall run it before anything changes.
+ */
+export function checkPackageApiCatalogBeforeInstall(
   packageId: string,
   version: string,
-  entry: string,
-): ReturnType<typeof validatePackageApiCatalogDocument> => {
-  const raw = readPackageZipTextEntry(packageId, version, entry);
-  if (raw === null) {
-    return { valid: false, errors: [`API catalog file "${entry}" is missing from the package artifact.`] };
-  }
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return validatePackageApiCatalogDocument(packageId, parsed);
-  } catch {
-    return { valid: false, errors: [`API catalog file "${entry}" is not valid JSON.`] };
-  }
-};
+  manifest: AnyPackageManifest,
+): ReturnType<typeof checkPackageApiCatalogDescriptions> {
+  if (isVerticalAppManifest(manifest)) return { ok: true };
+  return checkPackageApiCatalogDescriptions(packageId, manifest as PackageManifest, zipEntryReader(packageId, version));
+}
 
-const toOperations = (document: { operations: OperationDefinition[] }): OperationDefinition[] => (
-  document.operations.map((operation) => ({ ...operation }))
-);
+const registerCatalog = async (
+  packageId: string,
+  loaded: Extract<NonNullable<ReturnType<typeof loadPackageApiCatalog>>, { ok: true }>,
+): Promise<void> => {
+  const { catalog, operations } = loaded;
+  await apiCatalogRepository.upsertPackageCatalog({
+    packageId,
+    slug: catalog.slug?.trim() || packageId,
+    titleKey: catalog.titleKey,
+    sourceKind: catalog.sourceKind,
+    ownerKind: catalog.ownerKind ?? 'system',
+  });
+  operationRegistry.registerPackage(packageId, operations.map((operation) => ({ ...operation })));
+};
 
 export async function syncPackageApiCatalogFromInstall(
   packageId: string,
   version: string,
   manifest: PackageManifest,
 ): Promise<{ ok: true } | { ok: false; error: string; details?: string[] }> {
-  const capability = readApiCatalogCapability(manifest);
-  if (!capability) {
-    return { ok: true };
-  }
-
-  const validation = readDocument(packageId, version, capability.entry);
-  if (!validation.valid) {
-    return { ok: false, error: 'Invalid package API catalog document.', details: validation.errors };
-  }
-
-  const { catalog, operations } = validation.document;
-  const slug = catalog.slug?.trim() || packageId;
-  const ownerKind = catalog.ownerKind ?? 'system';
-
-  await apiCatalogRepository.upsertPackageCatalog({
-    packageId,
-    slug,
-    titleKey: catalog.titleKey,
-    sourceKind: catalog.sourceKind,
-    ownerKind,
-  });
-  operationRegistry.registerPackage(packageId, toOperations({ operations }));
+  const check = checkPackageApiCatalogDescriptions(packageId, manifest, zipEntryReader(packageId, version));
+  if (!check.ok) return check;
+  const loaded = loadPackageApiCatalog(packageId, manifest, zipEntryReader(packageId, version));
+  if (!loaded) return { ok: true };
+  if (!loaded.ok) return loaded;
+  await registerCatalog(packageId, loaded);
   return { ok: true };
 }
 
@@ -97,18 +87,9 @@ export async function reloadAllInstalledPackageApiCatalogOperations(): Promise<v
     if (!selection) continue;
     const manifest = parseManifestFile(selection.manifestPath);
     if (!manifest || isVerticalAppManifest(manifest)) continue;
-    const capability = readApiCatalogCapability(manifest);
-    if (!capability) continue;
-    const validation = readDocument(packageId, version, capability.entry);
-    if (!validation.valid) continue;
-    const { catalog, operations } = validation.document;
-    await apiCatalogRepository.upsertPackageCatalog({
-      packageId,
-      slug: catalog.slug?.trim() || packageId,
-      titleKey: catalog.titleKey,
-      sourceKind: catalog.sourceKind,
-      ownerKind: catalog.ownerKind ?? 'system',
-    });
-    operationRegistry.registerPackage(packageId, toOperations({ operations }));
+    // Already installed: register what it ships even if it predates the description bar.
+    const loaded = loadPackageApiCatalog(packageId, manifest, zipEntryReader(packageId, version));
+    if (!loaded?.ok) continue;
+    await registerCatalog(packageId, loaded);
   }
 }

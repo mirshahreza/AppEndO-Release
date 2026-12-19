@@ -600,6 +600,22 @@ export async function findUserIdEmailUsername(userId: number) {
   return { id: fromDbId(row.id), email: row.email, username: row.username };
 }
 
+/** Who a message goes to on any channel: email for EMAIL, mobile for PUSH and SMS-style HTTP channels. */
+export async function findUserMessagingContact(userId: number) {
+  const row = await getUserModel().findOne({
+    attributes: ['id', 'username', 'email', 'mobile'],
+    where: { id: toDbBigint(userId) },
+    raw: true,
+  });
+  if (!row) return undefined;
+  return {
+    id: fromDbId(row.id),
+    username: row.username,
+    email: (row.email ?? '').trim(),
+    mobile: (row.mobile ?? '').trim(),
+  };
+}
+
 export async function findUserIdEmail(userId: number) {
   const row = await getUserModel().findOne({
     attributes: ['id', 'email'],

@@ -4,11 +4,11 @@ Thank you for your interest in AppEndO. This document explains how to report iss
 
 ## Where contributions happen
 
-The **public distribution** for community feedback and contributions is:
+Day-to-day development happens in a **private upstream monorepo**. The **public distribution** for community feedback and contributions is:
 
 **[github.com/mirshahreza/AppEndO-Release](https://github.com/mirshahreza/AppEndO-Release)**
 
-Please open **issues** and **pull requests** against **AppEndO-Release** only. Upstream platform development is maintained in a private monorepo; maintainers sync accepted changes through the release pipeline.
+Please open **issues** and **pull requests** against **AppEndO-Release**, not against any private repository. Maintainers sync accepted changes back into the upstream monorepo as part of the release pipeline.
 
 ## Contact and reports
 
@@ -31,7 +31,7 @@ Search [existing issues](https://github.com/mirshahreza/AppEndO-Release/issues) 
 
 ## Requesting features
 
-Use the **Feature request** template. Describe the problem, who it helps, and any constraints (self-hosted, license Section A, package model). Feature work should align with the platform direction in `source/README.md` and `source/AGENTS.md` when you work from a release checkout.
+Use the **Feature request** template. Describe the problem, who it helps, and any constraints (self-hosted, license Section A, package model). Feature work in the public snapshot should align with the broader platform direction described in `source/README.md` and `source/AGENTS.md` when you work from a release checkout.
 
 ## Development setup
 
@@ -45,6 +45,14 @@ npm run dev
 ```
 
 Open [http://localhost:3000/install](http://localhost:3000/install) for first-time setup. See `source/README.md` for SQL Server vs PostgreSQL paths, production build (`npm run build` / `npm start`), and secrets guidance.
+
+From this **private monorepo** (maintainers), the same flow applies at the repository root:
+
+```bash
+cp .env.example .env
+npm install
+npm run dev
+```
 
 **Prerequisites:** [Node.js 22](https://nodejs.org/), npm, and a control-plane database (SQL Server recommended; PostgreSQL, MySQL, and SQLite supported via the install wizard).
 
@@ -76,7 +84,7 @@ npm run test:critical
 2. Make a focused change with a clear description of **why** (not only what).
 3. Fill out the PR template (scope, test plan, license acknowledgment).
 4. Ensure CI-style checks pass locally where applicable (`npm run lint`, targeted tests).
-5. Maintainers review on GitHub; merged work may appear in a future tagged release.
+5. Maintainers review on GitHub; merged work may be cherry-picked into the private monorepo and appear in a future tagged release.
 
 ## License
 

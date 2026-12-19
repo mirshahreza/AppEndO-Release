@@ -1,4 +1,5 @@
 import { sendEmail } from '../../../../services/email/email.service';
+import { findEmailChannel } from '../../../../services/messaging/messagingSettings';
 import { validateMcpRemoteUrl, createSsrfGuardedFetch } from '../../../../services/ai/mcp/mcpUrlGuard';
 import { parseNotificationUserId } from '../../../../services/notifications/userNotification.service';
 import { dispatchNotification, dispatchNotificationForRole } from '../../../../services/notifications/notificationDispatch';
@@ -26,13 +27,18 @@ export const communicationEmailSendDefinition: ActionDefinition = {
         subject: { type: 'string' },
         text: { type: 'string', title: 'Body (plain text)' },
         html: { type: 'string', title: 'Body (HTML, optional)' },
+        channelKey: {
+          type: 'string',
+          title: 'Email channel key (optional)',
+          description: 'Key of the email channel in Settings → Messaging channels; the default email channel when left out.',
+        },
       },
       required: ['to', 'subject', 'text'],
     },
   },
   outputSchema: {
     type: 'INLINE',
-    schema: { type: 'object', properties: { delivered: { type: 'boolean' }, mode: { type: 'string', description: '"smtp" when actually sent, "log" when SMTP is disabled in settings.' } } },
+    schema: { type: 'object', properties: { delivered: { type: 'boolean' }, mode: { type: 'string', description: '"smtp" when actually sent, "log" when there is no email channel, it is off, or it has no SMTP host.' } } },
   },
   executionTimeoutMs: 15000,
   idempotency: { guarantee: 'NONE' },
@@ -50,20 +56,25 @@ export const communicationEmailSendDefinition: ActionDefinition = {
 export const communicationEmailSendExecutor: ActionExecutor = {
   /**
    * Wraps the real, already-governed `sendEmail` (src/server/services/email/email.service.ts) —
-   * SMTP transport/settings/from-address resolution is that service's authority, not
-   * reimplemented here. `sendEmail` itself degrades to `{ delivered: false, mode: 'log' }` when
-   * SMTP is disabled in settings; that is surfaced as SUCCEEDED (not a failure) with the mode in
-   * the output, since a disabled-SMTP dev environment is expected/non-exceptional, not an Action
+   * the email channel (input `channelKey`, else the default email channel) and its SMTP are that
+   * service's authority, not reimplemented here. A `channelKey` that names no email channel fails
+   * validation. `sendEmail` itself degrades to `{ delivered: false, mode: 'log' }` when the channel
+   * is off or has no SMTP host; that is surfaced as SUCCEEDED (not a failure) with the mode in the
+   * output, since a dev environment without SMTP is expected/non-exceptional, not an Action
    * failure — the caller can branch on `output.delivered`.
    */
   async execute(context, _config, input) {
-    const { to, subject, text, html } = (input ?? {}) as { to?: unknown; subject?: unknown; text?: unknown; html?: unknown };
+    const { to, subject, text, html, channelKey } = (input ?? {}) as { to?: unknown; subject?: unknown; text?: unknown; html?: unknown; channelKey?: unknown };
     if (typeof to !== 'string' || typeof subject !== 'string' || typeof text !== 'string') {
       return { status: 'FAILED', errorCode: 'WF_EXEC_ACTION_OUTPUT_INVALID', errorClass: 'VALIDATION', safeMessage: 'Expected input.to/subject/text (strings).' };
     }
+    const channel = typeof channelKey === 'string' && channelKey.trim() ? channelKey.trim() : null;
+    if (channelKey !== undefined && channelKey !== null && channelKey !== '' && (!channel || !findEmailChannel(channel))) {
+      return { status: 'FAILED', errorCode: 'EMAIL_CHANNEL_NOT_FOUND', errorClass: 'VALIDATION', safeMessage: 'input.channelKey names no email channel in Settings → Messaging channels.' };
+    }
     try {
-      const result = await sendEmail({ to, subject, text, html: typeof html === 'string' ? html : undefined });
-      context.writeTraceMetadata({ type: 'EMAIL_SEND_RESULT', payload: { mode: result.mode } });
+      const result = await sendEmail({ to, subject, text, html: typeof html === 'string' ? html : undefined, channelKey: channel });
+      context.writeTraceMetadata({ type: 'EMAIL_SEND_RESULT', payload: { mode: result.mode, channelKey: channel } });
       return { status: 'SUCCEEDED', output: { delivered: result.delivered, mode: result.mode } };
     } catch (error) {
       // A synchronous rejection from sendEmail (e.g. SMTP auth/connection failure) is a known

@@ -34,7 +34,7 @@ describe('userMessageDispatch.service', () => {
       userId: 3,
       correlationId,
       eventType: 'workflow.comment',
-      channel: 'IN_APP',
+      channel: 'IN_APP:platform',
       deliveryStatus: 'sent',
       title: 'Hi',
       body: 'Body text',
@@ -43,7 +43,7 @@ describe('userMessageDispatch.service', () => {
     const items = await listUserMessageDispatches(3);
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
-      channel: 'IN_APP',
+      channel: 'IN_APP:platform',
       deliveryStatus: 'sent',
       title: 'Hi',
       inAppNotificationId: 9,
@@ -55,7 +55,7 @@ describe('userMessageDispatch.service', () => {
       userId: 5,
       correlationId: newMessageDispatchCorrelationId(),
       eventType: 'workflow',
-      channel: 'EMAIL',
+      channel: 'EMAIL:platform',
       deliveryStatus: 'digest_pending',
       title: 'Queued',
       body: 'Waiting',

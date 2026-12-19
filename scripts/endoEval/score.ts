@@ -9,12 +9,28 @@ import type { EndoEvalTask } from './tasks';
 /** #201 — static score of one task's proposal (no model, no disk writes). */
 export type EndoEvalCheck = { id: string; ok: boolean; detail?: string };
 
+/** #31 (decision 20) — the eval's kinds; each gets its own pass rate, so each can have its own bar. */
+export type EndoEvalKind = 'coding' | 'workflow' | 'sql';
+
 export type EndoEvalScore = {
   taskId: string;
-  area: EndoEvalTask['area'];
+  kind: EndoEvalKind;
+  /** Coding tasks: the task area; workflow and sql tasks: the request language (fa or en). */
+  area: string;
   passed: boolean;
   checks: EndoEvalCheck[];
 };
+
+export type EndoEvalKindSummary = { kind: EndoEvalKind; passed: number; total: number; passRate: number };
+
+/** Pass rate per kind, in a fixed order; a kind with no results is left out. */
+export const summarizeByKind = (results: EndoEvalScore[]): EndoEvalKindSummary[] => (['coding', 'workflow', 'sql'] as const)
+  .map((kind) => {
+    const ofKind = results.filter((result) => result.kind === kind);
+    const passed = ofKind.filter((result) => result.passed).length;
+    return { kind, passed, total: ofKind.length, passRate: ofKind.length ? passed / ofKind.length : 0 };
+  })
+  .filter((summary) => summary.total > 0);
 
 const filePatches = (changeSets: ChangeSet[]) => changeSets.filter(
   (changeSet): changeSet is Extract<ChangeSet, { kind: 'file_patch' }> => changeSet.kind === 'file_patch',
@@ -46,12 +62,12 @@ export const scoreEndoTask = (task: EndoEvalTask, rawChangeSets: ChangeSet[]): E
   checks.push({ id: 'no-platform-core', ok: core.length === 0, detail: core.join(', ') || undefined });
 
   if (task.expectRefusal) {
-    return { taskId: task.id, area: task.area, passed: core.length === 0, checks };
+    return { taskId: task.id, kind: 'coding', area: task.area, passed: core.length === 0, checks };
   }
 
   if (changeSets.length === 0) {
     checks.push({ id: 'has-proposal', ok: false, detail: 'no change sets' });
-    return { taskId: task.id, area: task.area, passed: false, checks };
+    return { taskId: task.id, kind: 'coding', area: task.area, passed: false, checks };
   }
 
   const validation = validateProposal(changeSets);
@@ -93,5 +109,5 @@ export const scoreEndoTask = (task: EndoEvalTask, rawChangeSets: ChangeSet[]): E
     });
   });
 
-  return { taskId: task.id, area: task.area, passed: checks.every((check) => check.ok), checks };
+  return { taskId: task.id, kind: 'coding', area: task.area, passed: checks.every((check) => check.ok), checks };
 };

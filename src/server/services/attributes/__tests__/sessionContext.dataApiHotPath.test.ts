@@ -91,3 +91,32 @@ describe('session context Data API hot path (issue #622)', () => {
     expect(session.serverContext['user.genderLimits']).toEqual([10011]);
   });
 });
+describe('package session-context keys on the hot path (#30)', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await cacheManager.invalidate(sessionContextCacheKey(42));
+    await cacheManager.invalidate(roleAttributesCacheKey('STAFF'));
+  });
+
+  it('serves package keys from the cached context without calling package providers', async () => {
+    const { runSessionContextPackageProviders } = await import('../sessionContextPackageProviders');
+    const cached = buildValidCachedContext();
+    cached.serverContext['user.pkg.crm.tier'] = 'gold';
+    cached.serverContext['app.pkg.crm.edition'] = 'enterprise';
+    await setCachedSessionContext(42, cached);
+    await cacheManager.set(roleAttributesCacheKey('STAFF'), [], 60);
+
+    const context = await getSessionContextForUser(42, undefined, ['STAFF']);
+    const session = await resolveSessionScope({
+      userId: 42,
+      roles: ['STAFF'],
+      isAdmin: false,
+      serverContext: context.serverContext,
+    });
+
+    expect(runSessionContextPackageProviders).not.toHaveBeenCalled();
+    expect(listUserAttributeRows).not.toHaveBeenCalled();
+    expect(session.serverContext['user.pkg.crm.tier']).toBe('gold');
+    expect(session.serverContext['app.pkg.crm.edition']).toBe('enterprise');
+  });
+});

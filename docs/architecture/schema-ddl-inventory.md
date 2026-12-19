@@ -11,15 +11,15 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 
 | Path | Count |
 | --- | --- |
-| Numbered changes (`changes/*.sql`) | 12 |
+| Numbered changes (`changes/*.sql`) | 15 |
 | App files with Sequelize `sync` (alter at boot) | 20 |
-| App files with `CREATE TABLE` | 6 |
+| App files with `CREATE TABLE` | 7 |
 | App files with `ALTER TABLE` | 9 |
 | App files with index DDL | 4 |
 | App files with procedure / view DDL | 1 |
 | App files that drop or rename | 5 |
 | Files with DDL for user data sources (by design) | 7 |
-| Operator scripts with DDL | 3 |
+| Operator scripts with DDL | 4 |
 | CI scripts with DDL | 0 |
 
 ## Inside the app (runs at boot or on a request)
@@ -58,6 +58,7 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 | `src/server/domain/security/credentialVault/credentialVaultSequelizeModel.ts` | sequelize-sync | `base_credential_vault_secrets` |
 | `src/server/domain/user-message-dispatches/userMessageDispatchSequelizeModels.ts` | sequelize-sync | `base_user_message_dispatches` |
 | `src/server/domain/workbooks/workbookSequelizeModel.ts` | sequelize-sync | `base_workbooks` |
+| `src/server/services/data-sources/readOnlyConnection.ts` | create-table | — |
 | `src/shared/lib/endo/changeGraphCheckpointSqliteBacking.ts` | create-table, index | `change_graph_checkpoints` |
 
 ## User data sources (by design, not control-plane schema)
@@ -77,6 +78,7 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 | File | DDL | Tables |
 | --- | --- | --- |
 | `scripts/dev/dedupeRecordEvents.ts` | create-table, alter-table | — |
+| `scripts/endoEval/sqlFixture.ts` | create-table | `customers`, `order_items`, `orders`, `products` |
 | `scripts/release-cut/applyNumberedChanges.ts` | create-table | `appendo_numbered_changes` |
 | `scripts/schema/sqlServerSchemaSnapshot.ts` | create-table, alter-table | — |
 
@@ -99,3 +101,6 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 - `changes/0016_base_ai_agent_runs.sql`
 - `changes/0017_base_files.sql`
 - `changes/0018_base_ai_agent_runs_resume_state.sql`
+- `changes/0019_base_verified_queries.sql`
+- `changes/0020_base_ai_user_memories.sql`
+- `changes/0021_base_ai_usage.sql`

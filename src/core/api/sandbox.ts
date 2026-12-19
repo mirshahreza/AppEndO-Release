@@ -46,13 +46,13 @@ type ExecuteEdgeOptions = {
     count: number;
     source?: { id: string; name: string; type: string };
   }>;
-  /** p-68 WHOOK Part B — bridges `workflow.start()`/`workflow.startAndWait()` inside the sandbox to the real engine. See `sandboxWorkerPool.ts`'s `workflowStart` message. */
+  /** p-68 WHOOK Part B — bridges `workflow.start()`/`workflow.startAndWait()` inside the sandbox to the real engine (host capabilities `workflow.start` / `workflow.startAndWait` in `sandboxWorkerPool.ts`). */
   startWorkflow?: (
     workflowName: string,
     input: unknown,
     options: { await: boolean },
   ) => Promise<unknown>;
-  /** PDK-8 — bridges `connectors.call()` inside the sandbox to an admin-configured HTTP Connection. See `sandboxWorkerPool.ts`'s `httpConnectorCall` message. */
+  /** PDK-8 — bridges `connectors.call()` inside the sandbox to an admin-configured HTTP Connection (host capability `connectors.call` in `sandboxWorkerPool.ts`). */
   callHttpConnector?: (
     connectionName: string,
     operationId: string,
@@ -172,13 +172,6 @@ export async function executeServerFunction(code: string, req: any, res: any, op
   try {
     const workerResult = await runSandboxInWorker(workerRequest, memoryLimitMb, options.dbQuery, options.startWorkflow, options.callHttpConnector);
 
-    if (workerResult.error) {
-      if (!res.headersSent) {
-        res.status(500).json({ error: workerResult.error });
-      }
-      return;
-    }
-
     if (workerResult.responseCaptured) {
       if (workerResult.responseContentType === 'send') {
         res.status(workerResult.responseStatusCode).send(workerResult.responseBody);
@@ -188,7 +181,7 @@ export async function executeServerFunction(code: string, req: any, res: any, op
     } else if (!res.headersSent) {
       res.status(500).json({
         success: false,
-        error: workerResult.error || 'Server function did not produce a response.',
+        error: 'Server function did not produce a response.',
       });
     }
 
@@ -206,12 +199,8 @@ export async function executeServerFunction(code: string, req: any, res: any, op
     }
   } catch (error: any) {
     if (!res.headersSent) {
-      const message = error?.message || 'Error occurred in server function';
-      const isMemoryFailure = /Array buffer allocation failed|JavaScript heap out of memory|Worker exited|resource limits/i.test(message);
       res.status(500).json({
-        error: isMemoryFailure
-          ? `Memory limit exceeded (${memoryLimitMb}MB)`
-          : message,
+        error: error?.message || 'Error occurred in server function',
       });
     }
   }

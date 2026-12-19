@@ -8,6 +8,10 @@ import {
   getUserMessageDispatchById,
   listUserMessageDispatches,
 } from '../services/notifications/userMessageDispatch.service';
+import {
+  listMessagingChannelOptions,
+  loadMessagingContact,
+} from '../services/messaging/messagingChannels.service';
 
 /** MSGI-2 — self-scoped outbound message dispatch ledger (recipient only). */
 export class UserMessageDispatchesController {
@@ -43,6 +47,30 @@ export class UserMessageDispatchesController {
     res.json({ success: true, item });
   }, 'Failed to load message dispatch.');
 
+  /** #51 — channels switched on in Settings, each with whether it can reach the recipient (admins). */
+  channels = asyncHandler(async (req: Request, res: Response) => {
+    const raw = req.query.recipientUserId;
+    if (raw === undefined || raw === '') {
+      res.json({ success: true, channels: await listMessagingChannelOptions(null) });
+      return;
+    }
+    const recipientUserId = Number(raw);
+    if (!Number.isInteger(recipientUserId) || recipientUserId <= 0) {
+      res.status(400).json({ success: false, error: 'Invalid recipient user id.' });
+      return;
+    }
+    const contact = await loadMessagingContact(recipientUserId);
+    if (!contact) {
+      res.status(404).json({ success: false, error: 'Recipient not found.' });
+      return;
+    }
+    res.json({
+      success: true,
+      channels: await listMessagingChannelOptions(contact),
+      recipient: { username: contact.username, email: contact.email, mobile: contact.mobile },
+    });
+  }, 'Failed to list message channels.');
+
   send = asyncHandler(async (req: Request, res: Response) => {
     const senderUserId = req.auth!.userId;
     const rawUserId = req.body?.userId;
@@ -52,15 +80,15 @@ export class UserMessageDispatchesController {
     const href = req.body?.href === null || typeof req.body?.href === 'string' ? req.body.href : undefined;
     const channels = req.body?.channels;
     try {
-      await sendOperatorDirectMessage({
+      const results = await sendOperatorDirectMessage({
         recipientUserId: userId,
         title,
         body,
         href,
         senderUserId,
-        channels: channels === undefined ? undefined : channels,
+        channels,
       });
-      res.status(201).json({ success: true });
+      res.status(201).json({ success: true, results });
     } catch (error) {
       if (error instanceof OperatorDirectMessageError) {
         res.status(error.status).json({ success: false, error: error.message, code: error.code });

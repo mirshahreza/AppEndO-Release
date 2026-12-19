@@ -90,6 +90,10 @@ import { registerCoreActionPack } from './domain/workflow/actions/corePack';
 import { mountDataSourcesRoutes } from './routes/data-sources.routes';
 import { mountDashboardCanvasRoutes, mountDataSourcePivotRoute } from './routes/dashboard-canvas.routes';
 import { mountDbEnrichmentRoutes } from './routes/db-enrichment.routes';
+import { mountVerifiedQueriesRoutes } from './routes/verified-queries.routes';
+import { mountMyMemoryRoutes } from './routes/my-memory.routes';
+import { mountAiCostRoutes } from './routes/ai-cost.routes';
+import { mountMyChatsRoutes } from './routes/my-chats.routes';
 import { mountDataApiRoutes } from './routes/data-api.routes';
 import { mountServerFunctionRoutes } from './routes/server-functions.routes';
 import { mountFunctionsRoutes } from './routes/functions.routes';
@@ -326,7 +330,7 @@ export async function mountFullServerRoutes(
 
   mountProfileRoutes(routeHost);
   mountUsersRoutes(routeHost);
-  mountApiCatalogRoutes(routeHost, { settingsPath });
+  mountApiCatalogRoutes(routeHost, { settingsPath, aiChatRateLimiter });
   mountApiCatalogUserRoutes(routeHost);
   mountApiCatalogOAuthCallbackRoute(routeHost);
   mountBaseInfoRoutes(routeHost);
@@ -336,6 +340,7 @@ export async function mountFullServerRoutes(
   mountDashboardCanvasRoutes(routeHost);
   mountDataSourcePivotRoute(routeHost);
   mountDbEnrichmentRoutes(routeHost, { settingsPath, edgeDbQuery });
+  mountVerifiedQueriesRoutes(routeHost);
   mountDataApiRoutes(routeHost, { settingsPath, edgeDbQuery });
   mountFunctionsRoutes(routeHost, {
     discoverSystemRoutes: createSystemRouteDiscovery({ includePreviewCode: true }),
@@ -345,6 +350,12 @@ export async function mountFullServerRoutes(
     settingsPath,
     discoverSystemRoutes: createSystemRouteDiscovery({ includePreviewCode: true }),
   });
+  // #31 decision 22 — every signed-in user; before mountAiRoutes (user, developer and admin routers).
+  mountMyMemoryRoutes(routeHost);
+  // #31 decision 28 — cost dashboard and budgets (admins), my usage (every user); before mountAiRoutes.
+  mountAiCostRoutes(routeHost, { settingsPath });
+  // #31 decision 27 — delete and export one's own chats; the rest of /api/ai/chats is in mountAiRoutes.
+  mountMyChatsRoutes(routeHost);
   mountAiRoutes(routeHost, { settingsPath, aiChatRateLimiter, edgeDbQuery });
   mountEuaRoutes(routeHost, { euaRateLimiter });
   mountPackagesRoutes(routeHost, {

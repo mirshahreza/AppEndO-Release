@@ -8,6 +8,8 @@ import {
 } from '../../domain/workflow/engine/workflowEngineWorker';
 import { startFeedbackNeedsInfoSweep, stopFeedbackNeedsInfoSweep } from '../feedback/feedbackNeedsInfoSweep';
 import { startJobWorker, stopJobWorker } from '../jobs/jobWorker.service';
+import { startChatRetentionSweep, stopChatRetentionSweep } from '../ai/chatRetentionSweep';
+import { startAiUsageRetentionSweep, stopAiUsageRetentionSweep } from '../ai/aiUsageRetentionSweep';
 import { SchedulerService, startSchedulerTicker, stopSchedulerTicker } from '../scheduler/scheduler.service';
 import { DataSourcesService } from '../data-sources.service';
 import type { EdgeDbQueryFn } from '../server-function.service';
@@ -63,6 +65,8 @@ const defaultStartWorkers = (runtime: ClusterWorkerRuntime): void => {
   startVerticalGeoAncestorChecksumRefresh();
   startWorkflowEngineWorker();
   startFeedbackNeedsInfoSweep(runtime.settingsPath);
+  startChatRetentionSweep();
+  startAiUsageRetentionSweep();
 };
 
 const defaultStopWorkers = (): void => {
@@ -72,6 +76,8 @@ const defaultStopWorkers = (): void => {
   stopVerticalGeoAncestorChecksumRefresh();
   stopWorkflowEngineWorker();
   stopFeedbackNeedsInfoSweep();
+  stopChatRetentionSweep();
+  stopAiUsageRetentionSweep();
 };
 
 const defaultTryAcquireLock = async (

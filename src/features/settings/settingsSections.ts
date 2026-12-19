@@ -68,6 +68,7 @@ function isNodeSettingsSection(id: SectionId): boolean {
 /** Sections that persist via inline controls — hide the workspace footer Save/Apply bar. */
 export function hasDedicatedSettingsSave(id: SectionId): boolean {
   return id === 'ai-models'
+    || id === 'messaging'
     || id === 'eua-assist'
     || id === 'jwt-secrets'
     || id === 'web-fonts'

@@ -2,6 +2,7 @@ import type { IAiProvider } from '../IAiProvider';
 import { aiManager } from '../AiManager';
 import { resolveFastClassifierModelId } from '../../../shared/lib/resolvePreferredAgentModel';
 import type { AgentActionClass } from './operationalPolicyEngine';
+import { isAiBudgetExceededError } from '../usage/aiUsageMeter';
 
 /**
  * V5 Phase P01 § V5-2b (T3 from p-60) — `ModelRouter`.
@@ -66,6 +67,8 @@ export const callWithProviderFallback = async <T>(
       // eslint-disable-next-line no-await-in-loop
       return await call(provider);
     } catch (error) {
+      // #31 decision 28 — a spent budget is not a provider failure: no fallback model.
+      if (isAiBudgetExceededError(error)) throw error;
       const message = error instanceof Error ? error.message : String(error);
       errors.push(`${provider.getProviderName()}: ${message}`);
     }

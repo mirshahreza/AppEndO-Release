@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeServerFunction } from '../sandbox';
-import { resetSandboxWorkerPoolForTests } from '../sandboxWorkerPool';
+import { resetIsolatePoolForTests } from '../isolate/isolatePool';
 import { cacheManager } from '../../cache/CacheManager';
 import { buildEdgeResponseCacheKey } from '../../../shared/lib/cacheKeyFormat';
 
@@ -70,7 +70,7 @@ describe('Server Function settings — deep runtime behavior', () => {
   afterEach(async () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
-    await resetSandboxWorkerPoolForTests();
+    await resetIsolatePoolForTests();
   });
 
   describe('timeoutMs', () => {

@@ -34,6 +34,11 @@ const manifest: PackageManifest = {
     edge_apis: [],
     edge_model_studio_meta: [],
     api_catalog: [{ entry: 'api-catalog/operations.json' }],
+    culture_keys: [
+      { entry: 'culture/us.json' },
+      { entry: 'culture/ir.json', bundleId: 'ir' },
+      { entry: 'culture/iq.json', bundleId: 'iq' },
+    ],
   },
   overridePolicy: {
     apis: 'deny',
@@ -56,14 +61,33 @@ const catalogJson = {
       id: `${packageId}.echo`,
       catalogId: packageId,
       routes: [{ method: 'GET', path: `/api/packages/${packageId}/echo` }],
-      summary: 'Echo',
-      purpose: 'Demo',
+      summary: 'Echoes the package name.',
+      purpose: 'Use to check that the demo package answers.',
       titleKey: `apiCatalog.ops.${packageId}.echo.title`,
       examplesKey: `apiCatalog.ops.${packageId}.echo.examples`,
       input: { type: 'object', properties: {}, additionalProperties: false },
+      output: { fields: [{ name: 'name', description: 'Name of the package.' }] },
       risk: 'read',
     },
   ],
+};
+
+const titleKey = `apiCatalog.ops.${packageId}.echo.title`;
+const examplesKey = `apiCatalog.ops.${packageId}.echo.examples`;
+const cultureFiles: Record<string, Record<string, string>> = {
+  'culture/us.json': { [titleKey]: 'Echo the demo', [examplesKey]: 'Echo the demo\nIs the demo there' },
+  'culture/ir.json': { [titleKey]: 'پژواک نمونه', [examplesKey]: 'نمونه را پژواک کن\nنمونه هست؟' },
+  'culture/iq.json': { [titleKey]: 'صدى العرض', [examplesKey]: 'ردد العرض\nهل العرض موجود' },
+};
+
+const writeArtifact = (files: Record<string, unknown>) => {
+  const artifactDir = path.join(tempRoot, 'artifacts', packageId);
+  fs.mkdirSync(artifactDir, { recursive: true });
+  const zip = new AdmZip();
+  for (const [entry, content] of Object.entries(files)) {
+    zip.addFile(entry, Buffer.from(JSON.stringify(content), 'utf8'));
+  }
+  zip.writeZip(path.join(artifactDir, `${version}.zip`));
 };
 
 vi.mock('../../../db/controlPlaneSequelize', () => ({
@@ -80,12 +104,8 @@ describe('packageApiCatalogLifecycle.service', () => {
     previousStorageRoot = process.env.PACKAGE_STORAGE_ROOT;
     process.env.PACKAGE_STORAGE_ROOT = tempRoot;
 
-    // The catalog is read from the uploaded artifact ZIP, like culture keys.
-    const artifactDir = path.join(tempRoot, 'artifacts', packageId);
-    fs.mkdirSync(artifactDir, { recursive: true });
-    const zip = new AdmZip();
-    zip.addFile('api-catalog/operations.json', Buffer.from(JSON.stringify(catalogJson), 'utf8'));
-    zip.writeZip(path.join(artifactDir, `${version}.zip`));
+    // The catalog and its texts are read from the uploaded artifact ZIP.
+    writeArtifact({ 'api-catalog/operations.json': catalogJson, ...cultureFiles });
 
     const { resetApiCatalogModelsForTests, ensureApiCatalogTables } = await import(
       '../../../domain/api-catalog/apiCatalogSequelizeModels',
@@ -119,10 +139,62 @@ describe('packageApiCatalogLifecycle.service', () => {
     const catalogs = await apiCatalogRepository.listCatalogs();
     expect(catalogs.some((row) => row.id === packageId && row.packageId === packageId)).toBe(true);
     expect(operationRegistry.get(`${packageId}.echo`)?.catalogId).toBe(packageId);
+    // The registered operation carries the texts the package ships.
+    const { operationTitle, operationExamples } = await import('../../api-catalog/operationText');
+    const registered = operationRegistry.get(`${packageId}.echo`)!;
+    expect(operationTitle(registered, 'ir')).toBe('پژواک نمونه');
+    expect(operationExamples(registered, 'iq')).toBe('ردد العرض\nهل العرض موجود');
 
     await removePackageApiCatalog(packageId);
     const after = await apiCatalogRepository.listCatalogs();
     expect(after.some((row) => row.id === packageId)).toBe(false);
     expect(operationRegistry.get(`${packageId}.echo`)).toBeUndefined();
+  });
+
+  it('refuses an under-described package at install and registers nothing', async () => {
+    const { syncPackageApiCatalogFromInstall, checkPackageApiCatalogBeforeInstall } = await import(
+      '../packageApiCatalogLifecycle.service',
+    );
+    const { apiCatalogRepository } = await import('../../../domain/api-catalog/apiCatalogRepository');
+    const { operationRegistry } = await import('../../api-catalog/operationRegistry');
+    const underDescribed = {
+      ...catalogJson,
+      operations: [{
+        ...catalogJson.operations[0],
+        input: {
+          type: 'object',
+          properties: { text: { type: 'string' } },
+          additionalProperties: false,
+        },
+        output: undefined,
+      }],
+    };
+    const { 'culture/ir.json': _persian, ...withoutPersian } = cultureFiles;
+    writeArtifact({ 'api-catalog/operations.json': underDescribed, ...withoutPersian });
+
+    const check = checkPackageApiCatalogBeforeInstall(packageId, version, manifest);
+    expect(check.ok).toBe(false);
+    if (check.ok) return;
+    expect(check.details).toEqual([
+      `${packageId}.echo: input "text" has no description`,
+      `${packageId}.echo: title missing in fa`,
+      `${packageId}.echo: examples missing in fa`,
+      `${packageId}.echo: fewer than two Persian examples`,
+      `${packageId}.echo: read operation describes no output fields`,
+    ]);
+
+    const result = await syncPackageApiCatalogFromInstall(packageId, version, manifest);
+    expect(result).toMatchObject({ ok: false, details: check.details });
+    expect((await apiCatalogRepository.listCatalogs()).some((row) => row.id === packageId)).toBe(false);
+    expect(operationRegistry.get(`${packageId}.echo`)).toBeUndefined();
+  });
+
+  it('passes a package that ships no api_catalog', async () => {
+    const { checkPackageApiCatalogBeforeInstall } = await import('../packageApiCatalogLifecycle.service');
+    const withoutCatalog: PackageManifest = {
+      ...manifest,
+      capabilities: { ...manifest.capabilities, api_catalog: undefined },
+    };
+    expect(checkPackageApiCatalogBeforeInstall(packageId, version, withoutCatalog)).toEqual({ ok: true });
   });
 });

@@ -50,9 +50,9 @@ import type { DesignerViewport, DesignerViewState, WorkflowModel, WorkflowNode }
 import {
   WORKFLOW_GRAPH_NODE_HEIGHT,
   WORKFLOW_GRAPH_NODE_WIDTH,
-  computeDefaultWorkflowNodePositions,
   type WorkflowGraphLayoutMode,
 } from '../lib/computeWorkflowGraphLayout';
+import { resolveWorkflowNodePositions } from '../lib/resolveWorkflowNodePositions';
 import { NODE_KIND_LABELS } from './nodeTemplates';
 import { resolveWorkflowNodeIcon } from './workflowNodeIcons';
 import { WORKFLOW_NODE_DRAG_MIME, decodeWorkflowNodeDragPayload, type WorkflowNodeDragPayload } from './workflowDragPayload';
@@ -490,7 +490,10 @@ export const GraphCanvas: React.FC<{
   onRemoveNode,
   endOverlay,
 }) => {
-  const dagreLayout = useMemo(() => computeDefaultWorkflowNodePositions(model), [model]);
+  const resolvedPositions = useMemo(
+    () => resolveWorkflowNodePositions(model, view.nodePositions),
+    [model, view.nodePositions],
+  );
   const reactFlowInstanceRef = useRef<ReactFlowInstance | null>(null);
   const appliedViewportKeyRef = useRef<string | null>(null);
   const appliedFitViewRequestRef = useRef(0);
@@ -533,8 +536,8 @@ export const GraphCanvas: React.FC<{
   }, [fitViewRequestId, markProgrammaticViewportChange, view.nodePositions]);
 
   const positionFor = useCallback(
-    (nodeKey: string) => view.nodePositions[nodeKey] ?? dagreLayout.get(nodeKey) ?? { x: 0, y: 0 },
-    [view.nodePositions, dagreLayout],
+    (nodeKey: string) => resolvedPositions[nodeKey] ?? { x: 0, y: 0 },
+    [resolvedPositions],
   );
 
   const flowNodes: Node[] = useMemo(

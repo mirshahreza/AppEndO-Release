@@ -1,9 +1,10 @@
 /**
  * One-shot credential-vault migration for leftover plaintext in settings
- * sections and platform blobs (SMTP, Redis, AI keys, Git OAuth, IdP).
+ * platform blobs (Redis, AI keys, Git OAuth, IdP).
  *
  * Copies non-empty secrets into the shared vault, then strips them from the
- * email settings section and platform blobs (DB and file fallback).
+ * platform blobs (DB and file fallback). SMTP passwords moved to email channels (#83): see
+ * scripts/migrations/messaging-channels/migrate-to-channel-instances.ts.
  *
  * Run before starting a build that no longer reads those plaintext fields:
  *
@@ -16,7 +17,6 @@ import { SETTINGS_PATH, readSettingsObject, writeSettingsObject } from '../../..
 import { applySecuritySettingsFromPlatformCache } from '../../../src/server/db/securitySettingsStore';
 import { closeControlPlaneSequelize, getControlPlaneSequelize } from '../../../src/server/db/controlPlaneSequelize';
 import { ensureCredentialVaultTable } from '../../../src/server/domain/security/credentialVault/credentialVaultSequelizeModel';
-import { getSettingsSection, upsertSettingsSection } from '../../../src/server/domain/settings/settingsSectionRepository';
 import {
   getPlatformBlobSection,
   upsertPlatformBlobSection,
@@ -35,7 +35,6 @@ import {
   syncAiSettingsSecrets,
   syncCacheRedisPassword,
   syncGitOAuthSecret,
-  syncSmtpPassword,
 } from '../../../src/server/domain/security/credentialVault/platformSettingsSecrets';
 
 const asRecord = (value: unknown): Record<string, unknown> | null => (
@@ -48,33 +47,6 @@ const writeSettingsKey = (settingsPath: string, key: string, value: unknown): vo
   const settings = readSettingsObject(settingsPath);
   settings[key] = value;
   writeSettingsObject(settingsPath, settings);
-};
-
-const migrateEmail = async (): Promise<number> => {
-  let moved = 0;
-  const row = await getSettingsSection('email');
-  const section = row?.value;
-  if (section && isLegacyPlaintextSecret(section.smtpPass)) {
-    await syncSmtpPassword(section.smtpPass, false);
-    await upsertSettingsSection('email', {
-      ...section,
-      smtpPass: '',
-      smtpHasPassword: true,
-    }, null);
-    moved += 1;
-  }
-
-  const file = asRecord(readSettingsObject(SETTINGS_PATH).email);
-  if (file && isLegacyPlaintextSecret(file.smtpPass)) {
-    await syncSmtpPassword(file.smtpPass, Boolean(file.smtpHasPassword));
-    writeSettingsKey(SETTINGS_PATH, 'email', {
-      ...file,
-      smtpPass: '',
-      smtpHasPassword: true,
-    });
-    moved += 1;
-  }
-  return moved;
 };
 
 const migrateCache = async (): Promise<number> => {
@@ -237,7 +209,6 @@ const main = async (): Promise<void> => {
   await getControlPlaneSequelize().authenticate();
   await ensureCredentialVaultTable();
 
-  const email = await migrateEmail();
   const cache = await migrateCache();
   const ai = await migrateAi();
   const git = await migrateGit();
@@ -246,7 +217,7 @@ const main = async (): Promise<void> => {
   await closeControlPlaneSequelize();
 
   console.log(
-    `[credential-vault] migrate-settings-secrets: email=${email} cache=${cache} ai=${ai} git=${git} identity=${identity}`,
+    `[credential-vault] migrate-settings-secrets: cache=${cache} ai=${ai} git=${git} identity=${identity}`,
   );
 };
 

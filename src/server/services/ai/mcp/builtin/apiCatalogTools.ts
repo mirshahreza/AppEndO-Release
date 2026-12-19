@@ -2,11 +2,17 @@ import { currentRunAttribution } from '../../../../../core/ai/agent/runAttributi
 import type { NativeToolDefinition } from '../../../../../core/ai/tools/ToolRegistry';
 import type { ToolExecutionContext } from '../../../../../core/ai/agent/types';
 import type { FunctionDocAccessPrincipal } from '../../../../../shared/api/openapi/buildManagedFunctionOpenApi';
-import { SETTINGS_PATH } from '../../../../config/settingsFile';
-import { getAiSettings } from '../../../../db/aiSettingsStore';
+import { isApiCatalogEnabled } from '../../../api-catalog/apiCatalogEnabled';
 import { awaitBuiltInOperationsRegistered } from '../../../api-catalog/builtInOperations';
 import { getOperationExecutor, type OperationCaller, type OperationExecutor } from '../../../api-catalog/operationExecutor';
 import { ensureRuntimeOperationsFresh } from '../../../api-catalog/runtimeOperations';
+import {
+  findTableRows,
+  INCLUDE_ROWS_FOR_MODEL_ARG,
+  INCLUDE_ROWS_FOR_MODEL_PARAMETER,
+  parseIncludeRowsForModel,
+  splitRowsForChat,
+} from '../../privacy/dataResultForChat';
 
 /**
  * #321 — EndO's way to do things in the app: find_operations (search the catalog) and
@@ -19,20 +25,14 @@ export const OFFER_FORM_TOOL_NAME = 'offer_form';
 
 const anonymousPrincipal: FunctionDocAccessPrincipal = { isAdmin: false, roles: [], isAuthenticated: false };
 
-const isApiCatalogEnabled = (): boolean => {
-  try {
-    return getAiSettings(SETTINGS_PATH).agent.apiCatalogEnabled !== false;
-  } catch {
-    return true;
-  }
-};
-
 const toCaller = (context?: ToolExecutionContext): OperationCaller => ({
   principal: context?.docAccessPrincipal ?? anonymousPrincipal,
   actorUserId: context?.actorUserId,
   readOnly: context?.mode === 'ask',
   // #31 — the call log names the chat session the call came from.
   chatSessionId: currentRunAttribution()?.chatSessionId?.toString() ?? null,
+  // #31 decision 26 — a product portal finds and runs no Studio-only operation.
+  ...(context?.audience ? { audience: context.audience } : {}),
 });
 
 const resolveExecutor = async (): Promise<OperationExecutor> => {
@@ -62,6 +62,14 @@ export const executeFindOperations = async (
   };
 };
 
+/** Scalar fields next to a list (e.g. `totalCount`, `page`), kept for the model with the summary. */
+const listMetaOf = (value: unknown): { resultMeta?: Record<string, unknown> } => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const meta = Object.fromEntries(Object.entries(value as Record<string, unknown>)
+    .filter(([, item]) => item === null || ['string', 'number', 'boolean'].includes(typeof item)));
+  return Object.keys(meta).length > 0 ? { resultMeta: meta } : {};
+};
+
 export const executeRunOperation = async (
   args: Record<string, unknown>,
   context?: ToolExecutionContext,
@@ -82,16 +90,25 @@ export const executeRunOperation = async (
   const result = await resolvedExecutor.run(operationId, args.arguments ?? {}, toCaller(context), idempotencyKey ? { idempotencyKey } : {});
   if (result.ok) {
     const note = result.replayed ? ' Already done earlier with this idempotency key: nothing ran again.' : '';
+    // #31 decision 17 — a list result goes to the chat as a table; the model gets a summary unless it asked.
+    const rows = findTableRows(result.data);
+    const split = rows
+      ? splitRowsForChat(rows, {
+        truncated: result.truncated === true,
+        includeRowsForModel: parseIncludeRowsForModel(args[INCLUDE_ROWS_FOR_MODEL_ARG]),
+      })
+      : null;
     return {
       ok: true as const,
       summary: `${operationId} succeeded (${result.statusCode}).${result.truncated ? ' The result was truncated.' : ''}${note}`,
       data: {
         operationId,
         statusCode: result.statusCode,
-        result: result.data,
+        ...(split ? { ...split.forModel, ...listMetaOf(result.data) } : { result: result.data }),
         truncated: result.truncated,
         ...(result.replayed ? { replayed: true } : {}),
       },
+      ...(split ? { uiAttachment: split.uiAttachment } : {}),
     };
   }
   return {
@@ -134,7 +151,7 @@ export const executeOfferForm = async (
 export const createApiCatalogTools = (): NativeToolDefinition[] => [
   {
     name: FIND_OPERATIONS_TOOL_NAME,
-    description: 'Find what the app can do for the user: search the API catalog in plain words (any language) and get matching operations with their input schema and risk. Only operations this user may run are returned. Use it before run_operation, and use lookup operations (lookupFor) to turn a name or title into an id. When a found operation has a source of kind form, call offer_form before run_operation and wait for the user\'s choice; with no form, continue in chat.',
+    description: 'Find what the app can do for the user: search the API catalog in plain words (any language) and get matching operations with their input schema and risk. Only operations this user may run are returned. Use it before run_operation, and use lookup operations (lookupFor) to turn a name or title into an id. When a found operation has a source of kind form, call offer_form before run_operation and wait for the user\'s choice; with no form, continue in chat. For a question about data, call find_verified_queries first and reuse a matching verified answer.',
     group: 'openapi',
     parameters: {
       type: 'object',
@@ -172,6 +189,10 @@ export const createApiCatalogTools = (): NativeToolDefinition[] => [
         idempotencyKey: {
           type: 'string',
           description: 'Optional, for write and sensitive operations: a unique key (8-128 letters, digits, dots, colons, dashes) for this one change. Send the same key when you retry the same change, so it runs only once; never reuse a key for a different change.',
+        },
+        [INCLUDE_ROWS_FOR_MODEL_ARG]: {
+          ...INCLUDE_ROWS_FOR_MODEL_PARAMETER,
+          description: `For a result that is a list of records. ${INCLUDE_ROWS_FOR_MODEL_PARAMETER.description}`,
         },
       },
       required: ['operationId'],

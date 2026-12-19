@@ -13,7 +13,9 @@ import { registerMcpTools } from '../ai/mcp/mcpToolAdapter';
 import { formatRunCultureBlock, resolveRunCultureContext } from '../../../core/ai/agent/runCultureContext';
 import { runWithRunAbortSignal } from '../../../core/ai/agent/runAbort';
 import { runWithRunAttribution } from '../../../core/ai/agent/runAttribution';
+import { runWithAiUsageContext } from '../../../core/ai/usage/aiUsageMeter';
 import { startAgentRun } from '../ai/agentRuns';
+import { isProductAudience } from '../../../shared/api/contracts/ai/assistantAudience';
 
 /**
  * p-98/p-102 V5 Phase P11 section V5-21 async/background execution — executes one agent turn as a
@@ -82,7 +84,10 @@ export const executeAgentTaskForJob = async (
     enabledMcpServers,
     mcpAccessContext,
     persistedHistorySummary,
-  } = await resolveAgentRunContext(request, envelope.actorUserId);
+    userMemoryBlock,
+  } = await resolveAgentRunContext(request, envelope.actorUserId, envelope.audience);
+  // #31 decision 26 — a task started in a product portal runs as the product assistant.
+  const productAudience = isProductAudience(envelope.audience);
 
   // #31 — a background run is a run record too (trigger `job`): its events are stored, and Stop
   // on the run fires its abort signal.
@@ -93,11 +98,13 @@ export const executeAgentTaskForJob = async (
     ...(Number.isInteger(chatSessionId) && chatSessionId > 0 ? { chatSessionId } : {}),
   });
   try {
-    const result = await runWithRunAttribution({ runId: run.runId }, () => runWithRunAbortSignal(run.signal, () => aiManager.processAgentRun({
+    // #31 decision 28 — a background run is metered for, and budgeted as, the user who started it.
+    const result = await runWithRunAttribution({ runId: run.runId }, () => runWithAiUsageContext({ userId: envelope.actorUserId }, () => runWithRunAbortSignal(run.signal, () => aiManager.processAgentRun({
       messages,
       mode: envelope.mode as AgentMode,
-      executionProfile: envelope.executionProfile as TurnExecutionProfile,
-      useEngineeringPipeline: envelope.useEngineeringPipeline,
+      executionProfile: productAudience ? 'agent_lookup' : envelope.executionProfile as TurnExecutionProfile,
+      useEngineeringPipeline: productAudience ? false : envelope.useEngineeringPipeline,
+      ...(envelope.audience ? { audience: envelope.audience } : {}),
       modelId: envelope.modelId,
       pageContext,
       enabledMcpServerIds: runCapabilityScope.mcpServerIds,
@@ -106,6 +113,7 @@ export const executeAgentTaskForJob = async (
       persistedHistorySummary,
       // #31 — no chat page here: the application's default culture.
       runCultureBlock: formatRunCultureBlock(resolveRunCultureContext()),
+      userMemoryBlock,
       taskId: envelope.taskId,
       attemptId: envelope.attemptId,
       // No live SSE connection is watching a background job — warnings go to the log instead of
@@ -126,7 +134,7 @@ export const executeAgentTaskForJob = async (
       onEvent: (event) => {
         void run.publish(event as Record<string, unknown>);
       },
-    })));
+    }))));
     await run.end('completed');
 
     return {

@@ -63,6 +63,21 @@ const storedEvent = (event: Record<string, unknown>): Record<string, unknown> =>
   return { ...small, truncated: true };
 };
 
+/**
+ * #31 decision 27 — a run still going (running with a fresh heartbeat, or running in this
+ * process) or waiting for the user's approval. Deleting a chat leaves such a run alone.
+ */
+export const isAgentRunActive = (
+  row: { runKey: string; status: string; heartbeatAt: Date | string | null },
+  now: Date = new Date(),
+): boolean => {
+  if (row.status === 'waiting_approval') return true;
+  if (row.status !== 'running') return false;
+  if (liveRuns.has(row.runKey)) return true;
+  const heartbeatAt = row.heartbeatAt ? new Date(row.heartbeatAt).getTime() : 0;
+  return now.getTime() - heartbeatAt <= STALE_MS;
+};
+
 export type AgentRunHandle = {
   runId: string;
   signal: AbortSignal;
@@ -342,13 +357,21 @@ export const listAgentRunEvents = async (runId: string, afterSeq: number): Promi
   });
 };
 
-export type StopAgentRunResult = 'stopped' | 'not_found' | 'forbidden' | 'ended';
-
-/** Only the user who started a run can stop it; the run may be running in another process. */
-export const stopAgentRun = async (runId: string, userId: number): Promise<StopAgentRunResult> => {
+/**
+ * #31 — the run, when `userId` started it; another user's run is `null`, as a missing one is, so
+ * the routes answer 404 and never tell that it exists. Admins are no exception.
+ */
+export const readAgentRunOwnedBy = async (runId: string, userId: number): Promise<AgentRunRecord | null> => {
   const run = await readAgentRun(runId);
+  return run && run.userId === userId ? run : null;
+};
+
+export type StopAgentRunResult = 'stopped' | 'not_found' | 'ended';
+
+/** Only the user who started a run can stop it (another user's is not found); it may run in another process. */
+export const stopAgentRun = async (runId: string, userId: number): Promise<StopAgentRunResult> => {
+  const run = await readAgentRunOwnedBy(runId, userId);
   if (!run) return 'not_found';
-  if (run.userId !== userId) return 'forbidden';
   if (run.status === 'waiting_approval') {
     // #31 — no process holds a waiting run: end it here and close its approval records.
     const row = await runModel().findOne({ where: { runKey: runId } });

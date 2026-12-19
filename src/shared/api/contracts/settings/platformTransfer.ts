@@ -43,7 +43,6 @@ export const PLATFORM_TRANSFER_CATALOG: PlatformTransferCatalogEntry[] = [
   { key: 'server-functions', group: 'app-settings', label: 'Server Functions', description: 'Sandbox execution policy for server functions.', defaultSelected: true },
   { key: 'logs', group: 'app-settings', label: 'Logs', description: 'Log retention and database persistence.', defaultSelected: true },
   { key: 'auth', group: 'app-settings', label: 'Auth & Security', description: 'Login, lockout, OTP, and registration policy.', defaultSelected: true },
-  { key: 'email', group: 'app-settings', label: 'Email / SMTP', description: 'Outbound SMTP delivery settings.', defaultSelected: true },
   { key: 'pwa', group: 'app-settings', label: 'PWA', description: 'Web manifest, install experience, and update notices.', defaultSelected: true },
   { key: 'logging', group: 'app-settings', label: 'Per-function logging', description: 'Per server-function logging overrides.', defaultSelected: false },
   { key: 'profile-fields', group: 'data-model', label: 'Profile Fields', description: 'Profile field visibility and edit policy.', defaultSelected: true },

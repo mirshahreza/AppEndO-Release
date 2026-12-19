@@ -9,7 +9,8 @@ import { coreOperation, NO_INPUT } from '../services/api-catalog/coreOperation';
  *   test user, admins included, so it is `chat-excluded` like impersonation. Building and editing
  *   definitions and models stays undescribed (Q3).
  * - Data sources: list them (passwords are never returned, only `hasPassword`) and test the
- *   connection. Objects, DDL, truncate and raw queries stay undescribed.
+ *   connection, and test the read-only login of the assistant (#31 decision 15). Objects, DDL,
+ *   truncate, raw queries and saving the read-only login stay undescribed.
  * - HTTP connections: list, read (secrets live in the vault and are never returned) and call one of
  *   the connection's operations, which reaches an outside service (`open-world`).
  */
@@ -83,6 +84,24 @@ export const DATA_INTEGRATION_OPERATIONS: OperationDefinition[] = [
     summary: 'Tests the connection to one database (admins).',
     purpose: 'Answer "can we reach the reporting database".',
     input: { type: 'object', properties: { id: dataSourceId }, required: ['id'], additionalProperties: false },
+    risk: 'write',
+    tags: ['idempotent'],
+  }),
+  coreOperation('core.dataSources.testReadOnlyAccess', {
+    routes: [{ method: 'POST', path: '/api/data-sources/:id/read-only-access/test' }],
+    summary: 'Tests the saved read-only login the assistant uses for SQL queries on one database and reports whether it can write and which allowed schemas it can read (admins).',
+    purpose: 'Answer "can the assistant query the reporting database" or "is the assistant login really read-only". It runs permission checks only, never a write. Not for the main connection: use core.dataSources.test.',
+    input: { type: 'object', properties: { id: dataSourceId }, required: ['id'], additionalProperties: false },
+    output: {
+      fields: [
+        { name: 'status', description: 'connected when the read-only login could sign in, error when it could not.' },
+        { name: 'message', description: 'Plain summary of the result.' },
+        { name: 'canWrite', description: 'True when the login can change data or objects; null when it could not connect.' },
+        { name: 'writePermissions', description: 'What gives it write access, such as db_owner or INSERT on a schema.' },
+        { name: 'readableSchemas', description: 'Allowed schemas the login can read.' },
+        { name: 'unreadableSchemas', description: 'Allowed schemas the login cannot read.' },
+      ],
+    },
     risk: 'write',
     tags: ['idempotent'],
   }),

@@ -2,6 +2,14 @@ import type { ChatMessage } from '../../../core/ai/IAiProvider';
 import { aiManager } from '../../../core/ai/AiManager';
 import { HttpError } from '../../errors/HttpError';
 import { resolveFieldAssistChatModelId } from './fieldAssistModelResolver';
+import { z } from 'zod';
+import { completeDraftTask, routeDraftTask } from './localModels/structuredDraft';
+
+/** #31 A5 — the answer's schema (structured output and repair rounds). */
+const sqlConsoleAssistAnswerSchema = z.object({
+  text: z.string(),
+  commands: z.array(z.string()),
+});
 import { parseRemoteAssistResponse } from '../../../shared/lib/remoteAssist/parseRemoteAssistResponse';
 import { validateExecuteDataSourceSql } from '../../../shared/lib/executeDataSourceQuery';
 import type { SchemaRelationEdge } from '../../../shared/api/contracts/data-sources/schemaRelations';
@@ -15,6 +23,14 @@ import {
 import type { DataSourcesService } from '../data-sources.service';
 import * as dbEnrichmentRepository from '../../domain/db-enrichment/dbEnrichmentRepository';
 import type { DbEnrichmentKnowledge } from '../../../shared/api/contracts/db-enrichment';
+import { listEdgeModels } from '../data-api/edgeModelStore';
+import {
+  maskPersonalValues,
+  maskPersonalValuesInText,
+  personalMaskContextFor,
+  resolveModelPrivacyPolicy,
+  type ModelPrivacyPolicy,
+} from './privacy/cloudModelPrivacy';
 
 const MAX_SNAPSHOT_CHARS = 4_000;
 const MAX_HISTORY_ITEMS = 20;
@@ -139,6 +155,7 @@ const buildSchemaContext = async (
   dataSourcesService: DataSourcesService,
   dataSourceId: string,
   promptTokens: Set<string>,
+  privacy: ModelPrivacyPolicy,
 ): Promise<{ dialectLabel: string; schemaText: string }> => {
   const sources = dataSourcesService.list({}).body.items;
   const source = sources.find((item) => item.id === dataSourceId);
@@ -227,7 +244,9 @@ const buildSchemaContext = async (
 
   const fieldsByTableName = new Map(fieldEntries.map(({ item, fields }) => [item.name, fields]));
 
-  const referenceEdgeCandidates = [...uniqueRelations.values()]
+  // #31 decision 17 — reference values only give the model context: a cloud model gets none
+  // while "Send sample data to cloud models" is off.
+  const referenceEdgeCandidates = !privacy.sampleDataAllowed ? [] : [...uniqueRelations.values()]
     .filter((edge) => {
       const targetFields = fieldsByTableName.get(edge.toTable);
       return Boolean(targetFields?.length) && !targetFields!.some((field) => SENSITIVE_COLUMN_PATTERN.test(field.name));
@@ -256,7 +275,11 @@ const buildSchemaContext = async (
       if (!Array.isArray(rows) || rows.length === 0 || rows.length > MAX_REFERENCE_TABLE_ROWS) {
         return null;
       }
-      return `Reference data for ${edge.toTable} (values used by ${edge.fromTable}.${edge.fromColumn}, use these exact stored values, do not guess): ${JSON.stringify(rows)}`;
+      // #31 decision 27 — personal columns of the lookup table never reach a cloud model unmasked.
+      const shownRows = privacy.local
+        ? rows
+        : maskPersonalValues(rows, personalMaskContextFor(listEdgeModels, { dataSourceId, objectName: edge.toTable }));
+      return `Reference data for ${edge.toTable} (values used by ${edge.fromTable}.${edge.fromColumn}, use these exact stored values, do not guess): ${JSON.stringify(shownRows)}`;
     } catch {
       return null;
     }
@@ -315,7 +338,12 @@ export class SqlConsoleAiService {
     const allowWrite = params.allowWrite === true;
     const promptTokens = tokenizePrompt(prompt);
 
-    const previousResultPreview = clipSnapshot(params.previousResultPreview).slice(0, MAX_RESULT_PREVIEW_CHARS);
+    const privacy = resolveModelPrivacyPolicy(settings, modelId);
+    // #31 decision 27 — the operator's last result reaches a cloud model with personal values masked.
+    const rawResultPreview = clipSnapshot(params.previousResultPreview).slice(0, MAX_RESULT_PREVIEW_CHARS);
+    const previousResultPreview = privacy.local || !rawResultPreview
+      ? rawResultPreview
+      : maskPersonalValuesInText(rawResultPreview, personalMaskContextFor(listEdgeModels, dataSourceId ? { dataSourceId } : {}));
 
     const contentSections = ['Operator request:', prompt];
     if (previousResultPreview) {
@@ -328,7 +356,7 @@ export class SqlConsoleAiService {
       );
     }
     if (dataSourceId) {
-      const { dialectLabel, schemaText } = await buildSchemaContext(this.dataSourcesService, dataSourceId, promptTokens);
+      const { dialectLabel, schemaText } = await buildSchemaContext(this.dataSourcesService, dataSourceId, promptTokens, privacy);
       contentSections.unshift(
         'Current editor SQL:',
         '```sql',
@@ -352,8 +380,14 @@ export class SqlConsoleAiService {
       { role: 'user', content: contentSections.join('\n') },
     ];
 
-    const raw = await aiManager.processChat(messages, modelId, buildSqlConsoleAssistSystemPrompt(allowWrite));
-    const parsed = parseRemoteAssistResponse(raw);
+    const completion = await completeDraftTask({
+      route: routeDraftTask('sql-console-draft', modelId, requestedModelId, settings),
+      messages,
+      system: buildSqlConsoleAssistSystemPrompt(allowWrite),
+      schema: sqlConsoleAssistAnswerSchema,
+      schemaName: 'sql_console_draft',
+    });
+    const parsed = parseRemoteAssistResponse(completion.text);
 
     const validCommands = parsed.commands.filter((command) => validateExecuteDataSourceSql(command, { allowWrite }).ok);
     const droppedCount = parsed.commands.length - validCommands.length;
@@ -365,7 +399,7 @@ export class SqlConsoleAiService {
       body: {
         text,
         commands: validCommands,
-        modelId,
+        modelId: completion.modelId,
       },
     };
   }

@@ -32,6 +32,7 @@ import { duplicateWorkflow } from '../domain/workflow/designer/duplicationServic
 import { exportWorkflowDefinition, importWorkflowDefinition } from '../domain/workflow/portability/workflowDefinitionPortabilityService';
 import { runWorkflowSimulation } from '../domain/workflow/designer/simulation/workflowSimulationService';
 import { buildEmptyWorkflowModel } from '../domain/workflow/designer/newWorkflowModel';
+import { WORKFLOW_AUTHORING_EXAMPLES, WORKFLOW_AUTHORING_GUIDE } from '../domain/workflow/designer/workflowAuthoringGuide';
 import { getWorkflowRevisionById } from '../domain/workflow/workflowRevisionRepository';
 import type { WorkflowModel } from '../domain/workflow/awm/types';
 import { handleWorkflowError, handleTransportError, actorFromRequest, paginateArray, resolvePageSize } from './workflowTransportSupport';
@@ -240,6 +241,11 @@ export class WorkflowsController {
     const filtered = searchWorkflowReferences(all, query);
     res.json({ success: true, descriptors: filtered });
   }, 'Failed to load reference catalog.', { onError: handleWorkflowError });
+
+  /** #31 Phase 3 — the guide the assistant reads before it drafts a workflow from chat. */
+  getAuthoringGuide = asyncHandler(async (_req: Request, res: Response) => {
+    res.json({ success: true, guide: WORKFLOW_AUTHORING_GUIDE, examples: WORKFLOW_AUTHORING_EXAMPLES });
+  }, 'Failed to load the workflow authoring guide.', { onError: handleTransportError });
 
   compileReference = asyncHandler(async (req: Request, res: Response) => {
     const { descriptor, segments } = req.body as { descriptor: WorkflowReferenceDescriptor; segments?: Array<string | number> };

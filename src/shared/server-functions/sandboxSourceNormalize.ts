@@ -1,6 +1,6 @@
 /**
- * Normalizes agent/user server function source for the AppEndO sandbox VM.
- * The worker runs compiled code in a vm context with global req/res/db — not CommonJS module.exports.
+ * Normalizes agent/user server function source for the AppEndO sandbox isolate.
+ * The isolate runs compiled code with global req/res/db — not CommonJS module.exports.
  */
 export const normalizeSandboxSource = (source: string): string => {
   let normalized = source.trim();

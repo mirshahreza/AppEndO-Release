@@ -6,10 +6,21 @@ import {
 import { openApiSpecService } from '../openApiSpec.service';
 import type { RouteAccessChecker } from './operationRegistry';
 import { normalizeRouteShape } from '../../../shared/api/contracts/api-catalog/routeShape';
+import { principalMayUseRawData } from '../../../shared/api/contracts/ai/rawDataAccess';
 
 const ROUTE_INDEX_TTL_MS = 30_000;
 
 const routeKey = (method: string, path: string): string => `${method.toUpperCase()} ${normalizeRouteShape(path)}`;
+
+/**
+ * #31 decision 14 — routes that run caller-written SQL or read a database outside the Data API
+ * layer: every Data Sources route (SQL execute, schema objects, analytics pivot), the Data Model
+ * datasheet and the Data API try endpoint. ADMIN / DEVELOPER only, whatever Function Access
+ * Control a discovered route defaults to; their Express guards are admin-only as well.
+ */
+const RAW_DATA_ROUTE_PATTERN = /^\/api\/(data-sources(\/|$)|data-api\/models\/:\/datasheet(\/|$)|data-api\/definitions\/:\/try$)/i;
+
+export const isRawDataRoutePath = (path: string): boolean => RAW_DATA_ROUTE_PATTERN.test(normalizeRouteShape(path));
 
 /**
  * Same access rule the route's own guard applies to catalogued routes (Function Access Control on
@@ -32,6 +43,7 @@ export const createRouteAccessChecker = (
     return index;
   };
   return async (route, principal: FunctionDocAccessPrincipal) => {
+    if (isRawDataRoutePath(route.path) && !principalMayUseRawData(principal)) return false;
     const input = (await getIndex()).get(routeKey(route.method, route.path));
     if (!input) return principal.isAdmin;
     return canAccessFunctionDoc(principal, input);

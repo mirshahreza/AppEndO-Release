@@ -11,7 +11,7 @@ describe('issueWorktreePaths', () => {
   });
 
   it('resolves sibling worktree path next to the primary clone', () => {
-    const root = path.resolve('C:/Workspace/Projects/AppEndO');
-    expect(issueWorktreePath(root, 42)).toBe(path.resolve('C:/Workspace/Projects/AppEndO-wt-42'));
+    const root = path.resolve('/src/AppEndO');
+    expect(issueWorktreePath(root, 42)).toBe(path.resolve('/src/AppEndO-wt-42'));
   });
 });

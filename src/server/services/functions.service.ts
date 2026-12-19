@@ -54,6 +54,7 @@ import type { BuiltinFunctionMetadataFile } from '../domain/functions/builtinFun
 import { managedFunctionRouteRegistry } from './managedFunctionRouteRegistry';
 import { deleteOwnedEdgeApiForManagedFunction } from './data-api/edgeCapabilityDeleteCleanup';
 import { listUnusedServerFunctions } from './server-functions/serverFunctionStaticUsage.service';
+import { assertServerFunctionChatDescription, serverFunctionOperationParts } from './api-catalog/runtimeDescriptionCheck';
 
 const DEFAULT_ENGINE_TYPE: ServerFunctionEngineType = 'SANDBOX_JS';
 
@@ -334,6 +335,15 @@ export class FunctionsService {
     if (!name || !folder || !method || !fnPath || !code) {
       throw new HttpError(400, 'name, folder, method, path and code are required.');
     }
+    // #31 (decision 13) — a new API carries a chat description that meets the bar.
+    assertServerFunctionChatDescription(serverFunctionOperationParts({
+      name: String(name),
+      folder: String(folder),
+      method: String(method),
+      path: String(fnPath),
+      engineType,
+      metadataJson: derivedFields.metadataJson,
+    }));
 
     const id = buildManagedFunctionId(String(folder), String(name));
     try {
@@ -417,6 +427,15 @@ export class FunctionsService {
       testPayload: String(payload.testPayload ?? existing.test_payload),
       metadataJson,
     });
+    // #31 (decision 13) — saving an API again needs a chat description that meets the bar.
+    assertServerFunctionChatDescription(serverFunctionOperationParts({
+      name: String(payload.name || existing.name),
+      folder: String(payload.folder || existing.folder),
+      method: nextMethod,
+      path: nextPath,
+      engineType,
+      metadataJson: derivedFields.metadataJson,
+    }));
     try {
       await updateManagedFunction([
         payload.name || existing.name,

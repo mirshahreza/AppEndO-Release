@@ -44,6 +44,8 @@ import {
 } from '../record-policy/applyRecordPolicies';
 import { resolveSessionScope, type SessionScopeSnapshot } from '../record-policy/sessionScope.service';
 import { getSessionContextForUser } from '../attributes/sessionContext.service';
+import { sessionBypassesRecordScope } from '../record-policy/recordScopeBypass';
+import { HttpError } from '../../errors/HttpError';
 import { mergeWhereAnd } from '../record-policy/whereMerge';
 import {
   listWhereTreeToIr,
@@ -598,7 +600,9 @@ export class DataApiExecutor {
         let plainRows: Record<string, unknown>[];
         let totalCount: number | undefined;
         const listCountCache = vertical?.listCountCache;
+        // The vertical count cache is keyed by the query only: a scoped count differs per user.
         const verticalCountKey = listCountCache?.matchList(operation) && listCount.includeCount
+          && !policyApplied.enforced
           ? listCountCache.key({
             filters: query,
             distinct: include.length > 0,
@@ -844,6 +848,11 @@ export class DataApiExecutor {
         if (!routine) {
           throw new Error('Routine configuration is missing.');
         }
+        // A routine runs its own SQL: no row scope can be merged into it, so a scoped routine
+        // runs only for principals that bypass row scope (ADMIN / DEVELOPER).
+        if (operation.recordScopeTree && !sessionBypassesRecordScope(session)) {
+          throw new HttpError(403, 'This routine has a record scope and cannot be run with row scope applied.');
+        }
 
         const payload = {
           ...asRecord(context.body),
@@ -896,7 +905,12 @@ export class DataApiExecutor {
         return executePivot({
           spec: context.body,
           dataSource: source,
+          // The result cache must not cross definitions (defaultWhere) or users: scopeHash covers
+          // scope memberships only, not user.* values a filter may read.
           policyContextKey: [
+            definition.id,
+            operation.id,
+            pivotPolicy.enforced ? `u${session?.userId ?? 'anon'}` : '',
             pivotPolicy.scopeHash ?? 'anon',
             operation.recordScopeTree ? 'tree' : '',
             pivotPolicy.bypassed ? 'bypass' : 'enforced',

@@ -331,14 +331,26 @@ An extension install must not leave a half-applied package. If any step fails, t
 
 ## Trusted server modules (`capabilities.server_modules`)
 
-A package whose server code needs platform services (data sources, AI models, the control-plane database) ships it as a **server module**, not as sandboxed `apis`. Sandboxed APIs are one file, cannot import platform code, and stop after 60 seconds.
+A package whose server code needs platform services (data sources, AI models, the control-plane database) ships it as a **server module**, not as sandboxed `apis`. Sandboxed APIs are one file run in the QuickJS isolate (see `docs/developer/server-functions-dev.md` §Runtime), cannot import platform code or Node built-ins (only Libraries via `require`), and stop after 60 seconds of CPU time.
 
 - The package repo writes server code under `impl/` and imports platform modules as `appendo-host:src/…`. `npm run package:pack -- <package-repo>` (in AppEndO-Platform) bundles it into `server/<id>.cjs` and lists it in `capabilities.server_modules` (`{ id, entry }`). npm packages stay external.
-- The bundle exports `mount(router, { packageId, version, settingsPath, edgeDbQuery })` and registers its routes on that router. The platform mounts it behind the session gate, and within about 2 s of install, enable, disable or uninstall the routes come or go without a restart.
+- The bundle exports `mount(router, { packageId, version, settingsPath, edgeDbQuery })` and registers its routes on that router, `sessionContext` (see Package session context below), or both. The platform mounts it behind the session gate, and within about 2 s of install, enable, disable or uninstall the routes come or go without a restart.
 - A bundle may only import the platform modules allowlisted in `src/server/services/package-runtime/packageServerModuleHost.ts`. Adding one is a platform change in the same PR as the package that needs it.
 - Server modules run in the platform process with full rights. Only trusted packages ship them.
 - Package UI pages are packed the same way: `appendo-ui-host:@/…` becomes `@/…`, which the package UI compiler resolves. Install SQL goes under `db/install/` (script allowlist).
-- Chat operations ship as `capabilities.api_catalog` (`apiCatalog` in `appendo.package.json`, validated at pack time). Their titles and examples, and every key the package pages call with `t()`, ship as `capabilities.culture_keys`: one entry per translation bundle (`{ entry }` for the English master `us`, `{ entry, bundleId: 'ir' }`, `{ entry, bundleId: 'iq' }`), so a package carries en/fa/ar like the platform does. Uninstall removes the values the package put in each bundle.
+- Chat operations ship as `capabilities.api_catalog` (`apiCatalog` in `appendo.package.json`). Their titles and examples, and every key the package pages call with `t()`, ship as `capabilities.culture_keys`: one entry per translation bundle (`{ entry }` for the English master `us`, `{ entry, bundleId: 'ir' }`, `{ entry, bundleId: 'iq' }`), so a package carries en/fa/ar like the platform does. Uninstall removes the values the package put in each bundle.
+- Every operation must meet the chat description bar ([`ai-mcp.md`](ai-mcp.md) §API descriptions for chat matching) with the texts in those culture files: English one-sentence summary and purpose, every input field described, en/fa/ar title and examples with at least two Persian examples, output fields for reads. `npm run package:pack`, the Studio repack, install and reinstall refuse a package that falls short and list `operationId: problem` lines.
+
+## Package session context (`capabilities.session_context`)
+
+A package can add its own keys to every user's session context, next to `app.*` and `user.*`, without a platform change (#30).
+
+- The manifest declares each key: `{ key, scope: 'user' | 'application', visibility: 'SERVER' | 'CLIENT' | 'BOTH', label, description? }` (`sessionContext` in `appendo.package.json`). A package with keys must also ship a server module.
+- The server module exports `sessionContext: { user?, application? }`. `user({ packageId, version, userId, roles })` and `application({ packageId, version })` return values keyed by the declared `key`; keys the manifest does not declare are dropped.
+- The platform stores them as `user.pkg.<packageId>.<key>` and `app.pkg.<packageId>.<key>`, so a package can never override a platform key or another package's key. Visibility comes from the manifest: SERVER keys never reach the browser.
+- Values are read only when a user's session context is rebuilt (login, cache miss, invalidation) and then served from the session-context cache with everything else, so Data API filters, Record Policy `serverContext` refs and server functions read them without a call into the package. Application values are read once per package version and process.
+- When the data behind a value changes, the module calls `invalidatePackageUserSessionContext(userIds)` or `invalidatePackageApplicationSessionContext(packageId)` from `appendo-host:src/server/services/package-runtime/packageSessionContext.service.ts`. Installing, upgrading, enabling, disabling or uninstalling a package invalidates every session context.
+- Settings → Session context lists the keys under **Package contributions**, read-only.
 
 ## Studio extension routes vs Apply
 

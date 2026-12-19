@@ -18,7 +18,6 @@ import {
   PASSWORD_PURPOSE,
   PLATFORM_REDIS_OWNER_TYPE,
   PLATFORM_SETTINGS_OWNER_ID,
-  PLATFORM_SMTP_OWNER_TYPE,
   assertNoLegacyPlaintextSecret,
   deletePlatformSecret,
   deletePlatformSecretsForOwner,
@@ -30,10 +29,6 @@ import {
 export { isLegacySettingsSecretError } from './platformSettingsVault';
 
 const extraAiTokens = [REDACTED_API_KEY];
-
-export const assertEmailSectionHasNoPlaintextSecret = (section: Record<string, unknown>): void => {
-  assertNoLegacyPlaintextSecret(section.smtpPass);
-};
 
 export const assertCacheSettingsHaveNoPlaintextSecret = (settings: CacheSettings): void => {
   assertNoLegacyPlaintextSecret(settings.storeSettings.redis.password, [REDACTED_REDIS_PASSWORD]);
@@ -67,27 +62,6 @@ export const assertIdentitySettingsHaveNoPlaintextSecret = (settings: AuthIdenti
 const hasFlagOrValue = (flag: boolean | undefined, value: string | undefined): boolean => (
   Boolean(flag) || Boolean(value?.trim())
 );
-
-export async function syncSmtpPassword(smtpPass: unknown, previousHasPassword: boolean): Promise<boolean> {
-  if (isBlankOrRedactedSecret(smtpPass)) {
-    return previousHasPassword;
-  }
-  await setPlatformSecret(
-    PLATFORM_SMTP_OWNER_TYPE,
-    PLATFORM_SETTINGS_OWNER_ID,
-    PASSWORD_PURPOSE,
-    String(smtpPass),
-  );
-  return true;
-}
-
-export async function hydrateSmtpPassword(): Promise<string> {
-  return await getPlatformSecret(PLATFORM_SMTP_OWNER_TYPE, PLATFORM_SETTINGS_OWNER_ID, PASSWORD_PURPOSE) ?? '';
-}
-
-export async function clearSmtpPassword(): Promise<void> {
-  await deletePlatformSecret(PLATFORM_SMTP_OWNER_TYPE, PLATFORM_SETTINGS_OWNER_ID, PASSWORD_PURPOSE);
-}
 
 export async function syncCacheRedisPassword(
   settings: CacheSettings,

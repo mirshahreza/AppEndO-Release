@@ -123,10 +123,23 @@ export type ToolLoopRequest = {
   onTextDelta?: ChatStreamHandler;
 };
 
+/** #31 A5 — the JSON schema a structured answer must follow. */
+export type StructuredOutputSpec = {
+  /** Short name of the output (some providers send it with the schema). */
+  name: string;
+  jsonSchema: Record<string, unknown>;
+};
+
 export interface IAiProvider {
   getProviderName(): string;
   chat(messages: ChatMessage[], systemContext?: string): Promise<string>;
   streamChat?(messages: ChatMessage[], systemContext: string | undefined, onDelta: ChatStreamHandler): Promise<string>;
+  /**
+   * #31 A5 — one answer constrained to a JSON schema by the provider's structured output (the
+   * model profile's `native` mode). Returns the parsed JSON; the caller validates it. Throws when
+   * the model gives no JSON. Providers without structured output omit this.
+   */
+  chatObject?(messages: ChatMessage[], output: StructuredOutputSpec, systemContext?: string): Promise<unknown>;
   chatWithTools?(
     messages: ChatWithToolsMessage[],
     tools: ToolDefinition[],

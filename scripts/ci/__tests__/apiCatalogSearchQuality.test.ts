@@ -76,6 +76,8 @@ const CASES: SearchCase[] = [
   { operation: 'core.workflows.validate', en: 'check the leave workflow for mistakes', fa: 'گردش کار مرخصی را از نظر خطا بررسی کن' },
   { operation: 'core.workflows.revisions', en: 'older versions of the purchase workflow', fa: 'نسخه‌های قبلی گردش کار خرید' },
   { operation: 'core.workflows.delete', en: 'throw away the test workflow', fa: 'گردش کار آزمایشی را حذف کن' },
+  { operation: 'core.workflowDesign.applyDraftOperations', en: 'put a manager approval step into the leave workflow', fa: 'یک مرحلهٔ تأیید مدیر در گردش کار مرخصی بگذار' },
+  { operation: 'core.workflowDesign.authoringGuide', en: 'how do I design a workflow here', fa: 'چطور اینجا گردش کار طراحی کنم' },
   { operation: 'core.workItems.inbox', en: 'what is on my to-do list', fa: 'چه کارهایی روی میز من است' },
   { operation: 'core.workItems.claim', en: 'I will take task 18 myself', fa: 'کار ۱۸ را خودم برمی‌دارم' },
   { operation: 'core.workItems.history', en: 'everything that happened on task 18', fa: 'سابقهٔ کامل کار ۱۸' },

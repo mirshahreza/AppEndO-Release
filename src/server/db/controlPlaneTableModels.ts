@@ -6,6 +6,9 @@ import {
   getAiChatSessionModel,
   getRoleMcpGrantModel,
 } from '../domain/ai/aiControlPlaneSequelizeModels';
+import { getVerifiedQueryModel } from '../domain/verified-queries/verifiedQuerySequelizeModels';
+import { getUserMemoryModel } from '../domain/ai/userMemorySequelizeModels';
+import { getAiUsageModel } from '../domain/ai/aiUsageSequelizeModels';
 import {
   getDbEnrichmentKnowledgeModel,
   getDbEnrichmentQuestionModel,
@@ -87,6 +90,9 @@ export const CONTROL_PLANE_TABLE_MODELS: ReadonlyArray<(sequelize: Sequelize) =>
   getAiAgentTraceModel,
   getAiAgentApplySnapshotModel,
   getAiAgentRunModel,
+  getVerifiedQueryModel,
+  getUserMemoryModel,
+  getAiUsageModel,
   getStoredFileModel,
   getRoleMcpGrantModel,
   getDbEnrichmentRunModel,

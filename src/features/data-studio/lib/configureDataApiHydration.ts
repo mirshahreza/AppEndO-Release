@@ -204,6 +204,7 @@ export const hydrateConfigureDataApiFormFromOperation = (
         ? defaultWriteClientContext().fields
         : []),
     changeReason: changeReasonPolicyFromMeta(definition.changeReason),
+    ...(operation.chatDescription ? { chatDescription: operation.chatDescription } : {}),
   };
 };
 

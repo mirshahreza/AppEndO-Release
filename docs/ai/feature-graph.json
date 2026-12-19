@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "generatedAt": "2026-12-19T00:59:09.282Z",
+  "generatedAt": "2026-12-19T02:04:34.788Z",
   "source": {
     "navigation": "src/config/platform-registry/navigation/studio.json",
     "pageModulesDir": "src/config/platform-registry/page-modules"
@@ -1062,7 +1062,7 @@
       "ui": {
         "pageModule": "src/config/platform-registry/page-modules/users.json",
         "loaderRef": "core:Users",
-        "page": "src/features/users/UsersPage.tsx",
+        "page": "src/widgets/users/UsersPage.tsx",
         "feature": "src/features/users/",
         "domain": null,
         "workspace": "UsersWorkspace"

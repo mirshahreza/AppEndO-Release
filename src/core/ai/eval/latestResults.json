@@ -1,0 +1,10 @@
+{
+  "results": [
+    { "kind": "coding", "subKind": "core-guard", "model": "gpt-4o-mini", "passed": 5, "total": 5, "date": "2026-12-18", "note": "live, --verify (issue #31 Phase 0 baseline)" },
+    { "kind": "coding", "subKind": "workspace", "model": "gpt-4o-mini", "passed": 5, "total": 5, "date": "2026-12-18", "note": "live, --verify (issue #31 Phase 0 baseline)" },
+    { "kind": "coding", "subKind": "package", "model": "gpt-4o-mini", "passed": 3, "total": 3, "date": "2026-12-18", "note": "live, --verify (issue #31 Phase 0 baseline)" },
+    { "kind": "coding", "subKind": "package-code", "model": "gpt-4o-mini", "passed": 0, "total": 5, "date": "2026-12-18", "note": "live, --verify (issue #31 Phase 0 baseline)" },
+    { "kind": "workflow", "subKind": null, "model": null, "passed": null, "total": null, "date": null, "note": "replay only; no live run yet" },
+    { "kind": "sql", "subKind": null, "model": null, "passed": null, "total": null, "date": null, "note": "replay only; live SQL runs are not wired yet" }
+  ]
+}

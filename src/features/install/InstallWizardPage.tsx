@@ -21,7 +21,7 @@ import {
 } from '../../shared/ui';
 import { NODE_CAPABILITY_ORDER } from '../../shared/nodeCapabilities';
 import { APP_SURFACE_BOX_TONE_CLASS, type AppSurfaceBoxTone } from '../../shared/ui/surfaceClasses';
-import { smtpEncryptionLabel } from '../../shared/api/contracts/settings/smtpEncryption';
+import { smtpEncryptionTitleKey } from '../../shared/api/contracts/settings/smtpEncryption';
 import { INSTALL_COMPLETE_REDIRECT_PATH } from '../../shared/api/contracts/install/types';
 import type { ControlPlaneProviderId } from '../../shared/api/contracts/install/controlPlaneProviders';
 import { isSqlServerNamedInstanceHost } from '../../shared/lib/sqlServerAddress';
@@ -649,7 +649,7 @@ export const InstallWizardPage: React.FC = () => {
                 { label: t(installKey('summary.smtp')), value: `${wizard.emailForm.smtpHost}:${wizard.emailForm.smtpPort}` },
                 { label: t(installKey('summary.user')), value: wizard.emailForm.smtpUser },
                 { label: t(installKey('summary.from')), value: wizard.emailForm.smtpFromEmail },
-                { label: t(installKey('summary.enc')), value: smtpEncryptionLabel(wizard.emailForm.smtpSecure) },
+                { label: t(installKey('summary.enc')), value: t(smtpEncryptionTitleKey(wizard.emailForm.smtpSecure)) },
                 { label: t(installKey('summary.smtpTest')), value: wizard.emailConnectionTested ? t(installKey('summary.verified')) : t(installKey('summary.notTested')) },
               ]}
               />

@@ -1,48 +1,90 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { buildSmsGatewayRequestUrl, sendSms } from '../sendSms';
-import { resolveSmsGatewayPort } from '../smsPort';
+import {
+  normalizePlatformMessagingConfig,
+  resolveSmsChannelKey,
+} from '../../../../shared/api/contracts/messaging/normalizers';
+import type { PlatformMessagingConfig } from '../../../../shared/api/contracts/messaging/types';
+
+const state: { config: PlatformMessagingConfig; sent: { channel: string; mobile: string; body: string }[] } = {
+  config: normalizePlatformMessagingConfig({ version: 2, channels: [] }),
+  sent: [],
+};
+
+vi.mock('../messagingSettings', () => ({
+  readMessagingConfig: () => state.config,
+  findHttpChannel: (key: string) => state.config.channels.find((channel) => channel.kind === 'HTTP' && channel.key === key),
+  readHttpChannelSecrets: async () => ({}),
+}));
+
+vi.mock('../sendHttpChannel', () => ({
+  sendHttpChannel: async (channel: { key: string }, message: { recipient: { mobile: string }; body: string }) => {
+    state.sent.push({ channel: channel.key, mobile: message.recipient.mobile, body: message.body });
+    return { ok: true, status: 200, responseSnippet: 'ok', durationMs: 1, error: null };
+  },
+}));
+
+const { sendSms } = await import('../sendSms');
+
+const channels = [
+  { kind: 'HTTP', key: 'smsmain1', name: 'Main SMS', enabled: true, recipientField: 'mobile' },
+  { kind: 'HTTP', key: 'smsport4', name: 'SMS port 4', enabled: true, recipientField: 'mobile' },
+  { kind: 'HTTP', key: 'smsoff01', name: 'Old SMS', enabled: false, recipientField: 'mobile' },
+  { kind: 'HTTP', key: 'mail0001', name: 'Mail API', enabled: true, recipientField: 'email' },
+];
+
+describe('SMS routing', () => {
+  it('keeps only mobile channels, well-formed prefixes and the first of a repeated prefix', () => {
+    const config = normalizePlatformMessagingConfig({
+      version: 2,
+      channels,
+      sms: {
+        channelKey: 'mail0001',
+        prefixRoutes: [
+          { prefix: '075', channelKey: 'smsport4' },
+          { prefix: '075', channelKey: 'smsmain1' },
+          { prefix: '07a', channelKey: 'smsmain1' },
+          { prefix: '+964', channelKey: 'mail0001' },
+          { prefix: '0770', channelKey: 'nothere1' },
+        ],
+      },
+    });
+    expect(config.sms).toEqual({ channelKey: null, prefixRoutes: [{ prefix: '075', channelKey: 'smsport4' }] });
+  });
+
+  it('picks the longest matching prefix, else the default channel', () => {
+    const routing = {
+      channelKey: 'smsmain1',
+      prefixRoutes: [{ prefix: '07', channelKey: 'smsoff01' }, { prefix: '075', channelKey: 'smsport4' }],
+    };
+    expect(resolveSmsChannelKey(routing, ' 07501234567')).toBe('smsport4');
+    expect(resolveSmsChannelKey(routing, '07701234567')).toBe('smsoff01');
+    expect(resolveSmsChannelKey(routing, '09121234567')).toBe('smsmain1');
+  });
+});
 
 describe('sendSms', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.restoreAllMocks();
+  beforeEach(() => {
+    state.sent = [];
+    state.config = normalizePlatformMessagingConfig({
+      version: 2,
+      channels,
+      sms: { channelKey: 'smsmain1', prefixRoutes: [{ prefix: '075', channelKey: 'smsport4' }, { prefix: '099', channelKey: 'smsoff01' }] },
+    });
   });
 
-  it('resolveSmsGatewayPort matches legacy prefix rules', () => {
-    expect(resolveSmsGatewayPort('07501234567')).toBe('4');
-    expect(resolveSmsGatewayPort('07701234567')).toBe('1');
-    expect(resolveSmsGatewayPort('')).toBeNull();
+  it('sends the message as the body on the routed channel', async () => {
+    const result = await sendSms({ to: ' 07501234567 ', message: ' Welcome ' });
+    expect(result).toMatchObject({ ok: true, status: 200, channelKey: 'smsport4', channelName: 'SMS port 4' });
+    expect(state.sent).toEqual([{ channel: 'smsport4', mobile: '07501234567', body: 'Welcome' }]);
   });
 
-  it('buildSmsGatewayRequestUrl encodes message content', () => {
-    const url = buildSmsGatewayRequestUrl('http://gw?x=1', '1', '0770', 'hello world');
-    expect(url).toContain('content=hello%20world');
-    expect(url).toContain('destination=0770');
-  });
-
-  it('writes NDJSON file outbox when SMS service is file', async () => {
-    const fileLogPath = path.join(os.tmpdir(), `appendo-sms-outbox-${Date.now()}.ndjson`);
-    vi.stubEnv('SMS_GATEWAY_URL', '');
-    vi.stubEnv('SMS_ENABLED', '0');
-    vi.stubEnv('SMS_SERVICE_NAME', 'file');
-    vi.stubEnv('SMS_FILE_LOG_PATH', fileLogPath);
-
-    const result = await sendSms({ to: '07701234567', messageToSend: 'test', subjectId: 111225 });
-    expect(result.mode).toBe('file');
-    expect(result.delivered).toBe(false);
-    expect(result.serviceName).toBe('file');
-    expect(result.fileLogPath).toBe(fileLogPath);
-
-    const raw = await fs.promises.readFile(fileLogPath, 'utf8');
-    const row = JSON.parse(raw.trim()) as { to: string; message: string; serviceName: string };
-    expect(row.to).toBe('07701234567');
-    expect(row.message).toBe('test');
-    expect(row.serviceName).toBe('file');
-
-    await fs.promises.unlink(fileLogPath).catch(() => undefined);
+  it('fails without sending when SMS is not set up, the channel is off, or input is empty', async () => {
+    expect(await sendSms({ to: '0990000', message: 'x' })).toMatchObject({ ok: false, channelKey: 'smsoff01', error: 'The SMS channel "Old SMS" is turned off.' });
+    expect(await sendSms({ to: '', message: 'x' })).toMatchObject({ ok: false, error: 'The phone number is empty.' });
+    expect(await sendSms({ to: '0912', message: ' ' })).toMatchObject({ ok: false, error: 'The message is empty.' });
+    state.config = normalizePlatformMessagingConfig({ version: 2, channels });
+    expect(await sendSms({ to: '0912', message: 'x' })).toMatchObject({ ok: false, channelKey: null, error: expect.stringContaining('SMS is not set up') });
+    expect(state.sent).toEqual([]);
   });
 });

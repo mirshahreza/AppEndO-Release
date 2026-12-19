@@ -8,6 +8,8 @@ import {
 import { openApiSpecService } from '../../../openApiSpec.service';
 import { createApiCatalogTools } from './apiCatalogTools';
 import { createHelpSearchTools } from './helpSearchTools';
+import { createVerifiedQueryTools } from './verifiedQueryTools';
+import { createUserMemoryTools } from './userMemoryTools';
 
 export const GET_OPENAPI_SPEC_TOOL_NAME = 'get_openapi_spec';
 
@@ -140,6 +142,8 @@ export const executeGetOpenapiSpec = async (
 export const createOpenApiTools = (): NativeToolDefinition[] => [
   ...createApiCatalogTools(),
   ...createHelpSearchTools(),
+  ...createVerifiedQueryTools(),
+  ...createUserMemoryTools(),
   {
     name: GET_OPENAPI_SPEC_TOOL_NAME,
     description: 'Fetch aggregated OpenAPI spec (omit functionId) or a single route spec by managed/built-in function id. For doing things in the app use find_operations and run_operation.',

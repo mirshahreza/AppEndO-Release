@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeServerFunction } from '../sandbox';
-import { resetSandboxWorkerPoolForTests } from '../sandboxWorkerPool';
+import { resetIsolatePoolForTests } from '../isolate/isolatePool';
 
 type FakeReq = {
   body: Record<string, unknown>;
@@ -45,7 +45,7 @@ const createFakeRes = () => {
 
 describe('Server Function sandbox util global', () => {
   afterEach(async () => {
-    await resetSandboxWorkerPoolForTests();
+    await resetIsolatePoolForTests();
   });
 
   it('util.regexMatch is available and matches against a pattern', async () => {

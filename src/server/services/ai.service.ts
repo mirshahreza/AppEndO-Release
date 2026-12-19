@@ -16,11 +16,22 @@ import { resolveChatContextEntityBlock } from './ai/chatContextEntity.service';
 import { auditContextualChatLaunch } from './ai/chatContextEntityLaunchAudit';
 import { normalizeAiChatContextEntityRef } from '../../shared/api/contracts/ai/chatContextEntity';
 import type { AuthRequestContext } from '../middleware/auth.middleware';
+import { buildAiSystemContext } from '../../shared/api/contracts/ai/pageContext';
+import {
+  createStudioLinkStreamGuard,
+  isProductAudience,
+  PRODUCT_AUDIENCE_IDENTITY,
+  PRODUCT_AUDIENCE_RULES,
+  stripStudioLinks,
+  type AssistantAudienceScope,
+} from '../../shared/api/contracts/ai/assistantAudience';
 
 /** CACL — the record a launched chat carries; the server loads it with `auth`. */
 export type AiChatEntityOptions = {
   contextEntity?: unknown;
   auth?: AuthRequestContext;
+  /** #31 decision 26 — decided by the controller from the chat's portal. */
+  audience?: AssistantAudienceScope;
 };
 
 const buildSystemContext = async (
@@ -43,6 +54,13 @@ const buildSystemContext = async (
     effectiveResources,
     entityOptions?.auth,
   );
+
+  // #31 decision 26 — a product portal gets the product assistant: no standards, code, notes or Studio preloads.
+  if (isProductAudience(entityOptions?.audience)) {
+    const productParts = [buildAiSystemContext(normalizedPageContext, PRODUCT_AUDIENCE_IDENTITY), '', PRODUCT_AUDIENCE_RULES];
+    if (entityBlock?.trim()) productParts.push('', entityBlock.trim());
+    return productParts.join('\n');
+  }
 
   const base = buildAiSystemContextWithResources(
     normalizedPageContext,
@@ -154,11 +172,11 @@ export class AiService {
     maybeAuditAskLaunch(normalizedMessages, entityOptions);
 
     try {
-      const text = await aiManager.processChat(
+      const text = stripStudioLinks(await aiManager.processChat(
         normalizedMessages,
         resolvedModelId,
         systemContext,
-      );
+      ), entityOptions?.audience);
       return { body: { text, modelId: resolvedModelId ?? settings.defaultModelId } };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'AI request failed.';
@@ -194,17 +212,24 @@ export class AiService {
     const systemContext = await buildSystemContext(pageContext, contextResources, entityOptions);
     maybeAuditAskLaunch(normalizedMessages, entityOptions);
 
+    // #31 decision 26 — streamed text loses its Studio links in a product portal.
+    const streamGuard = createStudioLinkStreamGuard(entityOptions?.audience);
     try {
       const result = await aiManager.processChatStream(
         normalizedMessages,
         resolvedModelId,
-        onDelta,
+        (delta) => {
+          const text = streamGuard.push(delta);
+          if (text) onDelta(text);
+        },
         systemContext,
       );
+      const held = streamGuard.flush();
+      if (held) onDelta(held);
 
       return {
         body: {
-          text: result.text,
+          text: stripStudioLinks(result.text, entityOptions?.audience),
           modelId: result.modelId,
           streamed: result.streamed,
         },

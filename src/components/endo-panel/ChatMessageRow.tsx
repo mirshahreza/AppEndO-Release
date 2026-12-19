@@ -22,6 +22,8 @@ import { EngineeringWorkspacePanel } from '../../features/endo/components/Engine
 import { EndoDetailsPanel } from '../../features/endo/components/EndoDetailsPanel';
 import { EndoApprovalCard } from '../../features/endo/components/EndoApprovalCard';
 import { EndoFormOfferCard } from '../../features/endo/components/EndoFormOfferCard';
+import { SaveVerifiedQueryAction } from '../../features/endo/components/SaveVerifiedQueryAction';
+import { ChatDataResultTables } from '../../features/endo/components/ChatDataResultTable';
 import { EndoLink } from '../../features/endo/components/EndoLink';
 import { buildEndoRunData, parseEndoHref, type EndoLinkRef } from '../../features/endo/lib/endoLinks';
 import { SemanticPlanApprovalBar } from '../../features/endo/components/SemanticPlanApprovalBar';
@@ -80,6 +82,12 @@ export const ChatMessageRow: React.FC<{
   onClarifyingReply?: (answer: string) => void;
   /** #31 (decision 18) — open an offered form pre-filled. */
   onOpenFormOffer?: (offer: EndoFormOffer) => void;
+  /**
+   * #31 decision 16 — the user's question this answer replies to, given only to admins and
+   * developers: the answer then offers "Save as verified query".
+   */
+  verifiedQueryQuestion?: string;
+  verifiedQueryCulture?: string;
 }> = memo(({
   message,
   messageIndex,
@@ -104,6 +112,8 @@ export const ChatMessageRow: React.FC<{
   onContinueAgentTurn,
   onClarifyingReply,
   onOpenFormOffer,
+  verifiedQueryQuestion,
+  verifiedQueryCulture,
 }) => {
   const t = useCultureT();
   const isUser = message.role === 'user';
@@ -507,6 +517,15 @@ export const ChatMessageRow: React.FC<{
             tone={isUser ? 'user' : 'assistant'}
             galleryImages={galleryImages}
             renderLink={isUser ? undefined : renderEndoLink}
+          />
+        ) : null}
+        {!isUser ? <ChatDataResultTables toolSteps={message.toolSteps} /> : null}
+        {!isUser && verifiedQueryQuestion && !(isLastMessage && isProcessing) ? (
+          <SaveVerifiedQueryAction
+            question={verifiedQueryQuestion}
+            culture={verifiedQueryCulture}
+            toolSteps={message.toolSteps}
+            disabled={isProcessing}
           />
         ) : null}
         {message.connectionError ? (

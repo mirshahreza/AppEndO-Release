@@ -46,7 +46,7 @@ If the user message already states what to build (e.g. POST, inputs, logic), **d
 
 ## Source template
 
-Managed functions use the sandbox runtime (`req`, `res`, `db`, `console`) — **never** `export default`, `import`, or `module.exports`:
+Managed functions use the sandbox runtime (`req`, `res`, `db`, `console`) — **never** `export default`, `import`, or `module.exports`. The runtime is a QuickJS isolate (WebAssembly): no `process`, `fs`, `Buffer`, `setTimeout`, `fetch`, or Node built-ins; `require()` only loads Libraries packages (CommonJS). See [server-functions-dev.md](../developer/server-functions-dev.md#runtime-quickjs-isolate).
 
 ```typescript
 type EdgeReq = {

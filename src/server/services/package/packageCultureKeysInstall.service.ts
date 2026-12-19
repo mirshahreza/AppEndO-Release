@@ -1,4 +1,5 @@
 import type { PackageManifest } from '../../../core/packages/PackageManifestValidator';
+import { parsePackageCultureKeysJson } from '../../../core/packages/packageApiCatalogDescriptions';
 import { MASTER_TRANSLATION_BUNDLE_ID } from '../../../shared/api/contracts/platform/cultureTranslations';
 import { SETTINGS_PATH } from '../../config/settingsFile';
 import {
@@ -17,23 +18,6 @@ import {
 import { readPackageZipTextEntry } from './packageWorkspaceAssetInstall.service';
 
 export { overlayPackageCultureKeysOnBundles } from './packageCultureKeysSidecar';
-
-function parseCultureKeysJson(raw: string): Record<string, string> | null {
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    const keys: Record<string, string> = {};
-    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-      const trimmedKey = key.trim();
-      const trimmedValue = typeof value === 'string' ? value.trim() : '';
-      if (!trimmedKey || !trimmedValue) continue;
-      keys[trimmedKey] = trimmedValue;
-    }
-    return keys;
-  } catch {
-    return null;
-  }
-}
 
 export async function seedPackageCultureKeysFromZip(
   packageId: string,
@@ -54,7 +38,7 @@ export async function seedPackageCultureKeysFromZip(
       warnings.push(`Culture keys entry "${capability.entry}" was missing from the package artifact.`);
       continue;
     }
-    const parsed = parseCultureKeysJson(raw);
+    const parsed = parsePackageCultureKeysJson(raw);
     if (!parsed) {
       warnings.push(`Culture keys entry "${capability.entry}" is not a JSON object of string values.`);
       continue;

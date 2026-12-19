@@ -40,6 +40,7 @@ import {
 } from '../../../shared/lib/endo/agentActivityLabels';
 import { DEFAULT_AUTONOMY_TIER, isAutoApplyAllowedForTier, type AutonomyTier } from '../../../core/ai/agent/autonomyTier';
 import type { AiChatContextEntityRef } from '../../../shared/api/contracts/ai/chatContextEntity';
+import { isProductAudience, type AssistantAudienceScope } from '../../../shared/api/contracts/ai/assistantAudience';
 
 type AgentTrajectoryInput = {
   request: AgentRunRequest;
@@ -57,9 +58,13 @@ type AgentTrajectoryInput = {
   contextEntityBlock?: string;
   /** #31 — date, time zone, calendar and language of the user's culture (system-prompt block). */
   runCultureBlock?: string;
+  /** #31 decision 22 — the user's own assistant memory (system-prompt block). */
+  userMemoryBlock?: string;
   contextEntity?: AiChatContextEntityRef;
   /** #31 — continues a run that waited for the user's approval; routing already happened. */
   resume?: AgentRunResume;
+  /** #31 decision 26 — Studio or product portal, decided by the server from the chat's portal. */
+  audience?: AssistantAudienceScope;
   onEvent: (event: AgentStreamEvent) => void;
 };
 
@@ -106,10 +111,13 @@ class AgentRuntime {
       autonomyTier = DEFAULT_AUTONOMY_TIER,
       contextEntityBlock,
       runCultureBlock,
+      userMemoryBlock,
       contextEntity,
       resume,
+      audience,
       onEvent,
     } = input;
+    const productAudience = isProductAudience(audience);
 
     const mcpRegistrationWarnings: McpRegistrationWarning[] = [];
     const lastUserIntent = [...cleanMessagesForIntent].reverse().find((message) => message.role === 'user')?.content?.trim() ?? '';
@@ -140,12 +148,15 @@ class AgentRuntime {
     // LLM round-trips per turn and the misrouting they caused on non-English requests.
     const llmIntentClass = null;
 
-    const executionProfile = resolveTurnExecutionProfile(
-      request.mode as AgentMode,
-      routingPrompt,
-      mergedPageContext,
-      { agentPlanActMode: request.agentPlanActMode as AgentPlanActMode | undefined },
-    );
+    // #31 decision 26 — a product portal never builds: its Agent turns answer and run operations only.
+    const executionProfile = productAudience
+      ? (request.mode === 'ask' ? 'ask_lookup' : 'agent_lookup')
+      : resolveTurnExecutionProfile(
+        request.mode as AgentMode,
+        routingPrompt,
+        mergedPageContext,
+        { agentPlanActMode: request.agentPlanActMode as AgentPlanActMode | undefined },
+      );
 
     const { routing, applicationScope } = endoGatewayService.resolveRunRouting({
       mode: request.mode as AgentMode,
@@ -157,9 +168,10 @@ class AgentRuntime {
     });
 
     // #31 — a resumed run already went through routing and the pipeline before it paused.
-    const shouldRunEngineeringPipeline = routing.useEngineeringPipeline && !resume;
+    // #31 decision 26 — the engineering pipeline (code and pages) is Studio-only.
+    const shouldRunEngineeringPipeline = routing.useEngineeringPipeline && !resume && !productAudience;
 
-    const shouldBuildContextPack = shouldBuildEngineeringContextPack(routing) && !resume;
+    const shouldBuildContextPack = shouldBuildEngineeringContextPack(routing) && !resume && !productAudience;
 
     const contextPack = shouldBuildContextPack
       ? contextIntelligenceService.buildRunContextPack({
@@ -175,7 +187,7 @@ class AgentRuntime {
       taskProfile: routing.taskProfile,
       routerVersion: routing.routerVersion,
       routingReason: routing.routingReason,
-      useEngineeringPipeline: routing.useEngineeringPipeline,
+      useEngineeringPipeline: routing.useEngineeringPipeline && !productAudience,
       applicationScopeKey: applicationScope?.scopeKey,
       applicationScopeKind: applicationScope?.kind,
       contextPackId: contextPack?.contextPackId,
@@ -195,7 +207,7 @@ class AgentRuntime {
     const shouldAutoExecutePipeline = shouldAutoExecuteEngineeringPipelineInAgent({
       mode: request.mode as AgentMode,
       executionProfile,
-      useEngineeringPipeline: routing.useEngineeringPipeline,
+      useEngineeringPipeline: routing.useEngineeringPipeline && !productAudience,
     }) && isAutoApplyAllowedForTier(autonomyTier);
 
     let pipelineResult: ReturnType<typeof engineeringPipelineService.runScaffold> | undefined;
@@ -311,11 +323,14 @@ class AgentRuntime {
       });
     }
 
-    const pagePreload = await buildPageContextPreload(
-      mergedPageContext,
-      routingPrompt,
-      executionProfile,
-    );
+    // Page preloads read Studio pages and code: none in a product portal.
+    const pagePreload = productAudience
+      ? { block: null, preloadedRetrieve: undefined }
+      : await buildPageContextPreload(
+        mergedPageContext,
+        routingPrompt,
+        executionProfile,
+      );
 
     if (pagePreload.block?.trim()) {
       const seedLabel = formatScaffoldSeedActivity(
@@ -331,7 +346,7 @@ class AgentRuntime {
     }
 
     // Plans live in GitHub issues (AGENTS.md rule 16) — inject the session's plan issue as context.
-    const planIssue = request.mode !== 'ask' && request.planIssueNumber
+    const planIssue = request.mode !== 'ask' && request.planIssueNumber && !productAudience
       ? await fetchPlanIssue(request.planIssueNumber)
       : null;
 
@@ -340,7 +355,7 @@ class AgentRuntime {
       actorUserId,
       mode: request.mode as AgentMode,
       executionProfile,
-      useEngineeringPipeline: routing.useEngineeringPipeline,
+      useEngineeringPipeline: routing.useEngineeringPipeline && !productAudience,
       modelId: request.modelId,
       pageContext: mergedPageContext,
       contextResources: request.contextResources,
@@ -354,9 +369,12 @@ class AgentRuntime {
       pageContextPreload: pagePreload.block ?? undefined,
       contextEntityBlock,
       runCultureBlock,
+      userMemoryBlock,
       contextEntity,
       preloadedRetrieve: pagePreload.preloadedRetrieve,
       ...(resume ? { resume } : {}),
+      ...(audience ? { audience } : {}),
+      ...(request.cultureId ? { cultureId: request.cultureId } : {}),
       prepareRegistry: async (registry) => {
         registerBuiltinCapabilityPacks(registry, runCapabilityScope.packIds);
         const mcpResult = await registerMcpTools(

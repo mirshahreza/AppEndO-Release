@@ -10,7 +10,7 @@ vi.mock('../../../../core/culture/CultureContext', async (importOriginal) => ({
   useCultureT: () => (key: string) => key,
 }));
 
-const { approvalFormArguments, approvalFormIncomplete, EndoApprovalCard, humanizeFieldName, initialApprovalFormValues } = await import('../EndoApprovalCard');
+const { approvalFormArguments, approvalFormIncomplete, EndoApprovalCard, humanizeFieldName, initialApprovalFormValues, pickOperationTitle } = await import('../EndoApprovalCard');
 
 const fieldInput = (name: string): HTMLInputElement => {
   const node = screen.getByTestId(`endo-approval-field-${name}`);
@@ -32,6 +32,14 @@ describe('EndoApprovalCard form', () => {
   afterEach(() => {
     cleanup();
     apiFetch.mockClear();
+  });
+
+  it('titles a runtime API by its own text in the user culture, else the translated key (#31 decision 13)', () => {
+    const t = (key: string) => `t:${key}`;
+    expect(pickOperationTitle({ titleKey: 'k', titleTexts: { us: 'Add', ir: 'افزودن' } }, 'ir', t)).toBe('افزودن');
+    expect(pickOperationTitle({ titleKey: 'k', titleTexts: { us: 'Add' } }, 'iq', t)).toBe('Add');
+    expect(pickOperationTitle({ titleKey: 'k' }, 'ir', t)).toBe('t:k');
+    expect(pickOperationTitle({}, 'ir', t)).toBeUndefined();
   });
 
   it('humanizes field names', () => {

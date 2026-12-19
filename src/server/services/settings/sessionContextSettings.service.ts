@@ -35,6 +35,11 @@ import {
   upsertSessionContextBlob,
 } from '../../domain/settings/sessionContextSettingsRepository';
 import { HttpError } from '../../errors/HttpError';
+import {
+  ensurePackageServerModulesCurrent,
+  getLoadedPackageServerModules,
+} from '../package-runtime/packageServerModuleRuntime.service';
+import { packageSessionContextKey } from '../package-runtime/packageSessionContext.service';
 import type { ActorContext } from '../../types/requestContext';
 import { actorId } from '../users/shared';
 import {
@@ -152,8 +157,43 @@ const buildGroups = async (
       description: 'Custom attribute definitions attached to roles.',
       entries: roleAttributes.map(toAttributeEntry),
     },
+    {
+      id: 'package',
+      title: 'Package contributions',
+      description: 'Keys installed packages add. Each package declares its channels in its manifest; administrators cannot change them here.',
+      entries: await buildPackageSourceEntries(),
+    },
   ];
 };
+
+/** Keys enabled packages declare in `capabilities.session_context` (read-only here). */
+async function buildPackageSourceEntries(): Promise<SessionContextSourceEntry[]> {
+  await ensurePackageServerModulesCurrent();
+  const entries: SessionContextSourceEntry[] = [];
+  const seen = new Set<string>();
+  for (const loaded of getLoadedPackageServerModules()) {
+    for (const declared of loaded.sessionContextKeys) {
+      const contextKey = packageSessionContextKey(loaded.packageId, declared.scope, declared.key);
+      if (seen.has(contextKey)) continue;
+      seen.add(contextKey);
+      const channels = channelsFromVisibility(declared.visibility);
+      entries.push({
+        id: `package:${contextKey}`,
+        kind: 'package',
+        label: declared.label,
+        description: [declared.description, `Package ${loaded.packageId}, ${declared.scope} scope.`]
+          .filter(Boolean)
+          .join(' '),
+        contextKey,
+        server: channels.server,
+        client: channels.client,
+        locked: true,
+        lockedReason: 'Declared by the package manifest.',
+      });
+    }
+  }
+  return entries;
+}
 
 export async function listSessionContextSettings(): Promise<{ body: SessionContextSettingsResponse }> {
   const blob = await getSessionContextBlob();
@@ -217,6 +257,7 @@ export async function saveSessionContextSettings(actor: ActorContext, payload: u
       entry.id === SESSION_CONTEXT_SYSTEM_SOURCE_IDS.roles
       || entry.id === SESSION_CONTEXT_SYSTEM_SOURCE_IDS.functionAccess
       || entry.id.startsWith('system:')
+      || entry.id.startsWith('package:')
     ) {
       continue;
     }

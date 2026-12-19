@@ -11,6 +11,32 @@ export enum DataSourceType {
 
 export type DataSourceStatus = 'connected' | 'disconnected' | 'error' | 'testing';
 
+/** #31 decision 15 — the read-only login of `query_readonly`; the password is never returned. */
+export type DataSourceReadOnlyAccessView = {
+  configured: boolean;
+  username: string;
+  allowedSchemas: string[];
+  hasPassword: boolean;
+};
+
+export type SaveDataSourceReadOnlyAccessPayload = {
+  username: string;
+  /** Empty keeps the stored password. */
+  password?: string;
+  allowedSchemas: string[];
+};
+
+export type ReadOnlyAccessTestResult = {
+  success?: boolean;
+  error?: string;
+  status?: 'connected' | 'error';
+  message?: string;
+  canWrite?: boolean | null;
+  writePermissions?: string[];
+  readableSchemas?: string[];
+  unreadableSchemas?: string[];
+};
+
 export type DataSourceRecord = {
   id: string;
   name: string;
@@ -20,6 +46,7 @@ export type DataSourceRecord = {
   database?: string;
   username?: string;
   hasPassword?: boolean;
+  readOnlyAccess?: DataSourceReadOnlyAccessView;
   encrypt?: boolean;
   trustServerCertificate?: boolean;
   pooling?: boolean;

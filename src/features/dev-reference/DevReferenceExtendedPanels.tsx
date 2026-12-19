@@ -678,7 +678,7 @@ export const ConnectorsBridgePanel: React.FC<TopicPanelProps> = ({ run, runResul
 export const PackageApiGuidePanel: React.FC = () => (
   <GuidePanel
     title="Package API handler"
-    description="Installed package edge/*.js routes use a separate VM with module.exports — not the SANDBOX_JS async handler() template in Server Functions."
+    description="Installed package edge/*.js routes run in the same QuickJS isolate with module.exports — not the SANDBOX_JS async handler() template in Server Functions."
     snippets={[
       { label: 'edge/*.js handler', code: PACKAGE_API_SNIPPET, tone: 'cyan' },
       { label: 'Validation pattern', code: SCHEMA_USAGE_SNIPPET, tone: 'slate' },

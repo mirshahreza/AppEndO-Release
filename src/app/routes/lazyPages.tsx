@@ -168,7 +168,7 @@ export const DashboardPage = lazyNamed(
 );
 
 export const UsersPage = lazyNamed(
-  () => import('../../features/users/UsersPage'),
+  () => import('../../widgets/users/UsersPage'),
   'Users',
 );
 

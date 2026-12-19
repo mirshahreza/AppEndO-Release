@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pencil, Plus, Save, Settings, X } from 'lucide-react';
-import { AccessControlModal, AppButton, AppToast, CatalogTagsField, CreateEditModalShell, ServerFunctionHooksModal, ServerFunctionSettingsForm, UiInput, UiSelect } from '../../../shared/ui';
+import { AccessControlModal, AppButton, AppToast, CatalogTagsField, ChatDescriptionSection, CreateEditModalShell, ServerFunctionHooksModal, ServerFunctionSettingsForm, UiInput, UiSelect } from '../../../shared/ui';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import type { ServerFunctionsPageState } from '../hooks/useServerFunctionsPage';
@@ -29,6 +29,7 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
     isAccessOpen, accessTarget, closeAccessDialog, updateAccessTargetControl, saveAccessFromList, isSavingAccess,
     isHooksOpen, setIsHooksOpen,
     newFuncName, setNewFuncName, newFuncTags, setNewFuncTags, newFuncMethod, setNewFuncMethod, handleCreateFunction,
+    newFuncChatDescription, setNewFuncChatDescription, buildNewFunctionDraftItem,
     globalDefaultVMMode, globalDefaultRAM, globalDefaultTimeout,
     idToDelete, setIdToDelete, confirmDelete,
     toast,
@@ -131,6 +132,16 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
                   {newFuncMethod} {buildServerFunctionCatalogPath(newFuncName || t('serverFunctions.actionName'))}
                 </span>
               </div>
+
+              <ChatDescriptionSection
+                value={newFuncChatDescription}
+                onChange={setNewFuncChatDescription}
+                buildDraftRequest={() => {
+                  const item = buildNewFunctionDraftItem();
+                  return item ? { kind: 'server-function', item: { ...item } } : null;
+                }}
+                disabled={!newFuncName.trim()}
+              />
             </div>
         </CreateEditModalShell>
       ) : null}
@@ -346,6 +357,18 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
                 canToggleBuiltIn={!activeId && !settingsTarget}
                 isBuiltInChecked={!!(settingsTarget?.isBuiltIn ?? (activeId ? activeFn?.isBuiltIn : draftFn.isBuiltIn))}
               />
+              {!isBuiltInTarget && !isPackageTarget && targetFn.engineType !== 'DATA_API' ? (
+                <ChatDescriptionSection
+                  value={targetFn.metadataJson?.chatDescription}
+                  onChange={(chatDescription) => updateTarget({
+                    metadataJson: { ...(targetFn.metadataJson ?? {}), chatDescription },
+                  })}
+                  buildDraftRequest={() => ({
+                    kind: 'server-function',
+                    item: { ...targetFn, path: 'path' in targetFn && targetFn.path ? targetFn.path : titlePath },
+                  })}
+                />
+              ) : null}
         </CreateEditModalShell>
         );
       })()}

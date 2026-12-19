@@ -359,32 +359,6 @@ export const updateChatSession = async (input: {
   };
 };
 
-export const deleteChatSession = async (
-  sessionId: number,
-  userId: number,
-  actorId: number | null,
-): Promise<boolean> => {
-  const where = {
-    id: toDbBigint(sessionId),
-    userId: toDbBigint(userId),
-    deletedAt: { [Op.is]: null },
-  };
-  const sessions = getAiChatSessionModel();
-  const existing = await sessions.findOne({ attributes: ['id'], where, raw: true });
-  if (!existing) return false;
-
-  await sessions.update(
-    {
-      deletedAt: new Date(),
-      updatedAt: new Date(),
-      updatedBy: toDbBigintOrNull(actorId),
-    },
-    { where },
-  );
-
-  return true;
-};
-
 export const findChatSessionById = async (
   sessionId: number,
 ): Promise<AiChatSessionAdminDetail | undefined> => {
@@ -400,16 +374,6 @@ export const findChatSessionById = async (
     ...mapSessionRow(row),
     username: usernames.get(String(row.userId)) ?? '',
   });
-};
-
-export const deleteChatSessionById = async (
-  sessionId: number,
-): Promise<boolean> => {
-  const deleted = await getAiChatSessionModel().destroy({
-    where: { id: toDbBigint(sessionId) },
-  });
-
-  return deleted > 0;
 };
 
 export const updateChatSessionContextHistorySummary = async (input: {

@@ -188,8 +188,8 @@ export const AI_CAPABILITY_PACK_CATALOG: readonly AiCapabilityPack[] = [
   ),
   pack(
     'appendo-memory',
-    'Memory',
-    'Session and long-term agent memory tools.',
+    'Workspace memory',
+    'Shared workspace memory for developers: project notes and conventions (read_memory, write_memory). Admins and developers only; a user\'s own memory is remember_for_me.',
     'p2',
     'brain',
     ['read_memory', 'write_memory'],
@@ -207,11 +207,11 @@ export const AI_CAPABILITY_PACK_CATALOG: readonly AiCapabilityPack[] = [
   pack(
     'appendo-openapi',
     'OpenAPI',
-    'Do things in the app by chat (find_operations, offer_form, run_operation), search product help (search_help), and browse OpenAPI specs.',
+    'Do things in the app by chat (find_operations, offer_form, run_operation), reuse verified answers to data questions (find_verified_queries), keep each user\'s own memory (remember_for_me, forget_for_me), search product help (search_help), and browse OpenAPI specs.',
     'p1',
     'file-json',
-    ['find_operations', 'offer_form', 'run_operation', 'search_help', 'get_openapi_spec'],
-    { defaultEnabled: true },
+    ['find_operations', 'offer_form', 'run_operation', 'find_verified_queries', 'remember_for_me', 'forget_for_me', 'search_help', 'get_openapi_spec'],
+    { hasWriteTools: true, defaultEnabled: true },
   ),
   pack(
     'appendo-workflow',
@@ -306,7 +306,7 @@ const getAiCapabilityPacksByTier = (
 ): readonly AiCapabilityPack[] => AI_CAPABILITY_PACK_CATALOG.filter((item) => item.tier === tier);
 
 /** Native tools always listed for the LLM when filtering by active pack (TOK-14). */
-const ALWAYS_EXPOSED_NATIVE_TOOL_NAMES = ['prune_tool_observations'] as const;
+export const ALWAYS_EXPOSED_NATIVE_TOOL_NAMES = ['prune_tool_observations'] as const;
 
 /** Resolve built-in tool names enabled for the given capability pack ids. */
 export const resolveToolNamesForCapabilityPackIds = (

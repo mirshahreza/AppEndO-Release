@@ -1,0 +1,7909 @@
+{
+  "core.about.get": {
+    "id": "core.about.get",
+    "routes": [
+      "GET /api/about"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.accessAssistant.getContext": {
+    "id": "core.accessAssistant.getContext",
+    "routes": [
+      "GET /api/access-assistant/context"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "entityKey",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "entityKind",
+        "type": "string",
+        "enum": [
+          "role",
+          "user"
+        ],
+        "required": false
+      },
+      {
+        "name": "pageKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.accessAssistant.setFunctionAccess": {
+    "id": "core.accessAssistant.setFunctionAccess",
+    "routes": [
+      "GET /api/access-assistant/context",
+      "PUT /api/access-assistant/context"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "allowFunctionIds",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "blockFunctionIds",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "entityKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "entityKind",
+        "type": "string",
+        "enum": [
+          "role",
+          "user"
+        ],
+        "required": true
+      },
+      {
+        "name": "pageKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.aiCost.budgets.list": {
+    "id": "core.aiCost.budgets.list",
+    "routes": [
+      "GET /api/ai/budgets"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.aiCost.budgets.replace": {
+    "id": "core.aiCost.budgets.replace",
+    "routes": [
+      "PUT /api/ai/budgets"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "rules",
+        "type": "array",
+        "required": true
+      }
+    ]
+  },
+  "core.aiCost.myUsage": {
+    "id": "core.aiCost.myUsage",
+    "routes": [
+      "GET /api/ai/my-usage"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "from",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "to",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.aiCost.summary": {
+    "id": "core.aiCost.summary",
+    "routes": [
+      "GET /api/ai/cost"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "from",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "to",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.apiCatalog.callLog": {
+    "id": "core.apiCatalog.callLog",
+    "routes": [
+      "GET /api/api-catalog/call-log"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "operationId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "outcome",
+        "type": "string",
+        "enum": [
+          "error",
+          "ok",
+          "refused",
+          "replayed"
+        ],
+        "required": false
+      },
+      {
+        "name": "page",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.apiCatalog.createConnectionFamily": {
+    "id": "core.apiCatalog.createConnectionFamily",
+    "routes": [
+      "POST /api/api-catalog/connection-families"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "adminSecret",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "authKind",
+        "type": "string",
+        "enum": [
+          "api_key",
+          "oauth2_auth_code"
+        ],
+        "required": true
+      },
+      {
+        "name": "baseUrl",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "catalogId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "config",
+        "type": "object",
+        "required": true
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "slug",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "titleKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiCatalog.createQuota": {
+    "id": "core.apiCatalog.createQuota",
+    "routes": [
+      "POST /api/api-catalog/quotas"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "maxCalls",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "pattern",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "scopeKind",
+        "type": "string",
+        "enum": [
+          "everyone",
+          "role",
+          "user"
+        ],
+        "required": true
+      },
+      {
+        "name": "scopeValue",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "target",
+        "type": "string",
+        "enum": [
+          "operation",
+          "proxy"
+        ],
+        "required": true
+      },
+      {
+        "name": "windowSeconds",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.apiCatalog.deleteConnectionFamily": {
+    "id": "core.apiCatalog.deleteConnectionFamily",
+    "routes": [
+      "DELETE /api/api-catalog/connection-families/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiCatalog.deleteQuota": {
+    "id": "core.apiCatalog.deleteQuota",
+    "routes": [
+      "DELETE /api/api-catalog/quotas/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiCatalog.getSettings": {
+    "id": "core.apiCatalog.getSettings",
+    "routes": [
+      "GET /api/api-catalog/settings"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.apiCatalog.listConnectionFamilies": {
+    "id": "core.apiCatalog.listConnectionFamilies",
+    "routes": [
+      "GET /api/api-catalog/connection-families"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.apiCatalog.listOperations": {
+    "id": "core.apiCatalog.listOperations",
+    "routes": [
+      "GET /api/api-catalog/operations"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.apiCatalog.listQuotas": {
+    "id": "core.apiCatalog.listQuotas",
+    "routes": [
+      "GET /api/api-catalog/quotas"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.apiCatalog.setAttached": {
+    "id": "core.apiCatalog.setAttached",
+    "routes": [
+      "PATCH /api/api-catalog/catalogs/:/attached"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "attached",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiCatalog.setEnabled": {
+    "id": "core.apiCatalog.setEnabled",
+    "routes": [
+      "PUT /api/api-catalog/settings"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": true
+      }
+    ]
+  },
+  "core.apiCatalog.setOverride": {
+    "id": "core.apiCatalog.setOverride",
+    "routes": [
+      "PUT /api/api-catalog/operations/:/override"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "risk",
+        "type": "string",
+        "enum": [
+          "read",
+          "sensitive",
+          "write"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.apiCatalog.updateConnectionFamily": {
+    "id": "core.apiCatalog.updateConnectionFamily",
+    "routes": [
+      "PATCH /api/api-catalog/connection-families/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "baseUrl",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "config",
+        "type": "object",
+        "required": false
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "titleKey",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.apiCatalog.updateQuota": {
+    "id": "core.apiCatalog.updateQuota",
+    "routes": [
+      "PUT /api/api-catalog/quotas/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "maxCalls",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "pattern",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "scopeKind",
+        "type": "string",
+        "enum": [
+          "everyone",
+          "role",
+          "user"
+        ],
+        "required": true
+      },
+      {
+        "name": "scopeValue",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "target",
+        "type": "string",
+        "enum": [
+          "operation",
+          "proxy"
+        ],
+        "required": true
+      },
+      {
+        "name": "windowSeconds",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.apiDocs.listRoutes": {
+    "id": "core.apiDocs.listRoutes",
+    "routes": [
+      "GET /api/docs/routes"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.apiDocs.refresh": {
+    "id": "core.apiDocs.refresh",
+    "routes": [
+      "POST /api/docs/refresh"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "functionId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.apiDocs.status": {
+    "id": "core.apiDocs.status",
+    "routes": [
+      "GET /api/docs/status"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "functionId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.apiTalk.createCollection": {
+    "id": "core.apiTalk.createCollection",
+    "routes": [
+      "POST /api/api-talk/collections"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "description",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiTalk.createFolder": {
+    "id": "core.apiTalk.createFolder",
+    "routes": [
+      "POST /api/api-talk/collections/:/folders"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "collectionId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "parentFolderId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.apiTalk.createRequest": {
+    "id": "core.apiTalk.createRequest",
+    "routes": [
+      "POST /api/api-talk/collections/:/requests"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "bodyMode",
+        "type": "string",
+        "enum": [
+          "json",
+          "none",
+          "raw"
+        ],
+        "required": false
+      },
+      {
+        "name": "bodyRaw",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "collectionId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "folderId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "method",
+        "type": "string",
+        "enum": [
+          "DELETE",
+          "GET",
+          "HEAD",
+          "OPTIONS",
+          "PATCH",
+          "POST",
+          "PUT"
+        ],
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "url",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiTalk.deleteCollection": {
+    "id": "core.apiTalk.deleteCollection",
+    "routes": [
+      "DELETE /api/api-talk/collections/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiTalk.deleteFolder": {
+    "id": "core.apiTalk.deleteFolder",
+    "routes": [
+      "DELETE /api/api-talk/folders/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiTalk.deleteRequest": {
+    "id": "core.apiTalk.deleteRequest",
+    "routes": [
+      "DELETE /api/api-talk/requests/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiTalk.duplicateCollection": {
+    "id": "core.apiTalk.duplicateCollection",
+    "routes": [
+      "POST /api/api-talk/collections/:/duplicate"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiTalk.duplicateFolder": {
+    "id": "core.apiTalk.duplicateFolder",
+    "routes": [
+      "POST /api/api-talk/folders/:/duplicate"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiTalk.duplicateRequest": {
+    "id": "core.apiTalk.duplicateRequest",
+    "routes": [
+      "POST /api/api-talk/requests/:/duplicate"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiTalk.getCollection": {
+    "id": "core.apiTalk.getCollection",
+    "routes": [
+      "GET /api/api-talk/collections/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiTalk.getRequest": {
+    "id": "core.apiTalk.getRequest",
+    "routes": [
+      "GET /api/api-talk/requests/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiTalk.importOpenApi": {
+    "id": "core.apiTalk.importOpenApi",
+    "routes": [
+      "POST /api/api-talk/import/openapi"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "specText",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "specUrl",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "targetCollectionId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.apiTalk.listCollections": {
+    "id": "core.apiTalk.listCollections",
+    "routes": [
+      "GET /api/api-talk/collections"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.apiTalk.listFolders": {
+    "id": "core.apiTalk.listFolders",
+    "routes": [
+      "GET /api/api-talk/collections/:/folders"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "collectionId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiTalk.listRequests": {
+    "id": "core.apiTalk.listRequests",
+    "routes": [
+      "GET /api/api-talk/collections/:/requests"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "collectionId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "folderId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.apiTalk.runRequest": {
+    "id": "core.apiTalk.runRequest",
+    "routes": [
+      "POST /api/api-talk/requests/:/run"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.apiTalk.updateCollection": {
+    "id": "core.apiTalk.updateCollection",
+    "routes": [
+      "PATCH /api/api-talk/collections/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "description",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.apiTalk.updateFolder": {
+    "id": "core.apiTalk.updateFolder",
+    "routes": [
+      "PATCH /api/api-talk/folders/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "parentFolderId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "sortOrder",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.apiTalk.updateRequest": {
+    "id": "core.apiTalk.updateRequest",
+    "routes": [
+      "PATCH /api/api-talk/requests/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "bodyMode",
+        "type": "string",
+        "enum": [
+          "json",
+          "none",
+          "raw"
+        ],
+        "required": false
+      },
+      {
+        "name": "bodyRaw",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "folderId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "method",
+        "type": "string",
+        "enum": [
+          "DELETE",
+          "GET",
+          "HEAD",
+          "OPTIONS",
+          "PATCH",
+          "POST",
+          "PUT"
+        ],
+        "required": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "url",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.appearance.resetMine": {
+    "id": "core.appearance.resetMine",
+    "routes": [
+      "POST /api/appearance/me/reset"
+    ],
+    "risk": "write",
+    "fields": []
+  },
+  "core.appearance.resetThemePreset": {
+    "id": "core.appearance.resetThemePreset",
+    "routes": [
+      "PUT /api/appearance/presets/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "swatchId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.appearance.session": {
+    "id": "core.appearance.session",
+    "routes": [
+      "GET /api/appearance/session"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "mountId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.appearance.setPortalDefaults": {
+    "id": "core.appearance.setPortalDefaults",
+    "routes": [
+      "PUT /api/appearance/portal-defaults/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "allowUserSidebarPreference",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "layoutWidth",
+        "type": "string",
+        "enum": [
+          "bounded",
+          "fluid"
+        ],
+        "required": false
+      },
+      {
+        "name": "layoutWidthUserControl",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "mountId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "sidebarCollapsePolicy",
+        "type": "string",
+        "enum": [
+          "hidden",
+          "rail"
+        ],
+        "required": false
+      },
+      {
+        "name": "sidebarDefaultCollapsed",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "sidebarExpandedWidthPx",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.appearance.themePreset": {
+    "id": "core.appearance.themePreset",
+    "routes": [
+      "GET /api/appearance/presets/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "swatchId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.appearance.updateMine": {
+    "id": "core.appearance.updateMine",
+    "routes": [
+      "PUT /api/appearance/me"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "layoutWidth",
+        "type": "string",
+        "enum": [
+          "bounded",
+          "fluid"
+        ],
+        "required": false
+      },
+      {
+        "name": "sidebarCollapsed",
+        "type": "boolean",
+        "required": false
+      }
+    ]
+  },
+  "core.baseInfo.children": {
+    "id": "core.baseInfo.children",
+    "routes": [
+      "GET /api/base-info/children"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "includeInactive",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "lang",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "parentId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "root",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.baseInfo.create": {
+    "id": "core.baseInfo.create",
+    "routes": [
+      "POST /api/base-info"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "note",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "parentId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "shortName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "uiColor",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "viewOrder",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.baseInfo.delete": {
+    "id": "core.baseInfo.delete",
+    "routes": [
+      "DELETE /api/base-info/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.baseInfo.get": {
+    "id": "core.baseInfo.get",
+    "routes": [
+      "GET /api/base-info/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.baseInfo.move": {
+    "id": "core.baseInfo.move",
+    "routes": [
+      "POST /api/base-info/:/move"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "position",
+        "type": "string",
+        "enum": [
+          "after",
+          "before",
+          "inside"
+        ],
+        "required": true
+      },
+      {
+        "name": "targetId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.baseInfo.options": {
+    "id": "core.baseInfo.options",
+    "routes": [
+      "GET /api/base-info/options"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "includeInactive",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "lang",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "root",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.baseInfo.setActive": {
+    "id": "core.baseInfo.setActive",
+    "routes": [
+      "PATCH /api/base-info/:/active"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "isActive",
+        "type": "boolean",
+        "required": true
+      }
+    ]
+  },
+  "core.baseInfo.tree": {
+    "id": "core.baseInfo.tree",
+    "routes": [
+      "GET /api/base-info/tree"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "includeInactive",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "lang",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "root",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.baseInfo.update": {
+    "id": "core.baseInfo.update",
+    "routes": [
+      "GET /api/base-info/:",
+      "PUT /api/base-info/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "note",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "shortName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "uiColor",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "viewOrder",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.businessHours.get": {
+    "id": "core.businessHours.get",
+    "routes": [
+      "GET /api/workflow-business-hours-calendar"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.businessHours.set": {
+    "id": "core.businessHours.set",
+    "routes": [
+      "PUT /api/workflow-business-hours-calendar"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "endTime",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "holidays",
+        "type": "array",
+        "items": "string",
+        "required": true
+      },
+      {
+        "name": "startTime",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "workingDays",
+        "type": "array",
+        "items": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.cache.clear": {
+    "id": "core.cache.clear",
+    "routes": [
+      "DELETE /api/cache"
+    ],
+    "risk": "sensitive",
+    "fields": []
+  },
+  "core.cache.entries": {
+    "id": "core.cache.entries",
+    "routes": [
+      "GET /api/cache"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "cacheType",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "sortBy",
+        "type": "string",
+        "enum": [
+          "cacheKey",
+          "createdAt",
+          "hitCount",
+          "sizeBytes"
+        ],
+        "required": false
+      },
+      {
+        "name": "sortDir",
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.cache.evict": {
+    "id": "core.cache.evict",
+    "routes": [
+      "DELETE /api/cache/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "key",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.cache.settings": {
+    "id": "core.cache.settings",
+    "routes": [
+      "GET /api/cache/settings"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.cache.status": {
+    "id": "core.cache.status",
+    "routes": [
+      "GET /api/cache/status"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.componentUsage.list": {
+    "id": "core.componentUsage.list",
+    "routes": [
+      "GET /api/component-usage"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "kind",
+        "type": "string",
+        "enum": [
+          "designer",
+          "package",
+          "server-function",
+          "shell"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.components.addComment": {
+    "id": "core.components.addComment",
+    "routes": [
+      "POST /api/component-designer/drafts/:/comments"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "body",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "nodeId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.components.createDraft": {
+    "id": "core.components.createDraft",
+    "routes": [
+      "POST /api/component-designer/drafts"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "catalogKind",
+        "type": "string",
+        "enum": [
+          "custom",
+          "shell",
+          "template"
+        ],
+        "required": false
+      },
+      {
+        "name": "folder",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.createStagingPreview": {
+    "id": "core.components.createStagingPreview",
+    "routes": [
+      "POST /api/component-designer/drafts/:/staging-preview"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.deleteConnector": {
+    "id": "core.components.deleteConnector",
+    "routes": [
+      "DELETE /api/component-designer/connectors/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.deleteDraft": {
+    "id": "core.components.deleteDraft",
+    "routes": [
+      "DELETE /api/component-designer/drafts/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.duplicateDraft": {
+    "id": "core.components.duplicateDraft",
+    "routes": [
+      "POST /api/component-designer/drafts"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "duplicateFromId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "folder",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.components.duplicateShellLayout": {
+    "id": "core.components.duplicateShellLayout",
+    "routes": [
+      "POST /api/component-designer/shells/duplicate"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "sourceShellKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "targetShellKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.getDraft": {
+    "id": "core.components.getDraft",
+    "routes": [
+      "GET /api/component-designer/drafts/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "version",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.components.getDraftByPath": {
+    "id": "core.components.getDraftByPath",
+    "routes": [
+      "GET /api/component-designer/drafts/by-path"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "path",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "version",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.components.getFolderPermissions": {
+    "id": "core.components.getFolderPermissions",
+    "routes": [
+      "GET /api/component-designer/folder-permissions"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.components.getPublishDiff": {
+    "id": "core.components.getPublishDiff",
+    "routes": [
+      "GET /api/component-designer/drafts/:/publish-diff"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.getPublishState": {
+    "id": "core.components.getPublishState",
+    "routes": [
+      "GET /api/component-designer/drafts/:/publish-state"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.getUsage": {
+    "id": "core.components.getUsage",
+    "routes": [
+      "GET /api/component-designer/drafts/:/usage"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.listAuditLog": {
+    "id": "core.components.listAuditLog",
+    "routes": [
+      "GET /api/component-designer/drafts/:/audit-log"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.listComments": {
+    "id": "core.components.listComments",
+    "routes": [
+      "GET /api/component-designer/drafts/:/comments"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.listConnectors": {
+    "id": "core.components.listConnectors",
+    "routes": [
+      "GET /api/component-designer/connectors"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.components.listDrafts": {
+    "id": "core.components.listDrafts",
+    "routes": [
+      "GET /api/component-designer/drafts"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.components.listReusableComponents": {
+    "id": "core.components.listReusableComponents",
+    "routes": [
+      "GET /api/component-designer/catalog/reusable-components"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.components.listSystemComponents": {
+    "id": "core.components.listSystemComponents",
+    "routes": [
+      "GET /api/component-designer/catalog/system-components"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.components.listUnused": {
+    "id": "core.components.listUnused",
+    "routes": [
+      "GET /api/component-designer/catalog/unused-components"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.components.listVersions": {
+    "id": "core.components.listVersions",
+    "routes": [
+      "GET /api/component-designer/drafts/:/versions"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.publish": {
+    "id": "core.components.publish",
+    "routes": [
+      "POST /api/component-designer/drafts/:/publish"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.queryConnector": {
+    "id": "core.components.queryConnector",
+    "routes": [
+      "GET /api/component-designer/connectors/:/query"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "file",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "op",
+        "type": "string",
+        "enum": [
+          "detail",
+          "list"
+        ],
+        "required": false
+      },
+      {
+        "name": "path",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "primaryKey",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "recordId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.components.resolveComment": {
+    "id": "core.components.resolveComment",
+    "routes": [
+      "POST /api/component-designer/drafts/:/comments/:/resolve"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "commentId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.components.rollback": {
+    "id": "core.components.rollback",
+    "routes": [
+      "POST /api/component-designer/drafts/:/rollback"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "version",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.components.setFolderPermissions": {
+    "id": "core.components.setFolderPermissions",
+    "routes": [
+      "GET /api/component-designer/folder-permissions",
+      "PUT /api/component-designer/folder-permissions"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "defaultRoles",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "folder",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "roles",
+        "type": "array",
+        "items": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.components.updateDraftDetails": {
+    "id": "core.components.updateDraftDetails",
+    "routes": [
+      "PUT /api/component-designer/drafts/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "catalogKind",
+        "type": "string",
+        "enum": [
+          "custom",
+          "shell",
+          "template"
+        ],
+        "required": false
+      },
+      {
+        "name": "folder",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.dashboard.summary": {
+    "id": "core.dashboard.summary",
+    "routes": [
+      "GET /api/dashboard/summary"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.dashboardCanvas.getAccess": {
+    "id": "core.dashboardCanvas.getAccess",
+    "routes": [
+      "GET /api/dashboard-canvas/pages/:/access"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "pageId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dashboardCanvas.getSnapshot": {
+    "id": "core.dashboardCanvas.getSnapshot",
+    "routes": [
+      "GET /api/dashboard-canvas/snapshots/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dashboardCanvas.setAccess": {
+    "id": "core.dashboardCanvas.setAccess",
+    "routes": [
+      "GET /api/dashboard-canvas/pages/:/access",
+      "PUT /api/dashboard-canvas/pages/:/access"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "accessMode",
+        "type": "string",
+        "enum": [
+          "authenticated",
+          "public",
+          "specific"
+        ],
+        "required": false
+      },
+      {
+        "name": "addRoles",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "pageId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "permission",
+        "type": "string",
+        "enum": [
+          "personalize",
+          "view"
+        ],
+        "required": false
+      },
+      {
+        "name": "removeRoles",
+        "type": "array",
+        "items": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.dataApi.create": {
+    "id": "core.dataApi.create",
+    "routes": [
+      "POST /api/data-api/definitions"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "basePath",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "edgeModelId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "key",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataApi.delete": {
+    "id": "core.dataApi.delete",
+    "routes": [
+      "DELETE /api/data-api/definitions/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataApi.get": {
+    "id": "core.dataApi.get",
+    "routes": [
+      "GET /api/data-api/definitions/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataApi.list": {
+    "id": "core.dataApi.list",
+    "routes": [
+      "GET /api/data-api/definitions"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.dataApi.publish": {
+    "id": "core.dataApi.publish",
+    "routes": [
+      "POST /api/data-api/definitions/:/publish"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataApi.rename": {
+    "id": "core.dataApi.rename",
+    "routes": [
+      "PATCH /api/data-api/definitions/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataApi.unpublish": {
+    "id": "core.dataApi.unpublish",
+    "routes": [
+      "POST /api/data-api/definitions/:/unpublish"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataModels.delete": {
+    "id": "core.dataModels.delete",
+    "routes": [
+      "DELETE /api/data-api/models/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataModels.filterAccess": {
+    "id": "core.dataModels.filterAccess",
+    "routes": [
+      "GET /api/data-api/models/:/query-surface-binding"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataModels.get": {
+    "id": "core.dataModels.get",
+    "routes": [
+      "GET /api/data-api/models/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataModels.import": {
+    "id": "core.dataModels.import",
+    "routes": [
+      "POST /api/data-api/models/import"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectType",
+        "type": "string",
+        "enum": [
+          "TABLE",
+          "VIEW"
+        ],
+        "required": false
+      },
+      {
+        "name": "schema",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.dataModels.list": {
+    "id": "core.dataModels.list",
+    "routes": [
+      "GET /api/data-api/models"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.dataModels.refresh": {
+    "id": "core.dataModels.refresh",
+    "routes": [
+      "POST /api/data-api/models/:/refresh"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataModels.rows": {
+    "id": "core.dataModels.rows",
+    "routes": [
+      "GET /api/data-api/models/:/datasheet"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataModels.update": {
+    "id": "core.dataModels.update",
+    "routes": [
+      "PATCH /api/data-api/models/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "readOnly",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.dataSources.catalog": {
+    "id": "core.dataSources.catalog",
+    "routes": [
+      "GET /api/data-sources/schema-catalog"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataSources.delete": {
+    "id": "core.dataSources.delete",
+    "routes": [
+      "DELETE /api/data-sources/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataSources.dependencies": {
+    "id": "core.dataSources.dependencies",
+    "routes": [
+      "GET /api/data-sources/objects/dependencies"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "functionKind",
+        "type": "string",
+        "enum": [
+          "SCALAR",
+          "TABLE_VALUED"
+        ],
+        "required": false
+      },
+      {
+        "name": "objectName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectType",
+        "type": "string",
+        "enum": [
+          "FUNCTION",
+          "PROCEDURE",
+          "TABLE",
+          "VIEW"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.dataSources.fields": {
+    "id": "core.dataSources.fields",
+    "routes": [
+      "GET /api/data-sources/fields"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectType",
+        "type": "string",
+        "enum": [
+          "FUNCTION",
+          "PROCEDURE",
+          "TABLE",
+          "VIEW"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.dataSources.list": {
+    "id": "core.dataSources.list",
+    "routes": [
+      "GET /api/data-sources"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.dataSources.objectDefinition": {
+    "id": "core.dataSources.objectDefinition",
+    "routes": [
+      "GET /api/data-sources/objects/definition"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "functionKind",
+        "type": "string",
+        "enum": [
+          "SCALAR",
+          "TABLE_VALUED"
+        ],
+        "required": false
+      },
+      {
+        "name": "objectName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectType",
+        "type": "string",
+        "enum": [
+          "FUNCTION",
+          "PROCEDURE",
+          "VIEW"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.dataSources.objectImpact": {
+    "id": "core.dataSources.objectImpact",
+    "routes": [
+      "GET /api/data-sources/objects/delete-preview"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "functionKind",
+        "type": "string",
+        "enum": [
+          "SCALAR",
+          "TABLE_VALUED"
+        ],
+        "required": false
+      },
+      {
+        "name": "objectName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectType",
+        "type": "string",
+        "enum": [
+          "FUNCTION",
+          "PROCEDURE",
+          "TABLE",
+          "VIEW"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.dataSources.objects": {
+    "id": "core.dataSources.objects",
+    "routes": [
+      "GET /api/data-sources/objects"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "functionKind",
+        "type": "string",
+        "enum": [
+          "SCALAR",
+          "TABLE_VALUED"
+        ],
+        "required": false
+      },
+      {
+        "name": "objectType",
+        "type": "string",
+        "enum": [
+          "FUNCTION",
+          "PROCEDURE",
+          "TABLE",
+          "VIEW"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.dataSources.pivot": {
+    "id": "core.dataSources.pivot",
+    "routes": [
+      "POST /api/data-sources/:/pivot"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "specJson",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataSources.relations": {
+    "id": "core.dataSources.relations",
+    "routes": [
+      "GET /api/data-sources/relations"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectType",
+        "type": "string",
+        "enum": [
+          "TABLE",
+          "VIEW"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.dataSources.rename": {
+    "id": "core.dataSources.rename",
+    "routes": [
+      "PUT /api/data-sources/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataSources.test": {
+    "id": "core.dataSources.test",
+    "routes": [
+      "POST /api/data-sources/:/test"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dataSources.testAll": {
+    "id": "core.dataSources.testAll",
+    "routes": [
+      "POST /api/data-sources/test-all"
+    ],
+    "risk": "write",
+    "fields": []
+  },
+  "core.dataSources.testReadOnlyAccess": {
+    "id": "core.dataSources.testReadOnlyAccess",
+    "routes": [
+      "POST /api/data-sources/:/read-only-access/test"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.answer": {
+    "id": "core.dbEnrichment.answer",
+    "routes": [
+      "PATCH /api/db-enrichment/questions/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "answer",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.dismiss": {
+    "id": "core.dbEnrichment.dismiss",
+    "routes": [
+      "POST /api/db-enrichment/questions/:/dismiss"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.documentation": {
+    "id": "core.dbEnrichment.documentation",
+    "routes": [
+      "GET /api/db-enrichment/documentation"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.draftAnswer": {
+    "id": "core.dbEnrichment.draftAnswer",
+    "routes": [
+      "POST /api/db-enrichment/questions/:/draft"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "modelId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.dbEnrichment.metrics": {
+    "id": "core.dbEnrichment.metrics",
+    "routes": [
+      "GET /api/db-enrichment/metrics"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.questions": {
+    "id": "core.dbEnrichment.questions",
+    "routes": [
+      "GET /api/db-enrichment/questions"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enum": [
+          "all",
+          "answered",
+          "dismissed",
+          "open"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.dbEnrichment.runs": {
+    "id": "core.dbEnrichment.runs",
+    "routes": [
+      "GET /api/db-enrichment/runs"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.start": {
+    "id": "core.dbEnrichment.start",
+    "routes": [
+      "POST /api/db-enrichment/runs"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "scope",
+        "type": "string",
+        "enum": [
+          "FULL",
+          "TABLES"
+        ],
+        "required": false
+      },
+      {
+        "name": "tables",
+        "type": "array",
+        "items": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.eua.settings": {
+    "id": "core.eua.settings",
+    "routes": [
+      "GET /api/eua/settings"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.eua.updateSettings": {
+    "id": "core.eua.updateSettings",
+    "routes": [
+      "GET /api/eua/settings",
+      "PUT /api/eua/settings"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "capability",
+        "type": "string",
+        "enum": [
+          "eua.autocomplete",
+          "eua.contextMenu",
+          "eua.contextSuggest",
+          "eua.diffUndo",
+          "eua.imageAltText",
+          "eua.imageEditorAi",
+          "eua.imageOcr",
+          "eua.sectionScopedFill",
+          "eua.semanticValidation",
+          "eua.singleLineAssist",
+          "eua.structuredExtract",
+          "eua.textToForm",
+          "eua.vocabContextAuthoring",
+          "eua.voiceFormFill",
+          "eua.voiceTtsConfirm"
+        ],
+        "required": false
+      },
+      {
+        "name": "capabilityEnabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "defaultTextModelId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "defaultVisionModelId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "piiOptInRequired",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "piiWarningEnabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "userRateLimitPerMinute",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.eua.updateVocabContext": {
+    "id": "core.eua.updateVocabContext",
+    "routes": [
+      "GET /api/eua/vocab-context/:",
+      "PATCH /api/eua/vocab-context/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "semanticRubric",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "userGuidance",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.eua.vocabContext": {
+    "id": "core.eua.vocabContext",
+    "routes": [
+      "GET /api/eua/vocab-context/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.feedback.assign": {
+    "id": "core.feedback.assign",
+    "routes": [
+      "PATCH /api/feedback/:/assign"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "assigneeRoleName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "assigneeUserId",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.feedback.claim": {
+    "id": "core.feedback.claim",
+    "routes": [
+      "POST /api/feedback/:/claim"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.feedback.get": {
+    "id": "core.feedback.get",
+    "routes": [
+      "GET /api/feedback/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.feedback.inbox": {
+    "id": "core.feedback.inbox",
+    "routes": [
+      "GET /api/feedback/inbox"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "bucket",
+        "type": "string",
+        "enum": [
+          "ALL",
+          "ASSIGNED_TO_ME",
+          "MY_ROLE_QUEUE",
+          "UNASSIGNED"
+        ],
+        "required": false
+      },
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "pageKey",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "enum": [
+          "CRITICAL",
+          "HIGH",
+          "LOW",
+          "NORMAL"
+        ],
+        "required": false
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enum": [
+          "ACCEPTED",
+          "APPROVED",
+          "CLOSED",
+          "DEFERRED",
+          "DUPLICATE",
+          "NEEDS_INFO",
+          "NEW",
+          "REJECTED",
+          "REWORK",
+          "SHIPPED",
+          "UNDER_REVIEW"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.feedback.mine": {
+    "id": "core.feedback.mine",
+    "routes": [
+      "GET /api/feedback/mine"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "page",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enum": [
+          "ACCEPTED",
+          "APPROVED",
+          "CLOSED",
+          "DEFERRED",
+          "DUPLICATE",
+          "NEEDS_INFO",
+          "NEW",
+          "REJECTED",
+          "REWORK",
+          "SHIPPED",
+          "UNDER_REVIEW"
+        ],
+        "required": false
+      },
+      {
+        "name": "subjectId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.feedback.mineGet": {
+    "id": "core.feedback.mineGet",
+    "routes": [
+      "GET /api/feedback/mine/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.feedback.mineReply": {
+    "id": "core.feedback.mineReply",
+    "routes": [
+      "POST /api/feedback/mine/:/messages"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "body",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.feedback.pageComment": {
+    "id": "core.feedback.pageComment",
+    "routes": [
+      "GET /api/feedback/page-comments/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.feedback.pageComments": {
+    "id": "core.feedback.pageComments",
+    "routes": [
+      "GET /api/feedback/page-comments"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "pageKey",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "surfaceKey",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.feedback.pageReply": {
+    "id": "core.feedback.pageReply",
+    "routes": [
+      "POST /api/feedback/page-comments/:/replies"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "body",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.feedback.reply": {
+    "id": "core.feedback.reply",
+    "routes": [
+      "POST /api/feedback/:/messages"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "body",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "enum": [
+          "INTERNAL",
+          "STAFF"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.feedback.send": {
+    "id": "core.feedback.send",
+    "routes": [
+      "POST /api/feedback"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "body",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "pageKey",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "enum": [
+          "CRITICAL",
+          "HIGH",
+          "LOW",
+          "NORMAL"
+        ],
+        "required": false
+      },
+      {
+        "name": "subjectId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.feedback.setStatus": {
+    "id": "core.feedback.setStatus",
+    "routes": [
+      "PATCH /api/feedback/:/status"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "deferredUntil",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "duplicateOfId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "note",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "enum": [
+          "CRITICAL",
+          "HIGH",
+          "LOW",
+          "NORMAL"
+        ],
+        "required": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enum": [
+          "ACCEPTED",
+          "APPROVED",
+          "CLOSED",
+          "DEFERRED",
+          "DUPLICATE",
+          "NEEDS_INFO",
+          "NEW",
+          "REJECTED",
+          "REWORK",
+          "SHIPPED",
+          "UNDER_REVIEW"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.feedback.subjects": {
+    "id": "core.feedback.subjects",
+    "routes": [
+      "GET /api/feedback/subjects"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.feedback.vote": {
+    "id": "core.feedback.vote",
+    "routes": [
+      "DELETE /api/feedback/page-comments/:/vote",
+      "PUT /api/feedback/page-comments/:/vote"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "vote",
+        "type": "boolean",
+        "required": true
+      }
+    ]
+  },
+  "core.httpConnections.call": {
+    "id": "core.httpConnections.call",
+    "routes": [
+      "POST /api/http-connections/:/call"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "bodyJson",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "operationId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "pathParamsJson",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "queryJson",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.httpConnections.delete": {
+    "id": "core.httpConnections.delete",
+    "routes": [
+      "DELETE /api/http-connections/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.httpConnections.get": {
+    "id": "core.httpConnections.get",
+    "routes": [
+      "GET /api/http-connections/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.httpConnections.list": {
+    "id": "core.httpConnections.list",
+    "routes": [
+      "GET /api/http-connections"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.httpConnections.rename": {
+    "id": "core.httpConnections.rename",
+    "routes": [
+      "PATCH /api/http-connections/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.ideaFoundry.list": {
+    "id": "core.ideaFoundry.list",
+    "routes": [
+      "GET /api/idea-foundry"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.ideaFoundry.listHomes": {
+    "id": "core.ideaFoundry.listHomes",
+    "routes": [
+      "GET /api/idea-foundry/homes"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.inbox.createFolder": {
+    "id": "core.inbox.createFolder",
+    "routes": [
+      "POST /api/personal-inbox/folders"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.inbox.deleteFolder": {
+    "id": "core.inbox.deleteFolder",
+    "routes": [
+      "DELETE /api/personal-inbox/folders/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "folderId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.inbox.folders": {
+    "id": "core.inbox.folders",
+    "routes": [
+      "GET /api/personal-inbox/folders"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.inbox.forward": {
+    "id": "core.inbox.forward",
+    "routes": [
+      "POST /api/personal-inbox/items/forward"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "itemKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "note",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "recipientUserId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.inbox.list": {
+    "id": "core.inbox.list",
+    "routes": [
+      "GET /api/personal-inbox"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "folder",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "enum": [
+          "alert",
+          "all",
+          "direct_message",
+          "feedback",
+          "message_dispatch",
+          "work_item"
+        ],
+        "required": false
+      },
+      {
+        "name": "take",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.inbox.markDone": {
+    "id": "core.inbox.markDone",
+    "routes": [
+      "POST /api/personal-inbox/dismiss-attention"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "itemKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.inbox.markUnread": {
+    "id": "core.inbox.markUnread",
+    "routes": [
+      "POST /api/personal-inbox/mark-unread"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "itemKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.inbox.moveToFolder": {
+    "id": "core.inbox.moveToFolder",
+    "routes": [
+      "POST /api/personal-inbox/items/folders"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "folder",
+        "type": "string",
+        "enum": [
+          "archived",
+          "deleted",
+          "inbox"
+        ],
+        "required": false
+      },
+      {
+        "name": "folderId",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "itemKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.inbox.read": {
+    "id": "core.inbox.read",
+    "routes": [
+      "GET /api/personal-inbox/items/detail"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "itemKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.inbox.renameFolder": {
+    "id": "core.inbox.renameFolder",
+    "routes": [
+      "PATCH /api/personal-inbox/folders/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "folderId",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.inbox.reply": {
+    "id": "core.inbox.reply",
+    "routes": [
+      "POST /api/personal-inbox/items/reply"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "body",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "itemKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.inbox.summary": {
+    "id": "core.inbox.summary",
+    "routes": [
+      "GET /api/personal-inbox/summary"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.jobs.cancel": {
+    "id": "core.jobs.cancel",
+    "routes": [
+      "POST /api/jobs/:/cancel"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.jobs.get": {
+    "id": "core.jobs.get",
+    "routes": [
+      "GET /api/jobs/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.jobs.list": {
+    "id": "core.jobs.list",
+    "routes": [
+      "GET /api/jobs"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.jobs.retry": {
+    "id": "core.jobs.retry",
+    "routes": [
+      "POST /api/jobs/:/retry"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.logs.get": {
+    "id": "core.logs.get",
+    "routes": [
+      "GET /api/logs/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.logs.list": {
+    "id": "core.logs.list",
+    "routes": [
+      "GET /api/logs"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "actor",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "callSuccess",
+        "type": "string",
+        "enum": [
+          "false",
+          "true"
+        ],
+        "required": false
+      },
+      {
+        "name": "functionName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "level",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "requestId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "timestampFrom",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "timestampTo",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.messageDispatches.all": {
+    "id": "core.messageDispatches.all",
+    "routes": [
+      "GET /api/admin/user-message-dispatches"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "channel",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "createdFrom",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "createdTo",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "deliveryStatus",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "eventType",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "page",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.messageDispatches.channels": {
+    "id": "core.messageDispatches.channels",
+    "routes": [
+      "GET /api/user-message-dispatches/channels"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "recipientUserId",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.messageDispatches.get": {
+    "id": "core.messageDispatches.get",
+    "routes": [
+      "GET /api/user-message-dispatches/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dispatchId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.messageDispatches.mine": {
+    "id": "core.messageDispatches.mine",
+    "routes": [
+      "GET /api/user-message-dispatches"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "channel",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "deliveryStatus",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "eventType",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "skip",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "take",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.messageDispatches.send": {
+    "id": "core.messageDispatches.send",
+    "routes": [
+      "POST /api/user-message-dispatches/send"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "body",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "channels",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "href",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.messages.list": {
+    "id": "core.messages.list",
+    "routes": [
+      "GET /api/direct-messages/threads/:/messages"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "threadId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.messages.markRead": {
+    "id": "core.messages.markRead",
+    "routes": [
+      "POST /api/direct-messages/threads/:/read"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "threadId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.messages.recipients": {
+    "id": "core.messages.recipients",
+    "routes": [
+      "GET /api/direct-messages/recipients"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "search",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.messages.send": {
+    "id": "core.messages.send",
+    "routes": [
+      "POST /api/direct-messages/threads/:/messages"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "body",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "threadId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.messages.start": {
+    "id": "core.messages.start",
+    "routes": [
+      "POST /api/direct-messages/threads"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "body",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "recipientUserId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.messages.thread": {
+    "id": "core.messages.thread",
+    "routes": [
+      "GET /api/direct-messages/threads/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "threadId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.myChats.clear": {
+    "id": "core.myChats.clear",
+    "routes": [
+      "DELETE /api/ai/chats"
+    ],
+    "risk": "sensitive",
+    "fields": []
+  },
+  "core.myChats.delete": {
+    "id": "core.myChats.delete",
+    "routes": [
+      "DELETE /api/ai/chats/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.myChats.export": {
+    "id": "core.myChats.export",
+    "routes": [
+      "GET /api/ai/chats/export"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "format",
+        "type": "string",
+        "enum": [
+          "json",
+          "md"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.myChats.exportOne": {
+    "id": "core.myChats.exportOne",
+    "routes": [
+      "GET /api/ai/chats/:/export"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "format",
+        "type": "string",
+        "enum": [
+          "json",
+          "md"
+        ],
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.myMemory.add": {
+    "id": "core.myMemory.add",
+    "routes": [
+      "POST /api/ai/my-memory"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "text",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.myMemory.clear": {
+    "id": "core.myMemory.clear",
+    "routes": [
+      "DELETE /api/ai/my-memory"
+    ],
+    "risk": "sensitive",
+    "fields": []
+  },
+  "core.myMemory.delete": {
+    "id": "core.myMemory.delete",
+    "routes": [
+      "DELETE /api/ai/my-memory/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.myMemory.list": {
+    "id": "core.myMemory.list",
+    "routes": [
+      "GET /api/ai/my-memory"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.notifications.adminGet": {
+    "id": "core.notifications.adminGet",
+    "routes": [
+      "GET /api/notifications/admin/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "notificationId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.notifications.adminList": {
+    "id": "core.notifications.adminList",
+    "routes": [
+      "GET /api/notifications/admin"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "page",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "source",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "unreadOnly",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.notifications.list": {
+    "id": "core.notifications.list",
+    "routes": [
+      "GET /api/notifications"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "skip",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "take",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "unreadOnly",
+        "type": "boolean",
+        "required": false
+      }
+    ]
+  },
+  "core.notifications.markAllRead": {
+    "id": "core.notifications.markAllRead",
+    "routes": [
+      "POST /api/notifications/read-all"
+    ],
+    "risk": "write",
+    "fields": []
+  },
+  "core.notifications.markRead": {
+    "id": "core.notifications.markRead",
+    "routes": [
+      "POST /api/notifications/:/read"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "notificationId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.notifications.preferences": {
+    "id": "core.notifications.preferences",
+    "routes": [
+      "GET /api/notifications/preferences"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.notifications.resetPreference": {
+    "id": "core.notifications.resetPreference",
+    "routes": [
+      "DELETE /api/notifications/preferences/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "eventType",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.notifications.setPreference": {
+    "id": "core.notifications.setPreference",
+    "routes": [
+      "PUT /api/notifications/preferences"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "channel",
+        "type": "string",
+        "enum": [
+          "EMAIL",
+          "IN_APP"
+        ],
+        "required": true
+      },
+      {
+        "name": "digest",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "eventType",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.notifications.unreadCount": {
+    "id": "core.notifications.unreadCount",
+    "routes": [
+      "GET /api/notifications/unread-count"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.platform.addPageToPortalMenu": {
+    "id": "core.platform.addPageToPortalMenu",
+    "routes": [
+      "POST /api/platform/portals/:/pages/menu"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "loaderRef",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "navLabel",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "pageKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "path",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "segment",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.cultures": {
+    "id": "core.platform.cultures",
+    "routes": [
+      "GET /api/platform/cultures"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.platform.deleteMount": {
+    "id": "core.platform.deleteMount",
+    "routes": [
+      "DELETE /api/platform/mounts/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.deleteNavigation": {
+    "id": "core.platform.deleteNavigation",
+    "routes": [
+      "DELETE /api/platform/navigations/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.deletePageModule": {
+    "id": "core.platform.deletePageModule",
+    "routes": [
+      "DELETE /api/platform/page-modules/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "pageKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.deletePortal": {
+    "id": "core.platform.deletePortal",
+    "routes": [
+      "DELETE /api/platform/portals/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "segment",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.deleteRouteBinding": {
+    "id": "core.platform.deleteRouteBinding",
+    "routes": [
+      "DELETE /api/platform/route-bindings/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.deleteShell": {
+    "id": "core.platform.deleteShell",
+    "routes": [
+      "DELETE /api/platform/shells/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "shellKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.deleteShellRule": {
+    "id": "core.platform.deleteShellRule",
+    "routes": [
+      "DELETE /api/platform/shell-rules/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.deleteWebFont": {
+    "id": "core.platform.deleteWebFont",
+    "routes": [
+      "DELETE /api/platform/web-fonts/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "fontId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.duplicatePortal": {
+    "id": "core.platform.duplicatePortal",
+    "routes": [
+      "POST /api/platform/portals/:/duplicate"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "segment",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "targetName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "targetSegment",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.getMount": {
+    "id": "core.platform.getMount",
+    "routes": [
+      "GET /api/platform/mounts/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.getNavigation": {
+    "id": "core.platform.getNavigation",
+    "routes": [
+      "GET /api/platform/navigations/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.getPageModule": {
+    "id": "core.platform.getPageModule",
+    "routes": [
+      "GET /api/platform/page-modules/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "pageKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.getRouteBinding": {
+    "id": "core.platform.getRouteBinding",
+    "routes": [
+      "GET /api/platform/route-bindings/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.getShell": {
+    "id": "core.platform.getShell",
+    "routes": [
+      "GET /api/platform/shells/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "shellKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.getShellRule": {
+    "id": "core.platform.getShellRule",
+    "routes": [
+      "GET /api/platform/shell-rules/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.listMounts": {
+    "id": "core.platform.listMounts",
+    "routes": [
+      "GET /api/platform/mounts"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.platform.listNavigations": {
+    "id": "core.platform.listNavigations",
+    "routes": [
+      "GET /api/platform/navigations"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "portalSegment",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.platform.listPageModules": {
+    "id": "core.platform.listPageModules",
+    "routes": [
+      "GET /api/platform/page-modules"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.platform.listRouteBindings": {
+    "id": "core.platform.listRouteBindings",
+    "routes": [
+      "GET /api/platform/route-bindings"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.platform.listShellRules": {
+    "id": "core.platform.listShellRules",
+    "routes": [
+      "GET /api/platform/shell-rules"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.platform.listShells": {
+    "id": "core.platform.listShells",
+    "routes": [
+      "GET /api/platform/shells"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.platform.listWebFonts": {
+    "id": "core.platform.listWebFonts",
+    "routes": [
+      "GET /api/platform/web-fonts"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.platform.renameNavigation": {
+    "id": "core.platform.renameNavigation",
+    "routes": [
+      "POST /api/platform/navigations/:/rename"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "currentId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "newId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platform.setWebFontScript": {
+    "id": "core.platform.setWebFontScript",
+    "routes": [
+      "PUT /api/platform/web-fonts/:/script"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "fontId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "script",
+        "type": "string",
+        "enum": [
+          "ar",
+          "en",
+          "fa"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.platformLayout.createMount": {
+    "id": "core.platformLayout.createMount",
+    "routes": [
+      "POST /api/platform/mounts"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "defaultRoute",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "pathPrefix",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platformLayout.createNavigation": {
+    "id": "core.platformLayout.createNavigation",
+    "routes": [
+      "POST /api/platform/navigations"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "portalSegment",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platformLayout.createPageModule": {
+    "id": "core.platformLayout.createPageModule",
+    "routes": [
+      "POST /api/platform/page-modules"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "loaderKind",
+        "type": "string",
+        "enum": [
+          "core",
+          "designer",
+          "package"
+        ],
+        "required": true
+      },
+      {
+        "name": "loaderRef",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "pageKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platformLayout.createPortal": {
+    "id": "core.platformLayout.createPortal",
+    "routes": [
+      "POST /api/platform/portals"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "segment",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platformLayout.createRouteBinding": {
+    "id": "core.platformLayout.createRouteBinding",
+    "routes": [
+      "POST /api/platform/route-bindings"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "mountId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "pageKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "routePattern",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platformLayout.createShellRule": {
+    "id": "core.platformLayout.createShellRule",
+    "routes": [
+      "POST /api/platform/shell-rules"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "mountId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "pathPrefix",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "priority",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "shellKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platformLayout.experienceManifest": {
+    "id": "core.platformLayout.experienceManifest",
+    "routes": [
+      "GET /api/platform/experience/manifest"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.platformLayout.setCultureEnabled": {
+    "id": "core.platformLayout.setCultureEnabled",
+    "routes": [
+      "GET /api/platform/cultures",
+      "PUT /api/platform/cultures"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "cultureId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": true
+      }
+    ]
+  },
+  "core.platformLayout.setDefaultCulture": {
+    "id": "core.platformLayout.setDefaultCulture",
+    "routes": [
+      "GET /api/platform/cultures",
+      "PUT /api/platform/cultures"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "cultureId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platformLayout.updateMount": {
+    "id": "core.platformLayout.updateMount",
+    "routes": [
+      "PUT /api/platform/mounts/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "defaultRoute",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "pathPrefix",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.platformLayout.updatePageModule": {
+    "id": "core.platformLayout.updatePageModule",
+    "routes": [
+      "PUT /api/platform/page-modules/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "loaderRef",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "pageKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.platformLayout.updateRouteBinding": {
+    "id": "core.platformLayout.updateRouteBinding",
+    "routes": [
+      "PUT /api/platform/route-bindings/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "pageKey",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "routePattern",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.platformLayout.updateShell": {
+    "id": "core.platformLayout.updateShell",
+    "routes": [
+      "PUT /api/platform/shells/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "navigationRef",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "shellKey",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.platformLayout.updateShellRule": {
+    "id": "core.platformLayout.updateShellRule",
+    "routes": [
+      "PUT /api/platform/shell-rules/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "pathPrefix",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "priority",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "shellKey",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.profile.attributesSummary": {
+    "id": "core.profile.attributesSummary",
+    "routes": [
+      "GET /api/profile/me/attributes-summary"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.profile.editableAttributes": {
+    "id": "core.profile.editableAttributes",
+    "routes": [
+      "GET /api/profile/me/editable-attributes"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.profile.editableFields": {
+    "id": "core.profile.editableFields",
+    "routes": [
+      "GET /api/profile/me/editable-fields"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.profile.get": {
+    "id": "core.profile.get",
+    "routes": [
+      "GET /api/profile"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.profile.linkedIdentities": {
+    "id": "core.profile.linkedIdentities",
+    "routes": [
+      "GET /api/profile/me/linked-identities"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.profile.setAttribute": {
+    "id": "core.profile.setAttribute",
+    "routes": [
+      "GET /api/profile/me/editable-attributes",
+      "PUT /api/profile/me/editable-attributes"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "attributeKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "clear",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "value",
+        "type": "array",
+        "items": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.profile.setField": {
+    "id": "core.profile.setField",
+    "routes": [
+      "PUT /api/profile/me/editable-fields"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "profileField",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "value",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.pwa.deleteIcon": {
+    "id": "core.pwa.deleteIcon",
+    "routes": [
+      "DELETE /api/pwa/icons/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "slot",
+        "type": "string",
+        "enum": [
+          "192",
+          "32",
+          "512",
+          "maskable"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.recordEvents.get": {
+    "id": "core.recordEvents.get",
+    "routes": [
+      "GET /api/record-events/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.recordEvents.list": {
+    "id": "core.recordEvents.list",
+    "routes": [
+      "GET /api/record-events"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "actorUserId",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "eventKind",
+        "type": "string",
+        "enum": [
+          "access.denied",
+          "agent.event",
+          "association.added",
+          "association.removed",
+          "config.changed",
+          "created",
+          "deleted",
+          "field.changed",
+          "history.archived",
+          "history.erased",
+          "status.changed"
+        ],
+        "required": false
+      },
+      {
+        "name": "field",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "from",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "subjectId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "subjectKind",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "to",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.recordPolicy.binding": {
+    "id": "core.recordPolicy.binding",
+    "routes": [
+      "GET /api/record-policy/bindings/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "edgeModelId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.recordPolicy.deleteBinding": {
+    "id": "core.recordPolicy.deleteBinding",
+    "routes": [
+      "DELETE /api/record-policy/bindings/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "edgeModelId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.recordPolicy.deletePolicy": {
+    "id": "core.recordPolicy.deletePolicy",
+    "routes": [
+      "DELETE /api/record-policy/policies/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.recordPolicy.dimension": {
+    "id": "core.recordPolicy.dimension",
+    "routes": [
+      "GET /api/record-policy/dimensions/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "key",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.recordPolicy.dimensions": {
+    "id": "core.recordPolicy.dimensions",
+    "routes": [
+      "GET /api/record-policy/dimensions"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.recordPolicy.explain": {
+    "id": "core.recordPolicy.explain",
+    "routes": [
+      "GET /api/record-policy/explain"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "action",
+        "type": "string",
+        "enum": [
+          "create",
+          "delete",
+          "list",
+          "read",
+          "update"
+        ],
+        "required": false
+      },
+      {
+        "name": "edgeModelId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.recordPolicy.policies": {
+    "id": "core.recordPolicy.policies",
+    "routes": [
+      "GET /api/record-policy/policies"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "edgeModelId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.recordPolicy.policy": {
+    "id": "core.recordPolicy.policy",
+    "routes": [
+      "GET /api/record-policy/policies/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.retention.destinations": {
+    "id": "core.retention.destinations",
+    "routes": [
+      "GET /api/retention/destinations"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.retention.dryRun": {
+    "id": "core.retention.dryRun",
+    "routes": [
+      "POST /api/retention/dry-run"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "scope",
+        "type": "string",
+        "enum": [
+          "all",
+          "logs",
+          "recordEvents"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.retention.testDestination": {
+    "id": "core.retention.testDestination",
+    "routes": [
+      "POST /api/retention/test-destination"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "connectionId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.roles.create": {
+    "id": "core.roles.create",
+    "routes": [
+      "POST /api/roles"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "note",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.roles.delete": {
+    "id": "core.roles.delete",
+    "routes": [
+      "DELETE /api/roles/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.roles.getAttributes": {
+    "id": "core.roles.getAttributes",
+    "routes": [
+      "GET /api/roles/:/attributes"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.roles.list": {
+    "id": "core.roles.list",
+    "routes": [
+      "GET /api/roles"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.roles.setAttribute": {
+    "id": "core.roles.setAttribute",
+    "routes": [
+      "GET /api/roles/:/attributes",
+      "PUT /api/roles/:/attributes"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "attributeKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "clear",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "value",
+        "type": "array",
+        "items": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.roles.update": {
+    "id": "core.roles.update",
+    "routes": [
+      "PUT /api/roles/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "note",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.scheduler.deleteTask": {
+    "id": "core.scheduler.deleteTask",
+    "routes": [
+      "DELETE /api/scheduler/tasks/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.scheduler.list": {
+    "id": "core.scheduler.list",
+    "routes": [
+      "GET /api/scheduler"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.scheduler.previewCron": {
+    "id": "core.scheduler.previewCron",
+    "routes": [
+      "GET /api/scheduler/cron/preview"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "count",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "cron",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "timezone",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.scheduler.runNow": {
+    "id": "core.scheduler.runNow",
+    "routes": [
+      "POST /api/scheduler/tasks/:/run-now"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.scheduler.updateTask": {
+    "id": "core.scheduler.updateTask",
+    "routes": [
+      "GET /api/scheduler",
+      "PUT /api/scheduler/tasks/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "cron",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "note",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.scopeMemberships.add": {
+    "id": "core.scopeMemberships.add",
+    "routes": [
+      "POST /api/scope-memberships"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "dimensionKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "nodeId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.scopeMemberships.addRole": {
+    "id": "core.scopeMemberships.addRole",
+    "routes": [
+      "POST /api/scope-memberships/roles"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "dimensionKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "nodeId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "roleName",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.scopeMemberships.history": {
+    "id": "core.scopeMemberships.history",
+    "routes": [
+      "GET /api/scope-memberships/events"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dimensionKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "nodeId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.scopeMemberships.list": {
+    "id": "core.scopeMemberships.list",
+    "routes": [
+      "GET /api/scope-memberships"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dimensionKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "nodeId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.scopeMemberships.listRoles": {
+    "id": "core.scopeMemberships.listRoles",
+    "routes": [
+      "GET /api/scope-memberships/roles"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dimensionKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "nodeId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.scopeMemberships.remove": {
+    "id": "core.scopeMemberships.remove",
+    "routes": [
+      "DELETE /api/scope-memberships/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.scopeMemberships.removeRole": {
+    "id": "core.scopeMemberships.removeRole",
+    "routes": [
+      "DELETE /api/scope-memberships/roles/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.scopeMemberships.roleHistory": {
+    "id": "core.scopeMemberships.roleHistory",
+    "routes": [
+      "GET /api/scope-memberships/roles/events"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dimensionKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "nodeId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.serverFunctions.delete": {
+    "id": "core.serverFunctions.delete",
+    "routes": [
+      "DELETE /api/functions/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.serverFunctions.entityAccess": {
+    "id": "core.serverFunctions.entityAccess",
+    "routes": [
+      "GET /api/functions/entity-access/:/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "entityKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "entityKind",
+        "type": "string",
+        "enum": [
+          "roles",
+          "users"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.serverFunctions.list": {
+    "id": "core.serverFunctions.list",
+    "routes": [
+      "GET /api/functions"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.serverFunctions.listSystem": {
+    "id": "core.serverFunctions.listSystem",
+    "routes": [
+      "GET /api/functions/system"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.serverFunctions.listUnused": {
+    "id": "core.serverFunctions.listUnused",
+    "routes": [
+      "GET /api/functions/catalog/unused"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.serverFunctions.setEntityAccess": {
+    "id": "core.serverFunctions.setEntityAccess",
+    "routes": [
+      "GET /api/functions/entity-access/:/:",
+      "PUT /api/functions/entity-access/:/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "allow",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "clear",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "deny",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "entityKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "entityKind",
+        "type": "string",
+        "enum": [
+          "roles",
+          "users"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.serverFunctions.updateBuiltInSettings": {
+    "id": "core.serverFunctions.updateBuiltInSettings",
+    "routes": [
+      "PUT /api/functions/builtin/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "enableLogs",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "memoryLimit",
+        "type": "integer",
+        "enum": [
+          128,
+          256,
+          64
+        ],
+        "required": false
+      },
+      {
+        "name": "timeoutMs",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.serverFunctions.updateSettings": {
+    "id": "core.serverFunctions.updateSettings",
+    "routes": [
+      "PUT /api/functions/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "cacheEnabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "cacheTtlMs",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "enableLogs",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "memoryLimit",
+        "type": "integer",
+        "enum": [
+          128,
+          256,
+          64
+        ],
+        "required": false
+      },
+      {
+        "name": "timeoutMs",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.settings.apiExposure": {
+    "id": "core.settings.apiExposure",
+    "routes": [
+      "GET /api/settings/api-exposure/status"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.settings.attributes": {
+    "id": "core.settings.attributes",
+    "routes": [
+      "GET /api/settings/attributes"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "scope",
+        "type": "string",
+        "enum": [
+          "ROLE",
+          "USER"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.settings.createAttribute": {
+    "id": "core.settings.createAttribute",
+    "routes": [
+      "POST /api/settings/attributes"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "baseInfoRootId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "cardinality",
+        "type": "string",
+        "enum": [
+          "multi",
+          "single"
+        ],
+        "required": false
+      },
+      {
+        "name": "dataType",
+        "type": "string",
+        "enum": [
+          "boolean",
+          "json",
+          "number",
+          "string"
+        ],
+        "required": false
+      },
+      {
+        "name": "isActive",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "isRequired",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "key",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "maxSelections",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "minSelections",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "scope",
+        "type": "string",
+        "enum": [
+          "ROLE",
+          "USER"
+        ],
+        "required": true
+      },
+      {
+        "name": "sourceType",
+        "type": "string",
+        "enum": [
+          "BASE_INFO",
+          "CUSTOM"
+        ],
+        "required": true
+      },
+      {
+        "name": "userEditPolicy",
+        "type": "string",
+        "enum": [
+          "ALWAYS",
+          "NONE",
+          "WHEN_EMPTY"
+        ],
+        "required": false
+      },
+      {
+        "name": "viewOrder",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "visibility",
+        "type": "string",
+        "enum": [
+          "BOTH",
+          "CLIENT",
+          "SERVER"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.settings.deleteAttribute": {
+    "id": "core.settings.deleteAttribute",
+    "routes": [
+      "DELETE /api/settings/attributes/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.settings.deleteMessagingChannelInstance": {
+    "id": "core.settings.deleteMessagingChannelInstance",
+    "routes": [
+      "DELETE /api/settings/messaging/channels/:/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "key",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "enum": [
+          "EMAIL",
+          "HTTP",
+          "PUSH"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.settings.feedbackConfig": {
+    "id": "core.settings.feedbackConfig",
+    "routes": [
+      "GET /api/settings/feedback/config"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.settings.messaging": {
+    "id": "core.settings.messaging",
+    "routes": [
+      "GET /api/settings/messaging"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.settings.node": {
+    "id": "core.settings.node",
+    "routes": [
+      "GET /api/settings/node"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.settings.performance": {
+    "id": "core.settings.performance",
+    "routes": [
+      "GET /api/settings/performance"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.settings.profileFields": {
+    "id": "core.settings.profileFields",
+    "routes": [
+      "GET /api/settings/attributes/profile-fields"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.settings.reorderAttributes": {
+    "id": "core.settings.reorderAttributes",
+    "routes": [
+      "PUT /api/settings/attributes/reorder"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "orderedIds",
+        "type": "array",
+        "items": "integer",
+        "required": true
+      },
+      {
+        "name": "scope",
+        "type": "string",
+        "enum": [
+          "ROLE",
+          "USER"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.settings.routeLoading": {
+    "id": "core.settings.routeLoading",
+    "routes": [
+      "GET /api/settings/route-loading/config"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.settings.sessionContext": {
+    "id": "core.settings.sessionContext",
+    "routes": [
+      "GET /api/settings/session-context"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.settings.setProfileField": {
+    "id": "core.settings.setProfileField",
+    "routes": [
+      "GET /api/settings/attributes/profile-fields",
+      "PUT /api/settings/attributes/profile-fields"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "isActive",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "labelEn",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "profileField",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "userEditPolicy",
+        "type": "string",
+        "enum": [
+          "ALWAYS",
+          "NONE",
+          "WHEN_EMPTY"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.settings.setSessionContextEntry": {
+    "id": "core.settings.setSessionContextEntry",
+    "routes": [
+      "PUT /api/settings/session-context"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "client",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "server",
+        "type": "boolean",
+        "required": true
+      }
+    ]
+  },
+  "core.settings.testMessagingChannel": {
+    "id": "core.settings.testMessagingChannel",
+    "routes": [
+      "POST /api/settings/messaging/test"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "body",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "channel",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "mobile",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "topic",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.settings.updateAttribute": {
+    "id": "core.settings.updateAttribute",
+    "routes": [
+      "GET /api/settings/attributes",
+      "PUT /api/settings/attributes/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "isActive",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "isRequired",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "maxSelections",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "minSelections",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "userEditPolicy",
+        "type": "string",
+        "enum": [
+          "ALWAYS",
+          "NONE",
+          "WHEN_EMPTY"
+        ],
+        "required": false
+      },
+      {
+        "name": "viewOrder",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "visibility",
+        "type": "string",
+        "enum": [
+          "BOTH",
+          "CLIENT",
+          "SERVER"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.settings.updateFeedbackPolicy": {
+    "id": "core.settings.updateFeedbackPolicy",
+    "routes": [
+      "GET /api/settings/feedback/config",
+      "PUT /api/settings/feedback/config"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "allowAnonymous",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "allowAttachments",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "allowAuthenticated",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "allowSubmitterReplies",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "notifyAdminOnNew",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "rateLimitPerIpPerHour",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "rateLimitPerUserPerHour",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "requireSubject",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "requireTitle",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "retentionDays",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "showOnDashboard",
+        "type": "boolean",
+        "required": false
+      }
+    ]
+  },
+  "core.settings.updateMessagingDefaults": {
+    "id": "core.settings.updateMessagingDefaults",
+    "routes": [
+      "PUT /api/settings/messaging"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "defaultEmail",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "defaultPush",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "sms",
+        "type": "object",
+        "required": false
+      }
+    ]
+  },
+  "core.settings.updateNode": {
+    "id": "core.settings.updateNode",
+    "routes": [
+      "PUT /api/settings/node"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "appUrl",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "logLevel",
+        "type": "string",
+        "enum": [
+          "debug",
+          "error",
+          "fatal",
+          "info",
+          "trace",
+          "warn"
+        ],
+        "required": false
+      },
+      {
+        "name": "nodeName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "rootRedirect",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.settings.updatePerformance": {
+    "id": "core.settings.updatePerformance",
+    "routes": [
+      "GET /api/settings/performance",
+      "PUT /api/settings/performance"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "dashboardWidgetCacheTtlMs",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "edgePoolAcquireMs",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "edgePoolIdleMs",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "edgePoolMax",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "edgePoolMin",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "memberDirectoryCountCacheTtlMs",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "mssqlPoolIdleMs",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "mssqlPoolMax",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "mssqlPoolMin",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "optimizeForAdHocWorkloads",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "serverPerfHeaderDetail",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "sqlServerMaxMemoryMb",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.settings.updateRouteLoading": {
+    "id": "core.settings.updateRouteLoading",
+    "routes": [
+      "GET /api/settings/route-loading/config",
+      "PUT /api/settings/route-loading/config"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "logoBreathe",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "logoGlow",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "logoSize",
+        "type": "string",
+        "enum": [
+          "compact",
+          "default",
+          "large",
+          "xlarge"
+        ],
+        "required": false
+      },
+      {
+        "name": "showLogo",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "stackGapRem",
+        "type": "number",
+        "required": false
+      }
+    ]
+  },
+  "core.users.create": {
+    "id": "core.users.create",
+    "routes": [
+      "POST /api/users",
+      "POST /api/users/:/reset-password"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "companyName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "email",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "firstName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "lastName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "personType",
+        "type": "string",
+        "enum": [
+          "company",
+          "individual"
+        ],
+        "required": true
+      },
+      {
+        "name": "roles",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "username",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.users.delete": {
+    "id": "core.users.delete",
+    "routes": [
+      "DELETE /api/users/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.users.getAttributes": {
+    "id": "core.users.getAttributes",
+    "routes": [
+      "GET /api/users/:/attributes"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.users.list": {
+    "id": "core.users.list",
+    "routes": [
+      "GET /api/users"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "page",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.users.lock": {
+    "id": "core.users.lock",
+    "routes": [
+      "PATCH /api/users/:/lock"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.users.resetPassword": {
+    "id": "core.users.resetPassword",
+    "routes": [
+      "POST /api/users/:/reset-password"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.users.setAttribute": {
+    "id": "core.users.setAttribute",
+    "routes": [
+      "GET /api/users/:/attributes",
+      "PUT /api/users/:/attributes"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "attributeKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "clear",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "value",
+        "type": "array",
+        "items": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.users.setRoles": {
+    "id": "core.users.setRoles",
+    "routes": [
+      "PUT /api/users/:/roles"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "roles",
+        "type": "array",
+        "items": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.users.unlock": {
+    "id": "core.users.unlock",
+    "routes": [
+      "PATCH /api/users/:/unlock"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.verifiedQueries.delete": {
+    "id": "core.verifiedQueries.delete",
+    "routes": [
+      "DELETE /api/verified-queries/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.verifiedQueries.list": {
+    "id": "core.verifiedQueries.list",
+    "routes": [
+      "GET /api/verified-queries"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "search",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.verifiedQueries.save": {
+    "id": "core.verifiedQueries.save",
+    "routes": [
+      "POST /api/verified-queries"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "alternateQuestions",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "answerKind",
+        "type": "string",
+        "enum": [
+          "operation",
+          "sql"
+        ],
+        "required": true
+      },
+      {
+        "name": "culture",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "edgeModelIds",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "note",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "operationArguments",
+        "type": "object",
+        "required": false
+      },
+      {
+        "name": "operationId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "questionText",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "sql",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.verifiedQueries.update": {
+    "id": "core.verifiedQueries.update",
+    "routes": [
+      "PATCH /api/verified-queries/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "alternateQuestions",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "note",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "questionText",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.workItems.addToRun": {
+    "id": "core.workItems.addToRun",
+    "routes": [
+      "POST /api/workflow-work-items/instance/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "allowedOutcomes",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "instanceId",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "roleName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "summaryText",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "titleText",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "workItemType",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.workItems.claim": {
+    "id": "core.workItems.claim",
+    "routes": [
+      "POST /api/workflow-work-items/:/claim"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "workItemId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workItems.comment": {
+    "id": "core.workItems.comment",
+    "routes": [
+      "POST /api/workflow-work-items/:/comments"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "mentionedUserIds",
+        "type": "array",
+        "items": "integer",
+        "required": false
+      },
+      {
+        "name": "text",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "workItemId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workItems.comments": {
+    "id": "core.workItems.comments",
+    "routes": [
+      "GET /api/workflow-work-items/:/comments"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "workItemId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workItems.complete": {
+    "id": "core.workItems.complete",
+    "routes": [
+      "POST /api/workflow-work-items/:/complete"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "outcome",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "workItemId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workItems.delegate": {
+    "id": "core.workItems.delegate",
+    "routes": [
+      "POST /api/work-item-delegation-rules"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "delegateUserId",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "endAt",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "startAt",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.workItems.delegations": {
+    "id": "core.workItems.delegations",
+    "routes": [
+      "GET /api/work-item-delegation-rules"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.workItems.deleteDelegation": {
+    "id": "core.workItems.deleteDelegation",
+    "routes": [
+      "DELETE /api/work-item-delegation-rules/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "ruleId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workItems.deleteSavedFilter": {
+    "id": "core.workItems.deleteSavedFilter",
+    "routes": [
+      "DELETE /api/work-item-saved-filters/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "filterId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workItems.forward": {
+    "id": "core.workItems.forward",
+    "routes": [
+      "POST /api/workflow-work-items/:/forward"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "reasonCode",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "roleName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "workItemId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workItems.get": {
+    "id": "core.workItems.get",
+    "routes": [
+      "GET /api/workflow-work-items/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "workItemId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workItems.history": {
+    "id": "core.workItems.history",
+    "routes": [
+      "GET /api/workflow-work-items/:/transitions"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "workItemId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workItems.inbox": {
+    "id": "core.workItems.inbox",
+    "routes": [
+      "GET /api/workflow-work-items/inbox"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "bucket",
+        "type": "string",
+        "enum": [
+          "AVAILABLE_TO_CLAIM",
+          "MINE_ASSIGNED",
+          "MINE_CLAIMED",
+          "MINE_RECENT"
+        ],
+        "required": true
+      },
+      {
+        "name": "cursor",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "overdueOnly",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "priorityMax",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "priorityMin",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "workItemType",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.workItems.reassign": {
+    "id": "core.workItems.reassign",
+    "routes": [
+      "POST /api/workflow-work-items/:/reassign"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "reasonCode",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "roleName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "workItemId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workItems.savedFilters": {
+    "id": "core.workItems.savedFilters",
+    "routes": [
+      "GET /api/work-item-saved-filters"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.workbooks.create": {
+    "id": "core.workbooks.create",
+    "routes": [
+      "POST /api/workbooks"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "note",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.workbooks.delete": {
+    "id": "core.workbooks.delete",
+    "routes": [
+      "DELETE /api/workbooks/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.workbooks.get": {
+    "id": "core.workbooks.get",
+    "routes": [
+      "GET /api/workbooks/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.workbooks.list": {
+    "id": "core.workbooks.list",
+    "routes": [
+      "GET /api/workbooks"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.workbooks.rename": {
+    "id": "core.workbooks.rename",
+    "routes": [
+      "PATCH /api/workbooks/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "note",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.workbooks.share": {
+    "id": "core.workbooks.share",
+    "routes": [
+      "GET /api/workbooks/:",
+      "GET /api/workbooks/resolve-username",
+      "PATCH /api/workbooks/:/access"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "addUsernames",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "permission",
+        "type": "string",
+        "enum": [
+          "edit",
+          "view"
+        ],
+        "required": false
+      },
+      {
+        "name": "removeUsernames",
+        "type": "array",
+        "items": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.workbooks.shared": {
+    "id": "core.workbooks.shared",
+    "routes": [
+      "GET /api/workbooks/shared"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.workflowDesign.applyDraftOperations": {
+    "id": "core.workflowDesign.applyDraftOperations",
+    "routes": [
+      "GET /api/workflows/definitions/:/projection",
+      "POST /api/workflows/definitions/:/draft-operations"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "operationsJson",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowDesign.authoringGuide": {
+    "id": "core.workflowDesign.authoringGuide",
+    "routes": [
+      "GET /api/workflows/authoring-guide"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.workflowDesign.create": {
+    "id": "core.workflowDesign.create",
+    "routes": [
+      "POST /api/workflows/definitions"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "key",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "scopeKey",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.workflowDesign.duplicate": {
+    "id": "core.workflowDesign.duplicate",
+    "routes": [
+      "GET /api/workflows/definitions/:/projection",
+      "POST /api/workflows/duplicate"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "key",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "scopeKey",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.workflowDesign.referenceCatalog": {
+    "id": "core.workflowDesign.referenceCatalog",
+    "routes": [
+      "POST /api/workflows/definitions/:/reference-catalog"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "consumerNodeKey",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "inForEachItem",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "inOutputAssignments",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "inWaitEvent",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "inWorkItemOutput",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "query",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.workflowProof.get": {
+    "id": "core.workflowProof.get",
+    "routes": [
+      "GET /api/workflow-proof/instances/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "instanceId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowRevisions.get": {
+    "id": "core.workflowRevisions.get",
+    "routes": [
+      "GET /api/workflows/revisions/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "revisionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowRevisions.migrateInstances": {
+    "id": "core.workflowRevisions.migrateInstances",
+    "routes": [
+      "POST /api/workflows/revisions/migrate-instances"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "fromRevisionId",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "toRevisionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowRevisions.migrationImpact": {
+    "id": "core.workflowRevisions.migrationImpact",
+    "routes": [
+      "POST /api/workflows/revisions/migrate-instances/impact"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "fromRevisionId",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "toRevisionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowRevisions.reconcileBinding": {
+    "id": "core.workflowRevisions.reconcileBinding",
+    "routes": [
+      "GET /api/workflows/revisions/:",
+      "POST /api/workflows/revisions/:/reconcile-binding"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "revisionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowRevisions.retryBindingActivation": {
+    "id": "core.workflowRevisions.retryBindingActivation",
+    "routes": [
+      "GET /api/workflows/revisions/:",
+      "POST /api/workflows/revisions/:/retry-binding-activation"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "revisionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowRuns.cancel": {
+    "id": "core.workflowRuns.cancel",
+    "routes": [
+      "GET /api/workflow-runtime/instances/:/inspect",
+      "POST /api/workflow-runtime/instances/:/cancel"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "instanceId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowRuns.deadLetter": {
+    "id": "core.workflowRuns.deadLetter",
+    "routes": [
+      "GET /api/workflow-runtime/dead-letters/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "deadLetterId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowRuns.deadLetters": {
+    "id": "core.workflowRuns.deadLetters",
+    "routes": [
+      "GET /api/workflow-runtime/dead-letters"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "cursor",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enum": [
+          "DISCARDED",
+          "OPEN",
+          "RESOLVED"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.workflowRuns.inspect": {
+    "id": "core.workflowRuns.inspect",
+    "routes": [
+      "GET /api/workflow-runtime/instances/:/inspect"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "instanceId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowRuns.list": {
+    "id": "core.workflowRuns.list",
+    "routes": [
+      "GET /api/workflow-runtime/instances"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "cursor",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enum": [
+          "CANCELLED",
+          "CREATED",
+          "FAILED",
+          "RUNNING",
+          "SUCCEEDED",
+          "SUSPENDED"
+        ],
+        "required": false
+      },
+      {
+        "name": "workflowDefinitionId",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.workflowRuns.resolveDeadLetter": {
+    "id": "core.workflowRuns.resolveDeadLetter",
+    "routes": [
+      "GET /api/workflow-runtime/dead-letters/:",
+      "POST /api/workflow-runtime/dead-letters/:/resolve"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "deadLetterId",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "resolution",
+        "type": "string",
+        "enum": [
+          "DISCARDED",
+          "RESOLVED"
+        ],
+        "required": true
+      },
+      {
+        "name": "resolutionNote",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.workflowRuns.resume": {
+    "id": "core.workflowRuns.resume",
+    "routes": [
+      "GET /api/workflow-runtime/instances/:/inspect",
+      "POST /api/workflow-runtime/instances/:/resume"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "instanceId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowRuns.retryStep": {
+    "id": "core.workflowRuns.retryStep",
+    "routes": [
+      "GET /api/workflow-runtime/instances/:/inspect",
+      "POST /api/workflow-runtime/nodes/:/retry"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "instanceId",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "nodeInstanceId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowRuns.slaViolations": {
+    "id": "core.workflowRuns.slaViolations",
+    "routes": [
+      "GET /api/workflow-runtime/sla-violations"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "recentCompletedWindowMs",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.workflowRuns.start": {
+    "id": "core.workflowRuns.start",
+    "routes": [
+      "POST /api/workflow-runtime/definitions/:/start"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "inputJson",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.workflowRuns.suspend": {
+    "id": "core.workflowRuns.suspend",
+    "routes": [
+      "GET /api/workflow-runtime/instances/:/inspect",
+      "POST /api/workflow-runtime/instances/:/suspend"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "instanceId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowSecrets.delete": {
+    "id": "core.workflowSecrets.delete",
+    "routes": [
+      "POST /api/workflows/secret-references/:/delete"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflowSecrets.list": {
+    "id": "core.workflowSecrets.list",
+    "routes": [
+      "GET /api/workflows/secret-references"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.workflows.archive": {
+    "id": "core.workflows.archive",
+    "routes": [
+      "GET /api/workflows/definitions/:/projection",
+      "POST /api/workflows/definitions/:/archive"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflows.delete": {
+    "id": "core.workflows.delete",
+    "routes": [
+      "GET /api/workflows/definitions/:/projection",
+      "POST /api/workflows/definitions/:/delete"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflows.deleteImpact": {
+    "id": "core.workflows.deleteImpact",
+    "routes": [
+      "GET /api/workflows/definitions/:/delete-impact"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflows.disable": {
+    "id": "core.workflows.disable",
+    "routes": [
+      "GET /api/workflows/definitions/:/projection",
+      "POST /api/workflows/definitions/:/disable"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflows.dossier": {
+    "id": "core.workflows.dossier",
+    "routes": [
+      "GET /api/workflows/definitions/:/dossier"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflows.list": {
+    "id": "core.workflows.list",
+    "routes": [
+      "GET /api/workflows/definitions"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "cursor",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "scopeKey",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.workflows.publish": {
+    "id": "core.workflows.publish",
+    "routes": [
+      "GET /api/workflows/definitions/:/projection",
+      "POST /api/workflows/definitions/:/publish"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflows.publishDiff": {
+    "id": "core.workflows.publishDiff",
+    "routes": [
+      "GET /api/workflows/definitions/:/publish-diff"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflows.reEnable": {
+    "id": "core.workflows.reEnable",
+    "routes": [
+      "GET /api/workflows/definitions/:/projection",
+      "POST /api/workflows/definitions/:/re-enable"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflows.revisions": {
+    "id": "core.workflows.revisions",
+    "routes": [
+      "GET /api/workflows/definitions/:/revisions"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "cursor",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.workflows.unpublish": {
+    "id": "core.workflows.unpublish",
+    "routes": [
+      "GET /api/workflows/definitions/:/projection",
+      "POST /api/workflows/definitions/:/unpublish"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflows.unpublishImpact": {
+    "id": "core.workflows.unpublishImpact",
+    "routes": [
+      "GET /api/workflows/definitions/:/unpublish-impact"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.workflows.validate": {
+    "id": "core.workflows.validate",
+    "routes": [
+      "GET /api/workflows/definitions/:/projection",
+      "POST /api/workflows/definitions/:/validate"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "definitionId",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  }
+}

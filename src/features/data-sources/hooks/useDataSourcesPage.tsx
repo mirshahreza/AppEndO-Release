@@ -2,11 +2,20 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useOptionalPortal } from '../../../app/platform/PortalContext';
 import { usePlatformMount } from '../../../app/platform/PlatformMountContext';
-import { DataSourceType, type DataSourceFormState, type DataSourceRecord } from '../../../shared/api/contracts/data-sources/types';
+import {
+  DataSourceType,
+  type DataSourceFormState,
+  type DataSourceRecord,
+  type ReadOnlyAccessTestResult,
+} from '../../../shared/api/contracts/data-sources/types';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
 import {
+  requestRemoveDataSourceReadOnlyAccess,
+  requestSaveDataSourceReadOnlyAccess,
   requestTestAllDataSources,
   requestTestDataSourceById,
+  requestTestDataSourceReadOnlyAccess,
   requestTestDataSourceDraft,
   useCreateDataSourceMutation,
   useDataSourcesQuery,
@@ -27,7 +36,54 @@ import {
   getReadableErrorMessage,
 } from '../utils';
 
+/** #31 decision 15 — the read-only login of the assistant, as edited in the data source dialog. */
+export type ReadOnlyAccessFormState = {
+  enabled: boolean;
+  username: string;
+  /** Empty keeps the saved password. */
+  password: string;
+  /** Comma-separated schema names. */
+  allowedSchemas: string;
+  configured: boolean;
+  hasPassword: boolean;
+};
+
+const EMPTY_READ_ONLY_FORM: ReadOnlyAccessFormState = {
+  enabled: false,
+  username: '',
+  password: '',
+  allowedSchemas: '',
+  configured: false,
+  hasPassword: false,
+};
+
+const READ_ONLY_ACCESS_TYPES = new Set<DataSourceType>([
+  DataSourceType.SQL_SERVER,
+  DataSourceType.POSTGRES,
+  DataSourceType.MYSQL,
+  DataSourceType.ORACLE,
+]);
+
+const toReadOnlyForm = (item: DataSourceRecord): ReadOnlyAccessFormState => {
+  const access = item.readOnlyAccess;
+  if (!access?.configured) return EMPTY_READ_ONLY_FORM;
+  return {
+    enabled: true,
+    username: access.username,
+    password: '',
+    allowedSchemas: access.allowedSchemas.join(', '),
+    configured: true,
+    hasPassword: access.hasPassword,
+  };
+};
+
+const splitSchemas = (value: string): string[] => value
+  .split(/[,\n]/)
+  .map((schema) => schema.trim())
+  .filter(Boolean);
+
 export function useDataSourcesPage() {
+  const t = useOptionalCultureT();
   const navigate = useNavigate();
   const location = useLocation();
   const { mountId, toMountPath } = usePlatformMount();
@@ -58,6 +114,22 @@ export function useDataSourcesPage() {
   const [deleteTarget, setDeleteTarget] = useState<DataSourceRecord | null>(null);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [readOnlyForm, setReadOnlyForm] = useState<ReadOnlyAccessFormState>(EMPTY_READ_ONLY_FORM);
+  const [readOnlyDirty, setReadOnlyDirty] = useState(false);
+  const [testingReadOnly, setTestingReadOnly] = useState(false);
+  const [readOnlyTestResult, setReadOnlyTestResult] = useState<ReadOnlyAccessTestResult | null>(null);
+
+  const updateReadOnlyForm = useCallback((patch: Partial<ReadOnlyAccessFormState>) => {
+    setReadOnlyForm((prev) => ({ ...prev, ...patch }));
+    setReadOnlyDirty(true);
+    setReadOnlyTestResult(null);
+  }, []);
+
+  const resetReadOnlyForm = (next: ReadOnlyAccessFormState) => {
+    setReadOnlyForm(next);
+    setReadOnlyDirty(false);
+    setReadOnlyTestResult(null);
+  };
 
   const typeOptions = useMemo(() => {
     const options = Object.values(DataSourceType).filter(
@@ -136,6 +208,7 @@ export function useDataSourcesPage() {
     setEditingId(null);
     setPreferredCreateType(type);
     setForm(getDefaultFormByType(type));
+    resetReadOnlyForm(EMPTY_READ_ONLY_FORM);
     setError('');
     setSuccessMessage('');
     setIsDialogOpen(true);
@@ -144,12 +217,64 @@ export function useDataSourcesPage() {
   const openEditDialog = (item: DataSourceRecord) => {
     setEditingId(item.id);
     setForm(formToEditState(item));
+    resetReadOnlyForm(toReadOnlyForm(item));
     setError('');
     setSuccessMessage('');
     setIsDialogOpen(true);
   };
 
   const closeDialog = () => setIsDialogOpen(false);
+
+  const supportsReadOnlyAccess = READ_ONLY_ACCESS_TYPES.has(form.type);
+
+  /** Saves or removes the read-only login after the data source itself is saved. */
+  const syncReadOnlyAccess = async (id: string) => {
+    if (!readOnlyDirty || !supportsReadOnlyAccess) return;
+    if (readOnlyForm.enabled) {
+      const { data, response } = await requestSaveDataSourceReadOnlyAccess(id, {
+        username: readOnlyForm.username.trim(),
+        password: readOnlyForm.password,
+        allowedSchemas: splitSchemas(readOnlyForm.allowedSchemas),
+      });
+      const mutationError = getMutationError(data, t('dataSources.readOnlyAccess.error.save'));
+      if (mutationError || !response.ok) {
+        throw new Error(mutationError || t('dataSources.readOnlyAccess.error.save'));
+      }
+      return;
+    }
+    if (readOnlyForm.configured) {
+      const { data, response } = await requestRemoveDataSourceReadOnlyAccess(id);
+      const mutationError = getMutationError(data, t('dataSources.readOnlyAccess.error.save'));
+      if (mutationError || !response.ok) {
+        throw new Error(mutationError || t('dataSources.readOnlyAccess.error.save'));
+      }
+    }
+  };
+
+  const testReadOnlyAccess = async () => {
+    if (!editingId) return;
+    setTestingReadOnly(true);
+    setReadOnlyTestResult(null);
+    setError('');
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), TEST_REQUEST_TIMEOUT_MS);
+    try {
+      const { data, response } = await requestTestDataSourceReadOnlyAccess(editingId, {
+        username: readOnlyForm.username.trim(),
+        password: readOnlyForm.password,
+        allowedSchemas: splitSchemas(readOnlyForm.allowedSchemas),
+      }, controller.signal);
+      if (!response.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : t('dataSources.readOnlyAccess.error.test'));
+      }
+      setReadOnlyTestResult(data);
+    } catch (caught) {
+      setError(getReadableErrorMessage(caught, t('dataSources.readOnlyAccess.error.test')));
+    } finally {
+      window.clearTimeout(timeoutId);
+      setTestingReadOnly(false);
+    }
+  };
 
   const saveDataSource = async () => {
     if (!form.name.trim()) {
@@ -169,6 +294,7 @@ export function useDataSourcesPage() {
         if (mutationError || !response.ok) {
           throw new Error(mutationError || 'Failed to save data source.');
         }
+        await syncReadOnlyAccess(editingId);
       } else {
         const { data, response } = await createMutation.mutateAsync(payload);
         const mutationError = getMutationError(data, 'Failed to save data source.');
@@ -347,6 +473,12 @@ export function useDataSourcesPage() {
     closeDialog,
     saveDataSource,
     testDraftConnectivity,
+    supportsReadOnlyAccess,
+    readOnlyForm,
+    updateReadOnlyForm,
+    testingReadOnly,
+    readOnlyTestResult,
+    testReadOnlyAccess,
     openDeleteConfirm,
     confirmDelete,
     cancelDelete,

@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { Router, type Express } from 'express';
 import { AiController } from '../controllers/ai.controller';
 import { chatFileUploadMiddleware, readChatFile, uploadChatFile } from '../controllers/aiChatFiles.controller';
-import { requireRole } from '../middleware/auth.middleware';
+import { requireAdminOrDeveloper, requireAuth, requireRole } from '../middleware/auth.middleware';
 import { AiSettingsService } from '../services/ai/aiSettings.service';
 import { DataSourcesService } from '../services/data-sources.service';
 import type { EdgeDbQueryFn } from '../services/server-function.service';
@@ -14,77 +14,99 @@ type AiRoutesDeps = {
   edgeDbQuery?: EdgeDbQueryFn;
 };
 
+/**
+ * `/api/ai` in three groups, mounted narrowest audience first so none shadows another:
+ *
+ * - **User** (every signed-in user): chat, agent runs and their stream, stop and approvals, chat
+ *   files, the caller's own chats, the caller's assistant access and the chat model list. Every
+ *   route acts on the caller's own run, chat, file and approval only; another user's id answers 404,
+ *   admins included (they read other users' chats on `/admin/chat-sessions`).
+ * - **Developer** (ADMIN or DEVELOPER): code proposals (apply, rollback, plan approval, repair,
+ *   latest apply, dismiss feedback), agent traces, the Studio editors' assists and image edit.
+ * - **Admin**: AI settings, providers, models, MCP servers and access, and `/admin/*`.
+ *
+ * Routes in other files (`my-memory`, `my-usage`, `budgets`, `cost`, chat delete and export) are
+ * mounted before this one.
+ */
 export const mountAiRoutes = (app: Express, deps: AiRoutesDeps): void => {
   const settingsService = new AiSettingsService({ settingsPath: deps.settingsPath });
   const dataSourcesService = new DataSourcesService({ settingsPath: deps.settingsPath, edgeDbQuery: deps.edgeDbQuery });
   const sqlConsoleAiService = new SqlConsoleAiService(dataSourcesService);
   const controller = new AiController(undefined, settingsService, undefined, sqlConsoleAiService);
   const adminOnly = requireRole('ADMIN');
-  const router = Router();
 
-  router.get('/settings', controller.getSettings);
-  router.put('/settings', controller.updateGlobalSettings);
-  router.get('/models/available', controller.listAvailableModels);
-  router.get('/local-embeddings/status', controller.getLocalEmbeddingsModelStatus);
-  router.get('/workspace-embeddings/status', controller.getWorkspaceEmbeddingsIndexStatus);
-  router.get('/models', controller.listModels);
-  router.post('/providers/:provider', controller.addProvider);
-  router.put('/providers/:provider', controller.updateProvider);
-  router.delete('/providers/:provider', controller.deleteProvider);
-  router.post('/providers/:provider/test', controller.testProvider);
-  router.get('/providers/:provider/remote-models', controller.listProviderRemoteModels);
-  router.post('/models', controller.addModel);
-  router.put('/models/:id', controller.updateModel);
-  router.delete('/models/:id', controller.deleteModel);
-  router.post('/models/:id/test', controller.testModel);
-  router.get('/mcp-servers', controller.listMcpServers);
-  router.get('/mcp-access/catalog', controller.getMcpAccessCatalog);
-  router.get('/mcp-access/roles/:roleName', controller.getRoleMcpAccess);
-  router.put('/mcp-access/roles/:roleName', controller.replaceRoleMcpAccess);
-  router.put('/mcp-access/resources/:resourceId/access-control', controller.replaceMcpResourceAccessControl);
-  router.get('/mcp-access/me', controller.getMcpAccessMe);
-  router.post('/mcp-servers', controller.addMcpServer);
-  router.put('/mcp-servers/:id', controller.updateMcpServer);
-  router.delete('/mcp-servers/:id', controller.deleteMcpServer);
-  router.post('/mcp-servers/:id/test', controller.testMcpServer);
-  router.put('/web-search', controller.updateWebSearchSettings);
-  router.put('/agent-settings', controller.updateAgentSettings);
-  router.put('/http', controller.updateHttpSettings);
-  router.put('/inbound-mcp', controller.updateInboundHostSettings);
-  router.put('/default-capability-packs', controller.updateDefaultCapabilityPacks);
-  router.post('/chat', deps.aiChatRateLimiter, controller.chat);
-  router.post('/image/edit', deps.aiChatRateLimiter, controller.imageEdit);
-  router.post('/sql-console/assist', deps.aiChatRateLimiter, controller.sqlConsoleAssist);
-  router.post('/workflow-designer/assist', deps.aiChatRateLimiter, controller.workflowDesignerAssist);
-  router.post('/server-functions/assist', deps.aiChatRateLimiter, controller.serverFunctionAssist);
-  router.post('/client-components/assist', deps.aiChatRateLimiter, controller.clientComponentAssist);
-  router.post('/chat/stream', deps.aiChatRateLimiter, controller.chatStream);
+  const userRouter = Router();
+  userRouter.get('/models/available', controller.listAvailableModels);
+  userRouter.get('/mcp-access/me', controller.getMcpAccessMe);
+  userRouter.post('/chat', deps.aiChatRateLimiter, controller.chat);
+  userRouter.post('/chat/stream', deps.aiChatRateLimiter, controller.chatStream);
   // #31 — a chat message's files: stored once in the File Store, sent by reference.
-  router.post('/files', deps.aiChatRateLimiter, chatFileUploadMiddleware, uploadChatFile);
-  router.get('/files/:fileId', readChatFile);
-  router.post('/agent/run', deps.aiChatRateLimiter, controller.agentRun);
-  router.post('/agent/stop', controller.agentStop);
-  router.get('/agent/runs/:runId/stream', controller.agentRunStream);
-  router.post('/agent/apply', deps.aiChatRateLimiter, controller.agentApply);
-  router.post('/agent/approval', deps.aiChatRateLimiter, controller.agentApprovalDecision);
-  router.post('/agent/proposal-feedback', deps.aiChatRateLimiter, controller.agentProposalFeedback);
-  router.post('/agent/chat-latency', deps.aiChatRateLimiter, controller.agentChatLatency);
-  router.post('/agent/rollback', deps.aiChatRateLimiter, controller.agentRollback);
-  router.post('/agent/plan-approval', deps.aiChatRateLimiter, controller.agentPlanApproval);
-  router.post('/agent/plan-repair-execute', deps.aiChatRateLimiter, controller.agentPlanRepairExecute);
-  router.get('/agent/latest-apply', deps.aiChatRateLimiter, controller.getLatestAgentApply);
-  router.get('/agent/traces/:sessionId', controller.getAgentTraces);
-  router.get('/chats', controller.listChatSessions);
-  router.post('/chats', controller.createChatSession);
-  router.get('/chats/:id', controller.getChatSession);
-  router.put('/chats/:id', controller.updateChatSession);
-  router.delete('/chats/:id', controller.deleteChatSession);
-  router.get('/admin/proposal-outcomes/summary', controller.getProposalOutcomeSummary);
-  router.get('/admin/chat-sessions', controller.listAllChatSessions);
-  router.get('/admin/chat-sessions/:id', controller.getAdminChatSession);
-  router.delete('/admin/chat-sessions/:id', controller.deleteAdminChatSession);
+  userRouter.post('/files', deps.aiChatRateLimiter, chatFileUploadMiddleware, uploadChatFile);
+  userRouter.get('/files/:fileId', readChatFile);
+  userRouter.post('/agent/run', deps.aiChatRateLimiter, controller.agentRun);
+  userRouter.post('/agent/stop', controller.agentStop);
+  userRouter.get('/agent/runs/:runId/stream', controller.agentRunStream);
+  userRouter.post('/agent/approval', deps.aiChatRateLimiter, controller.agentApprovalDecision);
+  userRouter.post('/agent/chat-latency', deps.aiChatRateLimiter, controller.agentChatLatency);
+  userRouter.get('/chats', controller.listChatSessions);
+  userRouter.post('/chats', controller.createChatSession);
+  userRouter.get('/chats/:id', controller.getChatSession);
+  userRouter.put('/chats/:id', controller.updateChatSession);
 
-  app.use('/api/ai', adminOnly, router);
+  const developerRouter = Router();
+  developerRouter.post('/agent/apply', deps.aiChatRateLimiter, controller.agentApply);
+  developerRouter.post('/agent/rollback', deps.aiChatRateLimiter, controller.agentRollback);
+  developerRouter.post('/agent/proposal-feedback', deps.aiChatRateLimiter, controller.agentProposalFeedback);
+  developerRouter.post('/agent/plan-approval', deps.aiChatRateLimiter, controller.agentPlanApproval);
+  developerRouter.post('/agent/plan-repair-execute', deps.aiChatRateLimiter, controller.agentPlanRepairExecute);
+  developerRouter.get('/agent/latest-apply', deps.aiChatRateLimiter, controller.getLatestAgentApply);
+  developerRouter.get('/agent/traces/:sessionId', controller.getAgentTraces);
+  developerRouter.post('/image/edit', deps.aiChatRateLimiter, controller.imageEdit);
+  developerRouter.post('/sql-console/assist', deps.aiChatRateLimiter, controller.sqlConsoleAssist);
+  developerRouter.post('/workflow-designer/assist', deps.aiChatRateLimiter, controller.workflowDesignerAssist);
+  developerRouter.post('/server-functions/assist', deps.aiChatRateLimiter, controller.serverFunctionAssist);
+  developerRouter.post('/client-components/assist', deps.aiChatRateLimiter, controller.clientComponentAssist);
+
+  const adminRouter = Router();
+  adminRouter.get('/settings', controller.getSettings);
+  adminRouter.put('/settings', controller.updateGlobalSettings);
+  adminRouter.get('/local-embeddings/status', controller.getLocalEmbeddingsModelStatus);
+  adminRouter.get('/workspace-embeddings/status', controller.getWorkspaceEmbeddingsIndexStatus);
+  adminRouter.get('/models', controller.listModels);
+  adminRouter.post('/providers/:provider', controller.addProvider);
+  adminRouter.put('/providers/:provider', controller.updateProvider);
+  adminRouter.delete('/providers/:provider', controller.deleteProvider);
+  adminRouter.post('/providers/:provider/test', controller.testProvider);
+  adminRouter.get('/providers/:provider/remote-models', controller.listProviderRemoteModels);
+  adminRouter.post('/models', controller.addModel);
+  adminRouter.put('/models/:id', controller.updateModel);
+  adminRouter.delete('/models/:id', controller.deleteModel);
+  adminRouter.post('/models/:id/test', controller.testModel);
+  adminRouter.get('/mcp-servers', controller.listMcpServers);
+  adminRouter.get('/mcp-access/catalog', controller.getMcpAccessCatalog);
+  adminRouter.get('/mcp-access/roles/:roleName', controller.getRoleMcpAccess);
+  adminRouter.put('/mcp-access/roles/:roleName', controller.replaceRoleMcpAccess);
+  adminRouter.put('/mcp-access/resources/:resourceId/access-control', controller.replaceMcpResourceAccessControl);
+  adminRouter.post('/mcp-servers', controller.addMcpServer);
+  adminRouter.put('/mcp-servers/:id', controller.updateMcpServer);
+  adminRouter.delete('/mcp-servers/:id', controller.deleteMcpServer);
+  adminRouter.post('/mcp-servers/:id/test', controller.testMcpServer);
+  adminRouter.put('/web-search', controller.updateWebSearchSettings);
+  adminRouter.put('/agent-settings', controller.updateAgentSettings);
+  adminRouter.put('/http', controller.updateHttpSettings);
+  adminRouter.put('/inbound-mcp', controller.updateInboundHostSettings);
+  adminRouter.put('/default-capability-packs', controller.updateDefaultCapabilityPacks);
+  adminRouter.get('/admin/proposal-outcomes/summary', controller.getProposalOutcomeSummary);
+  adminRouter.get('/admin/chat-sessions', controller.listAllChatSessions);
+  adminRouter.get('/admin/chat-sessions/:id', controller.getAdminChatSession);
+  adminRouter.delete('/admin/chat-sessions/:id', controller.deleteAdminChatSession);
+
+  // Each guard runs only for a request the routers before it did not answer: a regular user on a
+  // developer or admin route gets 403 from the developer guard, a developer on an admin route from
+  // the admin guard.
+  app.use('/api/ai', requireAuth, userRouter);
+  app.use('/api/ai', requireAdminOrDeveloper, developerRouter);
+  app.use('/api/ai', adminOnly, adminRouter);
 };
 
 export type { AiSettingsService };

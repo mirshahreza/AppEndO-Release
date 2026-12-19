@@ -13,7 +13,7 @@ Every Express route found under `src/server/routes` (issue #290). Rules: [`api-e
   server functions and Data API (edge API) routes whose access control is public. They are
   public only through those labels; their rate-limit group is inferred from the path.
 
-Totals: 766 routes, 49 public, 717 internal.
+Totals: 793 routes, 49 public, 744 internal.
 
 | Method | Path | Route check | Exposure | Rule | Group | File |
 |---|---|---|---|---|---|---|
@@ -41,14 +41,20 @@ Totals: 766 routes, 49 public, 717 internal.
 | GET | `/api/ai/agent/runs/:runId/stream` | session | internal |  |  | ai.routes.ts |
 | POST | `/api/ai/agent/stop` | session | internal |  |  | ai.routes.ts |
 | GET | `/api/ai/agent/traces/:sessionId` | session | internal |  |  | ai.routes.ts |
+| GET | `/api/ai/budgets` | session | internal |  |  | ai-cost.routes.ts |
+| PUT | `/api/ai/budgets` | session | internal |  |  | ai-cost.routes.ts |
 | POST | `/api/ai/chat` | session | internal |  |  | ai.routes.ts |
 | POST | `/api/ai/chat/stream` | session | internal |  |  | ai.routes.ts |
+| DELETE | `/api/ai/chats` | session | internal |  |  | my-chats.routes.ts |
 | GET | `/api/ai/chats` | session | internal |  |  | ai.routes.ts |
 | POST | `/api/ai/chats` | session | internal |  |  | ai.routes.ts |
-| DELETE | `/api/ai/chats/:id` | session | internal |  |  | ai.routes.ts |
+| DELETE | `/api/ai/chats/:id` | session | internal |  |  | my-chats.routes.ts |
 | GET | `/api/ai/chats/:id` | session | internal |  |  | ai.routes.ts |
 | PUT | `/api/ai/chats/:id` | session | internal |  |  | ai.routes.ts |
+| GET | `/api/ai/chats/:id/export` | session | internal |  |  | my-chats.routes.ts |
+| GET | `/api/ai/chats/export` | session | internal |  |  | my-chats.routes.ts |
 | POST | `/api/ai/client-components/assist` | session | internal |  |  | ai.routes.ts |
+| GET | `/api/ai/cost` | session | internal |  |  | ai-cost.routes.ts |
 | PUT | `/api/ai/default-capability-packs` | session | internal |  |  | ai.routes.ts |
 | POST | `/api/ai/files` | session | internal |  |  | ai.routes.ts |
 | GET | `/api/ai/files/:fileId` | session | internal |  |  | ai.routes.ts |
@@ -72,6 +78,11 @@ Totals: 766 routes, 49 public, 717 internal.
 | PUT | `/api/ai/models/:id` | session | internal |  |  | ai.routes.ts |
 | POST | `/api/ai/models/:id/test` | session | internal |  |  | ai.routes.ts |
 | GET | `/api/ai/models/available` | session | internal |  |  | ai.routes.ts |
+| DELETE | `/api/ai/my-memory` | session | internal |  |  | my-memory.routes.ts |
+| GET | `/api/ai/my-memory` | session | internal |  |  | my-memory.routes.ts |
+| POST | `/api/ai/my-memory` | session | internal |  |  | my-memory.routes.ts |
+| DELETE | `/api/ai/my-memory/:id` | session | internal |  |  | my-memory.routes.ts |
+| GET | `/api/ai/my-usage` | session | internal |  |  | ai-cost.routes.ts |
 | DELETE | `/api/ai/providers/:provider` | session | internal |  |  | ai.routes.ts |
 | POST | `/api/ai/providers/:provider` | session | internal |  |  | ai.routes.ts |
 | PUT | `/api/ai/providers/:provider` | session | internal |  |  | ai.routes.ts |
@@ -93,6 +104,7 @@ Totals: 766 routes, 49 public, 717 internal.
 | PATCH | `/api/api-catalog/connection-families/:id` | session | internal |  |  | api-catalog.routes.ts |
 | DELETE | `/api/api-catalog/connection-families/:id/admin-secret` | session | internal |  |  | api-catalog.routes.ts |
 | PUT | `/api/api-catalog/connection-families/:id/admin-secret` | session | internal |  |  | api-catalog.routes.ts |
+| POST | `/api/api-catalog/draft-description` | session | internal |  |  | api-catalog.routes.ts |
 | GET | `/api/api-catalog/operations` | session | internal |  |  | api-catalog.routes.ts |
 | PUT | `/api/api-catalog/operations/:id/override` | session | internal |  |  | api-catalog.routes.ts |
 | GET | `/api/api-catalog/quotas` | session | internal |  |  | api-catalog.routes.ts |
@@ -275,6 +287,9 @@ Totals: 766 routes, 49 public, 717 internal.
 | DELETE | `/api/data-sources/:id` | session | internal |  |  | data-sources.routes.ts |
 | PUT | `/api/data-sources/:id` | session | internal |  |  | data-sources.routes.ts |
 | POST | `/api/data-sources/:id/pivot` | session | internal |  |  | dashboard-canvas.routes.ts |
+| DELETE | `/api/data-sources/:id/read-only-access` | session | internal |  |  | data-sources.routes.ts |
+| PUT | `/api/data-sources/:id/read-only-access` | session | internal |  |  | data-sources.routes.ts |
+| POST | `/api/data-sources/:id/read-only-access/test` | session | internal |  |  | data-sources.routes.ts |
 | POST | `/api/data-sources/:id/test` | session | internal |  |  | data-sources.routes.ts |
 | GET | `/api/data-sources/fields` | session | internal |  |  | data-sources.routes.ts |
 | DELETE | `/api/data-sources/foreign-keys` | session | internal |  |  | data-sources.routes.ts |
@@ -654,6 +669,12 @@ Totals: 766 routes, 49 public, 717 internal.
 | GET | `/api/settings/feedback/config` | session | internal |  |  | feedback.routes.ts |
 | PUT | `/api/settings/feedback/config` | session | internal |  |  | feedback.routes.ts |
 | POST | `/api/settings/import/platform` | none | internal |  |  | settings.routes.ts |
+| GET | `/api/settings/messaging` | none | internal |  |  | settings.routes.ts |
+| PUT | `/api/settings/messaging` | none | internal |  |  | settings.routes.ts |
+| POST | `/api/settings/messaging/channels` | none | internal |  |  | settings.routes.ts |
+| DELETE | `/api/settings/messaging/channels/:kind/:key` | none | internal |  |  | settings.routes.ts |
+| PUT | `/api/settings/messaging/channels/:kind/:key` | none | internal |  |  | settings.routes.ts |
+| POST | `/api/settings/messaging/test` | none | internal |  |  | settings.routes.ts |
 | GET | `/api/settings/node` | none | internal |  |  | settings.routes.ts |
 | PUT | `/api/settings/node` | none | internal |  |  | settings.routes.ts |
 | GET | `/api/settings/performance` | none | internal |  |  | settings.routes.ts |
@@ -682,6 +703,7 @@ Totals: 766 routes, 49 public, 717 internal.
 | PATCH | `/api/sql-console/scripts/:id` | none | internal |  |  | sql-console.routes.ts |
 | GET | `/api/user-message-dispatches` | none | internal |  |  | user-message-dispatches.routes.ts |
 | GET | `/api/user-message-dispatches/:dispatchId` | none | internal |  |  | user-message-dispatches.routes.ts |
+| GET | `/api/user-message-dispatches/channels` | session | internal |  |  | user-message-dispatches.routes.ts |
 | POST | `/api/user-message-dispatches/send` | session | internal |  |  | user-message-dispatches.routes.ts |
 | GET | `/api/users` | none | internal |  |  | users.routes.ts |
 | POST | `/api/users` | none | internal |  |  | users.routes.ts |
@@ -699,6 +721,10 @@ Totals: 766 routes, 49 public, 717 internal.
 | PUT | `/api/users/:id/roles` | none | internal |  |  | users.routes.ts |
 | GET | `/api/users/:id/session-preview` | none | internal |  |  | users.routes.ts |
 | PATCH | `/api/users/:id/unlock` | none | internal |  |  | users.routes.ts |
+| GET | `/api/verified-queries` | session | internal |  |  | verified-queries.routes.ts |
+| POST | `/api/verified-queries` | session | internal |  |  | verified-queries.routes.ts |
+| DELETE | `/api/verified-queries/:id` | session | internal |  |  | verified-queries.routes.ts |
+| PATCH | `/api/verified-queries/:id` | session | internal |  |  | verified-queries.routes.ts |
 | GET | `/api/work-item-delegation-rules` | none | internal |  |  | work-item-delegation-rules.routes.ts |
 | POST | `/api/work-item-delegation-rules` | none | internal |  |  | work-item-delegation-rules.routes.ts |
 | DELETE | `/api/work-item-delegation-rules/:ruleId` | none | internal |  |  | work-item-delegation-rules.routes.ts |
@@ -748,6 +774,7 @@ Totals: 766 routes, 49 public, 717 internal.
 | GET | `/api/workflow-work-items/:workItemId/transitions` | none | internal |  |  | workflow-work-items.routes.ts |
 | GET | `/api/workflow-work-items/inbox` | none | internal |  |  | workflow-work-items.routes.ts |
 | POST | `/api/workflow-work-items/instance/:instanceId` | none | internal |  |  | workflow-work-items.routes.ts |
+| GET | `/api/workflows/authoring-guide` | session | internal |  |  | workflows.routes.ts |
 | GET | `/api/workflows/definitions` | session | internal |  |  | workflows.routes.ts |
 | POST | `/api/workflows/definitions` | session | internal |  |  | workflows.routes.ts |
 | POST | `/api/workflows/definitions/:definitionId/archive` | session | internal |  |  | workflows.routes.ts |

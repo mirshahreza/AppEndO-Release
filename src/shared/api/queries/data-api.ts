@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   EdgeApiDefinition,
   EdgeModelDefinition,
+  EdgeModelSemantic,
   EdgeModelStudioMeta,
   ImportEdgeModelInput,
   UpsertEdgeModelStudioMetaInput,
@@ -123,6 +124,8 @@ export const useRefreshEdgeModelMutation = () => {
 type PatchEdgeModelInput = {
   modelId: string;
   patch: Partial<Pick<EdgeModelDefinition, 'labels' | 'columns' | 'associations' | 'readOnly'>> & {
+    /** Semantic layer for the assistant (decision 16); null clears it. */
+    semantic?: EdgeModelSemantic | null;
     /** Optional studio-meta upsert applied in the same request (tags/columnMeta/extensions). */
     studioMeta?: UpsertEdgeModelStudioMetaInput;
   };

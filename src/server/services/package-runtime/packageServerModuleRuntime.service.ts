@@ -3,9 +3,13 @@ import path from 'path';
 import AdmZip from 'adm-zip';
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import { packageDirs, readPackageIndex } from '../../../core/packages/PackageFileStore';
-import type { CapabilityServerModule } from '../../../core/packages/PackageManifestValidator';
+import type {
+  CapabilityServerModule,
+  CapabilitySessionContextKey,
+} from '../../../core/packages/PackageManifestValidator';
 import { logger } from '../../../core/logging/Logger';
 import { getEnabledInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
+import { invalidateAllSessionContexts } from '../attributes/sessionContextCache';
 import type { EdgeDbQueryFn } from '../server-function.service';
 import {
   PACKAGE_SERVER_HOST_MODULES,
@@ -17,10 +21,11 @@ import {
  * Trusted package server modules (`capabilities.server_modules`).
  *
  * An enabled installed package may ship prebuilt CommonJS bundles that run in the platform process.
- * Each bundle exports `mount(router, context)` and registers its Express routes on the router it is
- * given. One middleware, mounted once at boot behind the session gate, forwards requests to those
- * routers. It rebuilds them when the set of enabled package versions changes, so install, enable,
- * disable and uninstall take effect without a restart.
+ * A bundle exports `mount(router, context)` to register its Express routes, `sessionContext` to
+ * supply the session-context keys its manifest declares (#30), or both. One middleware, mounted once
+ * at boot behind the session gate, forwards requests to those routers. The loaded set is rebuilt when
+ * the set of enabled package versions changes, so install, enable, disable and uninstall take effect
+ * without a restart.
  */
 
 export type PackageServerModuleContext = {
@@ -30,11 +35,40 @@ export type PackageServerModuleContext = {
   edgeDbQuery?: EdgeDbQueryFn;
 };
 
-type PackageServerModuleExports = {
-  mount?: (router: Router, context: PackageServerModuleContext) => void | Promise<void>;
+export type PackageSessionContextInput = {
+  packageId: string;
+  version: string;
 };
 
-type LoadedModule = { packageId: string; version: string; moduleId: string; router: Router };
+export type PackageUserSessionContextInput = PackageSessionContextInput & {
+  userId: number;
+  roles: string[];
+};
+
+/** Values keyed by the `key` the manifest declares; undeclared keys are ignored. */
+type PackageSessionContextValues = Record<string, unknown>;
+
+export type PackageSessionContextProvider = {
+  user?: (input: PackageUserSessionContextInput) => PackageSessionContextValues | Promise<PackageSessionContextValues>;
+  application?: (input: PackageSessionContextInput) => PackageSessionContextValues | Promise<PackageSessionContextValues>;
+};
+
+type PackageServerModuleExports = {
+  mount?: (router: Router, context: PackageServerModuleContext) => void | Promise<void>;
+  sessionContext?: PackageSessionContextProvider;
+};
+
+export type LoadedPackageServerModule = {
+  packageId: string;
+  version: string;
+  moduleId: string;
+  router: Router | null;
+  sessionContext: PackageSessionContextProvider | null;
+  /** The package's `capabilities.session_context` declarations (shared by its modules). */
+  sessionContextKeys: CapabilitySessionContextKey[];
+};
+
+type LoadedModule = LoadedPackageServerModule;
 
 type RuntimeDeps = { settingsPath: string; edgeDbQuery?: EdgeDbQueryFn };
 
@@ -48,13 +82,22 @@ function resolveArtifactPath(packageId: string, version: string): string | null 
   return path.join(packageDirs.root, versionEntry.artifactPath.replace(/\\/g, '/'));
 }
 
-function readServerModules(zip: AdmZip): CapabilityServerModule[] {
+function readServerModuleManifest(zip: AdmZip): {
+  serverModules: CapabilityServerModule[];
+  sessionContextKeys: CapabilitySessionContextKey[];
+} {
   const manifestEntry = zip.getEntry('package.json');
-  if (!manifestEntry) return [];
+  if (!manifestEntry) return { serverModules: [], sessionContextKeys: [] };
   const manifest = JSON.parse(manifestEntry.getData().toString('utf8')) as {
-    capabilities?: { server_modules?: CapabilityServerModule[] };
+    capabilities?: {
+      server_modules?: CapabilityServerModule[];
+      session_context?: CapabilitySessionContextKey[];
+    };
   };
-  return Array.isArray(manifest.capabilities?.server_modules) ? manifest.capabilities.server_modules : [];
+  return {
+    serverModules: Array.isArray(manifest.capabilities?.server_modules) ? manifest.capabilities.server_modules : [],
+    sessionContextKeys: Array.isArray(manifest.capabilities?.session_context) ? manifest.capabilities.session_context : [],
+  };
 }
 
 /** Loads the platform modules a bundle names; fails on any that are not allowlisted. */
@@ -106,7 +149,8 @@ async function loadPackageModules(
   if (!artifactPath) return [];
   const zip = new AdmZip(artifactPath);
   const loaded: LoadedModule[] = [];
-  for (const serverModule of readServerModules(zip)) {
+  const { serverModules, sessionContextKeys } = readServerModuleManifest(zip);
+  for (const serverModule of serverModules) {
     const entry = zip.getEntry(serverModule.entry.replace(/\\/g, '/'));
     if (!entry) {
       throw new Error(`Server module entry "${serverModule.entry}" is missing from ${packageId}@${version}.`);
@@ -114,12 +158,20 @@ async function loadPackageModules(
     const code = entry.getData().toString('utf8');
     const filename = `package-server-module/${packageId}@${version}/${serverModule.entry}`;
     const exports = evaluateServerModuleBundle(code, await preloadHostModules(code), filename);
-    if (typeof exports.mount !== 'function') {
-      throw new Error(`Server module "${serverModule.id}" of ${packageId} must export mount(router, context).`);
+    const sessionContext = exports.sessionContext && typeof exports.sessionContext === 'object'
+      ? exports.sessionContext
+      : null;
+    if (typeof exports.mount !== 'function' && !sessionContext) {
+      throw new Error(
+        `Server module "${serverModule.id}" of ${packageId} must export mount(router, context) or sessionContext.`,
+      );
     }
-    const router = Router();
-    await exports.mount(router, { packageId, version, ...deps });
-    loaded.push({ packageId, version, moduleId: serverModule.id, router });
+    let router: Router | null = null;
+    if (typeof exports.mount === 'function') {
+      router = Router();
+      await exports.mount(router, { packageId, version, ...deps });
+    }
+    loaded.push({ packageId, version, moduleId: serverModule.id, router, sessionContext, sessionContextKeys });
   }
   return loaded;
 }
@@ -128,61 +180,76 @@ function enabledSignature(enabled: Map<string, string>): string {
   return [...enabled.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([id, v]) => `${id}@${v}`).join('|');
 }
 
-export function createPackageServerModulesMiddleware(deps: RuntimeDeps): RequestHandler {
-  let modules: LoadedModule[] = [];
-  let signature: string | null = null;
-  let lastCheckAt = 0;
-  let reloading: Promise<void> | null = null;
+let runtimeDeps: RuntimeDeps | null = null;
+let modules: LoadedModule[] = [];
+let signature: string | null = null;
+let lastCheckAt = 0;
+let reloading: Promise<void> | null = null;
 
-  const reload = async (enabled: Map<string, string>, nextSignature: string): Promise<void> => {
-    const next: LoadedModule[] = [];
-    for (const [packageId, version] of enabled) {
-      try {
-        next.push(...await loadPackageModules(packageId, version, deps));
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        logger.error('PackageServerModules', `Failed to load server modules of ${packageId}@${version}: ${message}`, {
-          packageId,
-          version,
-        });
-      }
-    }
-    modules = next;
-    signature = nextSignature;
-    if (next.length > 0) {
-      logger.info('PackageServerModules', `Mounted ${next.length} package server module(s).`, {
-        modules: next.map((item) => `${item.packageId}:${item.moduleId}`),
+const reload = async (deps: RuntimeDeps, enabled: Map<string, string>, nextSignature: string): Promise<void> => {
+  const next: LoadedModule[] = [];
+  for (const [packageId, version] of enabled) {
+    try {
+      next.push(...await loadPackageModules(packageId, version, deps));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.error('PackageServerModules', `Failed to load server modules of ${packageId}@${version}: ${message}`, {
+        packageId,
+        version,
       });
     }
-  };
-
-  const ensureCurrent = async (): Promise<void> => {
-    const now = Date.now();
-    if (signature !== null && now - lastCheckAt < RELOAD_CHECK_INTERVAL_MS) return;
-    lastCheckAt = now;
-    const enabled = getEnabledInstalledVersionsMap();
-    const nextSignature = enabledSignature(enabled);
-    if (nextSignature === signature) return;
-    reloading ??= reload(enabled, nextSignature).finally(() => {
-      reloading = null;
+  }
+  const previousSignature = signature;
+  modules = next;
+  signature = nextSignature;
+  if (next.length > 0) {
+    logger.info('PackageServerModules', `Loaded ${next.length} package server module(s).`, {
+      modules: next.map((item) => `${item.packageId}:${item.moduleId}`),
     });
-    await reloading;
-  };
+  }
+  // A package added, removed or upgraded can change the session-context keys every user carries.
+  if (previousSignature !== null) {
+    await invalidateAllSessionContexts().catch(() => undefined);
+  }
+};
 
+/** Brings the loaded server modules in line with the enabled package versions (checked every 2 s). */
+export async function ensurePackageServerModulesCurrent(): Promise<void> {
+  const deps = runtimeDeps;
+  if (!deps) return;
+  const now = Date.now();
+  if (signature !== null && now - lastCheckAt < RELOAD_CHECK_INTERVAL_MS) return;
+  lastCheckAt = now;
+  const enabled = getEnabledInstalledVersionsMap();
+  const nextSignature = enabledSignature(enabled);
+  if (nextSignature === signature) return;
+  reloading ??= reload(deps, enabled, nextSignature).finally(() => {
+    reloading = null;
+  });
+  await reloading;
+}
+
+/** Server modules of enabled packages, after `ensurePackageServerModulesCurrent()`. */
+export function getLoadedPackageServerModules(): readonly LoadedPackageServerModule[] {
+  return modules;
+}
+
+export function createPackageServerModulesMiddleware(deps: RuntimeDeps): RequestHandler {
+  runtimeDeps = deps;
   return (req: Request, res: Response, next: NextFunction) => {
-    void ensureCurrent().then(() => {
-      const chain = [...modules];
+    void ensurePackageServerModulesCurrent().then(() => {
+      const chain = modules.flatMap((item) => (item.router ? [item.router] : []));
       const step = (index: number, error?: unknown): void => {
         if (error) {
           next(error);
           return;
         }
-        const current = chain[index];
-        if (!current) {
+        const router = chain[index];
+        if (!router) {
           next();
           return;
         }
-        current.router(req, res, (nextError?: unknown) => step(index + 1, nextError));
+        router(req, res, (nextError?: unknown) => step(index + 1, nextError));
       };
       step(0);
     }, next);

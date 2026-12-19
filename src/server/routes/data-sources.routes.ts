@@ -31,6 +31,9 @@ export const mountDataSourcesRoutes = (app: Express, deps: DataSourcesServiceDep
   router.put('/:id', controller.update);
   router.delete('/:id', controller.remove);
   router.post('/:id/test', controller.testById);
+  router.put('/:id/read-only-access', controller.saveReadOnlyAccess);
+  router.delete('/:id/read-only-access', controller.removeReadOnlyAccess);
+  router.post('/:id/read-only-access/test', controller.testReadOnlyAccess);
 
   app.use('/api/data-sources', adminOnly, router);
 };

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Blocks, Bot, Braces, Lock, Play, Rocket, Save, Trash2, X } from 'lucide-react';
 import { workflowsApi, WorkflowsApiError } from '../api/workflowsApi';
 import { fetchDataSourcesList } from '../../../shared/api/queries/data-sources';
@@ -29,12 +29,18 @@ import type { WorkflowNodeDragPayload } from './workflowDragPayload';
 import { applyWorkflowDraftOperationsLocal } from '../lib/workflowDraftLocalApply';
 import { buildRenameNodeOperations } from '../lib/buildRenameNodeOperations';
 import { parseDesignerView, serializeDesignerView, isDesignerViewDirty } from '../lib/designerViewState';
+import { resolveWorkflowNodePositions } from '../lib/resolveWorkflowNodePositions';
+import { decideOutsideDraftChange } from '../lib/outsideDraftChange';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import { isWorkflowPublished } from '../lib/workflowPublished';
 import { allowedSelectorTypesForSource, type EdgeSelectorType } from './edgeSelectorRules';
 import { useWorkflowEditorOverlayDeepLink } from '../hooks/useWorkflowEditorOverlayDeepLink';
 
 type PendingConnection = { anchor: { x: number; y: number }; fromNodeKey: string; toNodeKey: string };
 type PendingReconnect = PendingConnection & { edgeKey: string };
+
+/** Least time between two checks for a draft changed outside the Designer (focus / pointer re-entry). */
+const OUTSIDE_CHANGE_CHECK_INTERVAL_MS = 3000;
 
 /**
  * Workflow authoring workspace. Semantic edits and designer layout stay local until the author
@@ -54,6 +60,7 @@ export const WorkflowEditorWorkspace: React.FC<{
   dossierDefinitionId,
   onOpenDossier,
 }) => {
+  const t = useCultureT();
   const [projection, setProjection] = useState<WorkflowDesignerProjection | null>(null);
   const [localModel, setLocalModel] = useState<WorkflowModel | null>(null);
   const [view, setView] = useState<DesignerViewState>({ nodePositions: {} });
@@ -82,10 +89,15 @@ export const WorkflowEditorWorkspace: React.FC<{
   const [fitViewRequestId, setFitViewRequestId] = useState(0);
   const [activeLayoutMode, setActiveLayoutMode] = useState<WorkflowGraphLayoutMode | null>(null);
 
-  const load = useCallback(async () => {
-    const result = await workflowsApi.getProjection(definitionId);
-    const p = result.projection as WorkflowDesignerProjection;
-    const nextView = parseDesignerView(p.designerView?.viewJson);
+  const applyProjection = useCallback((p: WorkflowDesignerProjection) => {
+    const savedView = parseDesignerView(p.designerView?.viewJson);
+    // Nodes added outside the Designer (the assistant, an import) have no saved position: place them
+    // next to their placed neighbours, keep hand-placed ones, drop positions of removed nodes. The
+    // result counts as the saved state, so opening the Designer does not mark the draft dirty.
+    const nextView: DesignerViewState = {
+      ...savedView,
+      nodePositions: resolveWorkflowNodePositions(p.model, savedView.nodePositions),
+    };
     const canonicalViewJson = serializeDesignerView(nextView);
     setProjection(p);
     setLocalModel(p.model);
@@ -94,7 +106,12 @@ export const WorkflowEditorWorkspace: React.FC<{
     setSavedViewJson(canonicalViewJson);
     setPendingOperations([]);
     setActiveLayoutMode(null);
-  }, [definitionId]);
+  }, []);
+
+  const load = useCallback(async () => {
+    const result = await workflowsApi.getProjection(definitionId);
+    applyProjection(result.projection as WorkflowDesignerProjection);
+  }, [applyProjection, definitionId]);
 
   const loadSecretReferences = useCallback(async () => {
     const result = await workflowsApi.listSecretReferences();
@@ -120,6 +137,53 @@ export const WorkflowEditorWorkspace: React.FC<{
   const viewDirty = useMemo(() => isDesignerViewDirty(view, savedViewJson), [savedViewJson, view]);
   const isDirty = pendingOperations.length > 0 || viewDirty;
   const readOnly = useMemo(() => (projection ? isWorkflowPublished(projection) : false), [projection]);
+
+  const loadedDraftVersion = projection?.draftVersion ?? null;
+  const outsideCheckRef = useRef({ isDirty, busy, lastCheckAt: 0 });
+  outsideCheckRef.current.isDirty = isDirty;
+  outsideCheckRef.current.busy = busy;
+
+  /** Picks up a draft changed outside the Designer (e.g. by the assistant in chat). Without local
+   * edits the canvas reloads; with local edits it only warns, since Save would hit the version check. */
+  const checkForOutsideChange = useCallback(async () => {
+    const state = outsideCheckRef.current;
+    if (loadedDraftVersion == null || state.busy || document.visibilityState === 'hidden') return;
+    const now = Date.now();
+    if (now - state.lastCheckAt < OUTSIDE_CHANGE_CHECK_INTERVAL_MS) return;
+    state.lastCheckAt = now;
+    try {
+      const result = await workflowsApi.getProjection(definitionId);
+      const latest = result.projection as WorkflowDesignerProjection;
+      if (outsideCheckRef.current.busy) return;
+      const action = decideOutsideDraftChange({
+        loadedDraftVersion,
+        latestDraftVersion: latest.draftVersion,
+        hasLocalChanges: outsideCheckRef.current.isDirty,
+      });
+      if (action === 'none') return;
+      if (action === 'warn') {
+        setNotice(t('workflows.designer.changedOutside'));
+        return;
+      }
+      applyProjection(latest);
+      setNotice(null);
+    } catch {
+      // A failed background check changes nothing; Save still checks the draft version.
+    }
+  }, [applyProjection, definitionId, loadedDraftVersion, t]);
+
+  useEffect(() => {
+    const onFocus = () => { void checkForOutsideChange(); };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') void checkForOutsideChange();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [checkForOutsideChange]);
 
   useEffect(() => {
     if (readOnly) {
@@ -383,7 +447,10 @@ export const WorkflowEditorWorkspace: React.FC<{
       {readOnly ? <div className="border-b border-slate-200 bg-slate-50 px-4 py-1.5 text-xs text-slate-600">Published workflow — read-only. Unpublish to edit.</div> : null}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div
+          className="relative min-h-0 flex-1 overflow-hidden"
+          onPointerEnter={() => { void checkForOutsideChange(); }}
+        >
         <GraphCanvas
           model={localModel}
           view={view}

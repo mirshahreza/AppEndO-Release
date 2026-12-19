@@ -1,6 +1,7 @@
 import {
     AlertTriangle,
     Bot,
+    Brain,
     Check,
     ChevronDown,
     Clock,
@@ -30,6 +31,7 @@ import {
     sanitizeUserMessageForUi
 } from '../shared/api/contracts/ai/agentMessageAttachments';
 import type { AiAutonomyTier } from '../shared/api/contracts/ai/autonomyTiers';
+import { resolveRunAutonomyCeiling } from '../shared/lib/endo/evalAutonomy';
 import type { AgentPlanActMode, AgentPlanPayload, AgentStreamEngineeringPipelineEvent, AgentStreamRequestRoutingEvent, AppliedChangeItem, ChangeSet, DesignerHandoffPayload, EndoFormOffer, FileDiffZone, PostApplyVerificationResult, ProposalViolation } from '../shared/api/contracts/ai/agentTypes';
 import type { AiAgentCapabilityScope } from '../shared/api/contracts/ai/capabilityPacks';
 import { DEFAULT_AGENT_CAPABILITY_SCOPE } from '../shared/api/contracts/ai/capabilityPacks';
@@ -57,8 +59,10 @@ import {
 import {
     fetchAiChatSession,
     useAiChatSessionsQuery,
+    downloadAiChatExport,
     useCreateAiChatSessionMutation,
     useDeleteAiChatSessionMutation,
+    useDeleteAllAiChatSessionsMutation,
     useUpdateAiChatSessionMutation,
 } from '../shared/api/queries/aiChatHistory';
 import { useAiMcpAccessMeQuery } from '../shared/api/queries/aiMcpAccess';
@@ -120,6 +124,7 @@ import {
     ICON_ACTION_CONFIRM_CLASS
 } from '../shared/ui/surfaceClasses';
 import { AgentCapabilityDropdown } from './ai/AgentCapabilityDropdown';
+import { MyAssistantMemoryDialog } from '../features/endo/components/MyAssistantMemoryDialog';
 import { AiPanelMessageList } from './ai/AiPanelMessageList';
 import { VibeAppliedChangesFooter } from './ai/VibeAppliedChangesFooter';
 import {
@@ -153,6 +158,7 @@ import {
     AI_PANEL_SURFACE_CLASS,
     AgentPlanActToggle,
     AgentAutonomyDropdown,
+    resolveChatAutonomyTier,
     AiPanelPromptToolbarSeparator,
     DEFAULT_CHAT_TITLE_KEY,
     formatLocalizedQueuedPlaceholder,
@@ -199,6 +205,7 @@ import {
     ChatContextResourceRow,
 } from './endo-panel/ChatContextResources';
 import {
+    ChatHistoryDeleteAllConfirmModal,
     ChatHistoryDeleteConfirmModal,
     ChatHistoryPanel,
 } from './endo-panel/ChatHistoryPanel';
@@ -206,9 +213,13 @@ import {
     ChatMessageRow,
 } from './endo-panel/ChatMessageRow';
 import { useEndoPanelLayout } from './endo-panel/useEndoPanelLayout';
+import { principalMayUseRawData } from '../shared/api/contracts/ai/rawDataAccess';
 ChatMessageRow.displayName = 'ChatMessageRow';
 
 const initialEndoUiState = resolveInitialEndoUiState();
+
+/** #31 — Plan mode writes GitHub issues: admins and developers only. */
+const USER_CHAT_MODE_IDS: PanelChatMode[] = ['ask', 'agent'];
 
 export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
   const t = useCultureT();
@@ -220,16 +231,23 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
   const { send: sendAiChatStream, cancel: cancelAiChatStream } = useAiChatStream();
   const { avatarXs, avatarInitial, displayName, currentUser } = useCurrentUserDisplay();
   const currentUserId = currentUser?.id;
+  // #31 decision 16 — admins and developers may save an answer as a verified query.
+  const mayVerifyQueries = principalMayUseRawData({ roles: currentUser?.roles ?? [] });
+  // #31 — every signed-in user chats; code proposals (apply, rollback, plan approval), Plan mode and
+  // the AI settings are for admins and developers (the server's developer and admin routes).
+  const mayUseCodingTools = mayVerifyQueries;
+  const isAdmin = (currentUser?.roles ?? []).includes('ADMIN');
   const userAvatar = useMemo(() => ({
     src: avatarXs,
     initial: avatarInitial,
     alt: displayName,
   }), [avatarInitial, avatarXs, displayName]);
   const availableModelsQuery = useAvailableAiModelsQuery(isOpen);
-  const aiSettingsQuery = useAiSettingsQuery();
+  // Project notes live in the admin-only AI settings; nobody else asks for them.
+  const aiSettingsQuery = useAiSettingsQuery({ enabled: isOpen && isAdmin });
   const portalAssistant = usePortalAssistantBrand();
   const endoDisplayName = resolveEndoDisplayName(
-    aiSettingsQuery.data?.agentDisplayName,
+    availableModelsQuery.data?.agentDisplayName,
     portalAssistant.displayName,
   );
   const endoIconUrl = portalAssistant.iconUrl;
@@ -237,6 +255,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
   const createChatSessionMutation = useCreateAiChatSessionMutation(currentUserId);
   const updateChatSessionMutation = useUpdateAiChatSessionMutation(currentUserId);
   const deleteChatSessionMutation = useDeleteAiChatSessionMutation(currentUserId);
+  const deleteAllChatSessionsMutation = useDeleteAllAiChatSessionsMutation(currentUserId);
   const [chatMode, setChatMode] = useState<PanelChatMode>(() => resolveDefaultChatMode(pageContext));
   const [agentPlanActMode, setAgentPlanActMode] = useState<AgentPlanActMode>('implement');
   const mcpAccessQuery = useAiMcpAccessMeQuery(isOpen && chatMode === 'agent');
@@ -244,12 +263,9 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
   const allowedCapabilityPacks = mcpAccessQuery.data?.packs ?? [];
   // #31 — autonomy for this chat: starts at the server default (CO_PILOT), capped by the roles.
   const autonomyAccess = mcpAccessQuery.data?.autonomy;
+  const autonomyEvalCeilings = mcpAccessQuery.data?.autonomyEvalCeilings;
   const [chosenAutonomyTier, setChosenAutonomyTier] = useState<AiAutonomyTier | undefined>(undefined);
-  const autonomyTier = chosenAutonomyTier && autonomyAccess?.allowedTiers.includes(chosenAutonomyTier)
-    ? chosenAutonomyTier
-    : autonomyAccess?.defaultTier;
-  const autonomyTierRef = useRef(autonomyTier);
-  autonomyTierRef.current = autonomyTier;
+  const autonomyTierRef = useRef<AiAutonomyTier | undefined>(undefined);
   // #31 — the run's date, calendar and language follow the page's culture.
   const culture = useOptionalCulture();
   const cultureRef = useRef(culture);
@@ -292,11 +308,14 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(defaultChatTitle);
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
+  // #31 decision 22 — My assistant memory (the signed-in user's own memories).
+  const [isMyMemoryOpen, setIsMyMemoryOpen] = useState(false);
   const [historyFilterQuery, setHistoryFilterQuery] = useState('');
   const [isLoadingSession, setIsLoadingSession] = useState(false);
   const [chatEditConfirm, setChatEditConfirm] = useState<ChatEditConfirmAction | null>(null);
   const [isHandoffConfirmOpen, setIsHandoffConfirmOpen] = useState(false);
   const [chatHistoryDeleteTarget, setChatHistoryDeleteTarget] = useState<{ id: number; title: string } | null>(null);
+  const [isChatHistoryDeleteAllOpen, setIsChatHistoryDeleteAllOpen] = useState(false);
   /** CACL — the record this chat was launched with (chip label = session title). */
   const [launchEntity, setLaunchEntity] = useState<{ ref: AiChatContextEntityRef; title: string } | null>(null);
   const launchEntityRef = useRef<{ ref: AiChatContextEntityRef; title: string } | null>(null);
@@ -458,6 +477,10 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
     setChatMode(nextMode);
   }, []);
 
+  useEffect(() => {
+    if (!mayUseCodingTools && chatMode === 'plan') setChatMode('ask');
+  }, [chatMode, mayUseCodingTools]);
+
   const handleAgentCapabilityScopeChange = useCallback((nextScope: AiAgentCapabilityScope) => {
     setAgentCapabilityScope(nextScope);
     const sessionId = activeSessionIdRef.current;
@@ -573,6 +596,10 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
   }, [clearActiveChatSession, defaultAgentCapabilityScope, pageContext, clearSubmitQueue]);
 
   const restoreLatestApplyId = useCallback(async (sessionId: number) => {
+    if (!mayUseCodingTools) {
+      setAppliedChangeBatch(null);
+      return;
+    }
     try {
       const res = await apiFetch(`/api/ai/agent/latest-apply?sessionId=${sessionId}`);
       const data = await res.json().catch(() => ({}));
@@ -592,7 +619,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
     } catch {
       setAppliedChangeBatch(null);
     }
-  }, []);
+  }, [mayUseCodingTools]);
 
   const loadChatSession = useCallback(async (sessionId: number) => {
     setIsLoadingSession(true);
@@ -683,6 +710,14 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
     () => resolveAgentRunPageContext(pageContext, attachedContextResourceIds),
     [attachedContextResourceIds, pageContext],
   );
+
+  // #31 decision 20 — the eval ceiling of this page's kind of work, the same one the server applies.
+  const autonomyEvalCeiling = useMemo(
+    () => (autonomyEvalCeilings ? resolveRunAutonomyCeiling(agentRunPageContext, autonomyEvalCeilings) : undefined),
+    [agentRunPageContext, autonomyEvalCeilings],
+  );
+  const autonomyTier = resolveChatAutonomyTier(autonomyAccess, autonomyEvalCeiling, chosenAutonomyTier);
+  autonomyTierRef.current = autonomyTier;
 
   const chatContextResourceEnv = useMemo<ChatContextResourceEnv>(() => ({
     hasProjectNotes: Boolean(aiSettingsQuery.data?.projectNotes?.trim()),
@@ -1544,7 +1579,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                     ...last,
                     approvalRequests: [
                       ...(last.approvalRequests ?? []).filter((item) => item.approvalId !== event.approvalId),
-                      { approvalId: event.approvalId, kind: event.kind, subject: event.subject, detail: event.detail, titleKey: event.titleKey, form: event.form },
+                      { approvalId: event.approvalId, kind: event.kind, subject: event.subject, detail: event.detail, titleKey: event.titleKey, titleTexts: event.titleTexts, form: event.form },
                     ],
                   }))
                 ));
@@ -1552,6 +1587,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                 const offer: EndoFormOffer = {
                   operationId: event.operationId,
                   titleKey: event.titleKey,
+                  titleTexts: event.titleTexts,
                   source: event.source,
                   endpoint: event.endpoint,
                   values: event.values,
@@ -1763,7 +1799,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
           responseText = data.text;
           finalMessages = finalizeTurnMessages([...newMessages, { role: 'assistant', content: data.text }]);
         } else if (res.status === 403) {
-          finalMessages = [...newMessages, { role: 'assistant', content: 'Error: Admin access is required to use AI chat.' }];
+          finalMessages = [...newMessages, { role: 'assistant', content: `Error: ${typeof data.error === 'string' && data.error ? data.error : 'Forbidden.'}` }];
         } else {
           const connectionError = classifyConnectionError(`${res.status} ${data.error || res.statusText || ''}`);
           finalMessages = [...newMessages, { role: 'assistant', content: '', connectionError }];
@@ -2266,8 +2302,30 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
       }
     } catch {
       setIsHistoryPanelOpen(true);
+      showAppFeedbackToast(t('endo.chat.delete.failed'), { type: 'error' });
     }
-  }, [chatHistoryDeleteTarget, deleteChatSessionMutation, startNewChat]);
+  }, [chatHistoryDeleteTarget, deleteChatSessionMutation, startNewChat, t]);
+
+  // #31 decision 27 — delete all of the user's chats; chats with a run still going stay.
+  const handleConfirmDeleteAllChatHistory = useCallback(async () => {
+    setIsChatHistoryDeleteAllOpen(false);
+    try {
+      const result = await deleteAllChatSessionsMutation.mutateAsync();
+      const activeId = activeSessionIdRef.current;
+      if (activeId !== null && result.deletedCount > 0) {
+        startNewChat();
+      }
+      showAppFeedbackToast(
+        withCultureVars(
+          t(result.skippedActiveCount > 0 ? 'endo.chat.deleteAll.kept' : 'endo.chat.deleteAll.done'),
+          { count: result.deletedCount, kept: result.skippedActiveCount },
+        ),
+        { type: result.skippedActiveCount > 0 ? 'warning' : 'success' },
+      );
+    } catch {
+      showAppFeedbackToast(t('endo.chat.delete.failed'), { type: 'error' });
+    }
+  }, [deleteAllChatSessionsMutation, startNewChat, t]);
 
   const handleRequestHandoff = useCallback(() => {
     if (isProcessing || isLoadingSession || messages.length === 0) return;
@@ -2687,6 +2745,18 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                   <History className="h-3 w-3" />
                 )}
               </AppButton>
+
+              <AppButton
+                closeIcon
+                aria-label={t('endo.myMemory.open')}
+                aria-pressed={isMyMemoryOpen}
+                title={t('endo.myMemory.open')}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => setIsMyMemoryOpen(true)}
+                className={cn(AI_PANEL_HEADER_ICON_BUTTON_CLASS, 'shrink-0')}
+              >
+                <Brain className="h-3 w-3" />
+              </AppButton>
               </div>
             </div>
           </div>
@@ -2706,6 +2776,9 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                 }
                 onSelectSession={(sessionId) => { void loadChatSession(sessionId); }}
                 onRequestDelete={handleRequestDeleteChatHistory}
+                onExport={downloadAiChatExport}
+                onRequestDeleteAll={() => setIsChatHistoryDeleteAllOpen(true)}
+                isDeletingAll={deleteAllChatSessionsMutation.isPending}
                 onClose={() => setIsHistoryPanelOpen(false)}
               />
             ) : (
@@ -2801,6 +2874,12 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                       onContinueAgentTurn={handleContinueAgentTurn}
                       onClarifyingReply={handleClarifyingReply}
                       onOpenFormOffer={handleOpenFormOffer}
+                      verifiedQueryQuestion={
+                        mayVerifyQueries && msg.role === 'assistant' && messages[idx - 1]?.role === 'user'
+                          ? sanitizeUserMessageForUi({ role: 'user', content: messages[idx - 1]!.content }).content
+                          : undefined
+                      }
+                      verifiedQueryCulture={culture?.cultureId}
                     />
                   );
                 }}
@@ -2822,7 +2901,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                 <div ref={messagesEndRef} />
               </AiPanelMessageList>
             )}
-            footerAbove={chatMode === 'agent' && appliedChangeBatch && appliedChangeBatch.items.length > 0 ? (
+            footerAbove={mayUseCodingTools && chatMode === 'agent' && appliedChangeBatch && appliedChangeBatch.items.length > 0 ? (
               <VibeAppliedChangesFooter
                 items={appliedChangeBatch.items}
                 onReject={(changeSetId, reasonTag) => { void handleRejectChange(changeSetId, reasonTag); }}
@@ -2905,7 +2984,12 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
             )}
             promptToolbarStart={(
               <>
-                <ChatModeDropdown mode={chatMode} onChange={handleChatModeChange} compact />
+                <ChatModeDropdown
+                  mode={chatMode}
+                  onChange={handleChatModeChange}
+                  allowedIds={mayUseCodingTools ? undefined : USER_CHAT_MODE_IDS}
+                  compact
+                />
                 {chatMode === 'agent' && supportsAgentMode ? (
                   <>
                     <AiPanelPromptToolbarSeparator />
@@ -2917,18 +3001,23 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                       disabled={availableModels.length === 0}
                       compact
                     />
-                    <AiPanelPromptToolbarSeparator />
-                    <AgentPlanActToggle
-                      mode={agentPlanActMode}
-                      onChange={setAgentPlanActMode}
-                      disabled={availableModels.length === 0}
-                    />
+                    {mayUseCodingTools ? (
+                      <>
+                        <AiPanelPromptToolbarSeparator />
+                        <AgentPlanActToggle
+                          mode={agentPlanActMode}
+                          onChange={setAgentPlanActMode}
+                          disabled={availableModels.length === 0}
+                        />
+                      </>
+                    ) : null}
                     {autonomyAccess && autonomyTier && autonomyAccess.allowedTiers.length > 1 ? (
                       <>
                         <AiPanelPromptToolbarSeparator />
                         <AgentAutonomyDropdown
                           tier={autonomyTier}
                           allowedTiers={autonomyAccess.allowedTiers}
+                          evalCeiling={autonomyEvalCeiling}
                           onChange={setChosenAutonomyTier}
                           disabled={availableModels.length === 0}
                         />
@@ -3036,6 +3125,12 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
             onCancel={() => setChatHistoryDeleteTarget(null)}
             onConfirm={() => { void handleConfirmDeleteChatHistory(); }}
           />
+          <ChatHistoryDeleteAllConfirmModal
+            open={isChatHistoryDeleteAllOpen}
+            onCancel={() => setIsChatHistoryDeleteAllOpen(false)}
+            onConfirm={() => { void handleConfirmDeleteAllChatHistory(); }}
+          />
+          <MyAssistantMemoryDialog open={isMyMemoryOpen} onClose={() => setIsMyMemoryOpen(false)} />
         </>
       )}
     </AnimatePresence>

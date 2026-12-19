@@ -11,6 +11,8 @@ export type ProviderRuntimeConfig = {
   timeoutMs?: number;
   /** Provider-specific API body overrides merged at request time. */
   requestParams?: Record<string, unknown>;
+  /** #31 decision 28 — the Settings → AI Models entry id the usage ledger records. */
+  usageModelId?: string;
 };
 
 export const fetchWithTimeout = async (

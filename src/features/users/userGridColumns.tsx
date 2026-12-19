@@ -20,11 +20,11 @@ import {
   APP_TABLE_GRID_AUDIT_TEXT_CLASS,
   APP_TABLE_GRID_ACTOR_TEXT_CLASS,
 } from '../../shared/ui/surfaceClasses';
-import { Bell, Lock, LockOpen, LogIn, History, Pencil, Shield, Tags, Trash2 } from 'lucide-react';
+import { Lock, LockOpen, LogIn, History, Pencil, Send, Shield, Tags, Trash2 } from 'lucide-react';
 import { AppGridRowActions, type GridRowActionItem } from '../../shared/ui/AppGridRowActions';
 import {
   DEFAULT_GRID_MAX_VISIBLE_ACTIONS,
-  gridActionsColumnWidth,
+  gridActionsColumnWidthForOverlayLastColumn,
   resolveGridActionSlotCount,
 } from '../../shared/lib/gridRowActions';
 import type { UserTableActionHandlers } from './types';
@@ -38,7 +38,7 @@ import {
   userHasAdminRole,
 } from './utils';
 
-const USER_TABLE_ICON_ACTION_COUNT = 6;
+const USER_TABLE_ICON_ACTION_COUNT = 7;
 const USER_LOGIN_AS_COLUMN_WIDTH = 116;
 
 /** Account column floor — keeps table within shell at 1280 with docked sidebar (truncate in cell). */
@@ -144,9 +144,9 @@ export function createUserCardRowActions(
 
   if (handlers.isAdmin && handlers.onNotifyUser) {
     actions.push({
-      id: 'notify-user',
-      label: t('users.actions.notifyUser'),
-      icon: <Bell className="h-3.5 w-3.5" />,
+      id: 'send-message',
+      label: t('users.actions.sendMessage'),
+      icon: <Send className="h-3.5 w-3.5" />,
       intent: 'utility',
       onClick: () => handlers.onNotifyUser?.(user),
     });
@@ -176,7 +176,17 @@ function createUserTableIconActions(
   t: TranslationFn,
 ): GridRowActionItem[] {
   const canDelete = canDeleteUserRecord(user);
+  const sendMessage: GridRowActionItem[] = handlers.isAdmin && handlers.onNotifyUser
+    ? [{
+      id: 'send-message',
+      label: t('users.actions.sendMessage'),
+      icon: <Send className="h-3.5 w-3.5" />,
+      intent: 'utility',
+      onClick: () => handlers.onNotifyUser?.(user),
+    }]
+    : [];
   return [
+    ...sendMessage,
     {
       id: 'history',
       label: 'History',
@@ -265,7 +275,7 @@ const buildActionsColumn = (
   layout: { hideable: false },
   headerClassName: 'text-end',
   cellClassName: 'text-end',
-  width: gridActionsColumnWidth(
+  width: gridActionsColumnWidthForOverlayLastColumn(
     resolveGridActionSlotCount(USER_TABLE_ICON_ACTION_COUNT, DEFAULT_GRID_MAX_VISIBLE_ACTIONS),
   ),
   card: { role: 'actions' },

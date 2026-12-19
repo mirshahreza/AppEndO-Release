@@ -2,6 +2,22 @@ import type { AgentMode, ToolResult } from '../../../shared/api/contracts/ai/age
 import type { AiCapabilityPackId } from '../../../shared/api/contracts/ai/capabilityPacks';
 import { resolveToolNamesForCapabilityPackIds } from '../../../shared/api/contracts/ai/capabilityPacks';
 import type { AiNativeToolGroup } from '../../../shared/api/contracts/ai/types';
+import {
+  isRawDataToolName,
+  principalMayUseRawData,
+  RAW_DATA_TOOL_REFUSAL,
+  type RawDataPrincipal,
+} from '../../../shared/api/contracts/ai/rawDataAccess';
+import {
+  isWorkspaceMemoryToolName,
+  WORKSPACE_MEMORY_TOOL_REFUSAL,
+} from '../../../shared/api/contracts/ai/workspaceMemoryAccess';
+import {
+  PRODUCT_AUDIENCE_TOOL_REFUSAL,
+  stripStudioLinksDeep,
+  toolAllowedForAudience,
+  type AssistantAudienceScope,
+} from '../../../shared/api/contracts/ai/assistantAudience';
 import type { ToolExecutionContext } from '../agent/types';
 import type { TurnExecutionProfile } from '../agent/turnExecutionProfile';
 import { isLookupProfile } from '../agent/turnExecutionProfile';
@@ -63,6 +79,12 @@ type RegisteredTool = RegisteredNativeTool | RegisteredMcpTool;
 type ListToolDefinitionsOptions = {
   /** When set, native tools are limited to this session's enabled built-in packs (TOK-14). */
   activePackIds?: readonly AiCapabilityPackId[];
+  /**
+   * #31 decisions 14 and 22 — the run's user. When given (null for an unknown user), raw data
+   * tools and the shared workspace memory are listed only for ADMIN / DEVELOPER. Left out, the
+   * list is not filtered by role.
+   */
+  principal?: RawDataPrincipal | null;
 };
 
 const ASK_ALLOWED_GROUPS = new Set<AiNativeToolGroup>([
@@ -107,6 +129,9 @@ const ASK_BLOCKED_TOOL_NAMES = new Set([
   'draft_component_layout',
   'draft_dashboard_widget',
   'prune_tool_observations',
+  // #31 decision 22 — Ask mode cannot write, not even the user's own memory (it is still read).
+  'remember_for_me',
+  'forget_for_me',
 ]);
 
 export class ToolRegistry {
@@ -117,6 +142,11 @@ export class ToolRegistry {
       mode: AgentMode;
       allowedGroups: AiNativeToolGroup[];
       executionProfile?: TurnExecutionProfile;
+      /**
+       * #31 decision 26 — the run's audience. Product audience: only the product tool table
+       * (`PRODUCT_AUDIENCE_TOOL_NAMES`), whatever the role; results lose their Studio links.
+       */
+      audience?: AssistantAudienceScope;
     },
   ) {}
 
@@ -142,6 +172,13 @@ export class ToolRegistry {
 
     return [...this.tools.values()]
       .filter((tool) => this.isToolAllowed(tool))
+      .filter((tool) => toolAllowedForAudience(this.config.audience, tool.name, tool.source))
+      .filter((tool) => (
+        options?.principal === undefined
+        || tool.source !== 'native'
+        || !(isRawDataToolName(tool.name) || isWorkspaceMemoryToolName(tool.name))
+        || principalMayUseRawData(options.principal)
+      ))
       .filter((tool) => {
         if (!packToolNames) return true;
         if (tool.source === 'mcp') return true;
@@ -209,6 +246,7 @@ export class ToolRegistry {
   ): Promise<EndoApprovalAsk | null> {
     const tool = this.tools.get(name);
     if (!tool || !this.isToolAllowed(tool)) return null;
+    if (!toolAllowedForAudience(this.config.audience, name, tool.source)) return null;
     const gate = decideUntrustedContentGate({
       toolName: name,
       source: tool.source,
@@ -220,7 +258,12 @@ export class ToolRegistry {
       return { kind: 'tool', subject: name, detail: JSON.stringify(redactHttpRequestArgsForTrace(args), null, 2) };
     }
     if (tool.source !== 'native' || !tool.approval) return null;
-    return tool.approval(args, { ...context, mode: this.config.mode, allowedGroups: this.config.allowedGroups });
+    return tool.approval(args, {
+      ...context,
+      mode: this.config.mode,
+      allowedGroups: this.config.allowedGroups,
+      ...(this.config.audience ? { audience: this.config.audience } : {}),
+    });
   }
 
   /** #31 (decision 18) — a call's arguments with the values the user approved on its form. */
@@ -248,6 +291,21 @@ export class ToolRegistry {
       };
     }
 
+    // #31 decision 26 — in a product portal only the product tools run, even for ADMIN / DEVELOPER.
+    if (!toolAllowedForAudience(this.config.audience, name, tool.source)) {
+      return { ok: false, summary: PRODUCT_AUDIENCE_TOOL_REFUSAL, error: 'studio_only' };
+    }
+
+    // #31 decision 14 — raw SQL and direct table reads are for ADMIN / DEVELOPER only; a call
+    // without a known user is refused too.
+    if (tool.source === 'native' && isRawDataToolName(name) && !principalMayUseRawData(context.docAccessPrincipal)) {
+      return { ok: false, summary: RAW_DATA_TOOL_REFUSAL, error: 'developer_only' };
+    }
+    // #31 decision 22 — the shared workspace memory is for developers; users have their own.
+    if (tool.source === 'native' && isWorkspaceMemoryToolName(name) && !principalMayUseRawData(context.docAccessPrincipal)) {
+      return { ok: false, summary: WORKSPACE_MEMORY_TOOL_REFUSAL, error: 'developer_only' };
+    }
+
     // #31 (decision 21) — after untrusted content, outbound requests close and unasked writes ask.
     const untrustedSources = untrustedContentSources();
     const gate = decideUntrustedContentGate({ toolName: name, source: tool.source, mode: this.config.mode, untrustedSources });
@@ -268,11 +326,14 @@ export class ToolRegistry {
         ...context,
         mode: this.config.mode,
         allowedGroups: this.config.allowedGroups,
+        ...(this.config.audience ? { audience: this.config.audience } : {}),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       result = { ok: false, summary: `Tool "${name}" failed.`, error: message };
     }
+    // #31 decision 26 — neither the model nor the chat gets a Studio link in a product portal.
+    result = stripStudioLinksDeep(result, this.config.audience);
     if (isUntrustedOutputTool(name, tool.source)) {
       noteUntrustedContent(name);
       return { ...result, untrusted: true };
@@ -285,7 +346,8 @@ export const createPhase1ToolRegistry = (
   mode: AgentMode,
   allowedGroups: AiNativeToolGroup[],
   executionProfile?: TurnExecutionProfile,
+  audience?: AssistantAudienceScope,
 ): ToolRegistry => {
-  const registry = new ToolRegistry({ mode, allowedGroups, executionProfile });
+  const registry = new ToolRegistry({ mode, allowedGroups, executionProfile, ...(audience ? { audience } : {}) });
   return registry;
 };

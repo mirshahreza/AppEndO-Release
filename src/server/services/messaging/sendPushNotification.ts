@@ -1,16 +1,18 @@
 import { logger } from '../../../core/logging/Logger';
-import { isMessagingDevelopmentLogMode, readPushGatewaySettings } from './messagingConfig';
+import { isMessagingDevelopmentLogMode, isOutboundMessagingBlocked } from './messagingConfig';
 import { getFirebaseMessagingClient } from './firebaseMessagingClient';
+import { findDefaultMessagingChannel, findMessagingChannel } from './messagingSettings';
 
 export type SendPushNotificationInput = {
-  /** Legacy uses member phone as FCM topic, or `x in topics` condition string. */
+  /** Key of the PUSH channel (one mobile app); left out: the default PUSH channel. */
+  channelKey?: string;
+  /** FCM topic inside the namespace (a user's mobile number), or an `'x' in topics` condition string. */
   toOrTopics: string;
   title: string;
   body: string;
   actor?: string | null;
-  /** When set, legacy deep-link payload is attached (page + id). */
-  pageName?: string;
-  entityId?: number;
+  /** Send even in development mode and when push is switched off (Settings test send). */
+  force?: boolean;
 };
 
 export type SendPushNotificationResult = {
@@ -31,15 +33,10 @@ const buildTopicCondition = (toOrTopics: string, topicNamespace: string): string
   return `'${topicNamespace}' in topics && '${trimmed}' in topics`;
 };
 
-const parseBadgeBody = (body: string): number | null => {
-  const trimmed = body.trim();
-  if (!trimmed) return null;
-  const n = Number(trimmed);
-  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
-};
-
 /**
- * Platform push primitive — legacy `MessagingUtils.SendNotification` / `SendNotificationShorter` parity.
+ * Sends a push notification through Firebase Cloud Messaging with the service account saved in
+ * Settings → Messaging channels on one PUSH channel (one mobile app). In development (and while the
+ * channel is off) it only logs, unless forced.
  */
 export async function sendPushNotification(
   input: SendPushNotificationInput,
@@ -47,92 +44,44 @@ export async function sendPushNotification(
   const title = input.title.trim();
   const body = input.body.trim();
   if (!title && !body) {
-    return {
-      delivered: false,
-      mode: 'log',
-      responseStatus: 'skipped',
-      responseContent: 'empty_payload',
-    };
+    return { delivered: false, mode: 'log', responseStatus: 'skipped', responseContent: 'empty_payload' };
   }
 
-  const settings = readPushGatewaySettings();
-  const badgeCount = parseBadgeBody(body);
-
-  if (!settings.enabled) {
-    logger.info('PushNotification', 'Push queued (FCM disabled — log only)', {
+  const channel = input.channelKey ? findMessagingChannel('PUSH', input.channelKey) : findDefaultMessagingChannel('PUSH');
+  if (channel?.kind !== 'PUSH') {
+    return { delivered: false, mode: 'log', responseStatus: 'no_channel', responseContent: 'No push channel is set up for this send.' };
+  }
+  if (!channel.enabled && !input.force) {
+    logger.info('PushNotification', 'Push not sent (push channel is off — log only)', {
       to: input.toOrTopics,
       title,
-      body,
       actor: input.actor ?? null,
     });
-    return {
-      delivered: false,
-      mode: 'log',
-      responseStatus: 'disabled',
-      responseContent: '',
-    };
+    return { delivered: false, mode: 'log', responseStatus: 'disabled', responseContent: '' };
   }
 
-  if (isMessagingDevelopmentLogMode() && process.env.PUSH_FORCE_FCM !== '1') {
-    logger.info('PushNotification', 'Push (development log — set PUSH_FORCE_FCM=1 to hit FCM)', {
-      to: input.toOrTopics,
-      title,
-      body,
-    });
-    return {
-      delivered: false,
-      mode: 'log',
-      responseStatus: 'development',
-      responseContent: '',
-    };
+  if (isOutboundMessagingBlocked()) {
+    logger.info('PushNotification', 'Push not sent (APPENDO_OUTBOUND_MESSAGES=0 — log only)', { to: input.toOrTopics, title });
+    return { delivered: false, mode: 'log', responseStatus: 'blocked', responseContent: 'Outbound messages are off on this machine (APPENDO_OUTBOUND_MESSAGES=0).' };
   }
 
-  const messaging = await getFirebaseMessagingClient();
+  if (isMessagingDevelopmentLogMode() && !input.force) {
+    logger.info('PushNotification', 'Push (development log only)', { to: input.toOrTopics, title, body });
+    return { delivered: false, mode: 'log', responseStatus: 'development', responseContent: '' };
+  }
+
+  const messaging = await getFirebaseMessagingClient(channel.key);
   if (!messaging) {
-    return {
-      delivered: false,
-      mode: 'log',
-      responseStatus: 'no_client',
-      responseContent: '',
-    };
+    return { delivered: false, mode: 'log', responseStatus: 'no_client', responseContent: 'No Firebase service account is saved.' };
   }
 
-  const condition = buildTopicCondition(input.toOrTopics, settings.topicNamespace);
-  let responseStatus = '';
-  let responseContent = '{}';
-
+  const condition = buildTopicCondition(input.toOrTopics, channel.topicNamespace);
   try {
-    if (badgeCount != null) {
-      responseContent = await messaging.send({
-        condition,
-        notification: { title: '', body: '' },
-        data: {
-          content_available: 'true',
-          badge: String(badgeCount),
-          silent: 'true',
-          id: '',
-          page: '',
-        },
-        android: { data: { badge: String(badgeCount) } },
-        apns: { payload: { aps: { badge: badgeCount } } },
-      });
-    } else {
-      responseContent = await messaging.send({
-        condition,
-        notification: { title, body },
-      });
-    }
+    const responseContent = await messaging.send({ condition, notification: { title, body } });
+    return { delivered: true, mode: 'fcm', responseStatus: 'sent', responseContent };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.warn('PushNotification', `FCM send failed: ${message}`, { to: input.toOrTopics });
-    responseStatus = ':(';
-    responseContent = message;
+    return { delivered: false, mode: 'fcm', responseStatus: 'failed', responseContent: message };
   }
-
-  return {
-    delivered: responseStatus !== ':(',
-    mode: 'fcm',
-    responseStatus,
-    responseContent,
-  };
 }

@@ -1,6 +1,6 @@
 import type { Sequelize } from 'sequelize';
 import { getControlPlaneSequelize } from '../../db/controlPlaneSequelize';
-import { deleteSecretsForOwner, getSecret, setSecret } from '../security/credentialVault/credentialVault';
+import { deleteSecret, deleteSecretsForOwner, getSecret, setSecret } from '../security/credentialVault/credentialVault';
 import {
   getEdgeDataSourceModel,
   type EdgeDataSourceRow,
@@ -8,6 +8,8 @@ import {
 
 const DATA_SOURCE_VAULT_OWNER_TYPE = 'data_source';
 const DATA_SOURCE_VAULT_PASSWORD_PURPOSE = 'password';
+/** #31 decision 15 — the read-only login of `query_readonly`, as one JSON secret. */
+const DATA_SOURCE_VAULT_READ_ONLY_ACCESS_PURPOSE = 'read_only_access';
 
 let sequelizeForTests: Sequelize | null = null;
 
@@ -29,6 +31,8 @@ const toIso = (value: Date | string | null | undefined, fallback: string): strin
 
 type HydratedEdgeDataSource = EdgeDataSourceRow & {
   password: string;
+  /** Decrypted read-only login JSON, or null when none is set. */
+  readOnlyAccessSecret: string | null;
   created_at: string;
   created_by: string | null;
   updated_at: string;
@@ -41,10 +45,16 @@ const toHydrated = async (row: EdgeDataSourceRow): Promise<HydratedEdgeDataSourc
     row.id,
     DATA_SOURCE_VAULT_PASSWORD_PURPOSE,
   ) ?? '';
+  const readOnlyAccessSecret = await getSecret(
+    DATA_SOURCE_VAULT_OWNER_TYPE,
+    row.id,
+    DATA_SOURCE_VAULT_READ_ONLY_ACCESS_PURPOSE,
+  );
   const createdAt = toIso(row.createdAt, new Date().toISOString());
   return {
     ...row,
     password,
+    readOnlyAccessSecret,
     created_at: createdAt,
     created_by: row.createdBy,
     updated_at: toIso(row.updatedAt, ''),
@@ -118,6 +128,15 @@ export async function upsertEdgeDataSource(
       secret,
     );
   }
+}
+
+/** Saves the read-only login secret of one data source, or removes it with `null`. */
+export async function setEdgeDataSourceReadOnlyAccessSecret(id: string, secret: string | null): Promise<void> {
+  if (secret) {
+    await setSecret(DATA_SOURCE_VAULT_OWNER_TYPE, id, DATA_SOURCE_VAULT_READ_ONLY_ACCESS_PURPOSE, secret);
+    return;
+  }
+  await deleteSecret(DATA_SOURCE_VAULT_OWNER_TYPE, id, DATA_SOURCE_VAULT_READ_ONLY_ACCESS_PURPOSE);
 }
 
 export async function deleteEdgeDataSource(id: string): Promise<void> {

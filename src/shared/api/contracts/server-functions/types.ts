@@ -33,6 +33,11 @@ export type ServerFunctionMetadataJson = {
   testPayloadSource?: 'generated' | 'manual';
   /** Change-reason Confirm for writes of this function. GET/list never ask. */
   changeReason?: import('../record-events').ChangeReasonPolicy;
+  /**
+   * #31 (decision 13) — what the assistant matches this API by in chat. Required to save through
+   * /api/functions; the function is an API catalog operation only with it.
+   */
+  chatDescription?: import('../api-catalog/chatDescription').ChatDescription;
 };
 
 export interface ServerFunctionItem {

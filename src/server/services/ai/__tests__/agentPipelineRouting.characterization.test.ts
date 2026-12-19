@@ -118,8 +118,19 @@ vi.mock('../../../../core/ai/agent/autonomyTier', async () => {
   const actual = await vi.importActual<typeof import('../../../../core/ai/agent/autonomyTier')>('../../../../core/ai/agent/autonomyTier');
   return {
     ...actual,
-    resolveAutonomyTierForRoles: vi.fn(actual.resolveAutonomyTierForRoles),
+    resolveAutonomyTierForRun: vi.fn(actual.resolveAutonomyTierForRun),
   };
+});
+
+// #31 decision 20 — fixed eval numbers, so a recorded live run never changes these tests: the
+// whole coding set clears the AUTOPILOT bar; package code (0/1) is below the CO_PILOT bar.
+vi.mock('../../../../core/ai/eval/recordedEvalCeilings', async () => {
+  const { autonomyCeilings } = await vi.importActual<typeof import('../../../../shared/lib/endo/evalAutonomy')>('../../../../shared/lib/endo/evalAutonomy');
+  const bar = { autopilotAt: 0.9, copilotAt: 0.6 };
+  const bars = { coding: bar, 'core-guard': bar, workspace: bar, package: bar, 'package-code': bar, workflow: bar, sql: bar };
+  const row = (subKind: string, passed: number, total: number) => ({ kind: 'coding', subKind, model: 'fixture', passed, total, date: '2026-12-18' });
+  const results = [row('core-guard', 10, 10), row('workspace', 10, 10), row('package', 10, 10), row('package-code', 0, 1)];
+  return { resolveRecordedEvalCeilings: () => autonomyCeilings(results as never, bars) };
 });
 
 const baseRouting = {
@@ -157,11 +168,16 @@ describe('V5 P08 — agent.service.runStream full control-flow characterization'
     vi.clearAllMocks();
   });
 
-  const run = async (mode: 'agent' | 'ask' | 'plan', prompt: string, autonomyTier?: 'AUTOPILOT') => {
+  const run = async (
+    mode: 'agent' | 'ask' | 'plan',
+    prompt: string,
+    autonomyTier?: 'AUTOPILOT',
+    pageContext?: { path: string; pageLabel: string; pageKey?: string },
+  ) => {
     const events: AgentStreamEvent[] = [];
     const service = new AgentService();
     await service.runStream(
-      { mode, messages: [{ role: 'user', content: prompt }], autonomyTier },
+      { mode, messages: [{ role: 'user', content: prompt }], autonomyTier, pageContext },
       1,
       (event) => events.push(event),
     );
@@ -282,8 +298,8 @@ describe('V5 P08 — agent.service.runStream full control-flow characterization'
     const { endoGatewayService } = await import('../endoGateway.service');
     const { engineeringPipelineService } = await import('../../endo/engineeringPipeline.service');
     const { aiManager } = await import('../../../../core/ai/AiManager');
-    const { resolveAutonomyTierForRoles } = await import('../../../../core/ai/agent/autonomyTier');
-    (resolveAutonomyTierForRoles as ReturnType<typeof vi.fn>).mockReturnValueOnce('ADVISOR_ONLY');
+    const { resolveAutonomyTierForRun } = await import('../../../../core/ai/agent/autonomyTier');
+    (resolveAutonomyTierForRun as ReturnType<typeof vi.fn>).mockReturnValueOnce('ADVISOR_ONLY');
     (endoGatewayService.resolveRunRouting as ReturnType<typeof vi.fn>).mockReturnValue({
       routing: { ...baseRouting },
       applicationScope: null,
@@ -322,6 +338,61 @@ describe('V5 P08 — agent.service.runStream full control-flow characterization'
     expect(engineeringPipelineService.runScaffold).toHaveBeenCalledTimes(1);
     expect(engineeringPipelineService.executeApprovedBinding).not.toHaveBeenCalled();
     expect(aiManager.processAgentRun).not.toHaveBeenCalled();
+  });
+
+  it('#31 decision 20: AUTOPILOT asked on a page whose kind is below its eval bar is capped — no auto-execute', async () => {
+    const { endoGatewayService } = await import('../endoGateway.service');
+    const { engineeringPipelineService } = await import('../../endo/engineeringPipeline.service');
+    const { aiManager } = await import('../../../../core/ai/AiManager');
+    const { resolveAutonomyTierForRun } = await import('../../../../core/ai/agent/autonomyTier');
+    (endoGatewayService.resolveRunRouting as ReturnType<typeof vi.fn>).mockReturnValue({
+      routing: { ...baseRouting },
+      applicationScope: null,
+      modelCapabilities: null,
+      taskProfilePolicyOk: true,
+      taskProfilePolicyErrors: [],
+    });
+    (engineeringPipelineService.runScaffold as ReturnType<typeof vi.fn>).mockReturnValue(buildScaffoldResult());
+    (engineeringPipelineService.executeApprovedBinding as ReturnType<typeof vi.fn>).mockReturnValue(
+      buildScaffoldResult({ deployable: true }),
+    );
+
+    // The package manager maps to package + package-code; package code is below the CO_PILOT bar.
+    await run('agent', 'implement the export users feature now', 'AUTOPILOT', {
+      path: '/us/studio/package-manager',
+      pageLabel: 'Packages',
+      pageKey: 'package-manager',
+    });
+
+    expect(resolveAutonomyTierForRun).toHaveBeenCalledWith(['DEVELOPER'], 'AUTOPILOT', 'ADVISOR_ONLY');
+    expect((resolveAutonomyTierForRun as ReturnType<typeof vi.fn>).mock.results[0]?.value).toBe('ADVISOR_ONLY');
+    expect(engineeringPipelineService.runScaffold).toHaveBeenCalledTimes(1);
+    expect(engineeringPipelineService.executeApprovedBinding).not.toHaveBeenCalled();
+    expect(aiManager.processAgentRun).not.toHaveBeenCalled();
+  });
+
+  it('#31 decision 20: AUTOPILOT on a page whose kind clears its eval bar still auto-executes', async () => {
+    const { endoGatewayService } = await import('../endoGateway.service');
+    const { engineeringPipelineService } = await import('../../endo/engineeringPipeline.service');
+    (endoGatewayService.resolveRunRouting as ReturnType<typeof vi.fn>).mockReturnValue({
+      routing: { ...baseRouting },
+      applicationScope: null,
+      modelCapabilities: null,
+      taskProfilePolicyOk: true,
+      taskProfilePolicyErrors: [],
+    });
+    (engineeringPipelineService.runScaffold as ReturnType<typeof vi.fn>).mockReturnValue(buildScaffoldResult());
+    (engineeringPipelineService.executeApprovedBinding as ReturnType<typeof vi.fn>).mockReturnValue(
+      buildScaffoldResult({ deployable: true }),
+    );
+
+    await run('agent', 'implement the export users feature now', 'AUTOPILOT', {
+      path: '/us/studio/server-functions',
+      pageLabel: 'Server functions',
+      pageKey: 'server-functions',
+    });
+
+    expect(engineeringPipelineService.executeApprovedBinding).toHaveBeenCalledTimes(1);
   });
 
   it('PIPELINE_NEEDS_MORE_CONTEXT: agent_implement + auto-execute requested but canApprove=false — runScaffold runs, then falls through to processAgentRun too', async () => {

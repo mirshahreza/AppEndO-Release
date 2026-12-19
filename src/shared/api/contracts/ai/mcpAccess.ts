@@ -1,4 +1,5 @@
 import type { AiAutonomyAccess } from './autonomyTiers';
+import type { AiAutonomyEvalCeilings } from './evalAutonomy';
 import type { AiMcpServerPublicConfig } from './types';
 import type {
   AiAgentCapabilityScope,
@@ -33,6 +34,11 @@ export type McpAccessMeResponse = {
   defaultScope: AiAgentCapabilityScope;
   /** #31 — autonomy tiers the chat may offer this user, and the one it starts at. */
   autonomy: AiAutonomyAccess;
+  /**
+   * #31 decision 20 — the highest tier per kind of work, from the eval's live pass rates. The chat
+   * maps its page to a kind (`resolveRunEvalBarKeys`); the server caps a run the same way.
+   */
+  autonomyEvalCeilings: AiAutonomyEvalCeilings;
 };
 
 /** Snapshot injected into agent system context so the model knows allowed MCP scope. */

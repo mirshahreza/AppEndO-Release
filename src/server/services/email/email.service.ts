@@ -1,13 +1,13 @@
 import nodemailer from 'nodemailer';
 import { logger } from '../../../core/logging/Logger';
 import { readRuntimeSettings } from '../../config/settingsFile';
-import { DEFAULT_SETTINGS } from '../../../shared/api/contracts/settings/constants';
 import { smtpSecureToEncryption, type SmtpEncryptionMode } from '../../../shared/api/contracts/settings/smtpEncryption';
-import { getCachedSection } from '../settings/appSettingsCache';
+import type { EmailChannelConfig } from '../../../shared/api/contracts/messaging/types';
 import {
-  assertEmailSectionHasNoPlaintextSecret,
-  hydrateSmtpPassword,
-} from '../../domain/security/credentialVault/platformSettingsSecrets';
+  findDefaultMessagingChannel,
+  findEmailChannel,
+  readEmailSmtpPassword,
+} from '../messaging/messagingSettings';
 
 export type SmtpSettings = {
   enabled: boolean;
@@ -91,23 +91,35 @@ const resolveSmtpTransportTls = (
   return { secure: false, requireTLS: true };
 };
 
-const readSmtpSettings = async (): Promise<SmtpSettings> => {
-  const section = getCachedSection('email');
-  assertEmailSectionHasNoPlaintextSecret(section);
-  const portRaw = section.smtpPort;
-  const hasPassword = section.smtpHasPassword === true;
-  const pass = hasPassword ? await hydrateSmtpPassword() : '';
+/**
+ * The email channel a send uses: the one named by `channelKey`, else the default email channel
+ * (Settings → Messaging channels). Undefined when there is none.
+ */
+const resolveEmailChannel = (channelKey?: string | null): EmailChannelConfig | undefined => {
+  if (channelKey) return findEmailChannel(channelKey);
+  const channel = findDefaultMessagingChannel('EMAIL');
+  return channel?.kind === 'EMAIL' ? channel : undefined;
+};
 
-  return {
-    enabled: section.smtpEnabled === true,
-    host: typeof section.smtpHost === 'string' ? section.smtpHost.trim() : DEFAULT_SETTINGS.smtpHost,
-    port: typeof portRaw === 'number' && portRaw > 0 ? portRaw : DEFAULT_SETTINGS.smtpPort,
-    secure: section.smtpSecure === true,
-    user: typeof section.smtpUser === 'string' ? section.smtpUser : DEFAULT_SETTINGS.smtpUser,
-    pass,
-    fromEmail: typeof section.smtpFromEmail === 'string' ? section.smtpFromEmail.trim() : DEFAULT_SETTINGS.smtpFromEmail,
-    fromName: typeof section.smtpFromName === 'string' ? section.smtpFromName.trim() : DEFAULT_SETTINGS.smtpFromName,
-  };
+/** `force` (a Settings test send) sends also while the channel is switched off. */
+const readSmtpSettings = async (channel: EmailChannelConfig, force: boolean): Promise<SmtpSettings> => ({
+  enabled: (force || channel.enabled) && channel.smtp.host.length > 0,
+  host: channel.smtp.host,
+  port: channel.smtp.port,
+  secure: channel.smtp.secure,
+  user: channel.smtp.user,
+  pass: await readEmailSmtpPassword(channel.key),
+  fromEmail: channel.smtp.fromEmail,
+  fromName: channel.smtp.fromName,
+});
+
+/**
+ * The email channel (the named one, else the default) is on and has an SMTP host: email can
+ * actually go out (otherwise sends are only logged).
+ */
+export const isSmtpConfigured = async (channelKey?: string | null): Promise<boolean> => {
+  const channel = resolveEmailChannel(channelKey);
+  return Boolean(channel && channel.enabled && channel.smtp.host.length > 0);
 };
 
 const buildSmtpTransport = (settings: SmtpSettings) => {
@@ -171,18 +183,34 @@ export const verifySmtpSettings = async (
   }
 };
 
+/**
+ * Sends one email on an email channel: `channelKey` names it, else the default email channel is
+ * used. With no channel, a channel that is off, or one without an SMTP host, the email is only logged.
+ */
 export const sendEmail = async (input: {
   to: string;
   subject: string;
   text: string;
   html?: string;
+  channelKey?: string | null;
+  force?: boolean;
 }): Promise<{ delivered: boolean; mode: 'smtp' | 'log' }> => {
-  const settings = await readSmtpSettings();
+  const channel = resolveEmailChannel(input.channelKey);
+  if (!channel) {
+    logger.info('EmailService', 'Email not sent (no email channel set up — log only)', {
+      to: input.to,
+      subject: input.subject,
+      channelKey: input.channelKey ?? null,
+    });
+    return { delivered: false, mode: 'log' };
+  }
+  const settings = await readSmtpSettings(channel, input.force === true);
   const fromAddress = settings.fromEmail || settings.user || 'noreply@append.local';
   const from = settings.fromName ? `"${settings.fromName}" <${fromAddress}>` : fromAddress;
 
   if (!settings.enabled) {
-    logger.info('EmailService', 'Email queued (SMTP disabled — dev log only)', {
+    logger.info('EmailService', 'Email not sent (email channel off or without SMTP host — log only)', {
+      channelKey: channel.key,
       to: input.to,
       subject: input.subject,
       text: input.text,

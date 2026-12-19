@@ -572,6 +572,10 @@ export const buildConfigureDataApiOperation = (
     operation.clientContext = { fields: clientContextFields };
   }
 
+  if (form.chatDescription) {
+    operation.chatDescription = form.chatDescription;
+  }
+
   return operation;
 };
 

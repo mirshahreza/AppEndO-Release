@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { useEndoShell } from '../useEndoShell';
 
 const mockNavigate = vi.fn();
-const mockUseAiSettingsQuery = vi.fn();
+const mockUseAvailableAiModelsQuery = vi.fn();
 const mockUseOptionalPlatformMount = vi.fn();
+const mockUseAuth = vi.fn();
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
@@ -16,7 +17,11 @@ vi.mock('../../../../app/platform/PlatformMountContext', () => ({
 }));
 
 vi.mock('../../../api/queries/aiModels', () => ({
-  useAiSettingsQuery: () => mockUseAiSettingsQuery(),
+  useAvailableAiModelsQuery: () => mockUseAvailableAiModelsQuery(),
+}));
+
+vi.mock('../../../../contexts/AuthContext', () => ({
+  useAuth: () => mockUseAuth(),
 }));
 
 describe('useEndoShell', () => {
@@ -26,10 +31,11 @@ describe('useEndoShell', () => {
       id: 'studio',
       pathPrefix: '',
     });
-    mockUseAiSettingsQuery.mockReturnValue({
+    mockUseAvailableAiModelsQuery.mockReturnValue({
       data: undefined,
       isFetched: false,
     });
+    mockUseAuth.mockReturnValue({ currentUser: { id: 1, email: 'a@example.test', role: 'ADMIN', roles: ['ADMIN'] } });
   });
 
   it('does not close a restored open panel while AI settings are still loading', () => {
@@ -50,8 +56,8 @@ describe('useEndoShell', () => {
 
     expect(onOpenChange).not.toHaveBeenCalled();
 
-    mockUseAiSettingsQuery.mockReturnValue({
-      data: { enabled: false, providers: [], models: [] },
+    mockUseAvailableAiModelsQuery.mockReturnValue({
+      data: { enabled: false, defaultModelId: '', models: [] },
       isFetched: true,
     });
     rerender({ isOpen: true });
@@ -59,6 +65,36 @@ describe('useEndoShell', () => {
     await waitFor(() => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
     });
+  });
+
+  it('#31 — opens for a regular user when a chat model is available (no admin settings needed)', () => {
+    mockUseAuth.mockReturnValue({ currentUser: { id: 2, email: 'u@example.test', role: 'STAFF', roles: ['STAFF'] } });
+    mockUseAvailableAiModelsQuery.mockReturnValue({
+      data: { enabled: true, defaultModelId: 'm1', models: [{ id: 'm1' }] },
+      isFetched: true,
+    });
+    const onOpenChange = vi.fn();
+    const { result } = renderHook(() => useEndoShell(false, onOpenChange));
+
+    expect(result.current.aiEnabled).toBe(true);
+    act(() => result.current.handleOpenChange(true));
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('#31 — without a model, a regular user gets the note but is not sent to the admin settings', () => {
+    mockUseAuth.mockReturnValue({ currentUser: { id: 2, email: 'u@example.test', role: 'STAFF', roles: ['STAFF'] } });
+    mockUseAvailableAiModelsQuery.mockReturnValue({
+      data: { enabled: true, defaultModelId: '', models: [] },
+      isFetched: true,
+    });
+    const onOpenChange = vi.fn();
+    const { result } = renderHook(() => useEndoShell(false, onOpenChange));
+
+    act(() => result.current.handleOpenChange(true));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(result.current.toast?.type).toBe('warning');
   });
 
   it('does not throw when PlatformMountProvider is missing', () => {

@@ -13,6 +13,7 @@ import { driveAgentRun, parseSavedAgentRunState } from './agentRunDriver';
 import { operationRegistry } from '../api-catalog/operationRegistry';
 import { mergeApprovedArguments } from '../api-catalog/operationExecutor';
 import { RUN_OPERATION_TOOL_NAME } from './mcp/builtin/apiCatalogTools';
+import { parseAssistantAudienceScope } from '../../../shared/api/contracts/ai/assistantAudience';
 
 /**
  * #31 Phase 1 — a run that waits for the user's approval. The user decides on the chat card or in
@@ -61,6 +62,8 @@ export const resumeAgentRun = async (runId: string): Promise<void> => {
       decisions: saved.decisions,
       ...(saved.approvedArguments ? { approvedArguments: saved.approvedArguments } : {}),
     },
+    // #31 decision 26 — the run goes on in the audience it started in, not the deciding page's.
+    audience: parseAssistantAudienceScope(saved.audience),
   });
 };
 

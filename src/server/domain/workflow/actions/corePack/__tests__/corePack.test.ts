@@ -184,6 +184,12 @@ describe('Input-validation paths for external-primitive Actions (no live network
     expect((result as { errorCode: string }).errorCode).toBe('WF_EXEC_ACTION_OUTPUT_INVALID');
   });
 
+  it('communication.email-send refuses a channelKey that names no email channel', async () => {
+    const result = await communicationEmailSendExecutor.execute(fakeContext, {}, { to: 'a@example.test', subject: 'S', text: 'T', channelKey: 'nochan00' });
+    expect(result.status).toBe('FAILED');
+    expect((result as { errorCode: string }).errorCode).toBe('EMAIL_CHANNEL_NOT_FOUND');
+  });
+
   it('integration.http-request fails validation before touching fetch (missing url)', async () => {
     const result = await integrationHttpRequestExecutor.execute(fakeContext, {}, { method: 'GET' });
     expect(result.status).toBe('FAILED');

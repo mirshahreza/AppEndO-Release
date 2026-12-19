@@ -22,3 +22,5 @@ Specs: `specs/user-message-inbox/` (plan p-126 closed — see [open issues label
 - Direct `createUserNotification` from product features (bypasses ledger).
 - Cross-user notification **mutations** from admin UI (read-only browse in Records).
 - Prisma models for `base_user_message_dispatches` (Sequelize control-plane only).
+
+Channels (in-app, email, push, HTTP channels such as SMS) and how they are set up: [`messaging-channels.md`](./messaging-channels.md).

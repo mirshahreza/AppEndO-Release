@@ -1,6 +1,7 @@
 import { hydrateDataSourcePassword } from '../config/dataSourceSecrets';
 import {
   getDataSourcesFromSettings,
+  persistDataSourceReadOnlyAccess,
   persistStoredDataSource,
   preserveDefaultDataSourceUpdateAudit,
   removeStoredEdgeDataSource,
@@ -10,6 +11,21 @@ import {
   type StoredDataSource,
 } from '../db/dataSourcesStore';
 import { HttpError } from '../errors/HttpError';
+import {
+  normalizeAllowedSchemas,
+  toReadOnlyAccessView,
+  validateAllowedSchemas,
+  type DataSourceReadOnlyAccess,
+} from '../domain/data-sources/readOnlyAccess';
+import {
+  buildReadOnlyConnectionSource,
+  checkReadOnlyLogin,
+  readQueryReadonlyLimits,
+  runOnReadOnlyConnection,
+  type QueryReadonlyLimits,
+  type ReadOnlyQueryRunner,
+} from './data-sources/readOnlyConnection';
+import { isReadOnlySqlDialect } from './ai/mcp/builtin/readOnlySql';
 import type { EdgeDbQueryFn } from './server-function.service';
 import { createId } from '../utils/createId';
 import { testDataSourceConnectivity } from '../utils/dataSourceConnectivity';
@@ -73,6 +89,9 @@ export type DataSourceAuditActor = {
 export type DataSourcesServiceDeps = {
   settingsPath: string;
   edgeDbQuery?: EdgeDbQueryFn;
+  /** #31 decision 15 — runs the read-only login check (injected in tests). */
+  readOnlyQuery?: ReadOnlyQueryRunner;
+  getQueryReadonlyLimits?: () => QueryReadonlyLimits;
 };
 
 const parseBooleanLike = (value: unknown, fallback: boolean): boolean => {
@@ -87,6 +106,9 @@ const parseBooleanLike = (value: unknown, fallback: boolean): boolean => {
 };
 
 const DEFAULT_DATA_SOURCE_IDENTITY_LOCKED = 'The default data source identity is locked after install.';
+
+const READ_ONLY_ACCESS_TYPES_MESSAGE = 'Read-only access for the assistant is available for SQL Server, PostgreSQL, MySQL and Oracle data sources.';
+const READ_ONLY_LOGIN_SAME_AS_MAIN = 'Use a separate login: the read-only login cannot be the main login of this data source.';
 
 export class DataSourcesService {
   constructor(private readonly deps: DataSourcesServiceDeps) {}
@@ -297,6 +319,107 @@ export class DataSourcesService {
 
     await persistStoredDataSource(this.deps.settingsPath, next, { passwordUpdate });
     return { body: { success: true as const } };
+  }
+
+  private findSourceOrThrow(id: string): StoredDataSource {
+    const source = getDataSourcesFromSettings(this.deps.settingsPath).find((item) => item.id === id);
+    if (!source) {
+      throw new HttpError(404, 'Data source not found.');
+    }
+    if (!isReadOnlySqlDialect(source.type)) {
+      throw new HttpError(400, READ_ONLY_ACCESS_TYPES_MESSAGE);
+    }
+    return source;
+  }
+
+  /**
+   * Reads the read-only login from the payload; an empty password keeps the stored one and
+   * absent fields keep the stored values.
+   */
+  private resolveReadOnlyAccessInput(source: StoredDataSource, payload: Record<string, unknown>): DataSourceReadOnlyAccess {
+    const stored = source.readOnlyAccess;
+    const username = typeof payload.username === 'string' ? payload.username.trim() : (stored?.username ?? '');
+    const passwordInput = typeof payload.password === 'string' ? payload.password : '';
+    const password = passwordInput.trim() ? passwordInput : (stored?.password ?? '');
+    const allowedSchemas = payload.allowedSchemas !== undefined
+      ? normalizeAllowedSchemas(payload.allowedSchemas)
+      : (stored?.allowedSchemas ?? []);
+
+    if (!username) throw new HttpError(400, 'Enter the read-only login name.');
+    if (!password) throw new HttpError(400, 'Enter the read-only login password.');
+    if (username.toLowerCase() === String(source.username ?? '').trim().toLowerCase()) {
+      throw new HttpError(400, READ_ONLY_LOGIN_SAME_AS_MAIN);
+    }
+    const schemaProblem = validateAllowedSchemas(allowedSchemas);
+    if (schemaProblem) throw new HttpError(400, schemaProblem);
+    return { username, password, allowedSchemas };
+  }
+
+  /** #31 decision 15 — saves the read-only login `query_readonly` uses. The password is never returned. */
+  async saveReadOnlyAccess(id: string, payload: Record<string, unknown>) {
+    const source = this.findSourceOrThrow(id);
+    const access = this.resolveReadOnlyAccessInput(source, payload);
+    await persistDataSourceReadOnlyAccess(this.deps.settingsPath, source, access);
+    return { body: { success: true as const, readOnlyAccess: toReadOnlyAccessView(access) } };
+  }
+
+  async removeReadOnlyAccess(id: string) {
+    const source = getDataSourcesFromSettings(this.deps.settingsPath).find((item) => item.id === id);
+    if (!source) {
+      throw new HttpError(404, 'Data source not found.');
+    }
+    await persistDataSourceReadOnlyAccess(this.deps.settingsPath, source, null);
+    return { body: { success: true as const, readOnlyAccess: toReadOnlyAccessView(undefined) } };
+  }
+
+  /**
+   * Connects with the read-only login (the payload's values, else the stored ones) and asks the
+   * database what it may do: permission queries only, never a write.
+   */
+  async testReadOnlyAccess(id: string, payload: Record<string, unknown>) {
+    const source = this.findSourceOrThrow(id);
+    const access = this.resolveReadOnlyAccessInput(source, payload);
+    const limits = (this.deps.getQueryReadonlyLimits ?? (() => readQueryReadonlyLimits(this.deps.settingsPath)))();
+    const run = this.deps.readOnlyQuery ?? runOnReadOnlyConnection;
+    const connection = buildReadOnlyConnectionSource(source, access, limits.timeoutMs);
+    const dialect = source.type;
+    if (!isReadOnlySqlDialect(dialect)) {
+      throw new HttpError(400, READ_ONLY_ACCESS_TYPES_MESSAGE);
+    }
+
+    try {
+      const check = await checkReadOnlyLogin(dialect, (sql, params = []) => run(connection, sql, params), access.allowedSchemas);
+      const readable = check.readableSchemas.length > 0 ? check.readableSchemas.join(', ') : 'none';
+      const message = check.canWrite
+        ? `Connected as ${access.username}, but this login can write (${check.writePermissions.join('; ')}). Use a login that can only read.`
+        : `Connected as ${access.username}. It cannot write. Readable schemas: ${readable}.`;
+      return {
+        body: {
+          success: true as const,
+          status: 'connected' as const,
+          message: check.unreadableSchemas.length > 0
+            ? `${message} Not readable: ${check.unreadableSchemas.join(', ')}.`
+            : message,
+          canWrite: check.canWrite,
+          writePermissions: check.writePermissions,
+          readableSchemas: check.readableSchemas,
+          unreadableSchemas: check.unreadableSchemas,
+        },
+      };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return {
+        body: {
+          success: true as const,
+          status: 'error' as const,
+          message: `Could not connect with the read-only login: ${reason}`,
+          canWrite: null,
+          writePermissions: [] as string[],
+          readableSchemas: [] as string[],
+          unreadableSchemas: access.allowedSchemas,
+        },
+      };
+    }
   }
 
   async remove(id: string) {

@@ -1,0 +1,9 @@
+{
+  "coding": { "autopilotAt": 0.9, "copilotAt": 0.6 },
+  "core-guard": { "autopilotAt": 0.9, "copilotAt": 0.6 },
+  "workspace": { "autopilotAt": 0.9, "copilotAt": 0.6 },
+  "package": { "autopilotAt": 0.9, "copilotAt": 0.6 },
+  "package-code": { "autopilotAt": 0.9, "copilotAt": 0.6 },
+  "workflow": { "autopilotAt": 0.9, "copilotAt": 0.6 },
+  "sql": { "autopilotAt": 0.9, "copilotAt": 0.6 }
+}

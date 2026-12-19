@@ -12,7 +12,8 @@ export type SessionContextSourceKind =
   | 'user_account'
   | 'profile_field'
   | 'user_attribute'
-  | 'role_attribute';
+  | 'role_attribute'
+  | 'package';
 
 export type SessionContextSourceEntry = {
   id: string;

@@ -12,6 +12,7 @@ import { resolveCronSlotEnqueueRace } from './cronSlotEnqueue';
 import { Op, literal } from 'sequelize';
 import { fromDbDate, fromDbId, fromDbIdOrNull, toDbBigint } from '../../db/controlPlaneDbValues';
 import { getJobModel, type JobAttributes } from './jobSequelizeModel';
+import { parseAssistantAudienceScope } from '../../../shared/api/contracts/ai/assistantAudience';
 
 export const buildServerFunctionJobPayload = (input: EnqueueServerFunctionJobInput): string => {
   const envelope: ServerFunctionJobEnvelope = {
@@ -132,6 +133,7 @@ export const buildAgentTaskJobPayload = (input: EnqueueAgentTaskJobInput): strin
     enabledCapabilityPackIds: input.enabledCapabilityPackIds,
     enabledMcpServerIds: input.enabledMcpServerIds,
     title: input.title ?? `Agent task ${input.taskId}`,
+    ...(input.audience ? { audience: input.audience } : {}),
   };
   return JSON.stringify(envelope);
 };
@@ -161,6 +163,7 @@ export const parseAgentTaskJobPayload = (raw: string | null): AgentTaskJobEnvelo
         ? parsed.enabledMcpServerIds.map(String)
         : undefined,
       title: parsed.title ? String(parsed.title) : undefined,
+      audience: parseAssistantAudienceScope(parsed.audience),
     };
   } catch {
     return null;

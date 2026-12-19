@@ -49,6 +49,27 @@ base_ai_chat_sessions.total_output_tokens NOT NULL
 base_ai_chat_sessions.updated_at NULL
 base_ai_chat_sessions.updated_by NULL
 base_ai_chat_sessions.user_id NOT NULL
+base_ai_usage.audience NULL
+base_ai_usage.cached_input_tokens NOT NULL
+base_ai_usage.chat_session_id NULL
+base_ai_usage.cost_micros NOT NULL
+base_ai_usage.currency NOT NULL
+base_ai_usage.id NOT NULL
+base_ai_usage.input_tokens NOT NULL
+base_ai_usage.kind NOT NULL
+base_ai_usage.model_id NOT NULL
+base_ai_usage.occurred_at NOT NULL
+base_ai_usage.output_tokens NOT NULL
+base_ai_usage.provider NOT NULL
+base_ai_usage.roles NULL
+base_ai_usage.run_key NULL
+base_ai_usage.user_id NULL
+base_ai_user_memories.created_at NOT NULL
+base_ai_user_memories.id NOT NULL
+base_ai_user_memories.source NOT NULL
+base_ai_user_memories.text NOT NULL
+base_ai_user_memories.updated_at NOT NULL
+base_ai_user_memories.user_id NOT NULL
 base_auth_refresh_tokens.created_at NULL
 base_auth_refresh_tokens.created_by NULL
 base_auth_refresh_tokens.expires_at NOT NULL
@@ -457,6 +478,20 @@ base_users.unlocked_by NULL
 base_users.updated_at NULL
 base_users.updated_by NULL
 base_users.username NOT NULL
+base_verified_queries.alternate_questions_json NULL
+base_verified_queries.answer_json NOT NULL
+base_verified_queries.answer_kind NOT NULL
+base_verified_queries.data_source_id NULL
+base_verified_queries.edge_model_ids_json NULL
+base_verified_queries.id NOT NULL
+base_verified_queries.note NULL
+base_verified_queries.operation_id NULL
+base_verified_queries.question_culture NOT NULL
+base_verified_queries.question_text NOT NULL
+base_verified_queries.updated_at NULL
+base_verified_queries.updated_by NULL
+base_verified_queries.verified_at NOT NULL
+base_verified_queries.verified_by NOT NULL
 base_work_item_attachments.created_at NOT NULL
 base_work_item_attachments.data NOT NULL
 base_work_item_attachments.filename NOT NULL

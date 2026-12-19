@@ -1,6 +1,13 @@
 import { AI_AUTONOMY_TIERS, isAiAutonomyTier } from './autonomyTiers';
 import { parseFunctionAccessControl } from '../server-functions/accessControl';
-import { DEFAULT_AI_AGENT_SETTINGS, DEFAULT_AI_MCP_SERVERS, AI_NATIVE_TOOL_GROUPS } from './constants';
+import {
+  AI_NATIVE_TOOL_GROUPS,
+  CHAT_RETENTION_DAYS_RANGE,
+  DEFAULT_AI_AGENT_SETTINGS,
+  DEFAULT_AI_MCP_SERVERS,
+  QUERY_READONLY_MAX_ROWS_RANGE,
+  QUERY_READONLY_TIMEOUT_SECONDS_RANGE,
+} from './constants';
 import {
   DEFAULT_AGENT_CAPABILITY_SCOPE,
   type AiAgentCapabilityScope,
@@ -27,6 +34,7 @@ import type {
   EndoApprovalFormField,
   ProposalViolation,
   ToolResult,
+  ToolResultTableAttachment,
 } from './agentTypes';
 import { AI_GOVERNANCE_DEPTHS, type AiGovernanceDepth } from './types';
 import type { AiAgentSettings, AiMcpServerConfig, AiMcpServerTransport, AiNativeToolGroup, AiOrchestrationPolicy } from './types';
@@ -38,6 +46,16 @@ import {
   type ProposalRejectReasonTag,
 } from './proposalOutcomeTypes';
 import type { AiPageContext } from './pageContext';
+
+/** #31 (decision 13) — a runtime API's title by culture id: short strings only. */
+const normalizeTitleTexts = (value: unknown): Record<string, string> | undefined => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const texts: Record<string, string> = {};
+  for (const [cultureId, text] of Object.entries(value as Record<string, unknown>)) {
+    if (/^[a-z]{2,8}$/.test(cultureId) && typeof text === 'string' && text.trim()) texts[cultureId] = text.trim().slice(0, 200);
+  }
+  return Object.keys(texts).length > 0 ? texts : undefined;
+};
 import { normalizeChatContextResourceIds, resolveChatContextResources } from './chatContextResources';
 import { normalizeAiChatContextEntityRef } from './chatContextEntity';
 import { parseMessageAttachments, type AgentMessageAttachment } from './agentMessageAttachments';
@@ -415,6 +433,52 @@ export const normalizeAiAgentSettings = (input: unknown): AiAgentSettings => {
     throw new AiValidationError(`agent.governanceDepth must be one of ${AI_GOVERNANCE_DEPTHS.join(', ')}.`);
   }
 
+  const queryReadonlyTimeoutSeconds = Number(
+    raw.queryReadonlyTimeoutSeconds ?? defaults.queryReadonlyTimeoutSeconds ?? 30,
+  );
+  if (
+    !Number.isFinite(queryReadonlyTimeoutSeconds)
+    || queryReadonlyTimeoutSeconds < QUERY_READONLY_TIMEOUT_SECONDS_RANGE.min
+    || queryReadonlyTimeoutSeconds > QUERY_READONLY_TIMEOUT_SECONDS_RANGE.max
+  ) {
+    throw new AiValidationError(
+      `agent.queryReadonlyTimeoutSeconds must be between ${QUERY_READONLY_TIMEOUT_SECONDS_RANGE.min} and ${QUERY_READONLY_TIMEOUT_SECONDS_RANGE.max}.`,
+    );
+  }
+
+  const queryReadonlyMaxRows = Number(raw.queryReadonlyMaxRows ?? defaults.queryReadonlyMaxRows ?? 500);
+  if (
+    !Number.isFinite(queryReadonlyMaxRows)
+    || queryReadonlyMaxRows < QUERY_READONLY_MAX_ROWS_RANGE.min
+    || queryReadonlyMaxRows > QUERY_READONLY_MAX_ROWS_RANGE.max
+  ) {
+    throw new AiValidationError(
+      `agent.queryReadonlyMaxRows must be between ${QUERY_READONLY_MAX_ROWS_RANGE.min} and ${QUERY_READONLY_MAX_ROWS_RANGE.max}.`,
+    );
+  }
+
+  const chatRetentionDays = Number(raw.chatRetentionDays ?? defaults.chatRetentionDays ?? 0);
+  if (
+    !Number.isInteger(chatRetentionDays)
+    || (chatRetentionDays !== 0
+      && (chatRetentionDays < CHAT_RETENTION_DAYS_RANGE.min || chatRetentionDays > CHAT_RETENTION_DAYS_RANGE.max))
+  ) {
+    throw new AiValidationError(
+      `agent.chatRetentionDays must be 0 (keep forever) or between ${CHAT_RETENTION_DAYS_RANGE.min} and ${CHAT_RETENTION_DAYS_RANGE.max}.`,
+    );
+  }
+
+  // #31 A5 — hybrid routing needs the local model it routes to.
+  const routeSimpleTasksToLocalModel = raw.routeSimpleTasksToLocalModel !== undefined
+    ? Boolean(raw.routeSimpleTasksToLocalModel)
+    : defaults.routeSimpleTasksToLocalModel ?? false;
+  const simpleTaskLocalModelId = typeof raw.simpleTaskLocalModelId === 'string' && raw.simpleTaskLocalModelId.trim()
+    ? raw.simpleTaskLocalModelId.trim()
+    : undefined;
+  if (routeSimpleTasksToLocalModel && !simpleTaskLocalModelId) {
+    throw new AiValidationError('agent.simpleTaskLocalModelId is required while agent.routeSimpleTasksToLocalModel is on.');
+  }
+
   const orchestrationPolicy = String(raw.orchestrationPolicy ?? defaults.orchestrationPolicy ?? 'react').trim() as AiOrchestrationPolicy;
   if (!ORCHESTRATION_POLICIES.has(orchestrationPolicy)) {
     throw new AiValidationError('agent.orchestrationPolicy must be react or utility-guided.');
@@ -447,6 +511,14 @@ export const normalizeAiAgentSettings = (input: unknown): AiAgentSettings => {
     codingModelId: typeof raw.codingModelId === 'string' && raw.codingModelId.trim() ? raw.codingModelId.trim() : undefined,
     apiCatalogEnabled: raw.apiCatalogEnabled !== undefined ? Boolean(raw.apiCatalogEnabled) : true,
     governanceDepth,
+    queryReadonlyTimeoutSeconds: Math.floor(queryReadonlyTimeoutSeconds),
+    queryReadonlyMaxRows: Math.floor(queryReadonlyMaxRows),
+    sendSampleDataToCloudModels: raw.sendSampleDataToCloudModels !== undefined
+      ? Boolean(raw.sendSampleDataToCloudModels)
+      : defaults.sendSampleDataToCloudModels ?? true,
+    routeSimpleTasksToLocalModel,
+    simpleTaskLocalModelId,
+    chatRetentionDays,
   };
 };
 
@@ -585,6 +657,19 @@ const normalizeEndoApprovalForm = (input: unknown): EndoApprovalForm | undefined
   return { fields, values, ...(missing.length > 0 ? { missing } : {}) };
 };
 
+/** #31 decision 17 — a table attachment as the stream carries it; anything malformed is dropped. */
+const normalizeToolResultTableAttachment = (input: unknown): ToolResultTableAttachment | undefined => {
+  if (!isRecord(input) || input.kind !== 'table' || !Array.isArray(input.rows) || !Array.isArray(input.columns)) return undefined;
+  const rows = input.rows.filter(isRecord);
+  return {
+    kind: 'table',
+    columns: input.columns.filter((column): column is string => typeof column === 'string'),
+    rows,
+    rowCount: rows.length,
+    truncated: input.truncated === true,
+  };
+};
+
 const normalizeToolResult = (input: unknown): ToolResult => {
   if (!isRecord(input)) {
     throw new AiValidationError('ToolResult must be an object.');
@@ -595,10 +680,12 @@ const normalizeToolResult = (input: unknown): ToolResult => {
     throw new AiValidationError('ToolResult.summary is required.');
   }
 
+  const uiAttachment = normalizeToolResultTableAttachment(input.uiAttachment);
   return {
     ok: Boolean(input.ok),
     summary,
     data: input.data,
+    ...(uiAttachment ? { uiAttachment } : {}),
     error: parseOptionalString(input.error)?.trim() || undefined,
     artifacts: Array.isArray(input.artifacts)
       ? input.artifacts.map((artifact, index) => {
@@ -1417,6 +1504,7 @@ export const normalizeAgentStreamEvent = (input: unknown): AgentStreamEvent => {
         subject,
         detail: typeof input.detail === 'string' && input.detail.trim() ? input.detail.trim() : undefined,
         ...(typeof input.titleKey === 'string' && input.titleKey.trim() ? { titleKey: input.titleKey.trim() } : {}),
+        ...(normalizeTitleTexts(input.titleTexts) ? { titleTexts: normalizeTitleTexts(input.titleTexts) } : {}),
         ...(form ? { form } : {}),
       };
     }
@@ -1439,6 +1527,7 @@ export const normalizeAgentStreamEvent = (input: unknown): AgentStreamEvent => {
         type: 'form_offer',
         operationId,
         ...(typeof input.titleKey === 'string' && input.titleKey.trim() ? { titleKey: input.titleKey.trim() } : {}),
+        ...(normalizeTitleTexts(input.titleTexts) ? { titleTexts: normalizeTitleTexts(input.titleTexts) } : {}),
         source: { kind: 'form', portal, pageKey, path, ...(formLabel ? { formLabel } : {}) },
         endpoint: { method, path: endpointPath },
         values: isRecord(input.values) ? { ...input.values } : {},

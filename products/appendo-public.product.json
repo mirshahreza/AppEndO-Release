@@ -3,39 +3,8 @@
   "version": "0.0.50",
   "packages": [],
   "engine": "sqlserver",
-  "follows": [
-    "platform"
-  ],
   "target": {
     "type": "source-export",
-    "repo": "mirshahreza/AppEndO-Release",
-    "exclude": [
-      "settings.json",
-      "source/settings.json",
-      ".env",
-      "source/.env",
-      "app.env",
-      "source/app.env",
-      "**/workspace-embeddings.json",
-      "packages-storage/**",
-      "source/packages-storage/**",
-      "package-storage/**",
-      "source/package-storage/**",
-      "scripts/release-cut/**",
-      "source/scripts/release-cut/**",
-      ".claude/**",
-      ".cursor/**",
-      "docs/packages/private-vertical/**",
-      "docs/release/local-release-cut.md",
-      "specs/**",
-      "workspace/designer/snapshots/**",
-      "workspace/qa-artifacts/**",
-      "workspace/qa-runners/**",
-      "workspace/overnight/**",
-      "workspace/private-vertical-i18n-pass/**"
-    ],
-    "scrubSqlComments": [
-      "changes/0001_base_app_feedback_review_columns.sql"
-    ]
+    "repo": "mirshahreza/AppEndO-Release"
   }
 }

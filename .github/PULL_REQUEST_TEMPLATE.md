@@ -1,3 +1,5 @@
+<!-- Title: start with the opening agent's name in brackets, e.g. [Claude], [Cursor], [Copilot], [EndO], or [GrokBot]. All agents use the owner's one GitHub account, so this is how he can tell who opened the PR. -->
+
 ## Summary
 
 What does this change do, and why?

@@ -5,7 +5,6 @@ import {
   DEFAULT_AI_CAPABILITIES,
   getAiProviderLabel,
   isAiModelChatCapable,
-  resolveModelContextWindowTokens,
 } from '../../shared/api/contracts/ai/constants';
 import { resolveAiProviderConfig } from '../../shared/api/contracts/ai/validators';
 import { LogLevel, LogMethod, logger } from '../logging/Logger';
@@ -19,6 +18,13 @@ import type { TurnExecutionProfile } from './agent/turnExecutionProfile';
 import type { PreloadedRetrieveState } from './agent/retrieveBundle';
 import type { AiChatContextEntityRef } from '../../shared/api/contracts/ai/chatContextEntity';
 import { createPhase1ToolRegistry } from './tools/ToolRegistry';
+import {
+  createStudioLinkStreamGuard,
+  isProductAudience,
+  stripStudioLinks,
+  stripStudioLinksDeep,
+  type AssistantAudienceScope,
+} from '../../shared/api/contracts/ai/assistantAudience';
 import { registerNativeTools } from './tools/native/registerNativeTools';
 import type { ToolRegistry } from './tools/ToolRegistry';
 import type { AiPageContext } from '../../shared/api/contracts/ai/pageContext';
@@ -26,6 +32,14 @@ import type { AiChatContextResourceId } from '../../shared/api/contracts/ai/chat
 import type { AiCapabilityPackId } from '../../shared/api/contracts/ai/capabilityPacks';
 import type { McpAccessContextSnapshot } from '../../shared/api/contracts/ai/mcpAccess';
 import type { FunctionDocAccessPrincipal } from '../../shared/api/openapi/buildManagedFunctionOpenApi';
+import { maskPromptBlockForModel } from '../../server/services/ai/privacy/cloudModelPrivacy';
+import { listEdgeModels } from '../../server/services/data-api/edgeModelStore';
+import { resolveRuntimeModelProfile } from '../../server/services/ai/localModels/modelProfileRuntime';
+import { resolveRunEvalBarKeys } from '../../shared/lib/endo/evalAutonomy';
+import { currentRunAttribution } from './agent/runAttribution';
+import { isAiBudgetExceededError, runWithAiUsageContext } from './usage/aiUsageMeter';
+import { aiBudgetSpentReply } from './usage/aiBudgetReply';
+import { resolveRunCultureContext } from './agent/runCultureContext';
 
 type RegisteredModel = {
   entry: AiModelEntry;
@@ -231,6 +245,8 @@ export class AiManager {
     pageContextPreload?: string;
     contextEntityBlock?: string;
     runCultureBlock?: string;
+    /** #31 decision 22 — the run's user's own assistant memory. */
+    userMemoryBlock?: string;
     contextEntity?: AiChatContextEntityRef;
     preloadedRetrieve?: PreloadedRetrieveState;
     executionProfile: TurnExecutionProfile;
@@ -249,6 +265,10 @@ export class AiManager {
     actorUserId?: number;
     /** #31 — continues a run that waited for the user's approval. */
     resume?: AgentRunConfig['resume'];
+    /** #31 decision 26 — Studio or product portal (product: product tools only, no Studio links). */
+    audience?: AssistantAudienceScope;
+    /** #31 decision 28 — the run's culture, for the polite "budget spent" answer. */
+    cultureId?: string;
   }): Promise<AgentRunResult> {
     const settings = this.settings;
     if (!settings?.enabled) {
@@ -281,22 +301,25 @@ export class AiManager {
       input.mode,
       agentSettings.allowedNativeToolGroups,
       input.executionProfile,
+      input.audience,
     );
+    const productAudience = isProductAudience(input.audience);
     registerNativeTools(toolRegistry);
     if (input.prepareRegistry) {
       await input.prepareRegistry(toolRegistry);
     }
 
+    const modelProfile = resolveRuntimeModelProfile(settings, entry);
     const config: AgentRunConfig = {
       mode: input.mode,
       agentSettings,
       pageContext: input.pageContext,
       contextResources: input.contextResources,
       contextWorkingTurns: agentSettings.contextWorkingTurns,
-      maxTokensPerRun: resolveRunTokenBudget(
-        agentSettings.maxTokensPerRun,
-        resolveModelContextWindowTokens(entry.id, entry.contextWindowTokens),
-      ),
+      // #31 A5 — history is condensed to the model profile's context size, and the profile caps
+      // how many tools one turn sends.
+      maxTokensPerRun: resolveRunTokenBudget(agentSettings.maxTokensPerRun, modelProfile.contextWindowTokens),
+      maxToolsPerTurn: modelProfile.maxToolsPerTurn,
       planIssueNumber: input.planIssueNumber,
       planIssueBody: input.planIssueBody,
       docAccessPrincipal: input.docAccessPrincipal,
@@ -304,8 +327,11 @@ export class AiManager {
       enabledCapabilityPackIds: input.enabledCapabilityPackIds,
       persistedHistorySummary: input.persistedHistorySummary,
       pageContextPreload: input.pageContextPreload,
-      contextEntityBlock: input.contextEntityBlock,
+      // #31 decision 27 — an attached record's personal values (e.g. a Work Item's input JSON)
+      // reach a cloud model masked.
+      contextEntityBlock: maskPromptBlockForModel(input.contextEntityBlock, settings, entry.id, listEdgeModels),
       runCultureBlock: input.runCultureBlock,
+      userMemoryBlock: input.userMemoryBlock,
       contextEntity: input.contextEntity,
       preloadedRetrieve: input.preloadedRetrieve,
       executionProfile: input.executionProfile,
@@ -314,8 +340,9 @@ export class AiManager {
       attemptId: input.attemptId,
       actorUserId: input.actorUserId,
       ...(input.resume ? { resume: input.resume } : {}),
+      ...(input.audience ? { audience: input.audience } : {}),
       governanceDepth: agentSettings.governanceDepth ?? 'AUTO',
-      repoMapBlock: input.mode === 'agent' && input.executionProfile === 'agent_implement'
+      repoMapBlock: !productAudience && input.mode === 'agent' && input.executionProfile === 'agent_implement'
         ? await buildTaskRepoMapBlockSafe(lastUserText(input.messages))
         : undefined,
     };
@@ -327,11 +354,57 @@ export class AiManager {
       policy: createOrchestrationPolicy(agentSettings.orchestrationPolicy ?? 'react'),
     });
 
-    const result = await orchestrator.run(input.messages, config, {
-      onEvent: input.onEvent,
-    });
+    // #31 decision 28 — every model call of the run is metered for its user and kind of work (Ask
+    // is `chat`; other modes use the eval kind of the page), and a spent budget ends the run with
+    // a polite answer instead of an error.
+    const attribution = currentRunAttribution();
+    try {
+      return await runWithAiUsageContext({
+        userId: input.actorUserId,
+        kind: input.mode === 'ask' ? 'chat' : resolveRunEvalBarKeys(input.pageContext)[0],
+        audience: input.audience?.audience,
+        runKey: attribution?.runId,
+        chatSessionId: attribution?.chatSessionId,
+      }, () => this.runOrchestrator(orchestrator, input, config, productAudience));
+    } catch (error) {
+      if (!isAiBudgetExceededError(error)) throw error;
+      const text = await aiBudgetSpentReply(resolveRunCultureContext({ cultureId: input.cultureId }).language);
+      input.onEvent?.({ type: 'text_delta', text });
+      return { text, modelId: entry.id, iterationCount: 0, traces: [] };
+    }
+  }
 
-    return result;
+  private async runOrchestrator(
+    orchestrator: AgentOrchestrator,
+    input: Parameters<AiManager['processAgentRun']>[0],
+    config: AgentRunConfig,
+    productAudience: boolean,
+  ): Promise<AgentRunResult> {
+    // #31 decision 26 — in a product portal every event and the final text lose their Studio links.
+    if (!productAudience) {
+      return orchestrator.run(input.messages, config, { onEvent: input.onEvent });
+    }
+    const streamGuard = createStudioLinkStreamGuard(input.audience);
+    const flushHeld = (): void => {
+      const rest = streamGuard.flush();
+      if (rest) input.onEvent?.({ type: 'text_delta', text: rest });
+    };
+    try {
+      const result = await orchestrator.run(input.messages, config, {
+        onEvent: (event) => {
+          if (event.type === 'text_delta') {
+            const text = streamGuard.push(event.text);
+            if (text) input.onEvent?.({ ...event, text });
+            return;
+          }
+          flushHeld();
+          input.onEvent?.(stripStudioLinksDeep(event, input.audience));
+        },
+      });
+      return { ...result, text: stripStudioLinks(result.text, input.audience) };
+    } finally {
+      flushHeld();
+    }
   }
 }
 

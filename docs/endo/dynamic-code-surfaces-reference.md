@@ -10,20 +10,20 @@
 
 | سطح | کجا | کد رو کی می‌نویسه؟ | ایزوله‌سازی | دسترسی به npm packages |
 |---|---|---|---|---|
-| Server Functions | `src/core/api/sandboxWorkerPool.ts` | کاربر (Edge Function author) | `vm` واقعی + `worker_threads` + memory cap | فقط از طریق `util.*` صریح — بدون `require` |
-| Package API Handlers | `src/server/services/package-runtime/packageApiRuntime.service.ts` | نویسنده‌ی پکیج نصب‌شده | `vm` واقعی، main thread، بدون memory cap | فقط از طریق `util.*` صریح — بدون `require` |
+| Server Functions (+ کد inline ورک‌فلو و edge domain action) | `src/core/api/sandboxWorkerPool.ts` روی موتور `src/core/api/isolate/` | کاربر (Edge Function author) | ایزوله‌ی QuickJS (WebAssembly) داخل `worker_threads` + سقف حافظه و CPU | `require` فقط برای پکیج‌های Libraries (سورس CommonJS از پوشه‌ی libs، بدون ماژول‌های داخلی Node) |
+| Package API Handlers (+ install hook و workflow action پکیج) | `src/server/services/package-runtime/packageApiRuntime.service.ts` و `packageInstallHookRuntime.service.ts` و `src/server/domain/workflow/actions/packageActionSandboxExecutor.ts` روی موتور `src/core/api/isolate/` | نویسنده‌ی پکیج نصب‌شده | همان ایزوله‌ی QuickJS (WebAssembly) داخل `worker_threads` + سقف حافظه ۱۲۸ مگابایت و CPU | فقط API: `require` برای پکیج‌های Libraries (سورس CommonJS از پوشه‌ی libs، بدون ماژول‌های داخلی Node)؛ hook و action بدون `require` |
 | Package UI Module Compile | `src/server/services/package-runtime/packageUiModuleCompile.service.ts` | نویسنده‌ی پکیج نصب‌شده | فقط esbuild bundling، بدون sandbox اجرایی جدا | **بله** — هر import در `node_modules` هاست در زمان build واقعاً bundle می‌شه |
 | Workflow corePack Actions | `src/server/domain/workflow/actions/corePack/*.ts` | نه کد آزاد — طراح Workflow فقط Action آماده رو انتخاب/کانفیگ می‌کنه | Action registry بسته (closed contract)، بدون eval | فقط از طریق Actionهای از پیش ثبت‌شده |
 | Designer Expressions (client) | `src/domain/component-designer/*.ts` (۴ فایل، پایین توضیح داده شده) | طراح UI (متن عبارت در JSON سند ذخیره می‌شه) | **هیچ sandbox‌ای نیست** — `new Function` خام در مرورگر کاربر نهایی | فقط globalهای مرورگر (window/fetch/...)، هیچ util جدیدی وصل نشده |
 
 ---
 
-## ۱. Server Functions — سندباکس واقعی Node.js
+## ۱. Server Functions — ایزوله‌ی QuickJS
 
-**فایل‌ها:** `src/core/api/sandbox.ts` (نقطه‌ی ورود `executeServerFunction`) → `sandboxCompileCache.ts` (کامپایل TS/JS با esbuild) → `sandboxWorkerPool.ts` (اجرای واقعی داخل `vm.createContext` درون یک pool از `worker_threads`).
+**فایل‌ها:** `src/core/api/sandbox.ts` (نقطه‌ی ورود `executeServerFunction`) → `sandboxCompileCache.ts` (کامپایل TS/JS با esbuild) → `sandboxWorkerPool.ts` (سطح Server Function: prelude و قابلیت‌های هاست) → `isolate/isolatePool.ts` + `isolate/isolateWorkerSource.ts` (اجرای واقعی داخل QuickJS کامپایل‌شده به WebAssembly، درون یک pool از `worker_threads`). هر اجرا یک runtime و context تازه می‌گیره؛ worker فقط میزبانه و کد کاربر هیچ‌وقت روی V8 خود Node اجرا نمی‌شه. کد inline ورک‌فلو (`inlineCodeExecutor.ts`) و edge domain action (`edgeDomainManagedFunction.ts`، با proxy برای Sequelize) هم روی همین موتور اجرا می‌شن. هندلرهای API پکیج، install hookها و workflow actionهای پکیج هم روی همین موتور اجرا می‌شن (بخش ۲).
 
-- **محدودیت‌ها:** timeout بین ۱۰۰ تا ۱۵۰۰۰ میلی‌ثانیه (پیش‌فرض ۳۰۰۰)، حافظه بین ۶۴/۱۲۸/۲۵۶ مگابایت (`resourceLimits.maxOldGenerationSizeMb`). خطای heap/OOM باعث retire شدن worker می‌شه.
-- **globalهای در دسترس کد کاربر** (دقیقاً همینا، هیچ‌چیز دیگه‌ای — چون `sandboxEnv` کل global object این `vm.createContext` رو تشکیل می‌ده):
+- **محدودیت‌ها:** timeout بین ۱۰۰ تا ۱۵۰۰۰ میلی‌ثانیه (پیش‌فرض ۳۰۰۰) به‌عنوان زمان CPU داخل ایزوله (انتظار برای جواب دیتابیس یا connector حساب نمی‌شه، ولی حلقه‌ی بی‌نهایت بعد از `await` هم متوقف می‌شه)، حافظه ۶۴/۱۲۸/۲۵۶ مگابایت به‌عنوان سقف heap ایزوله (`runtime.setMemoryLimit`)، stack یک مگابایت. پیام‌ها: `Server function timed out after Nms.` و `Memory limit exceeded (NMB).` بعد از OOM، worker کنار گذاشته می‌شه.
+- **globalهای در دسترس کد کاربر** (دقیقاً همینا به‌علاوه‌ی built-inهای استاندارد جاوااسکریپت — prelude داخل ایزوله اون‌ها رو می‌سازه؛ داده به‌صورت JSON رد و بدل می‌شه و `Date` حفظ می‌شه):
 
 ```js
 req        // body, query, params, method, headers, auth: { userId, email, roles }
@@ -33,9 +33,12 @@ ctx.get(key) / ctx.server.get(key) / ctx.client.get(key)   // session context
 console.log(...) / console.error(...)
 util.regexMatch(pattern, text, options?)     // <-- جدید، ۲۰۲۶-۰۷-۱۶
 util.validateSchema(schema, value)           // <-- جدید، ۲۰۲۶-۰۷-۱۶
+workflow.start(name, input?) / workflow.startAndWait(name, input?)
+connectors.call(connectionName, operationId, params?)
+require(name)                                // فقط پکیج‌های Libraries (CommonJS)
 ```
 
-هیچ `require`/`import`/`process`/`module`/`global` در این context وجود نداره و نمی‌تونه وجود داشته باشه — تست `sandbox.util.test.ts`'s `"sandbox still has no require()..."` این رو صریحاً تأیید می‌کنه.
+هیچ `process`/`module`/`global`/`Buffer`/`fetch`/`setTimeout`/`Intl` در ایزوله وجود نداره؛ `import()` چیزی بارگذاری نمی‌کنه و `require` فقط سورس پکیج‌های Libraries رو از پوشه‌ی libs می‌خونه (ماژول‌های داخلی Node و مسیرهای بیرون از اون پوشه رد می‌شن). تست‌های `src/core/api/isolate/__tests__/isolateEscape.test.ts` این‌ها رو (به‌علاوه‌ی فرارهای `constructor.constructor('return process')`، جدا بودن globalها بین اجراها، timeout و سقف حافظه) تأیید می‌کنن.
 
 ### `util.regexMatch(pattern, text, options?)`
 
@@ -68,7 +71,7 @@ if (!check.valid) {
 }
 ```
 
-**پیاده‌سازی:** چون کل worker source یک رشته‌ی خام هست که با `new Worker(source, { eval: true })` اجرا می‌شه (بدون فایل واقعی برای import کردن)، منطق `regexMatch`/`validateSchema` این‌جا به‌صورت inline (نه import از فایل‌های canonical) نوشته شده — اما دقیقاً همون semantics و محدودیت‌های `src/server/utils/safeRegex.ts`/`jsonSchemaValidate.ts` رو دنبال می‌کنه. اگر یکی از این دو رو تغییر دادید، اون یکی رو هم sync کنید (کامنت بالای این بخش در خود کد هم همین رو یادآوری می‌کنه).
+**پیاده‌سازی:** این دو تابع sync داخل worker میزبان (نه داخل ایزوله) اجرا می‌شن. چون کل worker source (`isolate/isolateWorkerSource.ts`) یک رشته‌ی خام هست که با `new Worker(source, { eval: true })` اجرا می‌شه (بدون فایل واقعی برای import کردن)، منطق `regexMatch`/`validateSchema` این‌جا به‌صورت inline (نه import از فایل‌های canonical) نوشته شده — اما دقیقاً همون semantics و محدودیت‌های `src/server/utils/safeRegex.ts`/`jsonSchemaValidate.ts` رو دنبال می‌کنه. اگر یکی از این دو رو تغییر دادید، اون یکی رو هم sync کنید (کامنت بالای این بخش در خود کد هم همین رو یادآوری می‌کنه).
 
 ---
 
@@ -76,15 +79,18 @@ if (!check.valid) {
 
 **فایل:** `src/server/services/package-runtime/packageApiRuntime.service.ts`
 
-مشابه Server Functions ولی: روی **main thread** اجرا می‌شه (نه worker_thread جدا)، بدون سقف حافظه، timeout بین ۱۰۰۰ تا ۶۰۰۰۰ میلی‌ثانیه (پیش‌فرض ۳۰۰۰). سورس از فایل API entry داخل zip پکیج نصب‌شده میاد.
+روی همان ایزوله‌ی QuickJS سرور فانکشن‌ها اجرا می‌شه (prelude و قابلیت‌های هاست جدا)، سقف حافظه ۱۲۸ مگابایت، timeout زمان CPU بین ۱۰۰۰ تا ۶۰۰۰۰ میلی‌ثانیه (پیش‌فرض ۳۰۰۰). سورس رو هاست از فایل API entry در پوشه‌ی runtime همان پکیج می‌خونه؛ کد پکیج به فایل دسترسی نداره و پکیج‌ها فایل‌های هم رو نمی‌بینن. پاسخ (`res.json` / `res.send`) داخل ایزوله نگه داشته می‌شه و بعد از تمام شدن هندلر نوشته می‌شه؛ هندلری که پاسخی نفرسته 500 می‌گیره.
+
+install hook پکیج (`packageInstallHookRuntime.service.ts`) فقط `api.baseInfo.insertNode`، `api.navigation.addGroupWithItems` (قابلیت‌های هاست، محدود به همان پکیج) و `api.log` داره؛ timeout پیش‌فرض ۳۰ ثانیه. workflow action پکیج (`packageActionSandboxExecutor.ts`) فقط `{ config, input }` می‌گیره و خروجی برمی‌گردونه، بدون هیچ قابلیت هاست.
 
 **globalهای در دسترس:**
 
 ```js
 module, exports         // برای module.exports = async function handler(req, res) {...}
 req, res                // status/json/send/headersSent
-util.regexMatch(...)    // <-- جدید، همون تابع src/server/utils/safeRegex.ts (import مستقیم، بدون duplicate)
-util.validateSchema(...) // <-- جدید، همون تابع src/server/utils/jsonSchemaValidate.ts
+util.regexMatch(...)    // همان پیاده‌سازی Server Functions داخل worker ایزوله
+util.validateSchema(...) // همان پیاده‌سازی Server Functions داخل worker ایزوله
+require(name)           // فقط پکیج‌های Libraries (CommonJS)
 ```
 
 ```js
@@ -175,5 +181,5 @@ Actionهای مرتبط با این گفتگو:
 اگر یک قابلیت جدید (مثلاً یک پارسر CSV یا یک تولیدکننده‌ی ID) نیاز شد:
 1. اول در `src/server/utils/` یک پریمیتیو کانونیک بسازید (مثل الگوی `safeRegex.ts`/`jsonSchemaValidate.ts`) — یک‌بار، در کل پلتفرم قابل استفاده.
 2. اگر لازمه در Server Functions هم در دسترس باشه، چون آن سندباکس یک رشته‌ی مستقل (`eval: true`) است، منطق باید **inline duplicate** بشه (نه import) — دقیقاً مثل کاری که برای `util.regexMatch`/`validateSchema` انجام شد.
-3. اگر لازمه در Package API handlers هم در دسترس باشه، چون آن‌جا فایل TS واقعیه، مستقیم **import** کنید — چیزی رو duplicate نکنید.
+3. Package API handlers هم روی همان ایزوله اجرا می‌شن: یوتیلیتی رو در prelude خودشان (`PACKAGE_API_PRELUDE` در `packageApiRuntime.service.ts`) به همان handler همگام worker وصل کنید — پیاده‌سازی دوم نسازید.
 4. هیچ‌وقت `require`/`import` خام رو در دسترس کد کاربر (سندباکس‌های بخش ۱ و ۲) قرار ندید — فقط تابع‌های صریح و bounded از طریق `util.*` یا مشابه.

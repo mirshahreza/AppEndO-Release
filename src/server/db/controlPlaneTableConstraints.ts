@@ -125,6 +125,29 @@ export const CONTROL_PLANE_TABLE_CONSTRAINTS: Readonly<Record<string, ControlPla
       },
     ],
   },
+  base_ai_usage: {
+    indexes: [
+      { name: 'idx_ai_usage_occurred', columns: ['occurred_at'], unique: false },
+      { name: 'idx_ai_usage_user_occurred', columns: ['user_id', 'occurred_at'], unique: false },
+      { name: 'idx_ai_usage_run_key', columns: ['run_key'], unique: false },
+    ],
+    foreignKeys: [],
+  },
+  base_ai_user_memories: {
+    indexes: [
+      { name: 'idx_ai_user_memories_user_updated', columns: ['user_id', 'updated_at DESC'], unique: false },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_ai_user_memories_user_id_fkey',
+        columns: ['user_id'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'CASCADE',
+        onUpdate: 'NO ACTION',
+      },
+    ],
+  },
   base_auth_refresh_tokens: {
     indexes: [
       { name: 'base_auth_refresh_tokens_token_jti_key', columns: ['token_jti'], unique: true },
@@ -668,6 +691,30 @@ export const CONTROL_PLANE_TABLE_CONSTRAINTS: Readonly<Record<string, ControlPla
         table: 'base_users',
         referencedColumns: ['id'],
         onDelete: 'CASCADE',
+        onUpdate: 'NO ACTION',
+      },
+    ],
+  },
+  base_verified_queries: {
+    indexes: [
+      { name: 'idx_verified_queries_verified_at', columns: ['verified_at DESC'], unique: false },
+      { name: 'idx_verified_queries_operation', columns: ['operation_id'], unique: false },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_verified_queries_verified_by_fkey',
+        columns: ['verified_by'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'NO ACTION',
+        onUpdate: 'NO ACTION',
+      },
+      {
+        name: 'base_verified_queries_updated_by_fkey',
+        columns: ['updated_by'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'NO ACTION',
         onUpdate: 'NO ACTION',
       },
     ],

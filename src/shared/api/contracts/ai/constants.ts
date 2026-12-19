@@ -558,7 +558,21 @@ export const DEFAULT_AI_AGENT_SETTINGS: AiAgentSettings = {
   apiCatalogEnabled: true,
   // #331 T7 — LEAN is opt-in; AUTO keeps today's behaviour.
   governanceDepth: 'AUTO',
+  // #31 decision 15 — bounds of query_readonly, enforced by the database itself.
+  queryReadonlyTimeoutSeconds: 30,
+  queryReadonlyMaxRows: 500,
+  // #31 decision 17 — owner's choice: on. Personal columns are masked regardless.
+  sendSampleDataToCloudModels: true,
+  // #31 A5 — hybrid routing is opt-in.
+  routeSimpleTasksToLocalModel: false,
+  // #31 decision 27 — chats are deleted 180 days after their last activity.
+  chatRetentionDays: 0,
 };
+
+export const QUERY_READONLY_TIMEOUT_SECONDS_RANGE = { min: 1, max: 300 } as const;
+export const QUERY_READONLY_MAX_ROWS_RANGE = { min: 1, max: 5000 } as const;
+/** #31 decision 27 — `agent.chatRetentionDays`: 0 (keep forever) or within this range. */
+export const CHAT_RETENTION_DAYS_RANGE = { min: 1, max: 3650 } as const;
 
 export const DEFAULT_AI_MCP_SERVERS: AiMcpServerConfig[] = [];
 

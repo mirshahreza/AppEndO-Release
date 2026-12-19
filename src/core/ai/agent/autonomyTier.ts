@@ -37,9 +37,11 @@ export const resolveMaxAutonomyTierForRoles = (
     .reduce<AutonomyTier>((lowest, tier) => (rank(tier) < rank(lowest) ? tier : lowest), 'AUTOPILOT')
 );
 
-const clampTier = (tier: AutonomyTier, max: AutonomyTier): AutonomyTier => (
+/** `tier`, lowered to `max` when it is higher. */
+export const clampAutonomyTier = (tier: AutonomyTier, max: AutonomyTier): AutonomyTier => (
   rank(tier) > rank(max) ? max : tier
 );
+const clampTier = clampAutonomyTier;
 
 /** The tier a run uses: the one asked for in the chat (else the default), capped by the roles. */
 export const resolveAutonomyTierForRoles = (
@@ -47,6 +49,17 @@ export const resolveAutonomyTierForRoles = (
   requested?: AutonomyTier,
   ceilings: RoleAutonomyCeilings = ROLE_MAX_AUTONOMY_TIER,
 ): AutonomyTier => clampTier(requested ?? DEFAULT_AUTONOMY_TIER, resolveMaxAutonomyTierForRoles(roleNames, ceilings));
+
+/**
+ * #31 decision 20 — the tier a chat run uses: what the roles allow (above), then capped by the
+ * eval ceiling of the run's kind of work, so the cap is min(role limit, eval ceiling).
+ */
+export const resolveAutonomyTierForRun = (
+  roleNames: readonly string[],
+  requested: AutonomyTier | undefined,
+  evalCeiling: AutonomyTier,
+  ceilings: RoleAutonomyCeilings = ROLE_MAX_AUTONOMY_TIER,
+): AutonomyTier => clampAutonomyTier(resolveAutonomyTierForRoles(roleNames, requested, ceilings), evalCeiling);
 
 /** What the chat offers: the default (capped) and every tier up to the roles' ceiling. */
 export const resolveAutonomyAccessForRoles = (

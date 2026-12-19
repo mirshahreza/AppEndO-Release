@@ -41,15 +41,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   authRegistrationRequireTerms: false,
   /** Empty: a self-registered account gets no role until an admin assigns one. */
   authRegistrationDefaultRole: '',
-  smtpEnabled: false,
-  smtpHost: '',
-  smtpPort: 465,
-  smtpSecure: false,
-  smtpUser: '',
-  smtpPass: '',
-  smtpHasPassword: false,
-  smtpFromEmail: '',
-  smtpFromName: 'AppEndO',
   developerToolbar: false,
   pwa: { ...DEFAULT_PWA_SETTINGS },
 };

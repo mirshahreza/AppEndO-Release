@@ -13,25 +13,29 @@
  *   npx tsx scripts/ci/apiCatalogDescriptionBar.ts --write    rewrite the read-output baseline
  *
  * Point 5 has a baseline of read operations that do not describe their output yet; it only shrinks.
+ * The check itself lives in src/server/services/api-catalog/descriptionBar.ts (the builders use it too).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { operationRegistry, type OperationDefinition } from '../../src/server/services/api-catalog/operationRegistry';
+import { operationRegistry } from '../../src/server/services/api-catalog/operationRegistry';
 import { awaitBuiltInOperationsRegistered } from '../../src/server/services/api-catalog/builtInOperations';
-import { OPERATION_RISKS } from '../../src/shared/api/contracts/api-catalog/types';
+import {
+  checkDescriptionBar,
+  operationTextsByCulture,
+  READ_OUTPUT_MISSING,
+  type DescriptionBarProblem,
+} from '../../src/server/services/api-catalog/descriptionBar';
 import usBundle from '../../src/core/system-extensions/culture-packs/us/bundle';
 import irBundle from '../../src/core/system-extensions/culture-packs/ir/bundle';
 import iqBundle from '../../src/core/system-extensions/culture-packs/iq/bundle';
 import { mergeRepoProductCultureOverlays } from '../../src/core/culture/cultureTranslationLayers';
 import { getRepoProductCultureOverlays } from '../../src/core/culture/repoProductCultureOverlays';
 
+export type { DescriptionBarProblem };
+
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const READ_OUTPUT_BASELINE = path.join(REPO_ROOT, 'scripts', 'ci', 'api-catalog-read-output-baseline.txt');
-
-export type DescriptionBarPoint = 'summary' | 'purpose' | 'input' | 'texts' | 'output' | 'risk';
-
-export type DescriptionBarProblem = { operationId: string; point: DescriptionBarPoint; problem: string };
 
 type CultureBundles = Record<'us' | 'ir' | 'iq', Record<string, string>>;
 
@@ -42,61 +46,18 @@ export const operationCultureBundles = (): CultureBundles => {
   return { us: merged('us', usBundle), ir: merged('ir', irBundle), iq: merged('iq', iqBundle) };
 };
 
-const ARABIC_SCRIPT = /[\u0600-\u06FF]/;
-const SENTENCE_END = /[.!?](\s|$)/g;
-
-const exampleLines = (text: string | undefined): string[] => (text ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
-
-/** Every way one operation falls short of the bar. */
-export const checkDescriptionBar = (operation: OperationDefinition, bundles: CultureBundles): DescriptionBarProblem[] => {
-  const problems: DescriptionBarProblem[] = [];
-  const add = (point: DescriptionBarPoint, problem: string) => problems.push({ operationId: operation.id, point, problem });
-  const english = (point: DescriptionBarPoint, label: string, text: string) => {
-    if (ARABIC_SCRIPT.test(text)) add(point, `${label} is not English`);
-  };
-
-  const summary = operation.summary?.trim() ?? '';
-  if (!summary) add('summary', 'no summary');
-  else if ((summary.match(SENTENCE_END) ?? []).length > 1) add('summary', 'summary is more than one sentence');
-  english('summary', 'summary', summary);
-
-  const purpose = operation.purpose?.trim() ?? '';
-  if (!purpose) add('purpose', 'no purpose');
-  english('purpose', 'purpose', purpose);
-
-  for (const [name, property] of Object.entries(operation.input.properties)) {
-    if (!property.description?.trim()) add('input', `input "${name}" has no description`);
-    else english('input', `input "${name}"`, property.description);
-  }
-
-  for (const [culture, bundle] of Object.entries(bundles)) {
-    if (!bundle[operation.titleKey]?.trim()) add('texts', `${operation.titleKey} missing in ${culture}`);
-    if (!bundle[operation.examplesKey]?.trim()) add('texts', `${operation.examplesKey} missing in ${culture}`);
-  }
-  if (exampleLines(bundles.ir[operation.examplesKey]).length < 2) add('texts', 'fewer than two Persian examples');
-
-  for (const field of operation.output?.fields ?? []) {
-    if (!field.description?.trim()) add('output', `output "${field.name}" has no description`);
-    else english('output', `output "${field.name}"`, field.description);
-  }
-  if (operation.risk === 'read' && !operation.output?.fields?.length) add('output', 'read operation describes no output fields');
-
-  if (!(OPERATION_RISKS as readonly string[]).includes(operation.risk)) add('risk', `unknown risk "${operation.risk}"`);
-  if (operation.risk === 'read' && (operation.routes.some((route) => route.method !== 'GET') || operation.tags?.includes('destructive'))) {
-    add('risk', 'a change is marked "read"');
-  }
-  return problems;
-};
-
 export async function computeDescriptionBarProblems(): Promise<DescriptionBarProblem[]> {
   await awaitBuiltInOperationsRegistered();
   const bundles = operationCultureBundles();
-  return operationRegistry.list().flatMap((operation) => checkDescriptionBar(operation, bundles));
+  return operationRegistry.list().flatMap((operation) => checkDescriptionBar(
+    operation,
+    operationTextsByCulture(operation, (key, cultureId) => bundles[cultureId][key]),
+  ));
 }
 
 /** Read operations whose only shortfall the baseline may excuse: no output fields described. */
 export const readOutputGaps = (problems: readonly DescriptionBarProblem[]): string[] => [...new Set(problems
-  .filter((problem) => problem.problem === 'read operation describes no output fields')
+  .filter((problem) => problem.problem === READ_OUTPUT_MISSING)
   .map((problem) => problem.operationId))].sort();
 
 export const readReadOutputBaseline = (): string[] => (

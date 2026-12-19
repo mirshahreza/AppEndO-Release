@@ -10,7 +10,7 @@ Security fixes are published for the **current platform release** on [AppEndO-Re
 | Older tagged releases | Best-effort; upgrade recommended |
 | Unreleased `main` / private monorepo `main` | Maintainers only |
 
-Package versions (CMS, Remote Hubs, etc.) ship with each platform release; report issues with the **platform tag** and package versions from `MANIFEST.json` when using a release artifact.
+Packages ship separately from the platform release; report issues with the **platform tag** and the version of each installed package.
 
 ## Reporting a vulnerability
 
@@ -18,7 +18,7 @@ Report security issues **only** through GitHub Issues on the public release repo
 
 **https://github.com/mirshahreza/AppEndO-Release/issues**
 
-Choose the **Security report** issue template (or open a new issue with the `security` label if templates are unavailable).
+Choose the **Security report** issue template.
 
 **Important:** Do **not** paste exploit steps, stolen tokens, passwords, session cookies, or other secrets in the public issue. Describe the **component**, **affected version**, and a **high-level summary** of the impact so maintainers can follow up privately in the issue thread.
 

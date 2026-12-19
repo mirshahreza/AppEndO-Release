@@ -27,6 +27,13 @@ export type StoredDataSource = {
   isDefault: boolean;
   created_at: string;
   updated_at: string;
+  /**
+   * #31 decision 15 — statement timeout for this connection (the read-only login of
+   * `query_readonly`). Unset keeps the router default.
+   */
+  requestTimeoutMs?: number;
+  /** Never fall back to Windows integrated auth: the stored login is the only identity. */
+  sqlLoginOnly?: boolean;
 };
 
 export type EdgeDbQueryContext = {
@@ -50,6 +57,7 @@ type CreateEdgeDbQueryExecutorOptions = {
 };
 
 const SQL_SERVER_DEFAULT_PORT = 1433;
+const SQL_SERVER_DEFAULT_TIMEOUT_MS = 60_000;
 const SQL_SERVER_ROUTER_POOL_MAX_DEFAULT = 10;
 const SQL_SERVER_ROUTER_POOL_MAX_WHEN_POOLING_OFF = 4;
 
@@ -173,7 +181,9 @@ export const buildSqlServerConfig = (source: StoredDataSource, poolMax: number):
   const namedInstance = Boolean(instanceName);
   const port = namedInstance ? null : (explicitPort ?? hostPort ?? SQL_SERVER_DEFAULT_PORT);
 
-  const windowsIntegrated = useWindowsIntegratedSqlForServer(server || 'localhost', source.password ?? '');
+  const windowsIntegrated = !source.sqlLoginOnly
+    && useWindowsIntegratedSqlForServer(server || 'localhost', source.password ?? '');
+  const requestTimeout = positiveInt(source.requestTimeoutMs, SQL_SERVER_DEFAULT_TIMEOUT_MS);
 
   return {
     ...(windowsIntegrated
@@ -186,12 +196,12 @@ export const buildSqlServerConfig = (source: StoredDataSource, poolMax: number):
     ...(port ? { port } : {}),
     database: source.database || undefined,
     connectionTimeout: 60_000,
-    requestTimeout: 60_000,
+    requestTimeout,
     options: {
       encrypt: toSqlServerBoolean(source.encrypt, true),
       trustServerCertificate: toSqlServerBoolean(source.trustServerCertificate, true),
       connectTimeout: 60_000,
-      requestTimeout: 60_000,
+      requestTimeout,
       ...(windowsIntegrated ? { trustedConnection: true } : {}),
       ...(namedInstance ? { instanceName } : {}),
     },
@@ -453,6 +463,9 @@ const runPostgresQuery = async <T>(
       password: source.password || undefined,
       database: source.database || undefined,
       max: source.pooling ? 10 : 1,
+      ...(source.requestTimeoutMs
+        ? { statement_timeout: source.requestTimeoutMs, query_timeout: source.requestTimeoutMs + 5_000 }
+        : {}),
     });
     pgPoolCache.set(`pg:${source.id}`, pool);
   }
@@ -497,7 +510,9 @@ const runMySqlQuery = async <T>(
     mysqlPoolCache.set(source.id, pool);
   }
 
-  const [rows] = await pool.execute(sql, params as any[]);
+  const [rows] = source.requestTimeoutMs
+    ? await pool.execute({ sql, timeout: source.requestTimeoutMs }, params as any[])
+    : await pool.execute(sql, params as any[]);
   if (Array.isArray(rows)) {
     return {
       data: rows as T[],
@@ -534,6 +549,9 @@ const runOracleQuery = async <T>(
       password: source.password || undefined,
       connectString,
     });
+    if (source.requestTimeoutMs) {
+      connection.callTimeout = source.requestTimeoutMs;
+    }
 
     oracleConnectionCache.set(source.id, connection);
   }
@@ -586,6 +604,39 @@ const resolveDataSource = (sources: StoredDataSource[], context?: EdgeDbQueryCon
 
   const defaultSource = sources.find((item) => item.isDefault);
   return defaultSource || sources[0];
+};
+
+/** Closes and forgets every cached connection of one source id (all engines). */
+export const dropEdgeDbConnectionsForSourceId = async (sourceId: string): Promise<void> => {
+  const sqlServerKey = `mssql:${sourceId}`;
+  const sqlServerPool = sqlServerPoolCache.get(sqlServerKey);
+  sqlServerPoolCache.delete(sqlServerKey);
+  await closeSqlServerPoolQuietly(sqlServerPool);
+
+  const pgKey = `pg:${sourceId}`;
+  const pgPool = pgPoolCache.get(pgKey);
+  pgPoolCache.delete(pgKey);
+  try {
+    if (typeof pgPool?.end === 'function') await pgPool.end();
+  } catch {
+    // Already closed.
+  }
+
+  const mysqlPool = mysqlPoolCache.get(sourceId);
+  mysqlPoolCache.delete(sourceId);
+  try {
+    if (typeof mysqlPool?.end === 'function') await mysqlPool.end();
+  } catch {
+    // Already closed.
+  }
+
+  const oracleConnection = oracleConnectionCache.get(sourceId);
+  oracleConnectionCache.delete(sourceId);
+  try {
+    if (typeof oracleConnection?.close === 'function') await oracleConnection.close();
+  } catch {
+    // Already closed.
+  }
 };
 
 export const resetEdgeDbRouterCaches = async () => {

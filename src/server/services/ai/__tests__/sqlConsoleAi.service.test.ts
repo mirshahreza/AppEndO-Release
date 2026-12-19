@@ -22,6 +22,17 @@ vi.mock('../../../../core/ai/AiManager', () => ({
   },
 }));
 
+// #31 decision 27 — the semantic layer marks statuses.owner_name personal.
+vi.mock('../../data-api/edgeModelStore', () => ({
+  listEdgeModels: () => [{
+    id: 'em_statuses',
+    dataSourceId: 'ds-1',
+    objectType: 'TABLE',
+    objectName: 'statuses',
+    semantic: { columns: { owner_name: { personal: true } } },
+  }],
+}));
+
 const CHAT_MODEL = {
   id: 'gpt-test',
   name: 'GPT Test',
@@ -308,5 +319,79 @@ describe('SqlConsoleAiService', () => {
     await expect(service.assist({ prompt: 'x', dataSourceId: 'missing' })).rejects.toMatchObject({
       statusCode: 404,
     } satisfies Partial<HttpError>);
+  });
+
+  describe('privacy toward cloud models (#31 decisions 17 and 27)', () => {
+    const useLookupTable = (service: DataSourcesService) => {
+      const fake = service as unknown as Record<string, unknown>;
+      fake.listSchemaCatalog = vi.fn().mockResolvedValue({
+        body: { success: true, catalog: { TABLE: ['orders', 'statuses'], VIEW: [], PROCEDURE: [], FUNCTION: [] } },
+      });
+      fake.listObjectFields = vi.fn().mockImplementation((_id: string, _type: string, name: string) => Promise.resolve({
+        body: {
+          success: true,
+          items: name === 'statuses'
+            ? [{ name: 'id', dataType: 'text', isPrimaryKey: true }, { name: 'label', dataType: 'text', isPrimaryKey: false }, { name: 'owner_name', dataType: 'text', isPrimaryKey: false }]
+            : [{ name: 'id', dataType: 'int', isPrimaryKey: true }, { name: 'status_code', dataType: 'text', isPrimaryKey: false }],
+        },
+      }));
+      fake.listObjectRelations = vi.fn().mockImplementation((_id: string, _type: string, name: string) => Promise.resolve({
+        body: {
+          success: true,
+          data: {
+            focusObject: name,
+            objectType: 'TABLE',
+            tables: [],
+            relations: name === 'orders' ? [{ fromTable: 'orders', fromColumn: 'status_code', toTable: 'statuses', toColumn: 'id' }] : [],
+          },
+        },
+      }));
+      fake.executeDataSourceQuery = vi.fn().mockResolvedValue({
+        body: { success: true, data: [{ id: 'S1', label: 'Open', owner_name: 'Sara Ahmadi' }], count: 1, truncated: false },
+      });
+    };
+    const lastUserContent = () => vi.mocked(aiManager.processChat).mock.calls[0][0].at(-1)?.content ?? '';
+    const preview = 'Query: SELECT * FROM customers\nRows (1): [{"id":7,"mobile":"09121234567","owner_name":"Sara Ahmadi","total":3}]';
+
+    it('masks personal reference columns and the last result for a cloud model, keeping other values', async () => {
+      useLookupTable(fakeDataSourcesService);
+      await service.assist({ prompt: 'open orders', dataSourceId: 'ds-1', previousResultPreview: preview });
+
+      const content = lastUserContent();
+      expect(content).toContain('"label":"Open"');
+      expect(content).toContain('"owner_name":"«masked:personal»"');
+      expect(content).toContain('"mobile":"«masked:phone»"');
+      expect(content).toContain('"total":3');
+      expect(content).not.toContain('Sara Ahmadi');
+      expect(content).not.toContain('09121234567');
+    });
+
+    it('sends no reference rows to a cloud model when "Send sample data to cloud models" is off', async () => {
+      useLookupTable(fakeDataSourcesService);
+      vi.mocked(aiManager.getSettings).mockReturnValue({
+        ...enabledSettings,
+        agent: { sendSampleDataToCloudModels: false },
+      } as unknown as AiSettings);
+      await service.assist({ prompt: 'open orders', dataSourceId: 'ds-1' });
+
+      expect(fakeDataSourcesService.executeDataSourceQuery).not.toHaveBeenCalled();
+      expect(lastUserContent()).not.toContain('Reference data for statuses');
+      expect(lastUserContent()).toContain('TABLE statuses');
+    });
+
+    it('sends everything to a local model, whatever the switch says', async () => {
+      useLookupTable(fakeDataSourcesService);
+      vi.mocked(aiManager.getSettings).mockReturnValue({
+        enabled: true,
+        defaultModelId: 'local',
+        models: [{ ...CHAT_MODEL, id: 'local', provider: 'ollama', capabilities: { chat: true } }],
+        providers: [],
+        agent: { sendSampleDataToCloudModels: false },
+      } as unknown as AiSettings);
+      await service.assist({ prompt: 'open orders', dataSourceId: 'ds-1', previousResultPreview: preview });
+
+      expect(lastUserContent()).toContain('"owner_name":"Sara Ahmadi"');
+      expect(lastUserContent()).toContain('09121234567');
+    });
   });
 });

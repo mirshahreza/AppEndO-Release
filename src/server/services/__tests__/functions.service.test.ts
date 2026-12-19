@@ -55,12 +55,23 @@ const {
   listManagedFunctions,
 } = functionRepositoryMocks;
 
+/** #31 (decision 13) — a chat description that meets the bar for a GET returning `ok`. */
+const chatDescription = {
+  summary: 'Says hello.',
+  purpose: 'Use it to check that the custom functions answer.',
+  title: { en: 'Hello', fa: 'سلام', ar: 'مرحبا' },
+  examples: { en: ['say hello'], fa: ['سلام کن', 'تست سلام'], ar: ['قل مرحبا'] },
+  outputFields: { ok: 'True when the function answered.' },
+};
+const describedMetadata = JSON.stringify({ chatDescription });
+
 const sandboxPayload = {
   name: 'hello',
   folder: 'custom',
   method: 'GET',
   path: '/api/custom/hello',
   code: 'res.json({ ok: true });',
+  metadataJson: { chatDescription },
 };
 
 describe('FunctionsService', () => {
@@ -120,7 +131,7 @@ describe('FunctionsService', () => {
       cache_by_param: false,
       cache_by_user: false,
       engine_type: 'SANDBOX_JS',
-      metadata_json: null,
+      metadata_json: describedMetadata,
     });
 
     await service.update(ctx, 'custom.cacheable-list', {
@@ -173,7 +184,7 @@ describe('FunctionsService', () => {
       cache_by_param: false,
       cache_by_user: false,
       engine_type: 'SANDBOX_JS',
-      metadata_json: null,
+      metadata_json: describedMetadata,
       use_global_config: true,
       enable_logs: true,
     });
@@ -191,6 +202,7 @@ describe('FunctionsService', () => {
       cacheByUser: false,
       metadataJson: {
         apiDoc: { tags: ['portal:ops'] },
+        chatDescription,
       },
     });
 
@@ -238,7 +250,7 @@ describe('FunctionsService', () => {
       cache_by_param: false,
       cache_by_user: false,
       engine_type: 'SANDBOX_JS',
-      metadata_json: null,
+      metadata_json: describedMetadata,
       enable_logs: false,
     });
 
@@ -250,6 +262,40 @@ describe('FunctionsService', () => {
         'HTTP GET /api/custom/settings-probe': expect.objectContaining({ enabled: true }),
       }),
     );
+  });
+
+  it('refuses to create an API without a chat description that meets the bar, and lists the problems', async () => {
+    const { metadataJson: _described, ...undescribed } = sandboxPayload;
+    const error = await service.create(ctx, undescribed).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(HttpError);
+    expect((error as HttpError).statusCode).toBe(400);
+    expect((error as HttpError).message).toContain('no summary');
+    expect((error as HttpError).body.problems).toEqual(expect.arrayContaining([
+      { point: 'texts', problem: 'fewer than two Persian examples' },
+    ]));
+
+    const partial = await service.create(ctx, {
+      ...sandboxPayload,
+      metadataJson: { chatDescription: { ...chatDescription, examples: { ...chatDescription.examples, fa: ['فقط یکی'] } } },
+    }).catch((caught: unknown) => caught);
+    expect((partial as HttpError).message).toBe('The chat description is incomplete: fewer than two Persian examples.');
+    expect(insertManagedFunction).not.toHaveBeenCalled();
+  });
+
+  it('refuses to save an existing API again until it has a chat description', async () => {
+    findManagedFunctionById.mockResolvedValueOnce({
+      id: 'custom.old', name: 'old', folder: 'custom', method: 'POST', path: '/api/custom/old',
+      code: 'res.json({ ok: true });', language: 'ts', test_payload: '{}', runtime_version: 'v20.x',
+      memory_limit: 128, timeout_ms: 1500, engine_type: 'SANDBOX_JS', metadata_json: null,
+    });
+    await expect(service.update(ctx, 'custom.old', { enableLogs: true })).rejects.toMatchObject({ statusCode: 400 });
+    expect(updateManagedFunction).not.toHaveBeenCalled();
+  });
+
+  it('does not check DATA_API functions (their endpoints are checked when the Data API is published)', async () => {
+    const { metadataJson: _described, ...undescribed } = sandboxPayload;
+    const result = await service.create(ctx, { ...undescribed, engineType: 'DATA_API' });
+    expect(result.statusCode).toBe(201);
   });
 
   it('returns 404 when updating a missing function', async () => {

@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { ServerFunctionService, type EdgeDbQueryFn } from '../server-function.service';
-import { resetSandboxWorkerPoolForTests } from '../../../core/api/sandboxWorkerPool';
+import { resetIsolatePoolForTests } from '../../../core/api/isolate/isolatePool';
 
 const findHttpConnectionRecordByName = vi.fn();
 const callHttpConnection = vi.fn();
@@ -41,7 +41,7 @@ describe('sandboxEnv.connectors bridge (PDK-8, calling an HTTP Connection from S
   const service = new ServerFunctionService();
 
   afterAll(async () => {
-    await resetSandboxWorkerPoolForTests();
+    await resetIsolatePoolForTests();
   });
 
   it('connectors.call() resolves inside the sandbox with the real executor result', async () => {

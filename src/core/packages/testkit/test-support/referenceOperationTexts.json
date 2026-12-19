@@ -1,0 +1,17 @@
+{
+  "us": {
+    "catalogTitle": "Reference package",
+    "title": "Reference package health",
+    "examples": "Is the reference package working\nCheck the reference package health"
+  },
+  "ir": {
+    "catalogTitle": "بسته نمونه",
+    "title": "سلامت بسته نمونه",
+    "examples": "بسته نمونه کار می‌کند؟\nسلامت بسته نمونه را بررسی کن"
+  },
+  "iq": {
+    "catalogTitle": "الحزمة المرجعية",
+    "title": "سلامة الحزمة المرجعية",
+    "examples": "هل تعمل الحزمة المرجعية\nافحص سلامة الحزمة المرجعية"
+  }
+}

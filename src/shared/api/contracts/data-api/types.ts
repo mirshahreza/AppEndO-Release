@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { chatDescriptionSchema } from '../api-catalog/chatDescription';
 import { clientContextConfigSchema } from '../client-context';
 import { changeReasonPolicySchema } from '../record-events';
 import { recordPolicyTreeNodeSchema } from '../record-policy/tree';
+import { edgeModelSemanticSchema } from './semantic';
 import {
   EMPTY_FUNCTION_ACCESS_CONTROL,
   type FunctionAccessControl,
@@ -95,6 +97,8 @@ export const edgeModelDefinitionSchema = z.object({
     color: z.string().optional(),
   }).strict(),
   status: z.enum(['draft', 'ready', 'stale']),
+  /** #31 decision 16 — meanings, synonyms, relationships and enum samples for the assistant. */
+  semantic: edgeModelSemanticSchema.optional(),
   created_at: z.string().min(1),
   updated_at: z.string().min(1),
 }).strict();
@@ -238,6 +242,8 @@ export const edgeApiOperationSchema = z.object({
     objectType: z.enum(['PROCEDURE', 'FUNCTION']),
     paramMap: z.record(z.string(), z.string()),
   }).strict().optional(),
+  /** #31 (decision 13) — what the assistant matches this endpoint by in chat; required to publish. */
+  chatDescription: chatDescriptionSchema.optional(),
 }).strict();
 
 export const edgeApiDefinitionSchema = z.object({

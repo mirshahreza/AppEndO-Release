@@ -33,7 +33,7 @@ export interface ChatMessage {
   turnProfileLabel?: string;
   clarifyingQuestion?: { question: string; options?: string[]; reason?: string };
   /** #201 — risky actions waiting for the user's decision. */
-  approvalRequests?: Array<{ approvalId: string; kind: EndoApprovalKind; subject: string; detail?: string; titleKey?: string; form?: EndoApprovalForm }>;
+  approvalRequests?: Array<{ approvalId: string; kind: EndoApprovalKind; subject: string; detail?: string; titleKey?: string; titleTexts?: Record<string, string>; form?: EndoApprovalForm }>;
   /** #31 (decision 18) — operations that have a form: open it pre-filled, or continue in chat. */
   formOffers?: EndoFormOffer[];
   iterationLimitOffer?: { message: string; iterationCount: number };

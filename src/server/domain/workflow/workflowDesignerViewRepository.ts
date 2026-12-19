@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Op } from 'sequelize';
 import { toId, fromId, toIsoString, toNullableId } from './workflowDbValues';
 import { WorkflowDomainError } from './errors';
 import type { WorkflowDesignerViewRecord } from './types';
@@ -95,6 +96,25 @@ export async function createRevisionSnapshotView(
 export async function getViewByDraftIdentity(workflowDefinitionId: number, draftVersion: number): Promise<WorkflowDesignerViewRecord | undefined> {
   const row = await getWorkflowDesignerViewModel().findOne({
     where: { draftIdentityKey: buildDraftIdentityKey(workflowDefinitionId, draftVersion) },
+    raw: true,
+  });
+  return row ? mapWorkflowDesignerViewRecord(row) : undefined;
+}
+
+/**
+ * The draft view for `draftVersion`, else the newest draft view saved for an earlier draftVersion.
+ * Draft operations applied outside the Designer (the assistant, an import) bump draftVersion without
+ * writing a view, so the exact row is often missing; the earlier one still holds the hand-placed
+ * positions, and the Designer drops the positions of nodes that no longer exist.
+ */
+export async function getLatestDraftViewUpTo(workflowDefinitionId: number, draftVersion: number): Promise<WorkflowDesignerViewRecord | undefined> {
+  const row = await getWorkflowDesignerViewModel().findOne({
+    where: {
+      workflowDefinitionId: toId(workflowDefinitionId),
+      workflowRevisionId: null,
+      draftVersion: { [Op.lte]: draftVersion },
+    },
+    order: [['draftVersion', 'DESC']],
     raw: true,
   });
   return row ? mapWorkflowDesignerViewRecord(row) : undefined;

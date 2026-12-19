@@ -9,8 +9,11 @@
  *   serverModules: [{ id, source }]   — TypeScript entry exporting mount(router, context)
  *   uiPages:       [{ pageKey, entry, route }]
  *   dbObjects:     [CapabilityDbObject] — script paths relative to the repo
- *   apiCatalog:    path of the chat operation catalog (appendo-package-api-catalog JSON)
+ *   apiCatalog:    path of the chat operation catalog (appendo-package-api-catalog JSON); every operation
+ *                  must meet the chat description bar with the titles and examples in cultureKeys
  *   cultureKeys:   [{ source, bundleId? }] — JSON of translation keys, one per bundle (us, ir, iq)
+ *   sessionContext: [{ key, scope, visibility, label, description? }] — session-context keys a server
+ *                  module supplies (copied to capabilities.session_context as written)
  *
  * Server modules are bundled to CommonJS; `appendo-host:` imports stay as requires that the
  * platform resolves (packageServerModuleHost.ts), npm packages stay external.
@@ -22,7 +25,7 @@ import path from 'node:path';
 import AdmZip from 'adm-zip';
 import * as esbuild from 'esbuild';
 import { computePackageArtifactHashFromZip } from '../src/core/packages/packageArtifactHash';
-import { validatePackageApiCatalogDocument } from '../src/core/packages/packageApiCatalogSidecar';
+import { checkPackageApiCatalogDescriptions } from '../src/core/packages/packageApiCatalogDescriptions';
 import {
   validateManifest,
   type CapabilityDbObject,
@@ -40,6 +43,7 @@ type RepoManifest = {
   dbObjects?: CapabilityDbObject[];
   apiCatalog?: string;
   cultureKeys?: Array<{ source: string; bundleId?: string }>;
+  sessionContext?: NonNullable<PackageManifest['capabilities']['session_context']>;
 };
 
 function readRepoJson(repoDir: string, relativePath: string): unknown {
@@ -133,11 +137,6 @@ async function main(): Promise<void> {
   const apiCatalog: NonNullable<PackageManifest['capabilities']['api_catalog']> = [];
   if (repo.apiCatalog) {
     const document = readRepoJson(repoDir, repo.apiCatalog);
-    const catalogValidation = validatePackageApiCatalogDocument(repo.id, document);
-    if (!catalogValidation.valid) {
-      console.error(`Operation catalog ${repo.apiCatalog} is invalid:\n${catalogValidation.errors.join('\n')}`);
-      process.exit(1);
-    }
     const entry = 'api-catalog/operations.json';
     zip.addFile(entry, Buffer.from(`${JSON.stringify(document, null, 2)}\n`, 'utf8'));
     apiCatalog.push({ entry });
@@ -173,6 +172,7 @@ async function main(): Promise<void> {
       ...(serverModules.length ? { server_modules: serverModules } : {}),
       ...(apiCatalog.length ? { api_catalog: apiCatalog } : {}),
       ...(cultureKeys.length ? { culture_keys: cultureKeys } : {}),
+      ...(repo.sessionContext?.length ? { session_context: repo.sessionContext } : {}),
     },
     overridePolicy: { apis: 'deny', ui_components: 'deny', db_objects: 'deny', mcp_servers: 'deny' },
     integrity: { algorithm: 'sha256', artifactHash: computePackageArtifactHashFromZip(zip) },
@@ -181,6 +181,17 @@ async function main(): Promise<void> {
   const validation = validateManifest(manifest);
   if (!validation.valid) {
     console.error(`Manifest of ${repo.id} is invalid:\n${validation.errors.join('\n')}`);
+    process.exit(1);
+  }
+
+  // The same check install runs: the catalog is valid and every operation meets the description bar.
+  const catalogCheck = checkPackageApiCatalogDescriptions(
+    repo.id,
+    manifest,
+    (entry) => zip.getEntry(entry)?.getData().toString('utf8') ?? null,
+  );
+  if (!catalogCheck.ok) {
+    console.error(`${catalogCheck.error}\n${catalogCheck.details.join('\n')}`);
     process.exit(1);
   }
 

@@ -9,6 +9,8 @@ import {
 } from '../untrustedContent';
 
 const noArgs = { type: 'object' as const, properties: {} };
+// #31 decision 22 — the shared workspace memory is for admins and developers.
+const developer = { docAccessPrincipal: { isAdmin: false, roles: ['DEVELOPER'], isAuthenticated: true } };
 
 const buildRegistry = (mode: AgentMode) => {
   const ran: string[] = [];
@@ -65,7 +67,7 @@ describe('ToolRegistry with the untrusted-content rule', () => {
   it('marks untrusted output, then closes outbound requests and refuses unasked writes with no one to ask', async () => {
     const { registry, ran } = buildRegistry('agent');
     await runWithUntrustedContentGuard(async () => {
-      expect(await registry.execute('write_memory', {}, {})).toMatchObject({ ok: true });
+      expect(await registry.execute('write_memory', {}, developer)).toMatchObject({ ok: true });
       expect(await registry.execute('read_file', {}, {})).not.toHaveProperty('untrusted');
 
       const fetched = await registry.execute('fetch_url', {}, {});
@@ -73,7 +75,7 @@ describe('ToolRegistry with the untrusted-content rule', () => {
       expect(untrustedContentSources()).toEqual(['fetch_url']);
 
       expect(await registry.execute('web_search', {}, {})).toMatchObject({ ok: false, error: 'outbound_closed_untrusted' });
-      expect(await registry.execute('write_memory', {}, {})).toMatchObject({ ok: false, error: 'approval_required' });
+      expect(await registry.execute('write_memory', {}, developer)).toMatchObject({ ok: false, error: 'approval_required' });
       expect(await registry.execute('mcp_crm_update', {}, {})).toMatchObject({ ok: false, error: 'approval_required' });
       expect(await registry.execute('read_file', {}, {})).toMatchObject({ ok: true });
     });
@@ -88,7 +90,7 @@ describe('ToolRegistry with the untrusted-content rule', () => {
       expect(await registry.approvalFor('write_memory', { note: 'x' }, {})).toMatchObject({ kind: 'tool', subject: 'write_memory' });
       expect(await registry.approvalFor('read_file', {}, {})).toBeNull();
       expect(await registry.approvalFor('web_search', {}, {})).toBeNull();
-      expect(await runApprovedToolCall('call-1', () => registry.execute('write_memory', {}, {}))).toMatchObject({ ok: true });
+      expect(await runApprovedToolCall('call-1', () => registry.execute('write_memory', {}, developer))).toMatchObject({ ok: true });
     });
     expect(ran).toEqual(['fetch_url', 'write_memory']);
   });

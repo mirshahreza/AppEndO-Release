@@ -26,6 +26,8 @@ type DirectMessageComposeDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSent?: (threadId: number) => void;
+  /** Recipient fixed by the caller (for example from a user profile); the picker is locked. */
+  fixedRecipient?: DirectMessageRecipient | null;
 };
 
 type StagedAttachment = {
@@ -37,6 +39,7 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
   open,
   onOpenChange,
   onSent,
+  fixedRecipient = null,
 }) => {
   const t = useCultureT();
   const title = resolveCultureLabel(t, 'shell.inbox.directMessage.composeTitle', 'Send a direct message');
@@ -70,6 +73,8 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const fixedRecipientId = fixedRecipient?.id ?? null;
+  const fixedRecipientName = fixedRecipient?.username ?? '';
 
   useEffect(() => {
     if (!open) {
@@ -81,10 +86,14 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
       setError(null);
       return;
     }
-  }, [open]);
+    if (fixedRecipientId !== null) {
+      setSelected({ id: fixedRecipientId, username: fixedRecipientName });
+      setSearch(fixedRecipientName);
+    }
+  }, [open, fixedRecipientId, fixedRecipientName]);
 
   useEffect(() => {
-    if (!open) {
+    if (!open || fixedRecipientId !== null) {
       return;
     }
     const term = search.trim();
@@ -96,7 +105,7 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
       void directMessagesApi.searchRecipients(term).then(setRecipients).catch(() => setRecipients([]));
     }, 250);
     return () => window.clearTimeout(handle);
-  }, [open, search]);
+  }, [open, search, fixedRecipientId]);
 
   const handlePickFiles = useCallback(async (files: FileList | null) => {
     if (!files?.length || !allowAttachments) {
@@ -196,7 +205,7 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
               setSelected(null);
             }}
             placeholder={recipientPlaceholder}
-            disabled={busy}
+            disabled={busy || fixedRecipientId !== null}
             aria-label={recipientLabel}
           />
           {selected ? (

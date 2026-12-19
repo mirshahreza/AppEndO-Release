@@ -27,7 +27,7 @@ type PackageInstallHookInsertBaseInfoNodeInput = {
   uiHtml?: string | null;
 };
 
-/** Scoped API surface handed into a package install hook's VM sandbox — deliberately narrow, no arbitrary DB access. */
+/** Host side of the install hook's `api` (reached from the isolate through host capabilities) — deliberately narrow, no arbitrary DB access. */
 type PackageInstallHookApi = {
   baseInfo: {
     insertNode: (input: PackageInstallHookInsertBaseInfoNodeInput) => Promise<{ id: string }>;

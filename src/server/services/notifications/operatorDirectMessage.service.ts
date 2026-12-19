@@ -1,16 +1,13 @@
-import { findUserIdEmailUsername } from '../../domain/users/userRepository';
 import {
   OPERATOR_DIRECT_MESSAGE_BODY_MAX,
-  OPERATOR_DIRECT_MESSAGE_CHANNELS,
   OPERATOR_DIRECT_MESSAGE_EVENT_TYPE,
   OPERATOR_DIRECT_MESSAGE_TITLE_MAX,
-  type OperatorDirectMessageChannel,
 } from '../../../shared/notifications/operatorDirectMessage';
-import {
-  dispatchNotification,
-  dispatchNotificationExplicitChannels,
-  type NotificationChannelKey,
-} from './notificationDispatch';
+import { PLATFORM_CHANNEL_KEY } from '../../../shared/api/contracts/messaging/constants';
+import { messagingChannelKey, parseMessagingChannelKey } from '../../../shared/api/contracts/messaging/normalizers';
+import type { MessagingChannelKey, MessagingChannelSendResult } from '../../../shared/api/contracts/messaging/types';
+import { listMessagingChannelOptions, loadMessagingContact, messagingChannelName } from '../messaging/messagingChannels.service';
+import { dispatchNotificationExplicitChannels } from './notificationDispatch';
 
 export class OperatorDirectMessageError extends Error {
   constructor(
@@ -29,27 +26,23 @@ export type SendOperatorDirectMessageInput = {
   body: string;
   href?: string | null;
   senderUserId: number;
-  channels?: OperatorDirectMessageChannel[];
+  /** Dispatch keys (`<KIND>:<key>`); left out = the in-app channel only. */
+  channels?: unknown;
 };
 
-const parseChannels = (raw: unknown): OperatorDirectMessageChannel[] => {
+const parseChannels = (raw: unknown): MessagingChannelKey[] => {
   if (raw === undefined || raw === null) {
-    return ['IN_APP'];
+    return [messagingChannelKey('IN_APP', PLATFORM_CHANNEL_KEY)];
   }
   if (!Array.isArray(raw) || raw.length === 0) {
     throw new OperatorDirectMessageError('CHANNELS_REQUIRED', 400, 'At least one channel is required.');
   }
-  const allowed = new Set<string>(OPERATOR_DIRECT_MESSAGE_CHANNELS);
-  const parsed: OperatorDirectMessageChannel[] = [];
+  const parsed: MessagingChannelKey[] = [];
   for (const item of raw) {
-    if (typeof item !== 'string') {
-      throw new OperatorDirectMessageError('INVALID_CHANNEL', 400, 'Invalid notification channel.');
+    const channel = parseMessagingChannelKey(item);
+    if (!channel) {
+      throw new OperatorDirectMessageError('INVALID_CHANNEL', 400, 'Invalid message channel.');
     }
-    const normalized = item.trim().toUpperCase();
-    if (!allowed.has(normalized)) {
-      throw new OperatorDirectMessageError('INVALID_CHANNEL', 400, 'Invalid notification channel.');
-    }
-    const channel = normalized as OperatorDirectMessageChannel;
     if (!parsed.includes(channel)) {
       parsed.push(channel);
     }
@@ -57,15 +50,13 @@ const parseChannels = (raw: unknown): OperatorDirectMessageChannel[] => {
   return parsed;
 };
 
-export const parseOperatorDirectMessageChannels = parseChannels;
-
 const normalizeHref = (href: string | null | undefined): string | null => {
   if (href == null) return null;
   const trimmed = href.trim();
   return trimmed.length > 0 ? trimmed.slice(0, 500) : null;
 };
 
-export async function sendOperatorDirectMessage(input: SendOperatorDirectMessageInput): Promise<void> {
+export async function sendOperatorDirectMessage(input: SendOperatorDirectMessageInput): Promise<MessagingChannelSendResult[]> {
   const title = input.title.trim();
   const body = input.body.trim();
   if (!title) {
@@ -84,13 +75,33 @@ export async function sendOperatorDirectMessage(input: SendOperatorDirectMessage
     throw new OperatorDirectMessageError('INVALID_USER', 400, 'Invalid recipient user id.');
   }
 
-  const recipient = await findUserIdEmailUsername(input.recipientUserId);
-  if (!recipient) {
+  const contact = await loadMessagingContact(input.recipientUserId);
+  if (!contact) {
     throw new OperatorDirectMessageError('USER_NOT_FOUND', 404, 'Recipient not found.');
   }
 
   const channels = parseChannels(input.channels);
-  const dispatchInput = {
+  // Every channel is checked before anything goes out, so a bad pick sends nothing.
+  const options = await listMessagingChannelOptions(contact);
+  for (const channel of channels) {
+    const option = options.find((item) => item.channel === channel);
+    const name = messagingChannelName(channel);
+    if (!option) {
+      throw new OperatorDirectMessageError('CHANNEL_DISABLED', 400, `The channel "${name}" is switched off or does not exist.`);
+    }
+    if (!option.available) {
+      const recipientMissing = option.reason === 'RECIPIENT_NO_EMAIL' || option.reason === 'RECIPIENT_NO_MOBILE';
+      throw new OperatorDirectMessageError(
+        recipientMissing ? 'RECIPIENT_FIELD_MISSING' : 'CHANNEL_NOT_CONFIGURED',
+        400,
+        recipientMissing
+          ? `The recipient has no ${option.reason === 'RECIPIENT_NO_EMAIL' ? 'email address' : 'mobile number'} for "${name}".`
+          : `The channel "${name}" is not set up in Settings.`,
+      );
+    }
+  }
+
+  return dispatchNotificationExplicitChannels({
     userId: input.recipientUserId,
     title,
     body,
@@ -100,15 +111,6 @@ export async function sendOperatorDirectMessage(input: SendOperatorDirectMessage
     metadata: {
       operatorSenderUserId: input.senderUserId,
     },
-  };
-
-  if (channels.length === 1 && channels[0] === 'IN_APP') {
-    await dispatchNotification(dispatchInput);
-    return;
-  }
-
-  await dispatchNotificationExplicitChannels({
-    ...dispatchInput,
-    channels: channels as NotificationChannelKey[],
+    channels,
   });
 }

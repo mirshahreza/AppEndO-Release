@@ -16,8 +16,6 @@ import { HttpError } from '../../errors/HttpError';
 import { actorId } from '../users/shared';
 import {
   createChatSession,
-  deleteChatSession,
-  deleteChatSessionById,
   findChatSessionById,
   findChatSessionForUser,
   listAllChatSessions,
@@ -30,6 +28,7 @@ import {
   resolveEffectiveMcpAccessForUser,
 } from './mcpAccess.service';
 import { aiManager } from '../../../core/ai/AiManager';
+import { purgeChatSessions } from './chatSessionPurge.service';
 
 const resolveMcpAccessOptions = () => {
   const settings = aiManager.getSettings();
@@ -90,6 +89,12 @@ const resolveInitialAgentCapabilityScope = async (
 };
 
 export class AiChatHistoryService {
+  /** #31 — whether `userId` owns the chat; another user's chat counts as missing, admins' too. */
+  async isSessionOwnedBy(sessionId: number, userId: number): Promise<boolean> {
+    if (!Number.isInteger(sessionId) || sessionId <= 0 || !userId) return false;
+    return Boolean(await findChatSessionForUser(sessionId, userId));
+  }
+
   async listSessions(actor: ActorContext) {
     const userId = Number(actor.userId || 0);
     if (!userId) {
@@ -186,20 +191,6 @@ export class AiChatHistoryService {
     }
   }
 
-  async deleteSession(actor: ActorContext, sessionId: number) {
-    const userId = Number(actor.userId || 0);
-    if (!userId) {
-      throw new HttpError(401, 'Unauthorized.');
-    }
-
-    const deleted = await deleteChatSession(sessionId, userId, actorId(actor));
-    if (!deleted) {
-      throw new HttpError(404, 'Chat session was not found.');
-    }
-
-    return { body: { success: true as const } };
-  }
-
   async listAllSessions(actor: ActorContext, query: ChatSessionListQuery = {}) {
     if (!actor.isAdmin) {
       throw new HttpError(403, 'Forbidden.');
@@ -240,8 +231,12 @@ export class AiChatHistoryService {
       throw new HttpError(403, 'Forbidden.');
     }
 
-    const deleted = await deleteChatSessionById(sessionId);
-    if (!deleted) {
+    // #31 decision 27 — the same complete delete as the user's own.
+    const result = await purgeChatSessions([sessionId]);
+    if (result.skippedActive.length > 0) {
+      throw new HttpError(409, 'A run in this chat is still going or waiting for approval.');
+    }
+    if (result.deleted.length === 0) {
       throw new HttpError(404, 'Chat session was not found.');
     }
 

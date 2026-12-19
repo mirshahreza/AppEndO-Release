@@ -18,10 +18,12 @@ import { logger } from '../../core/logging/Logger';
 import { hasAdminRole } from '../middleware/auth.middleware';
 import { toActorContext } from '../utils/requestContext';
 import { toFunctionDocAccessPrincipal } from '../utils/functionDocAccess';
+import { resolveRequestAssistantAudience } from '../utils/assistantAudience';
 import { runWithRunAbortSignal } from '../../core/ai/agent/runAbort';
 import {
   listAgentRunEvents,
   readAgentRun,
+  readAgentRunOwnedBy,
   startAgentRun,
   stopAgentRun,
   subscribeAgentRun,
@@ -54,6 +56,7 @@ export class AiController {
     const result = await this.aiService.chat(messages, modelId, pageContext, contextResources, {
       contextEntity,
       auth: req.auth,
+      audience: resolveRequestAssistantAudience(req),
     });
     res.json(result.body);
   }, 'Failed to process AI chat.', {
@@ -184,7 +187,7 @@ export class AiController {
     try {
       const result = await runWithRunAbortSignal(disconnect.signal, () => this.aiService.chatStream(messages, modelId, (delta) => {
         writeEvent({ type: 'delta', text: delta });
-      }, pageContext, contextResources, { contextEntity, auth: req.auth }));
+      }, pageContext, contextResources, { contextEntity, auth: req.auth, audience: resolveRequestAssistantAudience(req) }));
       writeEvent({
         type: 'done',
         text: result.body.text,
@@ -229,6 +232,21 @@ export class AiController {
     const actor = toActorContext(req, hasAdminRole(req));
     const requestedSessionId = Number(req.body?.sessionId);
     const chatSessionId = Number.isInteger(requestedSessionId) && requestedSessionId > 0 ? requestedSessionId : undefined;
+    // A run goes only into the caller's own chat; another user's chat is not found.
+    if (chatSessionId) {
+      let owned: boolean;
+      try {
+        owned = await this.chatHistoryService.isSessionOwnedBy(chatSessionId, actor.userId);
+      } catch (error) {
+        logger.error('AIAPI', 'Agent run could not check its chat', { error });
+        res.status(500).json({ error: 'Failed to start the agent run.' });
+        return;
+      }
+      if (!owned) {
+        res.status(404).json({ error: 'Chat session was not found.' });
+        return;
+      }
+    }
     let run: Awaited<ReturnType<typeof startAgentRun>>;
     try {
       run = await startAgentRun({ userId: actor.userId, trigger: 'chat', ...(chatSessionId ? { chatSessionId } : {}) });
@@ -254,6 +272,8 @@ export class AiController {
         ...(chatSessionId ? { chatSessionId } : {}),
         docAccessPrincipal: toFunctionDocAccessPrincipal(req),
         auth: req.auth,
+        // #31 decision 26 — from the portal the chat comes from, never from a flag in the body.
+        audience: resolveRequestAssistantAudience(req),
       });
     } finally {
       unsubscribe?.();
@@ -270,13 +290,10 @@ export class AiController {
     const actor = toActorContext(req, hasAdminRole(req));
     const runId = String(req.params.runId ?? '').trim();
     const afterSeq = Math.max(0, Number(req.query.after) || 0);
-    const run = runId ? await readAgentRun(runId).catch(() => null) : null;
+    // Only the user who started the run can follow it; another user's run is not found.
+    const run = runId ? await readAgentRunOwnedBy(runId, actor.userId).catch(() => null) : null;
     if (!run) {
       res.status(404).json({ error: 'Run not found.' });
-      return;
-    }
-    if (run.userId !== actor.userId) {
-      res.status(403).json({ error: 'Only the user who started the run can follow it.' });
       return;
     }
 
@@ -378,8 +395,8 @@ export class AiController {
       throw new HttpError(400, 'runId is required.');
     }
     const outcome = await stopAgentRun(runId, actor.userId);
-    if (outcome === 'forbidden') {
-      throw new HttpError(403, 'Only the user who started the run can stop it.');
+    if (outcome === 'not_found') {
+      throw new HttpError(404, 'Run not found.');
     }
     // A run that already ended is not an error: the user's intent (no run) already holds.
     res.json({ success: true, runId, stopped: outcome === 'stopped' });
@@ -944,20 +961,6 @@ export class AiController {
     );
     res.json(result.body);
   }, 'Failed to update chat session.');
-
-  deleteChatSession = asyncHandler(async (req: Request, res: Response) => {
-    const sessionId = Number(req.params.id || 0);
-    if (!sessionId) {
-      res.status(400).json({ success: false, error: 'Invalid chat session id.' });
-      return;
-    }
-
-    const result = await this.chatHistoryService.deleteSession(
-      toActorContext(req, hasAdminRole(req)),
-      sessionId,
-    );
-    res.json(result.body);
-  }, 'Failed to delete chat session.');
 
 
   getProposalOutcomeSummary = asyncHandler(async (req: Request, res: Response) => {

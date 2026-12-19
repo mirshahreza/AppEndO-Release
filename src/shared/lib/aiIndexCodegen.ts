@@ -97,7 +97,7 @@ const LOADER_REF_TO_PAGE: Record<string, string> = {};
 /** Page entries colocated in feature folders (TOK-5 migration). */
 const LOADER_REF_TO_FEATURE_PAGE: Record<string, string> = {
   'core:Dashboard': 'src/features/dashboard/DashboardPage.tsx',
-  'core:Users': 'src/features/users/UsersPage.tsx',
+  'core:Users': 'src/widgets/users/UsersPage.tsx',
   'core:Roles': 'src/features/roles/RolesPage.tsx',
   'core:ComponentDesigner': 'src/features/component-designer/ComponentDesignerPage.tsx',
   'core:PackageManager': 'src/features/packages/PackageManagerPage.tsx',

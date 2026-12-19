@@ -1,0 +1,212 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # main is not tsc-clean. This job fails when the error count rises above
+      # scripts/ci/tsc-error-baseline.txt so a pull request cannot add type errors.
+      - name: Typecheck
+        run: |
+          set +e
+          npm run lint > tsc.txt 2>&1
+          code=$?
+          set -e
+          if grep -q 'FATAL ERROR' tsc.txt; then
+            tail -n 40 tsc.txt
+            exit 1
+          fi
+          node scripts/ci/check-tsc-ran.mjs "${code}" tsc.txt
+          count=$(grep -c 'error TS' tsc.txt || true)
+          baseline=$(tr -d '[:space:]' < scripts/ci/tsc-error-baseline.txt)
+          echo "tsc exit ${code}, errors ${count}, baseline ${baseline}"
+          if [ "${count}" -gt "${baseline}" ]; then
+            echo "Typecheck added errors above the baseline."
+            grep 'error TS' tsc.txt | head -n 40
+            exit 1
+          fi
+          node scripts/ci/check-undefined-names.mjs tsc.txt
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+  unit-tests:
+    name: Unit tests and guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: optional-product exclusion and legacy-reference guards
+        run: npm run test:ci:guards
+
+      # Release-cut unit tests. The orchestrator dry-run needs local package zips
+      # that are not in git, so test:ci leaves that file out.
+      - name: Unit tests
+        run: npm run test:ci
+
+      - name: Model columns match the snapshot
+        run: npx tsx scripts/ci/control-plane-model-columns.ts
+
+      - name: Operator scripts stay on the allowlist
+        run: node scripts/ci/check-operator-scripts.mjs
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # build:app, not `npm run build`. The default build forces an 8 GB heap, which
+      # exceeds the GitHub-hosted runner. 5 GB aborted in Vite while rendering chunks.
+      # 6 GB still fits a 7 GB runner.
+      - name: Production build
+        run: npm run build:app
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+  mssql-e2e:
+    name: SQL Server e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: AppEndO_CI_e2e_1
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Production server bundle
+        run: npm run build:app
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+      - name: Schema, boot, and HTTP flows
+        env:
+          MSSQL_HOST: 127.0.0.1
+          MSSQL_SA_PASSWORD: AppEndO_CI_e2e_1
+          MSSQL_DATABASE: AppEndOCi
+          E2E_PORT: '3017'
+        run: npx tsx scripts/ci/mssql-product-e2e.ts
+
+  model-columns:
+    name: Model columns vs database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: AppEndO_CI_e2e_1
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compare model columns to INFORMATION_SCHEMA
+        env:
+          MSSQL_HOST: 127.0.0.1
+          MSSQL_SA_PASSWORD: AppEndO_CI_e2e_1
+          MSSQL_DATABASE: AppEndOCi
+        run: npx tsx scripts/ci/model-columns-on-db.ts
+
+  prod-startup:
+    name: Prod startup to ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: AppEndO_CI_e2e_1
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Production server bundle
+        run: npm run build:app
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+
+      - name: Measure time to /api/ready
+        env:
+          MSSQL_HOST: 127.0.0.1
+          MSSQL_SA_PASSWORD: AppEndO_CI_e2e_1
+          MSSQL_DATABASE: AppEndOCi
+          E2E_PORT: '3018'
+        run: npx tsx scripts/ci/measure-prod-ready.ts

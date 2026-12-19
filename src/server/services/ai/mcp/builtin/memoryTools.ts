@@ -122,7 +122,7 @@ export const executeWriteMemory = async (args: Record<string, unknown>) => {
 export const createMemoryTools = (): NativeToolDefinition[] => [
   {
     name: READ_MEMORY_TOOL_NAME,
-    description: 'Read a workspace memory entry. Use key _project_notes for operator project notes.',
+    description: 'Read an entry of the shared workspace memory (developers\' project notes and conventions, the same for every developer). Use key _project_notes for operator project notes. Not the current user\'s personal memory: that is already in the system prompt (user memory block).',
     group: 'memory',
     parameters: {
       type: 'object',
@@ -135,7 +135,7 @@ export const createMemoryTools = (): NativeToolDefinition[] => [
   },
   {
     name: WRITE_MEMORY_TOOL_NAME,
-    description: 'Write a workspace memory entry. Use key _project_notes for operator project notes.',
+    description: 'Write an entry of the shared workspace memory (developers\' project notes and conventions, read by every developer\'s runs). Use key _project_notes for operator project notes. Never put a user\'s personal facts or preferences here: use remember_for_me for those.',
     group: 'memory',
     parameters: {
       type: 'object',

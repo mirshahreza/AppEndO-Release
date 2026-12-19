@@ -10,6 +10,15 @@ import {
   mergeDispatchMetadata,
   newMessageDispatchCorrelationId,
 } from './userMessageDispatch.service';
+import { PLATFORM_CHANNEL_KEY } from '../../../shared/api/contracts/messaging/constants';
+import { messagingChannelKey, splitMessagingChannelKey } from '../../../shared/api/contracts/messaging/normalizers';
+import type { MessagingChannelKey, MessagingChannelSendResult } from '../../../shared/api/contracts/messaging/types';
+import {
+  loadMessagingContact,
+  messagingChannelName,
+  sendOnExternalChannel,
+} from '../messaging/messagingChannels.service';
+import { findDefaultMessagingChannel } from '../messaging/messagingSettings';
 
 /**
  * HWF-4.2 — extensible notification channel abstraction (doc-benchmark follow-up). `IN_APP` and
@@ -24,8 +33,21 @@ import {
  * channel, so none of them need to change again when that happens.
  *
  * MSGI-1 — each dispatch also writes `base_user_message_dispatches` (see userMessageDispatch.service).
+ *
+ * #51 / #83 — an operator send (`dispatchNotificationExplicitChannels`) names channel instances
+ * (`<KIND>:<key>`) set up in Settings → Messaging channels. A per-user preference still targets only
+ * IN_APP or EMAIL; EMAIL means the default email channel. The ledger stores the instance key.
  */
-export type NotificationChannelKey = 'IN_APP' | 'EMAIL';
+export type NotificationChannelKey = MessagingChannelKey;
+
+/** Ledger key of the one in-app channel. */
+const IN_APP_CHANNEL: MessagingChannelKey = messagingChannelKey('IN_APP', PLATFORM_CHANNEL_KEY);
+
+/** Ledger key of the default email channel; null when none is set or it is switched off. */
+const defaultEmailChannel = (): MessagingChannelKey | null => {
+  const channel = findDefaultMessagingChannel('EMAIL');
+  return channel?.enabled ? messagingChannelKey('EMAIL', channel.key) : null;
+};
 
 type NotificationDispatchInput = {
   userId: number;
@@ -51,12 +73,14 @@ const sendInApp = async (input: NotificationDispatchInput): Promise<{ inAppNotif
   return { inAppNotificationId: created.id };
 };
 
-const sendEmailChannel = async (input: NotificationDispatchInput): Promise<void> => {
+/** Sends on one email channel instance (`EMAIL:<key>`). */
+const sendEmailChannel = async (input: NotificationDispatchInput, channel: MessagingChannelKey): Promise<void> => {
   const user = await findUserIdEmail(input.userId);
   if (!user?.email) {
     throw new Error(`User #${input.userId} has no email address on file.`);
   }
-  await sendEmail({ to: user.email, subject: input.title, text: input.body });
+  const channelKey = splitMessagingChannelKey(channel)?.key ?? null;
+  await sendEmail({ to: user.email, subject: input.title, text: input.body, channelKey });
 };
 
 const ledgerBase = (input: NotificationDispatchInput, correlationId: string) => ({
@@ -80,13 +104,13 @@ const ledgerBase = (input: NotificationDispatchInput, correlationId: string) => 
 export async function dispatchNotification(input: NotificationDispatchInput): Promise<void> {
   const correlationId = newMessageDispatchCorrelationId();
   const preference = await getUserNotificationPreference(input.userId, input.eventType);
-  const channel = preference?.channel ?? 'IN_APP';
+  const emailChannel = preference?.channel === 'EMAIL' ? defaultEmailChannel() : null;
   const digest = preference?.digest ?? false;
 
-  if (channel === 'EMAIL' && digest) {
+  if (emailChannel && digest) {
     const { id: dispatchId } = await createUserMessageDispatch({
       ...ledgerBase(input, correlationId),
-      channel: 'EMAIL',
+      channel: emailChannel,
       deliveryStatus: 'digest_pending',
     });
     await queueNotificationDigestItem({
@@ -100,12 +124,12 @@ export async function dispatchNotification(input: NotificationDispatchInput): Pr
     return;
   }
 
-  if (channel === 'EMAIL') {
+  if (emailChannel) {
     try {
-      await sendEmailChannel(input);
+      await sendEmailChannel(input, emailChannel);
       await createUserMessageDispatch({
         ...ledgerBase(input, correlationId),
-        channel: 'EMAIL',
+        channel: emailChannel,
         deliveryStatus: 'sent',
       });
       return;
@@ -114,7 +138,7 @@ export async function dispatchNotification(input: NotificationDispatchInput): Pr
       logger.warn('NotificationDispatch', `EMAIL channel failed for user #${input.userId}, falling back to IN_APP: ${safeMessage}`, { userId: input.userId, eventType: input.eventType });
       await createUserMessageDispatch({
         ...ledgerBase(input, correlationId),
-        channel: 'EMAIL',
+        channel: emailChannel,
         deliveryStatus: 'failed',
         errorSummary: safeMessage.slice(0, 500),
         deliveredAt: null,
@@ -122,7 +146,7 @@ export async function dispatchNotification(input: NotificationDispatchInput): Pr
       const { inAppNotificationId } = await sendInApp(input);
       await createUserMessageDispatch({
         ...ledgerBase(input, correlationId),
-        channel: 'IN_APP',
+        channel: IN_APP_CHANNEL,
         deliveryStatus: 'fallback_in_app',
         inAppNotificationId,
       });
@@ -133,72 +157,105 @@ export async function dispatchNotification(input: NotificationDispatchInput): Pr
   const { inAppNotificationId } = await sendInApp(input);
   await createUserMessageDispatch({
     ...ledgerBase(input, correlationId),
-    channel: 'IN_APP',
-    deliveryStatus: 'sent',
+    channel: IN_APP_CHANNEL,
+    deliveryStatus: preference?.channel === 'EMAIL' ? 'fallback_in_app' : 'sent',
     inAppNotificationId,
   });
 }
 
 /**
  * Operator / admin override — deliver through the listed channels immediately (no digest queue, no
- * per-user preference). EMAIL failure still records a failed ledger row; falls back to IN_APP only
- * when EMAIL was the sole requested channel.
+ * per-user preference). Each channel runs on its own and gets its own ledger row and result; one
+ * failing channel does not stop the others. EMAIL failure falls back to IN_APP only when EMAIL was
+ * the sole requested channel.
  */
 export async function dispatchNotificationExplicitChannels(
   input: NotificationDispatchInput & { channels: NotificationChannelKey[] },
-): Promise<void> {
-  const channels = [...new Set(input.channels)];
+): Promise<MessagingChannelSendResult[]> {
+  const channels = [...new Set(input.channels)].filter((channel) => splitMessagingChannelKey(channel) !== null);
   if (channels.length === 0) {
     throw new Error('At least one notification channel is required.');
   }
   const correlationId = newMessageDispatchCorrelationId();
   const base = ledgerBase(input, correlationId);
-  const wantsInApp = channels.includes('IN_APP');
-  const wantsEmail = channels.includes('EMAIL');
+  const results: MessagingChannelSendResult[] = [];
+  const succeeded = (channel: NotificationChannelKey) => results.push({ channel, name: messagingChannelName(channel), ok: true, errorCode: null, safeMessage: null });
+  const failed = (channel: NotificationChannelKey, errorCode: string, safeMessage: string) => results.push({ channel, name: messagingChannelName(channel), ok: false, errorCode, safeMessage });
 
-  if (wantsInApp) {
+  const kindOf = (channel: NotificationChannelKey) => splitMessagingChannelKey(channel)?.kind ?? null;
+  const emailChannels = channels.filter((channel) => kindOf(channel) === 'EMAIL');
+
+  if (channels.some((channel) => kindOf(channel) === 'IN_APP')) {
     const { inAppNotificationId } = await sendInApp(input);
     await createUserMessageDispatch({
       ...base,
-      channel: 'IN_APP',
+      channel: IN_APP_CHANNEL,
       deliveryStatus: 'sent',
       inAppNotificationId,
     });
+    succeeded(IN_APP_CHANNEL);
   }
 
-  if (wantsEmail) {
+  for (const channel of emailChannels) {
     try {
-      await sendEmailChannel(input);
+      await sendEmailChannel(input, channel);
       await createUserMessageDispatch({
         ...base,
-        channel: 'EMAIL',
+        channel,
         deliveryStatus: 'sent',
       });
+      succeeded(channel);
     } catch (error) {
       const safeMessage = error instanceof Error ? error.message : String(error);
       logger.warn(
         'NotificationDispatch',
-        `Explicit EMAIL channel failed for user #${input.userId}: ${safeMessage}`,
+        `Explicit ${channel} channel failed for user #${input.userId}: ${safeMessage}`,
         { userId: input.userId, eventType: input.eventType },
       );
       await createUserMessageDispatch({
         ...base,
-        channel: 'EMAIL',
+        channel,
         deliveryStatus: 'failed',
         errorSummary: safeMessage.slice(0, 500),
         deliveredAt: null,
       });
-      if (!wantsInApp) {
+      failed(channel, 'EMAIL_FAILED', safeMessage.slice(0, 500));
+      if (channels.length === 1) {
         const { inAppNotificationId } = await sendInApp(input);
         await createUserMessageDispatch({
           ...base,
-          channel: 'IN_APP',
+          channel: IN_APP_CHANNEL,
           deliveryStatus: 'fallback_in_app',
           inAppNotificationId,
         });
       }
     }
   }
+
+  const external = channels.filter((channel) => kindOf(channel) === 'PUSH' || kindOf(channel) === 'HTTP');
+  if (external.length > 0) {
+    const contact = await loadMessagingContact(input.userId);
+    for (const channel of external) {
+      const result = contact
+        ? await sendOnExternalChannel(channel, contact, { title: input.title, body: input.body, href: input.href ?? '' })
+        : { ok: false, error: `User #${input.userId} not found.` };
+      await createUserMessageDispatch({
+        ...base,
+        channel,
+        deliveryStatus: result.ok ? 'sent' : 'failed',
+        errorSummary: result.ok ? null : (result.error ?? 'Failed.').slice(0, 500),
+        deliveredAt: result.ok ? undefined : null,
+      });
+      if (result.ok) {
+        succeeded(channel);
+      } else {
+        logger.warn('NotificationDispatch', `${channel} channel failed for user #${input.userId}: ${result.error ?? ''}`, { userId: input.userId, eventType: input.eventType });
+        failed(channel, 'CHANNEL_FAILED', (result.error ?? 'Failed.').slice(0, 500));
+      }
+    }
+  }
+
+  return results;
 }
 
 /** Role fan-out sibling of `dispatchNotification` — each member's own channel preference is resolved and applied individually (a role fan-out is not itself a "user", so it can't carry one shared preference). */

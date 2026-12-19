@@ -36,6 +36,40 @@ describe('capabilities.server_modules', () => {
   });
 });
 
+describe('capabilities.session_context (#30)', () => {
+  it('accepts user and application keys next to a server module, and keeps them', () => {
+    const manifest = scaffoldManifest();
+    manifest.capabilities.server_modules = [{ id: 'context', entry: 'server/context.cjs' }];
+    manifest.capabilities.session_context = [
+      { key: 'tier', scope: 'user', visibility: 'BOTH', label: 'Tier', description: 'Customer tier.' },
+      { key: 'edition', scope: 'application', visibility: 'SERVER', label: 'Edition' },
+    ];
+    const result = validateManifest(manifest);
+    expect(result.errors).toEqual([]);
+    const capabilities = (result.manifest as { capabilities: Record<string, unknown> }).capabilities;
+    expect(capabilities.session_context).toEqual(manifest.capabilities.session_context);
+  });
+
+  it('rejects keys without a server module, bad fields and duplicates', () => {
+    const manifest = scaffoldManifest();
+    manifest.capabilities.session_context = [
+      { key: 'tier', scope: 'user', visibility: 'BOTH', label: 'Tier' },
+      { key: 'tier', scope: 'user', visibility: 'SERVER', label: 'Again' },
+      { key: 'Bad.Key', scope: 'tenant', visibility: 'NONE', label: '', extra: 1 },
+    ];
+    const errors = validateManifest(manifest).errors.filter((e) => e.includes('session_context'));
+    expect(errors).toEqual(expect.arrayContaining([
+      expect.stringContaining('needs a server module'),
+      expect.stringContaining('session_context[1].key "tier" is duplicated'),
+      expect.stringContaining('session_context[2]: unknown field "extra"'),
+      expect.stringContaining('session_context[2].scope'),
+      expect.stringContaining('session_context[2].key'),
+      expect.stringContaining('session_context[2].visibility'),
+      expect.stringContaining('session_context[2].label'),
+    ]));
+  });
+});
+
 describe('validated manifest', () => {
   it('keeps server_modules, api_catalog and per-bundle culture_keys', () => {
     const manifest = scaffoldManifest();

@@ -45,6 +45,17 @@ describe('EndoFormOfferCard', () => {
     expect(screen.getByRole('status').textContent).toBe('endo.formOffer.continued');
   });
 
+  it('names a runtime API by its own title (#31 decision 13)', () => {
+    const runtimeOffer: EndoFormOffer = {
+      ...offer,
+      source: { ...offer.source, formLabel: undefined },
+      titleTexts: { us: 'Add customer', ir: 'افزودن مشتری' },
+    };
+    render(<EndoFormOfferCard offer={runtimeOffer} onOpenForm={vi.fn()} onContinueInChat={vi.fn()} />);
+    // No culture provider in this test: the English title.
+    expect(screen.getByTestId('endo-form-offer-name').textContent).toBe('Add customer');
+  });
+
   it('waits to continue in chat while the chat is busy', () => {
     render(<EndoFormOfferCard offer={offer} disabled onOpenForm={vi.fn()} onContinueInChat={vi.fn()} />);
     expect((screen.getByRole('button', { name: 'endo.formOffer.continue' }) as HTMLButtonElement).disabled).toBe(true);

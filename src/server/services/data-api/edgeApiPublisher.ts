@@ -94,6 +94,13 @@ const readDerivedCodeFingerprint = (
   return typeof fingerprint === 'string' ? fingerprint : null;
 };
 
+const readPublishedChatDescription = (metadataJson: string | null | undefined): unknown => {
+  const operation = parseManagedFunctionMetadata(metadataJson)?.operation;
+  return operation && typeof operation === 'object' && !Array.isArray(operation)
+    ? (operation as { chatDescription?: unknown }).chatDescription
+    : undefined;
+};
+
 /** True when published managed functions already match generated route code (boot-safe no-op). */
 export const isEdgeApiPublishCurrent = (
   definition: EdgeApiDefinition,
@@ -120,6 +127,10 @@ export const isEdgeApiPublishCurrent = (
     });
     const fingerprint = buildCodeFingerprint(code);
     if (readDerivedCodeFingerprint(existing.metadata_json) !== fingerprint) {
+      return false;
+    }
+    // A changed chat description republishes too: the API catalog reads it from the published metadata.
+    if (JSON.stringify(readPublishedChatDescription(existing.metadata_json) ?? null) !== JSON.stringify(operation.chatDescription ?? null)) {
       return false;
     }
   }

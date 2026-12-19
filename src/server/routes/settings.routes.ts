@@ -1,6 +1,7 @@
 import { Router, type Express } from 'express';
 import { SettingsController } from '../controllers/settings.controller';
 import { PerformanceSettingsController } from '../controllers/performanceSettings.controller';
+import { MessagingSettingsController } from '../controllers/messagingSettings.controller';
 import { ApiExposureStatusController } from '../controllers/apiExposureStatus.controller';
 import { RouteLoadingController } from '../controllers/routeLoading.controller';
 import { SessionContextSettingsController } from '../controllers/session-context-settings.controller';
@@ -19,6 +20,7 @@ export const mountSettingsRoutes = (app: Express, deps: SettingsServiceDeps): vo
   const router = Router();
   const performanceController = new PerformanceSettingsController();
   const apiExposureStatusController = new ApiExposureStatusController(deps.settingsPath);
+  const messagingController = new MessagingSettingsController();
 
   router.get('/node', controller.getNodeSettings);
   router.put('/node', controller.putNodeSettings);
@@ -34,6 +36,12 @@ export const mountSettingsRoutes = (app: Express, deps: SettingsServiceDeps): vo
   router.get('/api-exposure/status', apiExposureStatusController.get);
   router.get('/performance', performanceController.get);
   router.put('/performance', performanceController.put);
+  router.get('/messaging', messagingController.get);
+  router.put('/messaging', messagingController.put);
+  router.post('/messaging/channels', messagingController.createChannel);
+  router.put('/messaging/channels/:kind/:key', messagingController.updateChannel);
+  router.delete('/messaging/channels/:kind/:key', messagingController.deleteChannel);
+  router.post('/messaging/test', messagingController.test);
   router.get('/route-loading/config', routeLoadingController.getAdminConfig);
   router.put('/route-loading/config', routeLoadingController.putAdminConfig);
   router.get('/', controller.get);

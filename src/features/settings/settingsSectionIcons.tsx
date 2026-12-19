@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Bot, Database, Cpu, ArrowDownUp, Gauge, Key, KeyRound, Languages, Link2, LoaderCircle, Mail, MessageSquare, Network, PlugZap, Route, ScrollText, Server, ShieldCheck, Smartphone, Sparkles, Tags, Terminal, Type, UserCircle, Users } from 'lucide-react';
+import { BookOpen, Bot, Database, Cpu, ArrowDownUp, Gauge, Key, KeyRound, Languages, Link2, LoaderCircle, MessageSquare, Network, PlugZap, Route, ScrollText, Send, Server, ShieldCheck, Smartphone, Sparkles, Tags, Terminal, Type, UserCircle, Users } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { getSettingsSectionIconClass } from './settingsSectionSemantics';
 import type { SectionId } from './types';
@@ -14,7 +14,7 @@ const SECTION_ICON_MAP: Record<SectionId, React.ComponentType<{ className?: stri
   'web-fonts': Type,
   feedback: MessageSquare,
   'route-loading': LoaderCircle,
-  email: Mail,
+  messaging: Send,
   pwa: Smartphone,
   cache: Database,
   performance: Gauge,

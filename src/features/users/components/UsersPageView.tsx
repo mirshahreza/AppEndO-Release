@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { UsersPageState } from '../hooks/useUsersPage';
 import { USER_SORT_FIELDS } from '../constants';
 import {
@@ -17,14 +17,19 @@ import {
 import { UserHistoryDialog } from './UserHistoryDialog';
 import { EntityFunctionAccessModal } from '../../../shared/ui/EntityFunctionAccessModal';
 import { ListFilterDialog, ListFilterSummaryBand, ListPageShell, useRecordSubjectTimelineCopy } from '../../../shared/ui';
-import { OperatorDirectMessageComposeDialog } from '../../../shared/notifications/OperatorDirectMessageComposeDialog';
+import { SendMessageDialog } from '../../../shared/notifications/SendMessageDialog';
+import type { UserRecord } from '../../../shared/api/queries/users';
+import type { UsersDirectMessageRenderer } from '../types';
 
 type UsersPageViewProps = {
   page: UsersPageState;
+  /** Direct message from the profile modal; given by widgets/users. */
+  renderDirectMessage?: UsersDirectMessageRenderer;
 };
 
-export const UsersPageView: React.FC<UsersPageViewProps> = ({ page }) => {
+export const UsersPageView: React.FC<UsersPageViewProps> = ({ page, renderDirectMessage }) => {
   const timelineCopy = useRecordSubjectTimelineCopy();
+  const [directMessageUser, setDirectMessageUser] = useState<UserRecord | null>(null);
   return (
   <ListPageShell onGridScroll={page.onGridScroll}>
     <UserFilterToolbar
@@ -110,6 +115,8 @@ export const UsersPageView: React.FC<UsersPageViewProps> = ({ page }) => {
         onClose={page.cancelEdit}
         onSubmit={page.handleEditSubmit}
         onImageReadError={() => page.setEditError('Failed to read selected image.')}
+        onSendMessage={page.isAdmin ? () => page.openNotifyTarget(page.editingUser) : undefined}
+        onDirectMessage={renderDirectMessage ? () => setDirectMessageUser(page.editingUser) : undefined}
       />
     ) : null}
 
@@ -179,17 +186,17 @@ export const UsersPageView: React.FC<UsersPageViewProps> = ({ page }) => {
       onClose={page.closeHistory}
     />
 
-    <OperatorDirectMessageComposeDialog
-      open={Boolean(page.notifyTargetUser)}
-      onOpenChange={(open) => {
-        if (!open) {
-          page.closeNotifyTarget();
-        }
-      }}
-      initialRecipientUserId={page.notifyTargetUser?.id ?? null}
-      initialRecipientUsername={page.notifyTargetUser?.username ?? null}
-      onSent={page.closeNotifyTarget}
+    <SendMessageDialog
+      recipient={page.notifyTargetUser ? { id: page.notifyTargetUser.id, username: page.notifyTargetUser.username } : null}
+      onClose={page.closeNotifyTarget}
     />
+
+    {directMessageUser && renderDirectMessage
+      ? renderDirectMessage({
+        recipient: { id: directMessageUser.id, username: directMessageUser.username },
+        onClose: () => setDirectMessageUser(null),
+      })
+      : null}
 
     <UsersToast toast={page.toast} />
     <ListFilterDialog {...page.filterDialogProps} />

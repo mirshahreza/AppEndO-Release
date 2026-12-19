@@ -1,6 +1,9 @@
 import { aiManager } from '../../../core/ai/AiManager';
 import { HttpError } from '../../errors/HttpError';
 import { resolveFieldAssistChatModelId } from '../ai/fieldAssistModelResolver';
+import { z } from 'zod';
+import type { DraftTaskRoute } from '../ai/localModels/draftTasks';
+import { completeDraftTask, routeDraftTask } from '../ai/localModels/structuredDraft';
 import type { SchemaRelationEdge } from '../../../shared/api/contracts/data-sources/schemaRelations';
 import type { SchemaFieldInfo } from '../../utils/dataSourceSchemaIntrospection';
 import {
@@ -23,6 +26,13 @@ import {
 } from '../../../shared/api/contracts/db-enrichment';
 import type { DbEnrichmentJobEnvelope } from '../../domain/jobs/jobTypes';
 import * as dbEnrichmentRepository from '../../domain/db-enrichment/dbEnrichmentRepository';
+import { listEdgeModels } from '../data-api/edgeModelStore';
+import {
+  isPersonalColumn,
+  maskPersonalValues,
+  personalMaskContextFor,
+  resolveModelPrivacyPolicy,
+} from '../ai/privacy/cloudModelPrivacy';
 
 /**
  * Cap on distinct values fetched for a non-FK candidate column before treating it as "too big to
@@ -186,31 +196,40 @@ const mapRelationsKnowledge = (edges: SchemaRelationEdge[]): DbEnrichmentRelatio
   }))
 );
 
-/**
- * One LLM call for a batch, with a single corrective retry if the response isn't valid JSON
- * with a non-empty "columns" array - local models occasionally wrap JSON in prose or drop the
- * array entirely, and a cheap self-correction round recovers most of those for free.
- */
-const callEnrichmentModel = async (modelId: string, userContent: string): Promise<LlmTableResult> => {
-  const firstRaw = await aiManager.processChat([{ role: 'user', content: userContent }], modelId, DB_ENRICHMENT_SYSTEM_PROMPT);
-  const firstParsed = parseLlmTableResult(firstRaw);
-  if (Array.isArray(firstParsed.columns) && firstParsed.columns.length > 0) {
-    return firstParsed;
-  }
+/** #31 A5 — the answer's schema: structured output, and repair rounds from the model profile. */
+const enrichmentAnswerSchema = z.object({
+  tablePurpose: z.string().optional(),
+  columns: z.array(z.object({
+    columnName: z.string(),
+    reasoning: z.string().optional(),
+    meaning: z.string(),
+    valueGlossary: z.array(z.object({ value: z.string(), meaning: z.string() })).optional(),
+    ambiguous: z.boolean(),
+    ambiguityReason: z.string().optional(),
+  })).min(1),
+});
 
-  const retryRaw = await aiManager.processChat(
-    [
-      { role: 'user', content: userContent },
-      { role: 'assistant', content: firstRaw },
-      {
-        role: 'user',
-        content: 'That response was not a valid JSON object matching the required schema, or its "columns" array was empty. Reply again with ONLY the JSON object described in the system instructions, nothing else.',
-      },
-    ],
-    modelId,
-    DB_ENRICHMENT_SYSTEM_PROMPT,
-  );
-  return parseLlmTableResult(retryRaw);
+/** Which model enriches, and where a fallback from the routed local model is written. */
+type EnrichmentModel = { route: DraftTaskRoute; emit?: EnrichmentEmit };
+
+/**
+ * One LLM call for a batch. A reply that is not valid JSON with a non-empty "columns" array gets
+ * the repair rounds of the model profile (local models occasionally wrap JSON in prose or drop the
+ * array); a routed local model that still fails hands the batch once to the default model, and the
+ * run log says so.
+ */
+const callEnrichmentModel = async (model: EnrichmentModel, userContent: string): Promise<LlmTableResult> => {
+  const completion = await completeDraftTask({
+    route: model.route,
+    messages: [{ role: 'user', content: userContent }],
+    system: DB_ENRICHMENT_SYSTEM_PROMPT,
+    schema: enrichmentAnswerSchema,
+    schemaName: 'table_enrichment',
+  });
+  if (completion.fellBack) {
+    await model.emit?.(`Local model ${model.route.modelId} could not answer; used ${completion.modelId} for this batch.`);
+  }
+  return parseLlmTableResult(completion.text);
 };
 
 type ColumnVote = {
@@ -367,7 +386,7 @@ const isTied = (votes: ColumnVote[]): boolean => {
  * across all tied columns in the batch, not one call per column) before falling back to ambiguous.
  */
 const resolveColumnBatch = async (
-  modelId: string,
+  model: EnrichmentModel,
   dialectLabel: string,
   item: { objectType: 'TABLE' | 'VIEW'; name: string },
   allColumnsLine: string,
@@ -392,7 +411,7 @@ const resolveColumnBatch = async (
   ].join('\n');
 
   const initialPasses = await Promise.all(
-    Array.from({ length: SELF_CONSISTENCY_PASSES }, () => callEnrichmentModel(modelId, userContent)),
+    Array.from({ length: SELF_CONSISTENCY_PASSES }, () => callEnrichmentModel(model, userContent)),
   );
 
   let tablePurpose = extractTablePurpose(initialPasses);
@@ -405,7 +424,7 @@ const resolveColumnBatch = async (
 
   const tiedColumns = batch.filter((candidate) => isTied(voteMap.get(candidate.field.name)!));
   if (tiedColumns.length > 0) {
-    const tieBreakPass = await callEnrichmentModel(modelId, userContent);
+    const tieBreakPass = await callEnrichmentModel(model, userContent);
     if (!tablePurpose) {
       tablePurpose = extractTablePurpose([tieBreakPass]);
     }
@@ -436,10 +455,11 @@ const enrichTable = async (
   dialectLabel: string,
   dataSourceId: string,
   runId: number,
-  modelId: string,
+  route: DraftTaskRoute,
   item: { objectType: 'TABLE' | 'VIEW'; name: string },
   emit?: EnrichmentEmit,
 ): Promise<EnrichTableResult> => {
+  const model: EnrichmentModel = { route, emit };
   const fields = (await dataSourcesService.listObjectFields(dataSourceId, item.objectType, item.name)).body.items;
   const relations = (await dataSourcesService.listObjectRelations(dataSourceId, item.objectType, item.name)).body.data.relations;
   const outgoingEdges = relations.filter((edge) => edge.fromTable === item.name);
@@ -489,8 +509,19 @@ const enrichTable = async (
     return { columnsResolved: resolvedColumns.length, columnsAmbiguous: 0, questionsCreated: 0 };
   }
 
+  // #31 decisions 17 and 27 — a cloud model gets sample values only while the setting allows it,
+  // and never values of personal columns (semantic layer marks or personal-looking names).
+  // #31 A5 — a routed batch may fall back to the default model, so its privacy rules apply.
+  const privacy = resolveModelPrivacyPolicy(aiManager.getSettings(), route.privacyModelId);
+  const samplesWithheld = !privacy.sampleDataAllowed;
+  const personalContext = privacy.local
+    ? null
+    : personalMaskContextFor(listEdgeModels, { dataSourceId, objectName: item.name });
   const sampled = await mapWithConcurrency(candidates, ENRICHMENT_LLM_CONCURRENCY, async (candidate) => {
-    if (SENSITIVE_COLUMN_PATTERN.test(candidate.field.name)) {
+    if (samplesWithheld || SENSITIVE_COLUMN_PATTERN.test(candidate.field.name)) {
+      return candidate;
+    }
+    if (personalContext && isPersonalColumn(candidate.field.name, personalContext)) {
       return candidate;
     }
     if (candidate.fkTargetTable) {
@@ -504,7 +535,10 @@ const enrichTable = async (
         if (!sql) return candidate;
         const rows = (await dataSourcesService.executeDataSourceQuery({ dataSourceId, sql })).body.data;
         if (Array.isArray(rows) && rows.length > 0 && rows.length <= MAX_DISTINCT_VALUES) {
-          return { ...candidate, fkGlossarySample: rows };
+          const targetContext = privacy.local
+            ? null
+            : personalMaskContextFor(listEdgeModels, { dataSourceId, objectName: candidate.fkTargetTable });
+          return { ...candidate, fkGlossarySample: targetContext ? maskPersonalValues(rows, targetContext) : rows };
         }
       } catch {
         // fall through with no sample
@@ -532,7 +566,8 @@ const enrichTable = async (
     return candidate;
   });
 
-  const undiscoverable = sampled.filter((candidate) => (
+  // With samples withheld every column goes to the model by name and type alone.
+  const undiscoverable = samplesWithheld ? [] : sampled.filter((candidate) => (
     !candidate.fkTargetTable && !candidate.fkGlossarySample && !candidate.distinctValueSample
   ));
   const llmCandidates = sampled.filter((candidate) => !undiscoverable.includes(candidate));
@@ -611,7 +646,7 @@ const enrichTable = async (
     const processBatch = async (batch: CandidateColumn[]): Promise<void> => {
       try {
         const { tablePurpose: batchTablePurpose, results } = await resolveColumnBatch(
-          modelId,
+          model,
           dialectLabel,
           item,
           allColumnsLine,
@@ -791,7 +826,15 @@ export const runEnrichment = async (
   let questionsCreatedTotal = 0;
   const tableConfidences: { confidence: number; columnCount: number }[] = [];
 
-  await emit(`Using model ${modelId}.`);
+  // #31 A5 — hybrid routing: the labels go to the local model when the run uses the default model.
+  const route = routeDraftTask(
+    'db-enrichment-labels',
+    modelId,
+    modelId === aiManager.getSettings()?.defaultModelId ? undefined : modelId,
+  );
+  await emit(route.routedToLocal
+    ? `Using local model ${route.modelId} (default model ${modelId} if it fails).`
+    : `Using model ${modelId}.`);
   await emit(`Found ${objects.length} table(s)/view(s) to enrich.`);
 
   for (const object of objects) {
@@ -801,7 +844,7 @@ export const runEnrichment = async (
         source.type,
         envelope.dataSourceId,
         envelope.runId,
-        modelId,
+        route,
         object,
         emit,
       );
@@ -951,11 +994,11 @@ export const draftQuestionAnswer = async (
 
   let raw: string;
   try {
-    raw = await aiManager.processChat(
-      [{ role: 'user', content: userContent }],
-      modelId,
-      QUESTION_DRAFT_SYSTEM_PROMPT,
-    );
+    raw = (await completeDraftTask({
+      route: routeDraftTask('db-enrichment-question-draft', modelId, requestedModelId, settings),
+      messages: [{ role: 'user', content: userContent }],
+      system: QUESTION_DRAFT_SYSTEM_PROMPT,
+    })).text;
   } catch (error) {
     throw new HttpError(502, error instanceof Error ? error.message : 'Failed to generate a draft answer.');
   }

@@ -64,12 +64,12 @@ describe('dispatchNotification — successful EMAIL send (mocked, HWF-4.2)', () 
 
     await dispatchNotification({ userId: 7, title: 'Hi', body: 'Body', eventType: 'workflow.comment' });
 
-    expect(sendEmail).toHaveBeenCalledWith({ to: 'user@example.test', subject: 'Hi', text: 'Body' });
+    expect(sendEmail).toHaveBeenCalledWith({ to: 'user@example.test', subject: 'Hi', text: 'Body', channelKey: 'platform' });
     expect(createUserNotification).not.toHaveBeenCalled();
     expect(queueNotificationDigestItem).not.toHaveBeenCalled();
     expect(createUserMessageDispatch).toHaveBeenCalledWith(expect.objectContaining({
       userId: 7,
-      channel: 'EMAIL',
+      channel: 'EMAIL:platform',
       deliveryStatus: 'sent',
     }));
   });

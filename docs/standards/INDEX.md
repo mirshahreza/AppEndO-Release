@@ -62,6 +62,7 @@ Machine index of the same constraints: [`src/config/projectStandards.ts`](../../
 | Record Policy (Capability ≠ Scope) | [`record-policy.md`](./record-policy.md) | `record-policy` |
 | Record event log (append-only history, timeline, client metadata) | [`record-event-log.md`](./record-event-log.md) | `record-event-log` |
 | User message inbox (MSGI dispatch ledger, Messages vs work items) | [`user-message-inbox.md`](./user-message-inbox.md) | `user-message-inbox` |
+| Messaging channels (in-app, email, push, HTTP webhooks/APIs incl. SMS; Settings → Messaging channels) | [`messaging-channels.md`](./messaging-channels.md) | `messaging-channels` |
 | Platform Ops Dashboards (Insights canvases, Home widget, `base_ops_*`) | [`platform-ops-dashboards.md`](./platform-ops-dashboards.md) | `platform-ops-dashboards` |
 | Cache key format | [`cache-keys.md`](./cache-keys.md) | `cache-keys` |
 | API exposure, rate limits, client IP, nginx snippet | [`api-exposure.md`](./api-exposure.md) · [`api-inventory.md`](./api-inventory.md) | `api-exposure` |

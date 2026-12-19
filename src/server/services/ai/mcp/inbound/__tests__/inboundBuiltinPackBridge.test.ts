@@ -5,10 +5,13 @@ import { DEFAULT_ENABLED_CAPABILITY_PACK_IDS } from '../../../../../../shared/ap
 import { aiManager } from '../../../../../../core/ai/AiManager';
 import {
   createInboundPackToolRegistry,
+  inboundToolArguments,
+  inboundToolParameters,
   INBOUND_MCP_EXCLUDED_TOOL_NAMES,
   isInboundMcpToolExcluded,
   resolveInboundCapabilityPackIds,
   toolParametersToZodShape,
+  toolResultToMcpResponse,
   wireInboundBuiltinPackTools,
 } from '../inboundBuiltinPackBridge';
 
@@ -80,5 +83,37 @@ describe('inboundBuiltinPackBridge', () => {
     const count = wireInboundBuiltinPackTools(server, ['appendo-standards']);
     // verify_typecheck and run_command (#201) are registered but never wired for outside MCP clients.
     expect(count).toBe(3);
+  });
+});
+
+describe('inbound MCP privacy (#31 decisions 17 and 27)', () => {
+  const schema = {
+    type: 'object' as const,
+    properties: { sql: { type: 'string' }, includeRowsForModel: { type: 'boolean', description: 'x' } },
+    required: ['sql'],
+  };
+
+  it('always asks data tools for their rows and does not offer includeRowsForModel', () => {
+    expect(Object.keys(inboundToolParameters(schema).properties)).toEqual(['sql']);
+    expect(inboundToolArguments(schema, { sql: 'SELECT 1' })).toEqual({ sql: 'SELECT 1', includeRowsForModel: true });
+    const plain = { type: 'object' as const, properties: { path: { type: 'string' } } };
+    expect(inboundToolParameters(plain)).toBe(plain);
+    expect(inboundToolArguments(plain, { path: 'a' })).toEqual({ path: 'a' });
+  });
+
+  it('masks personal values for the outside client (treated as a cloud model) and never sends the UI attachment', () => {
+    const response = toolResultToMcpResponse('query_readonly', { dataSourceId: 'ds_x', includeRowsForModel: true }, {
+      ok: true,
+      summary: 'Query returned 1 row(s).',
+      data: { rows: [{ id: 1, mobile: '09121234567', national_code: '0012345678', total: 4 }] },
+      uiAttachment: { kind: 'table', columns: ['id'], rows: [{ id: 1, mobile: '09121234567' }], rowCount: 1, truncated: false },
+    });
+    const text = response.content[0]!.text;
+    expect(text).toContain('«masked:phone»');
+    expect(text).toContain('«masked:national_id»');
+    expect(text).toContain('"total": 4');
+    expect(text).not.toContain('09121234567');
+    expect(text).not.toContain('uiAttachment');
+    expect(text).not.toContain('rowsShownToUser');
   });
 });

@@ -8,6 +8,7 @@ import type {
   ApiCatalogQuotaInput,
   ApiCatalogSettingsDto,
 } from '../contracts/api-catalog/types';
+import type { DraftChatDescriptionRequest, DraftChatDescriptionResponse } from '../contracts/api-catalog/chatDescription';
 
 /** #321 — Settings → API catalog. */
 
@@ -124,5 +125,15 @@ export function useDeleteApiCatalogQuotaMutation() {
       unwrap(await apiDelete<unknown>(`/api/api-catalog/quotas/${encodeURIComponent(id)}`), 'Failed to delete the call quota.');
     },
     onSuccess: () => client.invalidateQueries({ queryKey: quotasKey }),
+  });
+}
+
+/** #31 (decision 13) — the assistant drafts a runtime API's chat description; nothing is saved. */
+export function useDraftChatDescriptionMutation() {
+  return useMutation({
+    mutationFn: async (request: DraftChatDescriptionRequest) => unwrap(
+      await apiPost<DraftChatDescriptionResponse>('/api/api-catalog/draft-description', request),
+      'Failed to draft the chat description.',
+    ),
   });
 }

@@ -43,6 +43,8 @@ export const OUTBOUND_TOOL_NAMES: ReadonlySet<string> = new Set([
 /** Tools that change something without asking the user first. */
 export const UNASKED_WRITE_TOOL_NAMES: ReadonlySet<string> = new Set([
   'write_memory',
+  'remember_for_me',
+  'forget_for_me',
   'evict_cache_key',
   'run_job',
   'invoke_workflow_action',

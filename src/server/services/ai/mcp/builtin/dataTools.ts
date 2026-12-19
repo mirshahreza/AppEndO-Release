@@ -7,6 +7,30 @@ import {
   toApiDataSource,
 } from '../../../../db/dataSourcesStore';
 import {
+  buildReadOnlyConnectionSource,
+  readQueryReadonlyLimits,
+  runOnReadOnlyConnection,
+  type QueryReadonlyLimits,
+  type ReadOnlyQueryRunner,
+} from '../../../data-sources/readOnlyConnection';
+import {
+  applyRowLimit,
+  checkReferencedSchemas,
+  isReadOnlySqlDialect,
+  parseReadOnlySql,
+} from './readOnlySql';
+import {
+  edgeModelSemanticDigest,
+  type EdgeModelDefinition,
+} from '../../../../../shared/api/contracts/data-api';
+import { listEdgeModels } from '../../../data-api/edgeModelStore';
+import {
+  INCLUDE_ROWS_FOR_MODEL_ARG,
+  INCLUDE_ROWS_FOR_MODEL_PARAMETER,
+  parseIncludeRowsForModel,
+  splitRowsForChat,
+} from '../../privacy/dataResultForChat';
+import {
   listDataSourceObjectFields,
   listDataSourceSchemaObjects,
   type SchemaObjectType,
@@ -16,24 +40,22 @@ export const LIST_DATA_SOURCES_TOOL_NAME = 'list_data_sources';
 export const DESCRIBE_SCHEMA_TOOL_NAME = 'describe_schema';
 export const QUERY_READONLY_TOOL_NAME = 'query_readonly';
 
-const QUERY_READONLY_MAX_ROWS = 100;
 const QUERY_READONLY_MAX_BYTES = 256_000;
-
-const SQL_DATA_SOURCE_TYPES = new Set([
-  'PostgreSQL',
-  'MySQL',
-  'Oracle',
-  'SQL Server',
-  'SQLite',
-]);
 
 const SCHEMA_OBJECT_TYPES = new Set<SchemaObjectType>(['TABLE', 'VIEW', 'PROCEDURE', 'FUNCTION']);
 
-const FORBIDDEN_SQL_PATTERN = /\b(insert|update|delete|merge|drop|alter|truncate|create|replace|grant|revoke|execute|exec|call|into\s+outfile)\b/i;
+export { validateReadOnlySql } from './readOnlySql';
+export type { QueryReadonlyLimits } from '../../../data-sources/readOnlyConnection';
 
 export type DataToolsDeps = {
   getSettingsPath: () => string;
+  /** Edge models, for the semantic layer `describe_schema` adds (decision 16). */
+  listModels: () => readonly EdgeModelDefinition[];
+  /** Main connection: schema browsing only. `query_readonly` never uses it. */
   edgeDbQuery: EdgeDbQueryFn;
+  /** Runs `query_readonly` on the data source's read-only login. */
+  readOnlyQuery: ReadOnlyQueryRunner;
+  getQueryReadonlyLimits: () => QueryReadonlyLimits;
 };
 
 export const sanitizeDataSourceForAgent = (
@@ -51,39 +73,10 @@ export const sanitizeDataSourceForAgent = (
   created_at: source.created_at,
   updated_at: source.updated_at,
   hasPassword: source.hasPassword,
+  /** Whether `query_readonly` can run here: an admin set a read-only login. */
+  readOnlyAccessConfigured: source.readOnlyAccess.configured,
+  allowedSchemas: source.readOnlyAccess.allowedSchemas,
 });
-
-const stripSqlComments = (sql: string): string => (
-  sql
-    .replace(/--[^\n\r]*/g, ' ')
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-);
-
-export const validateReadOnlySql = (
-  sql: string,
-): { ok: true } | { ok: false; reason: string } => {
-  const trimmed = sql.trim();
-  if (!trimmed) {
-    return { ok: false, reason: 'SQL is empty.' };
-  }
-
-  const withoutComments = stripSqlComments(trimmed);
-  if (FORBIDDEN_SQL_PATTERN.test(withoutComments)) {
-    return { ok: false, reason: 'Only read-only SELECT queries are allowed.' };
-  }
-
-  const normalized = withoutComments.trim().toLowerCase();
-  if (!/^(select|with|pragma)\b/.test(normalized)) {
-    return { ok: false, reason: 'Query must start with SELECT, WITH, or PRAGMA.' };
-  }
-
-  const withoutTrailingSemicolon = withoutComments.replace(/;\s*$/, '');
-  if (withoutTrailingSemicolon.includes(';')) {
-    return { ok: false, reason: 'Multiple SQL statements are not allowed.' };
-  }
-
-  return { ok: true };
-};
 
 const parseSchemaObjectType = (value: unknown): SchemaObjectType | null => {
   const normalized = String(value || '').trim().toUpperCase();
@@ -110,8 +103,22 @@ const resolveDataSource = (settingsPath: string, dataSourceId: string) => {
   return { ok: true as const, source };
 };
 
-const truncateQueryResult = (rows: unknown[]): { rows: unknown[]; truncated: boolean } => {
-  const limited = rows.slice(0, QUERY_READONLY_MAX_ROWS);
+const modelNameLookup = (models: readonly EdgeModelDefinition[]) => {
+  const byId = new Map(models.map((model) => [model.id, model.objectName]));
+  return (modelId: string): string | null => byId.get(modelId) ?? null;
+};
+
+/** The data source's Edge models that have a semantic layer. */
+const semanticModelsOf = (deps: DataToolsDeps, dataSourceId: string) => {
+  const models = deps.listModels();
+  return {
+    modelName: modelNameLookup(models),
+    models: models.filter((model) => model.dataSourceId === dataSourceId && model.semantic),
+  };
+};
+
+const truncateQueryResult = (rows: unknown[], maxRows: number): { rows: unknown[]; truncated: boolean } => {
+  const limited = rows.slice(0, maxRows);
   let serialized = JSON.stringify(limited);
   let truncated = limited.length < rows.length;
 
@@ -173,6 +180,10 @@ export const executeDescribeSchema = async (
       },
     );
 
+    const { models, modelName } = semanticModelsOf(deps, resolved.source.id);
+    const model = models.find((item) => item.objectType === objectType && item.objectName.toLowerCase() === objectName.toLowerCase());
+    const semantic = model ? edgeModelSemanticDigest(model.semantic, modelName) : undefined;
+
     return {
       ok: true as const,
       summary: `Described ${objectType} "${objectName}" on ${resolved.source.name} (${fields.length} field(s)).`,
@@ -182,6 +193,7 @@ export const executeDescribeSchema = async (
         objectType,
         objectName,
         fields,
+        ...(model && semantic ? { edgeModelId: model.id, semantic } : {}),
       },
     };
   }
@@ -219,6 +231,19 @@ export const executeDescribeSchema = async (
 
   const totalObjects = Object.values(catalog).reduce((count, names) => count + names.length, 0);
 
+  // What the listed tables mean and what people call them, so a Persian word finds its table.
+  const { models: semanticModels } = semanticModelsOf(deps, resolved.source.id);
+  const meanings: Record<string, { description?: string; synonyms?: NonNullable<EdgeModelDefinition['semantic']>['synonyms'] }> = {};
+  for (const model of semanticModels) {
+    if (!catalog[model.objectType].includes(model.objectName)) continue;
+    const digest = edgeModelSemanticDigest(model.semantic);
+    if (!digest?.description && !digest?.synonyms) continue;
+    meanings[model.objectName] = {
+      ...(digest.description ? { description: digest.description } : {}),
+      ...(digest.synonyms ? { synonyms: digest.synonyms } : {}),
+    };
+  }
+
   return {
     ok: true as const,
     summary: objectType
@@ -228,6 +253,7 @@ export const executeDescribeSchema = async (
       dataSourceId: resolved.source.id,
       dataSourceName: resolved.source.name,
       catalog,
+      ...(Object.keys(meanings).length > 0 ? { meanings } : {}),
     },
   };
 };
@@ -257,51 +283,68 @@ export const executeQueryReadonly = async (
   if (!resolved.ok) {
     return resolved;
   }
+  const { source } = resolved;
 
-  if (!SQL_DATA_SOURCE_TYPES.has(resolved.source.type)) {
+  if (!isReadOnlySqlDialect(source.type)) {
     return {
       ok: false as const,
-      summary: `query_readonly supports SQL data sources only (not ${resolved.source.type}).`,
+      summary: `query_readonly supports SQL Server, PostgreSQL, MySQL and Oracle data sources only (not ${source.type}).`,
       error: 'unsupported_data_source_type',
     };
   }
 
-  const validation = validateReadOnlySql(sql);
-  if (!validation.ok) {
+  const access = source.readOnlyAccess;
+  if (!access || !access.password) {
     return {
       ok: false as const,
-      summary: validation.reason,
-      error: 'invalid_sql',
+      summary: `Data source "${source.name}" has no read-only login for the assistant. An admin must set one in Data Sources → edit "${source.name}" → Read-only access for the assistant (setup scripts: docs/how-to/query-readonly-login/).`,
+      error: 'read_only_login_missing',
     };
   }
 
-  try {
-    const queryResult = await deps.edgeDbQuery(
-      sql.trim(),
-      params,
-      {
-        dataSourceId: resolved.source.id,
-        database: resolved.source.database,
-      },
-    );
+  const parsed = parseReadOnlySql(sql, source.type);
+  if (!parsed.ok) {
+    return { ok: false as const, summary: parsed.reason, error: 'invalid_sql' };
+  }
 
-    const { rows, truncated } = truncateQueryResult(
-      Array.isArray(queryResult.data) ? queryResult.data : [],
-    );
+  const schemaCheck = checkReferencedSchemas(parsed.tokens, source.type, access.allowedSchemas, source.database ?? '');
+  if (!schemaCheck.ok) {
+    return { ok: false as const, summary: schemaCheck.reason, error: schemaCheck.error };
+  }
+
+  const limits = deps.getQueryReadonlyLimits();
+  const limited = applyRowLimit(parsed, source.type, limits.maxRows + 1);
+  if (!limited.ok) {
+    return { ok: false as const, summary: limited.reason, error: 'invalid_sql' };
+  }
+
+  try {
+    const connection = buildReadOnlyConnectionSource(source, access, limits.timeoutMs);
+    const fetched = await deps.readOnlyQuery(connection, limited.sql, params);
+    const hitRowLimit = fetched.length > limits.maxRows;
+    const { rows, truncated: truncatedBySize } = truncateQueryResult(fetched, limits.maxRows);
+    const truncated = hitRowLimit || truncatedBySize;
+    // #31 decision 17 — the rows go to the chat as a table; the model gets a summary unless it asked.
+    const { forModel, uiAttachment } = splitRowsForChat(rows as Array<Record<string, unknown>>, {
+      truncated,
+      includeRowsForModel: parseIncludeRowsForModel(args[INCLUDE_ROWS_FOR_MODEL_ARG]),
+    });
 
     return {
       ok: true as const,
       summary: truncated
-        ? `Query returned ${rows.length} row(s) (truncated to read-only limits).`
+        ? `Query returned ${rows.length} row(s) (truncated: more rows exist than the read-only limit of ${limits.maxRows}).`
         : `Query returned ${rows.length} row(s).`,
       data: {
-        dataSourceId: resolved.source.id,
-        dataSourceName: resolved.source.name,
+        dataSourceId: source.id,
+        dataSourceName: source.name,
         count: rows.length,
         truncated,
-        rows,
-        source: queryResult.source,
+        maxRows: limits.maxRows,
+        ...forModel,
+        source: { id: source.id, name: source.name, type: source.type },
       },
+      uiAttachment,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -317,9 +360,12 @@ export const createDefaultDataToolsDeps = (): DataToolsDeps => {
   const settingsPath = path.join(process.cwd(), 'settings.json');
   return {
     getSettingsPath: () => settingsPath,
+    listModels: listEdgeModels,
     edgeDbQuery: createEdgeDbQueryExecutor({
       getDataSources: () => getDataSourcesFromSettings(settingsPath),
     }),
+    readOnlyQuery: runOnReadOnlyConnection,
+    getQueryReadonlyLimits: () => readQueryReadonlyLimits(settingsPath),
   };
 };
 
@@ -336,7 +382,7 @@ export const createDataTools = (deps: DataToolsDeps): NativeToolDefinition[] => 
   },
   {
     name: DESCRIBE_SCHEMA_TOOL_NAME,
-    description: 'Describe schema objects on a data source. Omit objectName for full catalog; provide objectType + objectName for field details.',
+    description: 'Describe schema objects on a data source. Omit objectName for full catalog (plus meanings: what modeled tables are and their Persian/English/Arabic synonyms); provide objectType + objectName for field details and, when modeled, its semantic layer (column meanings, synonyms, enum values, relationships).',
     group: 'data',
     parameters: {
       type: 'object',
@@ -360,7 +406,7 @@ export const createDataTools = (deps: DataToolsDeps): NativeToolDefinition[] => 
   },
   {
     name: QUERY_READONLY_TOOL_NAME,
-    description: 'Run a read-only SQL query (SELECT/WITH/PRAGMA) against a SQL data source. Uses ? bind parameters.',
+    description: 'Run one read-only SQL query (SELECT or WITH) on a SQL data source, as its read-only login, limited to its allowed schemas, a timeout and a row limit (truncated=true when more rows exist). Uses ? bind parameters. The user sees the returned rows as a table; you get a summary unless includeRowsForModel is true. Prefer SQL that computes the answer (COUNT, SUM, GROUP BY) over reading rows. For a data question, call find_verified_queries first: a verified answer of kind sql runs here with its SQL, adapted only in its values.',
     group: 'data',
     parameters: {
       type: 'object',
@@ -377,6 +423,7 @@ export const createDataTools = (deps: DataToolsDeps): NativeToolDefinition[] => 
           type: 'string',
           description: 'Optional bind parameters array (JSON array).',
         },
+        [INCLUDE_ROWS_FOR_MODEL_ARG]: INCLUDE_ROWS_FOR_MODEL_PARAMETER,
       },
       required: ['dataSourceId', 'sql'],
     },

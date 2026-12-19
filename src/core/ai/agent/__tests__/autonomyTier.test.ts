@@ -4,6 +4,7 @@ import {
   isAutoApplyAllowedForTier,
   resolveAutonomyAccessForRoles,
   resolveAutonomyTierForRoles,
+  resolveAutonomyTierForRun,
 } from '../autonomyTier';
 
 describe('#31 autonomy tier', () => {
@@ -31,6 +32,15 @@ describe('#31 autonomy tier', () => {
     expect(resolveAutonomyTierForRoles(['REVIEWER', 'JUNIOR'], undefined, ceilings)).toBe('ADVISOR_ONLY');
     expect(resolveAutonomyAccessForRoles(['JUNIOR'], ceilings)).toEqual({ defaultTier: 'ADVISOR_ONLY', allowedTiers: ['ADVISOR_ONLY'] });
     expect(resolveAutonomyAccessForRoles(['REVIEWER'], ceilings).allowedTiers).toEqual(['ADVISOR_ONLY', 'CO_PILOT']);
+  });
+
+  it('#31 decision 20: a run is capped at min(role limit, eval ceiling of its kind)', () => {
+    const ceilings = { REVIEWER: 'CO_PILOT' } as const;
+    expect(resolveAutonomyTierForRun(['DEVELOPER'], 'AUTOPILOT', 'AUTOPILOT')).toBe('AUTOPILOT');
+    expect(resolveAutonomyTierForRun(['DEVELOPER'], 'AUTOPILOT', 'CO_PILOT')).toBe('CO_PILOT');
+    expect(resolveAutonomyTierForRun(['DEVELOPER'], undefined, 'ADVISOR_ONLY')).toBe('ADVISOR_ONLY');
+    expect(resolveAutonomyTierForRun(['REVIEWER'], 'AUTOPILOT', 'AUTOPILOT', ceilings)).toBe('CO_PILOT');
+    expect(resolveAutonomyTierForRun(['REVIEWER'], 'AUTOPILOT', 'ADVISOR_ONLY', ceilings)).toBe('ADVISOR_ONLY');
   });
 
   it('only AUTOPILOT allows unattended apply — ADVISOR_ONLY and CO_PILOT both require human confirmation', () => {

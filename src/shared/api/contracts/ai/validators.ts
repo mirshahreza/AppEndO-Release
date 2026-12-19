@@ -19,6 +19,8 @@ import type { AiCapabilityPackId } from './capabilityPacks';
 import { AiValidationError } from './errors';
 import { migrateModelRequestParams, sanitizeRequestParams } from '../../../../core/ai/providers/modelRequestParams';
 import { normalizeEuaAssistSettings } from './euaAssistSettings';
+import { normalizeAiModelProfile } from './modelProfile';
+import { normalizeAiBudgetRules, normalizeAiModelPricing } from './aiCost';
 import type {
   AiGlobalSettings,
   AiModelCapabilities,
@@ -122,6 +124,12 @@ export const normalizeAiProviderConfig = (input: unknown, index = 0): AiProvider
   };
 };
 
+/** #31 decision 28 — a model's price, kept only when one is set. */
+const pricingOf = (raw: unknown, id: string): Pick<AiModelEntry, 'pricing'> => {
+  const pricing = normalizeAiModelPricing(raw, id);
+  return pricing ? { pricing } : {};
+};
+
 export const normalizeAiModelEntry = (input: unknown, index = 0): AiModelEntry => {
   if (!isRecord(input)) {
     throw new AiValidationError(`Model at index ${index} must be an object.`);
@@ -163,10 +171,12 @@ export const normalizeAiModelEntry = (input: unknown, index = 0): AiModelEntry =
       normalizeCapabilities(input.capabilities),
     ),
     contextWindowTokens: parseOptionalNumber(input.contextWindowTokens),
+    profile: normalizeAiModelProfile(input.profile, id),
     maxOutputTokens: parseOptionalNumber(input.maxOutputTokens),
     temperatureDefault,
     timeoutMs: parseOptionalNumber(input.timeoutMs),
     requestParams: sanitizeRequestParams(modelId, parseRequestParams(input.requestParams, id)),
+    ...pricingOf(input.pricing, id),
     note: parseOptionalString(input.note)?.trim() || undefined,
   });
 };
@@ -382,6 +392,12 @@ const normalizeAgentDisplayName = (raw: unknown): string | undefined => {
   return name;
 };
 
+/** #31 decision 28 — the budget rules, kept only when there are any. */
+const budgetsOf = (raw: unknown): Pick<AiSettings, 'budgets'> => {
+  const budgets = normalizeAiBudgetRules(raw);
+  return budgets.length > 0 ? { budgets } : {};
+};
+
 export const normalizeAiSettings = (raw: unknown): AiSettings => {
   const defaults = DEFAULT_AI_SETTINGS;
   const input = isRecord(raw) ? raw : {};
@@ -427,6 +443,11 @@ export const normalizeAiSettings = (raw: unknown): AiSettings => {
     throw new AiValidationError(`embeddingsModelId "${embeddingsModelId}" does not match any model.`);
   }
 
+  const agent = normalizeAiAgentSettings(input.agent ?? defaults.agent);
+  if (agent.simpleTaskLocalModelId && !models.some((model) => model.id === agent.simpleTaskLocalModelId)) {
+    throw new AiValidationError(`agent.simpleTaskLocalModelId "${agent.simpleTaskLocalModelId}" does not match any model.`);
+  }
+
   return {
     enabled: input.enabled !== undefined ? Boolean(input.enabled) : defaults.enabled,
     defaultModelId,
@@ -436,12 +457,13 @@ export const normalizeAiSettings = (raw: unknown): AiSettings => {
     agentDisplayName: normalizeAgentDisplayName(input.agentDisplayName),
     providers,
     models: syncedModels,
-    agent: normalizeAiAgentSettings(input.agent ?? defaults.agent),
+    agent,
     mcp: normalizeAiMcpSettings(input.mcp ?? defaults.mcp),
     mcpServers: normalizeAiMcpServers(input.mcpServers ?? defaults.mcpServers),
     webSearch: normalizeAiWebSearchSettings(input.webSearch ?? defaults.webSearch),
     http: normalizeAiHttpSettings(input.http ?? defaults.http),
     eua: normalizeEuaAssistSettings(input.eua ?? defaults.eua),
+    ...budgetsOf(input.budgets),
   };
 };
 

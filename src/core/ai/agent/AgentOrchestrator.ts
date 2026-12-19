@@ -43,6 +43,7 @@ import type { ProposalValidationOptions } from '../validation/proposalValidator'
 import { clearAgentDrafts, restoreAgentDrafts, runWithAgentDraftScope, snapshotAgentDrafts } from '../tools/native/agentDraftStore';
 import { openEndoApprovalRecord, runApprovedToolCall, type EndoApprovalAsk } from '../tools/native/endoApprovalBroker';
 import { currentRunAttribution } from './runAttribution';
+import { isAiBudgetExceededError } from '../usage/aiUsageMeter';
 import { forgetEndoVerifyState, hasUnverifiedFileDrafts, releaseEndoSandbox } from '../tools/native/endoSandbox';
 import { clearAgentTodos } from '../tools/native/agentTodoStore';
 import type { ToolRegistry } from '../tools/ToolRegistry';
@@ -53,6 +54,14 @@ import {
 } from './toolObservationCompact';
 import { AgentImplementGate } from './agentImplementGate';
 import { aiManager } from '../AiManager';
+import {
+  createCloudTextMask,
+  createModelBoundToolResultGuard,
+  isLocalAiModelId,
+  resolveModelPrivacyPolicy,
+  type ModelBoundToolResultGuard,
+} from '../../../server/services/ai/privacy/cloudModelPrivacy';
+import { listEdgeModels } from '../../../server/services/data-api/edgeModelStore';
 import { extractToolCallIntention, stripToolCallMetaArgs } from './toolCallMeta';
 import { ASK_CLARIFYING_QUESTION_TOOL_NAME } from '../tools/native/askClarifyingQuestion';
 import { UPDATE_TODO_LIST_TOOL_NAME } from '../tools/native/updateTodoList';
@@ -99,6 +108,7 @@ import {
   type GovernanceDepth,
 } from './operationalPolicyEngine';
 import { resolveModelIdForTier } from './modelRouter';
+import { capToolsForModel } from './toolCountCap';
 import {
   EvidenceStore,
   deriveEvidenceFromToolResult,
@@ -138,6 +148,11 @@ type AgentOrchestratorDeps = {
   policy?: OrchestrationPolicy;
   /** V5 P01 § V5-2b — optional fallback providers tried in order if `provider.chatWithTools` throws. */
   fallbackProviders?: IAiProvider[];
+  /**
+   * #31 decisions 17 and 27 — runs on every tool result before the model sees it (the UI still
+   * gets the full result). Default: personal values masked unless the model is local.
+   */
+  toolResultGuard?: ModelBoundToolResultGuard;
 };
 
 // p-63 A4 — 80k died mid-task on modern 200k-context models (F-6).
@@ -282,9 +297,17 @@ const VERIFY_BEFORE_FINISH_REMINDER = 'Before finishing: your file drafts change
 
 export class AgentOrchestrator {
   private policy: OrchestrationPolicy;
+  private readonly toolResultGuard: ModelBoundToolResultGuard;
+  /** The run's own model is local (no masking of its tool results). */
+  private readonly runModelLocal: boolean;
 
   constructor(private readonly deps: AgentOrchestratorDeps) {
     this.policy = deps.policy ?? defaultOrchestrationPolicy;
+    // A fallback provider may be a cloud model: with fallbacks, results are always masked.
+    this.runModelLocal = !deps.fallbackProviders?.length
+      && resolveModelPrivacyPolicy(aiManager.getSettings(), deps.modelId).local;
+    this.toolResultGuard = deps.toolResultGuard
+      ?? createModelBoundToolResultGuard({ local: this.runModelLocal }, { listModels: listEdgeModels });
   }
 
   /**
@@ -349,6 +372,7 @@ export class AgentOrchestrator {
         subject: approval.ask.subject,
         ...(approval.ask.detail ? { detail: approval.ask.detail } : {}),
         ...(approval.ask.titleKey ? { titleKey: approval.ask.titleKey } : {}),
+        ...(approval.ask.titleTexts ? { titleTexts: approval.ask.titleTexts } : {}),
         ...(approval.ask.form ? { form: approval.ask.form } : {}),
       });
     }
@@ -505,12 +529,17 @@ export class AgentOrchestrator {
     // selection before this phase. `resolveModelIdForTier('fast')` now owns that selection
     // (same resolveFastClassifierModelId heuristic, no behavior change) so future tier policy
     // changes have one place to live instead of being duplicated per call site.
-    const resolveSummaryProvider = (): IAiProvider => {
+    // #31 decision 27 — the summarizer's own model decides masking: a cloud "fast" model gets the
+    // working messages masked even when this run's model is local.
+    const resolveSummaryTarget = (): { provider: IAiProvider; local: boolean } => {
+      const runTarget = { provider: this.deps.provider, local: this.runModelLocal };
       try {
-        if (!aiManager.getSettings()?.enabled) return this.deps.provider;
-        return aiManager.resolveModel(resolveModelIdForTier('fast')).provider;
+        const settings = aiManager.getSettings();
+        if (!settings?.enabled) return runTarget;
+        const fastModelId = resolveModelIdForTier('fast');
+        return { provider: aiManager.resolveModel(fastModelId).provider, local: isLocalAiModelId(settings, fastModelId) };
       } catch {
-        return this.deps.provider;
+        return runTarget;
       }
     };
 
@@ -574,7 +603,12 @@ export class AgentOrchestrator {
         harness.recordToolResult('get_server_function', prefetchResult, prefetchArgs);
       }
       emit({ type: 'tool_result', toolCallId: prefetchId, result: prefetchResult });
-      const compactObservation = compactToolObservation('get_server_function', prefetchResult, observationStore, prefetchId);
+      const compactObservation = compactToolObservation(
+        'get_server_function',
+        this.toolResultGuard('get_server_function', prefetchArgs, prefetchResult),
+        observationStore,
+        prefetchId,
+      );
       workingMessages.push({
         role: 'tool',
         content: serializeCompactToolObservation(compactObservation),
@@ -590,14 +624,14 @@ export class AgentOrchestrator {
       });
     }
 
-    const tools: ToolDefinition[] = filterToolsForExecutionProfile(
-      this.deps.toolRegistry.listDefinitions(
-        config.enabledCapabilityPackIds?.length
-          ? { activePackIds: config.enabledCapabilityPackIds }
-          : undefined,
-      ),
+    // #31 A5 — the model profile caps the tool list (always-needed tools stay).
+    const tools: ToolDefinition[] = capToolsForModel(filterToolsForExecutionProfile(
+      this.deps.toolRegistry.listDefinitions({
+        ...(config.enabledCapabilityPackIds?.length ? { activePackIds: config.enabledCapabilityPackIds } : {}),
+        principal: config.docAccessPrincipal ?? null,
+      }),
       executionProfile,
-    );
+    ), config.maxToolsPerTurn);
     const modelProviders = this.deps.fallbackProviders?.length
       ? [this.deps.provider, ...this.deps.fallbackProviders]
       : [this.deps.provider];
@@ -673,7 +707,13 @@ export class AgentOrchestrator {
       })) {
         const holder: PendingHistorySummary = { done: false, text: undefined, promise: Promise.resolve(undefined) };
         const snapshot = [...workingMessages];
-        holder.promise = resolveSegmentHistorySummary(snapshot, runConfig, { provider: resolveSummaryProvider(), force: true })
+        const summaryTarget = resolveSummaryTarget();
+        const maskSource = createCloudTextMask(summaryTarget.local, listEdgeModels);
+        holder.promise = resolveSegmentHistorySummary(snapshot, runConfig, {
+          provider: summaryTarget.provider,
+          force: true,
+          ...(maskSource ? { maskSource } : {}),
+        })
           .then((builtSummary) => {
             holder.text = builtSummary?.trim() || undefined;
             holder.done = true;
@@ -760,9 +800,12 @@ export class AgentOrchestrator {
 
     /** The tool message content of a result: compact, and marked when its output is untrusted. */
     const toolMessageContent = (call: ToolCall, result: Awaited<ReturnType<ToolRegistry['execute']>>): string => {
-      const compactObservation = compactToolObservation(call.name, result, observationStore, call.id);
+      // #31 decisions 17 and 27 — the model's copy: personal values masked for a cloud model, and
+      // only that copy is kept in the observation store. `uiAttachment` never reaches the model.
+      const forModel = this.toolResultGuard(call.name, stripToolCallMetaArgs(call.args ?? {}), result);
+      const compactObservation = compactToolObservation(call.name, forModel, observationStore, call.id);
       // #31 (decision 21) — untrusted output carries the notice first, so the model reads it as data.
-      return result.untrusted
+      return forModel.untrusted
         ? JSON.stringify({ untrusted: UNTRUSTED_OUTPUT_NOTICE, ...compactObservation })
         : serializeCompactToolObservation(compactObservation);
     };
@@ -1381,7 +1424,8 @@ export class AgentOrchestrator {
           if (ownError === LOOP_ENDED) return outcome;
           if (ownError !== undefined) throw ownError;
           throwIfRunAborted();
-          if (modelProviders.length === 1) throw error;
+          // #31 decision 28 — a spent budget is not a provider failure: no fallback model.
+          if (modelProviders.length === 1 || isAiBudgetExceededError(error)) throw error;
           failures.push(`${provider.getProviderName()}: ${error instanceof Error ? error.message : String(error)}`);
         }
       }

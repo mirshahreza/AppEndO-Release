@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { executeServerFunction } from '../sandbox';
-import { resetSandboxWorkerPoolForTests } from '../sandboxWorkerPool';
+import { resetIsolatePoolForTests } from '../isolate/isolatePool';
 import { cacheManager } from '../../cache/CacheManager';
 
 type FakeReq = {
@@ -114,7 +114,7 @@ describe('executeServerFunction cache policy', () => {
   });
 
   afterEach(async () => {
-    await resetSandboxWorkerPoolForTests();
+    await resetIsolatePoolForTests();
   });
 
   it('reuses cached response when cache is enabled and byParam is false', async () => {

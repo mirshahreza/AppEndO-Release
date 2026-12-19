@@ -105,6 +105,49 @@ export const PKG_VERTICAL_PRIMARY_CATALOG_ID = 'pkg-vertical-primary';
 
 export const PKG_VERTICAL_SECONDARY_CATALOG_ID = 'pkg-vertical-secondary';
 
+// ── Operation versioning (#31 Phase 2, decision 25) ──────────────────────────────────────────
+
+/** One input field as a saved reference depends on it (descriptions are left out on purpose). */
+export type OperationContractField = {
+  name: string;
+  type: OperationJsonSchemaProperty['type'];
+  /** Item type of an array field. */
+  items?: string;
+  enum?: readonly (string | number)[];
+  required: boolean;
+};
+
+/**
+ * The parts of an operation that a saved reference (a scheduled action, a workflow step, a verified
+ * query) depends on. Canonical: routes as sorted `METHOD shape` keys, fields sorted by name.
+ */
+export type OperationContract = {
+  id: string;
+  routes: readonly string[];
+  risk: OperationRisk;
+  fields: readonly OperationContractField[];
+};
+
+/**
+ * An operation saved to run later. The contract it was saved against travels with it, so the run
+ * can tell an additive change (still runs) from a breaking one (does not run; the owner is told).
+ */
+export type SavedOperationReference = {
+  operationId: string;
+  arguments: Record<string, unknown>;
+  contract: OperationContract;
+  /** Short SHA-256 of the canonical contract JSON. */
+  contractHash: string;
+  savedAt: string;
+};
+
+export const SAVED_OPERATION_MISMATCH_REASONS = ['missing', 'breaking_change', 'not_visible', 'invalid_arguments'] as const;
+export type SavedOperationMismatchReason = typeof SAVED_OPERATION_MISMATCH_REASONS[number];
+
+export type SavedOperationReferenceCheck =
+  | { ok: true }
+  | { ok: false; reason: SavedOperationMismatchReason; detail: string[] };
+
 // ── Admin API DTOs ────────────────────────────────────────────────────────────────────────────
 
 export type ApiCatalogOwnerKind = 'system' | 'org' | 'personal';

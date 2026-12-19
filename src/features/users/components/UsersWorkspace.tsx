@@ -2,8 +2,9 @@ import React, { useMemo } from 'react';
 import { useUsersPage } from '../hooks/useUsersPage';
 import { UsersPageView } from './UsersPageView';
 import { usePublishAiPageContext } from '../../../shared/lib/aiPageContextStore';
+import type { UsersDirectMessageRenderer } from '../types';
 
-export const UsersWorkspace: React.FC = () => {
+export const UsersWorkspace: React.FC<{ renderDirectMessage?: UsersDirectMessageRenderer }> = ({ renderDirectMessage }) => {
   const page = useUsersPage();
 
   const aiContext = useMemo(() => ({
@@ -31,5 +32,5 @@ export const UsersWorkspace: React.FC = () => {
 
   usePublishAiPageContext(aiContext);
 
-  return <UsersPageView page={page} />;
+  return <UsersPageView page={page} renderDirectMessage={renderDirectMessage} />;
 };

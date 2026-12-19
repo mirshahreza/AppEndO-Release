@@ -2,7 +2,10 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { dataSourcesQueryKeys } from './dataSourcesQueryKeys';
 import type {
   ConnectivityTestResult,
+  DataSourceReadOnlyAccessView,
   DataSourceRecord,
+  ReadOnlyAccessTestResult,
+  SaveDataSourceReadOnlyAccessPayload,
   SaveDataSourcePayload,
   TestAllConnectivityResult,
   TestDraftDataSourcePayload,
@@ -177,6 +180,42 @@ export async function requestTestDataSourceDraft(payload: TestDraftDataSourcePay
     body: JSON.stringify(payload),
     signal,
   });
+}
+
+/** #31 decision 15 — saves the read-only login the assistant queries with. */
+export async function requestSaveDataSourceReadOnlyAccess(id: string, payload: SaveDataSourceReadOnlyAccessPayload) {
+  return apiRequest<{ readOnlyAccess?: DataSourceReadOnlyAccessView } & ApiMutationResponse>(
+    `/api/data-sources/${encodeURIComponent(id)}/read-only-access`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export async function requestRemoveDataSourceReadOnlyAccess(id: string) {
+  return apiRequest<ApiMutationResponse>(
+    `/api/data-sources/${encodeURIComponent(id)}/read-only-access`,
+    { method: 'DELETE' },
+  );
+}
+
+/** Tests the read-only login: the given values, or the stored ones where a value is empty. */
+export async function requestTestDataSourceReadOnlyAccess(
+  id: string,
+  payload: Partial<SaveDataSourceReadOnlyAccessPayload>,
+  signal: AbortSignal,
+) {
+  return apiRequest<ReadOnlyAccessTestResult & ApiMutationResponse>(
+    `/api/data-sources/${encodeURIComponent(id)}/read-only-access/test`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    },
+  );
 }
 
 export async function requestTestAllDataSources(signal: AbortSignal) {

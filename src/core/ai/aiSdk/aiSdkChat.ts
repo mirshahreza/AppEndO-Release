@@ -1,6 +1,7 @@
 import {
   generateText,
   jsonSchema,
+  Output,
   stepCountIs,
   streamText,
   type AssistantModelMessage,
@@ -17,6 +18,7 @@ import type {
   ChatWithToolsMessage,
   ChatWithToolsResult,
   ProviderTurnContent,
+  StructuredOutputSpec,
   ToolCall,
   ToolDefinition,
   ToolLoopApprovalRequest,
@@ -398,6 +400,18 @@ export const createAiSdkChat = (options: AiSdkChatOptions) => ({
       messages: toModelMessages(messages, options.turnTag, options.cache),
     });
     return result.text;
+  },
+
+  async chatObject(messages: ChatMessage[], output: StructuredOutputSpec, systemContext?: string): Promise<unknown> {
+    const result = await generateText({
+      ...callBase(options, joinSystem(systemContext, messages), false),
+      messages: toModelMessages(messages, options.turnTag, options.cache),
+      output: Output.object({
+        schema: jsonSchema(output.jsonSchema as Parameters<typeof jsonSchema>[0]),
+        name: output.name,
+      }),
+    });
+    return result.output;
   },
 
   async streamChat(messages: ChatMessage[], systemContext: string | undefined, onDelta: ChatStreamHandler): Promise<string> {

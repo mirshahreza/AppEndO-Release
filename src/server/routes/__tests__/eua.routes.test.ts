@@ -9,7 +9,7 @@ vi.mock('../../middleware/auth.middleware', async (importOriginal) => ({
   // The caller's roles come from a test header instead of a signed token.
   requireAuth: (req: express.Request, _res: express.Response, next: express.NextFunction) => {
     const roles = String(req.headers['x-test-roles'] ?? '').split(',').filter(Boolean);
-    (req as express.Request & { auth?: unknown }).auth = { userId: 7, roles };
+    (req as express.Request & { auth?: unknown }).auth = { userId: 7, email: 'test@example.com', role: roles[0] ?? '', roles };
     next();
   },
 }));

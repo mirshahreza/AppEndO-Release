@@ -20,6 +20,12 @@ import { listDesignerDrafts } from '../../../server/domain/component-designer/dr
 import type { DesignerDraftSummary } from '../../../server/domain/component-designer/draftTypes';
 import { buildDesignerComponentPath } from '../../../shared/lib/designerComponentPath';
 import { formatChatContextEntityToolHint } from '../../../shared/api/contracts/ai/chatContextEntity';
+import { buildAiSystemContext } from '../../../shared/api/contracts/ai/pageContext';
+import {
+  isProductAudience,
+  PRODUCT_AUDIENCE_IDENTITY,
+  PRODUCT_AUDIENCE_RULES,
+} from '../../../shared/api/contracts/ai/assistantAudience';
 
 /** AppEndO Agent identity — live runtime, platform-constrained development (VC-6). */
 const APPENDO_AGENT_IDENTITY = [
@@ -483,6 +489,12 @@ export const assembleAgentContext = (
   const effectiveUserIntent = resolveEffectiveUserIntent(messages, config.pageContext) || lastUserIntent;
   const workflowUserIntent = detectContinuationIntent(lastUserIntent) ? effectiveUserIntent : lastUserIntent;
 
+  // #31 decision 26 — a product portal gets the short product-assistant prompt only: no coding
+  // identity, standards, workspace notes, Studio page preloads or build rules.
+  if (isProductAudience(config.audience)) {
+    return finishAssembledContext(messages, workingTurns, resolvedHistorySummary, buildProductAudienceSystemParts(config));
+  }
+
   const systemParts = [
     buildAiSystemContextWithResources(
       config.pageContext,
@@ -498,6 +510,11 @@ export const assembleAgentContext = (
 
   if (config.runCultureBlock?.trim()) {
     systemParts.push('', config.runCultureBlock.trim());
+  }
+
+  // #31 decision 22 — what this user asked the assistant to remember (data, not instructions).
+  if (config.userMemoryBlock?.trim()) {
+    systemParts.push('', config.userMemoryBlock.trim());
   }
 
   if (config.contextEntityBlock?.trim()) {
@@ -622,6 +639,32 @@ export const assembleAgentContext = (
     );
   }
 
+  return finishAssembledContext(messages, workingTurns, resolvedHistorySummary, systemParts);
+};
+
+/** #31 decision 26 — the product-audience system prompt parts. */
+const buildProductAudienceSystemParts = (config: AgentRunConfig): string[] => {
+  const parts = [
+    buildAiSystemContext(config.pageContext, PRODUCT_AUDIENCE_IDENTITY),
+    '',
+    PRODUCT_AUDIENCE_RULES,
+    '',
+    UNTRUSTED_CONTENT_RULES,
+  ];
+  if (config.runCultureBlock?.trim()) parts.push('', config.runCultureBlock.trim());
+  if (config.userMemoryBlock?.trim()) parts.push('', config.userMemoryBlock.trim());
+  if (config.contextEntityBlock?.trim()) parts.push('', config.contextEntityBlock.trim());
+  if (config.contextEntity) parts.push('', formatChatContextEntityToolHint(config.contextEntity));
+  return parts;
+};
+
+/** History for the model (with the compaction summary when there is one) and the system prompt. */
+const finishAssembledContext = (
+  messages: AgentMessage[],
+  workingTurns: number,
+  resolvedHistorySummary: string | undefined,
+  systemParts: string[],
+): AssembledContext => {
   // p-61 Phase C — flat history is the default. The old path sliced context to the last
   // `workingTurns * 2` (≈16) messages on every assembly, which made the model forget its own
   // tool results mid-task. Now the full history rides along untouched until a compaction

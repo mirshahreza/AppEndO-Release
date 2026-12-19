@@ -73,6 +73,32 @@ describe('EndO catalog tools', () => {
     expect(ok).toMatchObject({ ok: true, data: { statusCode: 200 } });
   });
 
+  it('run_operation sends a list result to the chat as a table and gives the model a summary unless it asks for rows (#31 decision 17)', async () => {
+    const rows = [{ id: 1, email: 'a@example.test', orders: 4 }, { id: 2, email: 'b@example.test', orders: 6 }];
+    const listExecutor = {
+      ...executor,
+      run: vi.fn(async () => ({ ok: true, operationId: 'core.users.list', statusCode: 200, data: { items: rows, totalCount: 2 }, truncated: false })),
+    } as unknown as OperationExecutor;
+
+    const summary = await executeRunOperation({ operationId: 'core.users.list', arguments: {} }, { mode: 'agent', allowedGroups: [] }, listExecutor);
+    expect(summary.ok && summary.uiAttachment).toEqual({ kind: 'table', columns: ['id', 'email', 'orders'], rows, rowCount: 2, truncated: false });
+    expect(summary.data).toMatchObject({ statusCode: 200, resultMeta: { totalCount: 2 }, rowsSummary: { rowCount: 2, numericColumns: { orders: { min: 4, max: 6, sum: 10 } } } });
+    expect(summary.data).not.toHaveProperty('result');
+    expect(summary.data).not.toHaveProperty('rows');
+
+    const withRows = await executeRunOperation(
+      { operationId: 'core.users.list', arguments: {}, includeRowsForModel: true },
+      { mode: 'agent', allowedGroups: [] },
+      listExecutor,
+    );
+    expect(withRows.data).toMatchObject({ rows });
+
+    const record = { ...executor, run: vi.fn(async () => ({ ok: true, operationId: 'core.users.get', statusCode: 200, data: { id: 1 }, truncated: false })) } as unknown as OperationExecutor;
+    const single = await executeRunOperation({ operationId: 'core.users.get', arguments: {} }, { mode: 'agent', allowedGroups: [] }, record);
+    expect(single.data).toMatchObject({ result: { id: 1 } });
+    expect(single.ok && single.uiAttachment).toBeUndefined();
+  });
+
   it('Ask mode keeps find_operations and blocks run_operation', () => {
     const registry = createPhase1ToolRegistry('ask', ['openapi']);
     registerBuiltinCapabilityPacks(registry, ['appendo-openapi']);

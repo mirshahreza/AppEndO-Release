@@ -8,7 +8,7 @@ import { warmPackagePageModuleUrl } from '../platform/PackagePageModule';
 
 const CORE_PAGE_CHUNK_PRELOAD: Record<string, () => Promise<unknown>> = {
   'core:Dashboard': () => import('../../features/dashboard/DashboardPage'),
-  'core:Users': () => import('../../features/users/UsersPage'),
+  'core:Users': () => import('../../widgets/users/UsersPage'),
   'core:Roles': () => import('../../features/roles/RolesPage'),
   'core:ComponentDesigner': () => import('../../features/component-designer/ComponentDesignerPage'),
   'core:PackageManager': () => import('../../features/packages/PackageManagerPage'),
@@ -20,7 +20,10 @@ const CORE_PAGE_CHUNK_PRELOAD: Record<string, () => Promise<unknown>> = {
   'core:ServerFunctions': () => import('../../features/server-functions/ServerFunctionsPage'),
   'core:DataStudio': () => import('../../widgets/data-studio/DataStudioPage'),
   'core:DataSources': () => import('../../features/data-sources/DataSourcesPage'),
-  'core:SqlConsole': () => import('../../features/sql-console/SqlConsolePage'),
+  'core:SqlConsole': () => Promise.all([
+    import('../../features/sql-console/SqlConsolePage'),
+    import('../../shared/ui/monacoEditorReactLoader').then((module) => module.loadMonacoEditorReactModule()),
+  ]),
   'core:DbEnrichment': () => import('../../features/db-enrichment/DbEnrichmentPage'),
   'core:Workbooks': () => import('../../features/workbooks/WorkbooksPage'),
   'core:MyWorkbooks': () => import('../../features/workbooks/MyWorkbooksPage'),

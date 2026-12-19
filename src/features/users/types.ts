@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { UserRecord } from '../../shared/api/queries/users';
 
 export interface NewUserForm {
@@ -57,6 +58,15 @@ export interface ToastState {
 export type EditMode = 'profile' | 'roles' | 'attributes';
 
 export type UserSortField = 'created_at' | 'email' | 'full_name';
+
+/**
+ * Renders the direct-message composer for one user. It belongs to the direct-messages feature,
+ * so the users page gets it from widgets/users (FSD rule 5).
+ */
+export type UsersDirectMessageRenderer = (props: {
+  recipient: { id: number; username: string };
+  onClose: () => void;
+}) => ReactNode;
 
 export type UserTableActionHandlers = {
   onOpenEditProfile: (user: UserRecord) => void;

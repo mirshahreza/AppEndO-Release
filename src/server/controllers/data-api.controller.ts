@@ -1,11 +1,12 @@
 import type { Request, Response } from 'express';
 import { ZodError } from 'zod';
-import type { EdgeModelService } from '../services/data-api/edgeModelService';
+import type { EdgeModelPatch, EdgeModelService } from '../services/data-api/edgeModelService';
 import type { EdgeApiService } from '../services/data-api/edgeApiService';
 import type { EdgeModelDatasheetService } from '../services/data-api/edgeModelDatasheet.service';
 import { isHttpError } from '../errors/HttpError';
 import { buildDataApiServerFunctionExport } from '../services/data-api/dataApiExport';
 import {
+  edgeModelSemanticSchema,
   importEdgeModelInputSchema,
   normalizeQuerySurfaceBindingDocument,
   upsertEdgeModelStudioMetaInputSchema,
@@ -128,12 +129,7 @@ export class DataApiController {
         })())
         : undefined;
 
-      const modelPatch: Partial<{
-        labels: EdgeModelDefinition['labels'];
-        columns: EdgeModelDefinition['columns'];
-        associations: EdgeModelDefinition['associations'];
-        readOnly: boolean;
-      }> = {};
+      const modelPatch: EdgeModelPatch = {};
       if (body.labels !== undefined) {
         const labels = { ...(body.labels as Record<string, unknown>) };
         delete labels.description;
@@ -147,6 +143,10 @@ export class DataApiController {
       }
       if (body.readOnly !== undefined) {
         modelPatch.readOnly = Boolean(body.readOnly);
+      }
+      if (body.semantic !== undefined) {
+        // Bad shapes are refused here (400); unknown columns or models in updateModel.
+        modelPatch.semantic = body.semantic === null ? null : edgeModelSemanticSchema.parse(body.semantic);
       }
 
       const hasModelPatch = Object.keys(modelPatch).length > 0;

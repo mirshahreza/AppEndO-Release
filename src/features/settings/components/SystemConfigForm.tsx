@@ -3,7 +3,6 @@ import { useCultureT } from '../../../core/culture/CultureContext';
 import type { SettingsPageModel } from '../hooks/useSettingsPage';
 import { AuthSettingsFields } from './form/AuthSettingsFields';
 import { ServerFunctionsSettingsFields } from './form/ServerFunctionsSettingsFields';
-import { EmailSettingsFields } from './form/EmailSettingsFields';
 import { LogsSettingsFields } from './form/LogsSettingsFields';
 import { SettingsFormShell } from './form/SettingsFormPrimitives';
 import { SettingsStickySaveBar } from './SettingsStickySaveBar';
@@ -32,6 +31,10 @@ const EuaAssistSection = lazy(async () => {
 const McpServersSection = lazy(async () => {
   const module = await import('./mcpServers/McpServersSection');
   return { default: module.McpServersSection };
+});
+const MessagingChannelsSection = lazy(async () => {
+  const module = await import('./messaging/MessagingChannelsSection');
+  return { default: module.MessagingChannelsSection };
 });
 const IdentityProvidersSection = lazy(async () => {
   const module = await import('./identityProviders/IdentityProvidersSection');
@@ -323,11 +326,13 @@ export const SystemConfigForm: React.FC<SystemConfigFormProps> = ({ page }) => {
     );
   }
 
-  if (page.activeSection === 'email') {
+  if (page.activeSection === 'messaging') {
     return (
-      <SettingsFormShell>
-        <EmailSettingsFields page={page} />
-      </SettingsFormShell>
+      <div className={formPanelClass}>
+        <SectionSuspense>
+          <MessagingChannelsSection page={page.messaging} />
+        </SectionSuspense>
+      </div>
     );
   }
 

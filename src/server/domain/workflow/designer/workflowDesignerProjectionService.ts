@@ -1,7 +1,7 @@
 import { WorkflowDomainError } from '../errors';
 import { getWorkflowDefinitionById } from '../workflowDefinitionRepository';
 import { getWorkflowRevisionById } from '../workflowRevisionRepository';
-import { getViewByDraftIdentity, upsertDraftView } from '../workflowDesignerViewRepository';
+import { getLatestDraftViewUpTo, upsertDraftView } from '../workflowDesignerViewRepository';
 import { findValidationReportsByDefinitionDraftVersion } from '../workflowValidationReportRepository';
 import { listAvailableActionDefinitions } from '../actions/registry';
 import type { WorkflowDefinitionRecord, WorkflowRevisionRecord, WorkflowDesignerViewRecord, WorkflowValidationReportRecord } from '../types';
@@ -67,7 +67,7 @@ export async function loadWorkflowDesignerProjection(workflowDefinitionId: numbe
   }
 
   const [designerView, validationReports, currentRevision, createdByUsername, updatedByUsername, lastPublishedByUsername, lastUnpublishedByUsername] = await Promise.all([
-    getViewByDraftIdentity(definition.id, definition.draftVersion),
+    getLatestDraftViewUpTo(definition.id, definition.draftVersion),
     findValidationReportsByDefinitionDraftVersion(definition.id, definition.draftVersion),
     definition.currentPublishedRevisionId != null ? getWorkflowRevisionById(definition.currentPublishedRevisionId) : Promise.resolve(undefined),
     resolveAuditUsername(definition.createdBy),

@@ -25,7 +25,7 @@ import {
   readInstalledPackageVersion,
 } from './developerLibrariesStore';
 import { clearPackageUiCompileCache } from '../package-runtime/packageUiModuleCompile.service';
-import { retireAllSandboxWorkers } from '../../../core/api/sandboxWorkerPool';
+import { retireIsolateWorkers } from '../../../core/api/isolate/isolatePool';
 
 const execFileAsync = promisify(execFile);
 const NPM_TIMEOUT_MS = 120_000;
@@ -181,7 +181,7 @@ export class DeveloperLibrariesService {
   }
 
   private bumpRuntimes(): void {
-    retireAllSandboxWorkers();
+    retireIsolateWorkers();
     clearPackageUiCompileCache();
   }
 

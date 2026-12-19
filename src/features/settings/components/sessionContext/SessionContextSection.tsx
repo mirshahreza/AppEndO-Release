@@ -100,7 +100,7 @@ export const SessionContextSection: React.FC<SessionContextSectionProps> = ({ pa
                                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                                   <span className={typo.gridPrimary}>{entry.label}</span>
                                   <span className={typo.gridMono}>{entry.contextKey}</span>
-                                  {entry.locked ? (
+                                  {entry.locked && entry.kind !== 'package' ? (
                                     <BuiltInBadge />
                                   ) : null}
                                 </div>

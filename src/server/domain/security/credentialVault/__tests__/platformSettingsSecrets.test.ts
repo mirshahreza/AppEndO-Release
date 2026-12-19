@@ -8,12 +8,9 @@ import {
   assertCacheSettingsHaveNoPlaintextSecret,
   hydrateAiSettingsSecrets,
   hydrateCacheSecrets,
-  hydrateSmtpPassword,
   syncAiSettingsSecrets,
   syncCacheRedisPassword,
-  syncSmtpPassword,
 } from '../platformSettingsSecrets';
-import { getSecret } from '../credentialVault';
 import {
   startGitCredentialVaultForTests,
   stopGitCredentialVaultForTests,
@@ -28,12 +25,6 @@ describe('platform settings credential vault', () => {
 
   afterEach(async () => {
     await stopGitCredentialVaultForTests(sequelize);
-  });
-
-  it('stores SMTP password and hydrates it back', async () => {
-    await syncSmtpPassword('smtp-secret', false);
-    expect(await hydrateSmtpPassword()).toBe('smtp-secret');
-    expect(await getSecret('platform_smtp', 'app', 'password')).toBe('smtp-secret');
   });
 
   it('moves a Redis password into the vault and hydrates metadata', async () => {

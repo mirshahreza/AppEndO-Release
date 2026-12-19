@@ -12,6 +12,7 @@ import { useProfileFieldSettingsDraft } from './useProfileFieldSettingsDraft';
 import { useSessionContextSettingsDraft } from './useSessionContextSettingsDraft';
 import { useAiModelsSection } from '../components/aiModels/useAiModelsSection';
 import { useMcpServersSection } from '../components/mcpServers/useMcpServersSection';
+import { useMessagingChannelsSection } from '../components/messaging/useMessagingChannelsSection';
 import { useIdentityProvidersSection } from '../components/identityProviders/useIdentityProvidersSection';
 import { useCulturesSection } from '../components/cultures/useCulturesSection';
 import { useWebFontsSection } from '../components/webFonts/useWebFontsSection';
@@ -45,6 +46,7 @@ export function useSettingsPage() {
   const euaAssist = useEuaAssistSection({ enabled: activeSection === 'eua-assist' });
   const mcpServers = useMcpServersSection({ enabled: activeSection === 'mcp-servers' });
   const identityProviders = useIdentityProvidersSection({ enabled: activeSection === 'identity-providers' });
+  const messaging = useMessagingChannelsSection({ enabled: activeSection === 'messaging' });
   const cultures = useCulturesSection({ enabled: activeSection === 'cultures' });
   const webFonts = useWebFontsSection({ enabled: activeSection === 'web-fonts' || activeSection === 'cultures' });
   const cacheSettings = useCacheSettingsSection({ enabled: activeSection === 'cache' });
@@ -275,6 +277,7 @@ export function useSettingsPage() {
     euaAssist,
     mcpServers,
     identityProviders,
+    messaging,
     cultures,
     webFonts,
     cacheSettings,

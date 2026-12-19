@@ -21,8 +21,10 @@ import type { NavigationManifest } from '../../../shared/api/contracts/platform/
 import {
   isVerticalAppManifest,
   type AnyPackageManifest,
+  type PackageManifest,
 } from '../../../core/packages/PackageManifestValidator';
 import { resolveApiMetaEntryPath } from '../../../core/packages/packageApiMetaSidecar';
+import { checkPackageApiCatalogDescriptions } from '../../../core/packages/packageApiCatalogDescriptions';
 import { uploadPackageArtifact, applyPackageCatalogMerge } from '../../../core/packages/PackageArtifactService';
 import { compareSemver, isValidSemver, maxSemver } from '../../../shared/lib/semver';
 import {
@@ -1618,6 +1620,17 @@ export async function executePackageRepack(
   manifestClone.integrity = { algorithm: 'sha256', artifactHash };
   const finalManifestBuffer = Buffer.from(`${JSON.stringify(manifestClone, null, 2)}\n`, 'utf8');
   zipEntries.set('package.json', finalManifestBuffer);
+
+  if (!isVerticalAppManifest(manifestClone)) {
+    const apiCatalogCheck = checkPackageApiCatalogDescriptions(
+      context.packageId,
+      manifestClone as PackageManifest,
+      (entry) => zipEntries.get(normalizeZipEntryName(entry))?.toString('utf8') ?? null,
+    );
+    if (!apiCatalogCheck.ok) {
+      return { ok: false, error: apiCatalogCheck.error, statusCode: 422, details: apiCatalogCheck.details };
+    }
+  }
 
   const zip = new AdmZip();
   for (const [entryPath, content] of zipEntries.entries()) {

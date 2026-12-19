@@ -6,6 +6,7 @@ import type { FunctionDocAccessPrincipal } from '../../../shared/api/openapi/bui
 import type { AuthRequestContext } from '../../middleware/auth.middleware';
 import { AgentService } from './agent.service';
 import type { AgentRunHandle } from './agentRuns';
+import type { AssistantAudienceScope } from '../../../shared/api/contracts/ai/assistantAudience';
 
 /**
  * #31 Phase 1 — what a run saves while it waits for the user's approval (`resume_state`): the
@@ -18,6 +19,8 @@ export type SavedAgentRunState = {
   decisions: AgentRunResume['decisions'];
   /** #31 (decision 18) — arguments the user edited on an approval form, by approval id. */
   approvedArguments?: AgentRunResume['approvedArguments'];
+  /** #31 decision 26 — the audience the run started in; it goes on in the same one. */
+  audience?: AssistantAudienceScope;
 };
 
 export const parseSavedAgentRunState = (json: string): SavedAgentRunState => JSON.parse(json) as SavedAgentRunState;
@@ -35,6 +38,8 @@ export const driveAgentRun = async (run: AgentRunHandle, input: {
   docAccessPrincipal?: FunctionDocAccessPrincipal;
   auth?: AuthRequestContext;
   resume?: AgentRunResume;
+  /** #31 decision 26 — Studio or product portal, decided by the server when the run started. */
+  audience?: AssistantAudienceScope;
 }): Promise<void> => {
   try {
     const result = await runWithRunAttribution({
@@ -46,6 +51,7 @@ export const driveAgentRun = async (run: AgentRunHandle, input: {
       ...(input.docAccessPrincipal ? { docAccessPrincipal: input.docAccessPrincipal } : {}),
       ...(input.auth ? { auth: input.auth } : {}),
       ...(input.resume ? { resume: input.resume } : {}),
+      ...(input.audience ? { audience: input.audience } : {}),
     })));
     if (result.paused) {
       const saved: SavedAgentRunState = {
@@ -53,6 +59,7 @@ export const driveAgentRun = async (run: AgentRunHandle, input: {
         ...(input.docAccessPrincipal ? { docAccessPrincipal: input.docAccessPrincipal } : {}),
         pause: result.paused,
         decisions: {},
+        ...(input.audience ? { audience: input.audience } : {}),
       };
       await run.pause(JSON.stringify(saved));
       return;

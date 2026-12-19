@@ -19,6 +19,8 @@ import { computeOpenAiPromptCacheKey, isOfficialOpenAiBaseUrl } from '../provide
 import type { ProviderRuntimeConfig } from '../providers/providerUtils';
 import { createAiSdkChat, type AiSdkChatOptions } from './aiSdkChat';
 import { createAiSdkEmbedder, type AiSdkEmbeddingModel } from './aiSdkEmbeddings';
+import { meterLanguageModel } from './aiSdkUsageMeter';
+import type { AiUsageTarget } from '../usage/aiUsageMeter';
 import {
   mapAnthropicRequestParams,
   mapCompatibleRequestParams,
@@ -78,19 +80,31 @@ const requireField = (value: string | undefined, message: string): void => {
   if (!value?.trim()) throw new Error(message);
 };
 
+/** The runtime config with the provider kind `createAiSdkProvider` was called with. */
+type KindedConfig = ProviderRuntimeConfig & { providerKind: AiProviderKind };
+
+/** #31 decision 28 — the Settings entry a call is metered under (a probe without one uses the model id). */
+const usageTargetOf = (config: KindedConfig): AiUsageTarget => ({
+  modelId: config.usageModelId ?? config.modelId,
+  provider: config.providerKind,
+});
+
 const assemble = (
-  config: ProviderRuntimeConfig,
+  config: KindedConfig,
   extras: Extras,
   options: AiSdkChatOptions,
   embeddingModel?: () => AiSdkEmbeddingModel,
 ): IAiProvider => {
-  const chat = createAiSdkChat(options);
+  const usageTarget = usageTargetOf(config);
+  // Every call of this model — chat, stream, structured output, each tool-loop step — is metered.
+  const chat = createAiSdkChat({ ...options, model: meterLanguageModel(options.model, usageTarget) });
   // Built on first use: most entries are chat models, and only embeddings entries call this.
   let embed: ((texts: string[]) => Promise<number[][]>) | undefined;
   return {
     getProviderName: () => config.displayName,
     chat: chat.chat,
     streamChat: chat.streamChat,
+    chatObject: chat.chatObject,
     chatWithTools: chat.chatWithTools,
     chatWithToolsStream: chat.chatWithToolsStream,
     runToolLoop: chat.runToolLoop,
@@ -102,14 +116,14 @@ const assemble = (
     ...(extras.listRemoteModels ? { listRemoteModels: extras.listRemoteModels } : {}),
     ...(embeddingModel ? {
       embedTexts: (texts: string[]) => {
-        embed ??= createAiSdkEmbedder(embeddingModel(), options.timeoutMs);
+        embed ??= createAiSdkEmbedder(embeddingModel(), options.timeoutMs, usageTarget);
         return embed(texts);
       },
     } : {}),
   };
 };
 
-const openAi = (config: ProviderRuntimeConfig): IAiProvider => {
+const openAi = (config: KindedConfig): IAiProvider => {
   requireField(config.apiKey, 'OpenAI provider requires apiKey.');
   if (requiresOpenAiImagesApi(config.modelId)) return createOpenAiImageChatProvider(config);
   const baseURL = trimSlash(config.baseUrl || OPENAI_API_BASE_URL);
@@ -146,7 +160,7 @@ const openAi = (config: ProviderRuntimeConfig): IAiProvider => {
   }, () => provider.embeddingModel(config.modelId));
 };
 
-const azureOpenAi = (config: ProviderRuntimeConfig): IAiProvider => {
+const azureOpenAi = (config: KindedConfig): IAiProvider => {
   requireField(config.apiKey, 'Azure OpenAI provider requires apiKey.');
   requireField(config.baseUrl, 'Azure OpenAI provider requires baseUrl.');
   requireField(config.deploymentName, 'Azure OpenAI provider requires deploymentName.');
@@ -168,7 +182,7 @@ const azureOpenAi = (config: ProviderRuntimeConfig): IAiProvider => {
   }, () => provider.embeddingModel(config.deploymentName ?? config.modelId));
 };
 
-const anthropic = (config: ProviderRuntimeConfig): IAiProvider => {
+const anthropic = (config: KindedConfig): IAiProvider => {
   requireField(config.apiKey, 'Anthropic provider requires apiKey.');
   const provider = createAnthropic({
     apiKey: config.apiKey,
@@ -191,7 +205,7 @@ const anthropic = (config: ProviderRuntimeConfig): IAiProvider => {
   });
 };
 
-const gemini = (config: ProviderRuntimeConfig): IAiProvider => {
+const gemini = (config: KindedConfig): IAiProvider => {
   requireField(config.apiKey, 'Gemini provider requires apiKey.');
   const provider = createGoogleGenerativeAI({
     apiKey: config.apiKey,
@@ -224,7 +238,7 @@ const openRouterFetch = (config: ProviderRuntimeConfig): typeof fetch => async (
 
 const COMPATIBLE_OPTIONS_NAME = 'compatible';
 
-const openAiCompatible = (config: ProviderRuntimeConfig): IAiProvider => {
+const openAiCompatible = (config: KindedConfig): IAiProvider => {
   requireField(config.baseUrl, 'OpenAI-compatible provider requires baseUrl.');
   const provider = createOpenAICompatible({
     name: COMPATIBLE_OPTIONS_NAME,
@@ -246,7 +260,7 @@ const openAiCompatible = (config: ProviderRuntimeConfig): IAiProvider => {
   }, () => provider.embeddingModel(config.modelId));
 };
 
-const ollama = (config: ProviderRuntimeConfig): IAiProvider => {
+const ollama = (config: KindedConfig): IAiProvider => {
 
   const provider = createOllama({ baseURL: `${trimSlash(config.baseUrl || OLLAMA_BASE_URL)}/api` });
   const mapped = mapOllamaRequestParams(config.requestParams);
@@ -263,7 +277,8 @@ const ollama = (config: ProviderRuntimeConfig): IAiProvider => {
   }, () => provider.embedding(config.modelId));
 };
 
-export const createAiSdkProvider = (kind: AiProviderKind, config: ProviderRuntimeConfig): IAiProvider => {
+export const createAiSdkProvider = (kind: AiProviderKind, runtimeConfig: ProviderRuntimeConfig): IAiProvider => {
+  const config: KindedConfig = { ...runtimeConfig, providerKind: kind };
   switch (kind) {
     case 'openai':
       return openAi(config);

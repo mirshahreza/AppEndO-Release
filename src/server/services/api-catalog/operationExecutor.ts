@@ -5,6 +5,8 @@ import {
   type ApiCatalogCallOutcome,
   type OperationRisk,
   type OperationSource,
+  type SavedOperationReference,
+  type SavedOperationReferenceCheck,
 } from '../../../shared/api/contracts/api-catalog/types';
 import type { FunctionDocAccessPrincipal } from '../../../shared/api/openapi/buildManagedFunctionOpenApi';
 import { APPROVAL_REQUIRED_SUMMARY, isApprovedToolCall, type EndoApprovalAsk } from '../../../core/ai/tools/native/endoApprovalBroker';
@@ -28,7 +30,14 @@ import {
 import { createRouteAccessChecker } from './routeAccess';
 import { dispatchInProcess, resolveDispatchIdentity, type DispatchIdentity } from './inProcessDispatch';
 import { searchOperations } from './operationSearch';
+import {
+  operationSourceForAudience,
+  operationVisibleToAudience,
+  type AssistantAudienceScope,
+} from '../../../shared/api/contracts/ai/assistantAudience';
+import { operationTitleTexts } from './operationText';
 import { loadOperationSourceIndex, type OperationSourceIndex } from './operationSources';
+import { compareContracts, operationContractHash, operationContract } from './operationContract';
 import { describeQuotaRefusal, getCallLimits, isValidIdempotencyKey, type CallLimits } from './apiCatalogCallLimits.service';
 
 /**
@@ -40,6 +49,9 @@ import { describeQuotaRefusal, getCallLimits, isValidIdempotencyKey, type CallLi
 
 export const OPERATION_RESULT_MAX_CHARS = 20_000;
 
+/** #31 decision 26 — run_operation / offer_form on a Studio-only operation from a product portal. */
+const STUDIO_ONLY_OPERATION_MESSAGE = 'This operation is for Studio and is not available in this portal.';
+
 const SECRET_NAME_PATTERN = /pass(word)?|secret|token|api[-_]?key|credential/i;
 const REDACTED = '***';
 
@@ -49,6 +61,8 @@ export type OperationCaller = {
   /** Ask mode runs read operations only. */
   readOnly?: boolean;
   chatSessionId?: string | null;
+  /** #31 decision 26 — Studio or product portal: a product portal sees no Studio-only operation. */
+  audience?: AssistantAudienceScope;
 };
 
 export type OperationExecutorDeps = {
@@ -91,6 +105,12 @@ export type FoundOperation = {
   input: OperationDefinition['input'];
   /** The page or form the operation comes from, when one exists. */
   source?: OperationSource;
+};
+
+/** #31 decision 25 — whose saved reference it is: visibility is checked as this user. */
+export type SavedOperationReferenceOwner = {
+  userId: number;
+  principal: FunctionDocAccessPrincipal;
 };
 
 export type OfferFormResult =
@@ -223,10 +243,11 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
   };
 
   const findOperations = async (query: string, caller: OperationCaller, limit?: number): Promise<FoundOperation[]> => {
-    const [visible, sources] = await Promise.all([visibleOperations(caller), deps.loadSources?.() ?? null]);
+    const [allVisible, sources] = await Promise.all([visibleOperations(caller), deps.loadSources?.() ?? null]);
+    const visible = allVisible.filter((item) => operationVisibleToAudience(item.operation, caller.audience));
     const riskById = new Map(visible.map((item) => [item.operation.id, item.risk]));
     return searchOperations(query, visible.map((item) => item.operation), limit).map((operation) => {
-      const source = sources ? sources.sourceOf(operation) : operation.source;
+      const source = operationSourceForAudience(sources ? sources.sourceOf(operation) : operation.source, caller.audience);
       return {
         id: operation.id,
         summary: operation.summary,
@@ -271,6 +292,11 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
         console.warn('[api-catalog] call log write failed:', error instanceof Error ? error.message : error);
       }
     };
+
+    if (!operationVisibleToAudience(operation, caller.audience)) {
+      await log('refused', null);
+      return { ok: false, operationId, error: 'refused', message: STUDIO_ONLY_OPERATION_MESSAGE, details: { reason: 'studio_only' } };
+    }
 
     const [catalogState, overrides] = await Promise.all([deps.loadCatalogState(), deps.loadOverrides()]);
     const override = overrides.get(operation.id);
@@ -433,7 +459,7 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
    */
   const approvalAsk = async (operationId: string, rawArgs: unknown, caller: OperationCaller): Promise<EndoApprovalAsk | null> => {
     const operation = deps.registry.get(operationId);
-    if (!operation) return null;
+    if (!operation || !operationVisibleToAudience(operation, caller.audience)) return null;
     const args = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs as Record<string, unknown> : {};
     const [catalogState, overrides] = await Promise.all([deps.loadCatalogState(), deps.loadOverrides()]);
     const override = overrides.get(operation.id);
@@ -458,6 +484,7 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
       kind: 'api',
       subject: operation.id,
       titleKey: operation.titleKey,
+      ...(operationTitleTexts(operation) ? { titleTexts: operationTitleTexts(operation) } : {}),
       form: buildApprovalForm(operation, args, missing),
     };
   };
@@ -472,6 +499,9 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
     if (!operation) {
       return { ok: false, error: 'unknown_operation', message: 'No such operation. Use find_operations first.' };
     }
+    if (!operationVisibleToAudience(operation, caller.audience)) {
+      return { ok: false, error: 'refused', message: STUDIO_ONLY_OPERATION_MESSAGE };
+    }
     const [catalogState, overrides, sources] = await Promise.all([
       deps.loadCatalogState(), deps.loadOverrides(), deps.loadSources?.() ?? null,
     ]);
@@ -484,7 +514,11 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
     // The route the form calls: the first of the operation's routes a published form binds.
     let found: { source: OperationSource; route: OperationDefinition['routes'][number] } | null = null;
     for (const route of operation.routes) {
-      const source = sources ? sources.sourceOf({ routes: [route], source: operation.source }) : operation.source;
+      // #31 decision 26 — in a product portal only a form of that portal is offered.
+      const source = operationSourceForAudience(
+        sources ? sources.sourceOf({ routes: [route], source: operation.source }) : operation.source,
+        caller.audience,
+      );
       if (source?.kind === 'form') {
         found = { source, route };
         break;
@@ -503,6 +537,7 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
       offer: {
         operationId: operation.id,
         titleKey: operation.titleKey,
+        ...(operationTitleTexts(operation) ? { titleTexts: operationTitleTexts(operation) } : {}),
         source: found.source,
         endpoint: { method: found.route.method, path: found.route.path },
         values,
@@ -510,7 +545,34 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
     };
   };
 
-  return { findOperations, run, visibleOperations, approvalAsk, offerForm };
+  /**
+   * #31 Phase 2, decision 25 — checked just before a saved reference runs: the operation still
+   * exists, its contract is the saved one or changed only additively, the owner may still see it
+   * (same check as run_operation), and the saved arguments fit the current input. Runs nothing.
+   */
+  const checkSavedReference = async (
+    reference: SavedOperationReference,
+    owner: SavedOperationReferenceOwner,
+  ): Promise<SavedOperationReferenceCheck> => {
+    const operation = deps.registry.get(reference.operationId);
+    if (!operation) {
+      return { ok: false, reason: 'missing', detail: [`operation ${reference.operationId} no longer exists`] };
+    }
+    if (operationContractHash(operation) !== reference.contractHash) {
+      const { breaking } = compareContracts(reference.contract, operationContract(operation));
+      if (breaking.length > 0) return { ok: false, reason: 'breaking_change', detail: breaking };
+    }
+    const [catalogState, overrides] = await Promise.all([deps.loadCatalogState(), deps.loadOverrides()]);
+    const visibility = await checkOperationVisibility({
+      operation, principal: owner.principal, catalogState, override: overrides.get(operation.id), canAccessRoute: deps.canAccessRoute,
+    });
+    if (!visibility.visible) return { ok: false, reason: 'not_visible', detail: [visibility.reason] };
+    const validation = validateJsonSchema(operation.input, reference.arguments);
+    if (!validation.valid) return { ok: false, reason: 'invalid_arguments', detail: validation.errors };
+    return { ok: true };
+  };
+
+  return { findOperations, run, visibleOperations, approvalAsk, offerForm, checkSavedReference };
 };
 
 export type OperationExecutor = ReturnType<typeof createOperationExecutor>;

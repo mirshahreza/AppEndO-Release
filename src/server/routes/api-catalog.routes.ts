@@ -1,5 +1,7 @@
-import { Router, type Express, type Request, type Response } from 'express';
+import { Router, type Express, type NextFunction, type Request, type Response } from 'express';
 import { createBuiltInRouteGuard } from '../middleware/builtInFunctionAccess.middleware';
+import { requireAdminOrDeveloper, requireAuth } from '../middleware/auth.middleware';
+import { draftChatDescription } from '../services/api-catalog/chatDescriptionDraft.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { ApiCatalogAdminService } from '../services/api-catalog/apiCatalogAdmin.service';
 import { ApiCatalogConnectionFamiliesService } from '../services/api-catalog/apiCatalogConnectionFamilies.service';
@@ -11,7 +13,22 @@ const actorIdOf = (req: Request): number | null => {
   return Number.isFinite(id) && id > 0 ? id : null;
 };
 
-export const mountApiCatalogRoutes = (app: Express, deps: { settingsPath: string }): void => {
+export const mountApiCatalogRoutes = (app: Express, deps: {
+  settingsPath: string;
+  aiChatRateLimiter: (req: Request, res: Response, next: NextFunction) => void;
+}): void => {
+  // #31 (decision 13) — the assistant drafts a runtime API's chat description for its builder
+  // (admins and developers). Registered before the admin-only router so developers reach it.
+  app.post(
+    '/api/api-catalog/draft-description',
+    requireAuth,
+    requireAdminOrDeveloper,
+    deps.aiChatRateLimiter,
+    asyncHandler(async (req: Request, res: Response) => {
+      res.json(await draftChatDescription(req.body));
+    }, 'Failed to draft the chat description.'),
+  );
+
   const service = new ApiCatalogAdminService(deps.settingsPath);
   const families = new ApiCatalogConnectionFamiliesService();
   const router = Router();

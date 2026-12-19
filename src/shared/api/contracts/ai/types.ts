@@ -1,5 +1,7 @@
 import type { LocalEmbeddingsModelStatus } from './localEmbeddingsModel';
 import type { WorkspaceEmbeddingsIndexStatus } from './workspaceEmbeddingsIndexStatus';
+import type { AiModelProfile } from './modelProfile';
+import type { AiBudgetRule, AiModelPricing } from './aiCost';
 
 export type AiProviderKind =
   | 'google-gemini'
@@ -43,12 +45,17 @@ export type AiModelEntry = {
   apiVersion?: string;
   deploymentName?: string;
   capabilities: AiModelCapabilities;
+  /** Context size of the model; also the context size of its profile (#31 A5). */
   contextWindowTokens?: number;
+  /** #31 A5 — tools per turn, repair rounds, structured output and tier (see `modelProfile.ts`). */
+  profile?: AiModelProfile;
   maxOutputTokens?: number;
   temperatureDefault?: number;
   timeoutMs?: number;
   /** Provider-specific API body overrides merged at request time. */
   requestParams?: Record<string, unknown>;
+  /** #31 decision 28 — price per 1M tokens; empty = no price (cost 0). */
+  pricing?: AiModelPricing;
   note?: string;
 };
 
@@ -108,6 +115,29 @@ export type AiAgentSettings = {
   apiCatalogEnabled?: boolean;
   /** #331 T7 — governance depth dial. Default AUTO. */
   governanceDepth?: AiGovernanceDepth;
+  /** #31 decision 15 — statement timeout of `query_readonly`, in seconds (1–300). */
+  queryReadonlyTimeoutSeconds?: number;
+  /** #31 decision 15 — most rows `query_readonly` returns; the limit is written into the SQL (1–5000). */
+  queryReadonlyMaxRows?: number;
+  /**
+   * #31 decision 17 — send sample rows to cloud models when they only give the model context
+   * (DB enrichment value samples, SQL Console reference rows). Default on. Personal columns are
+   * masked either way; local models are not affected.
+   */
+  sendSampleDataToCloudModels?: boolean;
+  /**
+   * #31 A5 — hybrid routing: simple declarative draft tasks (`SIMPLE_DRAFT_TASKS`) whose model was
+   * an automatic choice go to `simpleTaskLocalModelId`. Coding, agent runs and tool tasks stay on
+   * the default model. Default off.
+   */
+  routeSimpleTasksToLocalModel?: boolean;
+  /** #31 A5 — the local model that takes simple draft tasks while routing is on. */
+  simpleTaskLocalModelId?: string;
+  /**
+   * #31 decision 27 — chats whose last activity is older than this many days are deleted, with
+   * everything that holds their content, by a daily job. 0 keeps chats forever; else 1–3650.
+   */
+  chatRetentionDays?: number;
 };
 
 import type { FunctionAccessControl } from '../server-functions/accessControl';
@@ -207,6 +237,8 @@ export type AiSettings = {
   http: AiHttpSettings;
   /** End-user AI assist toggles and limits (EUA-14). */
   eua?: EuaAssistSettings;
+  /** #31 decision 28 — spend limits per user or role (Settings → AI → Budgets). */
+  budgets?: AiBudgetRule[];
 };
 
 export type AiGlobalSettings = Pick<AiSettings, 'enabled' | 'defaultModelId' | 'chatRateLimitPerMinute' | 'agentDisplayName'>;

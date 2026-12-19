@@ -4,6 +4,7 @@ import {
   AccessControlModal,
   AppButton,
   ChangeReasonPolicyFields,
+  ChatDescriptionSection,
   CreateEditModalShell,
   FormField,
   FormSection,
@@ -14,6 +15,7 @@ import {
   UiSelect,
 } from '../../../shared/ui';
 import { cn } from '../../../lib/utils';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import type { EdgeApiDefinition, EdgeApiRuntimeSettings } from '../../../shared/api/contracts/data-api';
 import { parseQuerySurfacesDocument } from '../../../shared/api/contracts/data-api';
 import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
@@ -115,7 +117,7 @@ const API_MODEL_SELECTED_BUTTON_CLASS = {
   PATCH: 'border-violet-300 bg-violet-100 text-violet-950 hover:bg-violet-100',
 } as const satisfies Record<keyof typeof METHOD_THEME, string>;
 
-const CONFIG_TABS: Array<{ id: ConfigureDataApiConfigTabId; label: string }> = [
+const CONFIG_TABS: Array<{ id: ConfigureDataApiConfigTabId; label?: string; labelKey?: string }> = [
   { id: 'fields', label: 'Fields' },
   { id: 'relations', label: 'Relations' },
   { id: 'computed', label: 'Computed' },
@@ -123,6 +125,7 @@ const CONFIG_TABS: Array<{ id: ConfigureDataApiConfigTabId; label: string }> = [
   { id: 'access', label: 'Access' },
   { id: 'runtime', label: 'Runtime & Cache' },
   { id: 'hooks', label: 'Hooks' },
+  { id: 'chat', labelKey: 'chatDescription.title' },
   { id: 'test', label: 'Test' },
 ];
 
@@ -162,6 +165,7 @@ export const ConfigureDataApiDialog: React.FC<ConfigureDataApiDialogProps> = ({
   onClose,
   onPublished,
 }) => {
+  const t = useCultureT();
   const definitionsQuery = useEdgeApiDefinitionsQuery();
   const serverFunctionsCatalogQuery = useServerFunctionsCatalogQuery(Boolean(target));
   const edgeModelQuery = useEdgeModelQuery(target?.edgeModelId ?? null);
@@ -1014,6 +1018,35 @@ export const ConfigureDataApiDialog: React.FC<ConfigureDataApiDialogProps> = ({
           />
         ) : null;
       }
+      case 'chat':
+        return (
+          <div className={CONFIGURE_API_DIALOG_DATA_HOST_CLASS}>
+            <div className={CONFIGURE_API_DIALOG_DATA_SCROLL_CLASS}>
+              <ChatDescriptionSection
+                value={form.chatDescription}
+                onChange={(chatDescription) => setForm((current) => (current ? { ...current, chatDescription } : current))}
+                buildDraftRequest={() => {
+                  if (!edgeModelQuery.data) return null;
+                  const definitionMeta = buildConfigureDataApiDefinitionPayload(target.row.name, form);
+                  return {
+                    kind: 'data-api',
+                    edgeModelId: target.edgeModelId,
+                    key: definitionMeta.key,
+                    label: definitionMeta.label,
+                    operation: buildConfigureDataApiOperation(
+                      target.row.name,
+                      target.objectType,
+                      form,
+                      resolvedPrimaryKey,
+                      edgeModelQuery.data,
+                    ),
+                  };
+                }}
+                disabled={!form.apiName.trim()}
+              />
+            </div>
+          </div>
+        );
       default:
         return null;
     }
@@ -1156,7 +1189,7 @@ export const ConfigureDataApiDialog: React.FC<ConfigureDataApiDialogProps> = ({
                 )}
                 onClick={() => setActiveTab(tab.id)}
               >
-                {tab.label}
+                {tab.labelKey ? t(tab.labelKey) : tab.label}
               </button>
             ))}
           </div>

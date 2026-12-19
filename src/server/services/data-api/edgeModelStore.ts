@@ -17,6 +17,7 @@ import {
   edgeModelDefinitionSchema,
   type EdgeModelDefinition,
 } from '../../../shared/api/contracts/data-api';
+import { markRuntimeOperationsDirty } from '../api-catalog/runtimeOperationsFreshness';
 
 type EdgeModelIndexEntry = {
   id: string;
@@ -216,6 +217,8 @@ export const saveEdgeModel = (model: EdgeModelDefinition): EdgeModelDefinition =
       ...index,
       models: nextModels,
     });
+    // Runtime Data API operations take field texts and search synonyms from the model.
+    markRuntimeOperationsDirty();
     return parsed;
   } finally {
     releaseRuntimeLock(runtimeDirs.edgeModelsLocks, LOCK_NAME);

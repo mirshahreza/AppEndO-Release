@@ -14,8 +14,22 @@ import { markRuntimeOperationsDirty } from '../runtimeOperationsFreshness';
 import { buildOperationSourceIndex, createOperationSourceLoader } from '../operationSources';
 import { parseCrudSetEndpoint } from '../../../../shared/api/contracts/api-catalog/routeShape';
 import { createOperationExecutor } from '../operationExecutor';
+import { searchOperations } from '../operationSearch';
+import { operationExamples, operationTitle } from '../operationText';
+import type { ChatDescription } from '../../../../shared/api/contracts/api-catalog/chatDescription';
 
-/** #31 Phase 2 (decision 18) — runtime APIs become operations; operations record their page or form. */
+/**
+ * #31 Phase 2 (decisions 13, 18) — runtime APIs with a chat description become operations; operations
+ * record their page or form.
+ */
+
+const chat = (patch: Partial<ChatDescription> = {}): ChatDescription => ({
+  summary: 'Works with customer accounts.',
+  purpose: 'Use it for customer accounts of the shop.',
+  title: { en: 'Customers', fa: 'مشتری‌ها', ar: 'العملاء' },
+  examples: { en: ['customers'], fa: ['مشتری‌ها را نشان بده', 'مشتری جدید بساز'], ar: ['أظهر العملاء'] },
+  ...patch,
+});
 
 const model = {
   id: 'model-customers',
@@ -30,7 +44,7 @@ const model = {
 } as unknown as EdgeModelDefinition;
 
 const lookups: RuntimeOperationLookups = {
-  definitionById: (id) => (id === 'def-1' ? { key: 'customers', label: 'Customers', openapi: { tags: [] } } : null),
+  definitionById: (id) => (id === 'def-1' ? { key: 'customers', label: 'Customers' } : null),
   modelById: (id) => (id === 'model-customers' ? model : null),
 };
 
@@ -51,7 +65,7 @@ const dataApiRow = (
     edgeApiDefinitionId: 'def-1',
     edgeApiOperationId: `op_${kind}_ab12`,
     edgeModelId: 'model-customers',
-    operation: { kind, method, pathPattern: path, query: { allowFilter: true, allowSort: true, maxPageSize: 100, defaultPageSize: 20 }, ...extra },
+    operation: { kind, method, pathPattern: path, query: { allowFilter: true, allowSort: true, maxPageSize: 100, defaultPageSize: 20 }, chatDescription: chat(), ...extra },
     model: { objectName: 'Customers', columns: [] },
     derived: { docHints: { validationFields: ['Title', 'IsActive', 'Credit'], outputFields: ['Id', 'Title'] } },
   }),
@@ -92,7 +106,7 @@ describe('runtime operations from Data API endpoints', () => {
 
   it('describes list query params, output and read risk', () => {
     const list = byId(operations, 'data.customers.op_list_ab12')!;
-    expect(list.summary).toBe('Lists Customers records.');
+    expect(list.summary).toBe('Works with customer accounts.');
     expect(Object.keys(list.input.properties)).toEqual(['page', 'pageSize', 'search', 'sort', 'includeCount']);
     expect(list.input.properties.pageSize).toMatchObject({ type: 'integer', maximum: 100 });
     expect(list.output?.fields.map((field) => field.name)).toEqual(['Id', 'Title']);
@@ -101,7 +115,6 @@ describe('runtime operations from Data API endpoints', () => {
 
   it('describes write fields with column types and required columns', () => {
     const create = byId(operations, 'data.customers.op_create_ab12')!;
-    expect(create.summary).toBe('Creates a Customers record.');
     expect(create.input.properties).toMatchObject({
       Title: { type: 'string', description: 'Value of the Title column.' },
       IsActive: { type: 'boolean' },
@@ -122,12 +135,23 @@ describe('runtime operations from Data API endpoints', () => {
     expect(remove.input.properties.id).toMatchObject({ type: 'integer' });
   });
 
-  it('uses the operator summary as the purpose when the definition has one', () => {
-    const [list] = deriveRuntimeOperations([dataApiRow('list', 'GET', '/api/customers')], {
-      ...lookups,
-      definitionById: () => ({ key: 'customers', label: 'Customers', openapi: { tags: [], summary: 'Customer accounts of the shop' } }),
-    });
-    expect(list!.purpose).toBe('Customer accounts of the shop.');
+  it('takes summary, purpose, field texts and titles from the chat description; generated texts fill the rest', () => {
+    const [create] = deriveRuntimeOperations([dataApiRow('create', 'POST', '/api/customers', {
+      chatDescription: chat({ summary: 'Adds a customer.', fields: { Title: 'Customer display name.', Nope: 'x' } }),
+    })], lookups);
+    expect(create).toMatchObject({ summary: 'Adds a customer.', purpose: 'Use it for customer accounts of the shop.' });
+    expect(create!.input.properties.Title!.description).toBe('Customer display name.');
+    expect(create!.input.properties.Credit!.description).toBe('Value of the Credit column.');
+    expect(create!.input.properties).not.toHaveProperty('Nope');
+    expect(operationTitle(create!, 'ir')).toBe('مشتری‌ها');
+    expect(operationTitle(create!, 'iq')).toBe('العملاء');
+    expect(operationExamples(create!, 'ir')).toBe('مشتری‌ها را نشان بده\nمشتری جدید بساز');
+    // Search matches the Persian examples of a runtime operation.
+    expect(searchOperations('مشتری جدید', [create!]).map((operation) => operation.id)).toEqual(['data.customers.op_create_ab12']);
+  });
+
+  it('leaves out an endpoint without a chat description', () => {
+    expect(deriveRuntimeOperations([dataApiRow('list', 'GET', '/api/customers', { chatDescription: undefined })], lookups)).toEqual([]);
   });
 
   it('skips an endpoint whose definition is gone', () => {
@@ -135,15 +159,56 @@ describe('runtime operations from Data API endpoints', () => {
   });
 });
 
+describe('runtime operations use the Edge model semantic layer (decision 16)', () => {
+  const semanticModel = {
+    ...model,
+    semantic: {
+      synonyms: { fa: ['خریدار'], ar: ['زبون'] },
+      columns: {
+        Credit: { description: 'How much the customer may owe.', synonyms: { fa: ['اعتبار'] } },
+        Title: { description: 'Customer display name.', enumSamples: ['ACME = the default account'] },
+      },
+    },
+  } as unknown as EdgeModelDefinition;
+  const semanticLookups: RuntimeOperationLookups = { ...lookups, modelById: (id) => (id === 'model-customers' ? semanticModel : null) };
+
+  it('describes a field the chat description leaves out by its column meaning, with its values', () => {
+    const [create] = deriveRuntimeOperations([dataApiRow('create', 'POST', '/api/customers', {
+      chatDescription: chat({ fields: { Title: 'Name from the chat description.' } }),
+    })], semanticLookups);
+    expect(create!.input.properties.Title!.description).toBe('Name from the chat description.');
+    expect(create!.input.properties.Credit!.description).toBe('How much the customer may owe.');
+    expect(create!.input.properties.IsActive!.description).toBe('Value of the IsActive column.');
+
+    const [list] = deriveRuntimeOperations([dataApiRow('list', 'GET', '/api/customers')], semanticLookups);
+    expect(list!.output?.fields).toEqual([
+      { name: 'Id', description: 'Value of the Id column.' },
+      { name: 'Title', description: 'Customer display name. Values: ACME = the default account.' },
+    ]);
+  });
+
+  it('lets find_operations match the Persian and Arabic synonyms of the model and its columns', () => {
+    const [list] = deriveRuntimeOperations([dataApiRow('list', 'GET', '/api/customers')], semanticLookups);
+    expect(list!.searchTerms).toEqual(['خریدار', 'زبون', 'اعتبار']);
+    expect(searchOperations('خریدارها', [list!]).map((operation) => operation.id)).toEqual(['data.customers.op_list_ab12']);
+    expect(searchOperations('اعتبار مشتری', [list!])).toHaveLength(1);
+    // Without the layer the synonym finds nothing.
+    const [plain] = deriveRuntimeOperations([dataApiRow('list', 'GET', '/api/customers')], lookups);
+    expect(plain!.searchTerms).toBeUndefined();
+    expect(searchOperations('خریدار', [plain!])).toEqual([]);
+  });
+});
+
 describe('runtime operations from Server Functions', () => {
-  it('makes an operation only for a described function', () => {
+  it('makes an operation only for a function with a chat description', () => {
     const described = functionRow({
       metadata: {
-        apiDoc: { summary: 'Returns the monthly report. Slow on big years.', description: 'Use it for the finance summary.' },
+        chatDescription: chat({ summary: 'Returns the monthly report.', purpose: 'Use it for the finance summary.', outputFields: { total: 'Sum of the month in rials.' } }),
         derived: { docHints: { validationFields: [], queryFields: ['region', 'filter[x]'], paramFields: ['year'], outputFields: ['total'] } },
       },
     });
-    const undescribed = functionRow({ id: 'x/y', folder: 'x', name: 'y', path: '/api/x/y', metadata: { apiDoc: { summary: '  ' } } });
+    // An OpenAPI summary alone no longer makes an operation.
+    const undescribed = functionRow({ id: 'x/y', folder: 'x', name: 'y', path: '/api/x/y', metadata: { apiDoc: { summary: 'Does y.' } } });
     const operations = deriveRuntimeOperations([described, undescribed, functionRow({ id: 'a/b', folder: 'a', name: 'b', path: '/api/a/b' })], lookups);
     expect(operations).toHaveLength(1);
     const [operation] = operations;
@@ -159,16 +224,17 @@ describe('runtime operations from Server Functions', () => {
       region: { type: 'string', description: 'The region field.' },
     });
     expect(operation!.input.required).toEqual(['year']);
-    expect(operation!.output?.fields).toEqual([{ name: 'total', description: 'The total field.' }]);
+    expect(operation!.output?.fields).toEqual([{ name: 'total', description: 'Sum of the month in rials.' }]);
   });
 
   it('marks a non-GET function sensitive and takes its body fields', () => {
     const [operation] = deriveRuntimeOperations([functionRow({
       method: 'POST',
       path: '/api/reports/rebuild',
-      metadata: { apiDoc: { summary: 'Rebuilds reports' }, derived: { docHints: { validationFields: ['month'], queryFields: [], paramFields: [], outputFields: ['x'] } } },
+      metadata: { chatDescription: chat({ summary: 'Rebuilds reports.' }), derived: { docHints: { validationFields: ['month'], queryFields: [], paramFields: [], outputFields: ['x'] } } },
     })], lookups);
-    expect(operation).toMatchObject({ summary: 'Rebuilds reports.', purpose: 'Rebuilds reports', risk: 'sensitive' });
+    expect(operation).toMatchObject({ summary: 'Rebuilds reports.', risk: 'sensitive' });
+    expect(operation!.input.properties.month!.description).toBe('The month field.');
     expect(Object.keys(operation!.input.properties)).toEqual(['month']);
     expect(operation!.output).toBeUndefined();
   });
@@ -215,7 +281,7 @@ describe('runtime bucket in the registry', () => {
     const operations = deriveRuntimeOperations([functionRow({
       method: 'POST',
       path: '/api/core/server-functions/execute',
-      metadata: { apiDoc: { summary: 'Runs any function.' } },
+      metadata: { chatDescription: chat({ summary: 'Runs any function.' }) },
     })], lookups);
     const registry = new OperationRegistry();
     expect(registry.replaceRuntimeOperations(operations)).toEqual([{ id: 'fn.reports.monthly', reason: 'forbidden surface' }]);
@@ -362,5 +428,25 @@ describe('operation sources from published pages', () => {
       writeCallLog: vi.fn(async () => undefined),
     });
     expect(await hidden.findOperations('create customers record', { principal: { isAdmin: false, roles: [] } })).toEqual([]);
+  });
+
+  it('the approval card and the form offer carry a runtime operation its own titles', async () => {
+    const registry = new OperationRegistry();
+    registry.replaceRuntimeOperations(deriveRuntimeOperations([dataApiRow('create', 'POST', '/api/customers')], lookups));
+    const executor = createOperationExecutor({
+      registry,
+      loadCatalogState: async () => ({ enabled: true, attachedCatalogIds: new Set(['runtime']) }),
+      loadOverrides: async () => new Map(),
+      canAccessRoute: async () => true,
+      resolveIdentity: () => null,
+      dispatch: vi.fn(),
+      writeCallLog: vi.fn(async () => undefined),
+      loadSources: async () => buildOperationSourceIndex(manifest, (loaderRef) => (loaderRef === 'shop/customers@v2' ? crudSetDocument(customersSpec) : null)),
+    });
+    const caller = { principal: { isAdmin: true, roles: ['ADMIN'] } };
+    const ask = await executor.approvalAsk('data.customers.op_create_ab12', { Title: 'Ali' }, caller);
+    expect(ask?.titleTexts).toEqual({ us: 'Customers', ir: 'مشتری‌ها', iq: 'العملاء' });
+    const offer = await executor.offerForm('data.customers.op_create_ab12', { Title: 'Ali' }, caller);
+    expect(offer).toMatchObject({ ok: true, offer: { titleTexts: { ir: 'مشتری‌ها' } } });
   });
 });

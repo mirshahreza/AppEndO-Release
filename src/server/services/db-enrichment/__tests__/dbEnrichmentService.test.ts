@@ -8,6 +8,7 @@ import { getEdgeModelStudioMetaBySchemaKey } from '../../data-api/edgeModelStudi
 import { readModelStoryFromExtensions } from '../../../../shared/lib/edgeModelStory';
 import { assertAiAvailableForEnrichment, draftQuestionAnswer, isAiAvailableForEnrichment, runEnrichment } from '../dbEnrichmentService';
 import type { DbEnrichmentJobEnvelope } from '../../../domain/jobs/jobTypes';
+import { listEdgeModels } from '../../data-api/edgeModelStore';
 
 vi.mock('../../../../core/ai/AiManager', () => ({
   aiManager: {
@@ -41,6 +42,10 @@ vi.mock('../../../domain/db-enrichment/dbEnrichmentRepository', () => ({
 
 vi.mock('../../data-api/edgeModelStudioMetaStore', () => ({
   getEdgeModelStudioMetaBySchemaKey: vi.fn().mockReturnValue(null),
+}));
+
+vi.mock('../../data-api/edgeModelStore', () => ({
+  listEdgeModels: vi.fn().mockReturnValue([]),
 }));
 
 vi.mock('../../../../shared/lib/edgeModelStory', () => ({
@@ -676,6 +681,64 @@ describe('runEnrichment', () => {
     const withSample = allContents.find((content) => content.includes('"code-0"×41'));
     expect(withSample).toBeDefined();
     expect(withSample).toContain('showing only the most frequent values');
+  });
+
+  describe('privacy toward cloud models (#31 decisions 17 and 27)', () => {
+    const sampledSql = () => vi.mocked(fakeDataSourcesService.executeDataSourceQuery).mock.calls
+      .map(([args]) => (args as { sql: string }).sql);
+    const promptContents = () => vi.mocked(aiManager.processChat).mock.calls
+      .map(([messages]) => (messages as { content: string }[])[0]?.content ?? '').join('\n');
+
+    beforeEach(() => {
+      vi.mocked(listEdgeModels).mockReset().mockReturnValue([]);
+      vi.mocked(fakeDataSourcesService.executeDataSourceQuery).mockClear();
+    });
+
+    it('samples nothing for a cloud model when "Send sample data to cloud models" is off, and asks about every column by name', async () => {
+      vi.mocked(aiManager.getSettings).mockReturnValue({
+        ...enabledSettings,
+        agent: { sendSampleDataToCloudModels: false },
+      } as unknown as AiSettings);
+
+      await runEnrichment(envelope, fakeDataSourcesService);
+
+      expect(fakeDataSourcesService.executeDataSourceQuery).not.toHaveBeenCalled();
+      expect(promptContents()).toContain('- nickname (varchar): (no sample available)');
+      expect(promptContents()).toContain('- gender_code (varchar): (no sample available)');
+      expect(dbEnrichmentRepository.createQuestion).not.toHaveBeenCalledWith(
+        expect.objectContaining({ columnName: 'nickname', kind: 'value_glossary' }),
+      );
+    });
+
+    it('never samples a column the semantic layer marks personal for a cloud model, and masks personal lookup columns', async () => {
+      vi.mocked(listEdgeModels).mockReturnValue([
+        { id: 'em_profiles', dataSourceId: 'ds-1', objectType: 'TABLE', objectName: 'base_user_profiles', semantic: { columns: { nickname: { personal: true } } } },
+        { id: 'em_info', dataSourceId: 'ds-1', objectType: 'TABLE', objectName: 'base_info', semantic: { columns: { value_fa: { personal: true } } } },
+      ] as never);
+
+      await runEnrichment(envelope, fakeDataSourcesService);
+
+      expect(sampledSql().some((sql) => sql.includes('nickname'))).toBe(false);
+      expect(promptContents()).toContain('"value_fa":"«masked:personal»"');
+      expect(promptContents()).not.toContain('"value_fa":"Male"');
+    });
+
+    it('samples and sends everything to a local model', async () => {
+      vi.mocked(listEdgeModels).mockReturnValue([
+        { id: 'em_profiles', dataSourceId: 'ds-1', objectType: 'TABLE', objectName: 'base_user_profiles', semantic: { columns: { nickname: { personal: true } } } },
+      ] as never);
+      vi.mocked(aiManager.getSettings).mockReturnValue({
+        ...enabledSettings,
+        models: [{ ...CHAT_MODEL, provider: 'ollama' }],
+        providers: [],
+        agent: { sendSampleDataToCloudModels: false },
+      } as unknown as AiSettings);
+
+      await runEnrichment(envelope, fakeDataSourcesService);
+
+      expect(sampledSql().some((sql) => sql.includes('nickname'))).toBe(true);
+      expect(promptContents()).toContain('"value_fa":"Male"');
+    });
   });
 });
 

@@ -144,6 +144,8 @@ export class AiSettingsService {
       body: {
         success: true as const,
         enabled: settings.enabled,
+        // #31 — the chat of every signed-in user shows the agent's name; AI settings are admin-only.
+        agentDisplayName: settings.agentDisplayName ?? '',
         defaultModelId,
         models: models.map((model) => ({
           ...model,

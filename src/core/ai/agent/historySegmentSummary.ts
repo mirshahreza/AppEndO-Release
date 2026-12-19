@@ -2,6 +2,7 @@ import type { IAiProvider } from '../IAiProvider';
 import { DEFAULT_AI_AGENT_SETTINGS } from '../../../shared/api/contracts/ai/constants';
 import { HISTORY_SUMMARY_MAX_CHARS, summarizeHistorySegment } from './contextAssembly';
 import type { AgentMessage, AgentRunConfig } from './types';
+import { runWithAiUsageContext } from '../usage/aiUsageMeter';
 
 const SEGMENT_H_SYSTEM = [
   'Compress prior chat turns into a concise briefing for the assistant.',
@@ -47,8 +48,11 @@ export const summarizeHistoryWithLlm = async (
   messages: AgentMessage[],
   provider: IAiProvider,
   maxChars = LLM_HISTORY_SUMMARY_MAX_CHARS,
+  maskSource?: (text: string) => string,
 ): Promise<string> => {
-  const source = buildLlmSummarySource(messages);
+  // #31 decision 27 — a cloud summarizer gets personal values masked, even in a local model's run.
+  const rawSource = buildLlmSummarySource(messages);
+  const source = maskSource ? maskSource(rawSource) : rawSource;
   const prompt = [
     `Compress the following conversation excerpt to at most ${maxChars} characters.`,
     'Keep concrete names, paths, code decisions, tool outcomes, and unresolved questions.',
@@ -56,7 +60,11 @@ export const summarizeHistoryWithLlm = async (
     source,
   ].join('\n');
 
-  const text = (await provider.chat([{ role: 'user', content: prompt }], SEGMENT_H_SYSTEM)).trim();
+  // #31 decision 28 — metered as kind `summary` (same user and run as the call around it).
+  const text = (await runWithAiUsageContext(
+    { kind: 'summary' },
+    () => provider.chat([{ role: 'user', content: prompt }], SEGMENT_H_SYSTEM),
+  )).trim();
   if (!text) {
     throw new Error('LLM segment H summary was empty.');
   }
@@ -108,7 +116,12 @@ const sliceMessagesForSegmentHistory = (
 export const resolveSegmentHistorySummary = async (
   messages: AgentMessage[],
   config: AgentRunConfig,
-  options?: { provider?: IAiProvider; force?: boolean },
+  options?: {
+    provider?: IAiProvider;
+    force?: boolean;
+    /** Masks the excerpt before it goes to `provider` (set when the summarizer is a cloud model). */
+    maskSource?: (text: string) => string;
+  },
 ): Promise<string | undefined> => {
   // `force` — the orchestrator already measured token pressure when it scheduled this build;
   // re-deriving pressure here (without token figures) would wrongly skip the summary.
@@ -124,7 +137,7 @@ export const resolveSegmentHistorySummary = async (
   const agentSettings = config.agentSettings ?? DEFAULT_AI_AGENT_SETTINGS;
   if (agentSettings.contextSummarizeWithLlm && options?.provider) {
     try {
-      return await summarizeHistoryWithLlm(historyMessages, options.provider);
+      return await summarizeHistoryWithLlm(historyMessages, options.provider, undefined, options.maskSource);
     } catch {
       // fall through to heuristic
     }

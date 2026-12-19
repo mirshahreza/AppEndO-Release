@@ -1,4 +1,5 @@
 import {
+    Download,
     History,
     Loader2,
     Search,
@@ -9,11 +10,13 @@ import { useCultureT } from '../../core/culture/CultureContext';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { cn } from '../../lib/utils';
 import type { AiChatSessionSummary } from '../../shared/api/contracts/ai/chatHistoryTypes';
+import type { ChatExportFormat } from '../../shared/api/contracts/ai/chatExport';
 import { ConfirmDialogShell, DestructiveConfirmBody, UiInput } from '../../shared/ui';
 import { AppButton } from '../../shared/ui/AppButton';
 import {
     ICON_ACTION_BUTTON_BASE_CLASS,
-    ICON_ACTION_DELETE_CLASS
+    ICON_ACTION_DELETE_CLASS,
+    ICON_ACTION_VIEW_CLASS
 } from '../../shared/ui/surfaceClasses';
 import { AI_PANEL_BORDER_CLASS, AI_PANEL_DIALOG_BACKDROP_CLASS, AI_PANEL_SUBBAR_SURFACE_CLASS, AI_PANEL_SURFACE_CLASS, formatChatDate, withCultureVars } from './endoPanelChrome';
 import { formatApproxTurnTokensK } from './endoPanelTokens';
@@ -48,6 +51,34 @@ export const ChatHistoryDeleteConfirmModal: React.FC<{
   );
 };
 
+/** #31 decision 27 — asks before every chat of the user is deleted for good. */
+export const ChatHistoryDeleteAllConfirmModal: React.FC<{
+  open: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}> = ({
+  open,
+  onCancel,
+  onConfirm,
+}) => {
+  const t = useCultureT();
+  if (!open) return null;
+
+  return (
+    <ConfirmDialogShell
+      size="md"
+      title={t('endo.chat.deleteAll.title')}
+      icon={<Trash2 className="h-4 w-4" />}
+      backdropClassName={AI_PANEL_DIALOG_BACKDROP_CLASS}
+      onClose={onCancel}
+      onConfirm={onConfirm}
+      confirmLabel={t('endo.chat.history.deleteAll')}
+    >
+      <DestructiveConfirmBody question={t('endo.chat.deleteAll.question')} />
+    </ConfirmDialogShell>
+  );
+};
+
 export const formatChatHistoryTokenTotals = (
   session: Pick<AiChatSessionSummary, 'totalInputTokens' | 'totalOutputTokens'>,
   t: TranslationFn,
@@ -71,6 +102,10 @@ export const ChatHistoryPanel: React.FC<{
   deletePendingId: number | null;
   onSelectSession: (sessionId: number) => void;
   onRequestDelete: (session: { id: number; title: string }) => void;
+  /** #31 decision 27 — downloads one chat (sessionId) or all of them. */
+  onExport: (format: ChatExportFormat, sessionId?: number) => void;
+  onRequestDeleteAll: () => void;
+  isDeletingAll: boolean;
   onClose: () => void;
 }> = ({
   items,
@@ -82,6 +117,9 @@ export const ChatHistoryPanel: React.FC<{
   deletePendingId,
   onSelectSession,
   onRequestDelete,
+  onExport,
+  onRequestDeleteAll,
+  isDeletingAll,
   onClose,
 }) => {
   const t = useCultureT();
@@ -121,6 +159,35 @@ export const ChatHistoryPanel: React.FC<{
           className="h-8"
           startContent={<Search className="h-3.5 w-3.5 text-slate-400" />}
         />
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <AppButton
+            intent="secondary"
+            size="sm"
+            disabled={items.length === 0}
+            onClick={() => onExport('json')}
+          >
+            <Download className="h-3.5 w-3.5" />
+            {t('endo.chat.history.exportJson')}
+          </AppButton>
+          <AppButton
+            intent="secondary"
+            size="sm"
+            disabled={items.length === 0}
+            onClick={() => onExport('md')}
+          >
+            <Download className="h-3.5 w-3.5" />
+            {t('endo.chat.history.exportMarkdown')}
+          </AppButton>
+          <AppButton
+            intent="destructive-soft"
+            size="sm"
+            disabled={items.length === 0 || isDeletingAll || Boolean(deletePendingId)}
+            onClick={onRequestDeleteAll}
+          >
+            {isDeletingAll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            {t('endo.chat.history.deleteAll')}
+          </AppButton>
+        </div>
       </div>
 
       <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto py-1 select-text">
@@ -169,6 +236,16 @@ export const ChatHistoryPanel: React.FC<{
                     ) : null}
                     {session.modelId ? ` · ${session.modelId}` : ''}
                   </span>
+                </button>
+                <button
+                  type="button"
+                  className={cn(ICON_ACTION_BUTTON_BASE_CLASS, 'h-7 w-7 shrink-0', ICON_ACTION_VIEW_CLASS)}
+                  aria-label={withCultureVars(t('endo.chat.history.exportAria'), { title: session.title })}
+                  title={withCultureVars(t('endo.chat.history.exportAria'), { title: session.title })}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => onExport('md', session.id)}
+                >
+                  <Download className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"

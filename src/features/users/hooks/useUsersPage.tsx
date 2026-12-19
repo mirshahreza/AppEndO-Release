@@ -398,6 +398,7 @@ export function useUsersPage() {
     historyUser,
     closeHistory: () => setHistoryUser(null),
     notifyTargetUser,
+    openNotifyTarget: setNotifyTargetUser,
     closeNotifyTarget: () => setNotifyTargetUser(null),
     whereFields: toolbar.whereFields,
     filterOperators: USERS_WHERE_OPERATORS,

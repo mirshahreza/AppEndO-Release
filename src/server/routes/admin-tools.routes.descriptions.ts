@@ -11,7 +11,7 @@ import { coreOperation } from '../services/api-catalog/coreOperation';
 const dataSourceId = { type: 'string', description: 'Data source id (from core.dataSources.list).', minLength: 1, maxLength: 200 } as const;
 const questionId = { type: 'integer', description: 'Question id (from core.dbEnrichment.questions).', minimum: 1 } as const;
 const dispatchFilters = {
-  channel: { type: 'string', description: 'Only this channel, such as EMAIL or IN_APP.', maxLength: 40 },
+  channel: { type: 'string', description: 'Only this channel kind (EMAIL, IN_APP, PUSH, HTTP) or one channel as <KIND>:<key>, such as EMAIL:platform.', maxLength: 40 },
   deliveryStatus: { type: 'string', description: 'Only this delivery state, such as SENT or FAILED.', maxLength: 40 },
   eventType: { type: 'string', description: 'Only this kind of message.', maxLength: 120 },
 } as const;
@@ -43,8 +43,8 @@ export const ADMIN_TOOL_OPERATIONS: OperationDefinition[] = [
   }),
   coreOperation('core.messageDispatches.send', {
     routes: [{ method: 'POST', path: '/api/user-message-dispatches/send' }],
-    summary: 'Sends a one-way in-app notification to a user (admins).',
-    purpose: 'Tell a specific user something through MSGI instead of starting a chat thread.',
+    summary: 'Sends a one-way message to a user on one or more channels at once: in-app, email, push, or an HTTP channel such as SMS (admins).',
+    purpose: 'Tell a specific user something ("text Ali that his order is ready", "email and notify Sara") instead of starting a chat thread. Check core.messageDispatches.channels first for the channels that can reach the user.',
     input: {
       type: 'object',
       properties: {
@@ -54,7 +54,7 @@ export const ADMIN_TOOL_OPERATIONS: OperationDefinition[] = [
         href: { type: 'string', description: 'Optional deep link.', maxLength: 500 },
         channels: {
           type: 'array',
-          description: 'Delivery channels: one or both of IN_APP and EMAIL (default IN_APP only). EMAIL skips digest and user preference.',
+          description: 'Channels to send on, as <KIND>:<key> from core.messageDispatches.channels (channels[].channel), such as IN_APP:platform, EMAIL:platform or HTTP:k3h9x0pa (an HTTP channel such as SMS). Default IN_APP:platform only. Every channel is checked first; a channel that is off or cannot reach the user fails the whole request and nothing is sent.',
           items: { type: 'string' },
         },
       },
@@ -62,6 +62,30 @@ export const ADMIN_TOOL_OPERATIONS: OperationDefinition[] = [
       additionalProperties: false,
     },
     risk: 'write',
+  }),
+  coreOperation('core.messageDispatches.channels', {
+    routes: [{ method: 'GET', path: '/api/user-message-dispatches/channels' }],
+    summary: 'Lists the channels a message to a user can go out on, by name (in-app, email channels, push apps, and HTTP channels such as SMS), and which of them can reach that user (admins).',
+    purpose: 'Answer "can I text this user", "which channels can reach Ali" before sending with core.messageDispatches.send.',
+    input: {
+      type: 'object',
+      properties: { recipientUserId: { type: 'integer', description: 'The recipient (from core.users.list). Left out: only whether each channel is set up.', minimum: 1 } },
+      additionalProperties: false,
+    },
+    output: {
+      fields: [
+        { name: 'channels[].channel', description: 'Channel to send on, as <KIND>:<key>, such as EMAIL:platform or HTTP:k3h9x0pa.' },
+        { name: 'channels[].kind', description: 'IN_APP, EMAIL, PUSH or HTTP.' },
+        { name: 'channels[].name', description: 'The name the admin gave the channel, such as "Main SMS" or "Support mailbox".' },
+        { name: 'channels[].available', description: 'Whether the channel can reach this recipient now.' },
+        { name: 'channels[].reason', description: 'Why not: RECIPIENT_NO_MOBILE, RECIPIENT_NO_EMAIL, SMTP_NOT_CONFIGURED or PUSH_NOT_CONFIGURED.' },
+        { name: 'recipient.username', description: 'Username of the recipient (only with recipientUserId).' },
+        { name: 'recipient.email', description: 'Email address the EMAIL channel and email HTTP channels use; empty when none.' },
+        { name: 'recipient.mobile', description: 'Mobile number that push and mobile HTTP channels (SMS) use; empty when none.' },
+      ],
+    },
+    risk: 'read',
+    tags: ['idempotent'],
   }),
   coreOperation('core.messageDispatches.all', {
     routes: [{ method: 'GET', path: '/api/admin/user-message-dispatches' }],

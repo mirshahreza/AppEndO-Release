@@ -3,7 +3,17 @@ import { apiPut } from '../client';
 import type { AiAgentSettings } from '../contracts/ai/types';
 import { aiModelsQueryKeys } from './aiModels';
 
-export type AiAgentSettingsUpdate = Pick<AiAgentSettings, 'contextSummarizeWithLlm' | 'governanceDepth'>;
+export type AiAgentSettingsUpdate = Pick<
+  AiAgentSettings,
+  | 'contextSummarizeWithLlm'
+  | 'governanceDepth'
+  | 'queryReadonlyTimeoutSeconds'
+  | 'queryReadonlyMaxRows'
+  | 'sendSampleDataToCloudModels'
+  | 'routeSimpleTasksToLocalModel'
+  | 'simpleTaskLocalModelId'
+  | 'chatRetentionDays'
+>;
 
 export function useUpdateAiAgentSettingsMutation() {
   const queryClient = useQueryClient();

@@ -1,3 +1,5 @@
+import type { AssistantAudienceScope } from '../../../shared/api/contracts/ai/assistantAudience';
+
 export type JobStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 
 export type JobType = 'edge_function' | string;
@@ -70,6 +72,8 @@ export type AgentTaskJobEnvelope = {
   enabledCapabilityPackIds?: string[];
   enabledMcpServerIds?: string[];
   title?: string;
+  /** #31 decision 26 — the audience the task was started in; it runs in the same one. */
+  audience?: AssistantAudienceScope;
 };
 
 export type EnqueueAgentTaskJobInput = {
@@ -87,6 +91,7 @@ export type EnqueueAgentTaskJobInput = {
   enabledMcpServerIds?: string[];
   title?: string;
   createdBy?: number | null;
+  audience?: AssistantAudienceScope;
 };
 
 /** DB Enricher — one job per DbEnrichmentRun row. */

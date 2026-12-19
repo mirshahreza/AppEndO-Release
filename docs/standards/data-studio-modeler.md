@@ -201,6 +201,15 @@ Metadata / AI-guidance hints belong on the **General** inspector section (`FormS
 
 Contract: [`specs/data-model-query-surfaces/README.md`](../../specs/data-model-query-surfaces/README.md).
 
+## 5c. Meaning for the assistant (semantic layer)
+
+Issue #31 decision 16. Each Edge model carries an optional **semantic layer** in its model file (`EdgeModelDefinition.semantic`, contract `src/shared/api/contracts/data-api/semantic.ts`): an English table `description`, `synonyms` (`fa` / `en` / `ar` string lists), per-column entries keyed by column name (`description`, `synonyms`, `enumSamples` such as `A = active`, `personal` — stored for the masking work of decision 17), and `relationships` (`column` → `{ model: <edge model id>, column }`, optional `description`). It is written by people; it is not studio-meta (UI building metadata) and not DB enrichment (AI documentation of a whole data source, rewritten by every run).
+
+- **Editing.** Inspector section **Meaning for the assistant** (`EdgeModelModelerSemanticSection.tsx`, after General) shows a summary; the pencil opens `EdgeModelSemanticDialog.tsx`: table description and synonyms, a column picker with the column's description, synonyms, values and the personal checkbox, and relationship rows (column → model → column). Synonyms are comma separated (Latin or Arabic comma), values semicolon separated. **Fill from DB enrichment** reads the existing `GET /api/db-enrichment/documentation` and fills only empty fields (table purpose, column meanings, value glossaries as values, relations to modeled peer tables). Labels are `dataStudio.semantic.*` translation keys (en/fa/ar).
+- **Saving.** Its own `PATCH /api/data-api/models/:id` with `semantic` (null clears), apart from the modeler autosave. The controller refuses bad shapes (400); `EdgeModelService.updateModel` normalizes (trim, drop empties and duplicates) and refuses names of columns or target models that do not exist. Column patches and Sync Model drop entries for columns that are gone.
+- **Use.** `describe_schema` adds `meanings` (description and synonyms per modeled table) to the catalog and the compact layer (`semantic`, relationships as `objectName.column`) to one object; `data_api_*` model tools return it with the model. Runtime Data API operations describe a field the chat description leaves out by its column description and values, and carry the model's and its columns' synonyms as `searchTerms` that `find_operations` matches (`operationSearch.ts`). Saving a model marks runtime operations for rebuild.
+- **Verified queries.** The verified-query library (decision 16, second half) is a separate list next to this layer, not a field inside it: Data Studio toolbar → **Verified queries**. A verified query may name the Edge models it is about; their synonyms help `find_verified_queries` match a question. See [`ai-mcp.md`](./ai-mcp.md) §Verified-query library.
+
 ## 6. Inspector (side panel)
 
 **Exception** vs [`ui-inspector-rail.md`](./ui-inspector-rail.md): the modeler inspector is **writable** (`FormSection` + `tone`, identity/story pencils). Do not migrate it to boxed KV cards unless this shard is revised.

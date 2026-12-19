@@ -57,7 +57,7 @@ const FAKE_SERVER = `
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const art = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'appendo-artifact.json'), 'utf8'));
 fs.writeFileSync(path.join(process.cwd(), 'seen.json'), JSON.stringify({
-  env: { NODE_ENV: process.env.NODE_ENV, PORT: process.env.PORT, WORKERS: process.env.APPENDO_BACKGROUND_WORKERS, SMS: process.env.SMS_ENABLED, PUSH: process.env.PUSH_ENABLED, GATEWAY: process.env.SMS_GATEWAY_URL || null, HAS_PW: Boolean(process.env.MSSQL_SA_PASSWORD) },
+  env: { NODE_ENV: process.env.NODE_ENV, PORT: process.env.PORT, WORKERS: process.env.APPENDO_BACKGROUND_WORKERS, SMS: process.env.SMS_ENABLED, OUTBOUND: process.env.APPENDO_OUTBOUND_MESSAGES, GATEWAY: process.env.SMS_GATEWAY_URL || null, HAS_PW: Boolean(process.env.MSSQL_SA_PASSWORD) },
   settings: process.env.APPENDO_SETTINGS_PATH, flag: fs.existsSync(path.join(process.cwd(), '.appendo-workers-disabled')),
   guarded: Object.keys(require.cache).some((k) => k.endsWith('no-legacy-guard.cjs')),
 }));
@@ -153,7 +153,7 @@ describe('process environment', () => {
       { PATH: 'p', SMS_GATEWAY_URL: 'http://sms', MESSAGING_FIREBASE_CREDENTIALS_PATH: 'x.json', LEGACY_SQL_HOST: 'h', LEGACY_SQL_SA_PASSWORD: 'x', APPENDO_BUILD_PROFILE: 'p', PGPASSWORD: 'x' },
       { productId: 'demo', port: 4100, settingsFile: '/s/settings.json', sqlPassword: PASSWORD },
     );
-    expect(e).toMatchObject({ NODE_ENV: 'production', PORT: '4100', APPENDO_BACKGROUND_WORKERS: '0', SMS_ENABLED: '0', PUSH_ENABLED: '0', APPENDO_SETTINGS_PATH: '/s/settings.json', APPENDO_PRODUCT: 'demo', APPENDO_CONNECTION_ROLE: 'run-local' });
+    expect(e).toMatchObject({ NODE_ENV: 'production', PORT: '4100', APPENDO_BACKGROUND_WORKERS: '0', SMS_ENABLED: '0', APPENDO_OUTBOUND_MESSAGES: '0', APPENDO_SETTINGS_PATH: '/s/settings.json', APPENDO_PRODUCT: 'demo', APPENDO_CONNECTION_ROLE: 'run-local' });
     for (const gone of ['SMS_GATEWAY_URL', 'MESSAGING_FIREBASE_CREDENTIALS_PATH', 'LEGACY_SQL_HOST', 'LEGACY_SQL_SA_PASSWORD', 'APPENDO_BUILD_PROFILE', 'PGPASSWORD']) expect(e[gone]).toBeUndefined();
     expect(e.MSSQL_SA_PASSWORD).toBe(PASSWORD);
     expect(e.APPENDO_LOCAL_PROD_PUBLISH).toBe('1');
@@ -234,7 +234,7 @@ describe('run the exact archive, then stop only that process', () => {
       expect(lines.join('\n')).toContain(`http://localhost:${record.port}`);
       expect(lines.join('\n')).toContain('stop-release demo');
       const seen = JSON.parse(fs.readFileSync(path.join(record.appDir, 'seen.json'), 'utf8'));
-      expect(seen.env).toEqual({ NODE_ENV: 'production', PORT: String(record.port), WORKERS: '0', SMS: '0', PUSH: '0', GATEWAY: null, HAS_PW: true });
+      expect(seen.env).toEqual({ NODE_ENV: 'production', PORT: String(record.port), WORKERS: '0', SMS: '0', OUTBOUND: '0', GATEWAY: null, HAS_PW: true });
       expect(seen.flag).toBe(true);
       expect(seen.guarded).toBe(true);
       expect(seen.settings).toBe(path.join(record.appDir, 'settings.json'));

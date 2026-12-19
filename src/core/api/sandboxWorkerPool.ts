@@ -1,5 +1,14 @@
-import os from 'node:os';
-import { Worker } from 'worker_threads';
+import path from 'node:path';
+import { runInIsolate, type IsolateHostCapability } from './isolate/isolatePool';
+import { ISOLATE_LIBRARY_REQUIRE_SOURCE } from './isolate/isolateLibraryRequire';
+
+/**
+ * Server Function surface on the isolate engine (`isolate/isolatePool.ts`): QuickJS in WebAssembly,
+ * hosted by the worker pool. Code sees exactly these globals: `req`, `res`, `db`, `workflow`,
+ * `connectors`, `ctx`, `console` (log/error), `util` (regexMatch/validateSchema) and `require`
+ * (developer libraries under `libsRoot`, loaded as source text; no Node built-ins), plus the
+ * standard JavaScript built-ins. Host capabilities are message round trips; data crosses as JSON.
+ */
 
 export type SandboxWorkerRequest = {
   compiledCode: string;
@@ -14,7 +23,7 @@ export type SandboxWorkerRequest = {
       auth: {
         userId?: number;
         email?: string;
-        roles: string[];
+        roles?: string[];
       };
     };
     sessionContext: {
@@ -26,59 +35,12 @@ export type SandboxWorkerRequest = {
   };
 };
 
-type SandboxWorkerDbQueryMessage = {
-  type: 'dbQuery';
-  jobId: number;
-  id: number;
-  operation: string | Record<string, unknown>;
-  params: unknown[];
-  context?: { dataSourceId?: string; dataSourceName?: string; database?: string };
-};
-
-/**
- * p-68 WHOOK Part B — lets developer code inside a Server Function start a workflow by name
- * without leaving the sandbox. Same postMessage round-trip shape as `dbQuery`, but deliberately
- * NOT the same fallback behavior: `dbQuery` mocks a result when no callback is wired (dev/test
- * convenience); `workflowStart` has no such mock — a missing callback is a real misconfiguration
- * and surfaces as a rejected promise inside the sandbox (see `dispatchRun`'s handler below).
- */
-type SandboxWorkerWorkflowStartMessage = {
-  type: 'workflowStart';
-  jobId: number;
-  id: number;
-  workflowName: string;
-  input: unknown;
-  await: boolean;
-};
-
-/**
- * PDK-8 — lets developer code inside a Server Function call an admin-configured HTTP Connection
- * by name + operationId, without ever getting raw `fetch`/`require('http')` inside the sandbox.
- * Same postMessage round-trip shape as `workflowStart`: no dev-mode mock, a missing callback is a
- * real misconfiguration surfaced as a rejected promise (see `dispatchRun`'s handler below).
- */
-type SandboxWorkerHttpConnectorCallMessage = {
-  type: 'httpConnectorCall';
-  jobId: number;
-  id: number;
-  connectionName: string;
-  operationId: string;
-  pathParams?: Record<string, string>;
-  query?: Record<string, string>;
-  body?: unknown;
-};
-
-type SandboxWorkerDoneMessage = {
-  type: 'done';
-  jobId: number;
+export type SandboxWorkerResult = {
   responseStatusCode: number;
   responseCaptured: boolean;
   responseContentType: 'json' | 'send';
   responseBody: unknown;
-  error?: string;
 };
-
-type SandboxWorkerOutboundMessage = SandboxWorkerDbQueryMessage | SandboxWorkerWorkflowStartMessage | SandboxWorkerHttpConnectorCallMessage | SandboxWorkerDoneMessage;
 
 type SandboxDbQueryFn = (
   operation: string | Record<string, unknown>,
@@ -104,680 +66,214 @@ type SandboxCallHttpConnectorFn = (
   params: { pathParams?: Record<string, string>; query?: Record<string, string>; body?: unknown },
 ) => Promise<unknown>;
 
-const POOLED_SANDBOX_WORKER_SOURCE = String.raw`
-const { parentPort } = require('worker_threads');
-const vm = require('vm');
-const nodeModule = require('module');
-const nodePath = require('path');
-const nodeFs = require('fs');
-const { RE2 } = require('re2-wasm');
-const Ajv = require('ajv').default;
-const addFormats = require('ajv-formats').default;
+const WORKFLOW_START_TIMEOUT_MS = 15000;
+const HTTP_CONNECTOR_CALL_TIMEOUT_MS = 20000;
 
-/**
- * "util.regexMatch"/"util.validateSchema" mirror src/server/utils/safeRegex.ts and
- * jsonSchemaValidate.ts (the canonical platform primitives) but are re-implemented inline here
- * rather than imported — this whole worker source is a plain string run via
- * \`new Worker(source, { eval: true })\`, with no real file path to resolve a TS import against.
- * Keep the semantics (limits, error shapes) in sync with those two files if either changes.
- */
-const SAFE_REGEX_MAX_PATTERN_LENGTH = 500;
-const SAFE_REGEX_MAX_SUBJECT_LENGTH = 100000;
+/** Plain JavaScript run inside the isolate before the function code. */
+const SERVER_FUNCTION_PRELUDE = String.raw`
+(() => {
+  const isolate = globalThis.__isolate;
+  delete globalThis.__isolate;
+  const data = isolate.data;
 
-const toSafeRegexMatch = (m) => {
-  const namedGroups = {};
-  const groupsObj = m.groups || {};
-  Object.keys(groupsObj).forEach((key) => {
-    if (groupsObj[key] !== undefined) namedGroups[key] = groupsObj[key];
-  });
-  return {
-    match: m[0],
-    index: m.index,
-    groups: Array.from(m).slice(1).map((g) => (g === undefined ? null : g)),
-    namedGroups,
-  };
-};
-
-const regexMatch = (pattern, text, options) => {
-  options = options || {};
-  if (typeof pattern !== 'string' || typeof text !== 'string') {
-    return { ok: false, errorCode: 'INVALID_PATTERN', message: 'pattern and text must be strings.' };
-  }
-  if (pattern.length > SAFE_REGEX_MAX_PATTERN_LENGTH) {
-    return { ok: false, errorCode: 'PATTERN_TOO_LONG', message: 'Pattern exceeds ' + SAFE_REGEX_MAX_PATTERN_LENGTH + ' character limit.' };
-  }
-  if (text.length > SAFE_REGEX_MAX_SUBJECT_LENGTH) {
-    return { ok: false, errorCode: 'SUBJECT_TOO_LONG', message: 'Subject exceeds ' + SAFE_REGEX_MAX_SUBJECT_LENGTH + ' character limit.' };
-  }
-  const requestedFlags = String(options.flags || '').replace(/[gu]/g, '');
-  const wantsGlobal = options.global === true || String(options.flags || '').indexOf('g') !== -1;
-  const re2Flags = requestedFlags + 'u' + (wantsGlobal ? 'g' : '');
-  let re2;
-  try {
-    re2 = new RE2(pattern, re2Flags);
-  } catch (error) {
-    return { ok: false, errorCode: 'INVALID_PATTERN', message: (error && error.message) || 'Invalid regular expression.' };
-  }
-  const matches = [];
-  if (!wantsGlobal) {
-    const m = re2.exec(text);
-    if (m) matches.push(toSafeRegexMatch(m));
-    return { ok: true, matched: matches.length > 0, matches };
-  }
-  let m;
-  let guard = 0;
-  while ((m = re2.exec(text)) !== null) {
-    matches.push(toSafeRegexMatch(m));
-    if (m[0].length === 0) re2.lastIndex += 1;
-    if (++guard > SAFE_REGEX_MAX_SUBJECT_LENGTH + 1) break;
-  }
-  return { ok: true, matched: matches.length > 0, matches };
-};
-
-const ajv = new Ajv({ strict: false, allErrors: true });
-addFormats(ajv);
-
-const createSandboxRequire = (libsRoot) => {
-  const root = libsRoot || nodePath.join(process.cwd(), 'packages-storage', 'libs');
-  nodeFs.mkdirSync(root, { recursive: true });
-  const manifestPath = nodePath.join(root, 'package.json');
-  if (!nodeFs.existsSync(manifestPath)) {
-    nodeFs.writeFileSync(manifestPath, JSON.stringify({
-      name: 'appendo-developer-libraries',
-      private: true,
-      dependencies: {},
-    }));
-  }
-  return nodeModule.createRequire(manifestPath);
-};
-
-const validateSchema = (schema, value) => {
-  if (schema === null || typeof schema !== 'object' || Object.keys(schema).length === 0) {
-    return { valid: true };
-  }
-  let validateFn;
-  try {
-    validateFn = ajv.compile(schema);
-  } catch (error) {
-    return { valid: false, errors: ['SCHEMA_INVALID: ' + ((error && error.message) || 'could not compile schema')] };
-  }
-  const ok = validateFn(value);
-  if (ok) return { valid: true };
-  return { valid: false, errors: (validateFn.errors || []).map((e) => ((e.instancePath || '/') + ' ' + (e.message || 'is invalid')).trim()) };
-};
-
-// vm.Script compiles source into reusable bytecode independent of any vm.createContext() — only
-// the *run* is context-bound, so the same compiled Script can safely run in a fresh context per
-// job. Without this cache, a warm worker re-parsed/re-compiled the identical wrapped source on
-// every single invocation of the same function. Keyed by the exact wrapped-code string (not a
-// hash) since that's already an exact, collision-free identity check; bounded so a worker that
-// happens to run many distinct functions doesn't grow this unboundedly.
-const scriptCache = new Map();
-const SCRIPT_CACHE_MAX_ENTRIES = 50;
-
-const getOrCompileScript = (wrappedCode) => {
-  const cached = scriptCache.get(wrappedCode);
-  if (cached) return cached;
-  const script = new vm.Script(wrappedCode, { filename: 'server-function.js' });
-  scriptCache.set(wrappedCode, script);
-  if (scriptCache.size > SCRIPT_CACHE_MAX_ENTRIES) {
-    const oldestKey = scriptCache.keys().next().value;
-    scriptCache.delete(oldestKey);
-  }
-  return script;
-};
-
-const createSessionContextSliceAccessor = (slice) => ({
-  get: (key) => slice?.[key],
-});
-
-const createEdgeSessionContextAccessor = (context) => ({
-  get: (key) => {
-    if (!context) return undefined;
-    if (Object.prototype.hasOwnProperty.call(context.serverContext, key)) {
-      return context.serverContext[key];
-    }
-    return context.clientContext[key];
-  },
-  server: createSessionContextSliceAccessor(context?.serverContext),
-  client: createSessionContextSliceAccessor(context?.clientContext),
-});
-
-const executeJob = async (message) => {
-  const { jobId, compiledCode, timeoutMs, sandboxEnvData } = message;
   let responseStatusCode = 200;
   let responseCaptured = false;
   let responseContentType = 'json';
   let responseBody;
-  let nextQueryId = 0;
-  const pendingQueries = new Map();
-
-  const onDbQueryResult = (resultMessage) => {
-    if (!resultMessage || resultMessage.type !== 'dbQueryResult' || resultMessage.jobId !== jobId) return;
-    const pending = pendingQueries.get(resultMessage.id);
-    if (!pending) return;
-    pendingQueries.delete(resultMessage.id);
-    if (resultMessage.error) {
-      pending.reject(new Error(resultMessage.error));
-      return;
-    }
-    pending.resolve(resultMessage.result);
-  };
-
-  parentPort.on('message', onDbQueryResult);
-
-  const dbMock = {
-    query: async (operation, params = [], context) => {
-      const mergedContext = {
-        ...(sandboxEnvData.dbContext || {}),
-        ...(context || {}),
-      };
-      const queryId = ++nextQueryId;
-      return new Promise((resolve, reject) => {
-        pendingQueries.set(queryId, { resolve, reject });
-        parentPort.postMessage({
-          type: 'dbQuery',
-          jobId,
-          id: queryId,
-          operation,
-          params,
-          context: mergedContext,
-        });
-      });
+  const res = {
+    json: (body) => {
+      responseCaptured = true;
+      responseContentType = 'json';
+      responseBody = body;
+      responseStatusCode = Number(responseStatusCode) || 200;
+      return body;
     },
-  };
-
-  const WORKFLOW_START_TIMEOUT_MS = 15000;
-  let nextWorkflowStartId = 0;
-  const pendingWorkflowStarts = new Map();
-
-  const onWorkflowStartResult = (resultMessage) => {
-    if (!resultMessage || resultMessage.type !== 'workflowStartResult' || resultMessage.jobId !== jobId) return;
-    const pending = pendingWorkflowStarts.get(resultMessage.id);
-    if (!pending) return;
-    pendingWorkflowStarts.delete(resultMessage.id);
-    clearTimeout(pending.timer);
-    if (resultMessage.error) {
-      pending.reject(new Error(resultMessage.error));
-      return;
-    }
-    pending.resolve(resultMessage.result);
-  };
-
-  parentPort.on('message', onWorkflowStartResult);
-
-  const startWorkflow = (workflowName, input, awaitResult) => {
-    const id = ++nextWorkflowStartId;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        pendingWorkflowStarts.delete(id);
-        reject(new Error('workflow.' + (awaitResult ? 'startAndWait' : 'start') + '() timed out waiting for a response.'));
-      }, WORKFLOW_START_TIMEOUT_MS);
-      pendingWorkflowStarts.set(id, { resolve, reject, timer });
-      parentPort.postMessage({
-        type: 'workflowStart',
-        jobId,
-        id,
-        workflowName,
-        input,
-        await: awaitResult,
-      });
-    });
-  };
-
-  const workflowBridge = {
-    start: (workflowName, input) => startWorkflow(workflowName, input, false),
-    startAndWait: (workflowName, input) => startWorkflow(workflowName, input, true),
-  };
-
-  let nextHttpConnectorCallId = 0;
-  const pendingHttpConnectorCalls = new Map();
-
-  const onHttpConnectorCallResult = (resultMessage) => {
-    if (!resultMessage || resultMessage.type !== 'httpConnectorCallResult' || resultMessage.jobId !== jobId) return;
-    const pending = pendingHttpConnectorCalls.get(resultMessage.id);
-    if (!pending) return;
-    pendingHttpConnectorCalls.delete(resultMessage.id);
-    clearTimeout(pending.timer);
-    if (resultMessage.error) {
-      pending.reject(new Error(resultMessage.error));
-      return;
-    }
-    pending.resolve(resultMessage.result);
-  };
-
-  parentPort.on('message', onHttpConnectorCallResult);
-
-  const HTTP_CONNECTOR_CALL_TIMEOUT_MS = 20000;
-
-  const connectorsBridge = {
-    call: (connectionName, operationId, params) => {
-      const id = ++nextHttpConnectorCallId;
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          pendingHttpConnectorCalls.delete(id);
-          reject(new Error('connectors.call() timed out waiting for a response.'));
-        }, HTTP_CONNECTOR_CALL_TIMEOUT_MS);
-        pendingHttpConnectorCalls.set(id, { resolve, reject, timer });
-        parentPort.postMessage({
-          type: 'httpConnectorCall',
-          jobId,
-          id,
-          connectionName,
-          operationId,
-          pathParams: params && params.pathParams,
-          query: params && params.query,
-          body: params && params.body,
-        });
-      });
+    status: (statusCode) => {
+      responseStatusCode = Number(statusCode) || 200;
+      return res;
     },
+    send: (body) => {
+      responseCaptured = true;
+      responseContentType = 'send';
+      responseBody = body;
+      responseStatusCode = Number(responseStatusCode) || 200;
+      return body;
+    },
+    headersSent: () => responseCaptured,
   };
 
-  const sandboxEnv = {
-    req: sandboxEnvData.req,
-    res: {
-      json: (data) => {
-        responseCaptured = true;
-        responseContentType = 'json';
-        responseBody = data;
-        responseStatusCode = Number(responseStatusCode) || 200;
-        return data;
-      },
-      status: (statusCode) => {
-        responseStatusCode = Number(statusCode) || 200;
-        return sandboxEnv.res;
-      },
-      send: (data) => {
-        responseCaptured = true;
-        responseContentType = 'send';
-        responseBody = data;
-        responseStatusCode = Number(responseStatusCode) || 200;
-        return data;
-      },
-      headersSent: () => responseCaptured,
-    },
-    db: dbMock,
-    workflow: workflowBridge,
-    connectors: connectorsBridge,
-    ctx: createEdgeSessionContextAccessor(sandboxEnvData.sessionContext),
-    console: {
-      log: (...args) => console.log('[Server Function]', ...args),
-      error: (...args) => console.error('[Edge Error]', ...args),
-    },
-    util: {
-      regexMatch: regexMatch,
-      validateSchema: validateSchema,
-    },
-    require: createSandboxRequire(sandboxEnvData.libsRoot),
+  const db = {
+    query: (operation, params = [], context) => isolate.call('db.query', {
+      operation,
+      params,
+      context: Object.assign({}, data.dbContext || {}, context || {}),
+    }),
   };
 
-  try {
-    let executableCode = compiledCode
-      .replace(/\s*\(async\s*\(\)\s*=>\s*\{\s*await handler\(\);\s*\}\)\(\);?\s*$/g, '')
-      .replace(/\s*void handler\(\);?\s*$/g, '')
-      .replace(/\s*await handler\(\);?\s*$/g, '');
-    const wrappedCode = /\bhandler\b/.test(executableCode)
-      ? '(async () => {\n' + executableCode + '\n  await handler();\n})()'
-      : '(async () => {\n' + executableCode + '\n})()';
-    const script = getOrCompileScript(wrappedCode);
-    const runContext = vm.createContext(sandboxEnv);
-    const scriptResult = script.runInContext(runContext, { timeout: timeoutMs });
-    if (scriptResult && typeof scriptResult.then === 'function') {
-      await scriptResult;
-    }
-    parentPort.postMessage({
-      type: 'done',
-      jobId,
-      responseStatusCode,
-      responseCaptured,
-      responseContentType,
-      responseBody,
-    });
-  } catch (error) {
-    parentPort.postMessage({
-      type: 'done',
-      jobId,
-      responseStatusCode,
-      responseCaptured,
-      responseContentType,
-      responseBody,
-      error: error?.message || 'Error occurred in server function',
-    });
-  } finally {
-    parentPort.off('message', onDbQueryResult);
-    parentPort.off('message', onWorkflowStartResult);
-    for (const pending of pendingWorkflowStarts.values()) {
-      clearTimeout(pending.timer);
-    }
-    pendingWorkflowStarts.clear();
-    parentPort.off('message', onHttpConnectorCallResult);
-    for (const pending of pendingHttpConnectorCalls.values()) {
-      clearTimeout(pending.timer);
-    }
-    pendingHttpConnectorCalls.clear();
-  }
-};
+  const workflow = {
+    start: (workflowName, input) => isolate.call('workflow.start', { workflowName, input }),
+    startAndWait: (workflowName, input) => isolate.call('workflow.startAndWait', { workflowName, input }),
+  };
 
-parentPort.on('message', (message) => {
-  if (!message || message.type !== 'run') return;
-  executeJob(message).catch((error) => {
-    parentPort.postMessage({
-      type: 'done',
-      jobId: message.jobId,
-      responseStatusCode: 500,
-      responseCaptured: false,
-      responseContentType: 'json',
-      responseBody: undefined,
-      error: error?.message || 'Worker failed to execute server function',
-    });
+  const connectors = {
+    call: (connectionName, operationId, params) => isolate.call('connectors.call', {
+      connectionName,
+      operationId,
+      pathParams: params && params.pathParams,
+      query: params && params.query,
+      body: params && params.body,
+    }),
+  };
+
+  const sessionContext = data.sessionContext;
+  const sliceAccessor = (slice) => ({ get: (key) => (slice ? slice[key] : undefined) });
+  const ctx = {
+    get: (key) => {
+      if (!sessionContext) return undefined;
+      if (Object.prototype.hasOwnProperty.call(sessionContext.serverContext || {}, key)) {
+        return sessionContext.serverContext[key];
+      }
+      return (sessionContext.clientContext || {})[key];
+    },
+    server: sliceAccessor(sessionContext && sessionContext.serverContext),
+    client: sliceAccessor(sessionContext && sessionContext.clientContext),
+  };
+
+  const formatArg = (value) => {
+    if (typeof value === 'string') return value;
+    if (value instanceof Error) return value.stack ? value.name + ': ' + value.message + '\n' + value.stack : String(value);
+    if (value === undefined) return 'undefined';
+    if (typeof value === 'function') return '[Function]';
+    try { return JSON.stringify(value); } catch { return String(value); }
+  };
+  const format = (args) => args.map(formatArg).join(' ');
+  const console = {
+    log: (...args) => isolate.log('log', '[Server Function] ' + format(args)),
+    error: (...args) => isolate.log('error', '[Edge Error] ' + format(args)),
+  };
+
+  const util = {
+    regexMatch: (pattern, text, options) => isolate.sync('regexMatch', [pattern, text, options]),
+    validateSchema: (schema, value) => isolate.sync('validateSchema', [schema, value]),
+  };
+
+  ${ISOLATE_LIBRARY_REQUIRE_SOURCE}
+
+  Object.assign(globalThis, {
+    req: data.req,
+    res,
+    db,
+    workflow,
+    connectors,
+    ctx,
+    console,
+    util,
+    require,
   });
-});
-
-parentPort.postMessage({ type: 'ready' });
+  Object.defineProperty(globalThis, '__isolateOutput', {
+    value: () => isolate.encode({ responseStatusCode, responseCaptured, responseContentType, responseBody }),
+  });
+})();
 `;
 
-type PoolWorker = {
-  worker: Worker;
-  busy: boolean;
-  memoryLimitMb: number;
+/** The run awaits `handler()` itself: strip auto-invoke tails and wrap the code in an async IIFE. */
+const wrapServerFunctionCode = (compiledCode: string): string => {
+  const executableCode = compiledCode
+    .replace(/\s*\(async\s*\(\)\s*=>\s*\{\s*await handler\(\);\s*\}\)\(\);?\s*$/g, '')
+    .replace(/\s*void handler\(\);?\s*$/g, '')
+    .replace(/\s*await handler\(\);?\s*$/g, '');
+  return /\bhandler\b/.test(executableCode)
+    ? `(async () => {\n${executableCode}\n  await handler();\n})()`
+    : `(async () => {\n${executableCode}\n})()`;
 };
 
-type PendingRun = {
-  workerRequest: SandboxWorkerRequest;
-  memoryLimitMb: number;
-  dbQuery?: SandboxDbQueryFn;
-  startWorkflow?: SandboxStartWorkflowFn;
-  callHttpConnector?: SandboxCallHttpConnectorFn;
-  resolve: (value: Extract<SandboxWorkerDoneMessage, { type: 'done' }>) => void;
-  reject: (error: Error) => void;
-};
+/** Dev/test convenience: `db.query()` without a wired data source returns a mock row. */
+const mockDbQuery: SandboxDbQueryFn = async () => ({ data: [{ mock: 'data', active: true }], count: 1 });
 
-const MAX_POOL_WORKERS = Math.max(2, Math.min(os.cpus().length, 8));
-const POOL_MEMORY_LIMIT_MB = 256;
-
-let nextJobId = 1;
-let poolWorkers: PoolWorker[] = [];
-const runQueue: PendingRun[] = [];
-
-const waitForWorkerReady = (worker: Worker): Promise<void> => new Promise((resolve, reject) => {
-  const onMessage = (message: { type?: string }) => {
-    if (message?.type === 'ready') {
-      cleanup();
-      resolve();
-    }
-  };
-  const onError = (error: Error) => {
-    cleanup();
-    reject(error);
-  };
-  const cleanup = () => {
-    worker.off('message', onMessage);
-    worker.off('error', onError);
-  };
-  worker.on('message', onMessage);
-  worker.on('error', onError);
-});
-
-const createPoolWorker = async (memoryLimitMb: number): Promise<PoolWorker> => {
-  const worker = new Worker(POOLED_SANDBOX_WORKER_SOURCE, {
-    eval: true,
-    resourceLimits: {
-      maxOldGenerationSizeMb: memoryLimitMb,
-    },
-  });
-  await waitForWorkerReady(worker);
-  return { worker, busy: false, memoryLimitMb };
-};
-
-const findIdleWorker = (): PoolWorker | undefined => (
-  poolWorkers.find((entry) => !entry.busy)
+const asRecord = (value: unknown): Record<string, unknown> => (
+  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 );
 
-const removePoolWorker = (target: PoolWorker): void => {
-  poolWorkers = poolWorkers.filter((entry) => entry !== target);
-};
-
-const dispatchRun = async (
-  pooledWorker: PoolWorker,
-  pending: PendingRun,
-): Promise<void> => {
-  const jobId = nextJobId++;
-  pooledWorker.busy = true;
-
-  let settled = false;
-  const releaseWorker = async (handler: () => void, retireWorker = false) => {
-    if (settled) {
-      return;
+const buildCapabilities = (
+  dbQuery?: SandboxDbQueryFn,
+  startWorkflow?: SandboxStartWorkflowFn,
+  callHttpConnector?: SandboxCallHttpConnectorFn,
+): Record<string, IsolateHostCapability> => {
+  const workflowStart = (awaitResult: boolean): IsolateHostCapability => async (payload) => {
+    if (!startWorkflow) {
+      throw new Error('No workflow-trigger capability is wired into this sandbox execution — workflow.start()/startAndWait() is unavailable here.');
     }
-    settled = true;
-    pooledWorker.worker.removeAllListeners('message');
-    pooledWorker.worker.removeAllListeners('error');
-    pooledWorker.worker.removeAllListeners('exit');
-    if (retireWorker) {
-      removePoolWorker(pooledWorker);
-      try {
-        await pooledWorker.worker.terminate();
-      } catch {
-        // ignore terminate errors
-      }
-    } else {
-      pooledWorker.busy = false;
-    }
-    handler();
-    void drainRunQueue();
+    const input = asRecord(payload);
+    return startWorkflow(String(input.workflowName ?? ''), input.input, { await: awaitResult });
   };
-
-  const onMessage = async (message: SandboxWorkerOutboundMessage) => {
-    if (message.jobId !== jobId) {
-      return;
-    }
-
-    if (message.type === 'dbQuery') {
-      try {
-        if (!pending.dbQuery) {
-          pooledWorker.worker.postMessage({
-            type: 'dbQueryResult',
-            jobId,
-            id: message.id,
-            result: { data: [{ mock: 'data', active: true }], count: 1 },
-          });
-          return;
-        }
-        const result = await pending.dbQuery(message.operation, message.params, message.context);
-        pooledWorker.worker.postMessage({
-          type: 'dbQueryResult',
-          jobId,
-          id: message.id,
-          result,
-        });
-      } catch (error: unknown) {
-        const errorMessage = error instanceof Error ? error.message : 'Database query failed.';
-        pooledWorker.worker.postMessage({
-          type: 'dbQueryResult',
-          jobId,
-          id: message.id,
-          error: errorMessage,
-        });
+  return {
+    'db.query': async (payload) => {
+      const input = asRecord(payload);
+      const operation = typeof input.operation === 'string' ? input.operation : asRecord(input.operation);
+      const params = Array.isArray(input.params) ? input.params : [];
+      return (dbQuery ?? mockDbQuery)(operation, params, asRecord(input.context));
+    },
+    'workflow.start': workflowStart(false),
+    'workflow.startAndWait': workflowStart(true),
+    'connectors.call': async (payload) => {
+      if (!callHttpConnector) {
+        throw new Error('No HTTP Connections capability is wired into this sandbox execution — connectors.call() is unavailable here.');
       }
-      return;
-    }
-
-    if (message.type === 'workflowStart') {
-      if (!pending.startWorkflow) {
-        pooledWorker.worker.postMessage({
-          type: 'workflowStartResult',
-          jobId,
-          id: message.id,
-          error: 'No workflow-trigger capability is wired into this sandbox execution — workflow.start()/startAndWait() is unavailable here.',
-        });
-        return;
-      }
-      try {
-        const result = await pending.startWorkflow(message.workflowName, message.input, { await: message.await });
-        pooledWorker.worker.postMessage({
-          type: 'workflowStartResult',
-          jobId,
-          id: message.id,
-          result,
-        });
-      } catch (error: unknown) {
-        const errorMessage = error instanceof Error ? error.message : 'Failed to start workflow.';
-        pooledWorker.worker.postMessage({
-          type: 'workflowStartResult',
-          jobId,
-          id: message.id,
-          error: errorMessage,
-        });
-      }
-      return;
-    }
-
-    if (message.type === 'httpConnectorCall') {
-      if (!pending.callHttpConnector) {
-        pooledWorker.worker.postMessage({
-          type: 'httpConnectorCallResult',
-          jobId,
-          id: message.id,
-          error: 'No HTTP Connections capability is wired into this sandbox execution — connectors.call() is unavailable here.',
-        });
-        return;
-      }
-      try {
-        const result = await pending.callHttpConnector(message.connectionName, message.operationId, {
-          pathParams: message.pathParams,
-          query: message.query,
-          body: message.body,
-        });
-        pooledWorker.worker.postMessage({
-          type: 'httpConnectorCallResult',
-          jobId,
-          id: message.id,
-          result,
-        });
-      } catch (error: unknown) {
-        const errorMessage = error instanceof Error ? error.message : 'HTTP connection call failed.';
-        pooledWorker.worker.postMessage({
-          type: 'httpConnectorCallResult',
-          jobId,
-          id: message.id,
-          error: errorMessage,
-        });
-      }
-      return;
-    }
-
-    if (message.type === 'done') {
-      const retireWorker = Boolean(
-        message.error
-        && /heap|resource limits|Array buffer allocation failed|Worker exited/i.test(message.error),
-      );
-      await releaseWorker(() => {
-        if (message.error && !message.responseCaptured) {
-          pending.reject(new Error(message.error));
-          return;
-        }
-        pending.resolve(message);
-      }, retireWorker);
-    }
+      const input = asRecord(payload);
+      return callHttpConnector(String(input.connectionName ?? ''), String(input.operationId ?? ''), {
+        pathParams: input.pathParams as Record<string, string> | undefined,
+        query: input.query as Record<string, string> | undefined,
+        body: input.body,
+      });
+    },
   };
-
-  pooledWorker.worker.on('message', onMessage);
-  pooledWorker.worker.on('error', async (error) => {
-    await releaseWorker(() => {
-      pending.reject(error);
-    }, true);
-  });
-  pooledWorker.worker.on('exit', async (code) => {
-    if (code === 0) {
-      return;
-    }
-    await releaseWorker(() => {
-      pending.reject(new Error(`Server function worker exited with code ${code}`));
-    }, true);
-  });
-
-  pooledWorker.worker.postMessage({
-    type: 'run',
-    jobId,
-    compiledCode: pending.workerRequest.compiledCode,
-    timeoutMs: pending.workerRequest.timeoutMs,
-    sandboxEnvData: pending.workerRequest.sandboxEnvData,
-  });
 };
 
-const drainRunQueue = async (): Promise<void> => {
-  while (runQueue.length > 0) {
-    const idleWorker = findIdleWorker();
-    if (!idleWorker) {
-      if (poolWorkers.length < MAX_POOL_WORKERS) {
-        try {
-          const created = await createPoolWorker(POOL_MEMORY_LIMIT_MB);
-          poolWorkers.push(created);
-          const pending = runQueue.shift();
-          if (pending) {
-            void dispatchRun(created, pending);
-          }
-          continue;
-        } catch {
-          const pending = runQueue.shift();
-          if (pending) {
-            pending.reject(new Error('Failed to create sandbox worker.'));
-          }
-          continue;
-        }
-      }
-      return;
-    }
+const defaultLibsRoot = (): string => path.join(process.cwd(), 'packages-storage', 'libs');
 
-    const pending = runQueue.shift();
-    if (!pending) {
-      return;
-    }
-    void dispatchRun(idleWorker, pending);
-  }
-};
-
+/**
+ * Runs compiled Server Function code in a fresh QuickJS context. Resolves with the captured
+ * response; rejects when the run failed (timeout, memory limit, thrown error, never finished
+ * without a response).
+ */
 export const runSandboxInWorkerPool = async (
   workerRequest: SandboxWorkerRequest,
   memoryLimitMb: number,
   dbQuery?: SandboxDbQueryFn,
   startWorkflow?: SandboxStartWorkflowFn,
   callHttpConnector?: SandboxCallHttpConnectorFn,
-): Promise<Extract<SandboxWorkerDoneMessage, { type: 'done' }>> => new Promise((resolve, reject) => {
-  runQueue.push({
-    workerRequest,
-    memoryLimitMb,
-    dbQuery,
-    startWorkflow,
-    callHttpConnector,
-    resolve,
-    reject,
-  });
-  void drainRunQueue();
-});
-
-export const shutdownSandboxWorkerPool = async (): Promise<void> => {
-  const workers = poolWorkers;
-  poolWorkers = [];
-  runQueue.splice(0, runQueue.length);
-  await Promise.all(workers.map(async (entry) => {
-    try {
-      entry.worker.postMessage({ type: 'shutdown' });
-    } catch {
-      // ignore shutdown post errors
-    }
-    try {
-      await entry.worker.terminate();
-    } catch {
-      // ignore terminate errors
-    }
-  }));
-};
-
-export const retireAllSandboxWorkers = (): void => {
-  void shutdownSandboxWorkerPool();
-};
-
-export const resetSandboxWorkerPoolForTests = async (): Promise<void> => {
-  await shutdownSandboxWorkerPool();
+): Promise<SandboxWorkerResult> => {
+  const { libsRoot, ...data } = workerRequest.sandboxEnvData;
+  const result = await runInIsolate(
+    {
+      label: 'Server function',
+      prelude: SERVER_FUNCTION_PRELUDE,
+      code: wrapServerFunctionCode(workerRequest.compiledCode),
+      filename: 'server-function.js',
+      data,
+      timeoutMs: workerRequest.timeoutMs,
+      memoryLimitMb,
+      libsRoot: libsRoot ?? defaultLibsRoot(),
+      hostCallTimeouts: {
+        'workflow.start': { ms: WORKFLOW_START_TIMEOUT_MS, message: 'workflow.start() timed out waiting for a response.' },
+        'workflow.startAndWait': { ms: WORKFLOW_START_TIMEOUT_MS, message: 'workflow.startAndWait() timed out waiting for a response.' },
+        'connectors.call': { ms: HTTP_CONNECTOR_CALL_TIMEOUT_MS, message: 'connectors.call() timed out waiting for a response.' },
+      },
+    },
+    buildCapabilities(dbQuery, startWorkflow, callHttpConnector),
+  );
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+  const output = asRecord(result.output);
+  const response: SandboxWorkerResult = {
+    responseStatusCode: Number(output.responseStatusCode) || 200,
+    responseCaptured: output.responseCaptured === true,
+    responseContentType: output.responseContentType === 'send' ? 'send' : 'json',
+    responseBody: output.responseBody,
+  };
+  if (result.stalled && !response.responseCaptured) {
+    throw new Error('Server function never finished: it awaited something that can never complete.');
+  }
+  return response;
 };

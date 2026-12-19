@@ -3,6 +3,7 @@ import { resolveSegmentHistorySummary, shouldBuildSegmentHistorySummary, summari
 import { DEFAULT_AI_AGENT_SETTINGS } from '../../../../shared/api/contracts/ai/constants';
 import type { AgentMessage } from '../types';
 import type { IAiProvider } from '../../IAiProvider';
+import { createCloudTextMask } from '../../../../server/services/ai/privacy/cloudModelPrivacy';
 
 const buildMessages = (count: number): AgentMessage[] => (
   Array.from({ length: count }, (_, index) => ({
@@ -98,5 +99,38 @@ describe('summarizeHistoryWithLlm', () => {
     const summary = await summarizeHistoryWithLlm(messages, provider, 100);
     expect(summary.length).toBeLessThanOrEqual(101);
     expect(summary.endsWith('…')).toBe(true);
+  });
+});
+
+describe('history summary privacy (#31 decision 27)', () => {
+  const messages: AgentMessage[] = [
+    { role: 'user', content: 'phone of customer 7?' },
+    { role: 'tool', name: 'query_readonly', toolCallId: 't1', content: '{"ok":true,"data":{"rows":[{"id":7,"mobile":"09121234567","total":3}]}}' },
+    ...buildMessages(40),
+  ];
+  const config = { mode: 'agent' as const, agentSettings: { ...DEFAULT_AI_AGENT_SETTINGS, contextSummarizeWithLlm: true } };
+  const capture = () => {
+    const prompts: string[] = [];
+    const provider: IAiProvider = {
+      getProviderName: () => 'mock',
+      chat: vi.fn(async (chatMessages) => { prompts.push(String(chatMessages[0]?.content)); return 'summary'; }),
+    };
+    return { prompts, provider };
+  };
+
+  it('masks the excerpt for a cloud summarizer, even in a local run (decided by the summarizer model)', async () => {
+    const { prompts, provider } = capture();
+    await resolveSegmentHistorySummary(messages, config, { provider, force: true, maskSource: createCloudTextMask(false, () => []) });
+    expect(prompts[0]).toContain('"mobile":"«masked:phone»"');
+    expect(prompts[0]).toContain('"total":3');
+    expect(prompts[0]).not.toContain('09121234567');
+  });
+
+  it('sends the excerpt as is to a local summarizer', async () => {
+    const { prompts, provider } = capture();
+    const maskSource = createCloudTextMask(true, () => []);
+    expect(maskSource).toBeUndefined();
+    await resolveSegmentHistorySummary(messages, config, { provider, force: true, ...(maskSource ? { maskSource } : {}) });
+    expect(prompts[0]).toContain('09121234567');
   });
 });

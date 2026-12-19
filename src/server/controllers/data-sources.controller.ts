@@ -42,6 +42,27 @@ export class DataSourcesController {
     res.json(result.body);
   }, 'Failed to test data source connectivity.');
 
+  saveReadOnlyAccess = asyncHandler(async (req: Request, res: Response) => {
+    const result = await this.dataSourcesService.saveReadOnlyAccess(
+      String(req.params.id || ''),
+      (req.body || {}) as Record<string, unknown>,
+    );
+    res.json(result.body);
+  }, 'Failed to save the read-only login.');
+
+  removeReadOnlyAccess = asyncHandler(async (req: Request, res: Response) => {
+    const result = await this.dataSourcesService.removeReadOnlyAccess(String(req.params.id || ''));
+    res.json(result.body);
+  }, 'Failed to remove the read-only login.');
+
+  testReadOnlyAccess = asyncHandler(async (req: Request, res: Response) => {
+    const result = await this.dataSourcesService.testReadOnlyAccess(
+      String(req.params.id || ''),
+      (req.body || {}) as Record<string, unknown>,
+    );
+    res.json(result.body);
+  }, 'Failed to test the read-only login.');
+
   testDraft = asyncHandler(async (req: Request, res: Response) => {
     const result = await this.dataSourcesService.testDraft((req.body || {}) as Record<string, unknown>);
     res.json(result.body);

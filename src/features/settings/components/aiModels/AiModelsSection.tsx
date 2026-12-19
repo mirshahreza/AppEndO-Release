@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, Plus, Settings2 } from 'lucide-react';
+import { Bot, Coins, Gauge, Plus, Settings2 } from 'lucide-react';
 import { BaseTreeGrid } from '../../../../components/ui/BaseTreeGrid';
 import { formatQueryError } from '../../../../shared/api/client';
 import {
@@ -20,6 +20,9 @@ import { AiProviderDeleteModal } from './AiProviderDeleteModal';
 import { AiModelDeleteModal } from './AiModelDeleteModal';
 import { AiModelFormModal } from './AiModelFormModal';
 import { AiProviderFormModal } from './AiProviderFormModal';
+import { AiBudgetsModal } from './AiBudgetsModal';
+import { AiCostDashboardModal } from './AiCostDashboardModal';
+import { DEFAULT_AI_COST_CURRENCY } from '../../../../shared/api/contracts/ai/aiCost';
 import type { AiModelsTreeRow } from './aiModelsTree';
 import type { AiModelsSectionModel } from './useAiModelsSection';
 import { getSettingsTypography } from '../../settingsSectionTypography';
@@ -33,6 +36,11 @@ type AiModelsSectionProps = {
 export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
   const t = useSettingsFormT();
   const typo = getSettingsTypography('ai-models');
+  // #31 decision 28 — cost dashboard and budgets open as dialogs over the models list.
+  const [showCost, setShowCost] = React.useState(false);
+  const [showBudgets, setShowBudgets] = React.useState(false);
+  const costCurrency = page.settingsQuery.data?.models.find((model) => model.pricing?.currency)?.pricing?.currency
+    ?? DEFAULT_AI_COST_CURRENCY;
 
   return (
     <div className="flex h-full w-full min-h-0 flex-col bg-slate-50 font-sans">
@@ -53,6 +61,14 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
           </ToolbarFilterCheckbox>
         </div>
         <div className={PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS}>
+          <AppButton intent="utility" size="sm" onClick={() => setShowCost(true)}>
+            <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('settings.ai.cost')}
+          </AppButton>
+          <AppButton intent="utility" size="sm" onClick={() => setShowBudgets(true)}>
+            <Coins className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('settings.ai.budgets')}
+          </AppButton>
           <AppButton intent="utility" size="sm" onClick={page.openAgentPreferencesModal}>
             <Bot className="h-3.5 w-3.5" aria-hidden="true" />
             {t('settings.ai.agentContext')}
@@ -140,6 +156,7 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
       <AiAgentPreferencesModal
         open={page.showAgentPreferencesModal}
         draft={page.agentPreferencesDraft}
+        localModelOptions={page.localChatModelOptions}
         isSaving={page.isSavingAgentPreferences}
         onClose={() => page.setShowAgentPreferencesModal(false)}
         onSubmit={() => { void page.handleSaveAgentPreferences(); }}
@@ -184,6 +201,15 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
         deleteError={page.deleteProviderError}
         onCancel={() => page.setDeleteProviderTarget(null)}
         onConfirm={() => { void page.confirmDeleteProvider(); }}
+      />
+
+      <AiCostDashboardModal open={showCost} onClose={() => setShowCost(false)} />
+
+      <AiBudgetsModal
+        open={showBudgets}
+        currency={costCurrency}
+        onClose={() => setShowBudgets(false)}
+        onSaved={() => setShowBudgets(false)}
       />
 
       {page.toast ? <AppToast type={page.toast.type} text={page.toast.text} /> : null}

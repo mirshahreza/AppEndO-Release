@@ -32,6 +32,8 @@ type AiModelsApiResponse = {
 type AiAvailableApiResponse = {
   success: boolean;
   enabled: boolean;
+  /** Platform Settings → AI agent name; empty when not set. */
+  agentDisplayName?: string;
   defaultModelId: string;
   models: AiAvailableModel[];
 };

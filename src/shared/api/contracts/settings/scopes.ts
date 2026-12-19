@@ -6,7 +6,7 @@ export type SettingsWorkspaceSectionId =
   | 'logs'
   | 'auth'
   | 'jwt-secrets'
-  | 'email'
+  | 'messaging'
   | 'pwa'
   | 'route-loading'
   | 'cache'
@@ -66,6 +66,7 @@ export const PLATFORM_BLOB_SECTION_KEYS = [
   'appearancePortalDefaults',
   'platformRouteLoading',
   'platformPerformance',
+  'platformMessaging',
 ] as const;
 
 export type PlatformBlobSectionKey = typeof PLATFORM_BLOB_SECTION_KEYS[number];
@@ -85,10 +86,10 @@ const SETTINGS_SECTION_SCOPE: Record<SettingsWorkspaceSectionId, SettingsScopeMe
     label: 'Logs / Record Events',
     description: 'Viewer defaults, database persistence, and log / record-event retention.',
   },
-  email: {
+  messaging: {
     scope: 'platform',
-    label: 'Email / SMTP',
-    description: 'Outbound email for the whole platform.',
+    label: 'Messaging channels',
+    description: 'In-app, email (each with its own SMTP), push and HTTP channels (webhooks and APIs such as SMS) for messages to people.',
   },
   pwa: {
     scope: 'platform',

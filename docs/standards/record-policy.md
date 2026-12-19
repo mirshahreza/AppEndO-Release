@@ -45,6 +45,10 @@ Closed AST only — no raw SQL/JS. Ops and refs: see `src/shared/api/contracts/r
 
 Data API executor and package executors merge `policyWhere AND defaultWhere AND userFilter` via `applyRecordPolicies`. Out-of-scope denials emit an optional security log (`RecordPolicy` context).
 
+- The same applies when the assistant runs a Data API: `run_operation` dispatches in process through the managed-function route with the user's own token (Capability, then Scope), never as a service account.
+- **Routine** operations run their own SQL, so no scope can be merged in: a routine with a `recordScopeTree` answers 403 to anyone who does not bypass row scope.
+- **Caches:** when any enabled GET operation of a definition has a `recordScopeTree`, its GET response cache is per user. The pivot result cache key carries the definition, the operation and, when scope is enforced, the user id (`scopeHash` covers scope memberships only, not `user.*` values). A vertical list-count cache is skipped for scoped lists.
+
 ## Hard tenancy
 
 Logical row filtering only — see [`specs/record-policy/05-hard-tenancy.md`](../../specs/record-policy/05-hard-tenancy.md). Deferred share / timed membership / include-leak: [`06-deferred-backlog.md`](../../specs/record-policy/06-deferred-backlog.md).

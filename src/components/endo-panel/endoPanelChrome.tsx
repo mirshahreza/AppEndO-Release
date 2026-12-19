@@ -13,7 +13,8 @@ import { useCultureT } from '../../core/culture/CultureContext';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { cn } from '../../lib/utils';
 import type { AgentPlanActMode } from '../../shared/api/contracts/ai/agentTypes';
-import type { AiAutonomyTier } from '../../shared/api/contracts/ai/autonomyTiers';
+import { AI_AUTONOMY_TIERS, type AiAutonomyAccess, type AiAutonomyTier } from '../../shared/api/contracts/ai/autonomyTiers';
+import type { AiAutonomyEvalCeiling, EvalCeilingReason } from '../../shared/api/contracts/ai/evalAutonomy';
 import {
   SPLIT_BUTTON_DROP_UP_MENU_FIXED_CLASS,
   SPLIT_BUTTON_MENU_ITEM_CLASS,
@@ -159,16 +160,45 @@ const AUTONOMY_TIER_ICON_CLASS: Record<AiAutonomyTier, string> = {
   AUTOPILOT: 'text-amber-600',
 };
 
+/** #31 decision 20 — why a tier above the eval ceiling is not offered. */
+const EVAL_CEILING_REASON_KEYS: Record<EvalCeilingReason, string | null> = {
+  'no-live-number': 'endo.autonomy.evalCeiling.noLiveNumber',
+  'below-autopilot-bar': 'endo.autonomy.evalCeiling.belowAutopilotBar',
+  'below-co-pilot-bar': 'endo.autonomy.evalCeiling.belowCoPilotBar',
+  'meets-autopilot-bar': null,
+};
+
+/** True when the eval ceiling of the run's kind of work forbids `tier`. */
+export const isTierAboveEvalCeiling = (tier: AiAutonomyTier, ceiling: AiAutonomyEvalCeiling | undefined): boolean => (
+  Boolean(ceiling) && AI_AUTONOMY_TIERS.indexOf(tier) > AI_AUTONOMY_TIERS.indexOf(ceiling!.maxTier)
+);
+
+/**
+ * The tier this chat sends: the chosen one when the roles and the eval ceiling allow it, else the
+ * default lowered to the ceiling (the server caps the run the same way).
+ */
+export const resolveChatAutonomyTier = (
+  access: AiAutonomyAccess | undefined,
+  ceiling: AiAutonomyEvalCeiling | undefined,
+  chosen: AiAutonomyTier | undefined,
+): AiAutonomyTier | undefined => {
+  if (!access) return undefined;
+  if (chosen && access.allowedTiers.includes(chosen) && !isTierAboveEvalCeiling(chosen, ceiling)) return chosen;
+  return isTierAboveEvalCeiling(access.defaultTier, ceiling) ? ceiling!.maxTier : access.defaultTier;
+};
+
 /**
  * #31 — how much the agent may apply without asking; only the tiers the user's roles allow.
- * The prompt toolbar has no room for a label, so the gauge's color names the tier.
+ * A tier above the eval ceiling of this page's kind of work (decision 20) is shown disabled with
+ * the reason. The prompt toolbar has no room for a label, so the gauge's color names the tier.
  */
 export const AgentAutonomyDropdown: React.FC<{
   tier: AiAutonomyTier;
   allowedTiers: readonly AiAutonomyTier[];
+  evalCeiling?: AiAutonomyEvalCeiling;
   onChange: (tier: AiAutonomyTier) => void;
   disabled?: boolean;
-}> = ({ tier, allowedTiers, onChange, disabled }) => {
+}> = ({ tier, allowedTiers, evalCeiling, onChange, disabled }) => {
   const t = useCultureT();
   const [isOpen, setIsOpen] = React.useState(false);
   const menuRef = useSplitButtonMenu(isOpen, setIsOpen);
@@ -203,20 +233,33 @@ export const AgentAutonomyDropdown: React.FC<{
         >
           {allowedTiers.map((id) => {
             const isSelected = id === tier;
+            const blockedReasonKey = isTierAboveEvalCeiling(id, evalCeiling)
+              ? EVAL_CEILING_REASON_KEYS[evalCeiling!.reason]
+              : null;
+            const blockedReason = blockedReasonKey ? t(blockedReasonKey) : null;
             return (
               <button
                 key={id}
                 type="button"
                 role="option"
                 aria-selected={isSelected}
-                className={cn(SPLIT_BUTTON_MENU_ITEM_CLASS, 'flex-col items-start gap-0.5', isSelected && 'bg-indigo-50 text-indigo-700')}
+                aria-disabled={blockedReason ? true : undefined}
+                disabled={Boolean(blockedReason)}
+                title={blockedReason ?? undefined}
+                className={cn(
+                  SPLIT_BUTTON_MENU_ITEM_CLASS,
+                  'flex-col items-start gap-0.5',
+                  isSelected && 'bg-indigo-50 text-indigo-700',
+                  blockedReason && 'cursor-not-allowed opacity-60',
+                )}
                 onClick={() => {
+                  if (blockedReason) return;
                   onChange(id);
                   setIsOpen(false);
                 }}
               >
                 <span className="font-medium">{t(AUTONOMY_TIER_KEYS[id].label)}</span>
-                <span className="text-[10px] font-normal text-slate-500">{t(AUTONOMY_TIER_KEYS[id].title)}</span>
+                <span className="text-[10px] font-normal text-slate-500">{blockedReason ?? t(AUTONOMY_TIER_KEYS[id].title)}</span>
               </button>
             );
           })}

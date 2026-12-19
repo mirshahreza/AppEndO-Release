@@ -36,7 +36,7 @@ const READ_TOOL_NAMES = new Set([
   'get_page_context', 'get_server_function', 'list_server_functions', 'list_packages',
   'get_package_manifest', 'list_data_sources', 'describe_schema', 'query_readonly',
   'list_jobs', 'get_job', 'list_cache_keys', 'get_cache_entry', 'read_memory',
-  'find_operations', 'offer_form', 'search_help', 'get_openapi_spec', 'git_status', 'git_diff', 'git_log',
+  'find_operations', 'offer_form', 'find_verified_queries', 'search_help', 'get_openapi_spec', 'git_status', 'git_diff', 'git_log',
   'git_show', 'git_blame',
 ]);
 

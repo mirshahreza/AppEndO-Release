@@ -38,8 +38,17 @@ import { ingestPerceivedLatencySample } from '../../../shared/lib/endo/chatPerce
 import { semanticPlanApprovalService } from '../endo/semanticPlanApproval.service';
 import { agentRuntime } from './AgentRuntime';
 import { getUserRolesForRequest } from '../../domain/users/userRoleRepository';
-import { resolveAutonomyTierForRoles } from '../../../core/ai/agent/autonomyTier';
+import { resolveAutonomyTierForRun } from '../../../core/ai/agent/autonomyTier';
+import { resolveRecordedEvalCeilings } from '../../../core/ai/eval/recordedEvalCeilings';
+import { resolveRunAutonomyCeiling } from '../../../shared/lib/endo/evalAutonomy';
+import type { AiPageContext } from '../../../shared/api/contracts/ai/pageContext';
 import { formatRunCultureBlock, resolveRunCultureContext } from '../../../core/ai/agent/runCultureContext';
+import { getUserMemoryService } from './userMemory.service';
+import {
+  capabilityScopeForAudience,
+  isProductAudience,
+  type AssistantAudienceScope,
+} from '../../../shared/api/contracts/ai/assistantAudience';
 
 type ResolvedAgentRunContext = {
   settings: AiSettings;
@@ -51,6 +60,17 @@ type ResolvedAgentRunContext = {
   mcpAccessContext?: McpAccessContextSnapshot;
   autonomyTier: AutonomyTier;
   persistedHistorySummary?: string;
+  /** #31 decision 22 — this user's own assistant memory, for the system prompt. */
+  userMemoryBlock?: string;
+};
+
+/** #31 decision 22 — the run's user's memories only; a read failure never stops the run. */
+const loadUserMemoryBlock = async (actorUserId: number): Promise<string | undefined> => {
+  try {
+    return await getUserMemoryService().buildPromptBlock(actorUserId);
+  } catch {
+    return undefined;
+  }
 };
 
 /**
@@ -72,6 +92,7 @@ const modelSeesMedia = (modelId?: string): boolean => {
 export const resolveAgentRunContext = async (
   request: AgentRunRequest,
   actorUserId: number,
+  audience?: AssistantAudienceScope,
 ): Promise<ResolvedAgentRunContext> => {
   const settings = aiManager.getSettings();
   if (!settings?.enabled) {
@@ -115,7 +136,8 @@ export const resolveAgentRunContext = async (
     }
   }
 
-  const runCapabilityScope = request.mode === 'ask'
+  // #31 decision 26 — a product portal keeps only the product packs and no external MCP server.
+  const runCapabilityScope = capabilityScopeForAudience(request.mode === 'ask'
     ? ASK_AGENT_CAPABILITY_SCOPE
     : intersectAgentRunCapabilityScope(
       {
@@ -124,7 +146,7 @@ export const resolveAgentRunContext = async (
       },
       sessionScope,
       mcpAccess,
-    );
+    ), audience);
 
   if (request.mode !== 'ask') {
     assertAgentRunWithinMcpAccess(
@@ -155,7 +177,9 @@ export const resolveAgentRunContext = async (
   // V5 Phase P11 § V5-17 — reuses the same real role lookup already used by
   // mcpAccess.service.ts/login.service.ts, not a new/duplicate role-resolution path.
   const actorRoles = await getUserRolesForRequest(actorUserId);
-  const autonomyTier = resolveAutonomyTierForRoles(actorRoles, request.autonomyTier);
+  // #31 decision 20 — capped again by the eval ceiling of the run's kind of work (from its page).
+  const evalCeiling = resolveRunAutonomyCeiling(request.pageContext as AiPageContext | undefined, resolveRecordedEvalCeilings());
+  const autonomyTier = resolveAutonomyTierForRun(actorRoles, request.autonomyTier, evalCeiling.maxTier);
 
   return {
     settings,
@@ -167,6 +191,7 @@ export const resolveAgentRunContext = async (
     mcpAccessContext,
     autonomyTier,
     persistedHistorySummary,
+    userMemoryBlock: await loadUserMemoryBlock(actorUserId),
   };
 };
 
@@ -185,7 +210,13 @@ export class AgentService {
     body: unknown,
     actorUserId: number,
     onEvent: (event: AgentStreamEvent) => void,
-    options?: { docAccessPrincipal?: FunctionDocAccessPrincipal; auth?: AuthRequestContext; resume?: AgentRunResume },
+    options?: {
+      docAccessPrincipal?: FunctionDocAccessPrincipal;
+      auth?: AuthRequestContext;
+      resume?: AgentRunResume;
+      /** #31 decision 26 — decided by the caller from the chat's portal; never read from `body`. */
+      audience?: AssistantAudienceScope;
+    },
   ) {
     let request;
     try {
@@ -195,6 +226,10 @@ export class AgentService {
         throw new HttpError(400, error.message);
       }
       throw error;
+    }
+
+    if (request.mode === 'plan' && isProductAudience(options?.audience)) {
+      throw new HttpError(400, 'Plan mode is for Studio. In a product portal use Ask or Agent mode.');
     }
 
     if (
@@ -233,7 +268,8 @@ export class AgentService {
       mcpAccessContext,
       autonomyTier,
       persistedHistorySummary,
-    } = await resolveAgentRunContext(request, actorUserId);
+      userMemoryBlock,
+    } = await resolveAgentRunContext(request, actorUserId, options?.audience);
 
     try {
       return await agentRuntime.runTrajectory({
@@ -252,8 +288,10 @@ export class AgentService {
           cultureId: request.cultureId,
           timeZone: request.timeZone,
         })),
+        userMemoryBlock,
         contextEntity: request.contextEntity,
         ...(options?.resume ? { resume: options.resume } : {}),
+        ...(options?.audience ? { audience: options.audience } : {}),
         onEvent,
       });
     } catch (error) {

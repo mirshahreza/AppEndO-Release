@@ -5,7 +5,6 @@ export const APP_SETTINGS_SECTION_KEYS = [
   'server-functions',
   'logs',
   'auth',
-  'email',
   'pwa',
   'logging',
 ] as const;
@@ -58,23 +57,10 @@ const AUTH_FIELDS = [
   'authRegistrationDefaultRole',
 ] as const satisfies readonly (keyof AppSettings)[];
 
-const EMAIL_FIELDS = [
-  'smtpEnabled',
-  'smtpHost',
-  'smtpPort',
-  'smtpSecure',
-  'smtpUser',
-  'smtpPass',
-  'smtpHasPassword',
-  'smtpFromEmail',
-  'smtpFromName',
-] as const satisfies readonly (keyof AppSettings)[];
-
 const SECTION_FIELD_MAP: Record<AppSettingsSectionKey, readonly string[]> = {
   'server-functions': SERVER_FUNCTIONS_FIELDS,
   logs: LOGS_FIELDS,
   auth: AUTH_FIELDS,
-  email: EMAIL_FIELDS,
   pwa: ['pwa'],
   logging: ['methodConfigs'],
 };

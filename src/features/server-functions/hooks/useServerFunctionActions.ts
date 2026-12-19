@@ -29,6 +29,7 @@ import { clearServerFunctionDraft, patchServerFunctionDraft } from './serverFunc
 import type { ServerFunctionCatalogState } from './useServerFunctionCatalog';
 import type { ServerFunctionEditorState } from './useServerFunctionEditor';
 import type { ServerFunctionSettingsState } from './useServerFunctionSettings';
+import type { ChatDescription } from '../../../shared/api/contracts/api-catalog/chatDescription';
 
 const DEFAULT_CUSTOM_FOLDER = 'general';
 
@@ -77,6 +78,7 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
   const [newFuncName, setNewFuncName] = useState('');
   const [newFuncTags, setNewFuncTags] = useState<string[]>([]);
   const [newFuncMethod, setNewFuncMethod] = useState<'GET' | 'POST' | 'PUT' | 'DELETE'>('GET');
+  const [newFuncChatDescription, setNewFuncChatDescription] = useState<ChatDescription | null>(null);
   const [idToDelete, setIdToDelete] = useState<string | null>(null);
   const [isCreatingFromDraft, setIsCreatingFromDraft] = useState(false);
   const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
@@ -96,7 +98,40 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     setNewFuncName('');
     setNewFuncTags([]);
     setNewFuncMethod('GET');
+    setNewFuncChatDescription(null);
     setIsCreateOpen(true);
+  };
+
+  /** The function the create dialog would make (also what the assistant drafts the chat description for). */
+  const buildNewFunctionItem = (nameSlug: string, id: string): ServerFunctionItem => {
+    const path = buildServerFunctionCatalogPath(nameSlug);
+    const metadataJson = withServerFunctionCatalogTags(null, normalizeCatalogTags(newFuncTags));
+    return {
+      id,
+      name: nameSlug,
+      folder: DEFAULT_CUSTOM_FOLDER,
+      method: newFuncMethod,
+      path,
+      code: buildServerFunctionTemplate(newFuncMethod, path, nameSlug),
+      language: DEFAULT_SERVER_FUNCTION_LANGUAGE,
+      testPayload: `{\n  "payload": "Default template input data"\n}`,
+      memoryLimit: settings.globalDefaultRAM,
+      timeoutMs: settings.globalDefaultTimeout,
+      runtimeVersion: settings.globalDefaultVMMode,
+      useGlobalConfig: true,
+      enableLogs: true,
+      cacheEnabled: false,
+      cacheTtlMs: 3600000,
+      accessControl: { allowRoles: [], allowUsers: [], denyRoles: [], denyUsers: [] },
+      ...createScriptDraftDefaults(),
+      // After the script defaults (they reset metadataJson): keep the tags and the chat description.
+      metadataJson: newFuncChatDescription ? { ...(metadataJson ?? {}), chatDescription: newFuncChatDescription } : metadataJson,
+    };
+  };
+
+  const buildNewFunctionDraftItem = (): ServerFunctionItem | null => {
+    const nameSlug = normalizeServerFunctionName(newFuncName);
+    return nameSlug ? buildNewFunctionItem(nameSlug, 'draft') : null;
   };
 
   const handleCreateFunction = async () => {
@@ -113,30 +148,9 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
       return;
     }
 
-    const path = buildServerFunctionCatalogPath(nameSlug);
     const newId = `fn-${Math.random().toString(36).substring(2, 9)}`;
-    const catalogTags = normalizeCatalogTags(newFuncTags);
-
-    const newFn: ServerFunctionItem = {
-      id: newId,
-      name: nameSlug,
-      folder: folderSlug,
-      method: newFuncMethod,
-      path,
-      code: buildServerFunctionTemplate(newFuncMethod, path, nameSlug),
-      language: DEFAULT_SERVER_FUNCTION_LANGUAGE,
-      testPayload: `{\n  "payload": "Default template input data"\n}`,
-      memoryLimit: settings.globalDefaultRAM,
-      timeoutMs: settings.globalDefaultTimeout,
-      runtimeVersion: settings.globalDefaultVMMode,
-      useGlobalConfig: true,
-      enableLogs: true,
-      cacheEnabled: false,
-      cacheTtlMs: 3600000,
-      accessControl: { allowRoles: [], allowUsers: [], denyRoles: [], denyUsers: [] },
-      metadataJson: withServerFunctionCatalogTags(null, catalogTags),
-      ...createScriptDraftDefaults(),
-    };
+    const newFn = buildNewFunctionItem(nameSlug, newId);
+    const { path } = newFn;
 
     try {
       const { response, data } = await createServerFunctionMutation.mutateAsync(buildManagedFunctionPayload(newFn));
@@ -155,6 +169,7 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     }
     setNewFuncName('');
     setNewFuncTags([]);
+    setNewFuncChatDescription(null);
     setIsCreateOpen(false);
 
     addLog(`Created new dynamic proxy mapping at: ${path}`, 'success');
@@ -650,6 +665,9 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     setNewFuncTags,
     newFuncMethod,
     setNewFuncMethod,
+    newFuncChatDescription,
+    setNewFuncChatDescription,
+    buildNewFunctionDraftItem,
     idToDelete,
     setIdToDelete,
     handleCreateFunction,

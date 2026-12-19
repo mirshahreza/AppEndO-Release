@@ -1,4 +1,5 @@
 export * from './types';
+export * from './semantic';
 export * from './columnFormWidgets';
 export * from './columnFormWidgetProps';
 export * from './columnSearchRole';

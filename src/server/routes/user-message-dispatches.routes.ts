@@ -13,6 +13,7 @@ export const mountUserMessageDispatchesRoutes = (app: Express): void => {
   const sendRateLimit = createUserRateLimiter({ keyPrefix: 'user-message-dispatches-send', maxPerMinute: 30 });
 
   router.post('/send', authOnly, adminOnly, sendRateLimit, controller.send);
+  router.get('/channels', authOnly, adminOnly, listRateLimit, controller.channels);
   router.get('/', authOnly, listRateLimit, controller.list);
   router.get('/:dispatchId', authOnly, listRateLimit, controller.getById);
 

@@ -9,6 +9,7 @@ import type { McpAccessContextSnapshot } from '../../../shared/api/contracts/ai/
 import type { FunctionDocAccessPrincipal } from '../../../shared/api/openapi/buildManagedFunctionOpenApi';
 import type { PreloadedRetrieveState } from './retrieveBundle';
 import type { AiChatContextEntityRef } from '../../../shared/api/contracts/ai/chatContextEntity';
+import type { AssistantAudienceScope } from '../../../shared/api/contracts/ai/assistantAudience';
 
 export type AgentMessageRole = 'user' | 'assistant' | 'system' | 'tool';
 
@@ -39,6 +40,8 @@ export type AgentRunConfig = {
   pageContext?: AiPageContext;
   contextResources?: AiChatContextResourceId[];
   maxTokensPerRun?: number;
+  /** #31 A5 — most tools sent to the model per turn (the model profile's `maxToolsPerTurn`). */
+  maxToolsPerTurn?: number;
   contextWorkingTurns?: number;
   /** Plan mode — GitHub issue this session refines (AGENTS.md rule 16: plans live in issues). */
   planIssueNumber?: number;
@@ -56,6 +59,8 @@ export type AgentRunConfig = {
   contextEntityBlock?: string;
   /** #31 — today's date, time zone, calendar and language of the user's culture. */
   runCultureBlock?: string;
+  /** #31 decision 22 — the run's user's own assistant memory (that user's only). */
+  userMemoryBlock?: string;
   /** CACL-Q14 — entity ref for native/MCP tool routing (type + id only). */
   contextEntity?: AiChatContextEntityRef;
   /** Server-side page preload — informational only; does NOT satisfy retrieve gate (GAP-9). */
@@ -80,6 +85,8 @@ export type AgentRunConfig = {
   repoMapBlock?: string;
   /** #31 — continues a run that waited for the user's approval (`AgentRunResult.paused`). */
   resume?: AgentRunResume;
+  /** #31 decision 26 — Studio or product portal; decided by the server from the chat's portal. */
+  audience?: AssistantAudienceScope;
 };
 
 /** #31 — a tool call the run stopped for, until the user approves or denies it. */
@@ -138,6 +145,8 @@ export type ToolExecutionContext = {
   emit?: (event: import('../../../shared/api/contracts/ai/agentTypes').AgentStreamEvent) => void;
   /** #201 — the signed-in user who started the run; only they can approve a risky action. */
   actorUserId?: number;
+  /** #31 decision 26 — the run's audience (set by the tool registry); operations are filtered by it. */
+  audience?: AssistantAudienceScope;
 };
 
 export type RecentToolInvocation = {

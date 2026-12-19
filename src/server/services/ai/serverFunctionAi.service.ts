@@ -2,6 +2,14 @@ import type { ChatMessage } from '../../../core/ai/IAiProvider';
 import { aiManager } from '../../../core/ai/AiManager';
 import { HttpError } from '../../errors/HttpError';
 import { resolveFieldAssistChatModelId } from './fieldAssistModelResolver';
+import { z } from 'zod';
+import { completeDraftTask, routeDraftTask } from './localModels/structuredDraft';
+
+/** #31 A5 — the answer's schema (structured output and repair rounds). */
+const serverFunctionAssistAnswerSchema = z.object({
+  text: z.string(),
+  source: z.string(),
+});
 
 /**
  * Context chat for the Server Functions editor — same non-agentic `processChat` pattern as
@@ -173,9 +181,15 @@ export class ServerFunctionAiService {
       { role: 'user', content: userContent },
     ];
 
-    const raw = await aiManager.processChat(messages, modelId, SERVER_FUNCTION_ASSIST_SYSTEM);
-    const parsed = parseServerFunctionAssistResponse(raw);
+    const completion = await completeDraftTask({
+      route: routeDraftTask('server-function-draft', modelId, requestedModelId, settings),
+      messages,
+      system: SERVER_FUNCTION_ASSIST_SYSTEM,
+      schema: serverFunctionAssistAnswerSchema,
+      schemaName: 'server_function_draft',
+    });
+    const parsed = parseServerFunctionAssistResponse(completion.text);
 
-    return { body: { text: parsed.text, source: parsed.source, modelId } };
+    return { body: { text: parsed.text, source: parsed.source, modelId: completion.modelId } };
   }
 }

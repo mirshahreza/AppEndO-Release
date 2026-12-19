@@ -669,6 +669,7 @@ export {
   type UiBorderShadowPickerVariant,
 } from './UiBorderShadowPicker';
 export { CatalogTagsField, type CatalogTagsFieldHandle, type CatalogTagsFieldProps } from './CatalogTagsField';
+export { ChatDescriptionSection, type ChatDescriptionSectionProps } from './ChatDescriptionSection';
 export { UiSkeleton, type UiSkeletonProps } from './UiSkeleton';
 export {
   UiBreadcrumbs,

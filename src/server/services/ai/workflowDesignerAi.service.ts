@@ -3,7 +3,9 @@ import { aiManager } from '../../../core/ai/AiManager';
 import { HttpError } from '../../errors/HttpError';
 import { resolveFieldAssistChatModelId } from './fieldAssistModelResolver';
 import { workflowDraftOperationListSchema } from '../../domain/workflow/awm/draftOperations';
-import type { z } from 'zod';
+import { z } from 'zod';
+import { workflowDraftTaskFor } from './localModels/draftTasks';
+import { completeDraftTask, routeDraftTask } from './localModels/structuredDraft';
 
 type ValidatedWorkflowDraftOperation = z.infer<typeof workflowDraftOperationListSchema>[number];
 
@@ -80,6 +82,20 @@ const clipSnapshot = (value: unknown): string => {
   if (trimmed.length <= MAX_SNAPSHOT_CHARS) return trimmed;
   return trimmed.slice(trimmed.length - MAX_SNAPSHOT_CHARS);
 };
+
+/**
+ * #31 A5 — the answer's schema (structured output and repair rounds). The operation union's JSON
+ * Schema is about 64k characters, too large for a prompt, so the model is sent the envelope only
+ * (the system prompt describes each operation) and answers are validated against the full schema.
+ */
+const workflowAssistAnswerSchema = z.object({
+  text: z.string(),
+  operations: workflowDraftOperationListSchema,
+});
+const workflowAssistWireSchema = z.object({
+  text: z.string(),
+  operations: z.array(z.record(z.string(), z.unknown())),
+});
 
 const extractJsonObject = (raw: string): string | null => {
   const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -159,9 +175,16 @@ export class WorkflowDesignerAiService {
       { role: 'user', content: userContent },
     ];
 
-    const raw = await aiManager.processChat(messages, modelId, WORKFLOW_DESIGNER_ASSIST_SYSTEM);
-    const parsed = parseWorkflowAssistResponse(raw);
+    const completion = await completeDraftTask({
+      route: routeDraftTask(workflowDraftTaskFor(prompt, history.length), modelId, requestedModelId, settings),
+      messages,
+      system: WORKFLOW_DESIGNER_ASSIST_SYSTEM,
+      schema: workflowAssistAnswerSchema,
+      wireSchema: workflowAssistWireSchema,
+      schemaName: 'workflow_draft',
+    });
+    const parsed = parseWorkflowAssistResponse(completion.text);
 
-    return { body: { text: parsed.text, operations: parsed.operations, modelId } };
+    return { body: { text: parsed.text, operations: parsed.operations, modelId: completion.modelId } };
   }
 }

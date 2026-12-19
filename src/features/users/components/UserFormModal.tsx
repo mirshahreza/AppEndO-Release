@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, MessageSquare, Send, X } from 'lucide-react';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { buildDataUrlFromBase64 } from '../../../shared/lib/fileFieldUtils';
 import { resolveUserAvatarXsSrc } from '../../../shared/api/contracts/users/avatar';
@@ -54,6 +54,10 @@ export type UserFormModalProps = {
   onClose: () => void;
   onSubmit: (reason: ChangeReasonValue) => void;
   onImageReadError: () => void;
+  /** Admins: opens Send message for this person (#51). */
+  onSendMessage?: () => void;
+  /** Opens a direct message (inbox conversation) with this person. */
+  onDirectMessage?: () => void;
 };
 
 export const UserFormModal: React.FC<UserFormModalProps> = (props) => {
@@ -104,6 +108,22 @@ export const UserFormModal: React.FC<UserFormModalProps> = (props) => {
         headerExtra={recordEventHistoryFieldChromeToggle(history)}
         footer={(
           <>
+            {props.onDirectMessage || props.onSendMessage ? (
+              <div className="me-auto flex items-center gap-2">
+                {props.onDirectMessage ? (
+                  <AppButton intent="utility" onClick={props.onDirectMessage}>
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    {t('users.actions.directMessage')}
+                  </AppButton>
+                ) : null}
+                {props.onSendMessage ? (
+                  <AppButton intent="utility" onClick={props.onSendMessage}>
+                    <Send className="h-3.5 w-3.5" />
+                    {t('users.actions.sendMessage')}
+                  </AppButton>
+                ) : null}
+              </div>
+            ) : null}
             <AppButton intent="cancel" onClick={props.onClose}>
               <X className="h-3.5 w-3.5" />
               {t('actions.cancel')}

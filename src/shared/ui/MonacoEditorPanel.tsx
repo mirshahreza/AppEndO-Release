@@ -1,7 +1,11 @@
 import React, { Suspense, lazy } from 'react';
 import type { OnMount } from '@monaco-editor/react';
+import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
+import { loadMonacoEditorReactModule } from './monacoEditorReactLoader';
 
-const Editor = lazy(() => import('@monaco-editor/react'));
+const Editor = lazy(() =>
+  loadMonacoEditorReactModule().then((module) => ({ default: module.default })),
+);
 
 type MonacoEditorPanelProps = {
   height?: string;
@@ -27,25 +31,31 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
   options,
 }) => (
   <div className="flex-grow flex-1 w-full h-full min-h-0 relative">
-    <Suspense
-      fallback={
-        <div className="flex h-full w-full items-center justify-center text-xs text-slate-400 font-mono">
-          Loading editor...
-        </div>
-      }
+    <ErrorBoundary
+      context="MonacoEditorPanel"
+      title="Code editor failed to load"
+      fallbackClassName="flex h-full w-full items-center justify-center p-4"
     >
-      <Editor
-        key={documentKey}
-        height={height}
-        defaultLanguage={defaultLanguage}
-        language={language}
-        theme={theme}
-        value={value}
-        onMount={onMount}
-        onChange={onChange}
-        options={options}
-      />
-    </Suspense>
+      <Suspense
+        fallback={
+          <div className="flex h-full w-full items-center justify-center text-xs text-slate-400 font-mono">
+            Loading editor...
+          </div>
+        }
+      >
+        <Editor
+          key={documentKey}
+          height={height}
+          defaultLanguage={defaultLanguage}
+          language={language}
+          theme={theme}
+          value={value}
+          onMount={onMount}
+          onChange={onChange}
+          options={options}
+        />
+      </Suspense>
+    </ErrorBoundary>
   </div>
 );
 

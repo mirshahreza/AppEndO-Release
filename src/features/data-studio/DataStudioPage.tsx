@@ -1,5 +1,7 @@
-import React, { useMemo } from 'react';
-import { RefreshCcw } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { BadgeCheck, RefreshCcw } from 'lucide-react';
+import { useCultureT } from '../../core/culture/CultureContext';
 import {
   AppToast,
   DIALOG_TOAST_Z_CLASS,
@@ -32,6 +34,7 @@ import { EdgeModelDesignerLayer } from './components/EdgeModelDesignerLayer';
 import { EdgeModelDatasheetLayer } from './components/EdgeModelDatasheetLayer';
 import { EdgeModelRelationsLayer } from './components/EdgeModelRelationsLayer';
 import { SyncModelsDialog } from './components/SyncModelsDialog';
+import { VerifiedQueriesDialog } from './components/VerifiedQueriesDialog';
 import { useDataStudioPage } from './hooks/useDataStudioPage';
 import { useDataStudioModelerShellHeader } from './hooks/useDataStudioModelerShellHeader';
 import type { DataStudioExplorerCardActions } from './types';
@@ -42,6 +45,18 @@ type DataStudioPageProps = {
 
 export const DataStudioPage: React.FC<DataStudioPageProps> = ({ renderRecordPoliciesDialog }) => {
   const page = useDataStudioPage();
+  const t = useCultureT();
+  // #31 decision 16 — the verified-query library; `?verifiedQueries=1` (from a notification) opens it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [verifiedQueriesOpen, setVerifiedQueriesOpen] = useState(() => searchParams.get('verifiedQueries') === '1');
+  const closeVerifiedQueries = () => {
+    setVerifiedQueriesOpen(false);
+    if (searchParams.has('verifiedQueries')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('verifiedQueries');
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   useDataStudioModelerShellHeader({
     enabled: Boolean(page.editSlugFromUrl || page.openModelId),
@@ -182,6 +197,7 @@ export const DataStudioPage: React.FC<DataStudioPageProps> = ({ renderRecordPoli
         onCancel={page.handleCloseDeleteObjectDialog}
         onConfirm={() => { void page.handleConfirmDeleteObject(); }}
       />
+      <VerifiedQueriesDialog open={verifiedQueriesOpen} onClose={closeVerifiedQueries} />
       <SyncModelsDialog
         syncModels={page.syncModels}
         dataSourceName={page.selectedDataSource?.name ?? null}
@@ -255,6 +271,14 @@ export const DataStudioPage: React.FC<DataStudioPageProps> = ({ renderRecordPoli
                 disabled: !page.selectedDataSourceId || page.syncModels.state.isRunning,
                 onClick: () => { void page.handleSyncModels(); },
                 guideHint: PAGE_GUIDE_EN['pageGuide.page.syncModels.hint'],
+              },
+              {
+                id: 'verified-queries',
+                label: t('dataStudio.verifiedQueries.open'),
+                icon: <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />,
+                intent: 'utility',
+                onClick: () => setVerifiedQueriesOpen(true),
+                guideHint: t('dataStudio.verifiedQueries.hint'),
               },
             ]}
           />

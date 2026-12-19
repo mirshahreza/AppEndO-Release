@@ -22,6 +22,7 @@ const toRuntimeConfig = (
   organizationId: providerConfig?.organizationId,
   timeoutMs: entry.timeoutMs,
   requestParams: resolveEffectiveRequestParams(entry),
+  usageModelId: entry.id,
 });
 
 export const createProviderForModel = (

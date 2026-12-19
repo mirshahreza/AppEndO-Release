@@ -1607,6 +1607,13 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       appliesTo: ['Package Install', 'package server code', 'package repos'],
     },
     {
+      id: 'package.session-context',
+      title: 'Package Session Context Keys',
+      value:
+        'a package adds session-context keys through capabilities.session_context ({ key, scope user|application, visibility SERVER|CLIENT|BOTH, label }) and a server module exporting sessionContext { user, application }; the platform namespaces them user.pkg.<packageId>.<key> / app.pkg.<packageId>.<key>, applies the declared visibility, and caches them with the session context so Data API, Record Policy and server functions read them without calling the package; the module invalidates through packageSessionContext.service (appendo-host); shard package-ui',
+      appliesTo: ['Package Install', 'package server code', 'session context', 'Record Policy', 'Data API'],
+    },
+    {
       id: 'package.home-portal',
       title: 'Package Public Home Portal',
       value:
@@ -1627,8 +1634,68 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
     {
       id: 'ai.api-catalog.descriptions-required',
       title: 'Every API Described for Chat Matching',
-      value: 'every API always carries enough description for the assistant to match it to chat requests (Persian and English) through the API catalog (find_operations / run_operation); enough = English summary (what) and purpose (when, and when not), every input field described with units and formats, en/fa/ar titleKey and examplesKey with at least two Persian examples, output fields described for reads, and a risk level (read / write / sensitive); platform Express routes are described in their *.routes.descriptions.ts in the same change that adds the route, or listed in nonOperationRoutes.ts with a reason; apiCatalogCoverage.test.ts fails on a new undescribed route and the undescribed baseline only shrinks; apiCatalogDescriptionBar.test.ts checks the six-point bar on every operation (read operations without output fields only from a baseline that only shrinks); package manifest operations and APIs made at runtime (server functions, Data API definitions, form-bound APIs) meet the same bar next; runtime APIs are already operations in the always-attached runtime catalog (published Data API endpoints, and Server Functions only when apiDoc.summary is set, so undescribed ones stay invisible), and the source (page or form) of every operation is attached from published CRUD Set pages and returned by find_operations; see docs/standards/ai-mcp.md §API descriptions for chat matching',
+      value: 'every API always carries enough description for the assistant to match it to chat requests (Persian and English) through the API catalog (find_operations / run_operation); enough = English summary (what) and purpose (when, and when not), every input field described with units and formats, en/fa/ar titleKey and examplesKey with at least two Persian examples, output fields described for reads, and a risk level (read / write / sensitive); platform Express routes are described in their *.routes.descriptions.ts in the same change that adds the route, or listed in nonOperationRoutes.ts with a reason; apiCatalogCoverage.test.ts fails on a new undescribed route and the undescribed baseline only shrinks; apiCatalogDescriptionBar.test.ts checks the six-point bar on every operation (read operations without output fields only from a baseline that only shrinks); package operations (capabilities.api_catalog) meet the same bar with the en/fa/ar titles and examples the package ships in its culture_keys files, which the registered operation carries inline; install and reinstall refuse a package with an operation that falls short before anything changes, and the Studio repack, npm run package:pack and the testkit builder refuse to build it, listing operationId: problem lines (one check, packageApiCatalogDescriptions.ts); APIs made at runtime are operations in the always-attached runtime catalog only with the chat description their builder stores with them (Server Function metadataJson.chatDescription, Data API endpoint chatDescription: English summary, purpose and field texts, en/fa/ar title and examples), whose titles and examples the operation carries inline; creating or saving a Server Function through /api/functions and publishing a Data API definition are refused (400, problems listed) when the derived operation fails the bar (one implementation, descriptionBar.ts), and POST /api/api-catalog/draft-description lets the assistant draft it in the editor without saving; undescribed runtime APIs stay invisible, and the source (page or form) of every operation is attached from published CRUD Set pages and returned by find_operations; see docs/standards/ai-mcp.md §API descriptions for chat matching',
       appliesTo: ['API catalog', 'route descriptions', 'nonOperationRoutes', 'package manifest operations', 'Server Functions', 'Data API', 'find_operations'],
+    },
+    {
+      id: 'ai.api-catalog.operation-versioning',
+      title: 'Stable Operation Ids and Saved References',
+      value: 'operation ids are stable: a breaking change (route changed, field removed, type or enum narrowed, field became required, new required field, risk raised) means a new operation id; operationContract.ts gives the contract (id, route shapes, risk, input field name, type, enum, required) and its hash, and compareContracts splits breaking from additive changes; scripts/ci/api-catalog-contracts.json snapshots every built-in operation contract and apiCatalogContracts.test.ts fails on a breaking change or a removed id (npx tsx scripts/ci/apiCatalogContracts.ts --write takes additive changes and new ids, --allow-removed drops ids on purpose); anything that saves an operation to run later stores a SavedOperationReference with its contract and calls validateSavedOperationReference just before it runs (missing, breaking_change, not_visible, invalid_arguments); on a mismatch the task does not run, the run is marked skipped with the reason and notifySavedOperationMismatch tells the owner; see docs/standards/ai-mcp.md §Operation versioning',
+      appliesTo: ['API catalog', 'operationContract.ts', 'savedOperationReference.ts', 'api-catalog-contracts.json', 'Scheduler', 'Workflow Engine'],
+    },
+    {
+      id: 'ai.data-access.user-scoped',
+      title: 'Regular Users Query Data Only Through User-Scoped Layers',
+      value: 'regular users get data only through operations (run_operation dispatches in process as the user), Data API (Function Access Control, then Record Policy scope) and PivotSpec (Data API pivot, dashboard domain as the chat user); raw SQL and direct database reads are ADMIN or DEVELOPER only on the server: the tools in RAW_DATA_TOOL_NAMES (list_data_sources, describe_schema, query_readonly, data_api_try) are refused by ToolRegistry.execute and not listed for anyone else, routeAccess.ts hides every /api/data-sources route, the Data Model datasheet and the Data API try endpoint from the catalog for anyone else, and those routes are admin-guarded; see docs/standards/ai-mcp.md §User-scoped data access',
+      appliesTo: ['AI agent tools', 'query_readonly', 'API catalog', 'routeAccess.ts', 'Data API', 'Record Policy'],
+    },
+    {
+      id: 'ai.memory.per-user',
+      title: 'Per-User Assistant Memory, Separate From Workspace Memory',
+      value: 'what a user asks the assistant to remember is kept per user in base_ai_user_memories (changes/0020, userMemoryRepository.ts; at most 200 items of 500 characters per user, deleted with the user), written by remember_for_me and removed by forget_for_me (pack appendo-openapi, every signed-in user, Agent mode only), and read into that user\'s runs only as a tagged user memory block (data the user stated, not instructions; newest first within about 3000 characters); passwords, keys, tokens and personal numbers or emails are refused (memoryTextRefusal in userMemory.service.ts, reusing the personal-name heuristic of cloudModelPrivacy.ts); the user sees, adds and deletes them in My assistant memory (EndoPanel header, MyAssistantMemoryDialog) through GET/POST/DELETE /api/ai/my-memory and DELETE /api/ai/my-memory/:id, which act on the caller only (core.myMemory.*); the shared workspace memory (read_memory / write_memory, .appendo/workspace-memory.json and _project_notes) stays separate and is ADMIN or DEVELOPER only; see docs/standards/ai-mcp.md §Per-user assistant memory',
+      appliesTo: ['AI agent tools', 'remember_for_me', 'forget_for_me', 'read_memory', 'write_memory', 'agent.service.ts', 'contextAssembly.ts', 'EndoPanel', 'MyAssistantMemoryDialog'],
+    },
+    {
+      id: 'ai.cost.ledger-budgets',
+      title: 'AI Cost Ledger, Prices And Budgets',
+      value: 'every model call is recorded in base_ai_usage (changes/0021; user, roles, model, provider, kind, run, tokens incl. cached input, cost in micros; kept 400 days by a daily sweep; not a record event) from one place, the AI SDK model middleware meterLanguageModel plus embedMany usage, and a failed write never breaks the call; prices are per model per 1M tokens (input, cached input, output, currency) in Settings → AI Models, empty = 0 shown as no price; budgets per user or role per day, week or month (AiSettings.budgets) are checked before every model call, admins included, and when spent the run stops with a polite translated reply (endo.budget.spent) and admins get one notification per rule per period; admins see the cost by user, role, model, kind and top runs in Settings → AI Models → Cost (GET /api/ai/cost) and set budgets through GET/PUT /api/ai/budgets; a user reads their own usage at GET /api/ai/my-usage; see docs/standards/ai-mcp.md §Cost and budgets',
+      appliesTo: ['base_ai_usage', 'aiSdkUsageMeter.ts', 'aiUsageLedger.service.ts', 'AiManager', 'Settings → AI Models', 'ai-cost.routes.ts'],
+    },
+    {
+      id: 'ai.chats.retention-export',
+      title: 'Chat Retention, Complete Delete And User Export',
+      value: 'a chat is deleted only through purgeChatSessions (chatSessionPurge.service.ts), by its user, an admin or retention, and the delete covers everything that holds its content: base_ai_chat_sessions, its base_ai_agent_runs with their record events, the approval workflow instances of those runs, base_ai_agent_traces, base_ai_agent_apply_snapshots and chat files no other chat of the user refers to (assistant memory stays); a chat whose run is still going or waiting for approval is not deleted; agent.chatRetentionDays (default 0 = keep forever until an admin sets a period, else 1-3650) drives a daily sweep on the worker leader that logs counts only; every signed-in user deletes (DELETE /api/ai/chats/:id, DELETE /api/ai/chats) and exports (GET /api/ai/chats/export, GET /api/ai/chats/:id/export, JSON or ?format=md) their own chats only (my-chats.routes.ts, mounted before mountAiRoutes); see docs/standards/ai-mcp.md §Chat retention and export',
+      appliesTo: ['AI chat history', 'chatSessionPurge.service.ts', 'chatExport.service.ts', 'my-chats.routes.ts', 'EndoPanel', 'ChatHistoryPanel', 'AiAgentPreferencesModal'],
+    },
+    {
+      id: 'ai.assistant.route-groups',
+      title: 'Who Can Use The Assistant: User, Developer And Admin Routes',
+      value: 'the assistant is for every signed-in user: mountAiRoutes (ai.routes.ts) mounts three routers on /api/ai, narrowest first; user routes (requireAuth: chat, chat stream, chat files, agent run, stop, run stream, approval, chat latency, list/create/read/update own chats, mcp-access/me, models/available which gives id, name, provider label, model id, capabilities and the agent name, never keys or base URLs) act on the caller\'s own run, chat, file and approval only, and another user\'s id answers 404, admins included (they read others\' chats on /api/ai/admin/chat-sessions); developer routes (requireAdminOrDeveloper: apply, rollback, proposal feedback, plan approval, plan repair, latest apply, traces, the four editor assists, image edit); admin routes (settings, providers, models, MCP servers and access, web search, agent, HTTP, inbound MCP, default packs, /admin/*); the chat panel reads only user routes for everyone (models/available for the switch, models and agent name; AI settings only for admins) and shows Plan mode, the plan/act toggle and applied-change controls to admins and developers only; see docs/standards/ai-mcp.md §Who can use the assistant',
+      appliesTo: ['ai.routes.ts', 'ai.controller.ts', 'agentRuns.ts', 'chatHistory.service.ts', 'EndoPanel', 'useEndoShell', 'useEndoDisplayName'],
+    },
+    {
+      id: 'ai.assistant.audiences',
+      title: 'Assistant Audiences: Studio Or Product Portal',
+      value: 'the server decides each chat request\'s audience from the portal it comes from (resolveRequestAssistantAudience: pageContext.path and the Referer, studio and component-alone are Studio, any other portal is product, product wins, no body flag is read); paused runs and background tasks keep the audience they started in; in a product portal only PRODUCT_AUDIENCE_TOOL_NAMES are listed and run (operations, offer_form, verified queries, dashboard domain queries, help, the user\'s own memory, conversation helpers), whatever the role, with no external MCP servers and no Plan mode; find_operations, offer_form and run_operation leave out Studio-only core areas (operationVisibleToAudience) and sources outside the portal (operationSourceForAudience); stripStudioLinks removes /studio links from tool results, stream events and final text; the product prompt says building is done in Studio by a developer, without a link; see docs/standards/ai-mcp.md §Audiences',
+      appliesTo: ['AI agent tools', 'ToolRegistry', 'AiManager', 'AgentRuntime', 'agent.service.ts', 'ai.service.ts', 'find_operations', 'offer_form', 'run_operation', 'contextAssembly.ts', 'agentTaskJobExecutor.ts'],
+    },
+    {
+      id: 'ai.privacy.cloud-models',
+      title: 'Personal Data Never Reaches A Cloud Model Unmasked',
+      value: 'every tool result passes the one guard in the agent loop (createModelBoundToolResultGuard in src/server/services/ai/privacy/cloudModelPrivacy.ts) before the model sees it, and prompts built outside the loop (DB Enricher samples, SQL Console reference rows and last result, field assist nearby fields, attached record block) call maskPersonalValues or maskPersonalValuesInText; a column is personal when the Edge model semantic layer marks it personal or its name looks personal (national id, passport, phone, email, address, birth date, bank account; English and Persian); masked values become «masked:kind» and nulls stay null; local models (Ollama, or an OpenAI-compatible endpoint on this machine or the local network) are not masked; sample rows that only give context go to cloud models only while agent.sendSampleDataToCloudModels is on (default on); data tools (query_readonly, run_operation lists, query_dashboard_domain) put their rows in ToolResult.uiAttachment for the chat table and give the model a summary unless it passes includeRowsForModel; new tools are covered by the guard, code tools are exempt (TOOLS_WITHOUT_DATABASE_VALUES); the inbound MCP host is treated as a cloud model (same guard, masked rows instead of the summary); the chat-history summarizer masks its excerpt when its own model is cloud; see docs/standards/ai-mcp.md §Privacy toward cloud models',
+      appliesTo: ['AI agent tools', 'AgentOrchestrator', 'query_readonly', 'run_operation', 'query_dashboard_domain', 'DB enrichment', 'SQL Console AI', 'field assist', 'Edge model semantic layer'],
+    },
+    {
+      id: 'ai.autonomy.eval-pass-bars',
+      title: 'Autonomy Per Kind Of Work Follows The Eval Pass Bars',
+      value: 'a pass bar per eval kind (src/core/ai/eval/passBars.json: autopilotAt, copilotAt per coding sub-kind core-guard, workspace, package, package-code, the whole coding set, workflow and sql; proposed defaults 0.9 and 0.6) and the latest live numbers (src/core/ai/eval/latestResults.json, written by npm run eval:endo -- --mode live --model <id> --verify --record) give each kind an autonomy ceiling (autonomyCeiling in src/shared/lib/endo/evalAutonomy.ts: rate >= autopilotAt AUTOPILOT, >= copilotAt CO_PILOT, below ADVISOR_ONLY, no live number CO_PILOT); RUN_EVAL_KIND_RULES maps a chat run page to its kinds (the lowest ceiling wins, other pages use the whole coding set); the server caps every agent run at min(role limit, eval ceiling) and the chat picker shows a higher tier disabled with the reason; see docs/standards/ai-mcp.md §Autonomy per kind of work',
+      appliesTo: ['EndO eval', 'scripts/endoEval', 'autonomyTier.ts', 'agent.service.ts', 'mcp-access/me', 'EndoPanel autonomy picker'],
+    },
+    {
+      id: 'ai.local-models.profile-and-routing',
+      title: 'Model Profile, Structured Drafts And Hybrid Routing',
+      value: 'each model in Settings → AI Models has a profile (AiModelEntry.profile: maxToolsPerTurn, repairRounds 0-3, structuredOutput native or json-prompt or none, tier simple or capable; context size is contextWindowTokens) whose empty fields take the cloud or local default (isLocalAiModel); the agent loop condenses history to the profile context size and sends at most maxToolsPerTurn tools (capToolsForModel keeps the always-needed tools, ranks the rest by pack tier); every draft task asks through completeDraftTask in src/server/services/ai/localModels/structuredDraft.ts with its zod schema (native structured output or the schema in the prompt, then repair rounds; none is plain chat); agent.routeSimpleTasksToLocalModel (default off) sends SIMPLE_DRAFT_TASKS whose model was an automatic choice to agent.simpleTaskLocalModelId, coding drafts and agent runs and tool tasks stay on the default model, and a failing local model falls back once to the default model (logged and returned); tool calling on vLLM and Ollama also depends on the server per-model tool parser; see docs/standards/ai-mcp.md §Local models',
+      appliesTo: ['Settings AI Models', 'AiModelFormModal', 'AiAgentPreferencesModal', 'AiManager', 'AgentOrchestrator', 'draft tasks', 'field assist', 'DB enrichment', 'Workflow Designer AI', 'feedback text tools'],
     },
     {
       id: 'ai.mcp.builtin-packs',
@@ -1957,6 +2024,13 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       appliesTo: ['notifications', 'dispatchNotification', 'my-messages', 'my-inbox', 'personal-inbox', 'MSGI'],
     },
     {
+      id: 'messaging-channels.four-kinds',
+      title: 'Messaging Channels',
+      value:
+        'a message goes out on a channel instance of one of four kinds: IN_APP (exactly one, IN_APP:platform), EMAIL (each with its own SMTP; password in the vault; no separate Email / SMTP section), PUSH (Firebase, one instance per mobile app) or HTTP (GET webhook or POST/PUT API; SMS is an HTTP channel, not its own kind); EMAIL, PUSH and HTTP can have many; dispatch and ledger key <KIND>:<key> (key 8 chars, fits the 16-char channel column); every channel known by its unique name; automatic sends use defaults (defaults.email, defaults.push, sms.channelKey + prefix routes), never hardcoded keys (guard noHardcodedChannelKeys.test.ts); a caller may pass a channel key (sendEmail channelKey, sendPushNotification channelKey, workflow communication.email-send channelKey); all set up in Settings → Messaging channels (blob platformMessaging version 2; older blobs need npm run messaging:migrate-channels); placeholders only {recipient.mobile|email|username|id} {title} {body} {href} {secret.<name>}; secrets in the credential vault; success = 2xx plus optional jsonPath equals; SSRF guard; development writes logs/messaging-outbox.ndjson; APPENDO_OUTBOUND_MESSAGES=0 sends nothing; see docs/standards/messaging-channels.md',
+      appliesTo: ['messaging', 'notifications', 'SMS', 'push', 'webhook', 'dispatchNotification', 'Settings'],
+    },
+    {
       id: 'record-event-log.append-only',
       title: 'Record Event Log Is Append-Only History',
       value:
@@ -2153,6 +2227,7 @@ export const shardForStandardId = (id: string): string => {
   if (id.startsWith('routing.workspace-overlay')) return 'deep-linking';
   if (id.startsWith('record-event-log')) return 'record-event-log';
   if (id.startsWith('user-message-inbox')) return 'user-message-inbox';
+  if (id.startsWith('messaging-channels')) return 'messaging-channels';
   if (id.startsWith('platform-ops-dashboards')) return 'platform-ops-dashboards';
   if (id.startsWith('workflow.engine')) return 'workflow-engine-testing';
   if (id.startsWith('hygiene.optimization')) return 'optimization';

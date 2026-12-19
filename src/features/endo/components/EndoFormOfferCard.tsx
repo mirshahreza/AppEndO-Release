@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useCultureT } from '../../../core/culture/CultureContext';
+import { useCultureT, useOptionalCulture } from '../../../core/culture/CultureContext';
+import { pickOperationTitle } from './EndoApprovalCard';
 import { AppButton } from '../../../shared/ui/AppButton';
 import type { EndoFormOffer } from '../../../shared/api/contracts/ai/agentTypes';
 
@@ -18,8 +19,9 @@ export const EndoFormOfferCard: React.FC<{
   onContinueInChat?: (text: string) => void;
 }> = ({ offer, disabled = false, onOpenForm, onContinueInChat }) => {
   const t = useCultureT();
+  const cultureId = useOptionalCulture()?.cultureId ?? 'us';
   const [choice, setChoice] = useState<Choice>('none');
-  const name = offer.titleKey ? t(offer.titleKey) : offer.operationId;
+  const name = pickOperationTitle(offer, cultureId, t) ?? offer.operationId;
 
   return (
     <div className="mb-2 rounded border border-sky-200 bg-sky-50/80 px-2.5 py-2 text-[11px] text-sky-950" data-testid="endo-form-offer-card">

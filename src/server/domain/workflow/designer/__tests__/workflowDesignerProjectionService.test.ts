@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeAll, afterAll } from 'vitest';
 import { isDatabaseReachable, bootstrapWorkflowE2eEnvironment, shutdownWorkflowE2eEnvironment, createTestWorkflowDefinition } from '../../../../test/workflowE2eTestHarness';
-import { createWorkflowDefinition, getWorkflowDefinitionById } from '../../workflowDefinitionRepository';
+import { applyDraftOperationsToDefinition, createWorkflowDefinition, getWorkflowDefinitionById } from '../../workflowDefinitionRepository';
 import { publishWorkflowDefinition } from '../../publication/workflowPublicationService';
 import { validateWorkflowDraft } from '../../publication/validateDraftPreview';
 import { baseModel, endNode } from '../../publication/__tests__/fixtures';
@@ -63,5 +63,25 @@ describe.skipIf(!dbReady)('loadWorkflowDesignerProjection (real DB)', () => {
     const projection = await loadWorkflowDesignerProjection(definition.id);
     expect(projection.designerView).not.toBeNull();
     expect(projection.designerView!.viewJson).toContain('"x":10');
+  });
+
+  it('keeps the last saved designer view after draft operations applied outside the Designer bump draftVersion', async () => {
+    const key = uniqueKey('proj-outside');
+    const definition = await createTestWorkflowDefinition({ key, draftDefinitionJson: JSON.stringify(manualApiModel(key)) });
+    await saveWorkflowDesignerView(definition.id, definition.draftVersion, JSON.stringify({ nodePositions: { 'end-1': { x: 640, y: 320 } } }), 7);
+
+    const { record } = await applyDraftOperationsToDefinition(definition.id, definition.draftVersion, [
+      { operationSchemaVersion: '1', type: 'ADD_NODE', node: endNode('end-2') },
+    ] as never);
+    expect(record.draftVersion).toBe(definition.draftVersion + 1);
+
+    const projection = await loadWorkflowDesignerProjection(definition.id);
+    expect(projection.draftVersion).toBe(record.draftVersion);
+    expect(projection.model.nodes.map((node) => node.key)).toContain('end-2');
+    expect(projection.designerView?.viewJson).toContain('"x":640');
+
+    await saveWorkflowDesignerView(definition.id, record.draftVersion, JSON.stringify({ nodePositions: { 'end-1': { x: 1, y: 2 } } }), 7);
+    const latest = await loadWorkflowDesignerProjection(definition.id);
+    expect(latest.designerView?.viewJson).toContain('"x":1,');
   });
 });

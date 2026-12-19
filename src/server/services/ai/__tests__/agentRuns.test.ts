@@ -65,7 +65,7 @@ describe('#31 agent run record', () => {
 
   it('lets only the starting user stop a run, which fires its abort signal', async () => {
     const run = await startAgentRun({ userId: 7, trigger: 'chat', chatSessionId: 4 });
-    expect(await stopAgentRun(run.runId, 8)).toBe('forbidden');
+    expect(await stopAgentRun(run.runId, 8)).toBe('not_found');
     expect(run.signal.aborted).toBe(false);
     expect(await stopAgentRun(run.runId, 7)).toBe('stopped');
     expect(run.signal.aborted).toBe(true);
@@ -139,7 +139,7 @@ describe('#31 agent run record', () => {
       });
       const run = await startAgentRun({ userId: 7, trigger: 'chat' });
       await run.pause(state());
-      expect(await stopAgentRun(run.runId, 8)).toBe('forbidden');
+      expect(await stopAgentRun(run.runId, 8)).toBe('not_found');
       expect(await stopAgentRun(run.runId, 7)).toBe('stopped');
       expect(closed).toEqual(['rec-1']);
       expect(await readAgentRun(run.runId)).toMatchObject({ status: 'stopped' });

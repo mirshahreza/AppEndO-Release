@@ -85,7 +85,7 @@ export const SERVER_UTILITY_TOPICS: ServerUtilityTopic[] = [
     id: 'engine-types',
     label: 'SANDBOX_JS vs DATA_API',
     group: 'reference',
-    description: 'Two Server Function engines — VM sandbox globals vs published Data API / Sequelize executor.',
+    description: 'Two Server Function engines — isolate sandbox globals vs published Data API / Sequelize executor.',
   },
   {
     id: 'regex-match',
@@ -236,22 +236,23 @@ export const GLOBALS_REFERENCE = [
   { name: 'workflow', type: 'object', summary: 'start(name, input?), startAndWait(name, input?) — real engine when wired' },
   { name: 'connectors', type: 'object', summary: 'call(connectionName, operationId, params?) — HTTP Connections' },
   { name: 'ctx', type: 'object', summary: 'get(key), server.get(key), client.get(key)' },
-  { name: 'require', type: 'function', summary: 'require() from Libraries (developer npm packages); core UI libs are provided' },
+  { name: 'require', type: 'function', summary: 'require() from Libraries (developer npm packages, CommonJS); Node built-ins are not available' },
   { name: 'util', type: 'object', summary: 'regexMatch(), validateSchema()' },
   { name: 'console', type: 'object', summary: 'log(), error() — server logs only' },
 ] as const;
 
-/** VM globals intentionally absent from the sandbox (require is allowed — see GLOBALS_REFERENCE). */
+/** Globals intentionally absent from the isolate (require is allowed — see GLOBALS_REFERENCE). */
 export const BLOCKED_GLOBALS = [
   'import', 'process', 'module', 'global', 'globalThis', 'Buffer', '__dirname',
 ] as const;
 
 export const SANDBOX_LIMITS = [
   { label: 'Timeout', value: '100 – 15 000 ms (default 3 000)' },
-  { label: 'Memory', value: '64 / 128 / 256 MB per worker' },
+  { label: 'Isolate', value: 'QuickJS (WebAssembly) in a worker thread — no Node APIs, fresh context per run' },
+  { label: 'Memory', value: '64 / 128 / 256 MB per run' },
   { label: 'Regex pattern', value: 'max 500 characters' },
   { label: 'Regex subject', value: 'max 100 000 characters' },
-  { label: 'npm packages', value: 'Libraries page — require() after install; core packages are provided' },
+  { label: 'npm packages', value: 'Libraries page — require() after install (CommonJS, no Node built-ins)' },
   { label: 'Sensitive headers', value: 'cookie & authorization stripped from req.headers' },
   { label: 'workflow bridge', value: '15s wait for start() / startAndWait() RPC' },
   { label: 'HTTP connector bridge', value: '20s wait for connectors.call()' },
@@ -264,14 +265,13 @@ db.query(operation, params?, context?)   // async — SQL string or Data API ope
 workflow.start(name, input?) / workflow.startAndWait(name, input?)
 connectors.call(connectionName, operationId, { pathParams?, query?, body? })
 ctx.get(key) / ctx.server.get(key) / ctx.client.get(key)
-require(name)                             // Libraries npm packages (not blocked)
+require(name)                             // Libraries npm packages (CommonJS; no Node built-ins)
 console.log(...) / console.error(...)     // server logs, not HTTP response
 util.regexMatch(pattern, text, options?)
 util.validateSchema(schema, value)
 
-// DATA_API functions use imports + Sequelize — not this VM sandbox. See topic "SANDBOX_JS vs DATA_API".
-// Core libraries (react, react-dom, react-router-dom, @heroui/react, @heroui/styles)
-// are provided by the platform — do not install them from Libraries.`;
+// Code runs in a QuickJS isolate (WebAssembly): no process, fs, network or Node built-ins.
+// DATA_API functions use imports + Sequelize — not this isolate. See topic "SANDBOX_JS vs DATA_API".`;
 
 export const TYPESCRIPT_TYPES_SNIPPET = `
 ${SERVER_FUNCTION_SANDBOX_TYPE_DEFINITIONS}
@@ -535,7 +535,7 @@ export const WORKFLOW_AI_SCHEMA_SNIPPET = `// ai.llm-structured Action — model
 // Same validator in Server Functions:
 const check = util.validateSchema(outputSchema, modelResponse);`;
 
-export const PACKAGE_API_SNIPPET = `// Package edge/*.js runtime (separate VM) — not engineType SANDBOX_JS route scripts.
+export const PACKAGE_API_SNIPPET = `// Package edge/*.js runtime (QuickJS isolate, own globals) — not engineType SANDBOX_JS route scripts.
 module.exports = async function handler(req, res) {
   const check = util.validateSchema(
     { type: 'object', required: ['name'], properties: { name: { type: 'string' } } },

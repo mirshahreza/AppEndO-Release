@@ -12,13 +12,25 @@ import {
   toPersistedDefaultSecretFields,
 } from '../config/dataSourceSecrets';
 import { readSettingsObject, writeSettingsObject } from '../config/settingsFile';
-import type { CredentialEncryptedBlob } from '../domain/security/credentialVault/credentialCrypto';
+import {
+  decryptCredential,
+  encryptCredential,
+  isCredentialEncryptedBlob,
+  type CredentialEncryptedBlob,
+} from '../domain/security/credentialVault/credentialCrypto';
 import {
   listHydratedEdgeDataSources,
   upsertEdgeDataSource,
   deleteEdgeDataSource,
+  setEdgeDataSourceReadOnlyAccessSecret,
   type EdgeDataSourceWriteInput,
 } from '../domain/data-sources/edgeDataSourceRepository';
+import {
+  parseReadOnlyAccessSecret,
+  serializeReadOnlyAccessSecret,
+  toReadOnlyAccessView,
+  type DataSourceReadOnlyAccess,
+} from '../domain/data-sources/readOnlyAccess';
 import { readControlPlaneDatabaseSettings, type ControlPlaneDatabaseSettings } from './controlPlaneDatabase';
 import { readInstallSettings } from './installSettingsStore';
 import { persistControlPlaneDatabaseSettings } from './controlPlaneInstall';
@@ -45,6 +57,10 @@ export type StoredDataSource = {
   password?: string;
   passwordEnvKey?: string;
   passwordCipher?: CredentialEncryptedBlob;
+  /** #31 decision 15 — the read-only login of `query_readonly` (decrypted, server only). */
+  readOnlyAccess?: DataSourceReadOnlyAccess;
+  /** Default source only: `readOnlyAccess` as stored in settings.json. */
+  readOnlyAccessCipher?: CredentialEncryptedBlob;
   encrypt?: boolean;
   trustServerCertificate?: boolean;
   pooling?: boolean;
@@ -205,6 +221,17 @@ export const toDataSourceStatus = (value: unknown): StoredDataSource['status'] =
   return 'disconnected';
 };
 
+const decryptReadOnlyAccessCipher = (
+  cipher: CredentialEncryptedBlob | undefined,
+): DataSourceReadOnlyAccess | undefined => {
+  if (!cipher) return undefined;
+  try {
+    return parseReadOnlyAccessSecret(decryptCredential(cipher));
+  } catch {
+    return undefined;
+  }
+};
+
 const normalizeStoredDataSource = (
   input: unknown,
   fallback: Partial<StoredDataSource> = {},
@@ -234,6 +261,9 @@ const normalizeStoredDataSource = (
       : fallback.passwordCipher,
   });
   const password = resolveDataSourcePassword(secret);
+  const readOnlyAccessCipher = isCredentialEncryptedBlob(item.readOnlyAccessCipher)
+    ? item.readOnlyAccessCipher
+    : fallback.readOnlyAccessCipher;
 
   return {
     id,
@@ -246,6 +276,8 @@ const normalizeStoredDataSource = (
     password,
     passwordEnvKey: secret.passwordEnvKey,
     passwordCipher: secret.passwordCipher,
+    readOnlyAccessCipher,
+    readOnlyAccess: decryptReadOnlyAccessCipher(readOnlyAccessCipher),
     encrypt: parseBooleanLike(item.encrypt ?? fallback.encrypt, true),
     trustServerCertificate: parseBooleanLike(
       item.trustServerCertificate ?? fallback.trustServerCertificate,
@@ -292,6 +324,8 @@ const buildStoredDataSourceFromInstallConnection = (
     password: connection.password || existing?.password || '',
     passwordEnvKey: existing?.passwordEnvKey,
     passwordCipher: existing?.passwordCipher,
+    readOnlyAccessCipher: existing?.readOnlyAccessCipher,
+    readOnlyAccess: existing?.readOnlyAccess,
     encrypt: connection.encrypt,
     trustServerCertificate: connection.trustServerCertificate,
     pooling: true,
@@ -398,6 +432,8 @@ const repairDefaultDataSourceIfNeeded = (
       password: existing.password,
       passwordEnvKey: existing.passwordEnvKey,
       passwordCipher: existing.passwordCipher,
+      readOnlyAccessCipher: existing.readOnlyAccessCipher,
+      readOnlyAccess: existing.readOnlyAccess,
       created_at: existing.created_at,
       created_by: existing.created_by,
     }
@@ -498,6 +534,7 @@ const toPersistedDefaultDataSource = (
     updated_at: source.updated_at,
     updated_by: source.updated_by ?? null,
     ...secretFields,
+    ...(source.readOnlyAccessCipher ? { readOnlyAccessCipher: source.readOnlyAccessCipher } : {}),
   };
 };
 
@@ -540,6 +577,8 @@ export const upsertDefaultDataSourceFromInstall = (
       password: existing.password,
       passwordEnvKey: existing.passwordEnvKey,
       passwordCipher: existing.passwordCipher,
+      readOnlyAccessCipher: existing.readOnlyAccessCipher,
+      readOnlyAccess: existing.readOnlyAccess,
       created_at: existing.created_at,
       created_by: existing.created_by,
     }
@@ -621,6 +660,7 @@ const toStoredEdgeDataSource = (
   database: row.database ?? '',
   username: row.username ?? '',
   password: row.password,
+  readOnlyAccess: parseReadOnlyAccessSecret(row.readOnlyAccessSecret),
   encrypt: row.encrypt,
   trustServerCertificate: row.trustServerCertificate,
   pooling: row.pooling,
@@ -657,6 +697,28 @@ export const persistStoredDataSource = async (
   await refreshEdgeDataSourcesCatalog();
 };
 
+/**
+ * #31 decision 15 — saves (or, with `null`, removes) the read-only login of one data source:
+ * encrypted in settings.json for the default source, in the credential vault for the others.
+ */
+export const persistDataSourceReadOnlyAccess = async (
+  settingsPath: string,
+  source: StoredDataSource,
+  access: DataSourceReadOnlyAccess | null,
+): Promise<void> => {
+  if (source.isDefault) {
+    const readOnlyAccessCipher = access ? encryptCredential(serializeReadOnlyAccessSecret(access)) : undefined;
+    saveDefaultDataSourceToSettings(settingsPath, {
+      ...source,
+      readOnlyAccessCipher,
+      readOnlyAccess: access ?? undefined,
+    });
+    return;
+  }
+  await setEdgeDataSourceReadOnlyAccessSecret(source.id, access ? serializeReadOnlyAccessSecret(access) : null);
+  await refreshEdgeDataSourcesCatalog();
+};
+
 export const removeStoredEdgeDataSource = async (id: string): Promise<void> => {
   await deleteEdgeDataSource(id);
   await refreshEdgeDataSourcesCatalog();
@@ -671,6 +733,7 @@ export const toApiDataSource = (source: StoredDataSource) => ({
   database: source.database || '',
   username: source.username || '',
   hasPassword: dataSourceHasStoredPassword(source),
+  readOnlyAccess: toReadOnlyAccessView(source.readOnlyAccess),
   encrypt: parseBooleanLike(source.encrypt, true),
   trustServerCertificate: parseBooleanLike(source.trustServerCertificate, true),
   pooling: parseBooleanLike(source.pooling, false),

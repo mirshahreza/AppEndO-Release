@@ -14,6 +14,7 @@ import {
 import type { EnqueueServerFunctionJobInput, JobStatus } from '../../domain/jobs/jobTypes';
 import { normalizeAgentRunRequest } from '../../../shared/api/contracts/ai/agentValidators';
 import { AiValidationError } from '../../../shared/api/contracts/ai/errors';
+import type { AssistantAudienceScope } from '../../../shared/api/contracts/ai/assistantAudience';
 
 const parseStatusFilter = (raw: unknown): JobStatus[] | undefined => {
   if (typeof raw !== 'string' || !raw.trim()) return undefined;
@@ -119,7 +120,7 @@ export class JobsService {
    * against current grants when the job actually executes (`resolveAgentRunContext`, called from
    * `agentTaskJobExecutor.ts`) — never trusted as-is from enqueue time.
    */
-  async enqueueOwnAgentTask(body: unknown, actorUserId: number) {
+  async enqueueOwnAgentTask(body: unknown, actorUserId: number, audience?: AssistantAudienceScope) {
     let request;
     try {
       request = normalizeAgentRunRequest(body);
@@ -164,6 +165,7 @@ export class JobsService {
         enabledMcpServerIds: request.enabledMcpServerIds,
         title,
         createdBy: actorUserId,
+        ...(audience ? { audience } : {}),
       });
 
       return {

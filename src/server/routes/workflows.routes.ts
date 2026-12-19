@@ -38,6 +38,7 @@ export const mountWorkflowsRoutes = (app: Express): void => {
   router.post('/definitions/:definitionId/export', controller.exportDefinition);
   router.post('/import', controller.importDefinition);
   router.post('/reference-catalog/compile', controller.compileReference);
+  router.get('/authoring-guide', controller.getAuthoringGuide);
   router.post('/execute/run', controller.runWorkflowExecute);
   router.post('/simulation/run', controller.runWorkflowExecute);
   router.get('/dynamic-options/:source', controller.getDynamicOptions);

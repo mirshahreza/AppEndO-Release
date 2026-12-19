@@ -164,7 +164,7 @@ When each exclusive option has a **title plus description** (mode / policy / enc
 - Optional per-option `tone` (`AppSurfaceBoxTone`) tints border, icon, and title **at rest**; selected adds the tone strip wash. Descriptions wrap to multiple lines (`whitespace-pre-line`). Group `accentClassName` is the fallback when an option has no `tone`.
 - Field label stays above the grid (label-over-input, `gap-[2px]`).
 - Two options → `columns={2}`. Three title+description options → `columns={3}`. Long stacked lists → `columns={1}`. Short name chips that hug their label → `columns="auto"` (flex wrap, width fits the title).
-- Living sample: `UiOptionCardGroup` (`src/shared/ui/UiOptionCardGroup.tsx`) — Base Components → Choice. Product wrapper: `SmtpEncryptionField` on Settings → Email / SMTP and the install email step.
+- Living sample: `UiOptionCardGroup` (`src/shared/ui/UiOptionCardGroup.tsx`) — Base Components → Choice. Product wrapper: `SmtpEncryptionField` in the email channel editor (Settings → Messaging channels) and the install email step.
 
 Short label-only exclusive lists still use `UiRadioChoiceList`.
 

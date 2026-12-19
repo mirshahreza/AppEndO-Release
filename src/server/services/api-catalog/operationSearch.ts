@@ -1,5 +1,5 @@
 import type { OperationDefinition } from './operationRegistry';
-import { OPERATION_TEXT_CULTURES, resolveOperationText } from './operationText';
+import { OPERATION_TEXT_CULTURES, operationExamples, operationTitle } from './operationText';
 
 /**
  * #321 R7 — find_operations ranking: BM25 over each operation's summary, purpose, id, and its
@@ -50,9 +50,10 @@ export const tokenizeSearchText = (text: string): string[] => {
 export const buildOperationSearchText = (operation: OperationDefinition): string => {
   const parts: string[] = [operation.id.replace(/[._-]/g, ' '), operation.summary, operation.purpose];
   if (operation.lookupFor) parts.push(`find ${operation.lookupFor}`);
+  if (operation.searchTerms?.length) parts.push(operation.searchTerms.join('\n'));
   for (const cultureId of OPERATION_TEXT_CULTURES) {
-    const title = resolveOperationText(operation.titleKey, cultureId);
-    const examples = resolveOperationText(operation.examplesKey, cultureId);
+    const title = operationTitle(operation, cultureId);
+    const examples = operationExamples(operation, cultureId);
     if (title) parts.push(title);
     if (examples) parts.push(examples);
   }

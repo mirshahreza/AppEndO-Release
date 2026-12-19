@@ -385,7 +385,12 @@ export const startDevViteChild = async (options: {
   // Fire requests at the child directly (not through the Express proxy) so the
   // entry module graph is transformed/cached before the browser's first import() —
   // that first-touch transform is what made the splash sit for 10-45s.
-  const DEFAULT_BOOT_WARMUP_SPECIFIERS = ['/@vite/client', '/@react-refresh', '/src/main.tsx'] as const;
+  const DEFAULT_BOOT_WARMUP_SPECIFIERS = [
+    '/@vite/client',
+    '/@react-refresh',
+    '/src/main.tsx',
+    '/src/shared/ui/MonacoEditorPanel.tsx',
+  ] as const;
   let warmUpInFlight: Promise<void> | null = null;
   const warmUp = (specifiers: string[]): Promise<void> => {
     if (warmUpInFlight) {

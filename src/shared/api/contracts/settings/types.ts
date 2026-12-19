@@ -40,15 +40,6 @@ export interface AppSettings {
   authRegistrationEnabled: boolean;
   authRegistrationRequireTerms: boolean;
   authRegistrationDefaultRole: string;
-  smtpEnabled: boolean;
-  smtpHost: string;
-  smtpPort: number;
-  smtpSecure: boolean;
-  smtpUser: string;
-  smtpPass: string;
-  smtpHasPassword: boolean;
-  smtpFromEmail: string;
-  smtpFromName: string;
   developerToolbar: boolean;
   pwa: PwaSettings;
 }

@@ -1,3 +1,4 @@
+import type { ChatDescription } from '../../../shared/api/contracts/api-catalog/chatDescription';
 import type { EdgeApiLangSource, EdgeApiRuntimeSettings } from '../../../shared/api/contracts/data-api';
 import type { FunctionAccessControl } from '../../../shared/api/contracts/server-functions/accessControl';
 import type { RecordPolicyTreeNode } from '../../../shared/api/contracts/record-policy';
@@ -87,6 +88,8 @@ export type ConfigureDataApiFormState = {
   recordScopeTree?: RecordPolicyTreeNode;
   clientContextFields?: Array<{ id: string; mode: 'off' | 'record' | 'require' }>;
   changeReason: ChangeReasonPolicyForm;
+  /** #31 (decision 13) — what the assistant matches this endpoint by in chat; required to publish. */
+  chatDescription?: ChatDescription;
 };
 
 export type ConfigureDataApiDialogMode = 'create' | 'edit';
@@ -99,4 +102,5 @@ export type ConfigureDataApiConfigTabId =
   | 'access'
   | 'runtime'
   | 'hooks'
+  | 'chat'
   | 'test';

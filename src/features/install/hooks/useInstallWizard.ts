@@ -8,7 +8,7 @@ import type {
   InstallRedisPayload,
 } from '../../../shared/api/contracts/install/types';
 import { INSTALL_WIZARD_API_VERSION, INSTALL_COMPLETE_REDIRECT_PATH } from '../../../shared/api/contracts/install/types';
-import { DEFAULT_SETTINGS } from '../../../shared/api/contracts/settings/constants';
+import { DEFAULT_EMAIL_SMTP } from '../../../shared/api/contracts/messaging/constants';
 import type { CacheDriver } from '../../../shared/api/contracts/cache/types';
 import type { NodeCapability } from '../../../shared/nodeCapabilities';
 import {
@@ -89,7 +89,7 @@ const defaultDatabase = (): InstallDatabasePayload => ({
 
 const defaultEmail = (): InstallEmailPayload => ({
   smtpHost: '',
-  smtpPort: DEFAULT_SETTINGS.smtpPort,
+  smtpPort: DEFAULT_EMAIL_SMTP.port,
   smtpUser: '',
   smtpPass: '',
   smtpFromEmail: '',

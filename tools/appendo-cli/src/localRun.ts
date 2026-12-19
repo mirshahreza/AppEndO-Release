@@ -229,7 +229,8 @@ export function localRunEnv(base: NodeJS.ProcessEnv, o: { productId: string; por
     APPENDO_LOCAL_PROD_PUBLISH: '1',
     APPENDO_BACKGROUND_WORKERS: '0',
     SMS_ENABLED: '0',
-    PUSH_ENABLED: '0',
+    // Push and the HTTP message channels (Settings, Messaging channels) only log; nothing goes out.
+    APPENDO_OUTBOUND_MESSAGES: '0',
     [SQL_PASSWORD_ENV]: o.sqlPassword,
   };
 }

@@ -13,6 +13,9 @@ import {
   buildAiProviderConfigFromTemplate,
   DEFAULT_AI_AGENT_SETTINGS,
   getAiProviderLabel,
+  isAiModelChatCapable,
+  resolveAiProviderHostKind,
+  resolveEffectiveModelBaseUrl,
 } from '../../../../shared/api/contracts/ai/constants';
 import { formatQueryError } from '../../../../shared/api/client';
 import { useSettingsAiModelsOverlayDeepLink } from '../../hooks/useSettingsAiModelsOverlayDeepLink';
@@ -87,6 +90,17 @@ const toAgentDraft = (agent?: AiAgentSettings | null): AiAgentSettingsUpdate => 
     ?? DEFAULT_AI_AGENT_SETTINGS.contextSummarizeWithLlm
     ?? true,
   governanceDepth: agent?.governanceDepth ?? DEFAULT_AI_AGENT_SETTINGS.governanceDepth ?? 'AUTO',
+  queryReadonlyTimeoutSeconds: agent?.queryReadonlyTimeoutSeconds
+    ?? DEFAULT_AI_AGENT_SETTINGS.queryReadonlyTimeoutSeconds,
+  queryReadonlyMaxRows: agent?.queryReadonlyMaxRows ?? DEFAULT_AI_AGENT_SETTINGS.queryReadonlyMaxRows,
+  sendSampleDataToCloudModels: agent?.sendSampleDataToCloudModels
+    ?? DEFAULT_AI_AGENT_SETTINGS.sendSampleDataToCloudModels
+    ?? true,
+  routeSimpleTasksToLocalModel: agent?.routeSimpleTasksToLocalModel
+    ?? DEFAULT_AI_AGENT_SETTINGS.routeSimpleTasksToLocalModel
+    ?? false,
+  simpleTaskLocalModelId: agent?.simpleTaskLocalModelId ?? '',
+  chatRetentionDays: agent?.chatRetentionDays ?? DEFAULT_AI_AGENT_SETTINGS.chatRetentionDays,
 });
 
 const toProviderForm = (provider: AiProviderPublicConfig): AiProviderConfig => {
@@ -577,6 +591,21 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
     [savedDefaultModelId, treeGridActions, t],
   );
 
+  // #31 A5 — models the hybrid routing switch may send simple tasks to.
+  const localChatModelOptions = useMemo(
+    () => models
+      .filter((model) => model.enabled && isAiModelChatCapable(model) && resolveAiProviderHostKind(
+        model.provider,
+        resolveEffectiveModelBaseUrl(
+          model.provider,
+          model.baseUrl,
+          providers.find((item) => item.provider === model.provider)?.baseUrl,
+        ),
+      ) === 'local')
+      .map((model) => ({ id: model.id, label: model.name || model.modelId })),
+    [models, providers],
+  );
+
   const modelProviderBaseUrl = useMemo(
     () => providers.find((item) => item.provider === modelForm.provider)?.baseUrl,
     [modelForm.provider, providers],
@@ -628,6 +657,7 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
     openAgentPreferencesModal,
     handleSaveAgentPreferences,
     isSavingAgentPreferences: updateAgentMutation.isPending,
+    localChatModelOptions,
     isSavingModel: createModelMutation.isPending || updateModelMutation.isPending,
     isSavingProvider: createProviderMutation.isPending || updateProviderMutation.isPending,
     providerModalMode,

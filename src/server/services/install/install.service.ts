@@ -29,11 +29,13 @@ import { ensureCredentialVaultTable } from '../../domain/security/credentialVaul
 import { ensureRecordEventTables } from '../../domain/record-events/recordEventSequelizeModels';
 import { ensureUserMessageDispatchTables } from '../../domain/user-message-dispatches/userMessageDispatchSequelizeModels';
 import { seedSampleMockRecordEvents } from '../../domain/record-events/sampleMockHistory';
+import { syncCacheRedisPassword } from '../../domain/security/credentialVault/platformSettingsSecrets';
+import { DEFAULT_EMAIL_SMTP } from '../../../shared/api/contracts/messaging/constants';
 import {
-  hydrateSmtpPassword,
-  syncCacheRedisPassword,
-  syncSmtpPassword,
-} from '../../domain/security/credentialVault/platformSettingsSecrets';
+  findDefaultMessagingChannel,
+  readEmailSmtpPassword,
+  saveDefaultEmailChannelSmtp,
+} from '../messaging/messagingSettings';
 import type { PlatformBlobSectionKey } from '../../../shared/api/contracts/settings/scopes';
 import {
   upsertDefaultDataSourceFromInstall,
@@ -58,8 +60,10 @@ import { getSettingsSection, upsertSettingsSection } from '../../domain/settings
 import { verifySmtpSettings, type SmtpSettings, normalizeSmtpAuth } from '../email/email.service';
 import { initializeAppSettingsCache, isAppSettingsCacheInitialized, replaceCachedSections } from '../settings/appSettingsCache';
 import {
+  flushPlatformBlobWrites,
   initializePlatformSettingsCache,
   isPlatformSettingsCacheInitialized,
+  reloadPlatformSettingsCacheFromDatabase,
   replaceCachedPlatformBlob,
 } from '../settings/platformSettingsCache';
 import { readPlatformBlobSeedsFromExample } from '../settings/platformSettingsSeed';
@@ -168,6 +172,14 @@ const parseDatabasePayload = (payload: InstallDatabasePayload): ParsedInstallDat
   };
 };
 
+/** Loads the platform settings blobs when this process has not loaded them yet (install runs across restarts). */
+const ensurePlatformBlobsLoaded = async (): Promise<void> => {
+  if (!isPlatformSettingsCacheInitialized()) {
+    await reloadPlatformSettingsCacheFromDatabase();
+  }
+};
+
+/** SMTP password of the default email channel, kept when the wizard sends an empty one. */
 const readSavedSmtpPassword = async (settingsPath: string): Promise<string> => {
   const install = readInstallSettings(settingsPath);
   if (!install.databaseInitialized) {
@@ -175,12 +187,9 @@ const readSavedSmtpPassword = async (settingsPath: string): Promise<string> => {
   }
 
   return withInstallDatabase(settingsPath, async () => {
-    const row = await getSettingsSection('email');
-    const value = row?.value ?? defaultSectionValue('email');
-    if (value.smtpHasPassword === true) {
-      return hydrateSmtpPassword();
-    }
-    return '';
+    await ensurePlatformBlobsLoaded();
+    const channel = findDefaultMessagingChannel('EMAIL');
+    return channel ? readEmailSmtpPassword(channel.key) : '';
   });
 };
 
@@ -203,8 +212,8 @@ const parseEmailPayload = (payload: InstallEmailPayload) => {
   const smtpUser = String(payload.smtpUser ?? '').trim();
   const smtpPass = String(payload.smtpPass ?? '');
   const smtpFromEmail = String(payload.smtpFromEmail ?? '').trim().toLowerCase();
-  const smtpFromName = String(payload.smtpFromName ?? '').trim() || DEFAULT_SETTINGS.smtpFromName;
-  const smtpPort = Number(payload.smtpPort ?? DEFAULT_SETTINGS.smtpPort);
+  const smtpFromName = String(payload.smtpFromName ?? '').trim() || DEFAULT_EMAIL_SMTP.fromName;
+  const smtpPort = Number(payload.smtpPort ?? DEFAULT_EMAIL_SMTP.port);
   const smtpSecure = payload.smtpSecure === true;
 
   if (!smtpHost) {
@@ -250,19 +259,16 @@ const toSmtpSettings = (parsed: ReturnType<typeof parseEmailPayload>): SmtpSetti
   fromName: parsed.smtpFromName,
 });
 
-const buildInstallEmailSection = (parsed: ReturnType<typeof parseEmailPayload>) => ({
-  ...defaultSectionValue('email'),
-  smtpEnabled: true,
-  smtpHost: parsed.smtpHost,
-  smtpPort: parsed.smtpPort,
-  smtpSecure: parsed.smtpSecure,
-  smtpUser: parsed.smtpUser,
-  smtpPass: parsed.smtpPass,
-  smtpHasPassword: true,
-  smtpFromEmail: parsed.smtpFromEmail,
-  smtpFromName: parsed.smtpFromName,
+const toEmailChannelSmtp = (parsed: ReturnType<typeof parseEmailPayload>) => ({
+  host: parsed.smtpHost,
+  port: parsed.smtpPort,
+  secure: parsed.smtpSecure,
+  user: parsed.smtpUser,
+  fromEmail: parsed.smtpFromEmail,
+  fromName: parsed.smtpFromName,
 });
 
+/** Pre-fills the wizard's email step from the default email channel. */
 const readDefaultEmailDraft = async (settingsPath: string) => {
   const install = readInstallSettings(settingsPath);
   if (!install.databaseInitialized) {
@@ -270,22 +276,17 @@ const readDefaultEmailDraft = async (settingsPath: string) => {
   }
 
   return withInstallDatabase(settingsPath, async () => {
-    const row = await getSettingsSection('email');
-    const value = row?.value ?? defaultSectionValue('email');
+    await ensurePlatformBlobsLoaded();
+    const channel = findDefaultMessagingChannel('EMAIL');
+    const smtp = channel?.kind === 'EMAIL' ? channel.smtp : DEFAULT_EMAIL_SMTP;
     return {
-      smtpHost: typeof value.smtpHost === 'string' ? value.smtpHost : DEFAULT_SETTINGS.smtpHost,
-      smtpPort: typeof value.smtpPort === 'number' && value.smtpPort > 0
-        ? value.smtpPort
-        : DEFAULT_SETTINGS.smtpPort,
-      smtpUser: typeof value.smtpUser === 'string' ? value.smtpUser : DEFAULT_SETTINGS.smtpUser,
-      hasPassword: value.smtpHasPassword === true,
-      smtpFromEmail: typeof value.smtpFromEmail === 'string'
-        ? value.smtpFromEmail
-        : DEFAULT_SETTINGS.smtpFromEmail,
-      smtpFromName: typeof value.smtpFromName === 'string'
-        ? value.smtpFromName
-        : DEFAULT_SETTINGS.smtpFromName,
-      smtpSecure: value.smtpSecure === true,
+      smtpHost: smtp.host,
+      smtpPort: smtp.port,
+      smtpUser: smtp.user,
+      hasPassword: channel ? Boolean(await readEmailSmtpPassword(channel.key)) : false,
+      smtpFromEmail: smtp.fromEmail,
+      smtpFromName: smtp.fromName,
+      smtpSecure: smtp.secure,
     };
   });
 };
@@ -804,18 +805,10 @@ export class InstallService {
       }
     }
 
-    const emailSection = buildInstallEmailSection(parsed);
     await withInstallDatabase(this.deps.settingsPath, async () => {
-      if (isAppSettingsCacheInitialized()) {
-        await replaceCachedSections({ email: emailSection }, null);
-        return;
-      }
-      await syncSmtpPassword(parsed.smtpPass, false);
-      await upsertSettingsSection('email', {
-        ...emailSection,
-        smtpPass: '',
-        smtpHasPassword: true,
-      }, null);
+      await ensurePlatformBlobsLoaded();
+      await saveDefaultEmailChannelSmtp(toEmailChannelSmtp(parsed), parsed.smtpPass, null);
+      await flushPlatformBlobWrites();
     });
 
     writeInstallSettings(this.deps.settingsPath, { emailConfigured: true });
@@ -835,21 +828,12 @@ export class InstallService {
       throw new HttpError(400, 'Initialize the database before skipping email setup.');
     }
 
-    const emailSection = defaultSectionValue('email');
-    await withInstallDatabase(this.deps.settingsPath, async () => {
-      if (isAppSettingsCacheInitialized()) {
-        await replaceCachedSections({ email: emailSection }, null);
-        return;
-      }
-      await upsertSettingsSection('email', emailSection, null);
-    });
-
     writeInstallSettings(this.deps.settingsPath, { emailConfigured: true });
 
     return {
       body: {
         success: true as const,
-        message: 'Email setup skipped. Configure outbound email later in Settings.',
+        message: 'Email setup skipped. Set up an email channel later in Settings → Messaging channels.',
       },
     };
   }

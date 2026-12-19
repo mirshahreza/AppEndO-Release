@@ -2,6 +2,15 @@ import type { ChatMessage } from '../../../core/ai/IAiProvider';
 import { aiManager } from '../../../core/ai/AiManager';
 import { HttpError } from '../../errors/HttpError';
 import { resolveFieldAssistChatModelId } from './fieldAssistModelResolver';
+import { z } from 'zod';
+import { completeDraftTask, routeDraftTask } from './localModels/structuredDraft';
+
+/** #31 A5 — the answer's schema (structured output and repair rounds). */
+const clientComponentAssistAnswerSchema = z.object({
+  text: z.string(),
+  document: z.record(z.string(), z.unknown()).nullable(),
+  bindingDefinitions: z.record(z.string(), z.unknown()),
+});
 
 /**
  * Context chat for the Client Components Live Designer — same non-agentic `processChat`
@@ -167,15 +176,21 @@ export class ClientComponentAiService {
       { role: 'user', content: userContent },
     ];
 
-    const raw = await aiManager.processChat(messages, modelId, CLIENT_COMPONENT_ASSIST_SYSTEM);
-    const parsed = parseClientComponentAssistResponse(raw);
+    const completion = await completeDraftTask({
+      route: routeDraftTask('client-component-draft', modelId, requestedModelId, settings),
+      messages,
+      system: CLIENT_COMPONENT_ASSIST_SYSTEM,
+      schema: clientComponentAssistAnswerSchema,
+      schemaName: 'client_component_draft',
+    });
+    const parsed = parseClientComponentAssistResponse(completion.text);
 
     return {
       body: {
         text: parsed.text,
         document: parsed.document,
         bindingDefinitions: parsed.bindingDefinitions,
-        modelId,
+        modelId: completion.modelId,
       },
     };
   }

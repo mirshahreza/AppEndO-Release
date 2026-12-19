@@ -297,6 +297,81 @@ export const SETTINGS_ADMIN_OPERATIONS: OperationDefinition[] = [
     },
   }),
 
+  // Messaging channels (#51, #83).
+  coreOperation('core.settings.updateMessagingDefaults', {
+    routes: [{ method: 'PUT', path: '/api/settings/messaging' }],
+    summary: 'Picks the default email and push channels for automatic messages, or which HTTP channels carry SMS (admins).',
+    purpose: 'Answer "send system emails through the second mailbox", "use the other app for push", "send SMS through this provider". Fields left out keep their value. Channels themselves are added and edited in Settings; secrets never go through chat.',
+    input: {
+      type: 'object',
+      properties: {
+        defaultEmail: { type: 'string', description: 'Key of the EMAIL channel automatic email uses (from core.settings.messaging, settings.channels[].key where kind is EMAIL); "" for none.', maxLength: 8 },
+        defaultPush: { type: 'string', description: 'Key of the PUSH channel (mobile app) automatic push uses (settings.channels[].key where kind is PUSH); "" for none.', maxLength: 8 },
+        sms: {
+          type: 'object',
+          description: 'Replaces which HTTP channels (sending to mobile) carry SMS: { channelKey, prefixRoutes: [{ prefix, channelKey }] }. channelKey is the default ("" for no SMS); a number starting with prefix (an optional + and 1–8 digits, such as 075) uses that route\'s channel instead, at most 20 prefixes. Keys are settings.channels[].key where kind is HTTP.',
+        },
+      },
+      additionalProperties: false,
+    },
+    risk: 'sensitive',
+    tags: ['idempotent'],
+  }),
+  coreOperation('core.settings.deleteMessagingChannelInstance', {
+    routes: [{ method: 'DELETE', path: '/api/settings/messaging/channels/:kind/:key' }],
+    summary: 'Deletes a message channel (an email channel, a push app, or an HTTP channel such as an SMS service) and its stored secrets (admins).',
+    purpose: 'Remove a channel nobody should send on any more. To pause it instead, turn it off in Settings. The in-app channel cannot be deleted. A default or SMS route that used the channel is cleared.',
+    input: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['EMAIL', 'PUSH', 'HTTP'], description: 'The channel\'s kind (settings.channels[].kind).' },
+        key: { type: 'string', description: 'Channel key (from core.settings.messaging, settings.channels[].key).', minLength: 8, maxLength: 8 },
+      },
+      required: ['kind', 'key'],
+      additionalProperties: false,
+    },
+    risk: 'sensitive',
+    tags: ['destructive'],
+    run: async (args, { dispatch }) => dispatch({
+      method: 'DELETE',
+      path: `/api/settings/messaging/channels/${encodeURIComponent(String(args.kind))}/${encodeURIComponent(String(args.key))}`,
+    }),
+  }),
+  coreOperation('core.settings.testMessagingChannel', {
+    routes: [{ method: 'POST', path: '/api/settings/messaging/test' }],
+    summary: 'Sends a real test message on one channel (an email channel, a push app, or an HTTP channel such as SMS) and returns the service\'s answer (admins).',
+    purpose: 'Check that a channel works before using it. Give exactly one target: a user, a mobile number, an email address, or a push topic. The message really goes out.',
+    input: {
+      type: 'object',
+      properties: {
+        channel: { type: 'string', description: 'The channel as <KIND>:<key>, such as EMAIL:platform or HTTP:k3h9x0pa (kind and key from core.settings.messaging, settings.channels[]).', minLength: 10, maxLength: 16 },
+        userId: { type: 'integer', description: 'Send to this user (from core.users.list).', minimum: 1 },
+        mobile: { type: 'string', description: 'Send to this mobile number (HTTP channels that need a mobile).', maxLength: 40 },
+        email: { type: 'string', description: 'Send to this email address.', maxLength: 320 },
+        topic: { type: 'string', description: 'Push only: the FCM topic, usually a mobile number.', maxLength: 100 },
+        title: { type: 'string', description: 'Test title (default "Test message").', maxLength: 200 },
+        body: { type: 'string', description: 'Test text.', maxLength: 1000 },
+      },
+      required: ['channel'],
+      additionalProperties: false,
+    },
+    risk: 'sensitive',
+    run: async (args, { dispatch }) => {
+      const to: Args = {};
+      for (const key of ['userId', 'mobile', 'email', 'topic'] as const) {
+        if (args[key] !== undefined) {
+          to[key] = args[key];
+          break;
+        }
+      }
+      return dispatch({
+        method: 'POST',
+        path: '/api/settings/messaging/test',
+        body: { channel: args.channel, to, title: args.title, body: args.body },
+      });
+    },
+  }),
+
   // Route loading (boot and page-loading screen).
   coreOperation('core.settings.routeLoading', {
     routes: [{ method: 'GET', path: '/api/settings/route-loading/config' }],

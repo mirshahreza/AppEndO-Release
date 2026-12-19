@@ -28,6 +28,8 @@ import { listNodeInstancesForInstance } from '../../domain/workflow/workflowNode
 import { getWorkItemById } from '../../domain/workflow/workItemRepository';
 import { getWorkflowInstanceById } from '../../domain/workflow/workflowInstanceRepository';
 import { getWorkflowInstanceModel, getWorkItemModel } from '../../domain/workflow/workflowSequelizeModels';
+import { deleteWorkflowInstancesCascade } from '../../domain/workflow/workflowCascadeDelete';
+import { getControlPlaneSequelize } from '../../db/controlPlaneSequelize';
 import { readAgentRun } from './agentRuns';
 import { resolveCredentialMasterKey } from '../../domain/security/credentialVault/credentialCrypto';
 import { onEndoApprovalSettled } from './agentRunApprovals';
@@ -371,6 +373,38 @@ export const sweepOrphanEndoApprovals = async (): Promise<number> => {
     cancelled += 1;
   }
   return cancelled;
+};
+
+/**
+ * #31 decision 27 — deletes the approval records (workflow instances with their work items) of
+ * these runs, with the tool details they hold. Callers pass runs that are no longer active.
+ */
+export const deleteEndoApprovalRecordsForRuns = async (runKeys: readonly string[]): Promise<number> => {
+  const wanted = new Set(runKeys.filter((key) => /^[0-9a-f-]{36}$/i.test(key)));
+  if (wanted.size === 0) return 0;
+  const definition = await findWorkflowDefinitionByScopeAndKey('global', ENDO_APPROVAL_WORKFLOW_KEY);
+  if (!definition) return 0;
+  const revisionIds = (await listWorkflowRevisionsByDefinition(definition.id)).map((revision) => String(revision.id));
+  if (!revisionIds.length) return 0;
+  const rows = await getWorkflowInstanceModel().findAll({
+    where: {
+      workflowRevisionId: { [Op.in]: revisionIds },
+      [Op.or]: [...wanted].map((runKey) => ({ inputJson: { [Op.like]: `%${runKey}%` } })),
+    },
+    attributes: ['id', 'inputJson'],
+    raw: true,
+  });
+  const instanceIds = rows.flatMap((row) => {
+    try {
+      const runId = String((JSON.parse(String(row.inputJson ?? '{}')) as { runId?: unknown }).runId ?? '');
+      return wanted.has(runId) ? [String(row.id)] : [];
+    } catch {
+      return [];
+    }
+  });
+  if (!instanceIds.length) return 0;
+  await getControlPlaneSequelize().transaction((tx) => deleteWorkflowInstancesCascade(tx, instanceIds));
+  return instanceIds.length;
 };
 
 /** The signing key: derived from the credential master key, or random for this process without one. */

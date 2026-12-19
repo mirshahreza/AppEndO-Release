@@ -43,7 +43,7 @@ async function deleteWorkflowWaitsForCascade(
  * `scripts/cleanup-workflow-test-debris.ts` and `scripts/reset-all-workflows.ts`
  * (no ON DELETE CASCADE on Workflow tables).
  */
-async function deleteWorkflowInstancesCascade(
+export async function deleteWorkflowInstancesCascade(
   tx: WorkflowTransaction,
   instanceIds: readonly string[],
 ): Promise<void> {

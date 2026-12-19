@@ -11,8 +11,14 @@ import type {
   EdgeModelAssociation,
   EdgeModelColumn,
   EdgeModelDefinition,
+  EdgeModelSemantic,
   ImportEdgeModelInput,
   UpsertEdgeModelStudioMetaInput,
+} from '../../../shared/api/contracts/data-api';
+import {
+  edgeModelSemanticProblems,
+  normalizeEdgeModelSemantic,
+  pruneEdgeModelSemanticColumns,
 } from '../../../shared/api/contracts/data-api';
 import {
   buildAddColumnStatement,
@@ -43,6 +49,17 @@ import {
   findPrimaryEdgeModelForSchemaObject,
 } from './edgeCapabilityDeleteCleanup';
 import type { EdgeModelStudioMeta } from '../../../shared/api/contracts/data-api';
+
+/** Fields an Edge model PATCH may change. `semantic: null` clears the semantic layer. */
+export type EdgeModelPatch = Partial<Pick<EdgeModelDefinition, 'labels' | 'columns' | 'associations' | 'readOnly'>> & {
+  semantic?: EdgeModelSemantic | null;
+};
+
+/** The model with this semantic layer (none: the key is left out, as the strict contract wants). */
+const withSemantic = (model: EdgeModelDefinition, semantic: EdgeModelSemantic | undefined): EdgeModelDefinition => {
+  const { semantic: _previous, ...rest } = model;
+  return semantic ? { ...rest, semantic } : rest;
+};
 
 const historySignature = (meta: EdgeModelStudioMeta): string => JSON.stringify({
   history: meta.history ?? null,
@@ -293,14 +310,14 @@ export class EdgeModelService {
     // the source schema. Always clear sticky `stale` — prior logic kept/set stale
     // even after a successful pull, which made Sync Models warn while the modeler
     // still "felt" fine (green toast / local draft reload).
-    const refreshed: EdgeModelDefinition = {
+    const refreshed: EdgeModelDefinition = withSemantic({
       ...existing,
       columns,
       primaryKey: draft.primaryKey,
       schemaFingerprint: fingerprint,
       status: 'ready',
       updated_at: new Date().toISOString(),
-    };
+    }, pruneEdgeModelSemanticColumns(existing.semantic, columns.map((column) => column.name)));
 
     const saved = saveEdgeModel(refreshed);
     attachStudioMetaForEdgeModel(saved);
@@ -309,12 +326,14 @@ export class EdgeModelService {
 
   async updateModel(
     id: string,
-    patch: Partial<Pick<EdgeModelDefinition, 'labels' | 'columns' | 'associations' | 'readOnly'>>,
+    modelPatch: EdgeModelPatch,
   ): Promise<EdgeModelDefinition> {
     const existing = getEdgeModelById(id);
     if (!existing) {
       throw new Error(`Edge model not found: ${id}`);
     }
+
+    const { semantic: semanticPatch, ...patch } = modelPatch;
 
     assertControlPlaneEdgeModelPatchAllowed(existing, patch);
 
@@ -341,7 +360,12 @@ export class EdgeModelService {
         ? pruneBelongsToAssociationsForRemovedColumns(existing.associations, removedFromModel)
         : existing.associations);
 
-    const updated: EdgeModelDefinition = {
+    const nextColumnNames = nextColumns.map((column) => column.name);
+    const nextSemantic = semanticPatch === undefined
+      ? pruneEdgeModelSemanticColumns(existing.semantic, nextColumnNames)
+      : this.resolveSemanticPatch(id, semanticPatch, nextColumnNames);
+
+    const updated: EdgeModelDefinition = withSemantic({
       ...existing,
       ...patch,
       labels: patch.labels ? { ...existing.labels, ...patch.labels } : existing.labels,
@@ -357,9 +381,33 @@ export class EdgeModelService {
       }),
       status: patch.columns ? 'ready' : existing.status,
       updated_at: new Date().toISOString(),
-    };
+    }, nextSemantic);
 
     return saveEdgeModel(updated);
+  }
+
+  /** Normalizes a semantic layer and refuses one that names columns or models that do not exist. */
+  private resolveSemanticPatch(
+    modelId: string,
+    semantic: EdgeModelSemantic | null,
+    columnNames: readonly string[],
+  ): EdgeModelSemantic | undefined {
+    const normalized = normalizeEdgeModelSemantic(semantic);
+    if (!normalized) {
+      return undefined;
+    }
+    const problems = edgeModelSemanticProblems(normalized, {
+      columnNames,
+      modelColumns: (targetId) => (
+        targetId === modelId
+          ? columnNames
+          : getEdgeModelById(targetId)?.columns.map((column) => column.name) ?? null
+      ),
+    });
+    if (problems.length > 0) {
+      throw new Error(`Invalid semantic layer: ${problems.join(' ')}`);
+    }
+    return normalized;
   }
 
   private async applyTableColumnDiff(

@@ -23,6 +23,11 @@ import { DATA_BUILDER_OPERATIONS } from '../../routes/data-builders.routes.descr
 import { DEV_TOOL_OPERATIONS } from '../../routes/dev-tools.routes.descriptions';
 import { SETTINGS_ADMIN_OPERATIONS } from '../../routes/settings-admin.routes.descriptions';
 import { LAYOUT_WORKFLOW_BUILDER_OPERATIONS } from '../../routes/layout-workflow-builders.routes.descriptions';
+import { WORKFLOW_AUTHORING_OPERATIONS } from '../../routes/workflow-authoring.routes.descriptions';
+import { VERIFIED_QUERY_OPERATIONS } from '../../routes/verified-queries.routes.descriptions';
+import { MY_MEMORY_OPERATIONS } from '../../routes/my-memory.routes.descriptions';
+import { MY_CHATS_OPERATIONS } from '../../routes/my-chats.routes.descriptions';
+import { AI_COST_OPERATIONS } from '../../routes/ai-cost.routes.descriptions';
 import { describeOperations, operationRegistry } from './operationRegistry';
 
 /** #321 — registers the built-in operations once (Phase 1 pilot, Phase 2 waves 1 to 4, then the rest of the platform routes, #31). */
@@ -58,6 +63,11 @@ export const ensureBuiltInOperationsRegistered = (): void => {
     ...DEV_TOOL_OPERATIONS,
     ...SETTINGS_ADMIN_OPERATIONS,
     ...LAYOUT_WORKFLOW_BUILDER_OPERATIONS,
+    ...WORKFLOW_AUTHORING_OPERATIONS,
+    ...VERIFIED_QUERY_OPERATIONS,
+    ...MY_MEMORY_OPERATIONS,
+    ...MY_CHATS_OPERATIONS,
+    ...AI_COST_OPERATIONS,
   ]);
   productApiCatalogOpsPromise = import('./builtInProductApiCatalogOperations')
     .then(async ({ listProductBuiltInApiCatalogOperations }) => {

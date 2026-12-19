@@ -20,6 +20,7 @@ import {
 import type { EdgeModelModelerModel } from '../hooks/useEdgeModelModeler';
 import { EdgeModelModelerApisSection } from './EdgeModelModelerApisSection';
 import { EdgeModelModelerRelationsSection } from './EdgeModelModelerRelationsSection';
+import { EdgeModelModelerSemanticSection } from './EdgeModelModelerSemanticSection';
 
 const GENERAL_SECTION_HINT =
   'Metadata in this section guides the AI assistant to build better interfaces.';
@@ -152,6 +153,11 @@ export const EdgeModelModelerSidePanel: React.FC<EdgeModelModelerSidePanelProps>
                 <MetaField label="Studio tags" value={displayText(draft.studio.tagsText)} />
               </div>
             </FormSection>
+
+            <EdgeModelModelerSemanticSection
+              model={model}
+              peerModels={modeler.models.filter((peer) => peer.dataSourceId === model.dataSourceId)}
+            />
 
             <EdgeModelModelerRelationsSection
               dataSourceId={model.dataSourceId}

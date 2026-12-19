@@ -1,10 +1,9 @@
 import { transform } from 'esbuild';
 
 /**
- * Transpiles a package-authored TS/TSX/JS source string into CJS for execution inside
- * the vm.Script sandbox. Shared by request-time API handlers (packageApiRuntime.service)
- * and one-time install hooks (packageInstallHookRuntime.service) so both stay on the
- * exact same esbuild/vm wiring.
+ * Transpiles a package-authored TS/TSX/JS source string into CJS for execution inside the
+ * isolate engine (`src/core/api/isolate/`). Shared by package API handlers, install hooks,
+ * package workflow actions and edge domain actions so all stay on the same esbuild wiring.
  */
 export const transpileSandboxSource = async (source: string, entry: string): Promise<string> => {
   const shouldTranspile = entry.endsWith('.ts')

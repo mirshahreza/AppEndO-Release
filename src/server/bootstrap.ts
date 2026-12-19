@@ -5,7 +5,7 @@ import { types } from 'pg';
 
 // PostgreSQL BIGINT columns are returned as strings by default in node-pg.
 types.setTypeParser(20, (value) => parseInt(value, 10));
-import { shutdownSandboxWorkerPool } from '../core/api/sandboxWorkerPool';
+import { shutdownIsolatePool } from '../core/api/isolate/isolatePool';
 import { resetEdgeDbRouterCaches } from '../core/database/EdgeDbRouter';
 import { shutdownLogPersistence } from '../core/logging/PinoRuntime';
 import { shutdownComponentUsagePersistence } from './services/component-usage/componentUsagePersistence.service';
@@ -393,7 +393,7 @@ export async function startServer() {
         await stopClusterBackgroundWorkers();
         await shutdownComponentUsagePersistence();
         await shutdownLogPersistence();
-        await shutdownSandboxWorkerPool();
+        await shutdownIsolatePool();
         await resetEdgeDbRouterCaches();
         await closeControlPlaneSequelize();
         await closeControlPlanePool();

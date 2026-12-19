@@ -59,6 +59,7 @@ import { openApiSpecService } from '../openApiSpec.service';
 import { invalidateApiCatalogRuntimeCaches } from '../api-catalog/apiCatalogRuntimeCaches';
 import {
   removePackageApiCatalog,
+  checkPackageApiCatalogBeforeInstall,
   syncPackageApiCatalogFromInstall,
 } from './packageApiCatalogLifecycle.service';
 import { invalidatePlatformRuntimeConfig } from '../platform/platformRuntimeConfig.service';
@@ -309,6 +310,11 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
       const mcpPolicyError = validatePluginMcpServersAtInstall(packageId, registryManifest);
       if (mcpPolicyError) {
         return await failInstall(mcpPolicyError, 'invalid_manifest');
+      }
+
+      const apiCatalogCheck = checkPackageApiCatalogBeforeInstall(packageId, selected.version, manifest);
+      if (!apiCatalogCheck.ok) {
+        return await failInstall(apiCatalogCheck.error, 'invalid_manifest', apiCatalogCheck.details);
       }
 
       const dependencyFailure = this.deps.dependency.checkInstallDependencies(packageId, registryManifest);
@@ -940,6 +946,21 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
     options: InstallPackageOptions = {},
   ): Promise<PackageLifecycleResult> {
     ensurePackageStorageDirs();
+    // Refuse a package the install would refuse before the uninstall changes anything.
+    const selected = this.deps.registry.resolveVersionForInstall(packageId, options.version);
+    const nextManifest = selected ? this.deps.registry.loadManifest(selected.manifestPath) : null;
+    if (selected && nextManifest) {
+      const apiCatalogCheck = checkPackageApiCatalogBeforeInstall(packageId, selected.version, nextManifest);
+      if (!apiCatalogCheck.ok) {
+        return {
+          success: false,
+          error: apiCatalogCheck.error,
+          code: 'invalid_manifest',
+          details: apiCatalogCheck.details,
+          operation: 'reinstall',
+        };
+      }
+    }
     const uninstallResult = await this.uninstall(packageId, actor, {
       removeScope: {
         ...DEFAULT_PACKAGE_UNINSTALL_REMOVE_SCOPE,

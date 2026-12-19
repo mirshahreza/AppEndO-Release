@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type { JobsService } from '../services/jobs/jobs.service';
 import { asyncHandler } from '../utils/asyncHandler';
+import { resolveRequestAssistantAudience } from '../utils/assistantAudience';
 
 const STREAM_POLL_INTERVAL_MS = 1500;
 
@@ -96,7 +97,8 @@ export class JobsController {
       res.status(401).json({ success: false, error: 'Unauthorized.' });
       return;
     }
-    const result = await this.jobsService.enqueueOwnAgentTask(req.body, actorUserId);
+    // #31 decision 26 — the task runs in the audience of the portal it was started from.
+    const result = await this.jobsService.enqueueOwnAgentTask(req.body, actorUserId, resolveRequestAssistantAudience(req));
     res.status(result.statusCode || 200).json(result.body);
   }, 'Failed to start background agent task.');
 

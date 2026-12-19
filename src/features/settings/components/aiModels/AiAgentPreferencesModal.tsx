@@ -3,11 +3,18 @@ import { Save, X } from 'lucide-react';
 import { AppButton } from '../../../../shared/ui/AppButton';
 import { CreateEditModalShell } from '../../../../shared/ui/CreateEditModalShell';
 import { UiSegmentedControl } from '../../../../shared/ui/UiSegmentedControl';
+import { UiInput, UiSelect } from '../../../../shared/ui';
 import { useCultureT } from '../../../../core/culture/CultureContext';
 import {
   AI_GOVERNANCE_DEPTHS,
   type AiGovernanceDepth,
 } from '../../../../shared/api/contracts/ai/types';
+import {
+  CHAT_RETENTION_DAYS_RANGE,
+  DEFAULT_AI_AGENT_SETTINGS,
+  QUERY_READONLY_MAX_ROWS_RANGE,
+  QUERY_READONLY_TIMEOUT_SECONDS_RANGE,
+} from '../../../../shared/api/contracts/ai/constants';
 import type { AiAgentSettingsUpdate } from '../../../../shared/api/queries/aiAgentSettings';
 import {
   SETTINGS_FORM_GROUP_BODY_STACK_CLASS,
@@ -18,6 +25,8 @@ import {
 type AiAgentPreferencesModalProps = {
   open: boolean;
   draft: AiAgentSettingsUpdate;
+  /** #31 A5 — enabled local chat models (targets of hybrid routing). */
+  localModelOptions: Array<{ id: string; label: string }>;
   isSaving: boolean;
   onClose: () => void;
   onSubmit: () => void;
@@ -27,6 +36,7 @@ type AiAgentPreferencesModalProps = {
 export const AiAgentPreferencesModal: React.FC<AiAgentPreferencesModalProps> = ({
   open,
   draft,
+  localModelOptions,
   isSaving,
   onClose,
   onSubmit,
@@ -82,6 +92,98 @@ export const AiAgentPreferencesModal: React.FC<AiAgentPreferencesModalProps> = (
             }))}
           />
         </SettingsField>
+        <div className="grid w-full grid-cols-2 items-start gap-3">
+          <SettingsField
+            label={t('settings.aiAgent.queryReadonly.timeout.label')}
+            hint={t('settings.aiAgent.queryReadonly.timeout.hint')}
+          >
+            <UiInput
+              size="sm"
+              type="number"
+              min={QUERY_READONLY_TIMEOUT_SECONDS_RANGE.min}
+              max={QUERY_READONLY_TIMEOUT_SECONDS_RANGE.max}
+              value={draft.queryReadonlyTimeoutSeconds ?? DEFAULT_AI_AGENT_SETTINGS.queryReadonlyTimeoutSeconds}
+              onChange={(event) => onDraftChange({
+                ...draft,
+                queryReadonlyTimeoutSeconds: Number(event.target.value || 0),
+              })}
+              ariaLabel={t('settings.aiAgent.queryReadonly.timeout.label')}
+            />
+          </SettingsField>
+          <SettingsField
+            label={t('settings.aiAgent.queryReadonly.maxRows.label')}
+            hint={t('settings.aiAgent.queryReadonly.maxRows.hint')}
+          >
+            <UiInput
+              size="sm"
+              type="number"
+              min={QUERY_READONLY_MAX_ROWS_RANGE.min}
+              max={QUERY_READONLY_MAX_ROWS_RANGE.max}
+              value={draft.queryReadonlyMaxRows ?? DEFAULT_AI_AGENT_SETTINGS.queryReadonlyMaxRows}
+              onChange={(event) => onDraftChange({
+                ...draft,
+                queryReadonlyMaxRows: Number(event.target.value || 0),
+              })}
+              ariaLabel={t('settings.aiAgent.queryReadonly.maxRows.label')}
+            />
+          </SettingsField>
+        </div>
+        <SettingsField
+          label={t('settings.aiAgent.chatRetentionDays.label')}
+          hint={t('settings.aiAgent.chatRetentionDays.hint')}
+        >
+          <UiInput
+            size="sm"
+            type="number"
+            min={0}
+            max={CHAT_RETENTION_DAYS_RANGE.max}
+            value={draft.chatRetentionDays ?? DEFAULT_AI_AGENT_SETTINGS.chatRetentionDays}
+            onChange={(event) => onDraftChange({
+              ...draft,
+              chatRetentionDays: Number(event.target.value || 0),
+            })}
+            ariaLabel={t('settings.aiAgent.chatRetentionDays.label')}
+          />
+        </SettingsField>
+        <SettingsToggleField
+          id="ai-agent-send-sample-data-to-cloud-models"
+          checked={draft.sendSampleDataToCloudModels ?? true}
+          onChange={(checked) => onDraftChange({
+            ...draft,
+            sendSampleDataToCloudModels: checked,
+          })}
+          title={t('settings.aiAgent.sendSampleDataToCloudModels.label')}
+          description={t('settings.aiAgent.sendSampleDataToCloudModels.hint')}
+        />
+        <SettingsToggleField
+          id="ai-agent-route-simple-tasks-to-local-model"
+          checked={draft.routeSimpleTasksToLocalModel ?? false}
+          onChange={(checked) => onDraftChange({
+            ...draft,
+            routeSimpleTasksToLocalModel: checked,
+            simpleTaskLocalModelId: draft.simpleTaskLocalModelId || localModelOptions[0]?.id || '',
+          })}
+          title={t('settings.aiAgent.routeSimpleTasks.label')}
+          description={t('settings.aiAgent.routeSimpleTasks.hint')}
+        />
+        {draft.routeSimpleTasksToLocalModel ? (
+          <SettingsField
+            label={t('settings.aiAgent.routeSimpleTasks.model.label')}
+            hint={localModelOptions.length === 0 ? t('settings.aiAgent.routeSimpleTasks.model.empty') : undefined}
+          >
+            <UiSelect
+              size="sm"
+              value={draft.simpleTaskLocalModelId ?? ''}
+              ariaLabel={t('settings.aiAgent.routeSimpleTasks.model.label')}
+              onChange={(event) => onDraftChange({ ...draft, simpleTaskLocalModelId: event.target.value })}
+            >
+              <option value="">{t('settings.aiAgent.routeSimpleTasks.model.placeholder')}</option>
+              {localModelOptions.map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
+              ))}
+            </UiSelect>
+          </SettingsField>
+        ) : null}
       </div>
     </CreateEditModalShell>
   );

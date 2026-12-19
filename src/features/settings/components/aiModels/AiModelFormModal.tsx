@@ -10,9 +10,18 @@ import {
   EMPTY_AI_MODEL_CAPABILITIES,
   describeModelEndpointHint,
   getAiProviderLabel,
+  resolveAiProviderHostKind,
+  resolveEffectiveModelBaseUrl,
   resolveModelContextWindowTokens,
   resolveSuggestedModelCapabilities,
 } from '../../../../shared/api/contracts/ai/constants';
+import {
+  AI_MODEL_PROFILE_RANGES,
+  AI_MODEL_TIERS,
+  AI_STRUCTURED_OUTPUT_MODES,
+  defaultAiModelProfile,
+  type AiModelProfile,
+} from '../../../../shared/api/contracts/ai/modelProfile';
 
 import { resolveEffectiveRequestParams, sanitizeRequestParams } from '../../../../core/ai/providers/modelRequestParams';
 import { AiModelCapabilityToggleBadges } from '../../../../shared/lib/aiModelCapabilityDisplay';
@@ -53,6 +62,24 @@ import {
 } from './constants';
 
 import { AiModelPickerModal } from './AiModelPickerModal';
+import {
+  DEFAULT_AI_COST_CURRENCY,
+  type AiModelPricing,
+} from '../../../../shared/api/contracts/ai/aiCost';
+
+const PRICE_FIELDS = ['inputPerMillion', 'cachedInputPerMillion', 'outputPerMillion'] as const;
+
+/** OpenRouter lists prices per token (USD); Settings stores them per 1M tokens. */
+const pricingFromRemoteModel = (remote?: AiRemoteModelSummary): AiModelPricing | undefined => {
+  const perMillion = (value?: string): number | undefined => {
+    const perToken = value === undefined ? Number.NaN : Number(value);
+    return Number.isFinite(perToken) && perToken >= 0 ? Math.round(perToken * 1_000_000 * 1_000_000) / 1_000_000 : undefined;
+  };
+  const inputPerMillion = perMillion(remote?.pricingPrompt);
+  const outputPerMillion = perMillion(remote?.pricingCompletion);
+  if (inputPerMillion === undefined && outputPerMillion === undefined) return undefined;
+  return { inputPerMillion, outputPerMillion, currency: 'USD' };
+};
 
 
 
@@ -170,6 +197,8 @@ export const AiModelFormModal: React.FC<AiModelFormModalProps> = ({
       capabilities: resolveSuggestedModelCapabilities(trimmed),
       contextWindowTokens: remote?.contextLength
         ?? resolveModelContextWindowTokens(trimmed, undefined),
+      // #31 decision 28 — a listed model that carries its price (OpenRouter) fills the price in.
+      pricing: pricingFromRemoteModel(remote) ?? form.pricing,
     });
   };
 
@@ -230,11 +259,12 @@ export const AiModelFormModal: React.FC<AiModelFormModalProps> = ({
     const hasSavedRequestParams = Boolean(
       form.requestParams && Object.keys(form.requestParams).length > 0,
     );
+    const hasSavedProfile = Boolean(form.profile && Object.keys(form.profile).length > 0);
 
-    if (mode === 'edit' && (hasOptionalConnection || hasCustomTimeout || hasSavedRequestParams)) {
+    if (mode === 'edit' && (hasOptionalConnection || hasCustomTimeout || hasSavedRequestParams || hasSavedProfile)) {
       setMoreOptionsOpen(true);
     }
-  }, [open, mode, form.id, form.baseUrl, form.deploymentName, form.apiVersion, form.timeoutMs, form.requestParams]);
+  }, [open, mode, form.id, form.baseUrl, form.deploymentName, form.apiVersion, form.timeoutMs, form.requestParams, form.profile]);
 
   useEffect(() => {
     if (!formError) return;
@@ -279,6 +309,34 @@ export const AiModelFormModal: React.FC<AiModelFormModalProps> = ({
   };
 
 
+
+  // #31 A5 — an empty profile field takes the default of the model's host (cloud or local).
+  const profileDefaults = defaultAiModelProfile(resolveAiProviderHostKind(
+    form.provider,
+    resolveEffectiveModelBaseUrl(form.provider, form.baseUrl, providerBaseUrl),
+  ) === 'local');
+  const updateProfile = (patch: Partial<AiModelProfile>) => {
+    const next: AiModelProfile = { ...form.profile, ...patch };
+    (Object.keys(next) as Array<keyof AiModelProfile>).forEach((key) => {
+      if (next[key] === undefined) delete next[key];
+    });
+    onFormChange({ ...form, profile: Object.keys(next).length > 0 ? next : undefined });
+  };
+  const readPrice = (value: string): number | undefined => {
+    if (value.trim() === '') return undefined;
+    const price = Number(value);
+    return Number.isFinite(price) && price >= 0 ? price : undefined;
+  };
+
+  const updatePricing = (patch: Partial<AiModelPricing>) => {
+    const next: AiModelPricing = { ...form.pricing, ...patch };
+    const hasAny = Object.values(next).some((value) => value !== undefined && value !== '');
+    onFormChange({ ...form, pricing: hasAny ? next : undefined });
+  };
+
+  const readWholeNumber = (value: string): number | undefined => (
+    value.trim() === '' ? undefined : Math.floor(Number(value))
+  );
 
   const updateCapability = (key: keyof AiModelCapabilities, checked: boolean) => {
 
@@ -711,6 +769,127 @@ export const AiModelFormModal: React.FC<AiModelFormModalProps> = ({
 
 
 
+          <SettingsFormGroup
+            title={t('settings.aiModels.profile.title')}
+            sectionId={AI_MODELS_SECTION_ID}
+            divided
+            description={t('settings.aiModels.profile.description')}
+          >
+            <div className={SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS}>
+              <SettingsField label={t('settings.aiModels.profile.contextWindowTokens.label')} hint={t('settings.aiModels.profile.contextWindowTokens.hint')}>
+                <UiInput
+                  size="sm"
+                  className={SETTINGS_CONTROL_CLASS}
+                  type="number"
+                  min={AI_MODEL_PROFILE_RANGES.contextWindowTokens.min}
+                  max={AI_MODEL_PROFILE_RANGES.contextWindowTokens.max}
+                  value={form.contextWindowTokens ?? ''}
+                  placeholder={String(profileDefaults.contextWindowTokens)}
+                  ariaLabel={t('settings.aiModels.profile.contextWindowTokens.label')}
+                  onChange={(event) => onFormChange({ ...form, contextWindowTokens: readWholeNumber(event.target.value) })}
+                />
+              </SettingsField>
+              <SettingsField label={t('settings.aiModels.profile.maxToolsPerTurn.label')} hint={t('settings.aiModels.profile.maxToolsPerTurn.hint')}>
+                <UiInput
+                  size="sm"
+                  className={SETTINGS_CONTROL_CLASS}
+                  type="number"
+                  min={AI_MODEL_PROFILE_RANGES.maxToolsPerTurn.min}
+                  max={AI_MODEL_PROFILE_RANGES.maxToolsPerTurn.max}
+                  value={form.profile?.maxToolsPerTurn ?? ''}
+                  placeholder={String(profileDefaults.maxToolsPerTurn)}
+                  ariaLabel={t('settings.aiModels.profile.maxToolsPerTurn.label')}
+                  onChange={(event) => updateProfile({ maxToolsPerTurn: readWholeNumber(event.target.value) })}
+                />
+              </SettingsField>
+              <SettingsField label={t('settings.aiModels.profile.structuredOutput.label')} hint={t('settings.aiModels.profile.structuredOutput.hint')}>
+                <UiSelect
+                  size="sm"
+                  className={SETTINGS_CONTROL_CLASS}
+                  value={form.profile?.structuredOutput ?? ''}
+                  ariaLabel={t('settings.aiModels.profile.structuredOutput.label')}
+                  onChange={(event) => updateProfile({
+                    structuredOutput: (event.target.value || undefined) as AiModelProfile['structuredOutput'],
+                  })}
+                >
+                  <option value="">
+                    {t('settings.aiModels.profile.defaultOption').replace('{value}', t(`settings.aiModels.profile.structuredOutput.option.${profileDefaults.structuredOutput}`))}
+                  </option>
+                  {AI_STRUCTURED_OUTPUT_MODES.map((option) => (
+                    <option key={option} value={option}>{t(`settings.aiModels.profile.structuredOutput.option.${option}`)}</option>
+                  ))}
+                </UiSelect>
+              </SettingsField>
+              <SettingsField label={t('settings.aiModels.profile.repairRounds.label')} hint={t('settings.aiModels.profile.repairRounds.hint')}>
+                <UiSelect
+                  size="sm"
+                  className={SETTINGS_CONTROL_CLASS}
+                  value={form.profile?.repairRounds === undefined ? '' : String(form.profile.repairRounds)}
+                  ariaLabel={t('settings.aiModels.profile.repairRounds.label')}
+                  onChange={(event) => updateProfile({ repairRounds: readWholeNumber(event.target.value) })}
+                >
+                  <option value="">
+                    {t('settings.aiModels.profile.defaultOption').replace('{value}', String(profileDefaults.repairRounds))}
+                  </option>
+                  {[0, 1, 2, 3].map((rounds) => (
+                    <option key={rounds} value={String(rounds)}>{String(rounds)}</option>
+                  ))}
+                </UiSelect>
+              </SettingsField>
+              <SettingsField label={t('settings.aiModels.profile.tier.label')} hint={t('settings.aiModels.profile.tier.hint')} className="md:col-span-2">
+                <UiSelect
+                  size="sm"
+                  className={SETTINGS_CONTROL_CLASS}
+                  value={form.profile?.tier ?? ''}
+                  ariaLabel={t('settings.aiModels.profile.tier.label')}
+                  onChange={(event) => updateProfile({ tier: (event.target.value || undefined) as AiModelProfile['tier'] })}
+                >
+                  <option value="">
+                    {t('settings.aiModels.profile.defaultOption').replace('{value}', t(`settings.aiModels.profile.tier.option.${profileDefaults.tier}`))}
+                  </option>
+                  {AI_MODEL_TIERS.map((option) => (
+                    <option key={option} value={option}>{t(`settings.aiModels.profile.tier.option.${option}`)}</option>
+                  ))}
+                </UiSelect>
+              </SettingsField>
+            </div>
+            <p className="mt-2 text-[11px] text-slate-500">{t('settings.aiModels.profile.toolParserNote')}</p>
+          </SettingsFormGroup>
+
+          <SettingsFormGroup
+            title={t('settings.aiModels.pricing.title')}
+            sectionId={AI_MODELS_SECTION_ID}
+            divided
+            description={t('settings.aiModels.pricing.description')}
+          >
+            <div className={cn('grid grid-cols-1 md:grid-cols-2', SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS)}>
+              {PRICE_FIELDS.map((field) => (
+                <SettingsField key={field} label={t(`settings.aiModels.pricing.${field}.label`)} hint={t(`settings.aiModels.pricing.${field}.hint`)}>
+                  <UiInput
+                    size="sm"
+                    type="number"
+                    className={SETTINGS_CONTROL_CLASS}
+                    min={0}
+                    value={form.pricing?.[field] ?? ''}
+                    ariaLabel={t(`settings.aiModels.pricing.${field}.label`)}
+                    onChange={(event) => updatePricing({ [field]: readPrice(event.target.value) })}
+                  />
+                </SettingsField>
+              ))}
+              <SettingsField label={t('settings.aiModels.pricing.currency.label')} hint={t('settings.aiModels.pricing.currency.hint')}>
+                <UiInput
+                  size="sm"
+                  autoDir={false}
+                  className={SETTINGS_CONTROL_CLASS}
+                  maxLength={3}
+                  value={form.pricing?.currency ?? ''}
+                  placeholder={DEFAULT_AI_COST_CURRENCY}
+                  ariaLabel={t('settings.aiModels.pricing.currency.label')}
+                  onChange={(event) => updatePricing({ currency: event.target.value.trim().toUpperCase() || undefined })}
+                />
+              </SettingsField>
+            </div>
+          </SettingsFormGroup>
           <SettingsFormGroup
 
             title="Request Parameters"

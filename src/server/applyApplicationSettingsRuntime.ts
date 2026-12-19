@@ -40,15 +40,19 @@ export async function applyApplicationSettingsRuntime(
     cultureTranslationsStore,
     feedbackSettingsStore,
     identityProvidersStore,
+    aiUsageLedger,
   ] = await Promise.all([
     hydrateAiSettingsSecrets(aiSettings),
     hydrateCacheSecrets(cacheSettings),
     import('./db/platformCultureTranslationsStore'),
     import('./db/feedbackSettingsStore'),
     import('./db/identityProvidersStore'),
+    import('./services/ai/aiUsageLedger.service'),
   ]);
 
   aiManager.reloadFromSettings(hydratedAi);
+  // #31 decision 28 — every model call is metered into base_ai_usage and checked against budgets.
+  aiUsageLedger.installAiUsageLedger();
   await cacheManager.loadSettings(hydratedCache);
 
   cultureTranslationsStore.ensurePlatformCultureTranslationsSettings(settingsPath);

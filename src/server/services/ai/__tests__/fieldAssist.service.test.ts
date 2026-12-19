@@ -76,6 +76,37 @@ describe('FieldAssistService', () => {
     expect(messages).toEqual([{ role: 'user', content: 'sync orders every hour' }]);
   });
 
+  it('masks personal-looking nearby field values for a cloud model, not for a local one (#31 decision 27)', async () => {
+    vi.mocked(aiManager.processChat).mockResolvedValue('Suggested');
+    const request = {
+      mode: 'content' as const,
+      fieldLabel: 'Notes',
+      neighborFields: [
+        { label: 'Mobile', value: '09121234567' },
+        { label: 'کد ملی', value: '0012345678' },
+        { label: 'City', value: 'Tehran' },
+      ],
+    };
+    await service.contextSuggest(request);
+    const cloudPrompt = vi.mocked(aiManager.processChat).mock.calls.at(-1)![0].at(-1)!.content;
+    expect(cloudPrompt).toContain('- Mobile: «masked:phone»');
+    expect(cloudPrompt).toContain('- کد ملی: «masked:national_id»');
+    expect(cloudPrompt).toContain('- City: Tehran');
+    expect(cloudPrompt).not.toContain('09121234567');
+
+    const localModel = { ...CHAT_MODEL, id: 'local', provider: 'ollama' as const };
+    vi.mocked(aiManager.getSettings).mockReturnValue({
+      enabled: true,
+      defaultModelId: 'local',
+      models: [localModel],
+      providers: [],
+    } as unknown as ReturnType<typeof aiManager.getSettings>);
+    vi.mocked(aiManager.resolveModel).mockReturnValue({ entry: localModel, provider: {} as never } as never);
+    await service.contextSuggest(request);
+    const localPrompt = vi.mocked(aiManager.processChat).mock.calls.at(-1)![0].at(-1)!.content;
+    expect(localPrompt).toContain('- Mobile: 09121234567');
+  });
+
   it('semantic validation parses model JSON', async () => {
     vi.mocked(aiManager.processChat).mockResolvedValue(JSON.stringify({
       ValidationResult: 'Not Valid',

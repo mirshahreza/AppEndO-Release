@@ -7,7 +7,19 @@ import {
   type OperationRisk,
   type OperationTag,
 } from '../../../shared/api/contracts/api-catalog/types';
-import type { EdgeApiDefinition, EdgeModelDefinition } from '../../../shared/api/contracts/data-api';
+import {
+  emptyChatDescription,
+  parseChatDescription,
+  type ChatDescription,
+  type ChatDescriptionTarget,
+  type DescriptionProblem,
+} from '../../../shared/api/contracts/api-catalog/chatDescription';
+import {
+  edgeModelSemanticColumnText,
+  edgeModelSemanticSearchTerms,
+  type EdgeApiDefinition,
+  type EdgeModelDefinition,
+} from '../../../shared/api/contracts/data-api';
 import type { ServerFunctionMetadataJson } from '../../../shared/api/contracts/server-functions/types';
 import { resolveDefaultDataApiRequiredFields } from '../../../shared/lib/edgeApiOperations';
 import { getManagedFunctionIndexUpdatedAt } from '../../../core/functions/FunctionFileStore';
@@ -16,12 +28,18 @@ import { getEdgeApiDefinitionById } from '../data-api/edgeApiStore';
 import { getEdgeModelById } from '../data-api/edgeModelStore';
 import { operationRegistry, routeParamNames, type OperationDefinition, type OperationRegistry } from './operationRegistry';
 import { takeRuntimeOperationsDirty } from './runtimeOperationsFreshness';
+import { checkDescriptionBar } from './descriptionBar';
 
 /**
  * #31 Phase 2 — APIs made at runtime become API catalog operations, so EndO finds them with
  * find_operations and runs them with run_operation as the user. One source covers both kinds: the
  * managed-function store (published Data API endpoints and Server Functions). Per-user access is the
  * functions' own access control, already applied by route access (`routeAccess.ts`).
+ *
+ * Decision 13 — an API is an operation only with the chat description its builder stored with it
+ * (`metadataJson.chatDescription` of a Server Function, `chatDescription` of a Data API endpoint,
+ * copied into the published function's metadata). Without one it stays invisible: EndO cannot
+ * match it to what the user asks. The builders refuse to save one that fails the description bar.
  */
 
 /** The managed-function columns this module reads. */
@@ -36,7 +54,7 @@ export type RuntimeFunctionRow = {
 };
 
 export type RuntimeOperationLookups = {
-  definitionById: (id: string) => Pick<EdgeApiDefinition, 'key' | 'label' | 'openapi'> | null;
+  definitionById: (id: string) => Pick<EdgeApiDefinition, 'key' | 'label'> | null;
   modelById: (id: string) => EdgeModelDefinition | null;
 };
 
@@ -58,34 +76,17 @@ type DataApiFunctionMetadata = {
       countMode?: 'exact' | 'none';
     };
     fields?: { read?: string[]; write?: string[]; required?: string[] };
+    chatDescription?: unknown;
   };
   model?: { objectName?: string; columns?: Array<{ field: string; name: string }> };
   derived?: { docHints?: { validationFields?: string[]; outputFields?: string[] } };
 };
 
-const DATA_API_SUMMARY: Record<DataApiKind, (label: string) => string> = {
-  list: (label) => `Lists ${label} records.`,
-  getOne: (label) => `Reads one ${label} record.`,
-  create: (label) => `Creates a ${label} record.`,
-  update: (label) => `Updates a ${label} record.`,
-  patch: (label) => `Changes some fields of a ${label} record.`,
-  delete: (label) => `Deletes a ${label} record.`,
-  lookup: (label) => `Looks up ${label} records.`,
-};
-
-const DATA_API_PURPOSE: Record<DataApiKind, (label: string) => string> = {
-  list: (label) => `Use it to list, search or page through ${label} records.`,
-  getOne: (label) => `Use it to read one ${label} record by its key.`,
-  create: (label) => `Use it to add a new ${label} record.`,
-  update: (label) => `Use it to change the fields of one ${label} record.`,
-  patch: (label) => `Use it to change only some fields of one ${label} record.`,
-  delete: (label) => `Use it to delete one ${label} record.`,
-  lookup: (label) => `Use it to find ${label} records by name or title and get their key.`,
-};
+const DATA_API_KINDS: ReadonlySet<string> = new Set<DataApiKind>(['list', 'getOne', 'create', 'update', 'patch', 'delete', 'lookup']);
 
 /** Routines and pivots take inputs a flat schema cannot describe; they stay out of the catalog. */
 const isDataApiKind = (value: unknown): value is DataApiKind => (
-  typeof value === 'string' && value in DATA_API_SUMMARY
+  typeof value === 'string' && DATA_API_KINDS.has(value)
 );
 
 const WRITE_KINDS: ReadonlySet<DataApiKind> = new Set(['create', 'update', 'patch']);
@@ -133,13 +134,6 @@ const jsonTypeOfColumn = (column: EdgeModelDefinition['columns'][number] | undef
   return 'string';
 };
 
-const firstSentence = (text: string): string => {
-  const trimmed = text.trim().replace(/\s+/g, ' ');
-  const match = /^(.+?[.!?])(\s|$)/.exec(trimmed);
-  const sentence = match ? match[1]! : trimmed;
-  return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
-};
-
 const unique = (values: readonly string[]): string[] => [...new Set(values)];
 
 const baseOperation = (id: string) => ({
@@ -149,11 +143,20 @@ const baseOperation = (id: string) => ({
   examplesKey: `apiCatalog.ops.${id}.examples`,
 });
 
+/**
+ * The operation an API would be, before its chat description: routes, input (with generated field
+ * descriptions), output and risk. Summary and purpose are empty; `describeRuntimeOperation` fills them.
+ */
+export type RuntimeOperationParts = {
+  skeleton: OperationDefinition;
+  chatDescription: ChatDescription | null;
+};
+
 const dataApiOperation = (
   row: RuntimeFunctionRow,
   metadata: DataApiFunctionMetadata,
   lookups: RuntimeOperationLookups,
-): OperationDefinition | null => {
+): RuntimeOperationParts | null => {
   const operation = metadata.operation;
   const kind = operation?.kind;
   if (!isDataApiKind(kind)) return null;
@@ -171,6 +174,13 @@ const dataApiOperation = (
     return columns.find((column) => column.field.toLowerCase() === lower || column.name.toLowerCase() === lower);
   };
   const primaryKeys = columns.filter((column) => column.isPrimaryKey);
+  // Decision 16 — a field the chat description leaves out is described by its column's meaning.
+  const fieldText = (field: string): string => {
+    const column = columnOf(field);
+    return edgeModelSemanticColumnText(column ? model?.semantic?.columns?.[column.name] : undefined)
+      ?? `Value of the ${field} column.`;
+  };
+  const searchTerms = edgeModelSemanticSearchTerms(model?.semantic);
 
   const properties: Record<string, OperationJsonSchemaProperty> = {};
   const required: string[] = [];
@@ -190,7 +200,7 @@ const dataApiOperation = (
       : (operation?.fields?.required?.length ? operation.fields.required : (model ? resolveDefaultDataApiRequiredFields(model) : [])));
     for (const field of unique(writeFields)) {
       if (!ARGUMENT_NAME_PATTERN.test(field) || Object.hasOwn(properties, field)) continue;
-      properties[field] = { type: jsonTypeOfColumn(columnOf(field)), description: `Value of the ${field} column.` };
+      properties[field] = { type: jsonTypeOfColumn(columnOf(field)), description: fieldText(field) };
       if (requiredFields.has(field)) required.push(field);
     }
   }
@@ -218,12 +228,11 @@ const dataApiOperation = (
   const readFields = method === 'GET'
     ? (operation?.fields?.read?.length ? operation.fields.read : (metadata.derived?.docHints?.outputFields ?? []))
     : [];
-  const operatorSummary = definition.openapi.summary?.trim();
-  return {
+  const skeleton: OperationDefinition = {
     ...baseOperation(id),
     routes: [{ method, path: row.path }],
-    summary: DATA_API_SUMMARY[kind](label),
-    purpose: operatorSummary ? firstSentence(operatorSummary) : DATA_API_PURPOSE[kind](label),
+    summary: '',
+    purpose: '',
     input: {
       type: 'object',
       properties,
@@ -231,16 +240,15 @@ const dataApiOperation = (
       additionalProperties: false,
     },
     ...(readFields.length > 0
-      ? { output: { fields: unique(readFields).map((name) => ({ name, description: `Value of the ${name} column.` })) } }
+      ? { output: { fields: unique(readFields).map((name) => ({ name, description: fieldText(name) })) } }
       : {}),
     ...riskOf(method, 'write'),
+    ...(searchTerms.length > 0 ? { searchTerms } : {}),
   };
+  return { skeleton, chatDescription: parseChatDescription(operation?.chatDescription) };
 };
 
-const serverFunctionOperation = (row: RuntimeFunctionRow, metadata: ServerFunctionMetadataJson | null): OperationDefinition | null => {
-  const summaryText = metadata?.apiDoc?.summary?.trim();
-  // An undescribed function stays invisible: EndO cannot match it to what the user asks.
-  if (!summaryText) return null;
+const serverFunctionOperation = (row: RuntimeFunctionRow, metadata: ServerFunctionMetadataJson | null): RuntimeOperationParts | null => {
   const method = toMethod(row.method);
   if (!method || !row.path) return null;
   const id = runtimeOperationId('fn', row.folder, row.name);
@@ -258,7 +266,6 @@ const serverFunctionOperation = (row: RuntimeFunctionRow, metadata: ServerFuncti
     if (!ARGUMENT_NAME_PATTERN.test(name) || Object.hasOwn(properties, name)) continue;
     properties[name] = { type: 'string', description: `The ${name} field.` };
   }
-  const description = metadata?.apiDoc?.description?.trim();
   const input: OperationInputSchema = {
     type: 'object',
     properties,
@@ -266,11 +273,11 @@ const serverFunctionOperation = (row: RuntimeFunctionRow, metadata: ServerFuncti
     additionalProperties: false,
   };
   const outputFields = method === 'GET' ? unique(hints?.outputFields ?? []) : [];
-  return {
+  const skeleton: OperationDefinition = {
     ...baseOperation(id),
     routes: [{ method, path: row.path }],
-    summary: firstSentence(summaryText),
-    purpose: description || summaryText,
+    summary: '',
+    purpose: '',
     input,
     ...(outputFields.length > 0
       ? { output: { fields: outputFields.map((name) => ({ name, description: `The ${name} field.` })) } }
@@ -278,22 +285,80 @@ const serverFunctionOperation = (row: RuntimeFunctionRow, metadata: ServerFuncti
     // A Server Function runs arbitrary code: anything but a read is sensitive.
     ...riskOf(method, 'sensitive'),
   };
+  return { skeleton, chatDescription: parseChatDescription(metadata?.chatDescription) };
 };
 
-/** Operations for every published Data API endpoint and every described Server Function. */
+/** The operation one managed function would be, with its stored chat description; null when it is none. */
+export const deriveRuntimeOperationParts = (
+  row: RuntimeFunctionRow,
+  lookups: RuntimeOperationLookups,
+): RuntimeOperationParts | null => {
+  const metadata = parseMetadata(row.metadata_json);
+  if (metadata?.origin === 'data-api') return dataApiOperation(row, metadata as DataApiFunctionMetadata, lookups);
+  if (row.engine_type === 'DATA_API') return null;
+  return serverFunctionOperation(row, metadata as ServerFunctionMetadataJson | null);
+};
+
+const trimmedLines = (lines: readonly string[]): string => lines.map((line) => line.trim()).filter(Boolean).join('\n');
+
+/**
+ * The skeleton with the builder's chat description: summary, purpose, title and examples per
+ * culture, and the field texts it gives (generated descriptions stay for fields it leaves out).
+ * Input fields are only the derived ones (what the route accepts); output fields may be added.
+ */
+export const describeRuntimeOperation = (skeleton: OperationDefinition, description: ChatDescription): OperationDefinition => {
+  const properties: Record<string, OperationJsonSchemaProperty> = {};
+  for (const [name, property] of Object.entries(skeleton.input.properties)) {
+    properties[name] = { ...property, description: description.fields?.[name]?.trim() || property.description };
+  }
+  // Output fields: the derived ones, plus any the builder names that the code scan did not find.
+  const outputFields = (skeleton.output?.fields ?? []).map((field) => ({
+    name: field.name,
+    description: description.outputFields?.[field.name]?.trim() || field.description,
+  }));
+  for (const [name, text] of Object.entries(description.outputFields ?? {})) {
+    if (ARGUMENT_NAME_PATTERN.test(name) && text.trim() && !outputFields.some((field) => field.name === name)) {
+      outputFields.push({ name, description: text.trim() });
+    }
+  }
+  return {
+    ...skeleton,
+    summary: description.summary.trim(),
+    purpose: description.purpose.trim(),
+    input: { ...skeleton.input, properties },
+    ...(outputFields.length > 0 ? { output: { fields: outputFields } } : {}),
+    texts: {
+      us: { title: description.title.en.trim(), examples: trimmedLines(description.examples.en) },
+      ir: { title: description.title.fa.trim(), examples: trimmedLines(description.examples.fa) },
+      iq: { title: description.title.ar.trim(), examples: trimmedLines(description.examples.ar) },
+    },
+  };
+};
+
+/** What a draft or a check is about: the operation id, route and field names. */
+export const chatDescriptionTarget = (skeleton: OperationDefinition): ChatDescriptionTarget => ({
+  operationId: skeleton.id,
+  method: skeleton.routes[0]!.method,
+  path: skeleton.routes[0]!.path,
+  inputFields: Object.keys(skeleton.input.properties),
+  outputFields: (skeleton.output?.fields ?? []).map((field) => field.name),
+});
+
+/** How the operation with this description (none: an empty one) falls short of the bar. */
+export const chatDescriptionProblems = (skeleton: OperationDefinition, description: ChatDescription | null): DescriptionProblem[] => {
+  const described = describeRuntimeOperation(skeleton, description ?? emptyChatDescription());
+  return checkDescriptionBar(described, described.texts!).map(({ point, problem }) => ({ point, problem }));
+};
+
+/** Operations for every published Data API endpoint and Server Function that has a chat description. */
 export const deriveRuntimeOperations = (
   rows: readonly RuntimeFunctionRow[],
   lookups: RuntimeOperationLookups,
 ): OperationDefinition[] => {
   const operations: OperationDefinition[] = [];
   for (const row of rows) {
-    const metadata = parseMetadata(row.metadata_json);
-    const operation = metadata?.origin === 'data-api'
-      ? dataApiOperation(row, metadata as DataApiFunctionMetadata, lookups)
-      : row.engine_type === 'DATA_API'
-        ? null
-        : serverFunctionOperation(row, metadata as ServerFunctionMetadataJson | null);
-    if (operation) operations.push(operation);
+    const parts = deriveRuntimeOperationParts(row, lookups);
+    if (parts?.chatDescription) operations.push(describeRuntimeOperation(parts.skeleton, parts.chatDescription));
   }
   return operations.sort((left, right) => left.id.localeCompare(right.id));
 };

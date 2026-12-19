@@ -5,8 +5,8 @@ import { coreOperation } from '../services/api-catalog/coreOperation';
  * #321 Phase 2 wave 2 — description contract of the lifecycle side of workflows.routes.ts (admins):
  * read a workflow's dossier and revisions, check what a change would affect, then validate, publish,
  * unpublish, disable, re-enable, archive or delete it. `core.workflows.list` (the lookup) is in
- * workflow-runtime.routes.descriptions.ts. Designing a workflow (draft operations, designer view,
- * import, duplicate, simulation, reference catalog, secrets, revision migration) stays undescribed (Q3).
+ * workflow-runtime.routes.descriptions.ts. Drafting from chat (authoring guide, reference catalog,
+ * draft operations) is in workflow-authoring.routes.descriptions.ts.
  *
  * Each change carries the definition's current `stateVersion` or `draftVersion` (optimistic locking).
  * EndO does not know them, so each change reads the designer projection first and sends the version

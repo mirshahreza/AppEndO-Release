@@ -15,6 +15,9 @@ export const AI_WEB_SEARCH_OWNER_TYPE = 'ai_web_search';
 export const AI_MCP_SERVER_OWNER_TYPE = 'ai_mcp_server';
 export const GIT_OAUTH_OWNER_TYPE = 'git_oauth';
 export const IDENTITY_PROVIDER_OWNER_TYPE = 'identity_provider';
+export const PLATFORM_MESSAGING_EMAIL_OWNER_TYPE = 'platform_messaging_email';
+export const PLATFORM_MESSAGING_PUSH_OWNER_TYPE = 'platform_messaging_push';
+export const PLATFORM_MESSAGING_HTTP_OWNER_TYPE = 'platform_messaging_http';
 
 export const PASSWORD_PURPOSE = 'password';
 export const API_KEY_PURPOSE = 'api_key';

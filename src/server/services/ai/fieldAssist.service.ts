@@ -19,6 +19,10 @@ import {
 } from '../../../shared/ui/ai-field-assist/buildSemanticValidationPrompt';
 import { normalizeEuaAssistSettings, type EuaAssistSettings } from '../../../shared/api/contracts/ai/euaAssistSettings';
 import { HttpError } from '../../errors/HttpError';
+import { z } from 'zod';
+import type { DraftTaskRoute } from './localModels/draftTasks';
+import { completeDraftTask, routeDraftTask, type DraftCompletion } from './localModels/structuredDraft';
+import { maskedValueToken, personalKindOfName, resolveModelPrivacyPolicy } from './privacy/cloudModelPrivacy';
 import {
   EUA_AUTOCOMPLETE_MIN_CHARS,
   EUA_AUTOCOMPLETE_SYSTEM_PROMPT,
@@ -74,18 +78,35 @@ const VALID_ACTIONS = new Set<EuaTransformAction>([
  * Without it, AiManager adds its default architect persona and providers that drop
  * system-role messages never see the field-assist instructions (MQA-12).
  */
-export const runFieldAssistChat = (messages: ChatMessage[], modelId: string): Promise<string> => {
+export const runFieldAssistChat = <T = unknown>(
+  messages: ChatMessage[],
+  route: DraftTaskRoute,
+  answer?: { schema: z.ZodType<T>; name: string },
+): Promise<DraftCompletion<T>> => {
   const systemContext = messages
     .filter((message) => message.role === 'system')
     .map((message) => message.content.trim())
     .filter(Boolean)
     .join('\n\n');
-  return aiManager.processChat(
-    messages.filter((message) => message.role !== 'system'),
-    modelId,
-    systemContext || undefined,
-  );
+  return completeDraftTask({
+    route,
+    messages: messages.filter((message) => message.role !== 'system'),
+    system: systemContext || undefined,
+    ...(answer ? { schema: answer.schema, schemaName: answer.name } : {}),
+  });
 };
+
+/** #31 A5 — answer schemas of the structured field-assist tasks. */
+const extractedFieldsAnswerSchema = z.object({
+  fields: z.array(z.object({
+    name: z.string(),
+    value: z.union([z.string(), z.number(), z.boolean(), z.null()]),
+  })),
+});
+const semanticValidationAnswerSchema = z.object({
+  ValidationResult: z.enum(['Valid', 'Not Valid']),
+  Reasons: z.array(z.string()),
+});
 
 const assertAiSettings = () => {
   const settings = aiManager.getSettings();
@@ -209,7 +230,11 @@ export class FieldAssistService {
     ];
 
     try {
-      const raw = await runFieldAssistChat(messages, resolvedModelId);
+      const answer = await runFieldAssistChat(
+        messages,
+        routeDraftTask('field-assist-text', resolvedModelId, requestedModelId, settings),
+      );
+      const raw = answer.text;
       const transformed = stripAiResponseWrapping(raw);
 
       let resultText = transformed;
@@ -238,7 +263,7 @@ export class FieldAssistService {
 
       return {
         text: resultText,
-        modelId: resolvedModelId,
+        modelId: answer.modelId,
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'AI transform failed.';
@@ -289,12 +314,16 @@ export class FieldAssistService {
     ];
 
     try {
-      const raw = await runFieldAssistChat(messages, resolvedModelId);
+      const answer = await runFieldAssistChat(
+        messages,
+        routeDraftTask('field-assist-text', resolvedModelId, requestedModelId, settings),
+      );
+      const raw = answer.text;
       const completion = normalizeAutocompleteCompletion(textBeforeCursor, stripAiResponseWrapping(raw));
 
       return {
         completion,
-        modelId: resolvedModelId,
+        modelId: answer.modelId,
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'AI autocomplete failed.';
@@ -334,13 +363,26 @@ export class FieldAssistService {
       );
     }
 
+    // #31 decision 27 — values of personal-looking nearby fields (phone, national code, address…)
+    // reach a cloud model masked. The field the user asks about is their own explicit input.
+    const route = routeDraftTask('field-assist-text', resolvedModelId, requestedModelId, settings);
+    const promptRequest = resolveModelPrivacyPolicy(settings, route.privacyModelId).local
+      ? request
+      : {
+        ...request,
+        neighborFields: request.neighborFields?.map((neighbor) => {
+          const kind = personalKindOfName(neighbor.label);
+          return kind && neighbor.value?.trim() ? { ...neighbor, value: maskedValueToken(kind) } : neighbor;
+        }),
+      };
     const messages: ChatMessage[] = [
       { role: 'system', content: EUA_CONTEXT_SUGGEST_SYSTEM_PROMPT },
-      { role: 'user', content: buildContextSuggestUserPrompt(request) },
+      { role: 'user', content: buildContextSuggestUserPrompt(promptRequest) },
     ];
 
     try {
-      const raw = await runFieldAssistChat(messages, resolvedModelId);
+      const answer = await runFieldAssistChat(messages, route);
+      const raw = answer.text;
       const suggestion = normalizeContextSuggestion(
         stripAiResponseWrapping(raw),
         mode,
@@ -353,7 +395,7 @@ export class FieldAssistService {
 
       return {
         suggestion,
-        modelId: resolvedModelId,
+        modelId: answer.modelId,
       };
     } catch (error) {
       if (error instanceof HttpError) {
@@ -423,7 +465,12 @@ export class FieldAssistService {
     ];
 
     try {
-      const raw = await runFieldAssistChat(messages, resolvedModelId);
+      const answer = await runFieldAssistChat(
+        messages,
+        routeDraftTask('field-assist-extract', resolvedModelId, requestedModelId, settings),
+        { schema: extractedFieldsAnswerSchema, name: 'extracted_fields' },
+      );
+      const raw = answer.text;
       const extracted = extractStructuredFieldValues(
         stripAiResponseWrapping(raw),
         text,
@@ -436,7 +483,7 @@ export class FieldAssistService {
 
       return {
         fields: extracted,
-        modelId: resolvedModelId,
+        modelId: answer.modelId,
       };
     } catch (error) {
       if (error instanceof HttpError) {
@@ -510,7 +557,12 @@ export class FieldAssistService {
           { role: 'user', content: buildStructuredExtractUserPrompt({ ...request, text, fields }) },
         ];
 
-      const raw = await runFieldAssistChat(messages, resolvedModelId);
+      const answer = await runFieldAssistChat(
+        messages,
+        routeDraftTask('field-assist-extract', resolvedModelId, requestedModelId, settings),
+        { schema: extractedFieldsAnswerSchema, name: 'extracted_fields' },
+      );
+      const raw = answer.text;
       const extracted = extractStructuredFieldValues(
         stripAiResponseWrapping(raw),
         text,
@@ -525,7 +577,7 @@ export class FieldAssistService {
         userId,
         action: 'fill-from-text',
         capability,
-        modelId: resolvedModelId,
+        modelId: answer.modelId,
         formId: request.formId,
         surface: request.surface,
         ok: true,
@@ -533,7 +585,7 @@ export class FieldAssistService {
 
       return {
         fields: extracted,
-        modelId: resolvedModelId,
+        modelId: answer.modelId,
         transcript: text,
       };
     } catch (error) {
@@ -684,21 +736,26 @@ export class FieldAssistService {
     ];
 
     try {
-      const raw = await runFieldAssistChat(messages, resolvedModelId);
+      const answer = await runFieldAssistChat(
+        messages,
+        routeDraftTask('field-assist-semantic-validation', resolvedModelId, requestedModelId, settings),
+        { schema: semanticValidationAnswerSchema, name: 'semantic_validation' },
+      );
+      const raw = answer.text;
       const parsed = parseSemanticValidationModelJson(stripAiResponseWrapping(raw));
 
       this.logUsage({
         userId,
         action: 'semantic-validate',
         capability: 'eua.semanticValidation',
-        modelId: resolvedModelId,
+        modelId: answer.modelId,
         ok: true,
       });
 
       return {
         valid: parsed.valid,
         reasons: parsed.reasons,
-        modelId: resolvedModelId,
+        modelId: answer.modelId,
       };
     } catch (error) {
       this.logUsage({

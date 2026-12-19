@@ -40,6 +40,21 @@ export type ArtifactRef = {
   label?: string;
 };
 
+/**
+ * #31 decision 17 — rows a data tool returns for the user: the chat shows them as a table under
+ * the answer. Never sent to the model (it gets a summary in `data`, or the rows masked when it
+ * asked for them).
+ */
+export type ToolResultTableAttachment = {
+  kind: 'table';
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+  /** Rows returned (equals `rows.length`). */
+  rowCount: number;
+  /** More rows exist than the tool's limit. */
+  truncated: boolean;
+};
+
 export type ToolResult = {
   ok: boolean;
   summary: string;
@@ -48,6 +63,8 @@ export type ToolResult = {
   error?: string;
   /** #31 (decision 21) — the output came from outside this app; the model treats it as data only. */
   untrusted?: boolean;
+  /** #31 decision 17 — for the chat UI only; the agent loop never shows it to the model. */
+  uiAttachment?: ToolResultTableAttachment;
 };
 
 export type AgentPlanActMode = 'review' | 'implement';
@@ -563,6 +580,8 @@ export type AgentStreamApprovalRequestEvent = {
   subject: string;
   detail?: string;
   titleKey?: string;
+  /** #31 (decision 13) — a runtime API's own title by culture id (`us`/`ir`/`iq`); used instead of `titleKey`. */
+  titleTexts?: Record<string, string>;
   /** #31 (decision 18) — an API call's arguments as an editable form. */
   form?: EndoApprovalForm;
 };
@@ -575,6 +594,8 @@ export type AgentStreamApprovalRequestEvent = {
 export type EndoFormOffer = {
   operationId: string;
   titleKey?: string;
+  /** #31 (decision 13) — a runtime API's own title by culture id; used instead of `titleKey`. */
+  titleTexts?: Record<string, string>;
   source: OperationSource;
   endpoint: { method: string; path: string };
   values: Record<string, unknown>;

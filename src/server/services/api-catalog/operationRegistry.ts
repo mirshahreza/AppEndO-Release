@@ -30,8 +30,22 @@ export type OperationRunContext = {
   dispatch: (request: DispatchRequest) => Promise<DispatchResponse>;
 };
 
+/**
+ * Title and example prompts (one per line) per culture, carried by the operation itself. Runtime
+ * operations have them from the builder's chat description; package operations from the culture
+ * files the package ships (`packageApiCatalogDescriptions.ts`). Built-in operations leave them out
+ * and their `titleKey` / `examplesKey` resolve in the culture packs.
+ */
+export type OperationInlineTexts = Record<'us' | 'ir' | 'iq', { title: string; examples: string }>;
+
 /** Server-side operation: the description contract plus, optionally, how to run it. */
 export type OperationDefinition = OperationDescription & {
+  texts?: OperationInlineTexts;
+  /**
+   * Extra words find_operations matches but nobody reads: a runtime Data API operation carries the
+   * synonyms of its Edge model's semantic layer (Persian, English, Arabic).
+   */
+  searchTerms?: readonly string[];
   /**
    * Custom run (semantic or composite operations). Without it, the single route is called with
    * path params from the arguments, the rest as query (GET/DELETE) or body (other methods).

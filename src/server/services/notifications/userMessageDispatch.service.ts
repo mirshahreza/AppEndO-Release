@@ -176,6 +176,14 @@ export async function markUserMessageDispatchesSentForDigestItems(
   return updated;
 }
 
+/**
+ * Ledger channel filter: a dispatch key (`EMAIL:k3h9x0pa`) matches that channel; a bare kind
+ * (`EMAIL`) matches every channel of that kind.
+ */
+const channelFilter = (channel: string): unknown => (
+  /^[A-Z_]+$/.test(channel) ? { [Op.like]: `${channel}:%` } : channel
+);
+
 const buildDispatchWhere = (
   userId: number,
   options?: {
@@ -185,7 +193,7 @@ const buildDispatchWhere = (
   },
 ): Record<string, unknown> => {
   const where: Record<string, unknown> = { userId };
-  if (options?.channel) where.channel = options.channel;
+  if (options?.channel) where.channel = channelFilter(options.channel);
   if (options?.deliveryStatus) where.deliveryStatus = options.deliveryStatus;
   if (options?.eventType) where.eventType = options.eventType;
   return where;
@@ -219,7 +227,7 @@ export async function listAllUserMessageDispatchesForAdmin(
 ): Promise<{ total: number; rows: UserMessageDispatchRecord[] }> {
   const model = getUserMessageDispatchModel();
   const where: Record<string, unknown> = {};
-  if (options?.channel) where.channel = options.channel;
+  if (options?.channel) where.channel = channelFilter(options.channel);
   if (options?.deliveryStatus) where.deliveryStatus = options.deliveryStatus;
   if (options?.eventType) where.eventType = options.eventType;
   if (options?.userId != null && Number.isFinite(options.userId)) where.userId = options.userId;

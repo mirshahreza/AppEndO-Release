@@ -16,12 +16,6 @@ import {
   listSettingsSections,
   upsertSettingsSection,
 } from '../../domain/settings/settingsSectionRepository';
-import {
-  assertEmailSectionHasNoPlaintextSecret,
-  clearSmtpPassword,
-  syncSmtpPassword,
-} from '../../domain/security/credentialVault/platformSettingsSecrets';
-import { isBlankOrRedactedSecret } from '../../domain/security/credentialVault/platformSettingsVault';
 
 const sectionCache = new Map<AppSettingsSectionKey, Record<string, unknown>>();
 let initialized = false;
@@ -53,37 +47,6 @@ function normalizeSectionValue(
     ...(value || {}),
   };
 }
-
-const stripEmailSectionInMemory = (value: Record<string, unknown>): Record<string, unknown> => {
-  assertEmailSectionHasNoPlaintextSecret(value);
-  return {
-    ...value,
-    smtpPass: '',
-    smtpHasPassword: value.smtpHasPassword === true,
-  };
-};
-
-const persistEmailSectionValue = async (
-  nextValue: Record<string, unknown>,
-  previous: Record<string, unknown> | undefined,
-): Promise<Record<string, unknown>> => {
-  const previousHas = previous?.smtpHasPassword === true;
-  const blankPass = isBlankOrRedactedSecret(nextValue.smtpPass);
-  if (nextValue.smtpHasPassword === false && blankPass) {
-    await clearSmtpPassword();
-    return {
-      ...nextValue,
-      smtpPass: '',
-      smtpHasPassword: false,
-    };
-  }
-  const hasPassword = await syncSmtpPassword(nextValue.smtpPass, previousHas);
-  return {
-    ...nextValue,
-    smtpPass: '',
-    smtpHasPassword: hasPassword,
-  };
-};
 
 export function isAppSettingsCacheInitialized(): boolean {
   return initialized;
@@ -147,10 +110,7 @@ export async function initializeAppSettingsCache(actorId: number | null = null):
     const existing = rowMap.get(sectionKey);
     if (existing) {
       const normalized = normalizeSectionValue(sectionKey, existing);
-      sectionCache.set(
-        sectionKey,
-        sectionKey === 'email' ? stripEmailSectionInMemory(normalized) : normalized,
-      );
+      sectionCache.set(sectionKey, normalized);
       return;
     }
 
@@ -174,11 +134,7 @@ export async function replaceCachedSections(
     const nextValue = sections[sectionKey];
     if (!nextValue) continue;
 
-    const previous = sectionCache.get(sectionKey);
-    const base = normalizeSectionValue(sectionKey, nextValue);
-    const normalized = sectionKey === 'email'
-      ? await persistEmailSectionValue(base, previous)
-      : base;
+    const normalized = normalizeSectionValue(sectionKey, nextValue);
     await upsertSettingsSection(sectionKey, normalized, actorId);
     sectionCache.set(sectionKey, normalized);
   }
@@ -215,10 +171,7 @@ export async function reloadAppSettingsCacheFromDatabase(): Promise<void> {
   for (const sectionKey of APP_SETTINGS_SECTION_KEYS) {
     const row = rows.find((item) => item.section_key === sectionKey);
     const normalized = normalizeSectionValue(sectionKey, row?.value);
-    sectionCache.set(
-      sectionKey,
-      sectionKey === 'email' ? stripEmailSectionInMemory(normalized) : normalized,
-    );
+    sectionCache.set(sectionKey, normalized);
   }
 
   initialized = true;

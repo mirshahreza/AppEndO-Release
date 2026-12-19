@@ -11,6 +11,9 @@ import {
 import type { AiNativeToolGroup } from '../../../../../shared/api/contracts/ai/types';
 import { registerBuiltinCapabilityPacks } from '../builtin';
 import { AGENT_PACK_TOOL_GROUPS } from '../builtin/agentPackRuntime';
+import { listEdgeModels } from '../../../data-api/edgeModelStore';
+import { createModelBoundToolResultGuard, type ModelBoundToolResultGuard } from '../../privacy/cloudModelPrivacy';
+import { INCLUDE_ROWS_FOR_MODEL_ARG } from '../../privacy/dataResultForChat';
 
 /** Draft/git-write tools require agent confirm gate — not exposed on inbound MCP. */
 export const INBOUND_MCP_EXCLUDED_TOOL_NAMES = new Set<string>([
@@ -82,7 +85,40 @@ export const createInboundPackToolRegistry = (
   return registry;
 };
 
-const toolResultToMcpResponse = (result: ToolResult) => {
+/**
+ * #31 decision 27 — the outside MCP client may be a cloud model and we cannot know: it is treated
+ * as one, so every result passes the same guard as the agent loop (personal values masked).
+ */
+const inboundToolResultGuard: ModelBoundToolResultGuard = createModelBoundToolResultGuard(
+  { local: false },
+  { listModels: listEdgeModels },
+);
+
+/**
+ * #31 decision 17 — there is no chat table over MCP: data tools always return their rows (masked),
+ * never the summary, so `includeRowsForModel` is not offered and is always on.
+ */
+export const inboundToolParameters = (schema: ToolParameterSchema): ToolParameterSchema => {
+  if (!(INCLUDE_ROWS_FOR_MODEL_ARG in schema.properties)) return schema;
+  const { [INCLUDE_ROWS_FOR_MODEL_ARG]: _omitted, ...properties } = schema.properties;
+  return { ...schema, properties };
+};
+
+export const inboundToolArguments = (
+  schema: ToolParameterSchema,
+  args: Record<string, unknown>,
+): Record<string, unknown> => (
+  INCLUDE_ROWS_FOR_MODEL_ARG in schema.properties ? { ...args, [INCLUDE_ROWS_FOR_MODEL_ARG]: true } : args
+);
+
+const INBOUND_ROWS_DESCRIPTION_NOTE = ' Over MCP the rows are always returned to you, with personal values masked.';
+
+export const toolResultToMcpResponse = (
+  toolName: string,
+  args: Record<string, unknown>,
+  rawResult: ToolResult,
+) => {
+  const result = inboundToolResultGuard(toolName, args, rawResult);
   const payload = {
     ok: result.ok,
     summary: result.summary,
@@ -111,16 +147,18 @@ export const wireInboundBuiltinPackTools = (
       return;
     }
 
-    const inputShape = toolParametersToZodShape(definition.parameters);
+    const inputShape = toolParametersToZodShape(inboundToolParameters(definition.parameters));
+    const returnsRows = INCLUDE_ROWS_FOR_MODEL_ARG in definition.parameters.properties;
     server.tool(
       definition.name,
-      definition.description,
+      returnsRows ? `${definition.description}${INBOUND_ROWS_DESCRIPTION_NOTE}` : definition.description,
       inputShape,
       async (args) => {
-        const result = await registry.execute(definition.name, args, {
+        const execArgs = inboundToolArguments(definition.parameters, args as Record<string, unknown>);
+        const result = await registry.execute(definition.name, execArgs, {
           docAccessPrincipal: INBOUND_DOC_ACCESS_PRINCIPAL,
         });
-        return toolResultToMcpResponse(result);
+        return toolResultToMcpResponse(definition.name, execArgs, result);
       },
     );
     registeredCount += 1;

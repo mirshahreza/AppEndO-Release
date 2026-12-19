@@ -18,6 +18,7 @@ import { DataSourceType, type DataSourceFormState } from '../../../shared/api/co
 import { isAnalyticsDataSourceType } from '../../../shared/api/contracts/data-sources/analyticsOptions';
 import { isSqlServerNamedInstanceHost } from '../../../shared/lib/sqlServerAddress';
 import type { DataSourcesPageModel } from '../hooks/useDataSourcesPage';
+import { DataSourceReadOnlyAccessSection } from './DataSourceReadOnlyAccessSection';
 
 type DataSourceFormModalProps = {
   page: Pick<
@@ -39,6 +40,12 @@ type DataSourceFormModalProps = {
     | 'testDraftConnectivity'
     | 'saveDataSource'
     | 'formFeedback'
+    | 'supportsReadOnlyAccess'
+    | 'readOnlyForm'
+    | 'updateReadOnlyForm'
+    | 'testingReadOnly'
+    | 'readOnlyTestResult'
+    | 'testReadOnlyAccess'
   >;
 };
 
@@ -280,6 +287,8 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
               {renderConnectionFields()}
             </div>
           </FormSection>
+
+          {page.supportsReadOnlyAccess ? <DataSourceReadOnlyAccessSection page={page} /> : null}
 
           {isAnalyticsDataSourceType(page.form.type) ? (
             <FormSection

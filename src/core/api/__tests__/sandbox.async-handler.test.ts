@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeServerFunction } from '../sandbox';
-import { resetSandboxWorkerPoolForTests } from '../sandboxWorkerPool';
+import { resetIsolatePoolForTests } from '../isolate/isolatePool';
 
 type FakeReq = {
   body: Record<string, unknown>;
@@ -51,7 +51,7 @@ const createFakeRes = () => {
 
 describe('executeServerFunction async handler', () => {
   afterEach(async () => {
-    await resetSandboxWorkerPoolForTests();
+    await resetIsolatePoolForTests();
   });
 
   it('passes authenticated actor userId into sandbox req.auth for audit mutations', async () => {

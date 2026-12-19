@@ -10,6 +10,9 @@ import type {
 } from '../../../shared/api/contracts/feedback/types';
 import { isFieldAssistReady, resolveFieldAssistChatModelId } from '../ai/fieldAssistModelResolver';
 import { FeedbackService, FeedbackServiceError } from './feedback.service';
+import { z } from 'zod';
+import type { DraftTaskId } from '../ai/localModels/draftTasks';
+import { completeDraftTask, routeDraftTask } from '../ai/localModels/structuredDraft';
 
 /**
  * Inbox text tools (#440): translate a ticket and its conversation, and prepare a clean Persian
@@ -17,22 +20,57 @@ import { FeedbackService, FeedbackServiceError } from './feedback.service';
  * the admin's UI only; nothing they produce is ever stored.
  */
 
+/** #31 A5 — which draft task an answer belongs to, and its schema. */
+export type FeedbackAnswerSpec = { task: DraftTaskId; schema: z.ZodType; name: string };
+
 /** The configured chat model, as the text tools need it. */
 export type FeedbackTextToolsAi = {
   isReady(): boolean;
-  complete(systemPrompt: string, userPrompt: string): Promise<string>;
+  complete(systemPrompt: string, userPrompt: string, answer: FeedbackAnswerSpec): Promise<string>;
 };
 
 export const platformFeedbackTextToolsAi: FeedbackTextToolsAi = {
   isReady: () => isFieldAssistReady(aiManager.getSettings()),
-  complete: async (systemPrompt, userPrompt) => {
+  complete: async (systemPrompt, userPrompt, answer) => {
     const settings = aiManager.getSettings();
     const modelId = settings?.enabled ? resolveFieldAssistChatModelId(settings) : null;
     if (!modelId) {
       throw new FeedbackServiceError('FEEDBACK_AI_UNAVAILABLE', 503, 'No chat-capable AI model is configured.');
     }
-    return aiManager.processChat([{ role: 'user', content: userPrompt }], modelId, systemPrompt);
+    const completion = await completeDraftTask({
+      route: routeDraftTask(answer.task, modelId, undefined, settings),
+      messages: [{ role: 'user', content: userPrompt }],
+      system: systemPrompt,
+      schema: answer.schema,
+      schemaName: answer.name,
+    });
+    return completion.text;
   },
+};
+
+const idValue = z.union([z.string(), z.number()]);
+
+export const TRANSLATION_ANSWER: FeedbackAnswerSpec = {
+  task: 'feedback-translation',
+  name: 'ticket_translation',
+  schema: z.object({
+    title: z.string(),
+    messages: z.array(z.object({ id: idValue, body: z.string() })),
+  }),
+};
+
+export const WORK_TEXT_ANSWER: FeedbackAnswerSpec = {
+  task: 'feedback-work-text',
+  name: 'work_text',
+  schema: z.union([
+    z.object({
+      outcome: z.literal('READY'),
+      title: z.string().min(1),
+      description: z.string().min(1),
+      acceptanceCriteria: z.array(z.string()),
+    }),
+    z.object({ outcome: z.literal('NEEDS_INFO'), questions: z.array(z.string()).min(1) }),
+  ]),
 };
 
 const MAX_MESSAGES = 60;
@@ -179,19 +217,19 @@ export class FeedbackTextToolsService {
       throw new FeedbackServiceError('FEEDBACK_INVALID_LANGUAGE', 400, 'language must be fa, ar or en.');
     }
     const ticket = await this.loadTicket(ticketId, auth);
-    const raw = await this.ask(TRANSLATE_SYSTEM_PROMPT(language), buildTranslateUserPrompt(ticket));
+    const raw = await this.ask(TRANSLATE_SYSTEM_PROMPT(language), buildTranslateUserPrompt(ticket), TRANSLATION_ANSWER);
     return parseTranslation(raw, ticket, language);
   }
 
   async prepareWorkText(ticketId: number, auth: AuthRequestContext): Promise<FeedbackWorkTextDto> {
     const ticket = await this.loadTicket(ticketId, auth);
-    const raw = await this.ask(WORK_TEXT_SYSTEM_PROMPT, buildWorkTextUserPrompt(ticket));
+    const raw = await this.ask(WORK_TEXT_SYSTEM_PROMPT, buildWorkTextUserPrompt(ticket), WORK_TEXT_ANSWER);
     return parseWorkText(raw);
   }
 
-  private async ask(systemPrompt: string, userPrompt: string): Promise<string> {
+  private async ask(systemPrompt: string, userPrompt: string, answer: FeedbackAnswerSpec): Promise<string> {
     try {
-      return await this.ai.complete(systemPrompt, userPrompt);
+      return await this.ai.complete(systemPrompt, userPrompt, answer);
     } catch (error) {
       if (error instanceof FeedbackServiceError) throw error;
       const detail = error instanceof Error ? error.message : String(error);

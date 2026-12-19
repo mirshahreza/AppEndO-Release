@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { useCultureT } from '../../../core/culture/CultureContext';
+import { useCultureT, useOptionalCulture } from '../../../core/culture/CultureContext';
 import { apiFetch } from '../../../shared/api/client';
 import { AppButton } from '../../../shared/ui/AppButton';
 import { FormField, FormFieldLayoutProvider } from '../../../shared/ui/FormSection';
@@ -20,6 +20,8 @@ export type EndoApprovalCardItem = {
   subject: string;
   detail?: string;
   titleKey?: string;
+  /** #31 (decision 13) — a runtime API's own title by culture id, shown instead of `titleKey`. */
+  titleTexts?: Record<string, string>;
   /** #31 (decision 18) — an API call's arguments as an editable form. */
   form?: EndoApprovalForm;
 };
@@ -28,6 +30,19 @@ type Status = 'pending' | 'sending' | 'approved' | 'denied' | 'failed' | 'invali
 
 /** What the form holds while the user edits: text for inputs and selects, true/false for switches. */
 type FormValue = string | boolean | undefined;
+
+/**
+ * The operation title on a card: a runtime API's own title in the user's culture (`titleTexts`,
+ * English when that culture has none), else the translated `titleKey`.
+ */
+export const pickOperationTitle = (
+  item: { titleKey?: string; titleTexts?: Record<string, string> },
+  cultureId: string,
+  t: (key: string) => string,
+): string | undefined => {
+  if (item.titleTexts) return item.titleTexts[cultureId] ?? item.titleTexts.us ?? Object.values(item.titleTexts)[0];
+  return item.titleKey ? t(item.titleKey) : undefined;
+};
 
 /** `firstName` / `first_name` → `First name`. */
 export const humanizeFieldName = (name: string): string => {
@@ -168,6 +183,7 @@ const ApprovalFormFields: React.FC<{
  */
 export const EndoApprovalCard: React.FC<{ approval: EndoApprovalCardItem }> = ({ approval }) => {
   const t = useCultureT();
+  const cultureId = useOptionalCulture()?.cultureId ?? 'us';
   const displayName = useEndoPanelDisplayName();
   const [status, setStatus] = useState<Status>('pending');
   const { form } = approval;
@@ -200,6 +216,7 @@ export const EndoApprovalCard: React.FC<{ approval: EndoApprovalCardItem }> = ({
   }, [approval.approvalId, form, values]);
 
   const open = status === 'pending' || status === 'sending' || status === 'invalid';
+  const operationTitle = pickOperationTitle(approval, cultureId, t);
   const hint = asksForMore
     ? t('endo.approval.missingHint')
     : hasFields ? `${t('endo.approval.formHint')} ${t('endo.approval.hint')}` : t('endo.approval.hint');
@@ -210,7 +227,7 @@ export const EndoApprovalCard: React.FC<{ approval: EndoApprovalCardItem }> = ({
       <p className="mt-0.5 text-[10px] text-amber-800">
         {t(KIND_TRANSLATION_KEYS[approval.kind]).replaceAll('{name}', displayName)}
       </p>
-      {approval.titleKey ? <p className="mt-1 font-medium" data-testid="endo-approval-operation">{t(approval.titleKey)}</p> : null}
+      {operationTitle ? <p className="mt-1 font-medium" data-testid="endo-approval-operation">{operationTitle}</p> : null}
       <code className="mt-1 block break-all rounded bg-white/70 px-1.5 py-1 font-mono text-[10px]" dir="ltr">{approval.subject}</code>
       {!form && approval.detail ? (
         <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded bg-white/70 px-1.5 py-1 font-mono text-[10px]" dir="ltr">{approval.detail}</pre>

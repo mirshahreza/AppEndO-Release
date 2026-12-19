@@ -142,7 +142,7 @@ const WORKFLOW_OPERATIONS: OperationDefinition[] = [
   coreOperation('core.workflowDesign.create', {
     routes: [{ method: 'POST', path: '/api/workflows/definitions' }],
     summary: 'Creates a new, empty workflow draft with a key and a name (admins).',
-    purpose: 'Start a new workflow; its steps are then drawn in the workflow designer. To start from an existing workflow use core.workflowDesign.duplicate.',
+    purpose: 'Start a new workflow; its steps are then added from chat with core.workflowDesign.applyDraftOperations (read core.workflowDesign.authoringGuide first) or drawn in the workflow designer. To start from an existing workflow use core.workflowDesign.duplicate.',
     input: object({
       key: { type: 'string', description: 'Unique workflow key, lowercase Latin letters, numbers and dashes.', minLength: 1, maxLength: 200 },
       name: { type: 'string', description: 'Display name; defaults to the key.', maxLength: 200 },

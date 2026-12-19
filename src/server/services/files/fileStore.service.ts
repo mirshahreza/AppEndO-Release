@@ -82,3 +82,21 @@ export const readStoredFileBytes = async (record: StoredFileRecord): Promise<Buf
     throw new FileStoreError('FILE_NOT_FOUND', 'The file bytes are missing from the File Store.');
   }
 };
+
+/**
+ * #31 decision 27 — deletes these files: rows first, then the bytes. Missing bytes are not an
+ * error (the row was the only way to reach them).
+ */
+export const deleteStoredFiles = async (records: readonly StoredFileRecord[]): Promise<number> => {
+  if (records.length === 0) return 0;
+  const deleted = await storedFileRepository.deleteByKeys(records.map((record) => record.fileKey));
+  for (const record of records) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await fs.rm(fullPath(record.storageKey), { force: true });
+    } catch {
+      // A storage key outside the store is never removed.
+    }
+  }
+  return deleted;
+};

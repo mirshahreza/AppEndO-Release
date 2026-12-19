@@ -23,6 +23,7 @@ import {
   getCachedPlatformBlob,
   isPlatformSettingsCacheInitialized,
 } from '../services/settings/platformSettingsCache';
+import type { AiBudgetRule } from '../../shared/api/contracts/ai/aiCost';
 import type {
   AiAgentSettings,
   AiGlobalSettings,
@@ -398,6 +399,15 @@ export const mergeHttpSettings = async (
     ...current,
     http: normalized,
   });
+};
+
+/** #31 decision 28 — replaces the budget rules (Settings → AI → Budgets). */
+export const mergeAiBudgets = async (
+  settingsPath: string,
+  budgets: AiBudgetRule[],
+): Promise<AiSettings> => {
+  const current = getAiSettings(settingsPath);
+  return persistAiSettings(settingsPath, { ...current, budgets });
 };
 
 export const mergeDefaultCapabilityPackIds = async (

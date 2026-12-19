@@ -36,6 +36,8 @@ import { aiManager } from '../../../core/ai/AiManager';
 import { logger } from '../../../core/logging/Logger';
 import { resolveAutonomyAccessForRoles } from '../../../core/ai/agent/autonomyTier';
 import type { AiAutonomyAccess } from '../../../shared/api/contracts/ai/autonomyTiers';
+import type { AiAutonomyEvalCeilings } from '../../../shared/api/contracts/ai/evalAutonomy';
+import { resolveRecordedEvalCeilings } from '../../../core/ai/eval/recordedEvalCeilings';
 import { listRoleMcpGrantRows, replaceRoleMcpGrants } from '../../domain/ai/mcpAccessRepository';
 import { findRoleIdByName } from '../../domain/users/roleRepository';
 import { getUserRolesForRequest } from '../../domain/users/userRoleRepository';
@@ -468,6 +470,7 @@ const buildMcpAccessMeResponse = (
   access: EffectiveMcpAccess,
   settingsMcpServers: readonly AiMcpServerConfig[],
   autonomy: AiAutonomyAccess,
+  autonomyEvalCeilings: AiAutonomyEvalCeilings,
 ): McpAccessMeResponse => ({
   success: true,
   adminBypass: access.adminBypass,
@@ -475,6 +478,7 @@ const buildMcpAccessMeResponse = (
   mcpServers: buildAllowedPublicMcpServers(access, settingsMcpServers),
   defaultScope: resolveDefaultAgentCapabilityScope(access),
   autonomy,
+  autonomyEvalCeilings,
 });
 
 export const intersectAgentRunCapabilityScope = (
@@ -578,7 +582,7 @@ class McpAccessService {
     });
     const autonomy = resolveAutonomyAccessForRoles(await getUserRolesForRequest(userId, fallbackRole));
     return {
-      body: buildMcpAccessMeResponse(access, settings?.mcpServers ?? [], autonomy),
+      body: buildMcpAccessMeResponse(access, settings?.mcpServers ?? [], autonomy, resolveRecordedEvalCeilings()),
     };
   }
 

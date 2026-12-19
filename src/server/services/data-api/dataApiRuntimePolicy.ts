@@ -168,10 +168,13 @@ export const prepareDataApiRuntime = async (
     };
   }
 
-  const getOperation = (definition.operations ?? []).find((operation) => (
-    operation.enabled && String(operation.method).toUpperCase() === 'GET'
+  // Any scoped GET (list, getOne, lookup) makes the cache per user: a definition's GET operations
+  // share one cache namespace, so checking only the first one let a scoped list share rows.
+  const policyCache = (definition.operations ?? []).some((operation) => (
+    operation.enabled
+    && String(operation.method).toUpperCase() === 'GET'
+    && Boolean(operation.recordScopeTree)
   ));
-  const policyCache = Boolean(getOperation?.recordScopeTree);
 
   let scopeHash: string | undefined;
   if (policyCache && req.auth?.userId != null && Number.isFinite(req.auth.userId)) {

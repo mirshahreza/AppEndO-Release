@@ -8,6 +8,7 @@ import type {
   AiChatSessionSummary,
   AiChatSessionUpdatePayload,
 } from '../contracts/ai/chatHistoryTypes';
+import type { AiChatDeleteAllResponse, ChatExportFormat } from '../contracts/ai/chatExport';
 
 const aiChatHistoryQueryKeys = {
   all: ['ai-chat-history'] as const,
@@ -134,3 +135,43 @@ export function useDeleteAiChatSessionMutation(userId?: number | null) {
     },
   });
 }
+
+/** #31 decision 27 — deletes all of the caller's chats; chats with an active run stay. */
+export function useDeleteAllAiChatSessionsMutation(userId?: number | null) {
+  const queryClient = useQueryClient();
+  const normalizedUserId = Number(userId);
+  const hasUserId = Number.isInteger(normalizedUserId) && normalizedUserId > 0;
+
+  return useMutation({
+    mutationFn: async () => {
+      const { data, response } = await apiDelete<AiChatDeleteAllResponse>('/api/ai/chats');
+      if (!response.ok || !data.success) {
+        throw new Error(getLoadErrorMessage(data, 'Failed to delete your chats.'));
+      }
+      return data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: aiChatHistoryQueryKeys.list(hasUserId ? normalizedUserId : null),
+      });
+    },
+  });
+}
+
+/** #31 decision 27 — URL of the caller's chat export: one chat, or all of them. */
+export const aiChatExportUrl = (format: ChatExportFormat, sessionId?: number): string => (
+  sessionId !== undefined
+    ? `/api/ai/chats/${sessionId}/export?format=${format}`
+    : `/api/ai/chats/export?format=${format}`
+);
+
+/** Starts the browser download of an export (same-origin GET; the session cookie goes with it). */
+export const downloadAiChatExport = (format: ChatExportFormat, sessionId?: number): void => {
+  const anchor = document.createElement('a');
+  anchor.href = aiChatExportUrl(format, sessionId);
+  anchor.download = '';
+  anchor.rel = 'noopener';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+};

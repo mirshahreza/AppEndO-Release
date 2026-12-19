@@ -1,26 +1,16 @@
 export type SmtpEncryptionMode = 'starttls' | 'implicitTls';
 
+/**
+ * SMTP transport encryption. STARTTLS connects in plain text and upgrades (port 587);
+ * implicit TLS (SMTPS) is encrypted from the first byte (port 465). Visible text comes from
+ * the culture keys `settings.forms.email.encryption.<value>.*`.
+ */
 export const SMTP_ENCRYPTION_OPTIONS: ReadonlyArray<{
   value: SmtpEncryptionMode;
-  title: string;
-  description: string;
-  shortDescription: string;
   typicalPort: number;
 }> = [
-  {
-    value: 'starttls',
-    title: 'STARTTLS',
-    description: 'Connect in plain text, then upgrade to TLS before authentication. Typical for port 465; also used on port 587.',
-    shortDescription: 'Plain connect, then upgrade to TLS (ports 465/587).',
-    typicalPort: 465,
-  },
-  {
-    value: 'implicitTls',
-    title: 'SSL/TLS (implicit)',
-    description: 'TLS from the first byte (SMTPS). Use when the server expects immediate encryption — typically port 587.',
-    shortDescription: 'TLS from the first byte; typical port 587.',
-    typicalPort: 587,
-  },
+  { value: 'starttls', typicalPort: 587 },
+  { value: 'implicitTls', typicalPort: 465 },
 ];
 
 export const smtpSecureToEncryption = (secure: boolean): SmtpEncryptionMode =>
@@ -29,7 +19,6 @@ export const smtpSecureToEncryption = (secure: boolean): SmtpEncryptionMode =>
 export const smtpEncryptionToSecure = (mode: SmtpEncryptionMode): boolean =>
   mode === 'implicitTls';
 
-export const smtpEncryptionLabel = (secure: boolean): string => {
-  const mode = smtpSecureToEncryption(secure);
-  return SMTP_ENCRYPTION_OPTIONS.find((option) => option.value === mode)?.title ?? mode;
-};
+/** Culture key of the encryption's short name, for summaries. */
+export const smtpEncryptionTitleKey = (secure: boolean): string =>
+  `settings.forms.email.encryption.${smtpSecureToEncryption(secure)}.title`;

@@ -114,6 +114,7 @@ export default defineConfig(() => {
         'echarts/renderers',
         '@fortune-sheet/react',
         'lucide-react',
+        '@monaco-editor/react',
       ],
       // This app pre-bundles ~380 client dependencies (monaco-editor, mermaid, xyflow, tiptap,
       // heroui, multiple icon packs...). Any vite.config.ts/lockfile change invalidates
@@ -177,6 +178,7 @@ export default defineConfig(() => {
           './src/app/platform/DesignerPublishedPage.tsx',
           './src/app/platform/DesignerPublishedShell.tsx',
           './src/domain/component-designer/designerRuntimePreview.tsx',
+          './src/shared/ui/MonacoEditorPanel.tsx',
         ],
       },
       // Ignore server-side runtime artifacts (server functions, designer drafts, plugin storage),

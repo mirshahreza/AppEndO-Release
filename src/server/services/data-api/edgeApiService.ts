@@ -20,6 +20,7 @@ import {
   buildDefaultCollectionOperations,
   enrichEdgeApiOperationsFromModel,
 } from '../../../shared/lib/edgeApiOperations';
+import { assertDataApiChatDescriptions } from '../api-catalog/runtimeDescriptionCheck';
 
 export class EdgeApiService {
   private readonly executor: DataApiExecutor;
@@ -112,7 +113,17 @@ export class EdgeApiService {
     return saveEdgeApiDefinition(updated);
   }
 
+  /**
+   * Publish from the builder. #31 (decision 13) — refused when an enabled endpoint's chat
+   * description does not meet the bar. Seeds and package installs publish without this check.
+   */
   publish(id: string): EdgeApiDefinition {
+    const definition = getEdgeApiDefinitionById(id);
+    const model = definition ? getEdgeModelById(definition.edgeModelId) : null;
+    if (definition && model) {
+      const operations = enrichEdgeApiOperationsFromModel(definition.operations, model).filter((operation) => operation.enabled);
+      assertDataApiChatDescriptions(definition, operations, model);
+    }
     return publishEdgeApiDefinition(id);
   }
 

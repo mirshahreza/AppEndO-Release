@@ -130,6 +130,14 @@ const renderServerFunctions = () => {
   );
 };
 
+const draftedDescription = {
+  summary: 'Checks the probe.',
+  purpose: 'Use it to see that settings are saved.',
+  title: { en: 'Settings probe', fa: 'کاوشگر تنظیمات', ar: 'مسبار الإعدادات' },
+  examples: { en: ['run the probe'], fa: ['کاوشگر را اجرا کن'], ar: ['شغل المسبار'] },
+  outputFields: { ok: 'True when it answered.' },
+};
+
 describe('ServerFunctions settings dialog — full options payload', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -197,6 +205,14 @@ describe('ServerFunctions settings dialog — full options payload', () => {
 
       if (url === `/api/functions/${encodeURIComponent(FUNCTION_ID)}` && method === 'PUT') {
         return jsonResponse({ success: true });
+      }
+
+      if (url === '/api/api-catalog/draft-description' && method === 'POST') {
+        return jsonResponse({
+          description: draftedDescription,
+          problems: [{ point: 'texts', problem: 'fewer than two Persian examples' }],
+          target: { operationId: 'fn.custom.settings-probe', method: 'GET', path: '/api/custom/settings-probe', inputFields: [], outputFields: ['ok'] },
+        });
       }
 
       return jsonResponse({ success: false, error: `Unhandled ${method} ${url}` }, 404);
@@ -268,5 +284,30 @@ describe('ServerFunctions settings dialog — full options payload', () => {
         }),
       }),
     }));
+  });
+  it('drafts the chat description with the assistant, shows what it lacks, and saves it with the function (#31 decision 13)', async () => {
+    renderServerFunctions();
+
+    await screen.findByText('settings-probe');
+    fireEvent.click(await screen.findByLabelText('Settings for settings-probe'));
+    const dialog = await screen.findByRole('dialog');
+
+    fireEvent.click(within(dialog).getByTestId('chat-description-draft'));
+    expect(await within(dialog).findByText('fewer than two Persian examples')).toBeInTheDocument();
+    const draftCall = apiFetchMock.mock.calls.find(([url]) => url === '/api/api-catalog/draft-description');
+    expect(JSON.parse(String(draftCall?.[1]?.body))).toMatchObject({ kind: 'server-function', item: { name: 'settings-probe', path: '/api/custom/settings-probe' } });
+    expect(within(dialog).getByLabelText('Summary')).toHaveValue('Checks the probe.');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save Settings' }));
+    await waitFor(() => {
+      expect(apiFetchMock).toHaveBeenCalledWith(
+        `/api/functions/${encodeURIComponent(FUNCTION_ID)}`,
+        expect.objectContaining({ method: 'PUT' }),
+      );
+    });
+    const putCall = apiFetchMock.mock.calls.find(
+      ([url, init]) => url === `/api/functions/${encodeURIComponent(FUNCTION_ID)}` && init?.method === 'PUT',
+    );
+    expect(JSON.parse(String(putCall?.[1]?.body)).metadataJson.chatDescription).toEqual(draftedDescription);
   });
 });

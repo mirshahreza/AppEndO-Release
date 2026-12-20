@@ -2,17 +2,66 @@ import React from 'react';
 import { Check, Eye, Trash2 } from 'lucide-react';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { columnCommonKey } from '../../core/culture/translations/cultureKeyHelpers';
+import { formatApproxTokensK } from '../../shared/lib/endo/chatTurnTokenUsage';
+import { APP_TABLE_GRID_AUDIT_COLUMN_WIDTH } from '../../shared/ui/surfaceClasses';
 import type { AiChatSessionAdminSummary } from '../../shared/api/contracts/ai/chatHistoryTypes';
 import type { AppTableGridColumnDef } from '../../shared/lib/appTableGridQuery';
-import { ActionTooltip } from '../../shared/ui/ActionTooltip';
-import { APP_TABLE_GRID_AUDIT_COLUMN_WIDTH } from '../../shared/ui/surfaceClasses';
-import { ACTION_BUTTON_BASE_CLASS, ACTION_COLUMN_WIDTH } from './constants';
-import { formatChatSessionTokenCount, formatChatSessionTokenTotals, formatDateYmd } from './utils';
+import { gridActionsColumnWidthForOverlayLastColumn } from '../../shared/lib/gridRowActions';
+import { AppGridRowActions, type GridRowActionItem } from '../../shared/ui/AppGridRowActions';
+import {
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+  TEXT_SUBTLE_CLASS,
+} from '../../shared/ui/neutralTones';
+import { formatDateYmd } from './utils';
 
 type ChatHistoryGridColumnHandlers = {
   onView: (session: AiChatSessionAdminSummary) => void;
   onDelete: (sessionId: number) => void;
 };
+
+/** In / out token totals in thousands; the unit sits on each figure so the value reads on its own. */
+const TokenTotals: React.FC<{ session: AiChatSessionAdminSummary; t: TranslationFn }> = ({ session, t }) => {
+  if (session.totalInputTokens <= 0 && session.totalOutputTokens <= 0) return <EmptyValue />;
+  return (
+    <span className="whitespace-nowrap">
+      {t('chatHistory.list.tokensIn')}{' '}
+      <bdi dir="ltr" className="font-mono tabular-nums">{formatApproxTokensK(session.totalInputTokens)}k</bdi>
+      <span aria-hidden="true" className={TEXT_SUBTLE_CLASS}> · </span>
+      {t('chatHistory.list.tokensOut')}{' '}
+      <bdi dir="ltr" className="font-mono tabular-nums">{formatApproxTokensK(session.totalOutputTokens)}k</bdi>
+    </span>
+  );
+};
+
+const EmptyValue: React.FC = () => <span className={TEXT_SUBTLE_CLASS}>—</span>;
+
+/** Row actions shared by the table cell and the phone card footer. */
+export function chatHistoryRowActions(
+  session: AiChatSessionAdminSummary,
+  handlers: ChatHistoryGridColumnHandlers,
+  t: TranslationFn,
+): GridRowActionItem[] {
+  return [
+    {
+      id: 'view',
+      label: t('actions.viewChatSession'),
+      icon: <Eye className="h-3.5 w-3.5" aria-hidden="true" />,
+      intent: 'view',
+      cardLabeled: true,
+      onClick: () => handlers.onView(session),
+    },
+    {
+      id: 'delete',
+      label: t('actions.deleteChatSession'),
+      icon: <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />,
+      intent: 'delete',
+      onClick: () => handlers.onDelete(session.id),
+    },
+  ];
+}
 
 export function createChatHistoryGridColumns(
   handlers: ChatHistoryGridColumnHandlers,
@@ -22,9 +71,9 @@ export function createChatHistoryGridColumns(
     {
       id: 'id',
       label: t(columnCommonKey('rowNumber')),
-      width: 56,
+      width: 48,
       headerClassName: 'text-start',
-      cellClassName: 'text-start font-mono text-slate-400',
+      cellClassName: `text-start font-mono text-xs tabular-nums ${TEXT_MUTED_CLASS}`,
       renderCell: (session) => session.id,
       sort: false,
       filter: false,
@@ -33,11 +82,12 @@ export function createChatHistoryGridColumns(
     {
       id: 'title',
       label: t(columnCommonKey('title')),
+      minWidth: 160,
       headerClassName: 'text-start',
-      cellClassName: 'text-start font-medium text-slate-800',
+      cellClassName: `text-start font-semibold ${TEXT_STRONG_CLASS}`,
       card: { role: 'title' },
       renderCell: (session) => (
-        <span className="block max-w-[320px] truncate" title={session.title}>
+        <span className="block max-w-full truncate" title={session.title}>
           {session.title}
         </span>
       ),
@@ -48,9 +98,12 @@ export function createChatHistoryGridColumns(
       id: 'username',
       label: t(columnCommonKey('user')),
       headerClassName: 'text-start',
-      cellClassName: 'text-start text-slate-600',
+      width: 112,
+      cellClassName: `text-start ${TEXT_SECONDARY_CLASS}`,
       card: { role: 'subtitle' },
-      renderCell: (session) => session.username,
+      renderCell: (session) => (
+        <span dir="ltr" title={session.username} className="inline-block max-w-full truncate align-bottom">{session.username}</span>
+      ),
       sort: false,
       filter: false,
     },
@@ -58,9 +111,12 @@ export function createChatHistoryGridColumns(
       id: 'model_id',
       label: t(columnCommonKey('model')),
       headerClassName: 'text-start',
-      cellClassName: 'text-start font-mono text-xs text-slate-500',
+      width: 120,
+      cellClassName: `text-start font-mono text-xs ${TEXT_MUTED_CLASS}`,
       card: { role: 'field', label: t(columnCommonKey('model')) },
-      renderCell: (session) => session.modelId ?? <span className="text-slate-300">-</span>,
+      renderCell: (session) => (session.modelId
+        ? <span dir="ltr" title={session.modelId} className="inline-block max-w-full truncate align-bottom">{session.modelId}</span>
+        : <EmptyValue />),
       sort: false,
       filter: false,
     },
@@ -68,8 +124,8 @@ export function createChatHistoryGridColumns(
       id: 'message_count',
       label: t(columnCommonKey('messages')),
       headerClassName: 'text-start',
-      cellClassName: 'text-start font-mono text-slate-600',
-      width: 88,
+      cellClassName: `text-start font-mono text-xs tabular-nums ${TEXT_DEFAULT_CLASS}`,
+      width: 80,
       card: { role: 'field', label: t(columnCommonKey('messages')) },
       renderCell: (session) => session.messageCount,
       sort: false,
@@ -79,76 +135,37 @@ export function createChatHistoryGridColumns(
       id: 'token_usage',
       label: t(columnCommonKey('tokenUsage')),
       headerClassName: 'text-start',
-      cellClassName: 'text-start font-mono text-xs text-slate-500',
-      width: 148,
+      cellClassName: `text-start text-xs ${TEXT_MUTED_CLASS}`,
+      width: 184,
       card: { role: 'field', label: t(columnCommonKey('tokenUsage')) },
-      renderCell: (session) => formatChatSessionTokenTotals(session),
-      sort: false,
-      filter: false,
-    },
-    {
-      id: 'tokens_in',
-      label: t(columnCommonKey('tokensIn')),
-      headerClassName: 'text-start',
-      cellClassName: 'text-start font-mono text-xs text-slate-500',
-      width: 88,
-      hideBelow: 'xl',
-      card: { role: 'hidden' },
-      renderCell: (session) => formatChatSessionTokenCount(session.totalInputTokens),
-      sort: false,
-      filter: false,
-    },
-    {
-      id: 'tokens_out',
-      label: t(columnCommonKey('tokensOut')),
-      headerClassName: 'text-start',
-      cellClassName: 'text-start font-mono text-xs text-slate-500',
-      width: 88,
-      hideBelow: 'xl',
-      card: { role: 'hidden' },
-      renderCell: (session) => formatChatSessionTokenCount(session.totalOutputTokens),
+      renderCell: (session) => <TokenTotals session={session} t={t} />,
       sort: false,
       filter: false,
     },
     {
       id: 'user_deleted',
-      label: t(columnCommonKey('userDeleted')),
-      headerClassName: 'text-start',
-      cellClassName: 'text-start',
-      width: 96,
-      card: { role: 'field', label: t(columnCommonKey('userDeleted')) },
+      label: t('chatHistory.list.deleted'),
+      headerClassName: 'text-center',
+      cellClassName: 'text-center',
+      width: 72,
+      card: { role: 'field', label: t(columnCommonKey('userDeleted')), phoneRole: 'hidden' },
       renderCell: (session) => (
         session.userDeleted ? (
-          <Check
-            className="h-4 w-4 text-slate-400"
-            aria-label={t('grid.hint.chatHistory.deletedByUser')}
-            title={t('grid.hint.chatHistory.deletedByUser')}
-          />
+          <span className="inline-flex align-middle" title={t('grid.hint.chatHistory.deletedByUser')}>
+            <Check className="h-4 w-4 text-emerald-600" aria-label={t('grid.hint.chatHistory.deletedByUser')} />
+          </span>
         ) : null
       ),
       sort: false,
       filter: false,
     },
     {
-      id: 'created_at',
-      label: t(columnCommonKey('created')),
-      headerClassName: 'text-start',
-      cellClassName: 'text-start font-mono text-slate-400',
-      width: APP_TABLE_GRID_AUDIT_COLUMN_WIDTH,
-      card: { role: 'meta', label: t(columnCommonKey('created')), priority: 10 },
-      hideBelow: 'lg',
-      renderCell: (session) => formatDateYmd(session.createdAt),
-      sort: false,
-      filter: false,
-    },
-    {
       id: 'updated_at',
       label: t(columnCommonKey('updated')),
-      headerClassName: 'text-start',
-      cellClassName: 'text-start font-mono text-slate-400',
+      headerClassName: 'text-center',
+      cellClassName: `text-center font-mono text-xs tabular-nums ${TEXT_MUTED_CLASS}`,
       width: APP_TABLE_GRID_AUDIT_COLUMN_WIDTH,
       card: { role: 'meta', label: t(columnCommonKey('updated')), priority: 20 },
-      hideBelow: 'lg',
       renderCell: (session) => formatDateYmd(session.updatedAt),
       sort: false,
       filter: false,
@@ -156,35 +173,10 @@ export function createChatHistoryGridColumns(
     {
       id: 'actions',
       label: '',
-      headerClassName: 'text-end',
-      cellClassName: 'text-end',
-      width: ACTION_COLUMN_WIDTH,
+      layout: { hideable: false, resizable: false },
+      width: gridActionsColumnWidthForOverlayLastColumn(2),
       card: { role: 'actions' },
-      renderCell: (session) => (
-        <div className="flex items-center justify-end">
-          <ActionTooltip content={t('actions.view')}>
-            <button
-              type="button"
-              onClick={() => handlers.onView(session)}
-              className={`${ACTION_BUTTON_BASE_CLASS} text-cyan-600 hover:text-cyan-700 hover:bg-cyan-50`}
-              aria-label={t('actions.viewChatSession')}
-            >
-              <Eye className="h-3.5 w-3.5" />
-            </button>
-          </ActionTooltip>
-          <span className="mx-[3px] h-3 border-s border-slate-200" aria-hidden="true" />
-          <ActionTooltip content={t('actions.delete')}>
-            <button
-              type="button"
-              onClick={() => handlers.onDelete(session.id)}
-              className={`${ACTION_BUTTON_BASE_CLASS} text-rose-600 hover:text-rose-700 hover:bg-rose-50`}
-              aria-label={t('actions.deleteChatSession')}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          </ActionTooltip>
-        </div>
-      ),
+      renderCell: (session) => <AppGridRowActions actions={chatHistoryRowActions(session, handlers, t)} align="end" />,
       sort: false,
       filter: false,
     },

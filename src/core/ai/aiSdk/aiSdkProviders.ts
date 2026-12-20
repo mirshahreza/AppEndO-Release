@@ -7,7 +7,7 @@ import { createOllama } from 'ollama-ai-provider-v2';
 import type { AiProviderKind } from '../../../shared/api/contracts/ai/types';
 import { logger } from '../../logging/Logger';
 import type { IAiProvider } from '../IAiProvider';
-import { requiresOpenAiImagesApi } from '../providers/openAiModelRouting';
+import { isOpenAiReasoningModel, requiresOpenAiImagesApi } from '../providers/openAiModelRouting';
 import { finalizeOpenRouterBody } from '../providers/openRouterBody';
 import {
   checkOllamaConnection,
@@ -128,6 +128,8 @@ const openAi = (config: KindedConfig): IAiProvider => {
   if (requiresOpenAiImagesApi(config.modelId)) return createOpenAiImageChatProvider(config);
   const baseURL = trimSlash(config.baseUrl || OPENAI_API_BASE_URL);
   const official = isOfficialOpenAiBaseUrl(baseURL);
+  // Not stored: reasoning carries over turns only as encrypted content, which only reasoning models accept.
+  const encryptedReasoning = official && isOpenAiReasoningModel(config.modelId);
   const provider = createOpenAI({
     apiKey: config.apiKey,
     baseURL,
@@ -149,7 +151,8 @@ const openAi = (config: KindedConfig): IAiProvider => {
         : undefined;
       return {
         openai: {
-          ...(official ? { store: false, include: ['reasoning.encrypted_content'] } : {}),
+          ...(official ? { store: false } : {}),
+          ...(encryptedReasoning ? { include: ['reasoning.encrypted_content'] } : {}),
           // AppEndO tool schemas are not written for OpenAI strict mode.
           strictJsonSchema: false,
           ...(promptCacheKey ? { promptCacheKey } : {}),

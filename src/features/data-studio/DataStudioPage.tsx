@@ -18,7 +18,10 @@ import { ListPageToolbarScrollRoot } from '../../shared/ui/list-page/listPageToo
 import { PAGE_GUIDE_EN } from '../../core/culture/translations/pageGuideEn';
 import { pageGuideLocalProps } from '../../shared/ui/shell/pageGuide/pageGuideChrome';
 import { DataSourceConnectionSelect } from '../../shared/data-sources/DataSourceConnectionSelect';
-import { DATA_STUDIO_EXPLORER_OBJECT_KIND_OPTIONS } from './lib/explorerObjectKinds';
+import {
+  DATA_STUDIO_EXPLORER_OBJECT_KIND_LABEL_KEYS,
+  DATA_STUDIO_EXPLORER_OBJECT_KIND_OPTIONS,
+} from './lib/explorerObjectKinds';
 import { DeleteSchemaObjectDialog } from './components/DeleteSchemaObjectDialog';
 import { DeleteDataApiDialog } from './components/DeleteDataApiDialog';
 import { TruncateTableDialog } from './components/TruncateTableDialog';
@@ -220,7 +223,7 @@ export const DataStudioPage: React.FC<DataStudioPageProps> = ({ renderRecordPoli
               onChange={page.setSelectedDataSourceId}
               dataSources={page.dataSources}
               disabled={page.isEmptyConnections}
-              ariaLabel="Data source connection"
+              ariaLabel={t('dataStudio.toolbar.connectionAriaLabel')}
             />
           </div>
           <div
@@ -235,12 +238,12 @@ export const DataStudioPage: React.FC<DataStudioPageProps> = ({ renderRecordPoli
               size="sm"
               value={page.objectKind}
               onChange={(event) => page.setObjectKind(event.target.value as typeof page.objectKind)}
-              ariaLabel="Schema object type"
+              ariaLabel={t('dataStudio.toolbar.objectKindAriaLabel')}
               disabled={!page.selectedDataSourceId}
             >
               {DATA_STUDIO_EXPLORER_OBJECT_KIND_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(DATA_STUDIO_EXPLORER_OBJECT_KIND_LABEL_KEYS[option.value])}
                 </option>
               ))}
             </UiSelect>
@@ -248,7 +251,8 @@ export const DataStudioPage: React.FC<DataStudioPageProps> = ({ renderRecordPoli
           <ToolbarSearchInput
             value={page.searchInput}
             onChange={page.setSearchInput}
-            placeholder="Filter objects…"
+            placeholder={t('dataStudio.toolbar.searchPlaceholder')}
+            ariaLabel={t('dataStudio.toolbar.searchAriaLabel')}
             disabled={!page.selectedDataSourceId}
           />
         </div>
@@ -265,7 +269,7 @@ export const DataStudioPage: React.FC<DataStudioPageProps> = ({ renderRecordPoli
             actions={[
               {
                 id: 'sync-models',
-                label: 'Sync Models',
+                label: t('dataStudio.toolbar.syncModels'),
                 icon: <RefreshCcw className={cn('h-3.5 w-3.5', page.syncModels.state.isRunning && 'animate-spin')} aria-hidden="true" />,
                 intent: 'utility',
                 disabled: !page.selectedDataSourceId || page.syncModels.state.isRunning,
@@ -297,8 +301,8 @@ export const DataStudioPage: React.FC<DataStudioPageProps> = ({ renderRecordPoli
         isRetrying={page.isRefreshing}
         emptyMessage={
           page.isEmptyConnections
-            ? 'No data source connections are configured.'
-            : 'No objects found for the selected connection and type.'
+            ? t('dataStudio.list.noConnections')
+            : t('dataStudio.list.empty')
         }
         onScroll={page.handleGridScroll}
       />

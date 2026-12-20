@@ -39,7 +39,8 @@ const nextTabId = (): string => {
   return `tab-${tabIdCounter}-${Math.random().toString(36).slice(2, 7)}`;
 };
 
-export function createBlankTab(name = "Untitled request"): WorkshopTab {
+/** `name` is the display name for a new tab; callers pass the translated `apiTalk.request.untitled`. */
+export function createBlankTab(name: string): WorkshopTab {
   return {
     id: nextTabId(),
     name,

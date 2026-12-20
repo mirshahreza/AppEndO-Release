@@ -1,0 +1,13 @@
+---
+description: In-app notifications — InAppNotificationsWorkspace entry
+globs:
+  - src/features/in-app-notifications/**
+alwaysApply: false
+---
+
+# In-app notifications (`pageKey: in-app-notifications`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "in-app-notifications" })`
+- **Surface:** workspace `src/features/in-app-notifications/components/InAppNotificationsWorkspace.tsx` · page `src/features/in-app-notifications/InAppNotificationsPage.tsx` → `core:InAppNotifications`
+- **Edit lock:** page is **locked** under policy `all-locked` — do **not** edit these paths unless the operator's **current prompt** explicitly names `pageKey: in-app-notifications`, route `in-app-notifications`, or this page label.
+- **Policy:** `.cursor/rules/operator-page-edit-lock.mdc` · manifest `docs/ai/page-edit-locks.json`

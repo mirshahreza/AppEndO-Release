@@ -11,10 +11,6 @@ export const formatChatSessionTokenTotals = (
   formatSessionTokenTotalsLabel(session) ?? '-'
 );
 
-export const formatChatSessionTokenCount = (tokens: number): string => (
-  formatApproxTokensK(tokens)
-);
-
 export const getMutationError = (
   data: { success?: boolean; error?: string },
   fallback: string,

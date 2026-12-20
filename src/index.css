@@ -55,7 +55,7 @@
 
 @theme {
 	/* Primary brand — runtime overrides via --app-accent-* on :root */
-	--color-primary-500: var(--app-accent-500, #00a28a);
+	--color-primary-500: var(--app-accent-500, #038387);
 	--color-primary-600: var(--app-accent-600, #008f79);
 	--color-primary-700: var(--app-accent-700, #0f8f7a);
 	--color-primary-subtle: var(--app-accent-subtle, #eaf7f5);
@@ -93,7 +93,7 @@
 	--color-sky-glow-a14: rgb(var(--app-accent-tertiary-rgb, 0 110 150) / 0.15);
 	--color-cyan-glow-a14: rgb(var(--app-accent-tertiary-rgb, 0 110 150) / 0.15);
 	--color-cyan-glow-a18: rgb(var(--app-accent-tertiary-rgb, 0 110 150) / 0.2);
-	--color-picker-default: var(--app-accent-500, #00a28a);
+	--color-picker-default: var(--app-accent-500, #038387);
 
 	--color-ink-a07: rgb(15 23 42 / 0.07);
 	--color-ink-a14: rgb(15 23 42 / 0.14);
@@ -148,10 +148,10 @@
 	--color-nav-active: var(--app-nav-item-active-bg, #f8fafc);
 
 	/* Decorative pattern accents — live accent, not a slate wash. */
-	--color-pattern-grid-line: rgb(var(--app-accent-rgb, 0 162 138) / 0.42);
-	--color-primary-glow-a055: rgb(var(--app-accent-rgb, 0 162 138) / 0.16);
-	--color-primary-glow-a03: rgb(var(--app-accent-rgb, 0 162 138) / 0.11);
-	--color-primary-glow-a02: rgb(var(--app-accent-rgb, 0 162 138) / 0.07);
+	--color-pattern-grid-line: rgb(var(--app-accent-rgb, 7 132 136) / 0.42);
+	--color-primary-glow-a055: rgb(var(--app-accent-rgb, 7 132 136) / 0.16);
+	--color-primary-glow-a03: rgb(var(--app-accent-rgb, 7 132 136) / 0.11);
+	--color-primary-glow-a02: rgb(var(--app-accent-rgb, 7 132 136) / 0.07);
 	--color-emerald-glow-a035: rgb(16 185 129 / 0.09);
 	--color-slate-border-a06: rgb(15 23 42 / 0.06);
 
@@ -160,15 +160,15 @@
 		-6px 0 16px -8px rgb(15 23 42 / 0.045);
 	--shadow-nav-group-inset: none;
 	--shadow-nav-separator-outset: 0 1px 0 rgb(15 23 42 / 0.04);
-	--shadow-nav-active: 0 1px 3px rgb(var(--app-accent-rgb, 0 162 138) / 0.12), 0 0 0 1px rgb(var(--app-accent-rgb, 0 162 138) / 0.08);
-	--shadow-nav-active-strong: inset 0 1px 0 rgb(255 255 255 / 0.94), inset 0 0 0 1px rgb(var(--app-accent-rgb, 0 162 138) / 0.07), 0 2px 10px rgb(var(--app-accent-rgb, 0 162 138) / 0.12), 0 1px 4px rgb(0 0 0 / 0.06);
-	--shadow-emerald-glow-md: 0 0 18px rgb(var(--app-accent-rgb, 0 162 138) / 0.34);
+	--shadow-nav-active: 0 1px 3px rgb(var(--app-accent-rgb, 7 132 136) / 0.12), 0 0 0 1px rgb(var(--app-accent-rgb, 7 132 136) / 0.08);
+	--shadow-nav-active-strong: inset 0 1px 0 rgb(255 255 255 / 0.94), inset 0 0 0 1px rgb(var(--app-accent-rgb, 7 132 136) / 0.07), 0 2px 10px rgb(var(--app-accent-rgb, 7 132 136) / 0.12), 0 1px 4px rgb(0 0 0 / 0.06);
+	--shadow-emerald-glow-md: 0 0 18px rgb(var(--app-accent-rgb, 7 132 136) / 0.34);
 	--shadow-indigo-glow-md: 0 0 14px rgb(var(--app-accent-secondary-rgb, 0 130 120) / 0.34);
 	--shadow-elevated-modal: 0 30px 80px var(--color-ink-a14), 0 8px 24px var(--color-ink-a08);
-	--shadow-cyan-ring-sm: 0 0 0 2px rgb(var(--app-accent-rgb, 0 162 138) / 0.18);
-	--shadow-cyan-ring-md: 0 0 0 2px rgb(var(--app-accent-rgb, 0 162 138) / 0.26);
+	--shadow-cyan-ring-sm: 0 0 0 2px rgb(var(--app-accent-rgb, 7 132 136) / 0.18);
+	--shadow-cyan-ring-md: 0 0 0 2px rgb(var(--app-accent-rgb, 7 132 136) / 0.26);
 	--shadow-inset-surface-highlight: inset 0 1px 0 rgb(255 255 255 / 0.9);
-	--shadow-logo-text-highlight: 0 1px 0 rgb(255 255 255 / 0.6), 0 2px 6px rgb(var(--app-accent-rgb, 0 162 138) / 0.24);
+	--shadow-logo-text-highlight: 0 1px 0 rgb(255 255 255 / 0.6), 0 2px 6px rgb(var(--app-accent-rgb, 7 132 136) / 0.24);
 	--drop-shadow-logo-text-highlight: var(--shadow-logo-text-highlight);
 
 	--font-sans: var(--culture-font-sans, ui-sans-serif, system-ui, sans-serif);
@@ -227,7 +227,7 @@ body,
 }
 
 .ui-scroll-area-nudge[data-nudge-mark="icon"]:hover:not(:disabled) {
-	color: rgb(var(--app-accent-rgb, 0 162 138) / 0.92);
+	color: rgb(var(--app-accent-rgb, 7 132 136) / 0.92);
 	background: transparent;
 }
 
@@ -238,13 +238,13 @@ body,
 }
 
 .ui-scroll-area-nudge[data-nudge-mark="button"]:hover:not(:disabled) {
-	color: rgb(var(--app-accent-rgb, 0 162 138) / 0.92);
+	color: rgb(var(--app-accent-rgb, 7 132 136) / 0.92);
 	background: rgb(15 23 42 / 0.08);
 	border-color: rgb(15 23 42 / 0.16);
 }
 
 .ui-scroll-area-nudge:focus-visible {
-	outline: 2px solid rgb(var(--app-accent-rgb, 0 162 138) / 0.4);
+	outline: 2px solid rgb(var(--app-accent-rgb, 7 132 136) / 0.4);
 	outline-offset: 2px;
 }
 
@@ -465,22 +465,22 @@ html.is-scrolling * {
 }
 
 :root {
-	--app-accent-500: #00a28a;
-	--app-accent-600: #008f79;
-	--app-accent-700: #0f8f7a;
-	--app-accent-subtle: #eaf7f5;
-	--app-accent-muted: #f4f6f6;
-	--app-accent-soft: #fafbfb;
-	--app-accent-wash: #e9efee;
-	--app-accent-wash-strong: #dbe8e6;
-	--app-accent-border: #e3ebe8;
-	--app-accent-border-strong: #d5e0dc;
-	--app-accent-rgb: 0 162 138;
-	--app-accent-secondary-rgb: 0 130 120;
-	--app-accent-tertiary-rgb: 0 110 150;
-	--app-logo-from: #00a28a;
-	--app-logo-via: #0d9f8f;
-	--app-logo-to: #1a7fa8;
+	--app-accent-500: #038387;
+	--app-accent-600: #078488;
+	--app-accent-700: #077f83;
+	--app-accent-subtle: #d8ebeb;
+	--app-accent-muted: #f3f6f6;
+	--app-accent-soft: #f8f9f9;
+	--app-accent-wash: #f3f5f5;
+	--app-accent-wash-strong: #e8eeee;
+	--app-accent-border: #dbe3e3;
+	--app-accent-border-strong: #cedbdb;
+	--app-accent-rgb: 7 132 136;
+	--app-accent-secondary-rgb: 31 59 136;
+	--app-accent-tertiary-rgb: 139 75 48;
+	--app-logo-from: #038387;
+	--app-logo-via: #1f3b88;
+	--app-logo-to: #8b4b30;
 	--gradient-app-logo: linear-gradient(
 		105deg,
 		var(--app-logo-from) 0%,
@@ -490,13 +490,14 @@ html.is-scrolling * {
 	--app-shell-bg: #f8fafc;
 	/* Nested-editor inspector: 50px wider than w-80; 3.5% accent into --app-accent-soft (sidebar-paper whisper). */
 	--app-inspector-rail-width: 370px;
-	--app-inspector-rail-bg: color-mix(in srgb, rgb(var(--app-accent-rgb, 0 162 138)) 3.5%, var(--app-accent-soft, var(--app-shell-bg, #f8fafc)));
-	--app-inspector-rail-border: color-mix(in srgb, rgb(var(--app-accent-rgb, 0 162 138)) 6%, var(--app-shell-content-border, #e2e8f0));
+	--app-inspector-rail-bg: color-mix(in srgb, rgb(var(--app-accent-rgb, 7 132 136)) 3.5%, var(--app-accent-soft, var(--app-shell-bg, #f8fafc)));
+	--app-inspector-rail-border: color-mix(in srgb, rgb(var(--app-accent-rgb, 7 132 136)) 6%, var(--app-shell-content-border, #e2e8f0));
 	--app-inspector-rail-card-border: var(--app-shell-content-border, #e2e8f0);
 	/* Non-list responsive card grids — see surfaceClasses.ts RESPONSIVE_CARD_GRID_* */
 	--app-responsive-card-grid-min-simple: 16rem;
 	--app-responsive-card-grid-min-informational: 20rem;
-	--app-atmosphere-geometry: on;
+	/* Geometric shapes default off in Studio (owner decision 3, #116); a theme turns them on explicitly. */
+	--app-atmosphere-geometry: off;
 	--app-sidebar-fill-opacity: 0%;
 	--app-header-fill-opacity: 0%;
 	--app-menu-texture-opacity: 0%;
@@ -521,6 +522,10 @@ html.is-scrolling * {
 
 	--app-surface-soft: #fcfcfc;
 	--app-radius-control: 6px;
+	/* HeroUI selection controls and focus ring follow the app accent (ui-design-system.md §1 Tier 1 item 7). */
+	--accent: var(--app-accent-600);
+	--accent-foreground: #ffffff;
+	--focus: var(--app-accent-500);
 	--app-field-border: var(--color-border-field);
 
 	/* Pattern mask fades (shell line textures) */
@@ -555,19 +560,24 @@ html.is-scrolling * {
 	--gradient-auth-orbit: conic-gradient(from 120deg, transparent 0deg, var(--color-primary-glow-a03) 42deg, transparent 78deg, transparent 192deg, var(--color-indigo-glow-a20) 238deg, transparent 288deg);
 	--gradient-pattern-about-grid: linear-gradient(to right, var(--color-ink-a08) 1px, transparent 1px), linear-gradient(to bottom, var(--color-ink-a08) 1px, transparent 1px);
 	--gradient-pattern-about-header-grid: linear-gradient(to right, var(--color-ink-a07) 1px, transparent 1px), linear-gradient(to bottom, var(--color-ink-a07) 1px, transparent 1px);
-	--app-radius-xs: 0.0625rem;
-	--app-radius-sm: 0.125rem;
+	/* Radius scale 2 · 4 · 6 · 8 (ui-design-system.md §4, #116): monotonic; xl and larger capped at 8px. */
+	--app-radius-xs: 0.125rem;
+	--app-radius-sm: 0.25rem;
 	--app-radius-md: 0.375rem;
-	--app-radius-lg: 0.25rem;
-	--app-radius-xl: 0.375rem;
+	--app-radius-lg: 0.5rem;
+	--app-radius-xl: 0.5rem;
 	--app-radius-2xl: 0.5rem;
-	--app-radius-3xl: 0.75rem;
+	--app-radius-3xl: 0.5rem;
 
 	--admin-shell-sidebar-width: 250px;
 	--admin-shell-sidebar-width-collapsed: 81px;
+
+	/* Pinned grid column divider: +1 draws on the physical left (inline-start in LTR). */
+	--app-table-grid-pin-edge-sign: 1;
 }
 
 [dir='rtl'] {
+	--app-table-grid-pin-edge-sign: -1;
 	--shadow-content-host: 6px 0 16px -8px rgb(15 23 42 / 0.045);
 	--gradient-shell-atmosphere:
 		radial-gradient(ellipse 100% 68% at 106% -10%, rgb(var(--app-accent-rgb) / 0.16) 0%, transparent 50%),
@@ -582,7 +592,8 @@ html.is-scrolling * {
 	--gradient-pattern-header-darken: linear-gradient(270deg, rgb(15 23 42 / 0.02) 0%, rgb(15 23 42 / 0.04) 100%);
 }
 
-/* Global override: halve the most used corner-radius utilities across the app. */
+/* Named rounded-* utilities follow --app-radius-* (a portal theme may scale the scale, never reorder it). */
+.rounded-xs { border-radius: var(--app-radius-xs) !important; }
 .rounded-sm { border-radius: var(--app-radius-sm) !important; }
 .rounded { border-radius: var(--app-radius-md) !important; }
 .rounded-md { border-radius: var(--app-radius-md) !important; }
@@ -599,7 +610,7 @@ input,
 select,
 textarea,
 button {
-	border-radius: var(--app-radius-lg);
+	border-radius: var(--app-radius-control);
 }
 
 /* Keep text inputs and selects white in all states across the app. */
@@ -831,6 +842,11 @@ input.toolbar-page-search-input[type="text"] {
     overflow: hidden;
   }
 
+  /* Header title row: keep the inline gap between title, separator and description (sm+ row layout). */
+  .page-toolbar .page-header-title-row.flex.w-full.flex-col {
+    column-gap: 0.625rem !important;
+  }
+
   .page-toolbar [data-slot="input-wrapper"],
   .page-toolbar [data-slot="inputWrapper"] {
     height: 2rem !important;
@@ -1058,7 +1074,7 @@ input[type="reset"]:disabled,
 .menu-line-pattern::before {
 	opacity: 1;
 	background-image:
-		radial-gradient(circle, rgb(var(--app-accent-rgb, 0 162 138) / 0.78) 0.78px, transparent 1.02px),
+		radial-gradient(circle, rgb(var(--app-accent-rgb, 7 132 136) / 0.78) 0.78px, transparent 1.02px),
 		radial-gradient(circle, rgb(var(--app-accent-secondary-rgb, 0 130 120) / 0.55) 0.58px, transparent 0.88px),
 		repeating-linear-gradient(
 			var(--pattern-menu-angle),
@@ -1084,7 +1100,7 @@ input[type="reset"]:disabled,
 .header-line-pattern::before {
 	opacity: 1;
 	background-image:
-		radial-gradient(circle, rgb(var(--app-accent-rgb, 0 162 138) / 0.3) 0.55px, transparent 0.8px),
+		radial-gradient(circle, rgb(var(--app-accent-rgb, 7 132 136) / 0.3) 0.55px, transparent 0.8px),
 		radial-gradient(circle, rgb(var(--app-accent-secondary-rgb, 0 130 120) / 0.18) 0.42px, transparent 0.7px),
 		repeating-linear-gradient(
 			var(--pattern-header-angle),
@@ -1411,12 +1427,12 @@ html[data-loading-identity='private-vertical'][data-boot-splash-logo-locked='1']
 	opacity: 0.75;
 	border: none;
 	background:
-		radial-gradient(ellipse 85% 70% at 28% 22%, rgb(var(--app-accent-rgb, 0 162 138) / 0.16) 0%, transparent 58%),
-		radial-gradient(ellipse 75% 65% at 72% 78%, rgb(var(--app-accent-secondary-rgb, var(--app-accent-rgb, 0 162 138)) / 0.1) 0%, transparent 55%),
-		radial-gradient(ellipse 55% 45% at 88% 88%, rgb(var(--app-accent-tertiary-rgb, var(--app-accent-rgb, 0 162 138)) / 0.12) 0%, transparent 62%);
+		radial-gradient(ellipse 85% 70% at 28% 22%, rgb(var(--app-accent-rgb, 7 132 136) / 0.16) 0%, transparent 58%),
+		radial-gradient(ellipse 75% 65% at 72% 78%, rgb(var(--app-accent-secondary-rgb, var(--app-accent-rgb, 7 132 136)) / 0.1) 0%, transparent 55%),
+		radial-gradient(ellipse 55% 45% at 88% 88%, rgb(var(--app-accent-tertiary-rgb, var(--app-accent-rgb, 7 132 136)) / 0.12) 0%, transparent 62%);
 	box-shadow:
-		0 0 0 1px rgb(var(--app-accent-rgb, 0 162 138) / 0.12),
-		0 14px 40px -12px rgb(var(--app-accent-rgb, 0 162 138) / 0.22),
+		0 0 0 1px rgb(var(--app-accent-rgb, 7 132 136) / 0.12),
+		0 14px 40px -12px rgb(var(--app-accent-rgb, 7 132 136) / 0.22),
 		inset 0 1px 0 rgb(255 255 255 / 0.42);
 }
 
@@ -1464,12 +1480,12 @@ html:not([data-loading-identity='private-vertical']) .app-boot-logo-stage--squar
 	border-radius: 0.5rem;
 	background: radial-gradient(
 		ellipse 88% 78% at 50% 45%,
-		color-mix(in srgb, var(--app-route-loading-accent, var(--app-accent-500, #00a28a)) 14%, transparent) 0%,
+		color-mix(in srgb, var(--app-route-loading-accent, var(--app-accent-500, #038387)) 14%, transparent) 0%,
 		transparent 65%
 	);
 	box-shadow:
-		0 0 0 1px rgb(var(--app-accent-rgb, 0 162 138) / 0.08),
-		0 12px 34px -14px rgb(var(--app-accent-rgb, 0 162 138) / 0.18);
+		0 0 0 1px rgb(var(--app-accent-rgb, 7 132 136) / 0.08),
+		0 12px 34px -14px rgb(var(--app-accent-rgb, 7 132 136) / 0.18);
 }
 
 .app-route-loading--private-vertical .app-route-loading__logo-stage--square .app-route-loading__logo,
@@ -1485,12 +1501,12 @@ html[data-loading-identity='private-vertical'] .app-boot-logo-stage--square .app
 	border: none;
 	background: radial-gradient(
 		ellipse 90% 80% at 50% 50%,
-		color-mix(in srgb, var(--app-route-loading-accent, var(--app-accent-500, #00a28a)) 12%, transparent) 0%,
+		color-mix(in srgb, var(--app-route-loading-accent, var(--app-accent-500, #038387)) 12%, transparent) 0%,
 		transparent 68%
 	);
 	box-shadow:
-		0 0 0 1px rgb(var(--app-accent-rgb, 0 162 138) / 0.08),
-		0 12px 36px -14px rgb(var(--app-accent-rgb, 0 162 138) / 0.16),
+		0 0 0 1px rgb(var(--app-accent-rgb, 7 132 136) / 0.08),
+		0 12px 36px -14px rgb(var(--app-accent-rgb, 7 132 136) / 0.16),
 		inset 0 1px 0 rgb(255 255 255 / 0.35);
 }
 
@@ -1767,9 +1783,9 @@ header.admin-shell-chrome:not(:has(.admin-shell-chrome-finish)),
 	background: linear-gradient(
 		180deg,
 		transparent 0%,
-		rgb(var(--app-accent-rgb, 0 162 138) / 0.32) 18%,
+		rgb(var(--app-accent-rgb, 7 132 136) / 0.32) 18%,
 		rgb(var(--app-accent-secondary-rgb, 0 130 120) / 0.22) 52%,
-		rgb(var(--app-accent-rgb, 0 162 138) / 0.16) 82%,
+		rgb(var(--app-accent-rgb, 7 132 136) / 0.16) 82%,
 		transparent 100%
 	);
 }
@@ -1806,9 +1822,9 @@ header.admin-shell-chrome::before,
 	background: linear-gradient(
 		90deg,
 		transparent 0%,
-		rgb(var(--app-accent-rgb, 0 162 138) / 0.3) 18%,
+		rgb(var(--app-accent-rgb, 7 132 136) / 0.3) 18%,
 		rgb(var(--app-accent-secondary-rgb, 0 130 120) / 0.2) 52%,
-		rgb(var(--app-accent-rgb, 0 162 138) / 0.14) 82%,
+		rgb(var(--app-accent-rgb, 7 132 136) / 0.14) 82%,
 		transparent 100%
 	);
 }
@@ -1932,7 +1948,7 @@ header.admin-shell-chrome::before,
 	margin: 0;
 	padding-block: 9px;
 	padding-inline: 8px;
-	border: 1px solid color-mix(in srgb, var(--app-accent-500, #00a28a) 22%, white);
+	border: 1px solid color-mix(in srgb, var(--app-accent-500, #038387) 22%, white);
 	border-radius: var(--app-radius-control, 6px);
 	background-color: color-mix(in srgb, #ffffff 82%, transparent);
 	background-image: none;
@@ -1985,7 +2001,7 @@ header.admin-shell-chrome::before,
 		repeating-linear-gradient(
 			62deg,
 			transparent 0 5px,
-			rgb(var(--app-accent-rgb, 0 162 138) / 0.16) 5px 5.45px
+			rgb(var(--app-accent-rgb, 7 132 136) / 0.16) 5px 5.45px
 		);
 }
 
@@ -2267,12 +2283,12 @@ header.admin-shell-chrome::before,
 }
 
 .admin-nav-item-collapsed.admin-nav-item-active {
-	background-color: color-mix(in srgb, var(--color-nav-item-active-bg) 94%, rgb(var(--app-accent-rgb, 0 162 138)) 6%);
+	background-color: color-mix(in srgb, var(--color-nav-item-active-bg) 94%, rgb(var(--app-accent-rgb, 7 132 136)) 6%);
 	background-image: linear-gradient(
 		135deg,
-		color-mix(in srgb, #ffffff 95%, rgb(var(--app-accent-rgb, 0 162 138)) 5%) 0%,
-		color-mix(in srgb, var(--app-accent-subtle) 90%, rgb(var(--app-accent-rgb, 0 162 138)) 10%) 42%,
-		color-mix(in srgb, #ffffff 96%, rgb(var(--app-accent-rgb, 0 162 138)) 4%) 100%
+		color-mix(in srgb, #ffffff 95%, rgb(var(--app-accent-rgb, 7 132 136)) 5%) 0%,
+		color-mix(in srgb, var(--app-accent-subtle) 90%, rgb(var(--app-accent-rgb, 7 132 136)) 10%) 42%,
+		color-mix(in srgb, #ffffff 96%, rgb(var(--app-accent-rgb, 7 132 136)) 4%) 100%
 	);
 }
 
@@ -2344,10 +2360,10 @@ header.admin-shell-chrome::before,
 	border: 1px solid var(--color-shell-content-border);
 	background-color: #ffffff;
 	box-shadow:
-		0 16px 40px -12px rgb(var(--app-accent-rgb, 0 162 138) / 0.22),
+		0 16px 40px -12px rgb(var(--app-accent-rgb, 7 132 136) / 0.22),
 		0 6px 16px -4px rgb(0 0 0 / 0.1),
 		inset 0 1px 0 rgb(255 255 255 / 0.9),
-		0 0 0 1px rgb(var(--app-accent-rgb, 0 162 138) / 0.08);
+		0 0 0 1px rgb(var(--app-accent-rgb, 7 132 136) / 0.08);
 	padding: 0.5rem 0.25rem;
 }
 
@@ -2429,7 +2445,7 @@ header.admin-shell-chrome::before,
 	background: conic-gradient(
 		from 0deg,
 		transparent 0deg 250deg,
-		rgb(var(--app-accent-rgb, 0 162 138) / 0.7) 285deg,
+		rgb(var(--app-accent-rgb, 7 132 136) / 0.7) 285deg,
 		rgb(var(--app-accent-secondary-rgb, 0 130 120) / 0.55) 315deg,
 		transparent 350deg 360deg
 	);
@@ -2454,7 +2470,7 @@ header.admin-shell-chrome::before,
 	background: conic-gradient(
 		from 160deg,
 		transparent 0deg 300deg,
-		rgb(var(--app-accent-rgb, 0 162 138) / 0.28) 328deg,
+		rgb(var(--app-accent-rgb, 7 132 136) / 0.28) 328deg,
 		transparent 360deg
 	);
 	animation: profile-avatar-orbit-spin 14s linear infinite reverse;
@@ -2475,7 +2491,7 @@ header.admin-shell-chrome::before,
 }
 
 .install-wizard-backdrop {
-	--atmosphere-primary: var(--app-accent-rgb, 0 162 138);
+	--atmosphere-primary: var(--app-accent-rgb, 7 132 136);
 	--atmosphere-secondary: var(--app-accent-secondary-rgb, 0 130 120);
 	--atmosphere-tertiary: var(--app-accent-tertiary-rgb, 0 110 150);
 	opacity: 0.2;
@@ -4153,7 +4169,7 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 
 .circuit-trace-field__orbits {
 	fill: none;
-	stroke: rgb(var(--app-accent-rgb, 0 162 138) / 0.12);
+	stroke: rgb(var(--app-accent-rgb, 7 132 136) / 0.12);
 	stroke-width: 1;
 	transform-box: fill-box;
 	transform-origin: center;
@@ -4162,29 +4178,29 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 
 .circuit-trace-field__grid {
 	fill: none;
-	stroke: rgb(var(--app-accent-rgb, 0 162 138) / 0.07);
+	stroke: rgb(var(--app-accent-rgb, 7 132 136) / 0.07);
 	stroke-width: 1;
 }
 
 .circuit-trace-field__geometry {
 	fill: none;
-	stroke: rgb(var(--app-accent-rgb, 0 162 138) / 0.1);
+	stroke: rgb(var(--app-accent-rgb, 7 132 136) / 0.1);
 	stroke-width: 1.25;
 }
 
 .circuit-trace-field__group {
 	fill: none;
-	stroke: rgb(var(--app-accent-rgb, 0 162 138) / 0.2);
+	stroke: rgb(var(--app-accent-rgb, 7 132 136) / 0.2);
 	stroke-width: 1.5;
 	stroke-linecap: round;
 	stroke-linejoin: round;
 	stroke-dasharray: 6 10;
-	filter: drop-shadow(0 0 4px rgb(var(--app-accent-rgb, 0 162 138) / 0.28));
+	filter: drop-shadow(0 0 4px rgb(var(--app-accent-rgb, 7 132 136) / 0.28));
 	animation: circuit-trace-flow 42s linear infinite;
 }
 
 .circuit-trace-field__group circle {
-	fill: rgb(var(--app-accent-rgb, 0 162 138) / 0.35);
+	fill: rgb(var(--app-accent-rgb, 7 132 136) / 0.35);
 	stroke: none;
 	filter: none;
 }
@@ -4224,7 +4240,7 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 	background: rgb(255 255 255 / 0.82);
 	box-shadow:
 		0 8px 18px rgb(15 23 42 / 0.07),
-		0 0 0 1px rgb(var(--app-accent-rgb, 0 162 138) / 0.14);
+		0 0 0 1px rgb(var(--app-accent-rgb, 7 132 136) / 0.14);
 	animation: tech-chip-glow 3.8s ease-in-out infinite;
 	transition: transform 0.25s ease, box-shadow 0.25s ease;
 	cursor: default;
@@ -4233,7 +4249,7 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 .tech-chip:hover {
 	transform: scale(1.1);
 	box-shadow:
-		0 0 18px rgb(var(--app-accent-rgb, 0 162 138) / 0.48),
+		0 0 18px rgb(var(--app-accent-rgb, 7 132 136) / 0.48),
 		0 10px 22px rgb(15 23 42 / 0.1);
 }
 
@@ -4244,16 +4260,16 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 }
 
 @keyframes tech-chip-glow {
-	0%, 100% { box-shadow: 0 8px 18px rgb(15 23 42 / 0.07), 0 0 0 1px rgb(var(--app-accent-rgb, 0 162 138) / 0.14); }
-	50% { box-shadow: 0 8px 18px rgb(15 23 42 / 0.07), 0 0 12px rgb(var(--app-accent-rgb, 0 162 138) / 0.32); }
+	0%, 100% { box-shadow: 0 8px 18px rgb(15 23 42 / 0.07), 0 0 0 1px rgb(var(--app-accent-rgb, 7 132 136) / 0.14); }
+	50% { box-shadow: 0 8px 18px rgb(15 23 42 / 0.07), 0 0 12px rgb(var(--app-accent-rgb, 7 132 136) / 0.32); }
 }
 
 .terminal-chrome {
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
-	border-bottom: 1px solid rgb(var(--app-accent-rgb, 0 162 138) / 0.12);
-	background: linear-gradient(180deg, rgb(var(--app-accent-rgb, 0 162 138) / 0.05), transparent);
+	border-bottom: 1px solid rgb(var(--app-accent-rgb, 7 132 136) / 0.12);
+	background: linear-gradient(180deg, rgb(var(--app-accent-rgb, 7 132 136) / 0.05), transparent);
 }
 
 .terminal-chrome__dot {
@@ -4391,14 +4407,14 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 	0%,
 	100% {
 		transform: translate3d(0, 0, 0) scale(1) rotateX(0deg) rotateY(0deg);
-		box-shadow: 0 0 0 0 rgb(var(--app-accent-rgb, 0 162 138) / 0);
+		box-shadow: 0 0 0 0 rgb(var(--app-accent-rgb, 7 132 136) / 0);
 	}
 	38% {
 		transform: translate3d(0, -1px, 14px) scale(1.075)
 			rotateX(var(--appendo-tilt-x, -3deg)) rotateY(var(--appendo-tilt-y, 4deg));
 		box-shadow:
-			0 0 0 1px rgb(var(--app-accent-rgb, 0 162 138) / 0.18),
-			0 10px 22px rgb(var(--app-accent-rgb, 0 162 138) / 0.14),
+			0 0 0 1px rgb(var(--app-accent-rgb, 7 132 136) / 0.18),
+			0 10px 22px rgb(var(--app-accent-rgb, 7 132 136) / 0.14),
 			0 3px 8px rgb(15 23 42 / 0.08);
 	}
 	62% {
@@ -4406,8 +4422,8 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 			rotateX(calc(var(--appendo-tilt-x, -3deg) * 0.35))
 			rotateY(calc(var(--appendo-tilt-y, 4deg) * 0.35));
 		box-shadow:
-			0 0 0 1px rgb(var(--app-accent-rgb, 0 162 138) / 0.08),
-			0 4px 10px rgb(var(--app-accent-rgb, 0 162 138) / 0.08),
+			0 0 0 1px rgb(var(--app-accent-rgb, 7 132 136) / 0.08),
+			0 4px 10px rgb(var(--app-accent-rgb, 7 132 136) / 0.08),
 			0 1px 4px rgb(15 23 42 / 0.05);
 	}
 }
@@ -4418,7 +4434,7 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 		color: rgb(148 163 184);
 	}
 	40% {
-		color: rgb(var(--app-accent-rgb, 0 162 138));
+		color: rgb(var(--app-accent-rgb, 7 132 136));
 	}
 	70% {
 		color: rgb(124 58 237);
@@ -4429,7 +4445,7 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 	background-image: linear-gradient(
 		90deg,
 		currentColor 0%,
-		rgb(var(--app-accent-rgb, 0 162 138)) 42%,
+		rgb(var(--app-accent-rgb, 7 132 136)) 42%,
 		rgb(124 58 237) 58%,
 		currentColor 100%
 	);
@@ -4478,7 +4494,7 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 	letter-spacing: 0.06em;
 	background-image: linear-gradient(
 		120deg,
-		rgb(var(--app-accent-rgb, 0 162 138)),
+		rgb(var(--app-accent-rgb, 7 132 136)),
 		rgb(124 58 237)
 	);
 	-webkit-background-clip: text;

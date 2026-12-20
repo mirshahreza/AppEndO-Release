@@ -75,6 +75,26 @@ export const supportsOpenAiResponsesImageGeneration = (modelId: string): boolean
   return RESPONSES_IMAGE_GENERATION_MODEL_PATTERNS.some((pattern) => pattern.test(normalized));
 };
 
+/** Reasoning models (o-series, GPT-5 family, Codex); the GPT-5 chat aliases are not reasoning models. */
+const REASONING_MODEL_PATTERNS = [
+  /^o\d/,
+  /^gpt-5(?:\.|$|-)/,
+  /^codex-/,
+];
+const NON_REASONING_MODEL_PATTERNS = [/^gpt-5(?:\.\d+)?-chat(?:-|$)/];
+
+/**
+ * Whether the model reasons, so the Responses API may return its reasoning as encrypted content.
+ * Asking a non-reasoning model (gpt-4o, gpt-4.1, …) for `reasoning.encrypted_content` fails with
+ * "Encrypted content is not supported with this model."
+ */
+export const isOpenAiReasoningModel = (modelId: string): boolean => {
+  const normalized = modelId.trim().toLowerCase();
+  if (!normalized) return false;
+  if (NON_REASONING_MODEL_PATTERNS.some((pattern) => pattern.test(normalized))) return false;
+  return REASONING_MODEL_PATTERNS.some((pattern) => pattern.test(normalized));
+};
+
 export const usesMaxCompletionTokens = (modelId: string): boolean => {
   const normalized = modelId.trim().toLowerCase();
   if (!normalized) return false;

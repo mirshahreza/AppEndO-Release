@@ -108,17 +108,17 @@ export const DevelopmentCatalogCardHeader: React.FC<DevelopmentCatalogCardHeader
         title={title}
         onClick={onTitleClick}
       >
-        {title}
+        {titleTone === 'identifier' ? <span dir="ltr">{title}</span> : title}
       </button>
     ) : (
       <span className={catalogCardTitleClass(titleTone)} title={title}>
-        {title}
+        {titleTone === 'identifier' ? <span dir="ltr">{title}</span> : title}
       </span>
     )}
     {titleAction || trailing ? (
       <div className="flex shrink-0 items-center gap-1">
         {titleAction ? (
-          <div className="pointer-events-none flex shrink-0 items-center opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+          <div className="pointer-events-none flex shrink-0 items-center opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
             {titleAction}
           </div>
         ) : null}
@@ -182,7 +182,7 @@ export const DevelopmentCatalogCardFooter: React.FC<DevelopmentCatalogCardFooter
       ) : null}
     </div>
     {children ? (
-      <div className="pointer-events-none flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+      <div className="pointer-events-none flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
         {children}
       </div>
     ) : null}
@@ -210,6 +210,8 @@ export const DevelopmentCatalogIconAction: React.FC<DevelopmentCatalogIconAction
     type="button"
     className={cn(
       ICON_ACTION_BUTTON_SM_CLASS,
+      // Touch tiers show the actions at rest, so each one gets a full-size target.
+      '[@media(hover:none)]:h-8 [@media(hover:none)]:w-8',
       intent === 'delete'
         ? ICON_ACTION_DELETE_CLASS
         : intent === 'access'

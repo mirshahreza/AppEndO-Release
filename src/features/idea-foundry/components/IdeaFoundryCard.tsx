@@ -1,12 +1,13 @@
 import React from 'react';
 import { cn } from '../../../lib/utils';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import { NavigationIcon } from '../../../shared/lib/navigationIcons/NavigationIcon';
 import type { ProductIdeaListItem } from '../../../shared/api/contracts/idea-foundry/types';
 import {
   formatIdeaHomeLabel,
-  IDEA_IMPORTANCE_LABEL,
-  IDEA_MATURITY_LABEL,
-  IDEA_SCALE_LABEL,
+  IDEA_IMPORTANCE_LABEL_KEYS,
+  IDEA_MATURITY_LABEL_KEYS,
+  IDEA_SCALE_LABEL_KEYS,
   resolveIdeaCardChrome,
   resolveIdeaIconRef,
 } from '../ideaFoundryCatalog';
@@ -17,7 +18,9 @@ type IdeaFoundryCardProps = {
 };
 
 export const IdeaFoundryCard: React.FC<IdeaFoundryCardProps> = ({ item, onOpen }) => {
+  const t = useCultureT();
   const chrome = resolveIdeaCardChrome(item);
+  const labelOf = (keys: Record<string, string>, value: string) => (keys[value] ? t(keys[value]) : value);
   return (
     <button
       type="button"
@@ -34,14 +37,14 @@ export const IdeaFoundryCard: React.FC<IdeaFoundryCardProps> = ({ item, onOpen }
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className={chrome.maturityChipClass}>
-            {IDEA_MATURITY_LABEL[item.maturity] ?? item.maturity}
+            {labelOf(IDEA_MATURITY_LABEL_KEYS, item.maturity)}
           </span>
-          <span className={chrome.homeChipClass}>{formatIdeaHomeLabel(item)}</span>
+          <span className={chrome.homeChipClass}>{formatIdeaHomeLabel(item, t)}</span>
           <span className={chrome.importanceChipClass}>
-            {IDEA_IMPORTANCE_LABEL[item.importance] ?? item.importance}
+            {labelOf(IDEA_IMPORTANCE_LABEL_KEYS, item.importance)}
           </span>
           <span className={chrome.scaleChipClass}>
-            {IDEA_SCALE_LABEL[item.scale] ?? item.scale}
+            {labelOf(IDEA_SCALE_LABEL_KEYS, item.scale)}
           </span>
         </div>
         <div className="flex min-w-0 items-center gap-2">

@@ -8,7 +8,7 @@ import {
   PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
   QueryErrorPanel,
   ToolbarActionGroupWithRefresh,
-  ToolbarFilterRadioGroup,
+  ToolbarFilterSelect,
   ToolbarSearchInput,
   ListPageToolbarFrame,
 } from '../../../shared/ui';
@@ -33,7 +33,12 @@ export const JobsRunsPanel: React.FC<JobsRunsPanelProps> = ({
   onClearScheduleFilter,
 }) => {
   const t = useCultureT();
-  const statusOptions = useMemo(() => getJobStatusOptions(t), [t]);
+  const stats = page.stats;
+  // Live counts ride on the status options, so the narrow runs toolbar keeps one row.
+  const statusOptions = useMemo(() => getJobStatusOptions(t).map((option) => {
+    const count = option.value === 'running' ? stats?.running : option.value === 'pending' ? stats?.pending : undefined;
+    return count == null ? option : { ...option, label: `${option.label} (${count})` };
+  }), [stats?.pending, stats?.running, t]);
   const sortOptions = useMemo(() => getJobSortOptions(t), [t]);
 
   return (
@@ -45,20 +50,14 @@ export const JobsRunsPanel: React.FC<JobsRunsPanelProps> = ({
             onChange={page.setSearchInput}
             placeholder={t(operationsKey('jobs.filterPlaceholder'))}
           />
-          <ToolbarFilterRadioGroup
+          <ToolbarFilterSelect
             value={page.statusFilter}
             options={statusOptions}
             onChange={page.setStatusFilter}
             ariaLabel={t(operationsKey('jobs.filterStatusAria'))}
+            allLabel={t(operationsKey('jobs.status.all'))}
+            allOptionPrefixWithAriaLabel={false}
           />
-          {page.stats ? (
-            <span className="text-xs text-slate-500">
-              {interpolateOperationsTemplate(t(operationsKey('jobs.statsRunningPending')), {
-                running: page.stats.running,
-                pending: page.stats.pending,
-              })}
-            </span>
-          ) : null}
           {scheduleFilter && onClearScheduleFilter ? (
             <button
               type="button"
@@ -82,7 +81,7 @@ export const JobsRunsPanel: React.FC<JobsRunsPanelProps> = ({
                 label: t(operationsKey('jobs.enqueue')),
                 icon: <Plus className="h-3.5 w-3.5" aria-hidden="true" />,
                 intent: 'create',
-                primary: true,
+                priority: 'always',
                 onClick: page.openEnqueueModal,
               },
             ]}
@@ -94,6 +93,7 @@ export const JobsRunsPanel: React.FC<JobsRunsPanelProps> = ({
         presentation="auto"
         persistListKey={APP_LIST_PREFERENCE_KEYS.jobs}
         columns={page.gridColumns}
+        getCardRowActions={page.getCardRowActions}
         rows={page.presentation.displayItems}
         getRowKey={(job: JobGridRow) => job.id}
         compact={{ tablet: { cardsPerRow: 2 } }}

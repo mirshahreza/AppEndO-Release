@@ -3,6 +3,7 @@ import {
   AppButton,
   DirectionalText,
   ListPageShell,
+  WorkspaceBackIcon,
 } from '../../../shared/ui';
 import { resolveFeedbackSubjectLabel } from '../feedbackSubjectLabel';
 import type { FeedbackInboxPageModel } from '../hooks/useFeedbackInboxPage';
@@ -13,6 +14,7 @@ import { FeedbackTextTools } from './FeedbackTextTools';
 import { FeedbackTriageTools } from './FeedbackTriageTools';
 import { FeedbackThreadPanel } from './FeedbackThreadPanel';
 import { feedbackStatusLabel } from '../feedbackDisplayLabels';
+import { cn } from '../../../lib/utils';
 
 type FeedbackInboxPageViewProps = {
   page: FeedbackInboxPageModel;
@@ -21,19 +23,27 @@ type FeedbackInboxPageViewProps = {
 export const FeedbackInboxPageView: React.FC<FeedbackInboxPageViewProps> = ({ page }) => {
   // A triage suggestion (#443) opens the status form of the ticket it was made for only.
   const [statusDraft, setStatusDraft] = useState<{ ticketId: string; draft: FeedbackStatusDraft } | null>(null);
+  const ticketOpen = page.isOpeningDetail || Boolean(page.selected);
   return (
     <ListPageShell onGridScroll={page.onGridScroll}>
       <FeedbackInboxToolbar page={page} />
       <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col border-e border-slate-200">
+        {/* The ticket pane opens only for a ticket. Below lg the grid and the ticket take turns. */}
+        <div className={cn('flex min-w-0 flex-1 flex-col', ticketOpen && 'max-lg:hidden lg:border-e lg:border-slate-200')}>
           <FeedbackInboxTableGrid page={page} columns={page.gridColumns} />
         </div>
 
-        <div className="flex w-[28rem] shrink-0 flex-col p-3">
-          {page.isOpeningDetail ? (
+        {ticketOpen ? (
+        <div className="flex w-full min-w-0 flex-col overflow-y-auto p-3 lg:w-[28rem] lg:shrink-0">
+          <div className="mb-2 lg:hidden">
+            <WorkspaceBackIcon
+              ariaLabel={page.t('feedback.inbox.backToList')}
+              title={page.t('feedback.inbox.backToList')}
+              onClick={() => page.setSelected(null)}
+            />
+          </div>
+          {page.isOpeningDetail || !page.selected ? (
             <p className="text-xs text-slate-500">{page.t('feedback.inbox.openingTicket')}</p>
-          ) : !page.selected ? (
-            <p className="text-xs text-slate-500">{page.t('feedback.inbox.selectTicket')}</p>
           ) : (
             <>
               <div className="mb-3 w-full space-y-1 border-b border-slate-200 pb-3">
@@ -81,6 +91,7 @@ export const FeedbackInboxPageView: React.FC<FeedbackInboxPageViewProps> = ({ pa
             </>
           )}
         </div>
+        ) : null}
       </div>
     </ListPageShell>
   );

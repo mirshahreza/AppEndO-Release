@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-atmosphere-geometry="off">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Extensible admin platform for building and managing applications." />
-    <meta name="theme-color" content="#00a28a" />
+    <meta name="theme-color" content="#038387" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -18,16 +18,16 @@
       /* First paint before JS/CSS modules — must not be a blank white page.
          Colors follow the active accent theme (CSS vars + localStorage cache). */
       :root {
-        --app-accent-500: #00a28a;
-        --app-accent-rgb: 0 162 138;
-        --app-accent-secondary-rgb: 0 130 120;
-        --app-accent-tertiary-rgb: 0 110 150;
-        --app-accent-wash: #e9efee;
-        --app-accent-muted: #f4f6f6;
+        --app-accent-500: #038387;
+        --app-accent-rgb: 7 132 136;
+        --app-accent-secondary-rgb: 31 59 136;
+        --app-accent-tertiary-rgb: 139 75 48;
+        --app-accent-wash: #f3f5f5;
+        --app-accent-muted: #f3f6f6;
         --app-shell-bg: #fafbfb;
-        --app-logo-from: #00a28a;
-        --app-logo-via: #0d9f8f;
-        --app-logo-to: #1a7fa8;
+        --app-logo-from: #038387;
+        --app-logo-via: #1f3b88;
+        --app-logo-to: #8b4b30;
         --gradient-app-logo: linear-gradient(105deg, var(--app-logo-from) 0%, var(--app-logo-via) 48%, var(--app-logo-to) 100%);
         --gradient-shell-atmosphere:
           radial-gradient(ellipse 100% 68% at -6% -10%, rgb(var(--app-accent-rgb) / 0.028) 0%, transparent 50%),
@@ -238,11 +238,11 @@
         vector-effect: non-scaling-stroke;
       }
       #app-boot-splash .app-boot-orbit-static .orbit-border-layer-track {
-        stroke: var(--orbit-color-track, rgb(0 162 138 / 0.22));
+        stroke: var(--orbit-color-track, rgb(7 132 136 / 0.22));
         stroke-width: 1px;
       }
       #app-boot-splash .app-boot-orbit-static .orbit-border-layer-glow {
-        stroke: var(--orbit-color-glow, rgb(0 162 138));
+        stroke: var(--orbit-color-glow, rgb(7 132 136));
         stroke-width: calc(var(--orbit-border-width, 2px) * 3.4);
         stroke-dasharray: var(--orbit-dash-tail, 14) var(--orbit-gap-tail, 86);
         opacity: var(--orbit-border-glow-opacity, 0.55);
@@ -302,11 +302,11 @@
             var meta = document.querySelector('meta[name="theme-color"]');
             if (meta) meta.setAttribute('content', accent);
           }
-          var geometry = String(vars['--app-atmosphere-geometry'] || 'on').trim().toLowerCase();
-          if (geometry === 'off' || geometry === '0') {
-            root.setAttribute('data-atmosphere-geometry', 'off');
-          } else {
+          var geometry = String(vars['--app-atmosphere-geometry'] || 'off').trim().toLowerCase();
+          if (geometry === 'on' || geometry === '1') {
             root.removeAttribute('data-atmosphere-geometry');
+          } else {
+            root.setAttribute('data-atmosphere-geometry', 'off');
           }
         } catch (e) {}
       })();
@@ -401,8 +401,8 @@
               --orbit-border-glow-opacity: 0.3;
               --orbit-dash-tail: 10;
               --orbit-gap-tail: 90;
-              --orbit-color-glow: rgb(var(--app-accent-rgb, 0 162 138));
-              --orbit-color-track: rgb(var(--app-accent-rgb, 0 162 138) / 0.22);
+              --orbit-color-glow: rgb(var(--app-accent-rgb, 7 132 136));
+              --orbit-color-track: rgb(var(--app-accent-rgb, 7 132 136) / 0.22);
             "
           >
             <svg class="orbit-border-svg" aria-hidden="true"></svg>
@@ -424,7 +424,7 @@
           { c: '#57ddcc', o: 0.372, w: 0.8, dash: 6.48, gap: 93.52, phase: -93.52 },
           { c: '#24cab4', o: 0.488, w: 1.0625, dash: 4.72, gap: 95.28, phase: -95.28 },
           { c: '#12b69f', o: 0.604, w: 1.325, dash: 2.96, gap: 97.04, phase: -97.04 },
-          { c: '#00a28a', o: 0.72, w: 1.5875, dash: 1.2, gap: 98.8, phase: -98.8 },
+          { c: '#038387', o: 0.72, w: 1.5875, dash: 1.2, gap: 98.8, phase: -98.8 },
         ];
         var GLOW_PHASE_START = -90;
         var GLOW_PHASE_END = -190;
@@ -578,6 +578,7 @@
             if (pathOnly.indexOf('/assets/vertical-product/') === 0) return true;
             if (pathOnly.indexOf('/assets/vertical-product/institutes/') === 0) return true;
             if (/^\/api\/vertical\/institutes\/\d+\/logo$/i.test(pathOnly)) return true;
+            if (/^\/api\/packages\/[a-z][a-z0-9-]{1,63}\/assets\/[a-z][a-z0-9-]{1,63}$/.test(pathOnly)) return true;
             return false;
           }
 

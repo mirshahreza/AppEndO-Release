@@ -31,7 +31,7 @@
 
 .endo-companion:focus-visible {
 	border-radius: 999px;
-	box-shadow: 0 0 0 3px rgb(var(--app-accent-rgb, 0 162 138) / 0.28);
+	box-shadow: 0 0 0 3px rgb(var(--app-accent-rgb, 7 132 136) / 0.28);
 }
 
 .endo-companion.is-dragging {

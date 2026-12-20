@@ -22,7 +22,7 @@ describe('Base Components metadata panels', () => {
       </div>,
     );
 
-    expect(markup).toContain('Decision');
+    expect(markup).toContain('Usage');
     expect(markup).toContain('experimental');
     expect(markup).toContain('tabs.activationMode');
     expect(markup).toContain('disabled');

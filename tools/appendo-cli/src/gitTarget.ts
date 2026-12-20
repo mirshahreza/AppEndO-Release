@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ProductFile } from './products';
 import { formatSecretHits, scanTree } from './secretScan';
-import { CliError, appendoHome } from './util';
+import { CliError, appendoHome, formatGitFailure, GIT_MAX_BUFFER } from './util';
 import { releaseTag, workflowFileName, workflowYaml, type ReleasePart } from './workflows';
 
 const g = (cwd: string, args: string[], allowFail = false) => {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-  if (r.status !== 0 && !allowFail) throw new CliError(`git ${args.join(' ')}: ${(r.stderr || r.stdout).trim().slice(-800)}`);
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: GIT_MAX_BUFFER });
+  if (r.error && !allowFail) throw new CliError(`git ${args[0]} failed: ${r.error.message}`);
+  if (r.status !== 0 && !allowFail) throw new CliError(formatGitFailure(args[0] ?? 'git', r.stderr || '', r.stdout || ''));
   return { ok: r.status === 0, out: (r.stdout ?? '').trim() };
 };
 

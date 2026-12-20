@@ -1,3 +1,4 @@
+import { resolvePlatformRegistryDefaultsRoot } from '../../server/utils/clientDistPath';
 import fs from 'fs';
 import path from 'path';
 import { atomicWriteText } from '../runtime/RuntimeFileStore';
@@ -14,7 +15,7 @@ const PLATFORM_REGISTRY_ENTITY_DIRS = [
 
 type PlatformRegistryEntityDir = (typeof PLATFORM_REGISTRY_ENTITY_DIRS)[number];
 
-const PLATFORM_REGISTRY_DEFAULTS_ROOT = path.join(process.cwd(), 'src/config/platform-registry');
+const PLATFORM_REGISTRY_DEFAULTS_ROOT = resolvePlatformRegistryDefaultsRoot();
 
 /** Built-ins that the operator cannot delete — boot may restore them if the file is missing. */
 const PROTECTED_REGISTRY_IDS: Record<PlatformRegistryEntityDir, ReadonlySet<string>> = {

@@ -3,11 +3,13 @@ import {
   PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS,
   PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
   ToolbarActionGroupWithRefresh,
+  ToolbarFilterSelect,
   ToolbarSearchInput,
   UiInput,
   UiSelect,
   ListPageToolbarFrame,
 } from '../../../shared/ui';
+import { TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 import { FEEDBACK_PRIORITIES, FEEDBACK_STATUSES } from '../../../shared/api/contracts/feedback/constants';
 import { feedbackPriorityLabel, feedbackStatusLabel } from '../feedbackDisplayLabels';
 import { useSearchParams } from 'react-router-dom';
@@ -27,6 +29,7 @@ type FeedbackInboxToolbarProps = {
 
 export const FeedbackInboxToolbar: React.FC<FeedbackInboxToolbarProps> = ({ page }) => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const pageKeyFilter = searchParams.get('pageKey') ?? '';
 
   const setFilter = (key: string, value: string) => {
     setSearchParams((current) => {
@@ -40,7 +43,7 @@ export const FeedbackInboxToolbar: React.FC<FeedbackInboxToolbarProps> = ({ page
   return (
   <ListPageToolbarFrame>
     <div className={PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS}>
-      <div className="w-full min-w-0 sm:w-52 sm:shrink-0">
+      <div className="w-full min-w-0 sm:w-36 sm:shrink-0 xl:w-44">
         <UiSelect
           size="sm"
           value={page.bucket}
@@ -55,16 +58,20 @@ export const FeedbackInboxToolbar: React.FC<FeedbackInboxToolbarProps> = ({ page
           ))}
         </UiSelect>
       </div>
-      <div className="w-36 shrink-0">
+      {/* Page-key filter arrives from page-comment deep links; it shows only while set, so the bar keeps room. */}
+      {pageKeyFilter ? (
+      <div className="w-32 shrink-0">
         <UiInput
           size="sm"
           className="w-full"
-          value={searchParams.get('pageKey') ?? ''}
+          value={pageKeyFilter}
           onChange={(event) => setFilter('pageKey', event.target.value.trim())}
           placeholder={page.t('feedback.inbox.filter.pageKey')}
           aria-label={page.t('feedback.inbox.filter.pageKey')}
+          dir="ltr"
         />
       </div>
+      ) : null}
       <ToolbarSearchInput
         value={searchParams.get('search') ?? ''}
         onChange={(value) => setFilter('search', value.trim())}
@@ -72,35 +79,30 @@ export const FeedbackInboxToolbar: React.FC<FeedbackInboxToolbarProps> = ({ page
         ariaLabel={page.t('feedback.inbox.toolbar.search')}
         showClear
       />
-      <UiSelect
-        size="sm"
-        className="w-40"
+      <ToolbarFilterSelect
         value={searchParams.get('status') ?? ''}
-        onChange={(event) => setFilter('status', event.target.value)}
+        options={FEEDBACK_STATUSES.map((value) => ({ value, label: feedbackStatusLabel(page.t, value) }))}
+        onChange={(value) => setFilter('status', value)}
         ariaLabel={page.t('feedback.my.toolbar.status')}
-      >
-        <option value="">{page.t('feedback.my.toolbar.statusAll')}</option>
-        {FEEDBACK_STATUSES.map((value) => (
-          <option key={value} value={value}>{feedbackStatusLabel(page.t, value)}</option>
-        ))}
-      </UiSelect>
-      <UiSelect
-        size="sm"
-        className="w-28"
+        allLabel={page.t('feedback.my.toolbar.statusAll')}
+        allOptionPrefixWithAriaLabel={false}
+        className="lg:min-w-[8rem] xl:min-w-[9rem]"
+      />
+      <ToolbarFilterSelect
         value={searchParams.get('priority') ?? ''}
-        onChange={(event) => setFilter('priority', event.target.value)}
+        options={FEEDBACK_PRIORITIES.map((value) => ({ value, label: feedbackPriorityLabel(page.t, value) }))}
+        onChange={(value) => setFilter('priority', value)}
         ariaLabel={page.t('feedback.inbox.column.priority')}
-      >
-        <option value="">{page.t('feedback.inbox.filter.priorityAll')}</option>
-        {FEEDBACK_PRIORITIES.map((value) => (
-          <option key={value} value={value}>{feedbackPriorityLabel(page.t, value)}</option>
-        ))}
-      </UiSelect>
-      <span className="text-xs font-medium whitespace-nowrap text-slate-500">
-        {page.t('feedback.inbox.toolbar.count').replace('{count}', String(page.totalCount))}
-      </span>
+        allLabel={page.t('feedback.inbox.filter.priorityAll')}
+        allOptionPrefixWithAriaLabel={false}
+        className="lg:min-w-[8rem] xl:min-w-[9rem]"
+      />
     </div>
     <div className={PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS}>
+      {/* Result count sits with the actions so it never reads as a filter or gets squeezed. */}
+      <span className={`shrink-0 text-xs whitespace-nowrap max-xl:lg:sr-only ${TEXT_MUTED_CLASS}`} aria-live="polite">
+        {page.t('feedback.inbox.toolbar.count').replace('{count}', String(page.totalCount))}
+      </span>
       <ToolbarActionGroupWithRefresh
         onRefresh={page.refresh}
         isRefreshing={page.isRefreshing && !page.isLoading}

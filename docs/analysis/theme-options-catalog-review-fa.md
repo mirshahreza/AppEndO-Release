@@ -1,5 +1,13 @@
 # فهرست آپشن‌های Appearance / Shell — برای بررسی مشترک
 
+> **به‌روزرسانی ۲۰۲۶-۱۲-۱۹ (اپیک #116، تصمیم‌های مالک ۵ تا ۸):** چند تصمیم این سند کنار گذاشته شد:
+> - **Light / Dim / Dark / Auto** دیگر «رد» نیست؛ در همین اپیک ساخته می‌شود (بند ۷). حالت رنگ برای هر کاربر شخصی است، مگر ادمین یک پورتال را روی یک حالت قفل کند.
+> - **۴۳ توکن atmosphere** از تنظیمات شخصی بیرون می‌روند و تم هر پورتال (هر mount) می‌شوند؛ فقط ادمین، با بررسی کنتراست. کاربر عادی فقط حالت رنگ، accent و ترجیحات سایدبار و عرض صفحه را نگه می‌دارد.
+> - **Accent در Studio** شخصی و از پالت تأییدشده است؛ **داخل پورتال** برند پورتال برنده است.
+> - **یک teal پیش‌فرض** برای لاگین، splash و کاربر تازه: `teal-core` `#038387` از پالت (کنتراست AA روی سفید).
+>
+> منبع: [issue #116](https://github.com/mirshahreza/AppEndO-Platform/issues/116) و [`ui-design-system.md`](../standards/ui-design-system.md).
+
 **هدف:** یک جدول واحد از «آنچه بازار دارد» → «AppEndO امروز» → «پیشنهاد پیاده‌سازی».
 
 ## مدل حاکمیت (قفل — 2026-09-26)
@@ -39,7 +47,7 @@
 |---|----------------|-------|---------------|---------|---------|
 | A1 | **Primary / accent color** | همه | `AccentColorPicker` + `accent_theme` | **موجود** → انتقال به Appearance | Tier-1 طبق design system |
 | A2 | **Color presets / swatches** | Apex 6 palette، Mantis `presetColor` | Theme Designer swatches + `theme_presets` | **موجود** | ~40 توکن CSS در editor |
-| A3 | **Light / Dark / Auto** | Phoenix `phoenixTheme`، Mantis `mode` | schema هست؛ runtime Studio عمدتاً light | **رد** | تصمیم اپراتور: رنگ از Theme Designer کافی است |
+| A3 | **Light / Dark / Auto** | Phoenix `phoenixTheme`، Mantis `mode` | schema هست؛ runtime Studio عمدتاً light | **~~رد~~ → بند ۷ #116** | تصمیم مالک ۵ (۲۰۲۶-۱۲-۱۹): Light / Dim / Dark / Auto در اپیک #116 |
 | A4 | **Nav/header darker variant** | Phoenix vertical/top style `darker` | frost % + shell bg tokens | **موجود** | `--app-sidebar-fill-opacity`, header fill, … |
 | A5 | **Sidebar «colored» vs neutral** | Steex | accent فقط روی active nav؛ fill slate | **موجود** | سیاست Tier-1؛ نه sidebar fill رنگی |
 
@@ -139,7 +147,7 @@
 | **—** | Rename + یکپارچه accent/tokens | Appearance workspace | — |
 | **C9?** | گروه‌های nav روی سرور | Appearance یا auto-sync | optional |
 
-**تعداد توکن/rنگ در Theme Designer (بدون کد جدید):** 8 دسته، **~35 کنترل** — لیست کامل در `themeTokenCatalog.ts`.
+**تعداد توکن/rنگ در Theme Designer (بدون کد جدید):** 8 دسته، **43 توکن** — لیست کامل در `themeTokenCatalog.ts`.
 
 ---
 
@@ -148,7 +156,7 @@
 | بخش | نتیجه |
 |-----|--------|
 | **C سایدبار** | **فاز۱ OK** — C9 گروه‌های nav → **فاز 1b** همراه `shell_experience` (هم‌مسیر login sync) |
-| **A رنگ** | **موجود** + Appearance؛ **رد** dark/light/auto |
+| **A رنگ** | **موجود** + Appearance؛ dark/light/auto → بند ۷ #116 |
 | **B topology** | **ادمین‌فقط** Shell Designer؛ Appearance دخالت ندارد |
 | **D عرض/چگالی** | **D1** انتقال به Appearance + default/override؛ **D4 چگالی** → **فاز۲** |
 | **E شکل/فونت** | tokens/recipe **موجود**؛ font picker **رد**؛ radius/shadow user global → **فاز۲** |

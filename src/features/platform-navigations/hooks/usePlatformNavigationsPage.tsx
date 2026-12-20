@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { formatApiErrorMessage, isApiError } from "../../../shared/api/client";
 
-import type { NavigationManifest } from "../../../shared/api/contracts/platform/navigation";
+import type { NavigationManifest, NavigationManifestSummary } from "../../../shared/api/contracts/platform/navigation";
 
 import { isBuiltInNavigationId } from "../../../shared/api/contracts/platform/navigation";
 
@@ -43,7 +43,7 @@ import { useComponentDesignerDraftsQuery } from "../../../shared/api/queries/com
 import { NAVIGATION_SORT_FIELDS } from "../../../shared/platform-navigations/navigationConstants";
 
 import { useCultureT } from "../../../core/culture/CultureContext";
-import { createNavigationsGridColumns } from "../navigationsGridColumns";
+import { createNavigationsGridColumns, navigationsRowActions } from "../navigationsGridColumns";
 
 import {
   addNavigationGroup,
@@ -158,15 +158,22 @@ export function usePlatformNavigationsPage() {
     setJsonError(null);
   }, []);
 
+  const rowHandlers = useMemo(
+    () => ({
+      onEdit: (row: NavigationManifestSummary) => openEditor(row.id),
+      onDelete: (row: NavigationManifestSummary) => setDeleteTargetId(row.id),
+    }),
+    [openEditor],
+  );
+
   const gridColumns = useMemo(
-    () =>
-      createNavigationsGridColumns({
-        onEdit: (row) => openEditor(row.id),
+    () => createNavigationsGridColumns(rowHandlers, t),
+    [rowHandlers, t],
+  );
 
-        onDelete: (row) => setDeleteTargetId(row.id),
-      }, t),
-
-    [openEditor, t],
+  const getCardRowActions = useCallback(
+    (row: unknown) => navigationsRowActions(row as NavigationManifestSummary, rowHandlers, t),
+    [rowHandlers, t],
   );
 
   const {
@@ -672,6 +679,7 @@ export function usePlatformNavigationsPage() {
     setBuiltInFilter,
 
     gridColumns,
+    getCardRowActions,
 
     query,
 

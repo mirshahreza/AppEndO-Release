@@ -6,17 +6,16 @@ import {
   DevelopmentCatalogCardGrid,
   QueryErrorPanel,
 } from '../../../shared/ui';
-import { ActionTooltip } from '../../../shared/ui/ActionTooltip';
-import { FLOATING_ACTION_SEPARATOR_CLASS } from '../../../shared/ui/surfaceClasses';
-import { ACTION_BUTTON_BASE_CLASS } from '../constants';
+import { AppGridRowActions } from '../../../shared/ui/AppGridRowActions';
+import { BORDER_SUBTLE_CLASS, TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 import {
   formatCardDateTime,
   formatDataSourceActorLabel,
   getConnectionLabel,
-  stopButtonEvent,
 } from '../utils';
 import { DATA_SOURCE_CARD_BADGE_BASE_CLASS } from './ConnectivityStatusBadge';
 import { DataSourceTypeIcon } from '../../../shared/data-sources/DataSourceTypeIcon';
+import { useCultureT } from '../../../core/culture/CultureContext';
 
 type DataSourceCardGridProps = {
   isLoading: boolean;
@@ -32,11 +31,11 @@ type DataSourceCardGridProps = {
   onScroll?: React.UIEventHandler<HTMLDivElement>;
 };
 
-const getTestButtonClass = (status: DataSourceStatus) => (
-  status === 'connected'
-    ? 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50'
-    : 'text-rose-600 hover:text-rose-700 hover:bg-rose-50'
-);
+const STATUS_DOT_CLASS: Partial<Record<DataSourceStatus, string>> = {
+  connected: 'bg-emerald-500',
+  error: 'bg-rose-500',
+  testing: 'bg-amber-500',
+};
 
 export const DataSourceCardGrid: React.FC<DataSourceCardGridProps> = ({
   isLoading,
@@ -51,10 +50,12 @@ export const DataSourceCardGrid: React.FC<DataSourceCardGridProps> = ({
   onDelete,
   onScroll,
 }) => {
+  const t = useCultureT();
+
   if (isLoading) {
     return (
       <div className="flex h-40 items-center justify-center text-sm font-medium text-slate-400">
-        Loading data sources…
+        {t('dataSources.grid.loading')}
       </div>
     );
   }
@@ -62,7 +63,7 @@ export const DataSourceCardGrid: React.FC<DataSourceCardGridProps> = ({
   if (isError && error) {
     return (
       <QueryErrorPanel
-        message="Failed to load data sources."
+        message={t('dataSources.grid.loadFailed')}
         detail={error}
         onRetry={onRetry}
         isRetrying={isRetrying}
@@ -73,7 +74,7 @@ export const DataSourceCardGrid: React.FC<DataSourceCardGridProps> = ({
   if (items.length === 0) {
     return (
       <div className="flex h-40 items-center justify-center text-sm font-medium text-slate-400">
-        No data source found.
+        {t('dataSources.grid.empty')}
       </div>
     );
   }
@@ -95,28 +96,12 @@ export const DataSourceCardGrid: React.FC<DataSourceCardGridProps> = ({
             {item.isDefault ? (
               <div className="absolute end-3 top-3">
                 <span className={`${DATA_SOURCE_CARD_BADGE_BASE_CLASS} bg-emerald-100 text-emerald-700`}>
-                  Default
+                  {t('grid.badge.default')}
                 </span>
               </div>
-            ) : (
-              <div className="absolute end-3 top-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                <ActionTooltip content="Delete">
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      stopButtonEvent(event);
-                      onDelete(item);
-                    }}
-                    className={`${ACTION_BUTTON_BASE_CLASS} text-rose-600 hover:text-rose-700 hover:bg-rose-50`}
-                    aria-label="Delete"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </ActionTooltip>
-              </div>
-            )}
+            ) : null}
 
-            <div className="pe-6">
+            <div className={item.isDefault ? 'pe-16' : undefined}>
               <div className="flex items-start gap-2">
                 <DataSourceTypeIcon type={item.type} className="mt-0.5 shrink-0" />
                 <div className="min-w-0 flex-1">
@@ -124,21 +109,21 @@ export const DataSourceCardGrid: React.FC<DataSourceCardGridProps> = ({
                     {item.name}
                   </h3>
                   <p
-                    className="mt-0.5 truncate font-mono text-[11px] leading-snug text-slate-500"
+                    className="mt-0.5 truncate font-mono text-xs leading-snug text-slate-500"
                     title={getConnectionLabel(item)}
                   >
-                    {getConnectionLabel(item)}
+                    <bdi dir="ltr">{getConnectionLabel(item)}</bdi>
                   </p>
                 </div>
               </div>
 
               <p className="mt-2 text-xs font-medium text-slate-600">{item.type}</p>
 
-              <div className="mt-2 space-y-0.5 text-[10px] font-mono text-slate-400">
+              <div className="mt-2 space-y-0.5 text-xs text-slate-400">
                 <p title={`${item.created_at ?? ''} · ${formatDataSourceActorLabel(item.created_by)}`}>
-                  <span className="font-semibold text-slate-500">Created</span>
+                  <span className="font-semibold text-slate-500">{t('columns.common.created')}</span>
                   {' '}
-                  {formatCardDateTime(item.created_at)}
+                  <bdi dir="ltr">{formatCardDateTime(item.created_at)}</bdi>
                   {' '}
                   <span className="text-slate-300" aria-hidden="true">·</span>
                   {' '}
@@ -146,12 +131,13 @@ export const DataSourceCardGrid: React.FC<DataSourceCardGridProps> = ({
                     {formatDataSourceActorLabel(item.created_by)}
                   </span>
                 </p>
+                {updatedAtLabel || updatedByLabel ? (
                 <p title={updatedTitle || undefined}>
-                  <span className="font-semibold text-slate-500">Updated</span>
+                  <span className="font-semibold text-slate-500">{t('columns.common.updated')}</span>
                   {updatedAtLabel ? (
                     <>
                       {' '}
-                      {updatedAtLabel}
+                      <bdi dir="ltr">{updatedAtLabel}</bdi>
                     </>
                   ) : null}
                   {updatedAtLabel && updatedByLabel ? (
@@ -167,42 +153,47 @@ export const DataSourceCardGrid: React.FC<DataSourceCardGridProps> = ({
                     </span>
                   ) : null}
                 </p>
+                ) : null}
               </div>
             </div>
 
             <div className="mt-auto">
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-2">
-              <div className="flex shrink-0 items-center justify-end">
-                <ActionTooltip content="Test">
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      stopButtonEvent(event);
-                      onTest(item.id);
-                    }}
-                    disabled={testingId === item.id}
-                    className={`${ACTION_BUTTON_BASE_CLASS} ${getTestButtonClass(item.status)}`}
-                    aria-label="Test"
-                  >
-                    <Wifi className="h-3.5 w-3.5" />
-                  </button>
-                </ActionTooltip>
-                <span className={FLOATING_ACTION_SEPARATOR_CLASS} aria-hidden="true" />
-                <ActionTooltip content="Edit">
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      stopButtonEvent(event);
-                      onEdit(item);
-                    }}
-                    className={`${ACTION_BUTTON_BASE_CLASS} text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50`}
-                    aria-label="Edit"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                </ActionTooltip>
+              <div className={`flex items-center justify-between gap-2 border-t ${BORDER_SUBTLE_CLASS} pt-2`}>
+                <span className={`inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold ${TEXT_MUTED_CLASS}`}>
+                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT_CLASS[item.status] ?? 'bg-slate-300'}`} aria-hidden="true" />
+                  <span className="truncate">{t(`dataSources.status.${item.status}`)}</span>
+                </span>
+                <AppGridRowActions
+                  density="card"
+                  align="end"
+                  actions={[
+                    {
+                      id: 'test',
+                      label: t('actions.test'),
+                      icon: <Wifi className="h-3.5 w-3.5" aria-hidden="true" />,
+                      intent: 'utility',
+                      disabled: testingId === item.id,
+                      onClick: () => onTest(item.id),
+                    },
+                    {
+                      id: 'edit',
+                      label: t('actions.edit'),
+                      icon: <Pencil className="h-3.5 w-3.5" aria-hidden="true" />,
+                      intent: 'edit',
+                      onClick: () => onEdit(item),
+                    },
+                    {
+                      id: 'delete',
+                      label: t('actions.delete'),
+                      icon: <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />,
+                      intent: 'delete',
+                      disabled: item.isDefault,
+                      title: item.isDefault ? t('dataSources.error.defaultCannotDelete') : undefined,
+                      onClick: () => onDelete(item),
+                    },
+                  ]}
+                />
               </div>
-            </div>
             </div>
           </DevelopmentCatalogCard>
           );

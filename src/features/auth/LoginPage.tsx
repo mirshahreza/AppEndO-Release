@@ -208,7 +208,7 @@ export const Login = () => {
 
     if (result.requiresOtp && result.challengeId) {
       setOtpChallengeId(result.challengeId);
-      setOtpHint(result.maskedTarget || result.message || t(authPublicKey('otpDefaultHint')));
+      setOtpHint(result.maskedTarget || t(authPublicKey('otpDefaultHint')));
       setIsLoading(false);
       return;
     }
@@ -219,7 +219,8 @@ export const Login = () => {
       return;
     }
 
-    setError(result.error || t(authPublicKey('invalidCredentials')));
+    // Always the culture's text: the server's `error` is English.
+    setError(t(result.errorKey || authPublicKey('invalidCredentials')));
     setIsLoading(false);
   };
 

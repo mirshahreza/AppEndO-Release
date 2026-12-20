@@ -96,7 +96,9 @@ export const ToolbarSearchInput: React.FC<ToolbarSearchInputProps> = React.memo(
             <X className="h-3 w-3" />
           </NativeButton>
         ) : undefined}
-        endContentClassName="px-1.5"
+        // The slot stays mounted (toggling it remounts the input and loses its blur);
+        // with nothing to clear, its divider is hidden so no empty box shows.
+        endContentClassName={cn('px-1.5', !clearVisible && 'border-s-transparent')}
         className={cn(TOOLBAR_SEARCH_INPUT_CLASS, inputClassName)}
       />
     </div>

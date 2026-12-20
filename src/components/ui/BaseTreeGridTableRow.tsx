@@ -218,8 +218,8 @@ function BaseTreeGridTableRowInner<T extends BaseTreeGridRow>({
               type="button"
               onClick={() => onToggleExpand(row)}
               className="h-6 w-6 inline-flex items-center justify-center rounded text-cyan-600 hover:text-cyan-700 hover:bg-cyan-50 cursor-pointer shrink-0 transition-colors"
-              title={isExpanded ? 'Collapse' : 'Expand'}
-              aria-label={isExpanded ? `Collapse ${row.id}` : `Expand ${row.id}`}
+              title={t(isExpanded ? 'treeGrid.collapse' : 'treeGrid.expand')}
+              aria-label={t(isExpanded ? 'treeGrid.collapseRow' : 'treeGrid.expandRow').replace('{id}', String(row.id))}
             >
               {isLoadingChildren ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

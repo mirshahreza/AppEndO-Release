@@ -67,7 +67,7 @@ export const SettingsAttributesToolbar: React.FC<SettingsAttributesToolbarProps>
             label: createLabel,
             icon: <Plus className="h-3.5 w-3.5" aria-hidden="true" />,
             intent: 'create',
-            primary: true,
+            priority: 'always',
             onClick: onCreate,
           },
         ]}

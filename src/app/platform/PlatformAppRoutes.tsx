@@ -17,13 +17,15 @@ import { ComponentDesignerOutlinePreviewRoute } from './ComponentDesignerOutline
 import { useAuth } from '../../contexts/AuthContext';
 import { ForcedPasswordChangePage } from '../../features/auth/ForcedPasswordChangePage';
 import { useOptionalPlatformConfig } from './PlatformConfigProvider';
-import { getEnabledCulturePackIds } from '../../core/culture/CultureRegistry';
+import { getDefaultCulturePackId, getEnabledCulturePackIds } from '../../core/culture/CultureRegistry';
 import { getRememberedCulturePackIds } from './cultureMountSessionCache';
 import { getNonCultureEnabledMounts } from './platformConfigHelpers';
 import { RootZonePage } from './RootZonePage';
 import { PublicCultureScope } from './PublicCultureScope';
 import { resolveInvalidCulturePrefixRedirect } from './LegacyAdminUrlResolver';
 import { getPublicPortalExtension } from './clientVerticalExtension';
+import { resolvePortalCultureLessRedirect } from './portalCultureLock';
+import type { PlatformRuntimeConfig } from '../../shared/api/contracts/platform/types';
 
 const ExperienceHost = React.lazy(() => {
   void import('./LazyExperienceMountRuntimeProviders').then((module) => {
@@ -32,11 +34,24 @@ const ExperienceHost = React.lazy(() => {
   return import('./ExperienceHost').then((module) => ({ default: module.ExperienceHost }));
 });
 
-const UnmatchedPlatformRoute: React.FC = () => {
-  const { pathname } = useLocation();
+const UnmatchedPlatformRoute: React.FC<{
+  config: PlatformRuntimeConfig;
+  enabledCultureIds: readonly string[];
+}> = ({ config, enabledCultureIds }) => {
+  const { pathname, search, hash } = useLocation();
   const redirectPath = resolveInvalidCulturePrefixRedirect(pathname);
   if (redirectPath) {
     return <Navigate to={redirectPath} replace />;
+  }
+  // `/{portal}/…` without a culture opens under the portal's default culture (#126).
+  const cultureLessPath = resolvePortalCultureLessRedirect(
+    pathname,
+    config,
+    enabledCultureIds,
+    getDefaultCulturePackId(),
+  );
+  if (cultureLessPath) {
+    return <Navigate to={`${cultureLessPath}${search}${hash}`} replace />;
   }
   return <RouteNotFoundPage variant="fullscreen" />;
 };
@@ -89,7 +104,12 @@ const BootedPlatformRoutes: React.FC = () => {
           element={<ExperienceHost mountId={cultureId} />}
         />
       ))}
-      <Route path="*" element={withPublicCulture(<UnmatchedPlatformRoute />)} />
+      <Route
+        path="*"
+        element={withPublicCulture(
+          <UnmatchedPlatformRoute config={config} enabledCultureIds={cultureRouteIds} />,
+        )}
+      />
     </Routes>
   );
 };

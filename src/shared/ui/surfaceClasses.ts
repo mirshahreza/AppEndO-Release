@@ -1,7 +1,7 @@
 import { TYPE_CAPTION_CLASS, TYPE_PAGE_TITLE_CLASS } from './typographyRoles';
 
 /** Hex fallback for native color inputs; matches default --app-accent-500 in index.css */
-export const COLOR_PICKER_DEFAULT_HEX = '#00A28A';
+export const COLOR_PICKER_DEFAULT_HEX = '#038387';
 
 /**
  * Named elevation scale (docs/standards/ui-design-system.md §5) — prefer these over picking
@@ -73,9 +73,13 @@ export const CREATE_EDIT_MODAL_BACKDROP_CLASS =
 export const CREATE_EDIT_MODAL_BACKDROP_FULL_CLASS =
   'fixed inset-0 z-[110] flex bg-slate-900/40 backdrop-blur-sm';
 
-/** Create/Edit modal shell base — rounded, bordered; pair with CREATE_EDIT_MODAL_SIZE_CLASS. */
+/**
+ * Create/Edit modal shell base — rounded, bordered; pair with CREATE_EDIT_MODAL_SIZE_CLASS.
+ * No min-height here: `min-h-min` would beat the size's `max-h-*`, so a dialog taller than the
+ * window would grow past it instead of scrolling its body.
+ */
 export const CREATE_EDIT_MODAL_SHELL_CLASS =
-  'bg-white rounded-xl border border-slate-200 shadow-2xl p-[15px] flex flex-col gap-0 font-sans overflow-hidden min-h-min';
+  'bg-white rounded-xl border border-slate-200 shadow-2xl p-[15px] flex flex-col gap-0 font-sans overflow-hidden';
 
 export type CreateEditModalSize =
   | 'auto'
@@ -305,11 +309,11 @@ export const DIALOG_PRIMARY_HEADER_DANGER_CLASS =
 export type DialogPrimaryHeaderTone = 'default' | 'danger';
 
 /** Primary header title typography. */
-export const DIALOG_PRIMARY_HEADER_TITLE_CLASS = 'min-w-0 flex-1 truncate font-bold text-sm text-slate-800';
+export const DIALOG_PRIMARY_HEADER_TITLE_CLASS = 'min-w-0 flex-1 truncate text-xl font-bold tracking-tight text-slate-800';
 
 /** Danger confirmation header title typography. */
 export const DIALOG_PRIMARY_HEADER_DANGER_TITLE_CLASS =
-  'min-w-0 flex-1 truncate font-bold text-sm text-rose-800';
+  'min-w-0 flex-1 truncate text-xl font-bold tracking-tight text-rose-800';
 
 /** Primary header trailing actions row (headerExtra + close). */
 export const DIALOG_PRIMARY_HEADER_ACTIONS_CLASS = 'flex shrink-0 items-center gap-1';
@@ -687,17 +691,18 @@ export const PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS =
 
 /** Primary actions cluster inside a page toolbar (right / bottom on phone/tablet). */
 export const PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS =
-  'page-toolbar-actions-cluster flex w-full shrink-0 flex-wrap items-center justify-end gap-2 lg:w-auto lg:flex-nowrap';
+  'page-toolbar-actions-cluster flex w-full shrink-0 flex-nowrap items-center justify-end gap-2 lg:w-auto';
 
 /** Vertical separator before a distinct action group (e.g. refresh). Hidden until toolbar is single-row (`lg`). */
 export const PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS = 'hidden h-5 w-px shrink-0 bg-slate-200 lg:block';
 
 /** Toolbar labeled action — text label from `2xl`; icon-only square button `lg`–`xl` (room beside docked sidebar ~1280). */
-export const TOOLBAR_ACTION_LABEL_CLASS = 'hidden 2xl:inline';
+/** Toolbar action label: hidden below lg (icon-only square), shown from lg (`ui.toolbar.icon-only-allowlist`). */
+export const TOOLBAR_ACTION_LABEL_CLASS = 'hidden lg:inline';
 
-/** Square icon-only toolbar button below `xl`; restores labeled padding from `xl`. Pair with AppButton size="sm". */
+/** Square icon-only toolbar button below `lg`; labeled padding from `lg`. Pair with AppButton size="sm" and TOOLBAR_ACTION_LABEL_CLASS. */
 export const TOOLBAR_ACTION_COMPACT_BUTTON_CLASS =
-  'lg:!h-8 lg:!w-8 lg:!min-w-8 lg:!justify-center lg:!gap-0 lg:!px-0 2xl:!h-8 2xl:!w-auto 2xl:!min-w-0 2xl:!px-3 2xl:!gap-1.5';
+  '!h-8 !w-8 !min-w-8 !justify-center !gap-0 !px-0 lg:!w-auto lg:!min-w-0 lg:!px-3 lg:!gap-1.5';
 
 /** Single toggle filter in a page toolbar — bordered label wrapping UiCheckbox; place last in PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS. */
 export const PAGE_TOOLBAR_FILTER_CHECKBOX_LABEL_CLASS =
@@ -727,7 +732,7 @@ export const LIST_FILTER_SUMMARY_TEXT_CLASS =
  * Pair with PAGE_HEADER_TITLE_CLASS, PAGE_HEADER_META_CLASS, and PAGE_HEADER_META_SEPARATOR_CLASS.
  */
 export const PAGE_HEADER_TITLE_ROW_CLASS =
-  'flex min-w-0 w-full flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2.5';
+  'page-header-title-row flex min-w-0 w-full flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2.5';
 
 /**
  * Icon beside a title or label. Compact surfaces (chips, option-card titles, labeled buttons) use gap-1.5.
@@ -1399,7 +1404,7 @@ export const ADMIN_SHELL_HEADER_INNER_CLASS =
 export const ADMIN_SHELL_HEADER_TITLE_ROW_CLASS =
   'hidden h-9 w-full basis-full items-center justify-center px-3 max-sm:flex';
 
-/** Page title in the shell header — Title role, stronger than action chrome. */
+/** Page title in the shell header — Title role (20px / 700; owner confirmed the shell change, #116). */
 export const ADMIN_SHELL_HEADER_TITLE_CLASS =
   `min-w-0 flex-1 leading-tight ${TYPE_PAGE_TITLE_CLASS}`;
 

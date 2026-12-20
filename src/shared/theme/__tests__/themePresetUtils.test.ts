@@ -14,7 +14,7 @@ describe('themePresetUtils', () => {
   it('derives a full token map from base accent', () => {
     const tokens = deriveThemeTokensFromBase('#111111', 'fluent');
     expect(tokens['--app-accent-500']).toBe('#111111');
-    expect(tokens['--app-atmosphere-geometry']).toBe('on');
+    expect(tokens['--app-atmosphere-geometry']).toBe('off');
     expect(tokens['--gradient-shell-atmosphere']).toContain('gradient');
     expect(Object.keys(tokens).length).toBeGreaterThan(60);
   });

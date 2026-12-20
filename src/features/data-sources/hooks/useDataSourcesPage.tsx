@@ -269,7 +269,7 @@ export function useDataSourcesPage() {
       }
       setReadOnlyTestResult(data);
     } catch (caught) {
-      setError(getReadableErrorMessage(caught, t('dataSources.readOnlyAccess.error.test')));
+      setError(getReadableErrorMessage(caught, t('dataSources.readOnlyAccess.error.test'), t));
     } finally {
       window.clearTimeout(timeoutId);
       setTestingReadOnly(false);
@@ -278,7 +278,7 @@ export function useDataSourcesPage() {
 
   const saveDataSource = async () => {
     if (!form.name.trim()) {
-      setError('Name is required.');
+      setError(t('dataSources.error.nameRequired'));
       return;
     }
 
@@ -290,16 +290,16 @@ export function useDataSourcesPage() {
 
       if (editingId) {
         const { data, response } = await updateMutation.mutateAsync({ id: editingId, payload });
-        const mutationError = getMutationError(data, 'Failed to save data source.');
+        const mutationError = getMutationError(data, t('dataSources.error.save'));
         if (mutationError || !response.ok) {
-          throw new Error(mutationError || 'Failed to save data source.');
+          throw new Error(mutationError || t('dataSources.error.save'));
         }
         await syncReadOnlyAccess(editingId);
       } else {
         const { data, response } = await createMutation.mutateAsync(payload);
-        const mutationError = getMutationError(data, 'Failed to save data source.');
+        const mutationError = getMutationError(data, t('dataSources.error.save'));
         if (mutationError || !response.ok) {
-          throw new Error(mutationError || 'Failed to save data source.');
+          throw new Error(mutationError || t('dataSources.error.save'));
         }
       }
 
@@ -308,7 +308,7 @@ export function useDataSourcesPage() {
       setIsDialogOpen(false);
       await refreshList();
     } catch (caught) {
-      setError(isApiError(caught) ? formatApiErrorMessage(caught) : getReadableErrorMessage(caught, 'Failed to save data source.'));
+      setError(isApiError(caught) ? formatApiErrorMessage(caught) : getReadableErrorMessage(caught, t('dataSources.error.save'), t));
     } finally {
       setSubmitting(false);
     }
@@ -324,16 +324,16 @@ export function useDataSourcesPage() {
     try {
       const { data, response } = await requestTestDataSourceDraft(buildTestDraftPayload(form), controller.signal);
       if (!response.ok) {
-        throw new Error(typeof data.error === 'string' ? data.error : 'Connectivity test failed for current form values.');
+        throw new Error(typeof data.error === 'string' ? data.error : t('dataSources.test.draftFailed'));
       }
 
       if (data?.status === 'connected') {
-        setSuccessMessage(`Current values are reachable. ${data?.message || ''}`.trim());
+        setSuccessMessage(`${t('dataSources.test.draftReachable')} ${data?.message || ''}`.trim());
       } else {
-        setError(`Current values are not reachable. ${data?.message || ''}`.trim());
+        setError(`${t('dataSources.test.draftUnreachable')} ${data?.message || ''}`.trim());
       }
     } catch (caught) {
-      setError(getReadableErrorMessage(caught, 'Connectivity test failed for current form values.'));
+      setError(getReadableErrorMessage(caught, t('dataSources.test.draftFailed'), t));
       setSuccessMessage('');
     } finally {
       window.clearTimeout(timeoutId);
@@ -344,7 +344,7 @@ export function useDataSourcesPage() {
   const remove = async (id: string) => {
     const selected = items.find((item) => item.id === id);
     if (selected?.isDefault) {
-      setError('Default data source cannot be deleted.');
+      setError(t('dataSources.error.defaultCannotDelete'));
       return;
     }
 
@@ -352,19 +352,19 @@ export function useDataSourcesPage() {
     setSuccessMessage('');
     try {
       const { data, response } = await deleteMutation.mutateAsync(id);
-      const mutationError = getMutationError(data, 'Failed to delete data source.');
+      const mutationError = getMutationError(data, t('dataSources.error.delete'));
       if (mutationError || !response.ok) {
-        throw new Error(mutationError || 'Failed to delete data source.');
+        throw new Error(mutationError || t('dataSources.error.delete'));
       }
       await refreshList();
     } catch (caught) {
-      setError(isApiError(caught) ? formatApiErrorMessage(caught) : getReadableErrorMessage(caught, 'Failed to delete data source.'));
+      setError(isApiError(caught) ? formatApiErrorMessage(caught) : getReadableErrorMessage(caught, t('dataSources.error.delete'), t));
     }
   };
 
   const openDeleteConfirm = (item: DataSourceRecord) => {
     if (item.isDefault) {
-      setError('Default data source cannot be deleted.');
+      setError(t('dataSources.error.defaultCannotDelete'));
       return;
     }
     setDeleteTarget(item);
@@ -387,18 +387,18 @@ export function useDataSourcesPage() {
     try {
       const { data, response } = await requestTestDataSourceById(id, controller.signal);
       if (!response.ok) {
-        throw new Error(typeof data.error === 'string' ? data.error : 'Connectivity test failed.');
+        throw new Error(typeof data.error === 'string' ? data.error : t('dataSources.test.failed'));
       }
 
-      const sourceName = items.find((item) => item.id === id)?.name || 'Data source';
+      const sourceName = items.find((item) => item.id === id)?.name || t('dataSources.test.fallbackName');
       if (data?.status === 'connected') {
-        setSuccessMessage(`${sourceName} is reachable. ${data?.message || ''}`.trim());
+        setSuccessMessage(`${t('dataSources.test.reachable').replace('{name}', sourceName)} ${data?.message || ''}`.trim());
       } else {
-        setError(`${sourceName} is not reachable. ${data?.message || ''}`.trim());
+        setError(`${t('dataSources.test.unreachable').replace('{name}', sourceName)} ${data?.message || ''}`.trim());
       }
       await refreshList({ preserveFeedback: true });
     } catch (caught) {
-      setError(getReadableErrorMessage(caught, 'Connectivity test failed.'));
+      setError(getReadableErrorMessage(caught, t('dataSources.test.failed'), t));
       setSuccessMessage('');
     } finally {
       window.clearTimeout(timeoutId);
@@ -415,7 +415,7 @@ export function useDataSourcesPage() {
     try {
       const { data, response } = await requestTestAllDataSources(controller.signal);
       if (!response.ok) {
-        throw new Error(typeof data.error === 'string' ? data.error : 'Connectivity test for all data sources failed.');
+        throw new Error(typeof data.error === 'string' ? data.error : t('dataSources.test.allFailed'));
       }
 
       const results = Array.isArray(data?.items) ? data.items : [];
@@ -424,14 +424,23 @@ export function useDataSourcesPage() {
       const unavailable = total - connected;
 
       if (unavailable === 0) {
-        setSuccessMessage(`All data sources are reachable (${connected}/${total}).`);
+        setSuccessMessage(
+          t('dataSources.test.allReachable')
+            .replace('{connected}', String(connected))
+            .replace('{total}', String(total)),
+        );
       } else {
-        setError(`Connectivity check finished: ${connected}/${total} reachable, ${unavailable} unavailable.`);
+        setError(
+          t('dataSources.test.allPartial')
+            .replace('{connected}', String(connected))
+            .replace('{total}', String(total))
+            .replace('{unavailable}', String(unavailable)),
+        );
       }
 
       await refreshList({ preserveFeedback: true });
     } catch (caught) {
-      setError(getReadableErrorMessage(caught, 'Connectivity test for all data sources failed.'));
+      setError(getReadableErrorMessage(caught, t('dataSources.test.allFailed'), t));
       setSuccessMessage('');
     } finally {
       window.clearTimeout(timeoutId);

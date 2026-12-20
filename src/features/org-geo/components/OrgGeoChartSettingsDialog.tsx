@@ -18,6 +18,7 @@ import {
   type OrgChartRootConfig,
 } from '../lib/orgChartRootConfig';
 import type { OrgGeoWorkspaceConfig } from '../lib/orgGeoWorkspaceConfig';
+import { useCultureT } from '../../../core/culture/CultureContext';
 
 type LevelDraft = {
   title: string;
@@ -36,11 +37,12 @@ const buildInitialDrafts = (
   depths: number[],
   savedConfig: OrgChartRootConfig,
   workspaceConfig: OrgGeoWorkspaceConfig,
+  t: (key: string) => string,
 ): Record<string, LevelDraft> => {
   const next: Record<string, LevelDraft> = {};
   for (const depth of depths) {
     next[String(depth)] = {
-      title: resolveOrgChartLevelTitle(depth, savedConfig, workspaceConfig.levelLabel),
+      title: resolveOrgChartLevelTitle(depth, savedConfig, (d) => workspaceConfig.levelLabel(d, t)),
       icon: resolveOrgChartLevelIcon(depth, savedConfig, ''),
       color: resolveOrgChartLevelColor(depth, savedConfig),
     };
@@ -62,6 +64,7 @@ export const OrgGeoChartSettingsDialog: React.FC<OrgGeoChartSettingsDialogProps>
   workspaceConfig,
   onClose,
 }) => {
+  const t = useCultureT();
   const [drafts, setDrafts] = useState<Record<string, LevelDraft>>({});
   const [levelCount, setLevelCount] = useState(4);
 
@@ -89,7 +92,7 @@ export const OrgGeoChartSettingsDialog: React.FC<OrgGeoChartSettingsDialogProps>
       minLevels: workspaceConfig.dimensionKey === 'geo' ? 5 : 4,
     });
     setLevelCount(initialDepths.length);
-    setDrafts(buildInitialDrafts(initialDepths, savedConfig, workspaceConfig));
+    setDrafts(buildInitialDrafts(initialDepths, savedConfig, workspaceConfig, t));
   }, [open, maxTreeDepth, savedConfig, workspaceConfig]);
 
   if (!open) return null;
@@ -113,7 +116,7 @@ export const OrgGeoChartSettingsDialog: React.FC<OrgGeoChartSettingsDialogProps>
     setDrafts((current) => ({
       ...current,
       [key]: {
-        title: workspaceConfig.levelLabel(nextDepth),
+        title: workspaceConfig.levelLabel(nextDepth, t),
         icon: '',
         color: '',
       },
@@ -128,7 +131,7 @@ export const OrgGeoChartSettingsDialog: React.FC<OrgGeoChartSettingsDialogProps>
       const sourceDepth = i < depth ? i : i + 1;
       const sourceKey = String(sourceDepth);
       next[String(i)] = drafts[sourceKey] ?? {
-        title: workspaceConfig.levelLabel(i),
+        title: workspaceConfig.levelLabel(i, t),
         icon: '',
         color: '',
       };
@@ -148,7 +151,7 @@ export const OrgGeoChartSettingsDialog: React.FC<OrgGeoChartSettingsDialogProps>
       const color = normalizeHexColor(draft.color) ?? '';
       if (!title && !icon && !color) continue;
       levels[key] = {
-        title: title || workspaceConfig.levelLabel(depth),
+        title: title || workspaceConfig.levelLabel(depth, t),
         ...(icon ? { icon } : {}),
         ...(color ? { color } : {}),
       };
@@ -231,7 +234,7 @@ export const OrgGeoChartSettingsDialog: React.FC<OrgGeoChartSettingsDialogProps>
                 id={`org-geo-level-title-${key}`}
                 size="sm"
                 value={draft.title}
-                placeholder={workspaceConfig.levelLabel(depth)}
+                placeholder={workspaceConfig.levelLabel(depth, t)}
                 ariaLabel={`Level ${depth} title`}
                 disabled={page.isSaving}
                 onChange={(event) => updateDraft(key, { title: event.target.value })}

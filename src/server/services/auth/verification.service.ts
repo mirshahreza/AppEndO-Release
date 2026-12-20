@@ -94,5 +94,6 @@ export const assertEmailVerifiedForLogin = async (input: {
 
   throw new HttpError(403, 'Verify your email address before signing in.', {
     code: 'EMAIL_NOT_VERIFIED',
+    errorKey: 'auth.public.emailNotVerified',
   });
 };

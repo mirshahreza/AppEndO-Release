@@ -31,6 +31,9 @@ const VERTICAL_PATH_RE = new RegExp(VERTICAL_PATH_PATTERNS.join('|'), 'i');
  */
 export const VERTICAL_COMPOSITION_ROOTS: readonly string[] = [
   'server/verticals/installedServerVerticals.ts',
+  // Host module lists: they hand the package-manifest contract to installed packages.
+  'core/packages/ensurePackageUiRuntime.ts',
+  'server/services/package-runtime/packageServerModuleHost.ts',
   'server/services/api-catalog/builtInProductApiCatalogOperations.ts',
   'server/verticals/serverVerticalImportBridge.ts',
   'app/platform/installedClientVerticals.ts',
@@ -42,6 +45,8 @@ export const VERTICAL_COMPOSITION_ROOTS: readonly string[] = [
   'shared/ui/geoResponsibilityInlineListDialogBridge.ts',
   // Pinned designer shell for member dossier page modules (issue #678).
   'app/platform/memberDossierDesignerPublishedShell.tsx',
+  // Test boot registers the Hawiety client vertical the same way production loads it from the package.
+  'test/vitest.setup.ts',
 ];
 
 /** True when a path under `src/` belongs to a product vertical. */

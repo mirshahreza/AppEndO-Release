@@ -3,16 +3,20 @@ import { useOptionalCulture } from '../../../core/culture/CultureContext';
 import { UiSegmentedControl } from '../../../shared/ui';
 import { appearanceLabel } from '../lib/appearanceCulture';
 
-export type AppearanceWorkspaceSection = 'shell' | 'atmosphere';
+/** `shell`: every user's own Studio prefs. `portal`: admins edit portal themes (#116 step 5c-2). */
+export type AppearanceWorkspaceSection = 'shell' | 'portal';
 
 type AppearanceWorkspaceSectionNavProps = {
   section: AppearanceWorkspaceSection;
   onSectionChange: (section: AppearanceWorkspaceSection) => void;
+  /** Admins also see the portal themes section. */
+  showPortalThemes: boolean;
 };
 
 export const AppearanceWorkspaceSectionNav: React.FC<AppearanceWorkspaceSectionNavProps> = ({
   section,
   onSectionChange,
+  showPortalThemes,
 }) => {
   const culture = useOptionalCulture();
   const t = culture?.t;
@@ -24,11 +28,13 @@ export const AppearanceWorkspaceSectionNav: React.FC<AppearanceWorkspaceSectionN
       width="fit"
       items={[
         { id: 'shell', label: appearanceLabel(t, 'sections.shell', 'Shell & layout') },
-        { id: 'atmosphere', label: appearanceLabel(t, 'sections.atmosphere', 'Atmosphere tokens') },
+        ...(showPortalThemes
+          ? [{ id: 'portal', label: appearanceLabel(t, 'sections.portal', 'Portal themes') }]
+          : []),
       ]}
       selectedKey={section}
       onSelectionChange={(key) => {
-        if (key === 'shell' || key === 'atmosphere') {
+        if (key === 'shell' || key === 'portal') {
           onSectionChange(key);
         }
       }}

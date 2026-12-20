@@ -87,7 +87,7 @@ export const McpServersSection: React.FC<McpServersSectionProps> = ({ page }) =>
                 label: 'Add MCP Server',
                 icon: <Plus className="h-3.5 w-3.5" aria-hidden="true" />,
                 intent: 'create',
-                primary: true,
+                priority: 'always',
                 onClick: page.openCreateModal,
               },
             ]}

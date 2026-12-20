@@ -8,6 +8,14 @@ import '@testing-library/jest-dom/vitest';
 import { DataSourceType, type DataSourceRecord } from '../../../shared/api/contracts/data-sources/types';
 import { SqlConsoleNewTabMenu } from '../SqlConsoleNewTabMenu';
 
+vi.mock('../../../core/culture/CultureContext', async (importOriginal) => {
+  const { EMBEDDED_ENGLISH_BUNDLE } = await import('../../../core/culture/embeddedTranslationBundles');
+  return {
+    ...(await importOriginal<typeof import('../../../core/culture/CultureContext')>()),
+    useCultureT: () => (key: string) => EMBEDDED_ENGLISH_BUNDLE[key] ?? key,
+  };
+});
+
 afterEach(cleanup);
 
 const sources: DataSourceRecord[] = [

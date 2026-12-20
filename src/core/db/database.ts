@@ -613,60 +613,6 @@ async function seedSettingsAttributes(pool: Pool, actorId: number | null): Promi
       created_by,
       updated_by
     ) VALUES (
-      'theme_presets',
-      'Theme Presets',
-      'USER',
-      'CUSTOM',
-      NULL,
-      'json',
-      'single',
-      NULL,
-      NULL,
-      'CLIENT',
-      FALSE,
-      TRUE,
-      FALSE,
-      'NONE',
-      TRUE,
-      0,
-      $1,
-      $1
-    )
-    ON CONFLICT (scope, key) DO UPDATE SET
-      label = EXCLUDED.label,
-      source_type = EXCLUDED.source_type,
-      data_type = EXCLUDED.data_type,
-      visibility = EXCLUDED.visibility,
-      is_active = EXCLUDED.is_active,
-      user_editable = EXCLUDED.user_editable,
-      user_edit_policy = EXCLUDED.user_edit_policy,
-      is_builtin = EXCLUDED.is_builtin,
-      view_order = EXCLUDED.view_order,
-      updated_at = CURRENT_TIMESTAMP,
-      updated_by = EXCLUDED.updated_by;
-  `, [actorId]);
-
-  await pool.query(`
-    INSERT INTO base_settings_attributes (
-      key,
-      label,
-      scope,
-      source_type,
-      base_info_root_id,
-      data_type,
-      cardinality,
-      min_selections,
-      max_selections,
-      visibility,
-      is_required,
-      is_active,
-      user_editable,
-      user_edit_policy,
-      is_builtin,
-      view_order,
-      created_by,
-      updated_by
-    ) VALUES (
       'shell_experience',
       'Shell Experience',
       'USER',

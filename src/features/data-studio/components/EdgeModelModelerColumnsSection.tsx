@@ -21,6 +21,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { FolderPlus, ChevronDown, ChevronUp, ImageIcon, Pencil, Plus, X } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import { snapCenterToCursor } from '../../../shared/lib/dndKitModifiers';
 import type {
   ColumnFormWidget,
@@ -163,6 +164,7 @@ const ColumnChipVisual: React.FC<ColumnChipVisualProps> = ({
   dragging = false,
   hasAttachedFields = false,
 }) => {
+  const t = useCultureT();
   const iconRef = icon?.trim();
 
   return (
@@ -182,7 +184,7 @@ const ColumnChipVisual: React.FC<ColumnChipVisualProps> = ({
             className={cn('h-3 w-3 shrink-0', MODELER_NEUTRAL_ICON_CLASS)}
           />
         ) : null}
-        <span className="truncate font-mono">{column.name}</span>
+        <span dir="auto" className="truncate font-mono">{column.name}</span>
       </span>
       {hasAttachedFields ? (
         <span
@@ -190,8 +192,8 @@ const ColumnChipVisual: React.FC<ColumnChipVisualProps> = ({
             'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white',
             MODELER_NEUTRAL_ICON_CLASS,
           )}
-          title="Has attached fields from related table"
-          aria-label="Has attached fields"
+          title={t('dataStudio.modeler.columns.attachedFields')}
+          aria-label={t('dataStudio.modeler.columns.attachedFieldsShort')}
         >
           <Plus className="h-2.5 w-2.5" aria-hidden="true" />
         </span>
@@ -217,6 +219,7 @@ const SortableColumnChip: React.FC<SortableColumnChipProps> = ({
   hasAttachedFields = false,
   onOpen,
 }) => {
+  const t = useCultureT();
   const {
     attributes,
     listeners,
@@ -260,7 +263,7 @@ const SortableColumnChip: React.FC<SortableColumnChipProps> = ({
         !layoutEditable && 'cursor-pointer',
         isDragging && 'cursor-grabbing',
       )}
-      aria-label={`Open column ${column.name}`}
+      aria-label={t('dataStudio.modeler.columns.openColumn').replace('{name}', column.name)}
       onClick={handleClick}
       {...(layoutEditable ? { ...attributes, ...listeners } : {})}
     >
@@ -323,6 +326,7 @@ const ColumnGroupBucket: React.FC<ColumnGroupBucketProps> = ({
   onMoveUp,
   onMoveDown,
 }) => {
+  const t = useCultureT();
   const { setNodeRef, isOver } = useDroppable({
     id: toGroupDndId(groupId),
     disabled: !layoutEditable,
@@ -331,6 +335,8 @@ const ColumnGroupBucket: React.FC<ColumnGroupBucketProps> = ({
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(title);
   const isUngrouped = groupId === UNGROUPED_COLUMN_GROUP;
+  const displayTitle = isUngrouped ? t('dataStudio.modeler.columns.ungrouped') : title;
+  const withGroupName = (key: string) => t(key).replace('{name}', title);
   const resolvedGroupColor = resolveNavColor(groupColor, NAV_DEFAULT_ICON_COLOR);
 
   useEffect(() => {
@@ -379,7 +385,7 @@ const ColumnGroupBucket: React.FC<ColumnGroupBucketProps> = ({
               ICON_ACTION_BUTTON_SM_CLASS,
               !groupIcon.trim() && chromeRevealClass,
             )}
-            aria-label={`Choose icon for group ${title}`}
+            aria-label={withGroupName('dataStudio.modeler.columns.groupIcon')}
             onClick={onPickGroupIcon}
           >
             {groupIcon.trim() ? (
@@ -402,7 +408,7 @@ const ColumnGroupBucket: React.FC<ColumnGroupBucketProps> = ({
             variant="swatch"
             value={resolvedGroupColor}
             defaultColor={NAV_DEFAULT_ICON_COLOR}
-            ariaLabel={`Color for group ${title}`}
+            ariaLabel={withGroupName('dataStudio.modeler.columns.groupColor')}
             onChange={(nextValue) => onChangeGroupColor(nextValue ?? '')}
           />
         ) : null}
@@ -424,11 +430,12 @@ const ColumnGroupBucket: React.FC<ColumnGroupBucketProps> = ({
               }
             }}
             className="max-w-[14rem]"
-            aria-label="Group name"
+            aria-label={t('dataStudio.modeler.columns.groupName')}
             autoFocus
           />
         ) : (
           <span
+            dir="auto"
             className={cn(
               'ps-[4px] text-xs font-semibold tracking-wide',
               isUngrouped ? 'text-slate-500' : resolvedGroupColor,
@@ -440,7 +447,7 @@ const ColumnGroupBucket: React.FC<ColumnGroupBucketProps> = ({
               }
             }}
           >
-            {title}
+            {displayTitle}
           </span>
         )}
         <span className={MODELER_CAPTION_CLASS}>
@@ -450,8 +457,8 @@ const ColumnGroupBucket: React.FC<ColumnGroupBucketProps> = ({
           <NativeButton
             type="button"
             className={cn(ICON_ACTION_BUTTON_SM_CLASS, chromeRevealClass)}
-            aria-label={`Rename group ${title}`}
-            title="Rename group"
+            aria-label={withGroupName('dataStudio.modeler.columns.renameGroupNamed')}
+            title={t('dataStudio.modeler.columns.renameGroup')}
             onClick={() => setEditingTitle(true)}
           >
             <Pencil className="h-3 w-3" />
@@ -462,7 +469,7 @@ const ColumnGroupBucket: React.FC<ColumnGroupBucketProps> = ({
             <NativeButton
               type="button"
               className={ICON_ACTION_BUTTON_SM_CLASS}
-              aria-label={`Move group ${title} up`}
+              aria-label={withGroupName('dataStudio.modeler.columns.moveGroupUp')}
               disabled={!canMoveUp}
               onClick={onMoveUp}
             >
@@ -473,7 +480,7 @@ const ColumnGroupBucket: React.FC<ColumnGroupBucketProps> = ({
             <NativeButton
               type="button"
               className={ICON_ACTION_BUTTON_SM_CLASS}
-              aria-label={`Move group ${title} down`}
+              aria-label={withGroupName('dataStudio.modeler.columns.moveGroupDown')}
               disabled={!canMoveDown}
               onClick={onMoveDown}
             >
@@ -484,7 +491,7 @@ const ColumnGroupBucket: React.FC<ColumnGroupBucketProps> = ({
             <NativeButton
               type="button"
               className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_CANCEL_CLASS)}
-              aria-label={`Remove group ${title}`}
+              aria-label={withGroupName('dataStudio.modeler.columns.removeGroup')}
               onClick={onRemoveGroup}
             >
               <X className="h-3 w-3" />
@@ -503,7 +510,9 @@ const ColumnGroupBucket: React.FC<ColumnGroupBucketProps> = ({
       >
         {columnNames.length === 0 ? (
           <p className={cn('ps-[4px] py-1.5', MODELER_CAPTION_CLASS)}>
-            {layoutEditable ? 'Drop columns here' : 'No columns'}
+            {layoutEditable
+              ? t('dataStudio.modeler.columns.dropHere')
+              : t('dataStudio.modeler.columns.groupEmpty')}
           </p>
         ) : (
           columnNames.map((columnName) => {
@@ -640,6 +649,7 @@ export const EdgeModelModelerColumnsSection: React.FC<EdgeModelModelerColumnsSec
   onUpdateRelationFormWidget,
   onApplyRelationAttachedFields,
 }) => {
+  const t = useCultureT();
   const [selectedColumnName, setSelectedColumnName] = useState<string | null>(null);
   const columnNames = useMemo(() => columns.map((column) => column.name), [columns]);
   useDataStudioModelerColumnOverlayDeepLink({
@@ -882,13 +892,15 @@ export const EdgeModelModelerColumnsSection: React.FC<EdgeModelModelerColumnsSec
   return (
     <>
       <FormSection
-        title="Columns"
+        title={t('dataStudio.modeler.columns.title')}
         ink="accent"
-        hint="Fields on this table. Open a column to set labels, form widget, and notes."
+        hint={t('dataStudio.modeler.columns.hint')}
         titleExtra={primaryKeyColumns.length > 0 ? (
           <div className="flex min-w-0 items-baseline gap-1.5">
             <span className="shrink-0 text-[11px] font-medium text-amber-700/90">
-              {primaryKeyColumns.length === 1 ? 'Key:' : 'Keys:'}
+              {primaryKeyColumns.length === 1
+                ? t('dataStudio.modeler.columns.key')
+                : t('dataStudio.modeler.columns.keys')}
             </span>
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
               {primaryKeyColumns.map((column, index) => (
@@ -904,7 +916,8 @@ export const EdgeModelModelerColumnsSection: React.FC<EdgeModelModelerColumnsSec
                       'hover:text-amber-950 hover:underline',
                       'focus-visible:outline-none focus-visible:underline',
                     )}
-                    aria-label={`Open primary key ${column.name}`}
+                    dir="auto"
+                    aria-label={t('dataStudio.modeler.columns.openPrimaryKey').replace('{name}', column.name)}
                     onClick={() => setSelectedColumnName(column.name)}
                   >
                     {column.name}
@@ -923,7 +936,7 @@ export const EdgeModelModelerColumnsSection: React.FC<EdgeModelModelerColumnsSec
                 onClick={handleCreateGroup}
               >
                 <FolderPlus className="h-3.5 w-3.5" />
-                New group
+                {t('dataStudio.modeler.columns.newGroup')}
               </AppButton>
             ) : null}
             {canEditTable ? (
@@ -933,7 +946,7 @@ export const EdgeModelModelerColumnsSection: React.FC<EdgeModelModelerColumnsSec
                 onClick={onEditTable}
               >
                 <Pencil className="h-3.5 w-3.5" />
-                Edit
+                {t('dataStudio.modeler.columns.edit')}
               </AppButton>
             ) : null}
           </div>
@@ -948,15 +961,15 @@ export const EdgeModelModelerColumnsSection: React.FC<EdgeModelModelerColumnsSec
             >
               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
                 <Pencil className={cn('h-3.5 w-3.5', MODELER_NEUTRAL_ICON_CLASS)} aria-hidden="true" />
-                No columns yet
+                {t('dataStudio.modeler.columns.emptyTitle')}
               </span>
               <span className={cn('ps-[4px]', MODELER_CAPTION_CLASS)}>
-                Open the table designer to define fields.
+                {t('dataStudio.modeler.columns.emptyHint')}
               </span>
             </button>
           ) : (
             <p className={cn('ps-[4px]', MODELER_CAPTION_CLASS)}>
-              No columns yet.
+              {t('dataStudio.modeler.columns.emptyTitle')}
             </p>
           )
         ) : layoutColumns.length === 0 ? (
@@ -968,15 +981,15 @@ export const EdgeModelModelerColumnsSection: React.FC<EdgeModelModelerColumnsSec
             >
               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
                 <Pencil className={cn('h-3.5 w-3.5', MODELER_NEUTRAL_ICON_CLASS)} aria-hidden="true" />
-                No other columns yet
+                {t('dataStudio.modeler.columns.noOtherTitle')}
               </span>
               <span className={cn('ps-[4px]', MODELER_CAPTION_CLASS)}>
-                Open the table designer to add fields.
+                {t('dataStudio.modeler.columns.noOtherHint')}
               </span>
             </button>
           ) : (
             <p className={cn('ps-[4px]', MODELER_CAPTION_CLASS)}>
-              No other columns yet.
+              {t('dataStudio.modeler.columns.noOtherTitle')}
             </p>
           )
         ) : (

@@ -13,7 +13,7 @@ import {
   PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
   PAGE_TOOLBAR_SINGLE_ROW_CLASS,
   QueryErrorPanel,
-  ToolbarFilterRadioGroup,
+  UiSegmentedControl,
   ToolbarActionGroupWithRefresh,
   ToolbarSearchInput,
   useGridListPresentation,
@@ -27,27 +27,27 @@ import {
 import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys';
 import { DEFAULT_GRID_PAGE_SIZE } from '../../../shared/lib/gridPagingConstants';
 import { usePersistedListPaging } from '../../../shared/lib/usePersistedListPreferences';
-import { pageGuideLocalProps } from '../../../shared/ui/shell/pageGuide/pageGuideChrome';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import type { WorkbookListItem } from '../../../shared/api/contracts/workbooks/types';
 import { formatWorkbookCatalogActor, formatWorkbookCatalogDate } from '../workbookCatalogAudit';
 
 type WorkbookSortField = 'name' | 'updatedAt' | 'createdAt';
 type SortDirection = 'asc' | 'desc';
 
-const SORT_OPTIONS: Array<{ value: WorkbookSortField; label: string }> = [
-  { value: 'name', label: 'Name' },
-  { value: 'updatedAt', label: 'Updated At' },
-  { value: 'createdAt', label: 'Created At' },
+const SORT_OPTION_KEYS: Array<{ value: WorkbookSortField; labelKey: string }> = [
+  { value: 'name', labelKey: 'workbooks.list.sort.name' },
+  { value: 'updatedAt', labelKey: 'workbooks.list.sort.updatedAt' },
+  { value: 'createdAt', labelKey: 'workbooks.list.sort.createdAt' },
 ];
 
 const WorkbookCatalogAuditLine: React.FC<{
   label: string;
   date: string;
   actor: string;
-  actorRole: 'Creator' | 'Editor';
-}> = ({ label, date, actor, actorRole }) => (
+  actorLabel: string;
+}> = ({ label, date, actor, actorLabel }) => (
   <div className="flex min-w-0 items-center justify-start gap-2">
-    <span className="w-14 shrink-0 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+    <span className="w-14 shrink-0 text-[10px] font-bold uppercase tracking-wider text-slate-500">
       {label}
     </span>
     <span className="shrink-0 text-xs font-semibold leading-none text-slate-600" title={`${label} ${date}`}>
@@ -55,8 +55,8 @@ const WorkbookCatalogAuditLine: React.FC<{
     </span>
     <span
       className={cn('min-w-0 truncate', APP_TABLE_GRID_ACTOR_TEXT_CLASS)}
-      title={`${actorRole} ${actor}`}
-      aria-label={`${actorRole} ${actor}`}
+      title={actorLabel}
+      aria-label={actorLabel}
     >
       {actor}
     </span>
@@ -64,6 +64,7 @@ const WorkbookCatalogAuditLine: React.FC<{
 );
 
 const WorkbookCatalogAuditFields: React.FC<{ item: WorkbookListItem }> = ({ item }) => {
+  const t = useCultureT();
   const created = formatWorkbookCatalogDate(item.createdAt);
   const updated = formatWorkbookCatalogDate(item.updatedAt);
   const creator = formatWorkbookCatalogActor(item.createdByUsername);
@@ -71,16 +72,16 @@ const WorkbookCatalogAuditFields: React.FC<{ item: WorkbookListItem }> = ({ item
   return (
     <div className="flex min-w-0 flex-col gap-1" data-testid="workbook-card-audit">
       <WorkbookCatalogAuditLine
-        label="Created"
+        label={t('workbooks.list.audit.created')}
         date={created}
         actor={creator}
-        actorRole="Creator"
+        actorLabel={t('workbooks.list.audit.creator').replace('{name}', creator)}
       />
       <WorkbookCatalogAuditLine
-        label="Edited"
+        label={t('workbooks.list.audit.edited')}
         date={updated}
         actor={editor}
-        actorRole="Editor"
+        actorLabel={t('workbooks.list.audit.editor').replace('{name}', editor)}
       />
     </div>
   );
@@ -125,12 +126,12 @@ type WorkbooksListPanelProps = {
 
 const viewerRoleBadge = (item: WorkbookListItem) => {
   if (item.viewerRole === 'can-edit') {
-    return { label: 'Can edit', className: 'bg-emerald-50 text-emerald-700' };
+    return { labelKey: 'workbooks.list.role.canEdit', className: 'bg-emerald-50 text-emerald-700' };
   }
   if (item.viewerRole === 'can-view') {
-    return { label: 'Can view', className: 'bg-slate-100 text-slate-600' };
+    return { labelKey: 'workbooks.list.role.canView', className: 'bg-slate-100 text-slate-600' };
   }
-  return { label: 'Owner', className: 'bg-indigo-50 text-indigo-700' };
+  return { labelKey: 'workbooks.list.role.owner', className: 'bg-indigo-50 text-indigo-700' };
 };
 
 export const WorkbooksListPanel: React.FC<WorkbooksListPanelProps> = ({
@@ -152,6 +153,13 @@ export const WorkbooksListPanel: React.FC<WorkbooksListPanelProps> = ({
   mineCount,
   sharedCount,
 }) => {
+  const t = useCultureT();
+  const sortOptions = useMemo(
+    () => SORT_OPTION_KEYS.map((option) => ({ value: option.value, label: t(option.labelKey) })),
+    [t],
+  );
+  const scopeLabel = (key: string, count: number | undefined) =>
+    count == null ? t(key) : `${t(key)} (${count})`;
   const [sortBy, setSortBy] = useState<WorkbookSortField>('updatedAt');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const { pageSize, setPageSize, listMode, setListMode } = usePersistedListPaging({
@@ -187,18 +195,20 @@ export const WorkbooksListPanel: React.FC<WorkbooksListPanelProps> = ({
           <ToolbarSearchInput
             value={search}
             onChange={onSearchChange}
-            placeholder="name…"
-            ariaLabel="Search workbooks"
+            placeholder={t('workbooks.list.searchPlaceholder')}
+            ariaLabel={t('workbooks.list.searchAriaLabel')}
           />
           {allowSharing && onListScopeChange ? (
-            <ToolbarFilterRadioGroup
-              ariaLabel="Workbook list"
-              value={listScope}
-              onChange={(value) => onListScopeChange(value === 'shared' ? 'shared' : 'mine')}
-              options={[
-                { value: 'mine', label: 'Mine', count: mineCount },
-                { value: 'shared', label: 'Shared with me', count: sharedCount },
+            <UiSegmentedControl
+              ariaLabel={t('workbooks.list.scopeAriaLabel')}
+              width="fit"
+              className="shrink-0"
+              items={[
+                { id: 'mine', label: scopeLabel('workbooks.list.scope.mine', mineCount) },
+                { id: 'shared', label: scopeLabel('workbooks.list.scope.shared', sharedCount) },
               ]}
+              selectedKey={listScope}
+              onSelectionChange={(key) => onListScopeChange(key === 'shared' ? 'shared' : 'mine')}
             />
           ) : null}
         </div>
@@ -209,12 +219,12 @@ export const WorkbooksListPanel: React.FC<WorkbooksListPanelProps> = ({
             actions={listScope === 'mine'
               ? [{
                 id: 'create-workbook',
-                label: 'Create',
+                label: t('actions.create'),
                 icon: <Plus className="h-3.5 w-3.5" aria-hidden="true" />,
                 intent: 'create',
-                primary: true,
+                priority: 'always',
                 onClick: onCreate,
-                guideHint: 'Create a private spreadsheet that only you can open.',
+                guideHint: t('workbooks.list.createHint'),
               }]
               : []}
           />
@@ -223,26 +233,36 @@ export const WorkbooksListPanel: React.FC<WorkbooksListPanelProps> = ({
 
       <div className="min-h-0 flex-1 overflow-auto" onScroll={handleGridScroll}>
         {isLoading ? (
-          <div className="flex h-40 items-center justify-center text-sm font-medium text-slate-400">
-            Loading workbooks…
+          <div className="flex h-40 items-center justify-center text-sm font-normal text-slate-500">
+            {t('workbooks.list.loading')}
           </div>
         ) : loadError ? (
           <QueryErrorPanel
-            message="Failed to load workbooks."
+            message={t('workbooks.list.loadFailed')}
             detail={loadError}
             onRetry={onRefresh}
             isRetrying={isRefreshing}
           />
         ) : sortedItems.length === 0 ? (
           <div className="flex h-40 flex-col items-center justify-center gap-1 px-5 text-center">
-            <p className="text-sm font-medium text-slate-400">
-              {listScope === 'shared' ? 'Nothing shared with you yet.' : 'No workbooks yet.'}
+            <p className="text-sm font-semibold text-slate-700">
+              {search.trim()
+                ? t('workbooks.list.noMatches')
+                : listScope === 'shared' ? t('workbooks.list.emptyShared') : t('workbooks.list.empty')}
             </p>
-            <p className="text-xs font-medium text-slate-500">
-              {listScope === 'shared'
-                ? 'When someone adds your username, the workbook appears here.'
-                : 'Try another search or create a workbook.'}
+            <p className="text-xs font-normal text-slate-500">
+              {search.trim()
+                ? t('workbooks.list.noMatchesHint')
+                : listScope === 'shared'
+                  ? t('workbooks.list.emptySharedHint')
+                  : t('workbooks.list.emptyHint')}
             </p>
+            {!search.trim() && listScope === 'mine' ? (
+              <AppButton intent="create" size="sm" className="mt-2" onClick={onCreate}>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                {t('workbooks.list.emptyAction')}
+              </AppButton>
+            ) : null}
           </div>
         ) : (
           <DevelopmentCatalogCardGrid density="informational">
@@ -253,8 +273,8 @@ export const WorkbooksListPanel: React.FC<WorkbooksListPanelProps> = ({
               const deleteAction = canManage ? (
                 <DevelopmentCatalogIconAction
                   intent="delete"
-                  aria-label={`Delete ${item.name}`}
-                  title="Delete"
+                  aria-label={t('workbooks.list.deleteAria').replace('{name}', item.name)}
+                  title={t('actions.delete')}
                   disabled={isDeleting}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -267,8 +287,8 @@ export const WorkbooksListPanel: React.FC<WorkbooksListPanelProps> = ({
               const shareAction = allowSharing && canManage && onShare ? (
                 <DevelopmentCatalogIconAction
                   intent="access"
-                  aria-label={`Share ${item.name}`}
-                  title="Share"
+                  aria-label={t('workbooks.list.shareAria').replace('{name}', item.name)}
+                  title={t('workbooks.list.share')}
                   onClick={(event) => {
                     event.stopPropagation();
                     onShare(item);
@@ -291,7 +311,7 @@ export const WorkbooksListPanel: React.FC<WorkbooksListPanelProps> = ({
                         viewerRoleBadge(item).className,
                       )}
                       >
-                        {viewerRoleBadge(item).label}
+                        {t(viewerRoleBadge(item).labelKey)}
                       </span>
                       {deleteAction}
                     </div>
@@ -318,7 +338,7 @@ export const WorkbooksListPanel: React.FC<WorkbooksListPanelProps> = ({
         pageSize={pageSize}
         onPageSizeChange={setPageSize}
         sortBy={sortBy}
-        sortOptions={SORT_OPTIONS}
+        sortOptions={sortOptions}
         onSortByChange={(value) => setSortBy(value as WorkbookSortField)}
         sortDirection={sortDirection}
         onToggleSortDirection={() => {

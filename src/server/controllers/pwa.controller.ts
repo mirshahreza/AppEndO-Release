@@ -9,12 +9,20 @@ import { resolvePwaIconFilePath } from '../services/pwaIconAsset.service';
 import { isAllowedPwaIconAssetUrl } from '../../shared/api/contracts/settings/pwa';
 import { asyncHandler } from '../utils/asyncHandler';
 import { applyProductBrandToManifest, findProductBrandById } from '../../config/productBrandRegistry';
+import { findPortalPublicName } from '../services/platform/portal.service';
 
 export class PwaController {
   constructor(private readonly pwaService: PwaService) {}
 
   getConfig = asyncHandler(async (_req: Request, res: Response) => {
     res.json(this.pwaService.readConfig());
+  });
+
+  /** `{ name }` of one portal, for the install prompt a signed-out visitor sees. */
+  getPortalName = asyncHandler(async (req: Request, res: Response) => {
+    const name = await findPortalPublicName(String(req.params.segment ?? ''));
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.json({ name });
   });
 
   getManifest = asyncHandler(async (req: Request, res: Response) => {
@@ -26,7 +34,10 @@ export class PwaController {
 
     res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache');
-    const manifest = this.pwaService.buildManifest(config);
+    const builtManifest = this.pwaService.buildManifest(config);
+    // `?portal=<segment>`: the browser's own install dialog shows the portal's name, not the platform's.
+    const portalName = typeof req.query.portal === 'string' ? await findPortalPublicName(req.query.portal) : null;
+    const manifest = portalName ? { ...builtManifest, name: portalName, short_name: portalName } : builtManifest;
     const productBrand = findProductBrandById(typeof req.query.product === 'string' ? req.query.product : '');
     res.json(productBrand ? applyProductBrandToManifest(manifest, productBrand) : manifest);
   });

@@ -1,20 +1,18 @@
 import React from 'react';
 import { ArrowUpCircle, Trash2 } from 'lucide-react';
-import { BuiltInBadge, CatalogSystemTagBadge } from '../../shared/ui';
+import type { TranslationFn } from '../../core/culture/TranslationRuntime';
+import { CatalogSystemTagBadge } from '../../shared/ui';
 import { AppGridRowActions, type GridRowActionItem } from '../../shared/ui/AppGridRowActions';
 import type { AppTableGridColumnDef } from '../../shared/lib/appTableGridQuery';
-import { gridActionsColumnWidth } from '../../shared/lib/gridRowActions';
+import { gridActionsColumnWidthForOverlayLastColumn } from '../../shared/lib/gridRowActions';
 import {
-  APP_TABLE_GRID_EMPTY_VALUE,
-  APP_TABLE_GRID_EMPTY_VALUE_CLASS,
-} from '../../shared/ui/surfaceClasses';
+  NEUTRAL_BADGE_TONE_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../shared/ui/neutralTones';
 import type { LibraryGridRow } from './types';
 
-const LIBRARY_ACTIONS_COLUMN_WIDTH = gridActionsColumnWidth(2);
-
-const EmptyGridValue: React.FC = () => (
-  <span className={APP_TABLE_GRID_EMPTY_VALUE_CLASS}>{APP_TABLE_GRID_EMPTY_VALUE}</span>
-);
+const LIBRARY_ACTIONS_COLUMN_WIDTH = gridActionsColumnWidthForOverlayLastColumn(2);
 
 type LibraryGridColumnHandlers = {
   onUpgrade: (row: LibraryGridRow) => void;
@@ -22,27 +20,30 @@ type LibraryGridColumnHandlers = {
   pendingName: string | null;
 };
 
+/** Built-in (core) libraries are provided by the platform: they carry no row actions. */
 export function createLibraryCardRowActions(
   row: LibraryGridRow,
   handlers: LibraryGridColumnHandlers,
+  t: TranslationFn,
 ): GridRowActionItem[] {
+  if (row.core) return [];
   const busy = handlers.pendingName === row.name;
-  const locked = row.core || busy;
   return [
     {
       id: 'upgrade',
-      label: 'Upgrade',
-      icon: <ArrowUpCircle className="h-3.5 w-3.5" />,
+      label: t('libraries.list.upgrade'),
+      icon: <ArrowUpCircle className="h-3.5 w-3.5" aria-hidden="true" />,
       intent: 'edit',
-      disabled: locked,
+      cardLabeled: true,
+      disabled: busy,
       onClick: () => handlers.onUpgrade(row),
     },
     {
       id: 'uninstall',
-      label: 'Uninstall',
-      icon: <Trash2 className="h-3.5 w-3.5" />,
+      label: t('actions.uninstall'),
+      icon: <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />,
       intent: 'delete',
-      disabled: locked,
+      disabled: busy,
       onClick: () => handlers.onUninstall(row),
     },
   ];
@@ -50,51 +51,53 @@ export function createLibraryCardRowActions(
 
 export function createLibraryGridColumns(
   handlers: LibraryGridColumnHandlers,
+  t: TranslationFn,
 ): AppTableGridColumnDef<LibraryGridRow>[] {
   return [
     {
       id: 'name',
-      label: 'Name',
+      label: t('columns.common.name'),
+      minWidth: 200,
       card: { role: 'title' },
       renderCell: (row) => (
-        <span className="font-mono text-xs font-semibold text-slate-800">{row.name}</span>
+        <span dir="ltr" className={`inline-block max-w-full truncate font-mono text-xs ${TEXT_STRONG_CLASS}`}>
+          {row.name}
+        </span>
       ),
     },
     {
       id: 'version',
-      label: 'Version',
-      width: 120,
+      label: t('columns.common.version'),
+      width: 112,
+      card: { role: 'meta' },
       renderCell: (row) => (
         row.version ? (
-          <span className="font-mono text-xs text-slate-600">{row.version}</span>
-        ) : (
-          <EmptyGridValue />
-        )
+          <span dir="ltr" className={`font-mono text-xs ${TEXT_SECONDARY_CLASS}`}>{row.version}</span>
+        ) : null
       ),
     },
     {
       id: 'kind',
-      label: 'Type',
-      width: 96,
-      cellClassName: 'text-center',
-      headerClassName: 'text-center',
-      card: { role: 'field', label: 'Type' },
+      label: t('columns.common.type'),
+      width: 120,
+      card: { role: 'meta' },
       renderCell: (row) => (row.core ? (
-        <BuiltInBadge className="mx-auto min-w-[3.75rem]" />
+        <CatalogSystemTagBadge tag="builtin" className={NEUTRAL_BADGE_TONE_CLASS}>
+          {t('grid.filter.builtInYes')}
+        </CatalogSystemTagBadge>
       ) : (
-        <CatalogSystemTagBadge tag="custom" className="mx-auto min-w-[3.75rem]" />
+        <CatalogSystemTagBadge tag="custom">{t('grid.filter.builtInNo')}</CatalogSystemTagBadge>
       )),
     },
     {
       id: 'requestedBy',
-      label: 'Requested by',
-      width: 220,
+      label: t('libraries.list.requestedBy'),
+      width: 200,
+      card: { role: 'field', label: t('libraries.list.requestedBy') },
       renderCell: (row) => (
         row.requestedBy.length > 0 ? (
-          <span className="text-xs text-slate-600">{row.requestedBy.join(', ')}</span>
-        ) : (
-          <EmptyGridValue />
-        )
+          <span className={`text-xs ${TEXT_SECONDARY_CLASS}`}>{row.requestedBy.join(', ')}</span>
+        ) : null
       ),
     },
     {
@@ -110,7 +113,7 @@ export function createLibraryGridColumns(
       renderCell: (row) => (
         <AppGridRowActions
           align="end"
-          actions={createLibraryCardRowActions(row, handlers)}
+          actions={createLibraryCardRowActions(row, handlers, t)}
         />
       ),
     },

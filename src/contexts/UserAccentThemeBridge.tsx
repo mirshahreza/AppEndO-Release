@@ -10,6 +10,8 @@ import {
   parseAccentThemePreference,
   accentThemeToAttributeValue,
 } from '../shared/theme/accentThemePreference';
+import { STUDIO_PORTAL_SEGMENT } from '../shared/api/contracts/platform/mountConstants';
+import { usePortalThemeQuery } from '../shared/api/queries/portalTheme';
 import {
   persistUserAccentTheme,
   resetAccentThemeDefinitionIdCache,
@@ -19,7 +21,8 @@ const PERSIST_DEBOUNCE_MS = 450;
 
 /**
  * Applies the logged-in user's saved accent theme from session context and
- * persists picker changes back to the user's built-in accent_theme attribute.
+ * persists picker changes back to the user's built-in accent_theme attribute. A user who never
+ * picked an accent gets the admin's Studio default accent (#116 step 5c-2), unsaved.
  */
 export const UserAccentThemeBridge = () => {
   const { pathname } = useLocation();
@@ -30,6 +33,11 @@ export const UserAccentThemeBridge = () => {
   const hydratedUserIdRef = useRef<number | null>(null);
   const skipNextPersistRef = useRef(false);
   const persistTimerRef = useRef<number | null>(null);
+  const awaitingStudioDefaultRef = useRef(false);
+  const studioThemeQuery = usePortalThemeQuery(STUDIO_PORTAL_SEGMENT, {
+    enabled: isAuthenticated && !isLoginPath(pathname),
+  });
+  const studioDefaultAccentHex = studioThemeQuery.data?.studioDefaultAccentHex ?? null;
 
   useEffect(() => {
     if (isLoginPath(pathname)) {
@@ -55,9 +63,22 @@ export const UserAccentThemeBridge = () => {
       skipNextPersistRef.current = true;
       applyAccentThemeState(preference);
     }
+    awaitingStudioDefaultRef.current = !preference;
 
     hydratedUserIdRef.current = currentUser.id;
   }, [applyAccentThemeState, applyAccentThemeVisual, clientContext, currentUser, isAuthenticated, pathname]);
+
+  useEffect(() => {
+    if (!awaitingStudioDefaultRef.current || !studioDefaultAccentHex) {
+      return;
+    }
+    awaitingStudioDefaultRef.current = false;
+    if (studioDefaultAccentHex.toUpperCase() === accentHex.toUpperCase()) {
+      return;
+    }
+    skipNextPersistRef.current = true;
+    applyAccentThemeVisual({ hex: studioDefaultAccentHex, source: 'default' });
+  }, [accentHex, applyAccentThemeVisual, studioDefaultAccentHex]);
 
   useEffect(() => {
     if (!isAuthenticated || !currentUser) {

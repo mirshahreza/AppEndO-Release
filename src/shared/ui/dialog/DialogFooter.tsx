@@ -9,6 +9,11 @@ export type DialogFooterProps = {
   variant?: DialogFooterVariant;
   /** When true, omits top spacing so this footer sits flush against the footer above. */
   stacked?: boolean;
+  /**
+   * Auxiliary actions pinned to the logical start (Delete in edit, Reset, wizard Back).
+   * `children` hold Cancel then the one primary at the end (`ui.dialog.footers`).
+   */
+  start?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 };
@@ -16,6 +21,7 @@ export type DialogFooterProps = {
 export const DialogFooter: React.FC<DialogFooterProps> = ({
   variant = 'action',
   stacked = false,
+  start,
   children,
   className,
 }) => {
@@ -40,6 +46,11 @@ export const DialogFooter: React.FC<DialogFooterProps> = ({
       className={cn(footerClassName, className)}
       style={chrome.footerStyle}
     >
+      {start != null ? (
+        <div className="me-auto flex items-center gap-2" data-dialog-footer-start="">
+          {start}
+        </div>
+      ) : null}
       {children}
     </div>
   );

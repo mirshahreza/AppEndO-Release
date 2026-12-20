@@ -1,4 +1,3 @@
-import type { MouseEvent } from 'react';
 import {
   DataSourceType,
   type DataSourceFormState,
@@ -7,16 +6,17 @@ import {
 } from '../../shared/api/contracts/data-sources/types';
 import { formatDisplayDateYmd } from '../../shared/lib/gridDateFormat';
 import { parseSqlServerAddress } from '../../shared/lib/sqlServerAddress';
+import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { DEFAULT_FORM } from './constants';
 
-export const getReadableErrorMessage = (error: unknown, fallback: string) => {
+export const getReadableErrorMessage = (error: unknown, fallback: string, t: TranslationFn) => {
   if (error instanceof DOMException && error.name === 'AbortError') {
-    return 'Connectivity test timed out. Please check server availability and try again.';
+    return t('dataSources.test.timedOut');
   }
 
   if (error instanceof Error) {
     if (error.message.toLowerCase().includes('failed to fetch')) {
-      return 'Could not reach API server for connectivity test.';
+      return t('dataSources.test.apiUnreachable');
     }
     return error.message || fallback;
   }
@@ -225,9 +225,4 @@ export const getMutationError = (
     return null;
   }
   return typeof data.error === 'string' ? data.error : fallback;
-};
-
-export const stopButtonEvent = (event: MouseEvent<HTMLButtonElement>) => {
-  event.preventDefault();
-  event.stopPropagation();
 };

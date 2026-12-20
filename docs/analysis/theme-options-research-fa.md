@@ -1,5 +1,13 @@
 # تحقیق گسترده: گزینه‌های پوسته و شخصی‌سازی شِل (Theme / Shell Options)
 
+> **به‌روزرسانی ۲۰۲۶-۱۲-۱۹ (اپیک #116، تصمیم‌های مالک ۵ تا ۸):** چند تصمیم این سند کنار گذاشته شد:
+> - **Light / Dim / Dark / Auto** دیگر «رد» نیست؛ در همین اپیک ساخته می‌شود (بند ۷). حالت رنگ برای هر کاربر شخصی است، مگر ادمین یک پورتال را روی یک حالت قفل کند.
+> - **۴۳ توکن atmosphere** از تنظیمات شخصی بیرون می‌روند و تم هر پورتال (هر mount) می‌شوند؛ فقط ادمین، با بررسی کنتراست. کاربر عادی فقط حالت رنگ، accent و ترجیحات سایدبار و عرض صفحه را نگه می‌دارد.
+> - **Accent در Studio** شخصی و از پالت تأییدشده است؛ **داخل پورتال** برند پورتال برنده است.
+> - **یک teal پیش‌فرض** برای لاگین، splash و کاربر تازه: `teal-core` `#038387` از پالت (کنتراست AA روی سفید).
+>
+> منبع: [issue #116](https://github.com/mirshahreza/AppEndO-Platform/issues/116) و [`ui-design-system.md`](../standards/ui-design-system.md).
+
 **وضعیت:** تصمیمات قفل‌شده (اپراتور) · **تاریخ:** 2026-09-26  
 **هدف:** قبل از هر تغییر کد، فهرست گزینه‌های رایج در ادمین‌های حرفه‌ای، نگاشت به AppEndO، و تصمیم «ادمین / کاربر / هر دو» با فازبندی پیشنهادی.
 
@@ -22,7 +30,7 @@ AppEndO **هم‌اکنون** لایهٔ «تم بصری» (Theme Designer + acc
 1. **قرارداد واحد** `ShellExperiencePreferences` (ترجیحات تجربه) جدا از **توکن‌های CSS** Theme Designer.
 2. **ادمین** سیاست و پیش‌فرض پورتال/استودیو را تعیین کند؛ **کاربر** در محدودهٔ مجاز override کند (الگوی موجود `layoutWidthUserControl`).
 3. **فاز ۱** روی گزینه‌هایی که کاربر الان هم انتظار دارد: پیش‌فرض سایدبار، حالت minimize (rail vs پنهان کامل vs offcanvas)، و expose در پروفایل/تنظیمات — **بدون** شکستن `ui.admin-shell.geometry-lock`.
-4. **فاز ۲+** (اختیاری) چگالی/motion؛ **بدون** dark/light shell (تصمیم اپراتور: رنگ از Theme Designer کافی است).
+4. **فاز ۲+** (اختیاری) چگالی/motion؛ dark/light/dim در بند ۷ اپیک #116 (تصمیم مالک ۵؛ تصمیم قبلی کنار رفت).
 5. **هاب واحد UX:** همان workspace فعلی Theme Designer (نام پیشنهادی **Appearance** / **Shell appearance**) — نه پخش در Profile/Settings.
 
 ---
@@ -258,7 +266,7 @@ effectiveSidebarVisual =
 | 1 | پیش‌فرض سایدبار (اولین ورود) | **باز (expanded)** |
 | 2 | حالت minimize وقتی کاربر «جمع» می‌زند | **ادمین** per portal: `rail` \| `hidden`؛ **پیش‌فرض rail** (رفتار فعلی) |
 | 3 | Unfoldable (rail + hover expand) | **خیر** — همان toggle باز/جمع فعلی |
-| 4 | Light / Dark / Auto | **خیر** — شخصی‌سازی رنگ از Theme Designer / accent |
+| 4 | Light / Dark / Auto | ~~خیر~~ → **بله**، Light / Dim / Dark / Auto در بند ۷ #116 (تصمیم مالک ۵) |
 | 5 | Persistence | **سرور (USER settings) + کش local**؛ **بعد از login** لود؛ **هم‌مسیر** `accent_theme` / `theme_presets` (builtin attribute، نه مسیر موازی) |
 | 6 | UI کاربر | **همه در workspace Theme Designer** (rename به **Appearance**)؛ accent و layout width از Profile به این هاب؛ toggle سریع روی سایدبار می‌ماند |
 | 7 | مدل default | **ادمین در Appearance default می‌گذارد** → effective برای users بدون override؛ user همان صفحه override؛ **ادمین‑only** policy fields جدا |

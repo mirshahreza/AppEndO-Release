@@ -5,8 +5,8 @@ import { columnCommonKey } from '../../core/culture/translations/cultureKeyHelpe
 import { formatJobStatusLabel } from '../../shared/operations/operationsI18n';
 import type { AppTableGridColumnDef } from '../../shared/lib/appTableGridQuery';
 import type { JobGridRow } from '../../shared/api/contracts/jobs/types';
-import { AppButton } from '../../shared/ui/AppButton';
-import { APP_TABLE_GRID_AUDIT_COLUMN_WIDTH } from '../../shared/ui/surfaceClasses';
+import { gridActionsColumnWidthForOverlayLastColumn } from '../../shared/lib/gridRowActions';
+import { AppGridRowActions, type GridRowActionItem } from '../../shared/ui/AppGridRowActions';
 import {
   canCancelJob,
   canRetryJob,
@@ -14,7 +14,13 @@ import {
   isJobActive,
 } from '../../shared/lib/jobPayload';
 
-const ACTION_BUTTON_BASE_CLASS = 'h-7 w-7 inline-flex items-center justify-center rounded-md transition-colors';
+/** Date-only cells (yyyy-mm-dd): wide enough for the value, not the 150px audit width. */
+const JOB_DATE_COLUMN_WIDTH = 104;
+const JOB_STATUS_COLUMN_WIDTH = 112;
+
+const JobDateCell: React.FC<{ value: string | null }> = ({ value }) => (
+  <span className="whitespace-nowrap text-slate-600"><bdi dir="ltr">{formatJobDate(value)}</bdi></span>
+);
 
 const statusClassName = (status: string) => {
   switch (status) {
@@ -38,25 +44,49 @@ const ProgressCell: React.FC<{ row: JobGridRow }> = ({ row }) => {
   const active = isJobActive(row.status);
 
   return (
-    <div className="flex min-w-[120px] flex-col gap-1">
-      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-        <span>{progress}%</span>
-        {row.progress_message ? <span className="truncate">{row.progress_message}</span> : null}
-      </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+    <div className="flex min-w-0 items-center gap-2" title={row.progress_message || undefined}>
+      <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100">
         <div
           className={`h-full rounded-full transition-all ${active ? 'bg-cyan-500' : 'bg-slate-400'}`}
           style={{ width: `${progress}%` }}
         />
       </div>
+      <bdi dir="ltr" className="w-9 shrink-0 text-end text-xs tabular-nums text-slate-500">{progress}%</bdi>
     </div>
   );
 };
 
-type JobGridActions = {
+export type JobGridActions = {
   onCancel: (job: JobGridRow) => void;
   onRetry: (job: JobGridRow) => void;
   pendingActionJobId?: number | null;
+};
+
+export const jobRowActions = (
+  row: JobGridRow,
+  actions: JobGridActions,
+  t: TranslationFn,
+): GridRowActionItem[] => {
+  const isPendingAction = actions.pendingActionJobId === row.id;
+  return [
+    {
+      id: 'retry',
+      label: t('actions.retryJob'),
+      icon: <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />,
+      intent: 'utility',
+      cardLabeled: true,
+      disabled: !canRetryJob(row.status) || isPendingAction,
+      onClick: () => actions.onRetry(row),
+    },
+    {
+      id: 'cancel',
+      label: t('actions.cancelJob'),
+      icon: <Ban className="h-3.5 w-3.5" aria-hidden="true" />,
+      intent: 'delete',
+      disabled: !canCancelJob(row.status) || isPendingAction,
+      onClick: () => actions.onCancel(row),
+    },
+  ];
 };
 
 export const createJobGridColumns = (
@@ -64,28 +94,30 @@ export const createJobGridColumns = (
   t: TranslationFn,
 ): AppTableGridColumnDef<JobGridRow>[] => [
   {
-    id: 'id',
-    label: t(columnCommonKey('id')),
-    sort: { mode: 'client' },
-    filter: false,
-    card: { role: 'hidden' },
-    getSortValue: (row) => row.id,
-    renderCell: (row) => <span className="font-mono text-xs text-slate-600">#{row.id}</span>,
-  },
-  {
     id: 'title',
     label: t(columnCommonKey('title')),
     card: { role: 'title' },
+    minWidth: 120,
     sort: { mode: 'client' },
     filter: { mode: 'client', type: 'text' },
-    getSortValue: (row) => row.title,
-    getFilterValue: (row) => `${row.title} ${row.functionId}`,
-    renderCell: (row) => (
-      <div className="flex flex-col">
-        <span className="font-medium text-slate-800">{row.title}</span>
-        <span className="font-mono text-[11px] text-slate-500">{row.functionId}</span>
-      </div>
-    ),
+    getSortValue: (row) => row.id,
+    getFilterValue: (row) => `${row.id} ${row.title} ${row.functionId}`,
+    renderCell: (row) => {
+      const idLabel = `#${row.id}`;
+      return (
+        <div className="flex min-w-0 flex-col items-start">
+          <span className="flex min-w-0 max-w-full items-baseline gap-1.5">
+            <bdi dir="ltr" className="shrink-0 font-mono text-xs text-slate-500">{idLabel}</bdi>
+            {row.title && row.title !== idLabel ? (
+              <span className="truncate font-medium text-slate-800">{row.title}</span>
+            ) : null}
+          </span>
+          {row.functionId && row.functionId !== '-' ? (
+            <span dir="ltr" className="max-w-full truncate font-mono text-xs text-slate-500">{row.functionId}</span>
+          ) : null}
+        </div>
+      );
+    },
   },
   {
     id: 'status',
@@ -93,10 +125,11 @@ export const createJobGridColumns = (
     card: { role: 'subtitle' },
     sort: { mode: 'client' },
     filter: { mode: 'client', type: 'text' },
+    width: JOB_STATUS_COLUMN_WIDTH,
     getSortValue: (row) => row.status,
     getFilterValue: (row) => row.status,
     renderCell: (row) => (
-      <span className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold capitalize ${statusClassName(row.status)}`}>
+      <span className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold capitalize ${statusClassName(row.status)}`}>
         {formatJobStatusLabel(t, row.status)}
       </span>
     ),
@@ -105,6 +138,7 @@ export const createJobGridColumns = (
     id: 'progress',
     label: t(columnCommonKey('progress')),
     card: { role: 'field', label: t(columnCommonKey('progress')) },
+    minWidth: 112,
     sort: { mode: 'client' },
     filter: false,
     getSortValue: (row) => row.progress,
@@ -114,6 +148,7 @@ export const createJobGridColumns = (
     id: 'sourceLabel',
     label: t(columnCommonKey('source')),
     card: { role: 'field', label: t(columnCommonKey('source')) },
+    minWidth: 88,
     sort: { mode: 'client' },
     filter: { mode: 'client', type: 'text' },
     getSortValue: (row) => row.sourceLabel,
@@ -126,8 +161,9 @@ export const createJobGridColumns = (
     card: { role: 'field', label: t(columnCommonKey('started')) },
     sort: { mode: 'client' },
     filter: false,
+    width: JOB_DATE_COLUMN_WIDTH,
     getSortValue: (row) => row.started_at || '',
-    renderCell: (row) => <span className="text-slate-600">{formatJobDate(row.started_at)}</span>,
+    renderCell: (row) => <JobDateCell value={row.started_at} />,
   },
   {
     id: 'finished_at',
@@ -135,63 +171,30 @@ export const createJobGridColumns = (
     card: { role: 'field', label: t(columnCommonKey('finished')) },
     sort: { mode: 'client' },
     filter: false,
+    width: JOB_DATE_COLUMN_WIDTH,
     getSortValue: (row) => row.finished_at || '',
-    renderCell: (row) => <span className="text-slate-600">{formatJobDate(row.finished_at)}</span>,
+    renderCell: (row) => <JobDateCell value={row.finished_at} />,
   },
   {
     id: 'created_at',
     label: t(columnCommonKey('created')),
     sort: { mode: 'client' },
     filter: false,
-    width: APP_TABLE_GRID_AUDIT_COLUMN_WIDTH,
+    width: JOB_DATE_COLUMN_WIDTH,
     card: { role: 'meta', label: t(columnCommonKey('created')), priority: 10 },
     hideBelow: 'lg',
     getSortValue: (row) => row.created_at,
-    renderCell: (row) => <span className="text-slate-600">{formatJobDate(row.created_at)}</span>,
+    renderCell: (row) => <JobDateCell value={row.created_at} />,
   },
   {
     id: 'actions',
     label: '',
+    // Pinned to the inline end so the actions stay in view when the narrow runs pane scrolls sideways.
+    layout: { hideable: false, resizable: false, reorderable: false, pinned: 'right' },
+    width: gridActionsColumnWidthForOverlayLastColumn(2),
     sort: false,
     filter: false,
     card: { role: 'actions' },
-    renderCell: (row) => {
-      const canCancel = canCancelJob(row.status);
-      const canRetry = canRetryJob(row.status);
-      const isPendingAction = actions.pendingActionJobId === row.id;
-
-      return (
-        <div className="flex items-center justify-start gap-[7px]">
-          <AppButton
-            size="icon-sm"
-            className={`${ACTION_BUTTON_BASE_CLASS} ${
-              canCancel
-                ? 'text-rose-600 hover:bg-rose-50 hover:text-rose-700'
-                : 'text-slate-400'
-            }`}
-            aria-label={t('actions.cancelJob')}
-            title={t('actions.cancelJob')}
-            onClick={() => actions.onCancel(row)}
-            disabled={!canCancel || isPendingAction}
-          >
-            <Ban className="h-4 w-4" />
-          </AppButton>
-          <AppButton
-            size="icon-sm"
-            className={`${ACTION_BUTTON_BASE_CLASS} ${
-              canRetry
-                ? 'text-cyan-600 hover:bg-cyan-50 hover:text-cyan-700'
-                : 'text-slate-400'
-            }`}
-            aria-label={t('actions.retryJob')}
-            title={t('actions.retryJob')}
-            onClick={() => actions.onRetry(row)}
-            disabled={!canRetry || isPendingAction}
-          >
-            <RotateCcw className="h-4 w-4" />
-          </AppButton>
-        </div>
-      );
-    },
+    renderCell: (row) => <AppGridRowActions actions={jobRowActions(row, actions, t)} align="end" />,
   },
 ];

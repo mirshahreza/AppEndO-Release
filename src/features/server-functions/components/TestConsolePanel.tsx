@@ -13,6 +13,7 @@ import { isDataApiEngine } from '../../../shared/api/contracts/server-functions/
 import { selectLiveOutputTraceLogs } from '../lib/liveOutputTraceLogs';
 import type { ServerFunctionItem, EdgeLogEntry } from '../../../shared/server-functions/serverFunctionTypes';
 import { MonacoEditorPanel } from '../../../shared/ui/MonacoEditorPanel';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 
 export type TestConsolePanelProps = {
   isLargeScreen: boolean;
@@ -63,40 +64,43 @@ export const TestConsolePanel: React.FC<TestConsolePanelProps> = ({
     return Object.keys(rest).length > 0 ? rest : output;
   }, [output]);
 
+  const t = useOptionalCultureT();
   const canExecute = Boolean(activeFn?.code?.trim());
   const usesDataApiExecutor = isDataApiEngine(activeFn?.engineType);
 
   const idleOutputMessage = usesDataApiExecutor
-    ? 'Waiting for Data API response... Click "Execute" to call the published route.'
-    : 'Wait VM response... Click "Execute" to run the selected route.';
+    ? t('serverFunctions.console.idleDataApi')
+    : t('serverFunctions.console.idleVm');
   const traceLogs = selectLiveOutputTraceLogs(logs);
 
   return (
     <div
       ref={column3Ref}
       data-testid="server-functions-test-console"
-      className="flex h-full min-h-0 w-full shrink-0 flex-col border-t border-t-slate-200 bg-slate-50/25 xl:border-t-0"
+      className="flex h-[45%] min-h-0 w-full shrink-0 flex-col border-t border-t-slate-200 bg-slate-50/25 xl:h-full xl:border-t-0"
       style={{ width: isLargeScreen ? `${payloadWidth}px` : '100%' }}
     >
       <div
         className="flex flex-col border-b border-slate-200/80 shrink-0"
-        style={{ height: isLargeScreen ? `${payloadHeight}px` : 'auto', minHeight: '100px' }}
+        style={{ height: isLargeScreen ? `${payloadHeight}px` : 'auto', minHeight: isLargeScreen ? '100px' : '150px' }}
       >
         <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-[9px]">
           <div className="flex min-h-8 min-w-0 items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 flex-col gap-[2px] font-sans text-xs font-semibold text-slate-500 select-none">
               <span className="flex min-w-0 items-center gap-1.5 uppercase tracking-wider">
                 <Box className="w-4 h-4 shrink-0 text-slate-400" />
-                <span>Request Payload</span>
+                <span>{t('serverFunctions.console.requestPayload')}</span>
               </span>
               {activeFn ? (
                 <span
                   className="truncate ps-[22px] font-mono text-[9px] font-semibold tracking-normal text-slate-600"
                   title={`${activeFn.method} ${activeFn.path}`}
                 >
-                  {activeFn.method}
-                  {' '}
-                  {activeFn.path}
+                  <bdi dir="ltr">
+                    {activeFn.method}
+                    {' '}
+                    {activeFn.path}
+                  </bdi>
                 </span>
               ) : null}
             </div>
@@ -107,8 +111,8 @@ export const TestConsolePanel: React.FC<TestConsolePanelProps> = ({
               size="sm"
               className="shrink-0 normal-case tracking-normal"
               disabled={isRunning || !canExecute}
-              aria-label="Execute"
-              title={canExecute ? 'Execute' : 'Save source before executing'}
+              aria-label={t('serverFunctions.console.execute')}
+              title={canExecute ? t('serverFunctions.console.execute') : t('serverFunctions.console.saveBeforeExecute')}
               onClick={handleRun}
             >
               {isRunning ? (
@@ -116,7 +120,7 @@ export const TestConsolePanel: React.FC<TestConsolePanelProps> = ({
               ) : (
                 <Play className="h-3.5 w-3.5" />
               )}
-              Execute
+              {t('serverFunctions.console.execute')}
             </AppButton>
           </div>
         </div>
@@ -148,22 +152,22 @@ export const TestConsolePanel: React.FC<TestConsolePanelProps> = ({
 
       <WorkspaceHorizontalSplitHandle
         {...payloadHeightSplitHandleProps}
-        title="Drag vertically to adjust Request Payload height"
+        title={t('serverFunctions.console.resizeHint')}
       />
 
-      <div className="flex-grow flex-1 flex flex-col bg-white text-slate-700 min-h-[140px] overflow-hidden">
+      <div className="flex-grow flex-1 flex flex-col bg-white text-slate-700 min-h-[96px] overflow-hidden xl:min-h-[140px]">
         <div className="p-3 px-4 bg-slate-100/30 border-b border-slate-200/60 flex items-center justify-between text-slate-500 text-[10px] font-bold uppercase tracking-wider shrink-0 select-none">
           <span className="flex items-center gap-1.5 font-sans">
-            <TerminalSquare className="w-4 h-4 text-primary-500" /> Active Live Output
+            <TerminalSquare className="w-4 h-4 text-primary-500" /> {t('serverFunctions.console.liveOutput')}
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-600 border border-amber-100 text-[9.5px]">MONITOR</span>
+            <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-600 border border-amber-100 text-[9.5px]">{t('serverFunctions.console.monitor')}</span>
           </span>
         </div>
 
         <div className="flex-1 p-4 overflow-y-auto font-mono text-[11px] leading-relaxed text-slate-700 bg-slate-50/40">
           {!output && traceLogs.length === 0 ? (
-            <div className="text-slate-400 flex items-center h-full justify-center text-center px-4 font-mono select-none">
+            <div className="flex h-full select-none items-center justify-center px-4 text-center font-sans text-xs tracking-normal text-slate-500">
               {idleOutputMessage}
             </div>
           ) : (
@@ -173,8 +177,9 @@ export const TestConsolePanel: React.FC<TestConsolePanelProps> = ({
                   <div className="flex items-center gap-1.5 text-red-600 pb-2 border-b border-slate-200/60">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>
-                      Status {outputStatusCode ?? '—'}
-                      {output?.error ? ` — ${String(output.error)}` : ' — Request failed'}
+                      {t('serverFunctions.console.statusFailed')
+                        .replace('{status}', String(outputStatusCode ?? '—'))
+                        .replace('{detail}', output?.error ? String(output.error) : t('serverFunctions.console.requestFailed'))}
                     </span>
                   </div>
                   <pre className="text-slate-800 whitespace-pre-wrap break-all">
@@ -186,7 +191,7 @@ export const TestConsolePanel: React.FC<TestConsolePanelProps> = ({
                   <div className="flex items-center gap-1.5 text-emerald-600 pb-2 border-b border-slate-200/60">
                     <CheckCircle2 className="w-4 h-4" />
                     <span>
-                      Status {outputStatusCode ?? 200} OK — Execution completed
+                      {t('serverFunctions.console.statusOk').replace('{status}', String(outputStatusCode ?? 200))}
                     </span>
                   </div>
                   <pre className="text-slate-800 whitespace-pre-wrap break-all">

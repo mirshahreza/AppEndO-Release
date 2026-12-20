@@ -93,7 +93,7 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
                 label: t('settings.ui.create'),
                 icon: <Plus className="h-3.5 w-3.5" aria-hidden="true" />,
                 intent: 'create',
-                primary: true,
+                priority: 'always',
                 onClick: page.openCreateModal,
               },
             ]}

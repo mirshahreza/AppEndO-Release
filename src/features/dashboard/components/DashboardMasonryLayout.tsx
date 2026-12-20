@@ -41,6 +41,9 @@ type DashboardMasonryLayoutProps = {
   dropHeight?: number;
 };
 
+/** Quiet time (no height change) before card moves start to animate. */
+const DASHBOARD_FIRST_LAYOUT_SETTLE_MS = 600;
+
 export const DashboardMasonryLayout = React.forwardRef<
   DashboardMasonryLayoutHandle,
   DashboardMasonryLayoutProps
@@ -59,6 +62,8 @@ export const DashboardMasonryLayout = React.forwardRef<
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [heights, setHeights] = useState<Partial<Record<DashboardWidgetId, number>>>({});
   const [reduceMotion, setReduceMotion] = useState(false);
+  /** Cards move without animation until the first layout has settled, so loading data never shows cards sliding over each other. */
+  const [motionReady, setMotionReady] = useState(false);
 
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') {
@@ -158,6 +163,13 @@ export const DashboardMasonryLayout = React.forwardRef<
   const allMeasured = widgetOrder.every((id) => heights[id] != null);
   const usePackedLayout = twoColumns && allMeasured;
 
+  useEffect(() => {
+    if (!usePackedLayout || motionReady) return undefined;
+    const timer = window.setTimeout(() => setMotionReady(true), DASHBOARD_FIRST_LAYOUT_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [heights, motionReady, usePackedLayout]);
+  const animateMoves = motionReady && !reduceMotion;
+
   useImperativeHandle(ref, () => ({
     getContainerRect: () => containerRef.current?.getBoundingClientRect() ?? null,
     getPlacements: () => committed.placements,
@@ -236,7 +248,7 @@ export const DashboardMasonryLayout = React.forwardRef<
         const packedStyle = usePackedLayout && placement
           ? {
               position: 'absolute' as const,
-              transition: reduceMotion || isDragged ? undefined : DASHBOARD_WIDGET_MOVE_TRANSITION,
+              transition: !animateMoves || isDragged ? undefined : DASHBOARD_WIDGET_MOVE_TRANSITION,
               ...resolveDashboardMasonryItemStyle(
                 placement.start,
                 placement.span,
@@ -264,7 +276,7 @@ export const DashboardMasonryLayout = React.forwardRef<
           style={{
             position: 'absolute',
             height: previewHeight,
-            transition: reduceMotion ? undefined : DASHBOARD_WIDGET_MOVE_TRANSITION,
+            transition: animateMoves ? DASHBOARD_WIDGET_MOVE_TRANSITION : undefined,
             ...resolveDashboardMasonryItemStyle(
               previewPlacement.start,
               dropSpan || previewPlacement.span,

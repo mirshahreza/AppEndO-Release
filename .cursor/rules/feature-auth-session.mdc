@@ -1,0 +1,27 @@
+---
+description: Auth session persistence — boot restore contract (do not regress)
+globs:
+  - src/shared/api/authSession.ts
+  - src/shared/api/client.ts
+  - src/contexts/AuthContext.tsx
+  - src/server/constants/auth.ts
+  - src/server/services/auth/refreshToken.service.ts
+  - src/server/utils/authCookies.ts
+  - src/server/middleware/auth.middleware.ts
+alwaysApply: false
+---
+
+# Auth session persistence (locked)
+
+- **Shard:** [`docs/standards/dev-auth.md`](../../docs/standards/dev-auth.md) § Browser session persistence
+- **Standard id:** `auth.session.browser-restore` in `projectStandards.ts`
+- **Tests:** `src/shared/api/__tests__/authSession.restore.test.ts`
+
+## Contract
+
+1. Tokens only in **HttpOnly** cookies — never `localStorage` for JWTs.
+2. **Boot:** `restoreBrowserSession()` only — `me` → optional `refresh` → `me` retry.
+3. **Runtime:** `apiFetch` 401 refresh on non-exempt `/api` routes; `/api/auth/me` stays exempt.
+4. Do **not** call `/api/auth/me` directly from `AuthContext.checkSession`.
+
+When changing auth/session code, run `npm test -- src/shared/api/__tests__/authSession.restore.test.ts` and keep tests green.

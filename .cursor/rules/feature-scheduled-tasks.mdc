@@ -1,0 +1,14 @@
+---
+description: scheduled-tasks — studio feature
+globs:
+  - src/features/scheduled-tasks/**
+alwaysApply: false
+---
+
+# scheduled-tasks (`pageKey: scheduled-tasks`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "scheduled-tasks" })`
+- **Surface:** page `src/features/scheduled-tasks/ScheduledTasksPage.tsx` → `core:ScheduledTasks` · API /api/scheduler · routes `src/server/routes/scheduler.routes.ts`
+- **Contracts:** `src/shared/api/contracts/scheduler/`
+- **Edit lock:** page is **locked** under policy `all-locked` — do **not** edit these paths unless the operator's **current prompt** explicitly names `pageKey: scheduled-tasks`, route `scheduled-tasks`, or this page label.
+- **Policy:** `.cursor/rules/operator-page-edit-lock.mdc` · manifest `docs/ai/page-edit-locks.json`

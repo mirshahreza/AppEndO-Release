@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { AppButton, UiInput, UiSelect, UiTextarea } from "../../shared/ui";
 import { CreateEditModalShell } from "../../shared/ui/CreateEditModalShell";
+import { useCultureT } from "../../core/culture/CultureContext";
 import {
   useCreateHttpWorkshopCollectionMutation,
   useCreateHttpWorkshopFolderMutation,
@@ -13,6 +14,7 @@ import {
 import { authInputFromTab, type WorkshopTab } from "./apiTalkTabTypes";
 
 export const NewCollectionModal: React.FC<{ onClose: () => void; onCreated: (collectionId: string) => void }> = ({ onClose, onCreated }) => {
+  const t = useCultureT();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +22,7 @@ export const NewCollectionModal: React.FC<{ onClose: () => void; onCreated: (col
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      setError("Name is required.");
+      setError(t("apiTalk.common.nameRequired"));
       return;
     }
     const created = await createMutation.mutateAsync({ name: name.trim(), description: description.trim() || undefined });
@@ -29,20 +31,20 @@ export const NewCollectionModal: React.FC<{ onClose: () => void; onCreated: (col
   };
 
   return (
-    <CreateEditModalShell title="New collection" onClose={onClose} footer={(
+    <CreateEditModalShell title={t("apiTalk.modal.newCollection.title")} onClose={onClose} footer={(
       <>
-        <AppButton intent="cancel" onClick={onClose}>Cancel</AppButton>
-        <AppButton intent="create" disabled={createMutation.isPending} onClick={() => { void handleSubmit(); }}>Create</AppButton>
+        <AppButton intent="cancel" onClick={onClose}>{t("apiTalk.common.cancel")}</AppButton>
+        <AppButton intent="create" disabled={createMutation.isPending} onClick={() => { void handleSubmit(); }}>{t("apiTalk.common.create")}</AppButton>
       </>
     )}>
       <div className="flex flex-col gap-3 p-1">
         <div>
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Name</span>
-          <UiInput value={name} onChange={(event) => setName(event.target.value)} size="sm" ariaLabel="Collection name" placeholder="e.g. Payments API" />
+          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">{t("apiTalk.common.name")}</span>
+          <UiInput value={name} onChange={(event) => setName(event.target.value)} size="sm" ariaLabel={t("apiTalk.modal.newCollection.nameAria")} placeholder={t("apiTalk.modal.newCollection.namePlaceholder")} />
         </div>
         <div>
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Description (optional)</span>
-          <UiTextarea value={description} onChange={(event) => setDescription(event.target.value)} ariaLabel="Collection description" rows={2} />
+          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">{t("apiTalk.modal.newCollection.description")}</span>
+          <UiTextarea value={description} onChange={(event) => setDescription(event.target.value)} ariaLabel={t("apiTalk.modal.newCollection.descriptionAria")} rows={2} />
         </div>
         {error ? <p className="text-[11px] text-rose-600">{error}</p> : null}
       </div>
@@ -55,13 +57,14 @@ export const NewFolderModal: React.FC<{
   parentFolderId: string | null;
   onClose: () => void;
 }> = ({ collectionId, parentFolderId, onClose }) => {
+  const t = useCultureT();
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const createMutation = useCreateHttpWorkshopFolderMutation();
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      setError("Name is required.");
+      setError(t("apiTalk.common.nameRequired"));
       return;
     }
     await createMutation.mutateAsync({ collectionId, parentFolderId, name: name.trim() });
@@ -69,16 +72,16 @@ export const NewFolderModal: React.FC<{
   };
 
   return (
-    <CreateEditModalShell title="New folder" onClose={onClose} footer={(
+    <CreateEditModalShell title={t("apiTalk.modal.newFolder.title")} onClose={onClose} footer={(
       <>
-        <AppButton intent="cancel" onClick={onClose}>Cancel</AppButton>
-        <AppButton intent="create" disabled={createMutation.isPending} onClick={() => { void handleSubmit(); }}>Create</AppButton>
+        <AppButton intent="cancel" onClick={onClose}>{t("apiTalk.common.cancel")}</AppButton>
+        <AppButton intent="create" disabled={createMutation.isPending} onClick={() => { void handleSubmit(); }}>{t("apiTalk.common.create")}</AppButton>
       </>
     )}>
       <div className="flex flex-col gap-3 p-1">
         <div>
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Name</span>
-          <UiInput value={name} onChange={(event) => setName(event.target.value)} size="sm" ariaLabel="Folder name" placeholder="e.g. Auth" />
+          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">{t("apiTalk.common.name")}</span>
+          <UiInput value={name} onChange={(event) => setName(event.target.value)} size="sm" ariaLabel={t("apiTalk.modal.newFolder.nameAria")} placeholder={t("apiTalk.modal.newFolder.namePlaceholder")} />
         </div>
         {error ? <p className="text-[11px] text-rose-600">{error}</p> : null}
       </div>
@@ -91,8 +94,9 @@ export const SaveRequestModal: React.FC<{
   onClose: () => void;
   onSaved: (info: { collectionId: string; folderId: string | null; requestId: string; name: string }) => void;
 }> = ({ tab, onClose, onSaved }) => {
+  const t = useCultureT();
   const collectionsQuery = useHttpWorkshopCollectionsQuery();
-  const [name, setName] = useState(tab.name === "Untitled request" ? "" : tab.name);
+  const [name, setName] = useState(tab.name === t("apiTalk.request.untitled") ? "" : tab.name);
   const [collectionId, setCollectionId] = useState(tab.collectionId ?? "");
   const [folderId, setFolderId] = useState<string>(tab.folderId ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -102,11 +106,11 @@ export const SaveRequestModal: React.FC<{
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      setError("Name is required.");
+      setError(t("apiTalk.common.nameRequired"));
       return;
     }
     if (!collectionId) {
-      setError("Pick a collection.");
+      setError(t("apiTalk.modal.saveRequest.pickCollectionError"));
       return;
     }
     const auth = authInputFromTab(tab) as HttpWorkshopAuthInput;
@@ -132,21 +136,21 @@ export const SaveRequestModal: React.FC<{
   };
 
   return (
-    <CreateEditModalShell title="Save request" onClose={onClose} footer={(
+    <CreateEditModalShell title={t("apiTalk.modal.saveRequest.title")} onClose={onClose} footer={(
       <>
-        <AppButton intent="cancel" onClick={onClose}>Cancel</AppButton>
-        <AppButton intent="create" disabled={createMutation.isPending || updateMutation.isPending} onClick={() => { void handleSubmit(); }}>Save</AppButton>
+        <AppButton intent="cancel" onClick={onClose}>{t("apiTalk.common.cancel")}</AppButton>
+        <AppButton intent="create" disabled={createMutation.isPending || updateMutation.isPending} onClick={() => { void handleSubmit(); }}>{t("apiTalk.common.save")}</AppButton>
       </>
     )}>
       <div className="flex flex-col gap-3 p-1">
         <div>
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Request name</span>
-          <UiInput value={name} onChange={(event) => setName(event.target.value)} size="sm" ariaLabel="Request name" placeholder="e.g. Get user by id" />
+          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">{t("apiTalk.modal.saveRequest.requestName")}</span>
+          <UiInput value={name} onChange={(event) => setName(event.target.value)} size="sm" ariaLabel={t("apiTalk.modal.saveRequest.requestName")} placeholder={t("apiTalk.modal.saveRequest.namePlaceholder")} />
         </div>
         <div>
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Collection</span>
-          <UiSelect value={collectionId} onChange={(event) => { setCollectionId(event.target.value); setFolderId(""); }} size="sm" ariaLabel="Destination collection">
-            <option value="">Pick a collection…</option>
+          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">{t("apiTalk.modal.saveRequest.collection")}</span>
+          <UiSelect value={collectionId} onChange={(event) => { setCollectionId(event.target.value); setFolderId(""); }} size="sm" ariaLabel={t("apiTalk.modal.saveRequest.collectionAria")}>
+            <option value="">{t("apiTalk.modal.saveRequest.pickCollection")}</option>
             {(collectionsQuery.data ?? []).map((collection) => (
               <option key={collection.id} value={collection.id}>{collection.name}</option>
             ))}
@@ -154,9 +158,9 @@ export const SaveRequestModal: React.FC<{
         </div>
         {collectionId ? (
           <div>
-            <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Folder (optional)</span>
-            <UiSelect value={folderId} onChange={(event) => setFolderId(event.target.value)} size="sm" ariaLabel="Destination folder">
-              <option value="">(root)</option>
+            <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">{t("apiTalk.modal.saveRequest.folder")}</span>
+            <UiSelect value={folderId} onChange={(event) => setFolderId(event.target.value)} size="sm" ariaLabel={t("apiTalk.modal.saveRequest.folderAria")}>
+              <option value="">{t("apiTalk.modal.saveRequest.rootFolder")}</option>
               {(foldersQuery.data ?? []).map((folder) => (
                 <option key={folder.id} value={folder.id}>{folder.name}</option>
               ))}

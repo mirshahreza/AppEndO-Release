@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Database, Plus } from 'lucide-react';
+import { useCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import type { DataSourceRecord } from '../../shared/api/contracts/data-sources/types';
 import { AppButton } from '../../shared/ui';
@@ -26,6 +27,7 @@ export const SqlConsoleNewTabMenu: React.FC<SqlConsoleNewTabMenuProps> = ({
   dataSources,
   onPick,
 }) => {
+  const t = useCultureT();
   const [isOpen, setIsOpen] = useState(false);
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const portalContainRefs = useMemo(() => [panelRef], []);
@@ -49,11 +51,11 @@ export const SqlConsoleNewTabMenu: React.FC<SqlConsoleNewTabMenuProps> = ({
       data-overlay-dir={menuMotion['data-overlay-dir']}
       style={menuStyle}
       role="menu"
-      aria-label="Choose connection"
+      aria-label={t('sqlConsole.newTab.menuAriaLabel')}
     >
       {dataSources.length === 0 ? (
         <SplitButtonMenuItem disabled onClick={() => undefined}>
-          No data sources configured
+          {t('sqlConsole.newTab.noDataSources')}
         </SplitButtonMenuItem>
       ) : (
         dataSources.map((source) => (
@@ -65,7 +67,7 @@ export const SqlConsoleNewTabMenu: React.FC<SqlConsoleNewTabMenuProps> = ({
               setIsOpen(false);
             }}
           >
-            <span className="whitespace-nowrap">{formatSqlConsoleConnectionTitle(source)}</span>
+            <span className="whitespace-nowrap">{formatSqlConsoleConnectionTitle(source, t)}</span>
           </SplitButtonMenuItem>
         ))
       )}
@@ -75,7 +77,7 @@ export const SqlConsoleNewTabMenu: React.FC<SqlConsoleNewTabMenuProps> = ({
   return (
     <div ref={menuRef} className="relative mx-1 shrink-0">
       <AppButton
-        aria-label="New query"
+        aria-label={t('sqlConsole.newTab.ariaLabel')}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_CANCEL_CLASS)}

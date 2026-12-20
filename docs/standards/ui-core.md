@@ -51,7 +51,7 @@ Tokens: design-system Tier 2/3. Recipe:
 
 1. Targets: small backgrounds, borders, fonts/labels, icons — never modal/page body fills.
 2. Meaning first: identity indigo/violet, technical cyan, relation emerald/lime, caution/PK amber, danger rose, success emerald.
-3. Reuse `FormSection` tones, `APP_SURFACE_BOX_TONE_CLASS`, `buttonSemantics.ts`.
+3. Reuse `APP_SURFACE_BOX_TONE_CLASS` and `buttonSemantics.ts` on icons, badges and titles. Not on `FormSection` ink bars, card fills or toolbar buttons — those stay neutral ([`ui-design-system.md`](./ui-design-system.md) §1).
 4. Restraint: a few accents, not every element.
 5. Named section lists (nav rails, group headers) keep **per-item hue visible at rest**.
 
@@ -135,18 +135,14 @@ Gold sample: Portals → Edit portal (`PortalsPageView` + `PortalBrandFields`). 
 3. Outer body stack: `flex flex-col gap-1`. Intra-section field stack is the component default (`FORM_SECTION_BODY_STACK_CLASS` / `space-y-2`).
 4. Section guidance uses `hint` (info icon after the title). On dense create/edit, do not also pass `description` (visible under-heading paragraph). Field guidance stays on `FormField hint`.
 5. Two related short fields: `resolveFormFieldPairGridClass(true)`. Full-width controls (textarea, long copy) sit **below** the pair grid. A logo + stacked titles row may use a custom flex row inside the same section — still not a bordered panel.
-6. `ink` is required on product create/edit (not `tone` palettes). Rotate channels so adjacent sections differ:
-   - `accent` — primary record identity (Portal, Layout)
-   - `complement` — related chrome / brand (Identity)
-   - `contrast` — policy / routing (Redirect)
-   Repeat a channel only after another channel sits between. Nested `FormField` labels inherit the section ink.
+6. **One ink for every section** ([`ui-design-system.md`](./ui-design-system.md) §1 one ink-bar hue, #116): neutral slate bar and title, plain field labels. Do not rotate `ink` channels (`accent` / `complement` / `contrast`) or `tone` palettes between sections — sections are told apart by their title and the divider, not by color. If a group has a category color it goes on the group's icon. Existing rotated `ink` usage is debt removed in #116 step 3 / 4; do not add more.
 7. Dialog top bands (Enabled, System Protected) are **not** `FormSection`s. Keep them on the create/edit enabled band; do not wrap them as PORTAL / ENABLED groups.
 
 **Never**
 
 - Hand-rolled section headers, `uppercase` in the title string, or under-heading helper `<p className="text-[10px] …">`.
 - `rounded-md border` / `AppSurfaceBox` around a field group. **Exception:** read-only nested-editor inspector cards — [`ui-inspector-rail.md`](./ui-inspector-rail.md). Do not use `FormSection` ink bars on those rails.
-- `tone` on product create/edit when `ink` is available (Settings / catalog config may still use `tone`).
+- A colored `ink` or `tone` on a `FormSection` (anything but neutral slate), or different section colors on one form.
 - A `FormSection` with no fields (empty chrome).
 
 Settings config uses `SettingsFormGroup` instead — same divided/flat rules, different typography. Living catalog: Base Components → text-fields.

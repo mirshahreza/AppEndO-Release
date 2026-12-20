@@ -17,6 +17,7 @@ export const mountPwaRoutes = (app: Express, deps: PwaServiceDeps): void => {
 
   const publicRouter = Router();
   publicRouter.get('/config', controller.getConfig);
+  publicRouter.get('/portal-name/:segment', controller.getPortalName);
   publicRouter.get('/icons/:slot/file', controller.getIconFile);
   app.use('/api/pwa', publicRouter);
   app.get('/manifest.webmanifest', controller.getManifest);

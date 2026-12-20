@@ -11,7 +11,7 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 
 | Path | Count |
 | --- | --- |
-| Numbered changes (`changes/*.sql`) | 15 |
+| Numbered changes (`changes/*.sql`) | 22 |
 | App files with Sequelize `sync` (alter at boot) | 20 |
 | App files with `CREATE TABLE` | 7 |
 | App files with `ALTER TABLE` | 9 |
@@ -104,3 +104,10 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 - `changes/0019_base_verified_queries.sql`
 - `changes/0020_base_ai_user_memories.sql`
 - `changes/0021_base_ai_usage.sql`
+- `changes/0022_db_enrichment_knowledge_items.sql`
+- `changes/0023_db_enrichment_run_options.sql`
+- `changes/0024_db_enrichment_domains_terms.sql`
+- `changes/0025_db_enrichment_translations.sql`
+- `changes/0026_db_enrichment_embeddings.sql`
+- `changes/0027_db_enrichment_query_patterns.sql`
+- `changes/0028_db_enrichment_query_suggestions.sql`

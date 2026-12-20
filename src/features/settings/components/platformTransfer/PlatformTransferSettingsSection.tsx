@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Download, Upload } from 'lucide-react';
-import { AppButton, UiCheckboxChoice } from '../../../../shared/ui';
+import { AppButton, UiCheckboxChoice, UiSegmentedControl } from '../../../../shared/ui';
 import { ConfirmDialogShell } from '../../../../shared/ui/ConfirmDialogShell';
 import { cn } from '../../../../lib/utils';
 import { useCultureT } from '../../../../core/culture/CultureContext';
@@ -12,9 +12,8 @@ import {
 } from '../form/SettingsFormPrimitives';
 import { usePlatformTransferPage } from './usePlatformTransferPage';
 
-const MODE_BUTTON_CLASS = 'rounded-md px-2.5 py-1 text-xs font-semibold transition-colors';
-const TRANSFER_CARD_GRID_CLASS = 'grid grid-cols-1 items-start gap-1.5 sm:grid-cols-2 lg:grid-cols-3';
-const TRANSFER_CARD_CLASS = '!flex items-center gap-2 self-stretch rounded-md border px-2.5 py-1.5 text-start';
+const TRANSFER_CARD_GRID_CLASS = 'grid grid-cols-1 items-start gap-1.5 sm:grid-cols-2 2xl:grid-cols-3';
+const TRANSFER_CARD_CLASS = '!flex items-start gap-2 self-stretch rounded-md border px-2.5 py-1.5 text-start';
 const SENSITIVE_BADGE_CLASS =
   'ms-1 inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-amber-800';
 const TRANSFER_FOOTER_CLASS = 'mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3';
@@ -36,6 +35,24 @@ export const PlatformTransferSettingsSection: React.FC = () => {
     [],
   );
 
+  /** Catalog copy is English data from the contract; the UI shows the translated key when one exists. */
+  const localizeEntry = <T extends TransferEntryCopy & { key: PlatformTransferSectionKey }>(entry: T): T => {
+    const labelKey = `platformTransfer.section.${entry.key}.label`;
+    const descriptionKey = `platformTransfer.section.${entry.key}.description`;
+    const label = t(labelKey);
+    const description = t(descriptionKey);
+    return {
+      ...entry,
+      label: label === labelKey ? entry.label : label,
+      description: description === descriptionKey ? entry.description : description,
+    };
+  };
+  const groupTitle = (groupId: PlatformTransferGroupId) => {
+    const key = `platformTransfer.group.${groupId}`;
+    const value = t(key);
+    return value === key ? page.groupLabels[groupId] : value;
+  };
+
   const importPreviewByGroup = useMemo(() => {
     const groups = new Map<PlatformTransferGroupId, PlatformTransferCatalogEntry[]>();
     for (const entry of page.importPreviewEntries) {
@@ -48,7 +65,7 @@ export const PlatformTransferSettingsSection: React.FC = () => {
 
   const renderEntryBody = (entry: TransferEntryCopy) => (
     <span className="min-w-0 flex-1 text-start">
-      <span className="flex flex-wrap items-center justify-start gap-x-1 text-xs font-semibold leading-none text-slate-900">
+      <span className="flex flex-wrap items-center justify-start gap-x-1 gap-y-0.5 text-xs font-semibold leading-tight text-slate-900">
         {entry.label}
         {entry.sensitive ? (
           <span className={SENSITIVE_BADGE_CLASS}>
@@ -77,7 +94,7 @@ export const PlatformTransferSettingsSection: React.FC = () => {
         page.selectedSet.has(entry.key) ? 'border-cyan-200 bg-cyan-50/50' : 'border-slate-200 bg-white',
       )}
     >
-      {renderEntryBody(entry)}
+      {renderEntryBody(localizeEntry(entry))}
     </UiCheckboxChoice>
   );
 
@@ -91,7 +108,7 @@ export const PlatformTransferSettingsSection: React.FC = () => {
       key={entry.key}
       className={cn(TRANSFER_CARD_CLASS, 'border-cyan-200 bg-cyan-50/50')}
     >
-      {renderEntryBody(entry)}
+      {renderEntryBody(localizeEntry(entry))}
     </div>
   );
 
@@ -117,8 +134,8 @@ export const PlatformTransferSettingsSection: React.FC = () => {
         <div className="text-sm text-slate-500">{t('platformTransfer.loadingCatalog')}</div>
       ) : (
         <div className={cn('w-full text-start', SETTINGS_SURFACE_STACK_CLASS)}>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <p className="min-w-0 flex-1 text-xs leading-snug text-slate-600">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <p className="min-w-0 text-xs leading-snug text-slate-600 sm:flex-1">
               {t('platformTransfer.introBefore')}
               {' '}
               <code className="rounded bg-slate-100 px-1 py-px text-[11px]">settings.json</code>
@@ -126,28 +143,17 @@ export const PlatformTransferSettingsSection: React.FC = () => {
               {t('platformTransfer.introAfter')}
             </p>
 
-            <div className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5">
-              <button
-                type="button"
-                className={cn(
-                  MODE_BUTTON_CLASS,
-                  page.mode === 'export' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900',
-                )}
-                onClick={() => page.setMode('export')}
-              >
-                {t('platformTransfer.export')}
-              </button>
-              <button
-                type="button"
-                className={cn(
-                  MODE_BUTTON_CLASS,
-                  page.mode === 'import' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900',
-                )}
-                onClick={() => page.setMode('import')}
-              >
-                {t('platformTransfer.import')}
-              </button>
-            </div>
+            <UiSegmentedControl
+              ariaLabel={t('platformTransfer.modeAriaLabel')}
+              width="fit"
+              className="shrink-0"
+              items={[
+                { id: 'export', label: t('platformTransfer.export') },
+                { id: 'import', label: t('platformTransfer.import') },
+              ]}
+              selectedKey={page.mode}
+              onSelectionChange={(key) => page.setMode(key === 'import' ? 'import' : 'export')}
+            />
           </div>
 
           {page.mode === 'export' ? (
@@ -159,7 +165,7 @@ export const PlatformTransferSettingsSection: React.FC = () => {
                 return (
                   <SettingsFormGroup
                     key={groupId}
-                    title={page.groupLabels[groupId]}
+                    title={groupTitle(groupId)}
                     sectionId="platform-transfer"
                     divided={groupId !== 'platform-blobs'}
                   >
@@ -198,7 +204,7 @@ export const PlatformTransferSettingsSection: React.FC = () => {
                 return (
                   <SettingsFormGroup
                     key={groupId}
-                    title={page.groupLabels[groupId]}
+                    title={groupTitle(groupId)}
                     sectionId="platform-transfer"
                     divided={groupId !== 'platform-blobs'}
                   >
@@ -272,7 +278,7 @@ export const PlatformTransferSettingsSection: React.FC = () => {
           </p>
           <ul className="list-disc space-y-1 ps-5">
             {page.importPreviewEntries.map((entry) => (
-              <li key={entry.key}>{entry.label}</li>
+              <li key={entry.key}>{localizeEntry(entry).label}</li>
             ))}
           </ul>
           {page.hasSensitiveImport ? (

@@ -91,8 +91,13 @@ export function isVerticalMemberListStructuredFieldByFieldLegacyScope(..._args: 
 export function isVerticalMemberQuickSearchListScope(..._args: unknown[]): boolean { return false; }
 export function isVerticalMembersAllListGrid(..._args: unknown[]): boolean { return false; }
 export function isVerticalNakhebinListGrid(..._args: unknown[]): boolean { return false; }
-export const localizeVerticalMemberDirectoryListWhereFields = noopDesignerStub;
-export const mergeVerticalMemberDirectoryLegacyFilterQueryParams = noopDesignerStub;
+/** Returns the fields as they are: a caller assigns the result (#111). */
+export function localizeVerticalMemberDirectoryListWhereFields<T>(fields: T, ..._args: unknown[]): T { return fields; }
+/**
+ * Returns the query params as they are. Every Designer list builds its URL through this; returning
+ * nothing made each list fail before its request (#111).
+ */
+export function mergeVerticalMemberDirectoryLegacyFilterQueryParams<T>(queryParams: T, ..._args: unknown[]): T { return queryParams; }
 export function mergeVerticalMemberListScopedEditDesignerColumns(input: unknown): unknown { return input; }
 export function omitVerticalMemberRejectedLocalManageCreatedAtColumn(input: unknown): unknown { return input; }
 export function omitVerticalMemberRejectedLocalManageMembershipStatusUpdatedOnColumn(input: unknown): unknown { return input; }
@@ -130,6 +135,8 @@ export function shouldHideVerticalMemberQuickSearchGridColumn(..._args: unknown[
 export function shouldHideMemberDirectoryTrackingCodeColumn(..._args: unknown[]): boolean { return false; }
 export function shouldHideMemberRegisteredIconColumnOnMemberDirectoryGrid(..._args: unknown[]): boolean { return false; }
 export function shouldHideMembershipOnColumnOnMemberDirectoryGrid(..._args: unknown[]): boolean { return false; }
-export const splitVerticalHouseholdMemberNameLines = noopDesignerStub;
+export function splitVerticalHouseholdMemberNameLines(displayFullName: unknown): { line1: string; line2: string } {
+  return { line1: String(displayFullName ?? ''), line2: '' };
+}
 export function useVerticalFamilyHouseholdDialog(): Record<string, never> { return {}; }
 export function useVerticalLegacyFieldFilterBarMode(): Record<string, never> { return {}; }

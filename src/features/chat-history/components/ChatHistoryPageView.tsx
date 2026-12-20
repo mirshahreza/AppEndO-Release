@@ -46,6 +46,7 @@ export const ChatHistoryPageView: React.FC<ChatHistoryPageViewProps> = ({ page }
       sortBy={page.sortBy}
       sortDirection={page.sortDirection}
       sortOptions={page.sortOptions}
+      getCardRowActions={page.getCardRowActions}
       onSortByChange={(value) => page.setFooterSort(value, page.sortDirection, page.sortFields)}
       onSortDirectionChange={(value) => page.setFooterSort(page.sortBy, value, page.sortFields)}
     />

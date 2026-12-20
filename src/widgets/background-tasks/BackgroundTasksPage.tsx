@@ -110,7 +110,8 @@ export const BackgroundTasksPage: React.FC = () => {
           railSplit.isResizing && 'select-none',
         )}
       >
-        {rtl ? (
+        {/* Desktop RTL puts the rail first; compact always stacks runs first, then schedules. */}
+        {rtl && !compactChrome ? (
           <>
             {railColumn}
             {splitHandle}

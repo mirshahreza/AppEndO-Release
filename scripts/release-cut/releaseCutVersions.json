@@ -1,0 +1,11 @@
+{
+  "platform": "0.0.50",
+  "packages": {
+    "private-vertical": "0.3.34",
+    "optional-product": "0.0.1"
+  },
+  "publicOssPackageIds": [],
+  "defaultPublishPackageIds": [
+    "private-vertical"
+  ]
+}

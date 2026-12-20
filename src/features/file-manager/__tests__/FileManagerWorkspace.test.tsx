@@ -67,7 +67,7 @@ describe('FileManagerWorkspace', () => {
       </CultureProvider>,
     );
 
-    expect(await screen.findByPlaceholderText('files…')).toBeTruthy();
+    expect(await screen.findByPlaceholderText('Search files…')).toBeTruthy();
     expect(await screen.findByText('assets')).toBeTruthy();
   });
 });

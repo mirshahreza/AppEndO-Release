@@ -4,6 +4,9 @@
  * A portal may list the culture pack ids it serves. `null` (or an empty list) means
  * every platform-enabled culture is allowed. A culture outside the list is locked:
  * visitors who open `/{lockedCulture}/{portal}/…` are sent to an allowed culture.
+ *
+ * A portal may also name its own default culture (issue #126): the culture used when the
+ * URL has no culture segment (`/{portal}/…`) and the first choice for a locked culture.
  */
 
 const CULTURE_ID_RE = /^[a-z][a-z0-9-]{1,63}$/;
@@ -52,23 +55,59 @@ export function isCultureAllowedForPortal(
   return allowed.includes(cultureId.trim().toLowerCase());
 }
 
-/**
- * Culture to send a visitor to when the requested one is locked for the portal:
- * the platform default when allowed, otherwise the first allowed culture that is enabled.
- * Returns `null` when no allowed culture is enabled (nothing to redirect to).
- */
-export function resolvePortalFallbackCulture(
-  allowedCultures: readonly string[] | null | undefined,
-  enabledCultureIds: readonly string[],
-  defaultCultureId: string,
-): string | null {
-  const allowed = normalizePortalAllowedCultures(allowedCultures);
-  if (!allowed) {
+/** Trimmed, lowercased portal default culture id, or `null` (use the app default). */
+export function normalizePortalDefaultCulture(value: unknown): string | null {
+  if (typeof value !== 'string') {
     return null;
   }
-  const enabled = new Set(enabledCultureIds);
-  if (allowed.includes(defaultCultureId) && enabled.has(defaultCultureId)) {
-    return defaultCultureId;
+  const id = value.trim().toLowerCase();
+  return CULTURE_ID_RE.test(id) ? id : null;
+}
+
+/**
+ * Validation error for a manifest `defaultCulture` value, or `null` when valid.
+ * The default must be one of the portal's allowed cultures when the portal limits them.
+ */
+export function validatePortalDefaultCultureField(
+  value: unknown,
+  allowedCultures: readonly string[] | null | undefined,
+): string | null {
+  if (value === undefined || value === null || value === '') {
+    return null;
   }
-  return allowed.find((id) => enabled.has(id)) ?? null;
+  if (typeof value !== 'string' || !CULTURE_ID_RE.test(value.trim().toLowerCase())) {
+    return 'defaultCulture must match ^[a-z][a-z0-9-]{1,63}$ when provided.';
+  }
+  if (!isCultureAllowedForPortal(allowedCultures, value)) {
+    return 'defaultCulture must be one of the portal\'s allowed cultures.';
+  }
+  return null;
+}
+
+/**
+ * Culture a portal opens with when the URL names none, or when the requested culture is
+ * locked for the portal (issue #126). First enabled and allowed of: the portal default, the
+ * app default, then the portal's allowed cultures in order. `null` when nothing qualifies.
+ */
+export function resolvePortalDefaultCulture(
+  portal: {
+    allowedCultures?: readonly string[] | null;
+    defaultCulture?: string | null;
+  },
+  enabledCultureIds: readonly string[],
+  appDefaultCultureId: string,
+): string | null {
+  const enabled = new Set(enabledCultureIds);
+  const allowed = normalizePortalAllowedCultures(portal.allowedCultures);
+  const candidates = [
+    normalizePortalDefaultCulture(portal.defaultCulture),
+    appDefaultCultureId.trim().toLowerCase(),
+    ...(allowed ?? []),
+  ];
+  for (const candidate of candidates) {
+    if (candidate && enabled.has(candidate) && isCultureAllowedForPortal(allowed, candidate)) {
+      return candidate;
+    }
+  }
+  return null;
 }

@@ -28,6 +28,7 @@ import {
   resolveHttpMethodLogId,
   sanitizeClientPayloadForLog,
 } from './utils/httpLogging';
+import { resolveClientDistPath } from './utils/clientDistPath';
 import { startDevViteChild, type DevViteChild } from './utils/devViteChild';
 import { reclaimOperatorDevLineIfOccupied } from './utils/reclaimOperatorDevLine';
 import { createRootRedirectMiddleware } from './http/rootRedirect';
@@ -340,7 +341,7 @@ export async function startServer() {
       });
     });
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const distPath = resolveClientDistPath();
     app.use((req, res, next) => {
       const pathname = getRequestPathname(req);
       if (pathname === '/sw.js' || /^\/workbox-[a-z0-9]+\.js$/i.test(pathname)) {

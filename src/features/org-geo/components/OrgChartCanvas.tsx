@@ -29,7 +29,8 @@ import {
 import { cn } from '../../../lib/utils';
 import { BaseInfoUiIcon } from '../../../shared/lib/baseInfoUiIcon';
 import type { TreeDropPosition } from '../../../shared/types/tree';
-import { AppButton, CanvasSearchBox, CanvasViewportControls, UiTooltip } from '../../../shared/ui';
+import { AppButton, CanvasSearchBox, CanvasViewportControls, SectionEmptyState, UiTooltip } from '../../../shared/ui';
+import { TEXT_SUBTLE_CLASS } from '../../../shared/ui/neutralTones';
 import {
   CANVAS_LAYOUT_CONTROLS_ANCHOR_CLASS,
   CANVAS_PAN_VIEWPORT_CLASS,
@@ -42,7 +43,7 @@ import {
 import {
   layoutOrgChartPyramid,
   layoutOrgChartRadial,
-  ORG_CHART_LAYOUT_LABELS,
+  ORG_CHART_LAYOUT_LABEL_KEYS,
   ORG_CHART_LAYOUT_MODES,
   readOrgChartLayoutMode,
   writeOrgChartLayoutMode,
@@ -88,6 +89,7 @@ import {
   orgChartOverflowParentId,
 } from '../lib/orgChartSiblingLimit';
 import { OrgGeoPersonAvatar } from './OrgGeoPersonAvatar';
+import { useCultureT } from '../../../core/culture/CultureContext';
 
 const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 1.75;
@@ -248,6 +250,7 @@ const OrgChartCard: React.FC<OrgChartCardProps> = ({
   interactionMode = 'reparent',
   onFreePointerDown,
 }) => {
+  const t = useCultureT();
   const isActive = node.isActive !== false;
   const isRoot = node.id === rootId;
   const isOverflowSibling = isOrgChartSiblingOverflowNodeId(node.id);
@@ -322,8 +325,8 @@ const OrgChartCard: React.FC<OrgChartCardProps> = ({
   const collapseButton = hasChildren && onToggleCollapse ? (
     <button
       type="button"
-      aria-label={collapsed ? `Expand ${node.label}` : `Collapse ${node.label}`}
-      title={collapsed ? 'Expand' : 'Collapse'}
+      aria-label={t(collapsed ? 'orgGeo.canvas.expandNode' : 'orgGeo.canvas.collapseNode').replace('{label}', node.label)}
+      title={t(collapsed ? 'orgGeo.canvas.expand' : 'orgGeo.canvas.collapse')}
       disabled={isMoving}
       className={cn(
         'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition',
@@ -528,7 +531,7 @@ const OrgChartCard: React.FC<OrgChartCardProps> = ({
             offset={10}
             showArrow
             disabled={isMoving}
-            aria-label={isFocusTarget ? `Exit focus: ${node.label}` : `Focus here: ${node.label}`}
+            aria-label={t(isFocusTarget ? 'orgGeo.canvas.exitFocusNode' : 'orgGeo.canvas.focusHereNode').replace('{label}', node.label)}
             className="inline-flex h-full w-full items-center justify-center rounded-full outline-none"
             contentClassName="z-[9999] max-w-[14rem] border border-slate-700/80 bg-slate-800 px-3 py-2 text-slate-100 shadow-lg"
             content={(
@@ -545,12 +548,12 @@ const OrgChartCard: React.FC<OrgChartCardProps> = ({
                 </span>
                 <span className="min-w-0">
                   <span className="block text-xs font-semibold leading-tight text-white">
-                    {isFocusTarget ? 'Exit focus' : 'Focus here'}
+                    {t(isFocusTarget ? 'orgGeo.canvas.exitFocus' : 'orgGeo.canvas.focusHere')}
                   </span>
                   <span className="mt-0.5 block text-[11px] leading-snug text-slate-300">
-                    {isFocusTarget
-                      ? 'Show the full chart again'
-                      : 'Zoom the chart to this branch only'}
+                    {t(isFocusTarget
+                      ? 'orgGeo.canvas.exitFocusHint'
+                      : 'orgGeo.canvas.focusHereHint')}
                   </span>
                 </span>
               </span>
@@ -1188,6 +1191,12 @@ type OrgChartTreeViewActions = {
 
 type OrgChartCanvasProps = {
   roots: OrgChartTreeNode[];
+  /** Shown in the empty state when the diagram has no nodes to draw. */
+  onCreateFirst?: () => void;
+  searchPlaceholderKey?: string;
+  emptyMessageKey?: string;
+  /** A side panel narrows the canvas: chart actions drop below the search up to 2xl. */
+  narrowOverlay?: boolean;
   /** Omit the platform tree root card; show direct children as parallel diagram roots. */
   hideChartRootInDiagram?: boolean;
   rootLabel: string;
@@ -1286,6 +1295,10 @@ const LAYOUT_ICONS: Record<OrgChartLayoutMode, React.ReactNode> = {
 
 export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
   roots,
+  onCreateFirst,
+  searchPlaceholderKey = 'orgGeo.canvas.searchPlaceholder',
+  emptyMessageKey = 'orgGeo.canvas.empty',
+  narrowOverlay = false,
   hideChartRootInDiagram = false,
   rootLabel,
   rootId,
@@ -1312,6 +1325,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
   toolbar,
   defaultOpenDepth = ORG_CHART_DEFAULT_OPEN_DEPTH,
 }) => {
+  const t = useCultureT();
   const [zoom, setZoom] = useState(ZOOM_DEFAULT);
   const [layout, setLayout] = useState<OrgChartLayoutMode>(() => readOrgChartLayoutMode(rootId));
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
@@ -1402,6 +1416,8 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       children: topChildren.length > 0 ? topChildren : (base.id === rootId ? [] : [base]),
     };
   }, [forestOmitActive, performanceLimitedRoot, rootId]);
+
+  const isForestEmpty = forestOmitActive && (diagramRoot.children ?? []).length === 0;
 
   const handleChartSelect = (id: string) => {
     if (isOrgChartSiblingOverflowNodeId(id)) {
@@ -1651,6 +1667,35 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [searchCurrentId, focusedRootId, onSelect]);
+
+  // Keep the selected node in view when a side panel narrows the canvas
+  // (after the saved viewport has been restored, so the restore does not undo it).
+  useEffect(() => {
+    if (!narrowOverlay || !selectedId || isLoading) return;
+    let frame = 0;
+    let attempts = 0;
+    const check = () => {
+      attempts += 1;
+      const viewport = viewportRef.current;
+      if (!viewport || (!hydratedRef.current && attempts < 40)) {
+        frame = window.requestAnimationFrame(check);
+        return;
+      }
+      const target = viewport.querySelector<HTMLElement>(
+        `[data-node-id="${CSS.escape(selectedId)}"]`,
+      );
+      if (!target) return;
+      const view = viewport.getBoundingClientRect();
+      const box = target.getBoundingClientRect();
+      const inside = box.left >= view.left && box.right <= view.right
+        && box.top >= view.top && box.bottom <= view.bottom;
+      if (!inside) panViewportToCenter(viewport, target);
+    };
+    frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(check);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [narrowOverlay, selectedId, isLoading]);
 
   const goToMatch = (direction: -1 | 1) => {
     if (searchMatches.length === 0) return;
@@ -1942,8 +1987,8 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       <CanvasSearchBox
         value={searchQuery}
         onChange={setSearchQuery}
-        placeholder="Search nodes or people…"
-        ariaLabel="Search chart nodes or people"
+        placeholder={t(searchPlaceholderKey)}
+        ariaLabel={t('orgGeo.canvas.searchAria')}
         disabled={isLoading}
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
@@ -1965,8 +2010,8 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
               intent="utility"
               size="icon-sm"
               disabled={isLoading || searchMatches.length === 0}
-              aria-label="Previous match"
-              title="Previous match"
+              aria-label={t('orgGeo.canvas.prevMatch')}
+              title={t('orgGeo.canvas.prevMatch')}
               onClick={() => goToMatch(-1)}
             >
               <ChevronLeft className="h-3.5 w-3.5" />
@@ -1976,8 +2021,8 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
               intent="utility"
               size="icon-sm"
               disabled={isLoading || searchMatches.length === 0}
-              aria-label="Next match"
-              title="Next match"
+              aria-label={t('orgGeo.canvas.nextMatch')}
+              title={t('orgGeo.canvas.nextMatch')}
               onClick={() => goToMatch(1)}
             >
               <ChevronRight className="h-3.5 w-3.5" />
@@ -1987,7 +2032,10 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       />
 
       <div
-        className="absolute right-3 top-3 z-10 flex flex-col items-end gap-2"
+        className={cn(
+          'absolute right-3 top-3 z-10 flex flex-col items-end gap-2 max-sm:left-3 max-sm:top-16',
+          narrowOverlay && 'max-2xl:left-3 max-2xl:top-16',
+        )}
         onPointerDown={(event) => event.stopPropagation()}
       >
         {toolbarNode}
@@ -2022,9 +2070,9 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
                 size="icon-sm"
                 className={cn(active && 'ring-1 ring-slate-300')}
                 disabled={isLoading}
-                aria-label={ORG_CHART_LAYOUT_LABELS[mode]}
+                aria-label={t(ORG_CHART_LAYOUT_LABEL_KEYS[mode])}
                 aria-pressed={active}
-                title={ORG_CHART_LAYOUT_LABELS[mode]}
+                title={t(ORG_CHART_LAYOUT_LABEL_KEYS[mode])}
                 onClick={() => changeLayout(mode)}
               >
                 {LAYOUT_ICONS[mode]}
@@ -2052,7 +2100,17 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
         onLostPointerCapture={(event) => endPan(event.pointerId)}
       >
         {isLoading ? (
-          <div className="flex h-48 items-center justify-center text-sm text-slate-400">Drawing chart…</div>
+          <div className={cn('flex h-48 items-center justify-center text-sm', TEXT_SUBTLE_CLASS)}>{t('orgGeo.canvas.drawing')}</div>
+        ) : isForestEmpty ? (
+          <div className="flex h-full min-h-48 flex-col items-center justify-center gap-3">
+            <SectionEmptyState className="max-w-md text-balance text-center">{t(emptyMessageKey)}</SectionEmptyState>
+            {onCreateFirst ? (
+              <AppButton type="button" intent="create" size="sm" onClick={onCreateFirst}>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                {t('actions.create')}
+              </AppButton>
+            ) : null}
+          </div>
         ) : layout === 'free' ? (
           <div
             ref={contentRef}

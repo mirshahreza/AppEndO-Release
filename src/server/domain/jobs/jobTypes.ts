@@ -98,9 +98,23 @@ export type EnqueueAgentTaskJobInput = {
 export type DbEnrichmentJobEnvelope = {
   runId: number;
   dataSourceId: string;
-  scope: 'FULL' | 'TABLES';
+  /**
+   * #112 Phase 4 — ORGANIZE: only group into domains and gather the glossary again. TRANSLATE:
+   * only translate the documentation's texts into `language` for the exports.
+   */
+  scope: 'FULL' | 'TABLES' | 'ORGANIZE' | 'TRANSLATE' | 'INDEX';
+  /** #112 Phase 4 — the language a TRANSLATE run translates into. */
+  language?: 'en' | 'fa' | 'ar';
+  /** #112 — `incremental` describes only new or changed items; `full` describes the engine's own answers again. */
+  mode: 'incremental' | 'full';
   tables?: string[];
   modelId?: string;
+  /** #112 Phase 2 — the operator chose `modelId`: no routing between models. */
+  modelRequested?: boolean;
+  /** #112 Phase 2 — reaching a limit pauses the run. */
+  limits?: { maxTokens: number | null; maxCost: number | null; maxMinutes: number | null };
+  /** #112 Phase 2 — the paused runs this run continues: objects they described are skipped. */
+  resumeOfRunIds?: number[];
   title?: string;
 };
 

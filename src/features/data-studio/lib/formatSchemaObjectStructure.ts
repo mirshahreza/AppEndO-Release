@@ -19,20 +19,27 @@ const isRoutineExplorerObjectKind = (objectKind: DataStudioExplorerObjectKind): 
   || objectKind === 'TABLE_VALUED_FUNCTION'
 );
 
-export const formatSchemaObjectStructureLabel = (input: {
-  objectKind: DataStudioExplorerObjectKind;
-  columnCount: number;
-  primaryKey: string | string[] | null;
-}): string => {
+export const formatSchemaObjectStructureLabel = (
+  input: {
+    objectKind: DataStudioExplorerObjectKind;
+    columnCount: number;
+    primaryKey: string | string[] | null;
+  },
+  t: (key: string) => string,
+): string => {
   const isRoutine = isRoutineExplorerObjectKind(input.objectKind);
-  const countLabel = isRoutine
-    ? `${input.columnCount} param${input.columnCount === 1 ? '' : 's'}`
-    : `${input.columnCount} column${input.columnCount === 1 ? '' : 's'}`;
+  const one = input.columnCount === 1;
+  const countKey = isRoutine
+    ? (one ? 'dataStudio.card.paramCountOne' : 'dataStudio.card.paramCount')
+    : (one ? 'dataStudio.card.columnCountOne' : 'dataStudio.card.columnCount');
+  const countLabel = t(countKey).replace('{count}', String(input.columnCount));
 
   if (isRoutine) {
     return countLabel;
   }
 
   const primaryKeyLabel = formatPrimaryKeyLabel(input.primaryKey);
-  return primaryKeyLabel ? `${countLabel} · PK: ${primaryKeyLabel}` : `${countLabel} · No PK`;
+  return primaryKeyLabel
+    ? `${countLabel} · ${t('dataStudio.card.primaryKey').replace('{key}', primaryKeyLabel)}`
+    : `${countLabel} · ${t('dataStudio.card.noPrimaryKey')}`;
 };

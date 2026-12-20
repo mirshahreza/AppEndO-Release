@@ -1,4 +1,5 @@
 import React from 'react';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import { useViewportTier } from '../../../shared/lib/useViewportTier';
 import { isCompactChromeTier } from '../../../shared/lib/viewportTokens';
@@ -28,6 +29,7 @@ type FileManagerPageViewProps = {
 };
 
 export const FileManagerPageView: React.FC<FileManagerPageViewProps> = ({ page }) => {
+  const t = useCultureT();
   const compactChrome = isCompactChromeTier(useViewportTier());
 
   if (page.configQuery.isLoading) {
@@ -41,7 +43,7 @@ export const FileManagerPageView: React.FC<FileManagerPageViewProps> = ({ page }
   if (page.configQuery.isError) {
     return (
       <div className="flex h-full min-h-0 w-full items-center justify-center bg-white p-4">
-        <QueryErrorPanel message={page.configQuery.error?.message ?? 'Failed to load File Manager.'} />
+        <QueryErrorPanel message={page.configQuery.error?.message ?? t('fileManager.loadFailed')} />
       </div>
     );
   }

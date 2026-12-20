@@ -12,6 +12,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import { NavigationIcon } from '../../../shared/lib/navigationIcons/NavigationIcon';
 import {
   DevelopmentCatalogCard,
@@ -26,7 +27,7 @@ import { NAV_DEFAULT_ICON_COLOR } from '../../../shared/platform-navigations/nav
 import { resolveNavColor } from '../../../shared/platform-navigations/navigationTailwindColorOptions';
 import {
   canDeleteExplorerObjectFromList,
-  DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS,
+  DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS,
 } from '../lib/explorerObjectKinds';
 import { formatSchemaObjectStructureLabel } from '../lib/formatSchemaObjectStructure';
 import { usesSqlEditorForEdit } from '../lib/schemaObjectSqlTemplates';
@@ -90,6 +91,7 @@ const ObjectCard: React.FC<{
   dataSourceType: string | null;
   actions: DataStudioExplorerCardActions;
 }> = ({ row, dataSourceId, dataSourceType, actions }) => {
+  const t = useCultureT();
   const canOpenModeler = row.supportsEdgeModel;
   const canEditSql = usesSqlEditorForEdit(row.objectKind);
   const isSqlPending = actions.pendingSqlEditorRowId === row.id;
@@ -104,8 +106,8 @@ const ObjectCard: React.FC<{
   const showFooterActions = showDbDesign || showDatasheet || showRelations || showRun;
   const canDragToRelations = Boolean(dataSourceId) && showRelations;
   const canDelete = canDeleteExplorerObjectFromList(row);
-  const structureLabel = formatSchemaObjectStructureLabel(row);
-  const objectKindSingular = DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS[row.objectKind].toLowerCase();
+  const structureLabel = formatSchemaObjectStructureLabel(row, t);
+  const objectKindSingular = t(DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS[row.objectKind]);
 
   const handleTitleClick = () => {
     if (canOpenModeler) {
@@ -128,7 +130,7 @@ const ObjectCard: React.FC<{
     <div
       className="h-full min-w-0"
       draggable={canDragToRelations}
-      title={canDragToRelations ? 'Drag onto the Relations diagram' : undefined}
+      title={canDragToRelations ? t('dataStudio.card.dragHint') : undefined}
       onDragStart={canDragToRelations && dataSourceId ? ((event) => {
         writeSchemaObjectDragPayload(event.dataTransfer, {
           dataSourceId,
@@ -149,8 +151,8 @@ const ObjectCard: React.FC<{
               titleAction={canDelete ? (
                 <DevelopmentCatalogIconAction
                   intent="delete"
-                  aria-label={`Delete ${row.name}`}
-                  title={`Delete ${objectKindSingular}`}
+                  aria-label={t('dataStudio.card.deleteNamed').replace('{name}', row.name)}
+                  title={t('dataStudio.card.deleteKind').replace('{kind}', objectKindSingular)}
                   onClick={(event) => {
                     event.stopPropagation();
                     actions.onDeleteObject(row);
@@ -169,8 +171,8 @@ const ObjectCard: React.FC<{
               {showDbDesign ? (
                 <DevelopmentCatalogIconAction
                   intent="settings"
-                  aria-label={`Open DB design for ${row.name}`}
-                  title={row.isControlPlaneLocked ? 'View table design (read only)' : 'DbDesign'}
+                  aria-label={t('dataStudio.card.openDesignNamed').replace('{name}', row.name)}
+                  title={t(row.isControlPlaneLocked ? 'dataStudio.card.viewDesignReadOnly' : 'dataStudio.card.design')}
                   onClick={(event) => {
                     event.stopPropagation();
                     actions.onOpenDesigner(row);
@@ -182,8 +184,8 @@ const ObjectCard: React.FC<{
               {showDatasheet ? (
                 <DevelopmentCatalogIconAction
                   intent="duplicate"
-                  aria-label={`Open data for ${row.name}`}
-                  title="Data"
+                  aria-label={t('dataStudio.card.openDataNamed').replace('{name}', row.name)}
+                  title={t('dataStudio.card.data')}
                   disabled={actions.pendingDatasheetRowId === row.id}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -196,8 +198,8 @@ const ObjectCard: React.FC<{
               {showRelations ? (
                 <DevelopmentCatalogIconAction
                   intent="access"
-                  aria-label={`Open relations for ${row.name}`}
-                  title="Relations"
+                  aria-label={t('dataStudio.card.openRelationsNamed').replace('{name}', row.name)}
+                  title={t('dataStudio.card.relations')}
                   onClick={(event) => {
                     event.stopPropagation();
                     actions.onOpenRelations(row);
@@ -209,8 +211,8 @@ const ObjectCard: React.FC<{
               {showRun ? (
                 <DevelopmentCatalogIconAction
                   intent="duplicate"
-                  aria-label={`Run ${row.name}`}
-                  title={`Run ${row.name}`}
+                  aria-label={t('dataStudio.card.runNamed').replace('{name}', row.name)}
+                  title={t('dataStudio.card.runNamed').replace('{name}', row.name)}
                   disabled={isRunPending}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -241,10 +243,11 @@ export const DataStudioObjectCardGrid: React.FC<DataStudioObjectCardGridProps> =
   emptyMessage,
   onScroll,
 }) => {
+  const t = useCultureT();
   if (isLoading) {
     return (
       <div className={APP_TABLE_GRID_STATE_PANEL_CLASS}>
-        Loading schema objects…
+        {t('dataStudio.list.loading')}
       </div>
     );
   }
@@ -252,7 +255,7 @@ export const DataStudioObjectCardGrid: React.FC<DataStudioObjectCardGridProps> =
   if (isError && error) {
     return (
       <QueryErrorPanel
-        message="Failed to load schema objects."
+        message={t('dataStudio.list.loadFailed')}
         detail={error}
         onRetry={onRetry}
         isRetrying={isRetrying}

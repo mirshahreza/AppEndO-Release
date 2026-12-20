@@ -165,7 +165,7 @@ describe('Platform Transfer settings section', () => {
       expect(screen.getByRole('button', { name: /Export selected/i })).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Import$/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Import$/i }));
 
     expect(screen.getByRole('button', { name: /Choose…/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Export selected/i })).not.toBeInTheDocument();

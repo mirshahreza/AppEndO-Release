@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import {
   AppTableGrid,
@@ -6,7 +6,8 @@ import {
 } from '../../../shared/ui';
 import { formatQueryError } from '../../../shared/api/client';
 import type { MyApisPageModel } from '../hooks/useMyApisPage';
-import { createMyApisGridColumns } from '../myApisGridColumns';
+import type { AccessibleApiRouteItem } from '../../../shared/api/contracts/my-apis/types';
+import { createMyApisGridColumns, myApisCardRowActions } from '../myApisGridColumns';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys';
 
 type MyApisTableGridProps = {
@@ -19,6 +20,10 @@ export const MyApisTableGrid: React.FC<MyApisTableGridProps> = ({ page }) => {
     () => createMyApisGridColumns({ onOpenTest: page.openTestModal }, t),
     [page.openTestModal, t],
   );
+  const getCardRowActions = useCallback(
+    (row: unknown) => myApisCardRowActions(row as AccessibleApiRouteItem, { onOpenTest: page.openTestModal }, t),
+    [page.openTestModal, t],
+  );
 
   return (
     <AppTableGrid
@@ -26,23 +31,24 @@ export const MyApisTableGrid: React.FC<MyApisTableGridProps> = ({ page }) => {
       persistListKey={APP_LIST_PREFERENCE_KEYS.myApis}
       size="sm"
       columns={columns}
+      getCardRowActions={getCardRowActions}
       rows={page.filteredRoutes}
       getRowKey={(route) => `${route.id}:${route.method}:${route.path}`}
       onScroll={page.handleGridScroll}
       compact={{ tablet: { cardsPerRow: 2 } }}
       isLoading={page.routesQuery.isLoading}
-      loadingMessage="Loading accessible API routes…"
+      loadingMessage={t('myApis.list.loading')}
       errorContent={
         page.routesQuery.isError ? (
           <QueryErrorPanel
-            message="Failed to load API routes"
-            detail={formatQueryError(page.routesQuery.error, 'Could not load accessible routes.')}
+            message={t('myApis.list.loadFailed')}
+            detail={formatQueryError(page.routesQuery.error, t('myApis.list.loadFailedDetail'))}
             onRetry={() => { void page.routesQuery.refetch(); }}
           />
         ) : undefined
       }
       isEmpty={!page.routesQuery.isLoading && !page.routesQuery.isError && page.filteredRoutes.length === 0}
-      emptyMessage={page.searchInput.trim() ? 'No routes match your search.' : 'No accessible API routes found.'}
+      emptyMessage={t(page.searchInput.trim() ? 'myApis.list.noMatches' : 'myApis.list.empty')}
     />
   );
 };

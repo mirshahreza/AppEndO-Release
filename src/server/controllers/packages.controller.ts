@@ -8,6 +8,7 @@ import { getAccessTokenFromRequest, toJwtAuthPayload } from '../middleware/auth.
 import jwt from 'jsonwebtoken';
 import { getAccessTokenSecret } from '../constants/auth';
 import { resolveSessionPackageCreatedBy } from '../services/package/resolveSessionPackageCreatedBy';
+import { listPackageClientBootModules } from '../services/package-runtime/packageUiRuntime.service';
 
 function tryAttachAuth(req: Request): boolean {
   const token = getAccessTokenFromRequest(req);
@@ -336,6 +337,12 @@ export class PackagesController {
     res.setHeader('Cache-Control', 'no-cache');
     res.send(resolved.body);
   }, 'Failed to load package UI module.');
+
+  /** Client code each enabled package runs before the app renders (#163). Public: the sign-in page needs it too. */
+  clientBootModules = asyncHandler(async (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json({ success: true, modules: listPackageClientBootModules() });
+  }, 'Failed to list package client boot modules.');
 
   serveStaticAsset = asyncHandler(async (req: Request, res: Response) => {
     const packageId = String(req.params.id || '').trim();

@@ -72,15 +72,16 @@ export const DashboardMyInbox: React.FC<{ className?: string }> = ({ className }
           >
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold text-slate-800">{item.titleText}</span>
-              <span className="mt-0.5 inline-flex items-center">
-                <span className={`rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-slate-700 ${DASHBOARD_BADGE_CLASS}`}>
-                  {item.bucket === 'MINE_ASSIGNED'
-                    ? t('dashboard.myInbox.badgeAssigned')
-                    : item.bucket === 'AVAILABLE_TO_CLAIM'
+              {/* "Assigned to you" is the normal case in My inbox, so only the other buckets get a badge. */}
+              {item.bucket === 'MINE_ASSIGNED' ? null : (
+                <span className="mt-0.5 inline-flex items-center">
+                  <span className={`rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-slate-700 ${DASHBOARD_BADGE_CLASS}`}>
+                    {item.bucket === 'AVAILABLE_TO_CLAIM'
                       ? t('dashboard.myInbox.badgeAvailable')
                       : t('dashboard.myInbox.badgeClaimed')}
+                  </span>
                 </span>
-              </span>
+              )}
             </span>
             {item.priority > 0 ? (
               <span className={`shrink-0 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-amber-800 ${DASHBOARD_BADGE_CLASS}`}>

@@ -13,7 +13,11 @@ import {
 } from '../../../core/platform-registry/platformRegistryAudit';
 import type { PortalEntryMode, PlatformRouteBindingAuth } from '../../../shared/api/contracts/platform/types';
 import { normalizePortalBrand, type PortalBrand } from '../../../shared/api/contracts/platform/portalBrand';
-import { normalizePortalAllowedCultures } from '../../../shared/api/contracts/platform/portalAllowedCultures';
+import {
+  isCultureAllowedForPortal,
+  normalizePortalAllowedCultures,
+  normalizePortalDefaultCulture,
+} from '../../../shared/api/contracts/platform/portalAllowedCultures';
 
 type PlatformShellWriteInput = {
   shellKey?: string;
@@ -28,6 +32,8 @@ type PlatformShellWriteInput = {
   brand?: PortalBrand | null;
   /** Omitted on update → keep the stored list. */
   allowedCultures?: string[] | null;
+  /** Omitted on update → keep the stored default. */
+  defaultCulture?: string | null;
   auth?: PlatformRouteBindingAuth | null;
   navigationRef?: string | null;
   source?: string | null;
@@ -64,6 +70,19 @@ function normalizeShellAllowedCultures(
   return normalizePortalAllowedCultures(allowedCultures);
 }
 
+/** A default outside the portal's allowed cultures is dropped (the app default applies). */
+function normalizeShellDefaultCulture(
+  entryMode: PortalEntryMode | null | undefined,
+  defaultCulture: string | null | undefined,
+  allowedCultures: string[] | null,
+): string | null {
+  if (entryMode === 'redirect') {
+    return null;
+  }
+  const normalized = normalizePortalDefaultCulture(defaultCulture);
+  return normalized && isCultureAllowedForPortal(allowedCultures, normalized) ? normalized : null;
+}
+
 export async function listPlatformShellRows() {
   const shells = listShellFiles().sort((left, right) => left.shellKey.localeCompare(right.shellKey));
   return shells.map((shell) => enrichPlatformShellAudit(shell));
@@ -84,6 +103,7 @@ export async function insertPlatformShell(
     }
 
     const entryMode = input.entryMode ?? 'shell';
+    const allowedCultures = normalizeShellAllowedCultures(entryMode, input.allowedCultures);
     writeShellFile({
       shellKey: input.shellKey,
       name: input.name,
@@ -95,7 +115,8 @@ export async function insertPlatformShell(
       redirectToCulture: entryMode === 'redirect' ? input.redirectToCulture ?? null : null,
       notFoundPageRef: normalizeNotFoundPageRef(entryMode, input.notFoundPageRef),
       brand: normalizeShellBrand(entryMode, input.brand),
-      allowedCultures: normalizeShellAllowedCultures(entryMode, input.allowedCultures),
+      allowedCultures,
+      defaultCulture: normalizeShellDefaultCulture(entryMode, input.defaultCulture, allowedCultures),
       auth: input.auth ?? null,
       navigationRef: input.navigationRef ?? null,
       ownerPackageId: null,
@@ -119,6 +140,10 @@ export async function updatePlatformShell(
     }
 
     const entryMode = input.entryMode ?? current.entryMode ?? 'shell';
+    const allowedCultures = normalizeShellAllowedCultures(
+      entryMode,
+      input.allowedCultures !== undefined ? input.allowedCultures : current.allowedCultures,
+    );
     writeShellFile({
       ...current,
       name: input.name,
@@ -141,9 +166,11 @@ export async function updatePlatformShell(
       brand: input.brand !== undefined
         ? normalizeShellBrand(entryMode, input.brand)
         : (entryMode === 'redirect' ? null : (current.brand ?? null)),
-      allowedCultures: normalizeShellAllowedCultures(
+      allowedCultures,
+      defaultCulture: normalizeShellDefaultCulture(
         entryMode,
-        input.allowedCultures !== undefined ? input.allowedCultures : current.allowedCultures,
+        input.defaultCulture !== undefined ? input.defaultCulture : current.defaultCulture,
+        allowedCultures,
       ),
       auth: input.auth !== undefined ? input.auth : (current.auth ?? null),
       navigationRef: input.navigationRef ?? current.navigationRef ?? null,

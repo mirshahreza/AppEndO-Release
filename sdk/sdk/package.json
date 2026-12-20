@@ -1,0 +1,11 @@
+{
+  "name": "@appendo/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runtime contract a package uses instead of the AppEndO platform source.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/serverHost.ts"
+  }
+}

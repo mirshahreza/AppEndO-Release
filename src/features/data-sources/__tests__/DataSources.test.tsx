@@ -221,7 +221,7 @@ describe('DataSources Page', () => {
   it('renders toolbar actions and data source rows from the API', async () => {
     renderDataSources();
 
-    expect(screen.getByText('Test All')).toBeInTheDocument();
+    expect(screen.getByText('Test all')).toBeInTheDocument();
     expect(screen.getByText('New')).toBeInTheDocument();
 
     await waitFor(() => {
@@ -240,7 +240,7 @@ describe('DataSources Page', () => {
     const deleteButtons = screen.getAllByLabelText('Delete');
     fireEvent.click(deleteButtons[0]);
 
-    expect(screen.getByText('Delete Data Source')).toBeInTheDocument();
+    expect(screen.getByText('Delete data source')).toBeInTheDocument();
     expect(screen.getByText(/This action cannot be undone/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
   });

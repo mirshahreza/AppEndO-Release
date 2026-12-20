@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { APP_TABLE_GRID_AUDIT_COLUMN_WIDTH } from '../../../shared/ui/surfaceClasses';
 import { normalizeUsersGridColumnLayout } from '../userGridColumns';
 
 describe('normalizeUsersGridColumnLayout', () => {
@@ -16,9 +15,9 @@ describe('normalizeUsersGridColumnLayout', () => {
     });
 
     expect(layout.widths.email).toBe(240);
-    expect(layout.widths.created_at).toBe(APP_TABLE_GRID_AUDIT_COLUMN_WIDTH);
-    expect(layout.widths.updated_at).toBe(APP_TABLE_GRID_AUDIT_COLUMN_WIDTH);
-    expect(layout.widths.roles).toBe(88);
+    expect(layout.widths.created_at).toBe(116);
+    expect(layout.widths.updated_at).toBe(116);
+    expect(layout.widths.roles).toBe(80);
   });
 
   it('moves login_as before actions when it was stored after actions', () => {

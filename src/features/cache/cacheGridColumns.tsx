@@ -4,23 +4,39 @@ import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { columnCommonKey } from '../../core/culture/translations/cultureKeyHelpers';
 import type { CacheEntryRecord } from '../../shared/api/contracts/cache/types';
 import type { AppTableGridColumnDef } from '../../shared/lib/appTableGridQuery';
-import { ActionTooltip } from '../../shared/ui/ActionTooltip';
-import {
-  ACTION_BUTTON_BASE_CLASS,
-  ACTION_COLUMN_WIDTH,
-  CACHE_METRIC_COLUMN_WIDTH,
-} from './constants';
+import { gridActionsColumnWidthForOverlayLastColumn } from '../../shared/lib/gridRowActions';
+import { AppGridRowActions, type GridRowActionItem } from '../../shared/ui/AppGridRowActions';
+import { CACHE_METRIC_COLUMN_WIDTH } from './constants';
 import { formatCacheSize } from './utils';
-import {
-  APP_TABLE_GRID_ACTION_CELL_CLASS,
-  APP_TABLE_GRID_ACTION_HEADER_CLASS,
-  FLOATING_ACTION_SEPARATOR_CLASS,
-} from '../../shared/ui/surfaceClasses';
 
-type CacheGridColumnHandlers = {
+export type CacheGridColumnHandlers = {
   onView: (item: CacheEntryRecord) => void;
   onEvict: (cacheKey: string) => void;
 };
+
+export const cacheRowActions = (
+  item: CacheEntryRecord,
+  handlers: CacheGridColumnHandlers,
+  t: TranslationFn,
+): GridRowActionItem[] => [
+  {
+    id: 'view',
+    label: t('actions.view'),
+    icon: <Eye className="h-3.5 w-3.5" aria-hidden="true" />,
+    intent: 'view',
+    cardLabeled: true,
+    disabled: !item.cacheKey,
+    onClick: () => handlers.onView(item),
+  },
+  {
+    id: 'evict',
+    label: t('actions.evict'),
+    icon: <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />,
+    intent: 'delete',
+    disabled: !item.cacheKey,
+    onClick: () => handlers.onEvict(item.cacheKey),
+  },
+];
 
 export function createCacheGridColumns(
   handlers: CacheGridColumnHandlers,
@@ -32,7 +48,10 @@ export function createCacheGridColumns(
       label: t(columnCommonKey('cacheKey')),
       cellClassName: 'font-mono font-medium text-slate-900',
       card: { role: 'title' },
-      renderCell: (item) => item.cacheKey,
+      // Cache keys are Latin identifiers: keep them left-to-right inside RTL pages.
+      renderCell: (item) => (
+        <span dir="ltr" className="inline-block max-w-full truncate align-bottom">{item.cacheKey}</span>
+      ),
       sort: { mode: 'server' },
       filter: false,
     },
@@ -58,7 +77,7 @@ export function createCacheGridColumns(
       headerClassName: '!p-0',
       cellClassName: '!p-0 text-slate-500 font-mono',
       card: { role: 'field', label: t(columnCommonKey('size')) },
-      renderCell: (item) => formatCacheSize(item.sizeBytes),
+      renderCell: (item) => <bdi dir="ltr">{formatCacheSize(item.sizeBytes)}</bdi>,
       sort: { mode: 'server' },
       filter: {
         mode: 'server',
@@ -84,40 +103,10 @@ export function createCacheGridColumns(
     {
       id: 'actions',
       label: '',
-      width: ACTION_COLUMN_WIDTH,
-      headerClassName: APP_TABLE_GRID_ACTION_HEADER_CLASS,
-      cellClassName: APP_TABLE_GRID_ACTION_CELL_CLASS,
+      layout: { hideable: false, resizable: false },
+      width: gridActionsColumnWidthForOverlayLastColumn(2),
       card: { role: 'actions' },
-      renderCell: (item) => {
-        const canActOnItem = Boolean(item.cacheKey);
-        return (
-          <div className="flex items-center justify-end">
-            <ActionTooltip content={t('actions.view')}>
-              <button
-                type="button"
-                disabled={!canActOnItem}
-                onClick={() => handlers.onView(item)}
-                className={`${ACTION_BUTTON_BASE_CLASS} text-cyan-600 hover:text-cyan-800`}
-                aria-label={t('actions.view')}
-              >
-                <Eye className="w-3.5 h-3.5" />
-              </button>
-            </ActionTooltip>
-            <span className={FLOATING_ACTION_SEPARATOR_CLASS} aria-hidden="true" />
-            <ActionTooltip content={t('actions.evict')}>
-              <button
-                type="button"
-                disabled={!canActOnItem}
-                onClick={() => handlers.onEvict(item.cacheKey)}
-                className={`${ACTION_BUTTON_BASE_CLASS} text-rose-600 hover:text-rose-700 hover:bg-rose-50`}
-                aria-label={t('actions.evict')}
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </ActionTooltip>
-          </div>
-        );
-      },
+      renderCell: (item) => <AppGridRowActions actions={cacheRowActions(item, handlers, t)} align="end" />,
       sort: false,
       filter: false,
     },

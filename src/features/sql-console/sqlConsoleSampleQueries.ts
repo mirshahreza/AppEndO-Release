@@ -2,8 +2,8 @@ import { DataSourceType } from '../../shared/api/contracts/data-sources/types';
 
 export type SqlConsoleSampleQuery = {
   id: string;
-  title: string;
-  hint: string;
+  titleKey: string;
+  hintKey: string;
   sql: string;
 };
 
@@ -97,20 +97,20 @@ export const buildSqlConsoleSampleQueries = (
   return [
     {
       id: 'list-tables',
-      title: 'List tables',
-      hint: 'Tables in this database',
+      titleKey: 'sqlConsole.samples.listTables.title',
+      hintKey: 'sqlConsole.samples.listTables.hint',
       sql: listTablesSql(sourceType),
     },
     {
       id: 'platform-users',
-      title: 'Platform users',
-      hint: 'Directory without secrets',
+      titleKey: 'sqlConsole.samples.platformUsers.title',
+      hintKey: 'sqlConsole.samples.platformUsers.hint',
       sql: platformUsersSql(sourceType),
     },
     {
       id: 'users-and-roles',
-      title: 'Users and roles',
-      hint: 'Who has which role',
+      titleKey: 'sqlConsole.samples.usersAndRoles.title',
+      hintKey: 'sqlConsole.samples.usersAndRoles.hint',
       sql: usersAndRolesSql(sourceType),
     },
   ];

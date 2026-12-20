@@ -36,7 +36,7 @@ export const DEFAULT_PWA_SETTINGS: PwaSettings = {
   name: 'AppEndO',
   shortName: 'AppEndO',
   description: 'Extensible admin platform for building and managing portals.',
-  themeColor: '#00A28A',
+  themeColor: '#038387',
   backgroundColor: '#FFFFFF',
   faviconUrl: '',
   icon192Url: '',

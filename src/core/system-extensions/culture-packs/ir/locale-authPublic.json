@@ -99,5 +99,12 @@
   "auth.public.forcedPasswordChange.signOut": "خروج",
   "maintenance.title": "سامانه در حال به‌روزرسانی است",
   "maintenance.message": "چند دقیقهٔ دیگر دوباره سر بزنید.",
-  "maintenance.autoReload": "این صفحه خودش دوباره بارگذاری می‌شود."
+  "maintenance.autoReload": "این صفحه خودش دوباره بارگذاری می‌شود.",
+  "auth.public.identifierAndPasswordRequired": "نام کاربری و رمز عبور الزامی است.",
+  "auth.public.tooManyLoginAttempts": "تلاش ناموفق برای ورود بیش از حد مجاز است. بعداً دوباره تلاش کنید.",
+  "auth.public.accountLocked": "حساب شما قفل است. با مدیر سیستم تماس بگیرید.",
+  "auth.public.invalidVerificationCode": "کد تأیید نامعتبر است.",
+  "auth.public.emailNotVerified": "پیش از ورود، ایمیل خود را تأیید کنید.",
+  "auth.public.noLoginMethodsEnabled": "ورود به سیستم فعال نیست. با مدیر سیستم تماس بگیرید.",
+  "auth.public.loginFailed": "ورود ناموفق بود. دوباره تلاش کنید."
 }

@@ -1,3 +1,4 @@
+import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import type { ExecuteDataSourceQueryResult } from '../../shared/api/contracts/data-sources/executeQuery';
 
 const SQL_CONSOLE_DEFAULT_SQL = 'SELECT 1;';
@@ -24,7 +25,7 @@ const nextTabId = (): string => {
   return `tab-${tabIdCounter}-${Math.random().toString(36).slice(2, 7)}`;
 };
 
-export function createBlankSqlConsoleTab(input?: {
+export function createBlankSqlConsoleTab(t: TranslationFn, input?: {
   name?: string;
   dataSourceId?: string;
   sql?: string;
@@ -36,7 +37,7 @@ export function createBlankSqlConsoleTab(input?: {
     id: nextTabId(),
     collectionId: input?.collectionId,
     folderId: input?.folderId,
-    name: input?.name?.trim() || `Query ${tabNumberCounter}`,
+    name: input?.name?.trim() || t('sqlConsole.tab.defaultName').replace('{n}', String(tabNumberCounter)),
     dirty: false,
     dataSourceId: input?.dataSourceId?.trim() ?? '',
     sql: input?.sql ?? SQL_CONSOLE_DEFAULT_SQL,
@@ -73,11 +74,12 @@ export function closeSqlConsoleTab(
   tabs: SqlConsoleTab[],
   tabId: string,
   activeTabId: string,
+  t: TranslationFn,
 ): { tabs: SqlConsoleTab[]; activeTabId: string } {
   const closed = tabs.find((tab) => tab.id === tabId);
   const next = tabs.filter((tab) => tab.id !== tabId);
   if (next.length === 0) {
-    const fresh = createBlankSqlConsoleTab({ dataSourceId: closed?.dataSourceId });
+    const fresh = createBlankSqlConsoleTab(t, { dataSourceId: closed?.dataSourceId });
     return { tabs: [fresh], activeTabId: fresh.id };
   }
   if (activeTabId === tabId) {
@@ -102,7 +104,7 @@ export function formatSqlConsoleConnectionTitle(source: {
   name: string;
   type?: string;
   isDefault?: boolean;
-} | null): string {
+} | null, t: TranslationFn): string {
   const name = source?.name.trim() ?? '';
   if (!name) {
     return '—';
@@ -110,5 +112,5 @@ export function formatSqlConsoleConnectionTitle(source: {
   const type = source?.type?.trim() ?? '';
   const nameAlreadyHasType = Boolean(type) && name.toLowerCase().includes(type.toLowerCase());
   const title = type && !nameAlreadyHasType ? `${name} (${type})` : name;
-  return source?.isDefault ? `${title} (default)` : title;
+  return source?.isDefault ? t('sqlConsole.connection.defaultTitle').replace('{title}', title) : title;
 }

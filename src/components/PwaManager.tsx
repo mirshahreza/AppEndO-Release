@@ -6,6 +6,16 @@ import { AppButton } from '../shared/ui/AppButton';
 import { DEFAULT_PWA_SETTINGS, resolvePwaIcon192Url } from '../shared/api/contracts/settings/pwa';
 import { applyPwaDocumentMeta, usePwaConfigQuery } from '../shared/api/queries/pwa';
 import { cn } from '../lib/utils';
+import type { TranslationFn } from '../core/culture/TranslationRuntime';
+import {
+  buildPwaBannerText,
+  loadPwaBannerTranslation,
+  loadPwaPortalName,
+  pwaManifestHrefForPortal,
+  resolvePwaBannerAppName,
+  resolvePwaBannerPathname,
+  resolvePwaBannerPortalSegment,
+} from './pwaBannerText';
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -139,6 +149,62 @@ export const PwaManager: React.FC = () => {
     setNeedRefresh(false);
   };
 
+  // Banners render outside every CultureProvider: read the culture and the portal from the URL.
+  const brandPathname = typeof window !== 'undefined'
+    ? resolvePwaBannerPathname({ pathname, search: window.location.search })
+    : pathname;
+  const [bannerTranslation, setBannerTranslation] = React.useState<{
+    path: string;
+    t: TranslationFn;
+    portalName: string | null;
+  } | null>(null);
+  const portalSegment = resolvePwaBannerPortalSegment(brandPathname);
+
+  // The browser's own install dialog reads the name from the manifest: give it the portal's.
+  React.useEffect(() => {
+    if (!config.enabled || typeof document === 'undefined') {
+      return;
+    }
+    const link = document.head.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (!link || link.getAttribute('href')?.includes('product=')) {
+      return;
+    }
+    const href = pwaManifestHrefForPortal(portalSegment);
+    if (link.getAttribute('href') !== href) {
+      link.setAttribute('href', href);
+    }
+  }, [config.enabled, portalSegment]);
+  const wantsBannerText = config.enabled && (Boolean(installEvent) || installReady || needRefresh);
+
+  React.useEffect(() => {
+    if (!wantsBannerText || bannerTranslation?.path === brandPathname) {
+      return;
+    }
+    let cancelled = false;
+    void Promise.all([
+      loadPwaBannerTranslation(brandPathname),
+      loadPwaPortalName(portalSegment),
+    ]).then(([t, portalName]) => {
+      if (!cancelled) {
+        setBannerTranslation({ path: brandPathname, t, portalName });
+      }
+    }).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [bannerTranslation?.path, brandPathname, portalSegment, wantsBannerText]);
+
+  const text = React.useMemo(
+    () => (bannerTranslation
+      ? buildPwaBannerText(
+        config,
+        bannerTranslation.t,
+        resolvePwaBannerAppName(brandPathname, config, bannerTranslation.portalName),
+      )
+      : null),
+    [bannerTranslation, brandPathname, config],
+  );
+
   if (!config.enabled) {
     return null;
   }
@@ -151,6 +217,11 @@ export const PwaManager: React.FC = () => {
   const showInstallReadyBanner = installReady
     && !isStandaloneDisplay()
     && !showInstallBanner;
+
+  // Wait for the culture's text rather than flashing English.
+  if (!text) {
+    return null;
+  }
 
   return (
     <>
@@ -165,17 +236,17 @@ export const PwaManager: React.FC = () => {
           )}
         >
           <SmartphoneIcon className="h-5 w-5 shrink-0 text-emerald-600" />
-          <span className="min-w-0 flex-1 leading-snug">{config.installReadyMessage}</span>
+          <span className="min-w-0 flex-1 leading-snug">{text.installReady}</span>
           {config.showInstallPrompt && installEvent ? (
             <AppButton intent="primary" size="sm" onClick={handleInstall}>
-              {config.installButtonLabel}
+              {text.installButton}
             </AppButton>
           ) : null}
           <button
             type="button"
             onClick={dismissInstallReady}
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-emerald-500 transition-colors hover:bg-emerald-100 hover:text-emerald-700"
-            aria-label="Dismiss install ready notice"
+            aria-label={text.installReadyDismissAria}
           >
             <XIcon className="h-4 w-4" />
           </button>
@@ -193,9 +264,9 @@ export const PwaManager: React.FC = () => {
           )}
         >
           <RefreshCwIcon className="h-5 w-5 shrink-0 text-primary-500" />
-          <span>{config.updateAvailableMessage}</span>
+          <span>{text.updateAvailable}</span>
           <AppButton intent="primary" size="sm" onClick={handleRefresh}>
-            {config.updateButtonLabel}
+            {text.updateButton}
           </AppButton>
         </div>
       )}
@@ -217,17 +288,17 @@ export const PwaManager: React.FC = () => {
             />
             <div className="min-w-0 flex-1">
               <div id="pwa-install-title" className="text-sm font-bold text-slate-900">
-                {config.installPromptTitle}
+                {text.installTitle}
               </div>
               <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                {config.installPromptMessage}
+                {text.installMessage}
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <AppButton intent="primary" size="sm" onClick={handleInstall}>
-                  {config.installButtonLabel}
+                  {text.installButton}
                 </AppButton>
                 <AppButton intent="cancel" size="sm" onClick={dismissInstall}>
-                  {config.dismissButtonLabel}
+                  {text.dismissButton}
                 </AppButton>
               </div>
             </div>
@@ -235,7 +306,7 @@ export const PwaManager: React.FC = () => {
               type="button"
               onClick={dismissInstall}
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
-              aria-label="Dismiss install prompt"
+              aria-label={text.dismissAria}
             >
               <XIcon className="h-4 w-4" />
             </button>

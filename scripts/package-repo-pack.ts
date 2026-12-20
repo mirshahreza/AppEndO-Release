@@ -7,7 +7,8 @@
  * Reads `appendo.package.json` in the repo:
  *   id, name, version, requiredAppVersion, description,
  *   serverModules: [{ id, source }]   — TypeScript entry exporting mount(router, context)
- *   uiPages:       [{ pageKey, entry, route }]
+ *   uiPages:       [{ pageKey, entry, route }] — must pass the UI check (package-ui-check.ts: the P0
+ *                  rules of the UI touchstone, ui-design-system §11) or the ZIP is refused
  *   dbObjects:     [CapabilityDbObject] — script paths relative to the repo
  *   apiCatalog:    path of the chat operation catalog (appendo-package-api-catalog JSON); every operation
  *                  must meet the chat description bar with the titles and examples in cultureKeys
@@ -31,6 +32,7 @@ import {
   type CapabilityDbObject,
   type PackageManifest,
 } from '../src/core/packages/PackageManifestValidator';
+import { checkPackageUiPages, formatPackageUiFindings } from './package-ui-check';
 
 type RepoManifest = {
   id: string;
@@ -87,6 +89,12 @@ async function main(): Promise<void> {
   }
   const repoDir = path.resolve(repoArg);
   const repo = JSON.parse(fs.readFileSync(path.join(repoDir, 'appendo.package.json'), 'utf8')) as RepoManifest;
+  // The UI touchstone's P0 rules (#116 step 5b) refuse the pack before anything is built.
+  const uiCheck = await checkPackageUiPages(repoDir, repo.uiPages ?? []);
+  if (!uiCheck.ok) {
+    console.error(formatPackageUiFindings(repo.id, uiCheck));
+    process.exit(1);
+  }
   const zip = new AdmZip();
 
   const serverModules: NonNullable<PackageManifest['capabilities']['server_modules']> = [];

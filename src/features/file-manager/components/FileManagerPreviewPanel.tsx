@@ -119,6 +119,7 @@ const FileManagerTextContent: React.FC<FileManagerTextContentProps> = ({
   contentPath,
   textContent,
 }) => {
+  const t = useCultureT();
   const isPlainText = isFileManagerPlainTextLanguage(language);
   const isMarkdown = isFileManagerMarkdownLanguage(language);
   const showDirectionControl = !page.isTextEditing && (isPlainText || isMarkdown);
@@ -140,8 +141,8 @@ const FileManagerTextContent: React.FC<FileManagerTextContentProps> = ({
   };
 
   const previewSubtitle = page.isTextEditing
-    ? page.isDirty ? 'Unsaved changes' : 'Editing'
-    : 'Preview — double-click to edit';
+    ? page.isDirty ? t('fileManager.preview.unsaved') : t('fileManager.preview.editing')
+    : t('fileManager.preview.doubleClickToEdit');
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-white">
@@ -249,7 +250,7 @@ export const FileManagerPreviewPanel: React.FC<FileManagerPreviewPanelProps> = (
   if (!page.selectedEntry) {
     return (
       <div className="flex h-full min-h-0 flex-1 items-center justify-center bg-slate-50 text-sm text-slate-500">
-        Select a file or folder to preview.
+        {t('fileManager.preview.selectPrompt')}
       </div>
     );
   }
@@ -260,7 +261,7 @@ export const FileManagerPreviewPanel: React.FC<FileManagerPreviewPanelProps> = (
         <FolderOpen className="h-10 w-10 text-sky-600" />
         <div>
           <p className="text-sm font-semibold text-slate-800">{page.selectedEntry.name}</p>
-          <p className="mt-1 text-xs text-slate-500">Folder selected — choose a file to preview its contents.</p>
+          <p className="mt-1 text-xs text-slate-500">{t('fileManager.preview.folderSelected')}</p>
         </div>
         <AppButton
           intent="utility"
@@ -286,7 +287,7 @@ export const FileManagerPreviewPanel: React.FC<FileManagerPreviewPanelProps> = (
   if (page.contentQuery.isError) {
     return (
       <div className="flex h-full min-h-0 flex-1 items-center justify-center bg-white p-4">
-        <QueryErrorPanel message={page.contentQuery.error?.message ?? 'Failed to load preview.'} />
+        <QueryErrorPanel message={page.contentQuery.error?.message ?? t('fileManager.preview.loadFailed')} />
       </div>
     );
   }

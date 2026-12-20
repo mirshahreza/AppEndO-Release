@@ -132,3 +132,63 @@ describe('updatePlatformShell allowedCultures', () => {
     expect(writeShellFile).toHaveBeenCalledWith(expect.objectContaining({ allowedCultures: null }));
   });
 });
+
+describe('updatePlatformShell defaultCulture', () => {
+  const current = {
+    shellKey: 'private-vertical',
+    name: 'private-vertical',
+    entry: 'designer:portal-layouts/studio-shell',
+    surface: 'studio',
+    enabled: true,
+    entryMode: 'shell' as const,
+    redirectToSegment: null,
+    redirectToCulture: null,
+    navigationRef: 'private-vertical',
+    allowedCultures: ['us', 'iq'],
+    defaultCulture: 'iq',
+    source: 'experience-manifest',
+  };
+
+  const baseInput = {
+    name: current.name,
+    entry: current.entry,
+    surface: current.surface,
+    enabled: current.enabled,
+    entryMode: 'shell' as const,
+  };
+  const actor = { userId: 1, username: 'admin' };
+
+  beforeEach(() => {
+    vi.mocked(readShellFile).mockReturnValue({ ...current });
+    vi.mocked(writeShellFile).mockClear();
+  });
+
+  it('keeps the stored default when the patch omits it', async () => {
+    await updatePlatformShell('private-vertical', baseInput, actor);
+    expect(writeShellFile).toHaveBeenCalledWith(expect.objectContaining({ defaultCulture: 'iq' }));
+  });
+
+  it('normalizes a new default and clears it with null', async () => {
+    await updatePlatformShell('private-vertical', { ...baseInput, defaultCulture: ' US ' }, actor);
+    expect(writeShellFile).toHaveBeenLastCalledWith(expect.objectContaining({ defaultCulture: 'us' }));
+
+    await updatePlatformShell('private-vertical', { ...baseInput, defaultCulture: null }, actor);
+    expect(writeShellFile).toHaveBeenLastCalledWith(expect.objectContaining({ defaultCulture: null }));
+  });
+
+  it('drops a default that the new allowed list locks', async () => {
+    await updatePlatformShell('private-vertical', { ...baseInput, allowedCultures: ['us'] }, actor);
+    expect(writeShellFile).toHaveBeenCalledWith(
+      expect.objectContaining({ allowedCultures: ['us'], defaultCulture: null }),
+    );
+  });
+
+  it('drops the default for redirect portals', async () => {
+    await updatePlatformShell(
+      'private-vertical',
+      { ...baseInput, entryMode: 'redirect', redirectToSegment: 'studio', redirectToCulture: 'us' },
+      actor,
+    );
+    expect(writeShellFile).toHaveBeenCalledWith(expect.objectContaining({ defaultCulture: null }));
+  });
+});

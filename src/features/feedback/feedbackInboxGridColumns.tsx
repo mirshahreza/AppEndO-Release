@@ -5,7 +5,7 @@ import type { FeedbackTicketDto } from '../../shared/api/contracts/feedback/type
 import type { AppTableGridColumnDef } from '../../shared/lib/appTableGridQuery';
 import { formatDisplayDateYmd } from '../../shared/lib/gridDateFormat';
 import { resolveFeedbackSubjectLabel } from './feedbackSubjectLabel';
-import { feedbackStatusLabel } from './feedbackDisplayLabels';
+import { feedbackPriorityLabel, feedbackStatusLabel } from './feedbackDisplayLabels';
 
 const formatGridDate = (value: string | null): string => formatDisplayDateYmd(value, '—');
 
@@ -15,7 +15,7 @@ export function createFeedbackInboxGridColumns(t: TranslationFn): AppTableGridCo
       id: 'title',
       label: t(columnCommonKey('title')),
       headerClassName: 'text-start',
-      cellClassName: 'text-start font-medium text-slate-800',
+      cellClassName: 'text-start font-semibold text-slate-800',
       card: { role: 'title' },
       renderCell: (item) => (
         <span className="block max-w-[min(100%,20rem)] truncate" title={item.title}>
@@ -64,7 +64,8 @@ export function createFeedbackInboxGridColumns(t: TranslationFn): AppTableGridCo
       width: 88,
       headerClassName: 'text-start',
       cellClassName: 'text-start text-xs font-semibold text-slate-700',
-      renderCell: (item) => item.priority,
+      card: { role: 'field', label: t('feedback.inbox.column.priority') },
+      renderCell: (item) => (item.priority ? feedbackPriorityLabel(t, item.priority) : '—'),
       sort: false,
       filter: false,
     },
@@ -74,7 +75,7 @@ export function createFeedbackInboxGridColumns(t: TranslationFn): AppTableGridCo
       width: 140,
       headerClassName: 'text-start',
       cellClassName: 'text-start font-mono text-xs text-slate-500',
-      renderCell: (item) => item.pageKey ?? item.surfaceKey ?? '—',
+      renderCell: (item) => <bdi dir="ltr">{item.pageKey ?? item.surfaceKey ?? '—'}</bdi>,
       sort: false,
       filter: false,
     },
@@ -85,7 +86,7 @@ export function createFeedbackInboxGridColumns(t: TranslationFn): AppTableGridCo
       headerClassName: 'text-start',
       cellClassName: 'text-start font-mono text-xs text-slate-500',
       card: { role: 'field', label: t('feedback.my.column.updated') },
-      renderCell: (item) => formatGridDate(item.lastMessageAt ?? item.submittedAt),
+      renderCell: (item) => <bdi dir="ltr">{formatGridDate(item.lastMessageAt ?? item.submittedAt)}</bdi>,
       sort: false,
       filter: false,
     },

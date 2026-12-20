@@ -3,6 +3,8 @@ import type { GridListMode } from '../../../shared/lib/gridPagingConstants';
 import type { AppTableGridColumnDef } from '../../../shared/lib/appTableGridQuery';
 import type { AiChatSessionAdminSummary } from '../../../shared/api/contracts/ai/chatHistoryTypes';
 import { AppTableGrid } from '../../../shared/ui/AppTableGrid';
+import type { GridRowActionItem } from '../../../shared/ui/AppGridRowActions';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys';
 import { GridPagingFooter } from '../../../shared/ui/GridPagingFooter';
 import { QueryErrorPanel } from '../../../shared/ui/QueryErrorPanel';
@@ -31,6 +33,7 @@ type ChatHistoryTableGridProps = {
   sortOptions: ReadonlyArray<{ value: string; label: string }>;
   onSortByChange: (value: string) => void;
   onSortDirectionChange: (value: 'asc' | 'desc') => void;
+  getCardRowActions: (session: AiChatSessionAdminSummary) => GridRowActionItem[];
 };
 
 export const ChatHistoryTableGrid: React.FC<ChatHistoryTableGridProps> = ({
@@ -57,20 +60,24 @@ export const ChatHistoryTableGrid: React.FC<ChatHistoryTableGridProps> = ({
   sortOptions,
   onSortByChange,
   onSortDirectionChange,
-}) => (
+  getCardRowActions,
+}) => {
+  const t = useCultureT();
+  return (
   <AppTableGrid
     presentation="auto"
     persistListKey={APP_LIST_PREFERENCE_KEYS.chatHistory}
     columns={columns}
     rows={rows}
     getRowKey={(session) => session.id}
+    getCardRowActions={(row) => getCardRowActions(row as AiChatSessionAdminSummary)}
     onScroll={onScroll}
     isLoading={isLoading}
-    loadingMessage="Loading chat history..."
+    loadingMessage={t('chatHistory.list.loading')}
     errorContent={
       isError && error ? (
         <QueryErrorPanel
-          message="Failed to load chat history."
+          message={t('chatHistory.list.loadError')}
           detail={error}
           onRetry={onRetry}
           isRetrying={isRetrying}
@@ -78,7 +85,7 @@ export const ChatHistoryTableGrid: React.FC<ChatHistoryTableGridProps> = ({
       ) : undefined
     }
     isEmpty={!isLoading && !(isError && error) && rows.length === 0}
-    emptyMessage="No chat sessions found."
+    emptyMessage={t('chatHistory.list.empty')}
     footer={(
       <GridPagingFooter
         totalCount={orderedSessionsCount}
@@ -100,3 +107,4 @@ export const ChatHistoryTableGrid: React.FC<ChatHistoryTableGridProps> = ({
     )}
   />
 );
+};

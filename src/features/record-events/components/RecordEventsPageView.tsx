@@ -49,6 +49,7 @@ export const RecordEventsPageView: React.FC<RecordEventsPageViewProps> = ({ page
           handlers={{
             onOpenDetail: page.openDetail,
             onViewHttpLog: page.viewHttpLog,
+            t,
           }}
           footer={(
             <GridPagingFooter

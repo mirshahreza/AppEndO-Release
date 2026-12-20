@@ -1,0 +1,12 @@
+---
+description: Cloud Agent — close GitHub issues via git:issue-close (GH_TOKEN or PR fallback)
+alwaysApply: true
+---
+
+# Close GitHub issues (Cloud Agent)
+
+When the operator asks to **close** a GitHub issue (`#N`, «ببندش», «issue را ببند»):
+
+1. Run `npm run git:issue-close -- <N> [short comment]` from the repo root (no issue scout required for close-only).
+2. Do **not** stop at the first `gh issue close` 403; the script handles PR fallback.
+3. For direct close without a housekeeping PR, the environment needs secret **`GH_TOKEN`** — see `.cursor/CLOUD-AGENT.md`.

@@ -16,7 +16,6 @@ import {
 } from '../../shared/ui/userPasswordGridActions';
 import { FunctionAccessActionIcon } from '../../shared/ui/functionAccessGridActions';
 import {
-  APP_TABLE_GRID_AUDIT_COLUMN_WIDTH,
   APP_TABLE_GRID_AUDIT_TEXT_CLASS,
   APP_TABLE_GRID_ACTOR_TEXT_CLASS,
 } from '../../shared/ui/surfaceClasses';
@@ -39,7 +38,9 @@ import {
 } from './utils';
 
 const USER_TABLE_ICON_ACTION_COUNT = 7;
-const USER_LOGIN_AS_COLUMN_WIDTH = 116;
+const USER_LOGIN_AS_COLUMN_WIDTH = 100;
+/** Date-only audit cells here (no actor line on most rows); the shared 150px audit width leaves slack. */
+const USER_GRID_AUDIT_COLUMN_WIDTH = 116;
 
 /** Account column floor — keeps table within shell at 1280 with docked sidebar (truncate in cell). */
 const USER_GRID_ACCOUNT_MIN_WIDTH = 160;
@@ -49,10 +50,10 @@ const USER_GRID_PERSISTED_WIDTH_CAPS: Record<string, number> = {
   image: 76,
   email: 240,
   full_name: 220,
-  roles: 88,
+  roles: 80,
   locked: 96,
-  created_at: APP_TABLE_GRID_AUDIT_COLUMN_WIDTH,
-  updated_at: APP_TABLE_GRID_AUDIT_COLUMN_WIDTH,
+  created_at: USER_GRID_AUDIT_COLUMN_WIDTH,
+  updated_at: USER_GRID_AUDIT_COLUMN_WIDTH,
 };
 
 type UserGridColumnHandlers = UserTableActionHandlers & {
@@ -250,7 +251,7 @@ const buildLoginAsColumn = (
       <span className="text-slate-300">—</span>
     ) : (
       <AppButton
-        intent="utility"
+        intent="cancel"
         size="sm"
         className="h-7 min-h-7 gap-1 px-2 text-[10px] font-medium leading-none [@media(pointer:coarse)]:min-h-8"
         onClick={() => handlers.onLoginAs(user)}
@@ -344,7 +345,7 @@ const renderAuditCell = (
     || (actorId != null && actorId > 0);
   return (
     <div className="flex flex-col items-start gap-0.5 text-start leading-tight">
-      <MountGridDateText value={date} className={APP_TABLE_GRID_AUDIT_TEXT_CLASS} />
+      <MountGridDateText value={date} align="start" className={APP_TABLE_GRID_AUDIT_TEXT_CLASS} />
       {hasActor && actorLine ? (
         <span className={`text-start ${APP_TABLE_GRID_ACTOR_TEXT_CLASS}`}>{actorLine}</span>
       ) : null}
@@ -366,7 +367,7 @@ export function createUserGridColumns(
       label: '',
       headerClassName: 'sr-only',
       cellClassName: 'text-center',
-      width: 76,
+      width: 64,
       wrap: true,
       card: { role: 'media', phoneRole: 'hidden' },
       renderCell: (user) => {
@@ -374,6 +375,8 @@ export function createUserGridColumns(
         const avatarCaption = resolveUserGridAvatarCaption(user);
         const avatarUsername = avatarCaption.text;
         const fallbackLabel = (formatProfileDisplayName(user) || avatarUsername || '?').slice(0, 1).toUpperCase();
+        // The Account column already shows the username; a caption only earns its line when it names something else.
+        const showCaption = avatarUsername.trim().toLowerCase() !== (user.username ?? '').trim().toLowerCase();
         return (
           <div className="mx-auto flex flex-col items-center gap-1">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-100">
@@ -390,11 +393,12 @@ export function createUserGridColumns(
                 <span className="text-[10px] font-bold leading-none text-slate-500">{fallbackLabel}</span>
               )}
             </div>
+            {showCaption ? (
             <ActionTooltip content={avatarUsername}>
               <span
                 dir="ltr"
                 className={cn(
-                  'block w-full max-w-[4.5rem] truncate text-center text-[10px] leading-none',
+                  'block w-full max-w-[3.5rem] truncate text-center text-[10px] leading-none',
                   avatarCaption.kind === 'none'
                     ? 'text-slate-500'
                     : verticalMemberFaceCaptionTextClass(avatarCaption.kind),
@@ -403,6 +407,7 @@ export function createUserGridColumns(
                 {avatarUsername}
               </span>
             </ActionTooltip>
+            ) : null}
           </div>
         );
       },
@@ -439,7 +444,7 @@ export function createUserGridColumns(
       width: 34,
       renderCell: (user) => {
         const personType = handlers.getPersonTypeOption(user.person_type_code);
-        if (!personType?.uiHtml) return <span className="text-slate-300">—</span>;
+        if (!personType?.uiHtml) return null;
         return (
           <ActionTooltip content={personType.label}>
             <span className="inline-flex items-center justify-center text-slate-500">
@@ -455,15 +460,16 @@ export function createUserGridColumns(
     {
       id: 'full_name',
       label: t(columnCommonKey('profile')),
+      width: 140,
       cellClassName: 'text-slate-600',
       card: { role: 'title' },
       renderCell: (user) => (
         <NativeButton
           type="button"
           onClick={() => handlers.onOpenEditProfile(user)}
-          className="text-start underline-offset-2 hover:underline [@media(pointer:coarse)]:underline"
+          className="max-w-full text-start underline-offset-2 hover:underline [@media(pointer:coarse)]:underline"
         >
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex max-w-full items-center gap-1.5">
             {(() => {
               const gender = handlers.getGenderOption(user.gender_code);
               if (!gender?.uiHtml) return null;
@@ -475,7 +481,7 @@ export function createUserGridColumns(
                 </ActionTooltip>
               );
             })()}
-            <span>
+            <span dir="auto" className="min-w-0 truncate">
               {formatProfileDisplayName(user) ?? <span className="text-slate-300">-</span>}
             </span>
           </span>
@@ -489,7 +495,7 @@ export function createUserGridColumns(
     {
       id: 'roles',
       label: t(columnCommonKey('roles')),
-      width: 88,
+      width: 80,
       card: {
         role: 'field',
         label: t(columnCommonKey('roles')),
@@ -497,7 +503,7 @@ export function createUserGridColumns(
       },
       renderCell: (user) => {
         if (user.roles.length === 0) {
-          return <span className="text-slate-300 max-lg:hidden">—</span>;
+          return null;
         }
         return (
           <UserGridRoleChips
@@ -552,7 +558,7 @@ export function createUserGridColumns(
             <div className="flex min-w-0 flex-col items-start gap-0.5">
               {user.locked ? (
                 <>
-                  <MountGridDateText value={user.locked_at} className={APP_TABLE_GRID_AUDIT_TEXT_CLASS} />
+                  <MountGridDateText value={user.locked_at} align="start" className={APP_TABLE_GRID_AUDIT_TEXT_CLASS} />
                   {(user.locked_by_username?.trim() || user.locked_by) ? (
                     <span className={`text-start ${APP_TABLE_GRID_ACTOR_TEXT_CLASS}`}>
                       {handlers.renderActorLabel(user.locked_by_username, user.locked_by)}
@@ -561,16 +567,14 @@ export function createUserGridColumns(
                 </>
               ) : user.unlocked_at?.trim() ? (
                 <>
-                  <MountGridDateText value={user.unlocked_at} className={APP_TABLE_GRID_AUDIT_TEXT_CLASS} />
+                  <MountGridDateText value={user.unlocked_at} align="start" className={APP_TABLE_GRID_AUDIT_TEXT_CLASS} />
                   {(user.unlocked_by_username?.trim() || user.unlocked_by) ? (
                     <span className={`text-start ${APP_TABLE_GRID_ACTOR_TEXT_CLASS}`}>
                       {handlers.renderActorLabel(user.unlocked_by_username, user.unlocked_by)}
                     </span>
                   ) : null}
                 </>
-              ) : (
-                <span className="text-xs text-slate-400">—</span>
-              )}
+              ) : null}
             </div>
             </div>
         </div>
@@ -586,7 +590,7 @@ export function createUserGridColumns(
       label: t(columnCommonKey('created')),
       headerClassName: 'text-start',
       cellClassName: 'text-start',
-      width: APP_TABLE_GRID_AUDIT_COLUMN_WIDTH,
+      width: USER_GRID_AUDIT_COLUMN_WIDTH,
       card: { role: 'meta', label: t(columnCommonKey('created')), priority: 10 },
       hideBelow: 'lg',
       renderCell: (user) => renderAuditCell(user.created_at, user.created_by_username, user.created_by, handlers.renderActorLabel),
@@ -600,7 +604,7 @@ export function createUserGridColumns(
       label: t(columnCommonKey('updated')),
       headerClassName: 'text-start',
       cellClassName: 'text-start',
-      width: APP_TABLE_GRID_AUDIT_COLUMN_WIDTH,
+      width: USER_GRID_AUDIT_COLUMN_WIDTH,
       card: { role: 'meta', label: t(columnCommonKey('updated')), priority: 20 },
       hideBelow: 'lg',
       renderCell: (user) => renderAuditCell(user.updated_at, user.updated_by_username, user.updated_by, handlers.renderActorLabel),

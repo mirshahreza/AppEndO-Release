@@ -12,6 +12,7 @@ import { FeedbackService } from '../feedback/feedback.service';
 import { RouteLoadingService } from '../routeLoading/routeLoading.service';
 import { getEnabledInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
 import { readOrComputeBootPayload } from './bootPayloadCache';
+import { packageCultureTranslationsTag } from '../package-runtime/packageCultureTranslations.service';
 
 export class BootService {
   constructor(private readonly settingsPath: string) {}
@@ -24,7 +25,12 @@ export class BootService {
   private pwaService: PwaService | null = null;
 
   async getBootPayload(): Promise<AppBootResponse> {
-    return readOrComputeBootPayload(() => this.buildBootPayload());
+    const payload = await readOrComputeBootPayload(() => this.buildBootPayload());
+    // The payload is cached; installed packages' translations tag is read fresh (cached by its own signature).
+    return {
+      ...payload,
+      cultureTranslations: { ...payload.cultureTranslations, packagesTag: packageCultureTranslationsTag() },
+    };
   }
 
   /** Login and other anonymous callers. Omits the runtime config document. */
@@ -44,6 +50,7 @@ export class BootService {
       },
       cultureTranslations: {
         revision: full.cultureTranslations.revision,
+        packagesTag: full.cultureTranslations.packagesTag,
         cultureOverrides: {},
       },
       webFonts: [],

@@ -23,6 +23,7 @@ export const CacheEntriesTable: React.FC<CacheEntriesTableProps> = ({ page, foot
       theadClassName="text-start text-xs font-bold text-slate-500 uppercase tracking-widest"
       tbodyClassName="text-sm"
       columns={page.gridColumns}
+      getCardRowActions={page.getCardRowActions}
       rows={page.visibleItems}
       getRowKey={(item) => item.cacheKey || `cache-row-${item.createdAt}`}
       gridQueryMode="server"
@@ -30,7 +31,7 @@ export const CacheEntriesTable: React.FC<CacheEntriesTableProps> = ({ page, foot
       onQueryChange={page.handleGridQueryChange}
       isLoading={page.isLoading}
       loadingMessage={t(operationsKey('cache.loading'))}
-      onScroll={page.handleGridScroll}
+      onScroll={page.onGridScroll}
       compact={{ tablet: { cardsPerRow: 2 } }}
       errorContent={
         page.isError && page.listError ? (

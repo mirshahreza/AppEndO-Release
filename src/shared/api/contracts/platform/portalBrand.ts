@@ -80,6 +80,8 @@ const PORTAL_BRAND_LOGO_PATH_RE = /^\/assets\/workspace\/portals\/[a-z0-9._-]+\/
 const PORTAL_ASSISTANT_ICON_PATH_RE = /^\/assets\/workspace\/portals\/[a-z0-9._-]+\/assistant\.[a-z0-9]+$/i;
 const VERTICAL_PUBLIC_BRAND_LOGO_PATH_RE = /^\/assets\/private-vertical\/(?:[a-z0-9._-]+\/)*[a-z0-9._-]+\.(png|webp|svg|jpe?g|gif|ico)$/i;
 const VERTICAL_INSTITUTE_LOGO_API_PATH_RE = /^\/api\/vertical\/institutes\/\d+\/logo$/i;
+/** A static asset of an installed package (capabilities.static_assets, #163). */
+export const PACKAGE_STATIC_ASSET_PATH_RE = /^\/api\/packages\/[a-z][a-z0-9-]{1,63}\/assets\/[a-z][a-z0-9-]{1,63}$/;
 
 export function isAllowedPortalBrandLogoUrl(value: string): boolean {
   const trimmed = value.trim();
@@ -100,7 +102,7 @@ export function isAllowedPortalBrandLogoUrl(value: string): boolean {
     return true;
   }
 
-  if (VERTICAL_INSTITUTE_LOGO_API_PATH_RE.test(pathOnly)) {
+  if (VERTICAL_INSTITUTE_LOGO_API_PATH_RE.test(pathOnly) || PACKAGE_STATIC_ASSET_PATH_RE.test(pathOnly)) {
     return true;
   }
 

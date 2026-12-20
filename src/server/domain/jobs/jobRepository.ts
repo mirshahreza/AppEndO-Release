@@ -13,6 +13,7 @@ import { Op, literal } from 'sequelize';
 import { fromDbDate, fromDbId, fromDbIdOrNull, toDbBigint } from '../../db/controlPlaneDbValues';
 import { getJobModel, type JobAttributes } from './jobSequelizeModel';
 import { parseAssistantAudienceScope } from '../../../shared/api/contracts/ai/assistantAudience';
+import { cancelRun as cancelEnrichmentRun } from '../db-enrichment/dbEnrichmentRepository';
 
 export const buildServerFunctionJobPayload = (input: EnqueueServerFunctionJobInput): string => {
   const envelope: ServerFunctionJobEnvelope = {
@@ -217,8 +218,13 @@ export const buildDbEnrichmentJobPayload = (input: EnqueueDbEnrichmentJobInput):
     runId: input.runId,
     dataSourceId: input.dataSourceId,
     scope: input.scope,
+    mode: input.mode,
     tables: input.tables,
     modelId: input.modelId,
+    ...(input.modelRequested ? { modelRequested: true } : {}),
+    ...(input.limits ? { limits: input.limits } : {}),
+    ...(input.resumeOfRunIds && input.resumeOfRunIds.length > 0 ? { resumeOfRunIds: input.resumeOfRunIds } : {}),
+    ...(input.language ? { language: input.language } : {}),
     title: input.title ?? `DB enrichment for ${input.dataSourceId}`,
   };
   return JSON.stringify(envelope);
@@ -234,9 +240,18 @@ export const parseDbEnrichmentJobPayload = (raw: string | null): DbEnrichmentJob
     return {
       runId: Number(parsed.runId),
       dataSourceId: String(parsed.dataSourceId),
-      scope: parsed.scope === 'TABLES' ? 'TABLES' : 'FULL',
+      scope: parsed.scope === 'TABLES' || parsed.scope === 'ORGANIZE' || parsed.scope === 'TRANSLATE' || parsed.scope === 'INDEX' ? parsed.scope : 'FULL',
+      mode: parsed.mode === 'full' ? 'full' : 'incremental',
       tables: Array.isArray(parsed.tables) ? parsed.tables.map(String) : undefined,
       modelId: parsed.modelId ? String(parsed.modelId) : undefined,
+      ...(parsed.modelRequested === true ? { modelRequested: true } : {}),
+      ...(parsed.limits && typeof parsed.limits === 'object' ? { limits: {
+        maxTokens: typeof parsed.limits.maxTokens === 'number' ? parsed.limits.maxTokens : null,
+        maxCost: typeof parsed.limits.maxCost === 'number' ? parsed.limits.maxCost : null,
+        maxMinutes: typeof parsed.limits.maxMinutes === 'number' ? parsed.limits.maxMinutes : null,
+      } } : {}),
+      ...(Array.isArray(parsed.resumeOfRunIds) ? { resumeOfRunIds: parsed.resumeOfRunIds.map(Number).filter(Number.isFinite) } : {}),
+      ...(parsed.language === 'en' || parsed.language === 'fa' || parsed.language === 'ar' ? { language: parsed.language } : {}),
       title: parsed.title ? String(parsed.title) : undefined,
     };
   } catch {
@@ -494,6 +509,11 @@ export const requestJobCancel = async (jobId: number): Promise<JobRecord | undef
 
   if (job.status === 'pending') {
     await markJobCancelled(jobId);
+    // A DB enrichment run that never started is cancelled with its job.
+    if (job.job_type === 'db_enrichment') {
+      const envelope = parseDbEnrichmentJobPayload(job.payload_json);
+      if (envelope) await cancelEnrichmentRun(envelope.runId);
+    }
     return findJobRowById(jobId);
   }
 

@@ -1,15 +1,10 @@
 import React, { useMemo } from 'react';
-import { Plus, RefreshCw } from 'lucide-react';
-import { useOptionalCulture } from '../../../core/culture/CultureContext';
-import { CULTURE_ACTION_FALLBACK_LABELS } from '../../../core/culture/cultureShellKeys';
-import { PAGE_GUIDE_EN } from '../../../core/culture/translations/pageGuideEn';
-import { useViewportTier } from '../../../shared/lib/useViewportTier';
-import { isCompactChromeTier } from '../../../shared/lib/viewportTokens';
+import { Plus } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import {
   PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS,
   PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
-  ToolbarActionGroup,
-  ToolbarRefreshButton,
+  ToolbarActionGroupWithRefresh,
   ToolbarSearchInput,
   ListPageToolbarFrame,
   type ToolbarActionItem,
@@ -21,8 +16,6 @@ type RolesToolbarProps = {
   onAddRole: () => void;
   onRefresh: () => void;
   isRefreshing: boolean;
-  rowCount: number;
-  showRowCount: boolean;
 };
 
 export const RolesToolbar: React.FC<RolesToolbarProps> = ({
@@ -31,43 +24,21 @@ export const RolesToolbar: React.FC<RolesToolbarProps> = ({
   onAddRole,
   onRefresh,
   isRefreshing,
-  rowCount,
-  showRowCount,
 }) => {
-  const culture = useOptionalCulture();
-  const tier = useViewportTier();
-  const compactChrome = isCompactChromeTier(tier);
-
-  const refreshLabel = culture?.ready
-    ? culture.t('actions.refresh')
-    : CULTURE_ACTION_FALLBACK_LABELS['actions.refresh'];
-
-  const refreshOverflowAction = useMemo<ToolbarActionItem>(
-    () => ({
-      id: 'refresh',
-      label: refreshLabel,
-      icon: <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />,
-      intent: 'utility',
-      onClick: onRefresh,
-      disabled: isRefreshing,
-      loading: isRefreshing,
-      guideHint: PAGE_GUIDE_EN['pageGuide.chrome.refresh.hint'],
-    }),
-    [isRefreshing, onRefresh, refreshLabel],
-  );
+  const t = useOptionalCultureT();
 
   const addActions = useMemo<ToolbarActionItem[]>(
     () => [
       {
         id: 'add-role',
-        label: 'Add Role',
+        label: t('roles.list.add'),
         icon: <Plus className="h-3.5 w-3.5" aria-hidden="true" />,
         intent: 'create',
-        primary: true,
+        priority: 'always',
         onClick: onAddRole,
       },
     ],
-    [onAddRole],
+    [onAddRole, t],
   );
 
   return (
@@ -76,30 +47,16 @@ export const RolesToolbar: React.FC<RolesToolbarProps> = ({
         <ToolbarSearchInput
           value={searchInput}
           onChange={onSearchInputChange}
-          placeholder="name, note, id"
-          ariaLabel="Search roles"
+          placeholder={t('roles.list.searchPlaceholder')}
+          ariaLabel={t('roles.list.searchAria')}
         />
       </div>
       <div className={PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS}>
-        <ToolbarActionGroup
+        <ToolbarActionGroupWithRefresh
           actions={addActions}
-          compactOverflowActions={compactChrome ? [refreshOverflowAction] : undefined}
+          onRefresh={onRefresh}
+          isRefreshing={isRefreshing}
         />
-        {showRowCount ? (
-          <span
-            className="inline-flex min-h-8 items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold tabular-nums text-slate-700"
-            aria-live="polite"
-          >
-            {Math.max(0, rowCount).toLocaleString()}
-          </span>
-        ) : null}
-        {!compactChrome ? (
-          <ToolbarRefreshButton
-            onClick={onRefresh}
-            isRefreshing={isRefreshing}
-            separatorBefore={showRowCount || addActions.length > 0}
-          />
-        ) : null}
       </div>
     </ListPageToolbarFrame>
   );

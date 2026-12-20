@@ -126,7 +126,11 @@ export const login = async (input: {
 
   if (!rawIdentifier || !password) {
 
-    throw new HttpError(400, 'Identifier and password are required.');
+    throw new HttpError(400, 'Identifier and password are required.', {
+
+      errorKey: 'auth.public.identifierAndPasswordRequired',
+
+    });
 
   }
 
@@ -151,6 +155,8 @@ export const login = async (input: {
     });
 
     throw new HttpError(429, 'Too many failed login attempts. Please retry later.', {
+
+      errorKey: 'auth.public.tooManyLoginAttempts',
 
       retryAfterSeconds: rateLimitState.retryAfterSeconds,
 
@@ -180,7 +186,11 @@ export const login = async (input: {
 
     });
 
-    throw new HttpError(403, 'Account is locked. Contact an administrator.');
+    throw new HttpError(403, 'Account is locked. Contact an administrator.', {
+
+      errorKey: 'auth.public.accountLocked',
+
+    });
 
   }
 
@@ -214,7 +224,11 @@ export const login = async (input: {
 
     });
 
-    throw new HttpError(401, 'Invalid credentials.');
+    throw new HttpError(401, 'Invalid credentials.', {
+
+      errorKey: 'auth.public.invalidCredentials',
+
+    });
 
   }
 
@@ -340,7 +354,11 @@ const verifyLoginOtp = async (input: {
 
   if (verified.purpose !== 'LOGIN') {
 
-    throw new HttpError(400, 'Invalid verification code.');
+    throw new HttpError(400, 'Invalid verification code.', {
+
+      errorKey: 'auth.public.invalidVerificationCode',
+
+    });
 
   }
 
@@ -350,7 +368,7 @@ const verifyLoginOtp = async (input: {
 
   if (!userRecord) {
 
-    throw new HttpError(404, 'User not found.');
+    throw new HttpError(404, 'User not found.', { errorKey: 'auth.public.invalidCredentials' });
 
   }
 

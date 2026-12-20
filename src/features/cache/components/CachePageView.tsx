@@ -1,7 +1,7 @@
 import React from 'react';
 import type { CachePageModel } from '../hooks/useCachePage';
 import { GridPagingFooter } from '../../../shared/ui';
-import { CACHE_SORT_OPTIONS, CACHE_SORT_FIELDS } from '../constants';
+import { CACHE_SORT_FIELDS } from '../constants';
 import { CacheEntriesTable } from './CacheEntriesTable';
 import { CacheFlushConfirmModal } from './CacheFlushConfirmModal';
 import { CacheToolbar } from './CacheToolbar';
@@ -24,7 +24,7 @@ export const CachePageView: React.FC<CachePageViewProps> = ({ page }) => (
           pageSize={page.pageSize}
           onPageSizeChange={page.setPageSize}
           sortBy={page.sortBy}
-          sortOptions={CACHE_SORT_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+          sortOptions={page.sortOptions}
           onSortByChange={(value) => page.setFooterSort(value, page.sortDirection, CACHE_SORT_FIELDS)}
           sortDirection={page.sortDirection}
           onToggleSortDirection={() => page.setFooterSort(

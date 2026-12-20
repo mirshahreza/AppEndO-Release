@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { PortalThemeBridge } from '../../contexts/PortalThemeBridge';
 import { Navigate, useLocation } from 'react-router-dom';
 import { isDashboardChromeStrippedView } from '../../shared/lib/dashboardCanvas';
 import { AppRouteLoading } from '../../components/AppRouteLoading';
@@ -127,6 +128,7 @@ export const PortalShell: React.FC = () => {
 
   return (
     <PortalContextProvider value={value}>
+      <PortalThemeBridge />
       <React.Suspense fallback={loading}>
         <ShellLayout key={`${version}:${shell.entry}`} />
       </React.Suspense>

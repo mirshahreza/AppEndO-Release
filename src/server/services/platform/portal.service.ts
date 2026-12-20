@@ -56,6 +56,8 @@ import {
   updatePlatformShell,
 } from '../../domain/platform';
 import { invalidatePlatformRuntimeConfig } from './platformRuntimeConfig.service';
+import { getPlatformCulturesConfig } from '../../db/platformCultureSettingsStore';
+import { SETTINGS_PATH } from '../../config/settingsFile';
 import {
   copyPortalAssistantIcon,
   copyPortalBrandLogo,
@@ -186,6 +188,15 @@ function buildPortalValidationContext(
   };
 }
 
+/** Every known culture pack id, enabled or not: a portal segment may not reuse one (#126). */
+function listKnownCultureIds(): string[] {
+  return getPlatformCulturesConfig(SETTINGS_PATH).packs.map((pack) => pack.id);
+}
+
+function listEnabledCultureIds(): string[] {
+  return getPlatformCulturesConfig(SETTINGS_PATH).enabledCulturePackIds;
+}
+
 function validatePortalPayload(
   portal: ExperienceManifestPortal,
   mode: 'create' | 'update',
@@ -217,6 +228,17 @@ function validatePortalPayload(
     return { ok: false, errors: ['Built-in portals cannot be created.'] };
   }
 
+  if (mode === 'create') {
+    const segmentError = validatePortalSegmentSlug(trimmedSegment, listKnownCultureIds());
+    if (segmentError) {
+      return { ok: false, errors: [segmentError] };
+    }
+  }
+
+  if (saved.defaultCulture && !listEnabledCultureIds().includes(saved.defaultCulture)) {
+    return { ok: false, errors: [`defaultCulture "${saved.defaultCulture}" is not an enabled culture.`] };
+  }
+
   return { ok: true, portal: saved };
 }
 
@@ -246,6 +268,26 @@ async function findPortalPlatformShell(
     shell.source === EXPERIENCE_MANIFEST_SOURCE
     && shell.navigationRef?.trim() === trimmedSegment,
   );
+}
+
+const PORTAL_SEGMENT_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/**
+ * The name a signed-out visitor sees for an enabled portal, e.g. in the "install app" prompt:
+ * its browser-tab title, else its title. Null for a built-in, unknown or disabled portal.
+ * Only the one portal asked for is read, so this never lists portals.
+ */
+export async function findPortalPublicName(segment: string): Promise<string | null> {
+  const trimmed = segment.trim().toLowerCase();
+  if (!PORTAL_SEGMENT_PATTERN.test(trimmed) || isBuiltInPortal({ segment: trimmed })) {
+    return null;
+  }
+  const shell = await findPortalPlatformShell(trimmed);
+  if (!shell || !shell.enabled || shell.entryMode === 'redirect') {
+    return null;
+  }
+  const name = shell.brand?.windowTitle?.trim() || shell.brand?.title?.trim();
+  return name && !name.includes('<') ? name.slice(0, 80) : null;
 }
 
 function portalShellNotFoundPageRef(
@@ -306,6 +348,7 @@ async function persistPortalShell(
         notFoundPageRef,
         brand: portalShellBrand(application, isRedirect),
         allowedCultures: application.allowedCultures,
+        defaultCulture: application.defaultCulture,
         auth: portalShellAuth(application, isRedirect, existing.auth),
         navigationRef: isRedirect
           ? null
@@ -342,6 +385,7 @@ async function persistPortalShell(
         notFoundPageRef,
         brand: portalShellBrand(application, isRedirect),
         allowedCultures: application.allowedCultures,
+        defaultCulture: application.defaultCulture,
         auth: portalShellAuth(application, isRedirect, existing.auth),
         navigationRef: isRedirect
           ? null
@@ -375,6 +419,7 @@ async function persistPortalShell(
           notFoundPageRef,
           brand: portalShellBrand(application, false),
           allowedCultures: application.allowedCultures,
+          defaultCulture: application.defaultCulture,
           auth: portalShellAuth(application, false, {
             accessMode: 'authenticated',
             allowRoles: [],
@@ -407,6 +452,7 @@ async function persistPortalShell(
         notFoundPageRef,
         brand: portalShellBrand(application, isRedirect),
         allowedCultures: application.allowedCultures,
+        defaultCulture: application.defaultCulture,
         auth: portalShellAuth(application, isRedirect, existing.auth),
         navigationRef: isRedirect
           ? null
@@ -441,6 +487,7 @@ async function persistPortalShell(
         notFoundPageRef,
         brand: portalShellBrand(application, isRedirect),
         allowedCultures: application.allowedCultures,
+        defaultCulture: application.defaultCulture,
         auth: portalShellAuth(application, isRedirect),
         navigationRef: isRedirect ? null : application.navigationRef?.trim() || application.segment,
         source: EXPERIENCE_MANIFEST_SOURCE,
@@ -461,6 +508,7 @@ async function persistPortalShell(
         notFoundPageRef,
         brand: portalShellBrand(application, isRedirect),
         allowedCultures: application.allowedCultures,
+        defaultCulture: application.defaultCulture,
         auth: portalShellAuth(application, isRedirect, existing.auth),
         navigationRef: isRedirect
           ? null
@@ -635,7 +683,7 @@ export async function duplicatePortal(
 
   const trimmedTarget = target.targetSegment.trim();
   const trimmedName = target.targetName.trim();
-  const slugError = validatePortalSegmentSlug(trimmedTarget);
+  const slugError = validatePortalSegmentSlug(trimmedTarget, listKnownCultureIds());
   if (slugError) {
     throw new Error(slugError);
   }
@@ -691,6 +739,7 @@ export async function duplicatePortal(
     notFoundPageRef: existing.notFoundPageRef?.trim() || null,
     brand: duplicateBrand,
     allowedCultures: existing.allowedCultures ?? null,
+    defaultCulture: existing.defaultCulture ?? null,
     navigationRef: nextSegment,
     navigations: [nextSegment],
     enabled: true,

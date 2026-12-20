@@ -1,5 +1,7 @@
 import React, { useRef, useState } from "react";
 import { cn } from "../../lib/utils";
+import { BORDER_DEFAULT_CLASS } from "../../shared/ui/neutralTones";
+import { useCultureT } from "../../core/culture/CultureContext";
 import { useViewportTier } from "../../shared/lib/useViewportTier";
 import { isCompactChromeTier } from "../../shared/lib/viewportTokens";
 import {
@@ -32,10 +34,12 @@ type PendingModal =
   | null;
 
 export const ApiTalkPage: React.FC = () => {
+  const t = useCultureT();
+  const untitledName = t("apiTalk.request.untitled");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewportTier = useViewportTier();
   const compactChrome = isCompactChromeTier(viewportTier);
-  const [tabs, setTabs] = useState<WorkshopTab[]>(() => [createBlankTab()]);
+  const [tabs, setTabs] = useState<WorkshopTab[]>(() => [createBlankTab(untitledName)]);
   const [activeTabId, setActiveTabId] = useState<string>(() => tabs[0].id);
   const [pendingModal, setPendingModal] = useState<PendingModal>(null);
   const sidebarSplit = useWorkspaceVerticalSplitPanel({
@@ -69,7 +73,7 @@ export const ApiTalkPage: React.FC = () => {
     setTabs((prev) => {
       const next = prev.filter((tab) => tab.id !== tabId);
       if (next.length === 0) {
-        const fresh = createBlankTab();
+        const fresh = createBlankTab(untitledName);
         setActiveTabId(fresh.id);
         return [fresh];
       }
@@ -87,7 +91,7 @@ export const ApiTalkPage: React.FC = () => {
   };
 
   const handleNewRequestAt = (collectionId: string, folderId: string | null) => {
-    openTab({ ...createBlankTab("Untitled request"), collectionId, folderId, authKind: "none" });
+    openTab({ ...createBlankTab(untitledName), collectionId, folderId, authKind: "none" });
   };
 
   const handleSend = async (tab: WorkshopTab) => {
@@ -95,7 +99,7 @@ export const ApiTalkPage: React.FC = () => {
       try {
         JSON.parse(tab.bodyRaw);
       } catch {
-        updateTab(tab.id, { isSending: false, sendError: "Request body is not valid JSON." });
+        updateTab(tab.id, { isSending: false, sendError: t("apiTalk.request.invalidJson") });
         return;
       }
     }
@@ -114,7 +118,7 @@ export const ApiTalkPage: React.FC = () => {
       });
       updateTab(tab.id, { response: result, assertionResults: result.assertionResults, isSending: false });
     } catch (error) {
-      const message = isApiError(error) ? formatApiErrorMessage(error) : (error instanceof Error ? error.message : "Request failed.");
+      const message = isApiError(error) ? formatApiErrorMessage(error) : (error instanceof Error ? error.message : t("apiTalk.request.failed"));
       updateTab(tab.id, { isSending: false, sendError: message });
     }
   };
@@ -143,14 +147,19 @@ export const ApiTalkPage: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className={cn("flex h-full min-h-0 w-full bg-white", sidebarSplit.isResizing && "select-none")}
+      className={cn(
+        "flex h-full min-h-0 w-full bg-white",
+        // Phone and tablet stack the collections tree above the request (ui-responsive §Master–detail).
+        compactChrome && "flex-col",
+        sidebarSplit.isResizing && "select-none",
+      )}
     >
       <div
         className={cn(
           "flex min-h-0 shrink-0 flex-col overflow-hidden",
-          sidebarSplit.collapsed && "hidden",
+          compactChrome ? cn("max-h-[45%] w-full border-b", BORDER_DEFAULT_CLASS) : sidebarSplit.collapsed && "hidden",
         )}
-        style={{ width: sidebarSplit.size > 0 ? sidebarSplit.size : undefined }}
+        style={compactChrome ? undefined : { width: sidebarSplit.size > 0 ? sidebarSplit.size : undefined }}
       >
         <ApiTalkSidebar
           onOpenRequest={handleOpenRequest}
@@ -159,7 +168,7 @@ export const ApiTalkPage: React.FC = () => {
           onNewFolder={(collectionId, parentFolderId) => setPendingModal({ kind: "new-folder", collectionId, parentFolderId })}
         />
       </div>
-      <WorkspaceVerticalSplitHandle {...sidebarSplit.splitHandleProps} appearance="quiet" />
+      {compactChrome ? null : <WorkspaceVerticalSplitHandle {...sidebarSplit.splitHandleProps} appearance="quiet" />}
 
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
         <UiWorkspaceTabs
@@ -184,11 +193,11 @@ export const ApiTalkPage: React.FC = () => {
           selectedKey={activeTab.id}
           onSelectionChange={setActiveTabId}
           onClose={closeTab}
-          onAdd={() => openTab(createBlankTab())}
+          onAdd={() => openTab(createBlankTab(untitledName))}
           onRequestCloseDirty={async () => "discard"}
           showAllTabsMenu={false}
           showAddButton
-          ariaLabel="Open requests"
+          ariaLabel={t("apiTalk.page.openRequests")}
           className="min-h-0 flex-1"
         />
       </div>

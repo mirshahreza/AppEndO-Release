@@ -7,6 +7,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { SqlConsoleSampleList } from '../SqlConsoleSampleList';
 
+vi.mock('../../../core/culture/CultureContext', async (importOriginal) => {
+  const { EMBEDDED_ENGLISH_BUNDLE } = await import('../../../core/culture/embeddedTranslationBundles');
+  return {
+    ...(await importOriginal<typeof import('../../../core/culture/CultureContext')>()),
+    useCultureT: () => (key: string) => EMBEDDED_ENGLISH_BUNDLE[key] ?? key,
+  };
+});
+
 afterEach(cleanup);
 
 describe('SqlConsoleSampleList', () => {
@@ -15,8 +23,8 @@ describe('SqlConsoleSampleList', () => {
     render(
       <SqlConsoleSampleList
         samples={[
-          { id: 'list-tables', title: 'List tables', hint: 'Tables in this database', sql: 'SELECT 1;' },
-          { id: 'platform-users', title: 'Platform users', hint: 'Directory without secrets', sql: 'SELECT 2;' },
+          { id: 'list-tables', titleKey: 'sqlConsole.samples.listTables.title', hintKey: 'sqlConsole.samples.listTables.hint', sql: 'SELECT 1;' },
+          { id: 'platform-users', titleKey: 'sqlConsole.samples.platformUsers.title', hintKey: 'sqlConsole.samples.platformUsers.hint', sql: 'SELECT 2;' },
         ]}
         onPick={onPick}
       />,
@@ -24,6 +32,7 @@ describe('SqlConsoleSampleList', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Load sample: List tables' }));
     expect(onPick).toHaveBeenCalledExactlyOnceWith('SELECT 1;');
+    expect(screen.getByText('Tables in this database')).toBeTruthy();
   });
 
   it('renders nothing when there are no samples', () => {

@@ -16,6 +16,7 @@ import {
   ensurePackageWorkspaceAssetsDir,
 } from './services/package/packageWorkspaceAssets.service';
 import { ensurePwaAssetsDir } from './services/pwaAssets.service';
+import { ensureBootstrapAdminPassword } from './db/bootstrapAdminPassword';
 import { ensureWebFontsAssetsDir } from './services/platform/platformWebFonts.service';
 import { readRuntimeSettings, resolveListenPort } from './config/settingsFile';
 import { getDataSourcesFromSettings } from './db/dataSourcesStore';
@@ -80,6 +81,9 @@ export async function initializeFullServerRuntime(settingsPath: string): Promise
   await ensureControlPlaneBootDataAndCaches(settingsPath);
   initPinoRuntime(cpPool, getCachedLogDbPersistenceSettings());
   console.log('[AppEndO] Database ready.');
+  // The empty-database bootstrap leaves an admin stub with no usable password. Give it one
+  // (APPENDO_ADMIN_PASSWORD, or a one-time generated password printed once); a real password is kept.
+  await ensureBootstrapAdminPassword();
 
   registerCoreActionPack();
   // #31 — EndO approvals are work items in the Personal Inbox.

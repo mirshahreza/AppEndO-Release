@@ -99,5 +99,12 @@
   "auth.public.forcedPasswordChange.signOut": "تسجيل الخروج",
   "maintenance.title": "النظام قيد التحديث",
   "maintenance.message": "يرجى المحاولة مرة أخرى بعد بضع دقائق.",
-  "maintenance.autoReload": "سيُعاد تحميل هذه الصفحة تلقائيًا."
+  "maintenance.autoReload": "سيُعاد تحميل هذه الصفحة تلقائيًا.",
+  "auth.public.identifierAndPasswordRequired": "اسم المستخدم وكلمة المرور مطلوبان.",
+  "auth.public.tooManyLoginAttempts": "محاولات دخول فاشلة كثيرة. حاول مرة أخرى لاحقاً.",
+  "auth.public.accountLocked": "حسابك مقفل. تواصل مع المسؤول.",
+  "auth.public.invalidVerificationCode": "رمز التحقق غير صحيح.",
+  "auth.public.emailNotVerified": "تحقّق من بريدك الإلكتروني قبل تسجيل الدخول.",
+  "auth.public.noLoginMethodsEnabled": "تسجيل الدخول غير مفعّل. تواصل مع المسؤول.",
+  "auth.public.loginFailed": "تعذّر تسجيل الدخول. حاول مرة أخرى."
 }

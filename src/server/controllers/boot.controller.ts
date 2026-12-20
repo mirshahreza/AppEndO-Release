@@ -32,6 +32,7 @@ export class BootController {
       },
       cultureTranslations: {
         revision: full.cultureTranslations.revision,
+        packagesTag: full.cultureTranslations.packagesTag,
         cultureOverrides: {},
       },
       webFonts: [],

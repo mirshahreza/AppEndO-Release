@@ -94,8 +94,10 @@ function inferPageModuleLoaderFromRef(loaderRef: string): InferredPageModuleLoad
     return { loaderKind: 'core', loaderRef: trimmed };
   }
 
+  // package:<packageId>:<pageKey>. The page module keeps <packageId>:<pageKey>, the form the
+  // client (parsePackagePageLoaderRef) reads (#111).
   if (trimmed.startsWith('package:')) {
-    return { loaderKind: 'package', loaderRef: trimmed };
+    return { loaderKind: 'package', loaderRef: trimmed.slice('package:'.length).trim() };
   }
 
   if (trimmed.startsWith('designer:')) {
@@ -224,6 +226,9 @@ function applyPortalShellFields(
     allowedCultures: shell.entryMode === 'redirect'
       ? null
       : (shell.allowedCultures !== undefined ? shell.allowedCultures : portal.allowedCultures) ?? null,
+    defaultCulture: shell.entryMode === 'redirect'
+      ? null
+      : (shell.defaultCulture !== undefined ? shell.defaultCulture : portal.defaultCulture) ?? null,
   };
 }
 
@@ -657,6 +662,7 @@ async function compilePortal(
         auth: portal.auth !== undefined ? portal.auth : null,
         brand: portal.brand ?? null,
         allowedCultures: portal.allowedCultures ?? null,
+        defaultCulture: portal.defaultCulture ?? null,
         navigationRef: portal.navigationRef?.trim() || portal.segment,
         source: EXPERIENCE_MANIFEST_SOURCE,
       },
@@ -723,6 +729,7 @@ async function compilePortal(
         ? (isRedirect ? null : portal.brand)
         : undefined,
       allowedCultures: portal.allowedCultures,
+      defaultCulture: portal.defaultCulture,
       auth: portal.auth,
       navigationRef: isRedirect ? null : navigationId,
       source: EXPERIENCE_MANIFEST_SOURCE,

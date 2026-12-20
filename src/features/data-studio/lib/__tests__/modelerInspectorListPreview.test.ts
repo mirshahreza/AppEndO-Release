@@ -4,6 +4,9 @@ import {
   modelerInspectorMoreLinkLabel,
   sliceModelerInspectorList,
 } from '../modelerInspectorListPreview';
+import { EMBEDDED_ENGLISH_BUNDLE } from '../../../../core/culture/embeddedTranslationBundles';
+
+const t = (key: string) => EMBEDDED_ENGLISH_BUNDLE[key] ?? key;
 
 describe('sliceModelerInspectorList', () => {
   it('shows every item when the list has at most five entries', () => {
@@ -28,8 +31,8 @@ describe('sliceModelerInspectorList', () => {
 
 describe('modelerInspectorMoreLinkLabel', () => {
   it('uses and N more until the list is expanded', () => {
-    expect(modelerInspectorMoreLinkLabel(25, false)).toBe('and 25 more');
-    expect(modelerInspectorMoreLinkAriaLabel(25, false)).toBe('Show 25 more');
-    expect(modelerInspectorMoreLinkLabel(25, true)).toBe('Show less');
+    expect(modelerInspectorMoreLinkLabel(25, false, t)).toBe('and 25 more');
+    expect(modelerInspectorMoreLinkAriaLabel(25, false, t)).toBe('Show 25 more');
+    expect(modelerInspectorMoreLinkLabel(25, true, t)).toBe('Show less');
   });
 });

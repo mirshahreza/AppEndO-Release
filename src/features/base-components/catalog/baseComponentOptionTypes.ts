@@ -111,8 +111,6 @@ export type BaseComponentMeta = {
   kind: BaseComponentKind;
   maturity: BaseComponentMaturity;
   publicExportIds: readonly string[];
-  useWhen: readonly string[];
-  avoidWhen: readonly string[];
   anatomy: {
     required: readonly string[];
     optional: readonly string[];
@@ -127,7 +125,7 @@ export type BaseComponentEvidence = {
   id: string;
   label: string;
   url: `https://${string}`;
-  observedOn: '2026-08-03';
+  observedOn: '2026-08-03' | '2026-12-19';
   supports: readonly string[];
 };
 

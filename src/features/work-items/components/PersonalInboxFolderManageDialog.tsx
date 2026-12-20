@@ -48,8 +48,8 @@ export const PersonalInboxFolderManageDialog: React.FC<PersonalInboxFolderManage
     'shell.inbox.folder.deleteQuestion',
     'Delete this folder? Items keep their other tags; this folder tag is removed from all items.',
   );
-  const cancelLabel = resolveCultureLabel(t, 'common.cancel', 'Cancel');
-  const deleteLabel = resolveCultureLabel(t, 'common.delete', 'Delete');
+  const cancelLabel = resolveCultureLabel(t, 'actions.cancel', 'Cancel');
+  const deleteLabel = resolveCultureLabel(t, 'actions.delete', 'Delete');
 
   const [newFolderName, setNewFolderName] = useState('');
   const [renameDrafts, setRenameDrafts] = useState<Record<number, string>>({});

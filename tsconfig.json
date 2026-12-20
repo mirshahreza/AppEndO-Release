@@ -16,6 +16,12 @@
     "allowJs": true,
     "jsx": "react-jsx",
     "paths": {
+      "appendo-host:*": [
+        "./*"
+      ],
+      "appendo-ui-host:@/*": [
+        "./src/*"
+      ],
       "@/*": [
         "./src/*"
       ],

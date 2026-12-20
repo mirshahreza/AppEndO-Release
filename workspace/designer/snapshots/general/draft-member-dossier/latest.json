@@ -1,0 +1,67 @@
+{
+  "schema": "component-designer-draft",
+  "id": "draft-member-dossier",
+  "name": "member-dossier",
+  "folder": "general",
+  "catalogKind": "custom",
+  "tags": [
+    "private-vertical",
+    "shell"
+  ],
+  "document": {
+    "schemaVersion": "1.0.0",
+    "id": "draft-member-dossier",
+    "name": "member-dossier",
+    "rootNodeId": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "type": "root",
+        "parentId": null,
+        "order": 0,
+        "props": {
+          "className": "flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden",
+          "twDisplay": "flex",
+          "twFlexDirection": "flex-col",
+          "twWidth": "w-full",
+          "twHeight": "h-full",
+          "twOverflow": "overflow-hidden",
+          "publishedFormAssist": false
+        },
+        "layout": {},
+        "binding": {},
+        "children": []
+      }
+    }
+  },
+  "bindingDefinitions": {
+    "definitions": {
+      "defaultVisibility": {
+        "sourceType": "static",
+        "sourcePath": "true",
+        "fallbackValue": true
+      }
+    },
+    "storeSegments": {
+      "selection": {
+        "id": "selection",
+        "initialValue": {
+          "id": null
+        },
+        "persist": "none"
+      }
+    },
+    "dataSources": {},
+    "lovs": {}
+  },
+  "metadata": {
+    "createdAt": "2026-12-14T15:35:00.000Z",
+    "updatedAt": "2026-12-14T15:35:00.000Z",
+    "createdBy": "issue-678",
+    "updatedBy": "issue-678"
+  },
+  "companionTsx": "import React from 'react';\nimport { VerticalMemberDossierRoutePage } from '@/features/vertical-member-dossier/VerticalMemberDossierRoutePage';\n\nexport const GeneratedComponent: React.FC = () => (\n  <div className=\"flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden\">\n    <VerticalMemberDossierRoutePage />\n  </div>\n);\n",
+  "hydratedFromTsx": false,
+  "companionTsxPath": "workspace\\designer\\drafts\\general\\member-dossier.tsx",
+  "publishedVersion": 1
+}

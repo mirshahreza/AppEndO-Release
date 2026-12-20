@@ -3,4 +3,4 @@ export {
   VERTICAL_CANDIDATE_PIPELINE_STAGES,
   VERTICAL_MEMBER_FACE_SUBTLE_ACTIVE_APPLIED_CLASS,
   VERTICAL_MEMBER_FACE_SUBTLE_HOVER_APPLIED_CLASS,
-} from './platformClientVerticalStub';
+} from './clientVerticalLeftovers';

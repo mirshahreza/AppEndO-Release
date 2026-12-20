@@ -60,6 +60,6 @@ describe('DesignerPaletteSidebar usage (USAGE-3)', () => {
       </CultureProvider>,
     );
 
-    expect(screen.getByText(/Last used 2026-05-01 · 12 hits \(90d\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Last used 2026-05-01 · 12 hits \(90 days\)/)).toBeInTheDocument();
   });
 });

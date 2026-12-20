@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Copy, ListTree, Trash2 } from 'lucide-react';
+import { Copy, ListTree, Pencil, Trash2 } from 'lucide-react';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { columnCommonKey, columnsPortalsKey } from '../../core/culture/translations/cultureKeyHelpers';
 import { AccessControlActionIcon, BuiltInBadge } from '../../shared/ui';
@@ -20,16 +20,14 @@ import {
 } from '../../shared/api/contracts/platform/experienceManifest';
 import { formatAuthRolesLabel } from '../../app/guards/roleAccess';
 import type { AppTableGridColumnDef } from '../../shared/lib/appTableGridQuery';
-import { ActionTooltip } from '../../shared/ui/ActionTooltip';
+import { TYPE_CAPTION_CLASS, TYPE_IDENTIFIER_CLASS } from '../../shared/ui/typographyRoles';
 import { renderBooleanIcon } from '../../shared/lib/gridCellRenderers';
 import { formatPortalLayoutDisplay, canOpenPortalLayoutInDesigner } from '../../shared/platform-portals/portalDesigner';
 import { PackageSourceBadge } from '../../shared/packages/PackageSourceBadge';
-import {
-  APPLICATION_ACTION_COLUMN_WIDTH,
-  APPLICATION_GRID_ACTION_BUTTON_CLASS,
-} from './constants';
+import { gridActionsColumnWidthForOverlayLastColumn } from '../../shared/lib/gridRowActions';
+import { AppGridRowActions, type GridRowActionItem } from '../../shared/ui/AppGridRowActions';
 
-type ApplicationGridHandlers = {
+export type ApplicationGridHandlers = {
   onEdit: (index: number, row: ExperienceManifestPortal) => void;
   resolveEditLayoutHref: (row: ExperienceManifestPortal) => string;
   onNavigations: (index: number, row: ExperienceManifestPortal) => void;
@@ -39,6 +37,53 @@ type ApplicationGridHandlers = {
   resolveRowIndex: (row: ExperienceManifestPortal) => number;
 };
 
+export function portalRowActions(
+  row: ExperienceManifestPortal,
+  handlers: ApplicationGridHandlers,
+  t: TranslationFn,
+): GridRowActionItem[] {
+  const index = handlers.resolveRowIndex(row);
+  const isRootApplication = isBuiltInHomePortal(row);
+  const isStudioBuiltIn = isBuiltInStudioPortal(row);
+  const isComponentAloneBuiltIn = isBuiltInComponentAlonePortal(row);
+  const duplicateDisabled = isRootApplication || isComponentAloneBuiltIn;
+  const deleteDisabled = isBuiltInPortal(row);
+  return [
+    {
+      id: 'edit',
+      label: t(columnsPortalsKey('editPortal')),
+      icon: <Pencil className="h-3.5 w-3.5" aria-hidden="true" />,
+      intent: 'edit',
+      cardLabeled: true,
+      onClick: () => handlers.onEdit(index, row),
+    },
+    {
+      id: 'duplicate',
+      label: t(columnsPortalsKey('duplicateApplication')),
+      title: duplicateDisabled ? t(columnsPortalsKey('duplicateBlocked')) : undefined,
+      icon: <Copy className="h-3.5 w-3.5" aria-hidden="true" />,
+      intent: 'view',
+      disabled: duplicateDisabled,
+      onClick: () => handlers.onDuplicate(index, row),
+    },
+    {
+      id: 'delete',
+      label: t(columnsPortalsKey('deleteApplication')),
+      title: isRootApplication
+        ? t(columnsPortalsKey('deleteRootBlocked'))
+        : isStudioBuiltIn
+          ? t(columnsPortalsKey('deleteStudioBlocked'))
+          : isComponentAloneBuiltIn
+            ? t(columnsPortalsKey('deleteComponentAloneBlocked'))
+            : undefined,
+      icon: <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />,
+      intent: 'delete',
+      disabled: deleteDisabled,
+      onClick: () => handlers.onDelete(index, row),
+    },
+  ];
+}
+
 export function createPortalGridColumns(
   handlers: ApplicationGridHandlers,
   t: TranslationFn,
@@ -47,6 +92,8 @@ export function createPortalGridColumns(
     {
       id: 'name',
       label: t(columnCommonKey('name')),
+      width: 200,
+      layout: { pinned: 'left' },
       sort: false,
       filter: false,
       card: { role: 'title' },
@@ -78,7 +125,7 @@ export function createPortalGridColumns(
             </div>
             <p className="ps-[4px] text-[10px] text-slate-500">
               {t(columnsPortalsKey('urlPrefix'))}{' '}
-              <code className="font-mono text-slate-700">{url}</code>
+              <code dir="ltr" className="font-mono text-slate-700">{url}</code>
             </p>
           </div>
         );
@@ -87,15 +134,18 @@ export function createPortalGridColumns(
     {
       id: 'layout',
       label: t(columnCommonKey('layout')),
-      width: 300,
+      width: 170,
       sort: false,
       filter: false,
       card: { role: 'subtitle' },
       renderCell: (row) => {
         if (portalUsesRedirectEntry(row)) {
           return (
-            <span className="text-xs text-slate-600">
-              → {row.redirectToCulture}/{formatPortalUrlSegment(row.redirectToSegment ?? '').replace(/^\//, '')}
+            <span className="inline-flex items-center gap-1 text-xs text-slate-600">
+              <span aria-hidden="true" className="rtl:-scale-x-100">→</span>
+              <bdi dir="ltr">
+                {row.redirectToCulture}/{formatPortalUrlSegment(row.redirectToSegment ?? '').replace(/^\//, '')}
+              </bdi>
             </span>
           );
         }
@@ -104,7 +154,7 @@ export function createPortalGridColumns(
 
         if (!canOpenPortalLayoutInDesigner(row)) {
           return (
-            <code className="text-xs font-mono text-slate-700">
+            <code dir="ltr" className="text-xs font-mono text-slate-700">
               {layoutLabel}
             </code>
           );
@@ -115,6 +165,7 @@ export function createPortalGridColumns(
             to={handlers.resolveEditLayoutHref(row)}
             title={t(columnsPortalsKey('editLayout'))}
             aria-label={t(columnsPortalsKey('editLayout'))}
+            dir="ltr"
             className="text-xs font-mono text-indigo-600 underline-offset-2 hover:text-indigo-700 hover:underline"
           >
             {layoutLabel}
@@ -123,9 +174,25 @@ export function createPortalGridColumns(
       },
     },
     {
+      id: 'defaultCulture',
+      label: t(columnsPortalsKey('defaultCulture')),
+      width: 136,
+      sort: false,
+      filter: false,
+      card: { role: 'field', label: t(columnsPortalsKey('defaultCulture')), phoneRole: 'hidden' },
+      renderCell: (row) => {
+        if (portalUsesRedirectEntry(row)) {
+          return <span className={`${TYPE_CAPTION_CLASS} opacity-50`}>—</span>;
+        }
+        return row.defaultCulture
+          ? <code className={TYPE_IDENTIFIER_CLASS}>{row.defaultCulture}</code>
+          : <span className={`${TYPE_CAPTION_CLASS} opacity-70`}>{t('portals.defaultCultureAppDefault')}</span>;
+      },
+    },
+    {
       id: 'navigations',
       label: t(columnCommonKey('navigations')),
-      width: 138,
+      width: 120,
       sort: false,
       filter: false,
       card: { role: 'field', label: t(columnCommonKey('navigations')) },
@@ -155,7 +222,7 @@ export function createPortalGridColumns(
     {
       id: 'access',
       label: t(columnCommonKey('access')),
-      width: 225,
+      width: 170,
       sort: false,
       filter: false,
       card: { role: 'field', label: t(columnCommonKey('access')) },
@@ -184,7 +251,7 @@ export function createPortalGridColumns(
     {
       id: 'enabled',
       label: t(columnCommonKey('enabled')),
-      width: 112,
+      width: 72,
       cellClassName: 'text-center',
       headerClassName: 'text-center [&>div]:justify-center',
       sort: false,
@@ -199,53 +266,14 @@ export function createPortalGridColumns(
     {
       id: 'actions',
       label: '',
-      width: APPLICATION_ACTION_COLUMN_WIDTH,
+      width: gridActionsColumnWidthForOverlayLastColumn(3),
       sort: false,
       filter: false,
+      layout: { hideable: false, resizable: false, pinned: 'right' },
       card: { role: 'actions' },
-      renderCell: (row) => {
-        const index = handlers.resolveRowIndex(row);
-        const isRootApplication = isBuiltInHomePortal(row);
-        const isStudioBuiltIn = isBuiltInStudioPortal(row);
-        const isComponentAloneBuiltIn = isBuiltInComponentAlonePortal(row);
-        const duplicateDisabled = isRootApplication || isComponentAloneBuiltIn;
-        const deleteDisabled = isBuiltInPortal(row);
-
-        return (
-          <div className="flex items-center gap-[7px]">
-            <ActionTooltip content={isRootApplication ? 'Root portal cannot be duplicated' : 'Duplicate application'}>
-              <button
-                type="button"
-                className={`${APPLICATION_GRID_ACTION_BUTTON_CLASS} ${duplicateDisabled ? 'text-slate-400' : 'text-indigo-600 hover:bg-indigo-50'}`}
-                disabled={duplicateDisabled}
-                onClick={() => handlers.onDuplicate(index, row)}
-                aria-label={t(columnsPortalsKey('duplicateApplication'))}
-              >
-                <Copy className="h-3.5 w-3.5" />
-              </button>
-            </ActionTooltip>
-            <ActionTooltip content={
-              isRootApplication
-                ? 'Root portal cannot be deleted'
-                : isStudioBuiltIn
-                  ? t(columnsPortalsKey('deleteStudioBlocked'))
-                  : isComponentAloneBuiltIn
-                    ? t(columnsPortalsKey('deleteComponentAloneBlocked'))
-                    : t(columnsPortalsKey('deleteApplication'))
-            }>
-              <button
-                type="button"
-                className={`${APPLICATION_GRID_ACTION_BUTTON_CLASS} ${deleteDisabled ? 'text-slate-400' : 'text-rose-600 hover:bg-rose-50'}`}
-                disabled={deleteDisabled}
-                onClick={() => handlers.onDelete(index, row)}
-                aria-label={t(columnsPortalsKey('deleteApplication'))}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </ActionTooltip>
-          </div>
-        );
-      },
+      renderCell: (row) => (
+        <AppGridRowActions actions={portalRowActions(row, handlers, t)} align="end" />
+      ),
     },
   ];
 }

@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAccentTheme } from './AccentThemeContext';
 import { useAuth } from './AuthContext';
-import { useClientContext } from './ClientContextContext';
 import { resolveActiveAppearanceSwatchId } from '../features/appearance/lib/appearanceRoute';
 import { useThemePresetQuery } from '../shared/api/queries/appearance-presets';
+import { applyAccentThemeToDocument } from '../shared/theme/accentColorUtils';
 import { isLoginPath } from '../shared/theme/accentThemePreference';
 import {
   applyThemeTokenMapToDocument,
@@ -16,26 +16,22 @@ import {
   subscribeAppearanceLivePreview,
 } from '../shared/theme/appearanceLivePreview';
 import {
-  THEME_PRESETS_CONTEXT_KEY,
-  getUserThemePresetTokens,
-} from '../shared/theme/userThemePresets';
+  getActivePortalTheme,
+  subscribeActivePortalTheme,
+} from '../shared/theme/portalThemeRuntime';
 
 /**
- * Applies the logged-in user's Theme Designer tokens (or the public catalog
- * fallback) whenever the active accent swatch changes.
+ * Paints the theme tokens (#116 step 5c-2): an admin's live portal-theme preview first, then the
+ * theme of the portal on screen (its accent wins over the user's), else the locked platform skin
+ * of the user's own Studio accent.
  */
 export const ThemePresetRuntimeBridge = (): null => {
   const { pathname } = useLocation();
-  const { accentHex } = useAccentTheme();
+  const { accentHex, source } = useAccentTheme();
   const { isAuthenticated } = useAuth();
-  const { clientContext } = useClientContext();
   const swatchId = useMemo(
     () => resolveActiveAppearanceSwatchId(accentHex),
     [accentHex],
-  );
-  const userTokens = useMemo(
-    () => getUserThemePresetTokens(clientContext[THEME_PRESETS_CONTEXT_KEY], swatchId),
-    [clientContext, swatchId],
   );
   const presetQuery = useThemePresetQuery(swatchId, {
     enabled: isAuthenticated && !isLoginPath(pathname),
@@ -43,9 +39,15 @@ export const ThemePresetRuntimeBridge = (): null => {
   const [livePreviewTokens, setLivePreviewTokens] = useState(
     () => getAppearanceLivePreviewTokens(),
   );
+  const [portalTheme, setPortalTheme] = useState(() => getActivePortalTheme());
+  const paintedPortalRef = useRef(false);
 
   useEffect(() => subscribeAppearanceLivePreview(() => {
     setLivePreviewTokens(getAppearanceLivePreviewTokens());
+  }), []);
+
+  useEffect(() => subscribeActivePortalTheme(() => {
+    setPortalTheme(getActivePortalTheme());
   }), []);
 
   useEffect(() => {
@@ -53,10 +55,22 @@ export const ThemePresetRuntimeBridge = (): null => {
       return;
     }
 
-    const previewTokens = getAppearanceLivePreviewTokens();
-    if (previewTokens) {
-      applyThemeTokenMapToDocument(previewTokens);
+    if (livePreviewTokens) {
+      applyThemeTokenMapToDocument(livePreviewTokens);
       return;
+    }
+
+    if (portalTheme) {
+      applyAccentThemeToDocument(portalTheme.accentHex, false);
+      applyThemeTokenMapToDocument(portalTheme.tokens);
+      paintedPortalRef.current = true;
+      return;
+    }
+
+    if (paintedPortalRef.current) {
+      // Leaving a portal: the user's own accent comes back.
+      applyAccentThemeToDocument(accentHex, source === 'fluent' || source === 'material');
+      paintedPortalRef.current = false;
     }
 
     const preset = presetQuery.data;
@@ -64,14 +78,8 @@ export const ThemePresetRuntimeBridge = (): null => {
       const tokens = reconcileNeutralChromeTokens(preset.tokens, preset.baseHex, preset.source);
       applyThemeTokenMapToDocument(tokens);
       persistThemeTokenMap(tokens);
-      return;
     }
-
-    if (userTokens) {
-      applyThemeTokenMapToDocument(userTokens);
-      persistThemeTokenMap(userTokens);
-    }
-  }, [isAuthenticated, livePreviewTokens, pathname, presetQuery.data, swatchId, userTokens]);
+  }, [accentHex, isAuthenticated, livePreviewTokens, pathname, portalTheme, presetQuery.data, source]);
 
   return null;
 };

@@ -7,10 +7,11 @@ export {
 
 export const DEFAULT_AVAILABLE_ROLES = ['ADMIN', 'DEVELOPER'];
 
+/** Sort fields; `labelKey` is a culture key shown in the paging footer. */
 export const SORT_OPTIONS = [
-  { value: 'created_at', label: 'Created' },
-  { value: 'email', label: 'Email' },
-  { value: 'full_name', label: 'Profile' },
+  { value: 'created_at', label: 'Created', labelKey: 'columns.common.created' },
+  { value: 'email', label: 'Account', labelKey: 'columns.common.account' },
+  { value: 'full_name', label: 'Profile', labelKey: 'columns.common.profile' },
 ] as const;
 
 export const USER_SORT_FIELDS = SORT_OPTIONS.map((option) => option.value);

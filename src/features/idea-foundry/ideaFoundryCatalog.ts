@@ -188,11 +188,41 @@ const IDEA_TARGET_KIND_LABEL: Record<IdeaTargetKind, string> = {
   'new-package': 'New package',
 };
 
+/** Translation keys for the board (list) labels; values match the English maps above. */
+export const IDEA_MATURITY_LABEL_KEYS: Record<IdeaMaturity, string> = {
+  defining: 'ideaFoundry.maturity.defining',
+  'cooking-idea': 'ideaFoundry.maturity.cookingIdea',
+  'in-production': 'ideaFoundry.maturity.inProduction',
+  'ready-to-use': 'ideaFoundry.maturity.readyToUse',
+};
+
+export const IDEA_IMPORTANCE_LABEL_KEYS: Record<IdeaImportance, string> = {
+  low: 'ideaFoundry.importance.low',
+  medium: 'ideaFoundry.importance.medium',
+  high: 'ideaFoundry.importance.high',
+  critical: 'ideaFoundry.importance.critical',
+};
+
+export const IDEA_SCALE_LABEL_KEYS: Record<IdeaScale, string> = {
+  spark: 'ideaFoundry.scale.spark',
+  small: 'ideaFoundry.scale.small',
+  medium: 'ideaFoundry.scale.medium',
+  large: 'ideaFoundry.scale.large',
+  epic: 'ideaFoundry.scale.epic',
+};
+
+const IDEA_TARGET_KIND_LABEL_KEYS: Record<IdeaTargetKind, string> = {
+  'existing-package': 'ideaFoundry.home.existingPackage',
+  'new-package': 'ideaFoundry.home.newPackage',
+};
+
 export const formatIdeaHomeLabel = (
   item: Pick<ProductIdeaListItem, 'targetKind' | 'packageTitle' | 'sectionKey' | 'sectionTitle'>,
+  t?: (key: string) => string,
 ): string => {
+  const kindLabel = (kind: IdeaTargetKind) => (t ? t(IDEA_TARGET_KIND_LABEL_KEYS[kind]) : IDEA_TARGET_KIND_LABEL[kind]);
   if (item.targetKind !== 'existing-package') {
-    return IDEA_TARGET_KIND_LABEL['new-package'];
+    return kindLabel('new-package');
   }
   const packageTitle = item.packageTitle?.trim() ?? '';
   const sectionTitle = item.sectionTitle?.trim() ?? '';
@@ -201,7 +231,7 @@ export const formatIdeaHomeLabel = (
   if (packageTitle && sectionTitle && !wholePackage) {
     return `${packageTitle} · ${sectionTitle}`;
   }
-  return packageTitle || sectionTitle || IDEA_TARGET_KIND_LABEL['existing-package'];
+  return packageTitle || sectionTitle || kindLabel('existing-package');
 };
 
 export const homesFromPackageCatalog = (
@@ -328,6 +358,15 @@ export type IdeaSortDirection = 'asc' | 'desc';
 
 export const DEFAULT_IDEA_SORT: IdeaSortField = 'updatedAt';
 export const DEFAULT_IDEA_SORT_DIRECTION: IdeaSortDirection = 'desc';
+
+export const IDEA_SORT_LABEL_KEYS: Record<IdeaSortField, string> = {
+  updatedAt: 'ideaFoundry.sort.updated',
+  title: 'ideaFoundry.sort.title',
+  maturity: 'ideaFoundry.sort.stage',
+  importance: 'ideaFoundry.sort.importance',
+  scale: 'ideaFoundry.sort.scale',
+  createdAt: 'ideaFoundry.sort.created',
+};
 
 export const IDEA_SORT_OPTIONS: ReadonlyArray<{ value: IdeaSortField; label: string }> = [
   { value: 'updatedAt', label: 'Updated' },

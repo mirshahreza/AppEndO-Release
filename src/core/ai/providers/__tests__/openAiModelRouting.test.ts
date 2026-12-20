@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildOpenAiTokenLimitField,
+  isOpenAiReasoningModel,
   supportsOpenAiResponsesImageGeneration,
   usesMaxCompletionTokens,
 } from '../openAiModelRouting';
@@ -51,3 +52,16 @@ describe('supportsOpenAiResponsesImageGeneration', () => {
   });
 });
 
+describe('isOpenAiReasoningModel', () => {
+  it('is true for o-series, GPT-5 and Codex models', () => {
+    for (const id of ['o1', 'o3-mini', 'o4-mini', 'gpt-5', 'gpt-5.4', 'gpt-5.5-pro', 'gpt-5-codex', 'codex-mini-latest', ' GPT-5.2 ']) {
+      expect(isOpenAiReasoningModel(id)).toBe(true);
+    }
+  });
+
+  it('is false for GPT-4 family models and the GPT-5 chat aliases', () => {
+    for (const id of ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-5-chat-latest', 'gpt-5.1-chat-latest', '']) {
+      expect(isOpenAiReasoningModel(id)).toBe(false);
+    }
+  });
+});

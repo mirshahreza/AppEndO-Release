@@ -1,6 +1,7 @@
 import React from 'react';
 import { Eraser, Fingerprint, Pencil, Trash2 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import type { EdgeApiDefinition } from '../../../shared/api/contracts/data-api';
 import type { ServerFunctionItem } from '../../../shared/api/contracts/server-functions/types';
 import { NavigationIcon } from '../../../shared/lib/navigationIcons/NavigationIcon';
@@ -21,9 +22,6 @@ import type { EdgeModelModelerModel } from '../hooks/useEdgeModelModeler';
 import { EdgeModelModelerApisSection } from './EdgeModelModelerApisSection';
 import { EdgeModelModelerRelationsSection } from './EdgeModelModelerRelationsSection';
 import { EdgeModelModelerSemanticSection } from './EdgeModelModelerSemanticSection';
-
-const GENERAL_SECTION_HINT =
-  'Metadata in this section guides the AI assistant to build better interfaces.';
 
 const FIELD_LABEL_CLASS = cn(
   FORM_FIELD_LABEL_CLASS,
@@ -78,27 +76,31 @@ export const EdgeModelModelerSidePanel: React.FC<EdgeModelModelerSidePanelProps>
   isDeletingObject = false,
   isTruncatingTable = false,
 }) => {
+  const t = useCultureT();
   const model = modeler.model as EdgeModelDefinition;
+  // Isolate the object name so it keeps its own direction inside translated tooltips.
+  const isolatedObjectName = `\u2068${model.objectName}\u2069`;
   const draft = modeler.draft!;
   const showDestructiveFooter = !modeler.isControlPlaneObject;
   const showTruncate = showDestructiveFooter && model.objectType === 'TABLE';
 
   return (
     <>
-      <aside className="flex w-80 min-w-0 shrink-0 flex-col overflow-x-hidden border-s border-slate-200 bg-white">
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-3">
+      <aside className="flex max-h-[45%] w-full min-w-0 shrink-0 flex-col overflow-x-hidden border-t border-slate-200 bg-white lg:max-h-none lg:w-80 lg:border-s lg:border-t-0">
+        {/* Bottom room below lg so the last actions scroll clear of the floating chat button. */}
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-16 lg:pb-3">
           <div className="flex flex-col gap-1">
             <FormSection
-              title="General"
+              title={t('dataStudio.modeler.general.title')}
               ink="accent"
-              hint={GENERAL_SECTION_HINT}
+              hint={t('dataStudio.modeler.general.hint')}
               headerExtra={(
                 <div className="flex shrink-0 items-center gap-1">
                   <AppButton
                     intent="secondary"
                     size="icon-sm"
-                    aria-label="View identity"
-                    title="View identity"
+                    aria-label={t('dataStudio.modeler.general.viewIdentity')}
+                    title={t('dataStudio.modeler.general.viewIdentity')}
                     onClick={onViewIdentity}
                   >
                     <Fingerprint className="h-3.5 w-3.5" />
@@ -106,8 +108,8 @@ export const EdgeModelModelerSidePanel: React.FC<EdgeModelModelerSidePanelProps>
                   <AppButton
                     intent="secondary"
                     size="icon-sm"
-                    aria-label="Edit general"
-                    title="Edit general"
+                    aria-label={t('dataStudio.modeler.general.edit')}
+                    title={t('dataStudio.modeler.general.edit')}
                     onClick={onEditGeneral}
                   >
                     <Pencil className="h-3.5 w-3.5" />
@@ -116,9 +118,9 @@ export const EdgeModelModelerSidePanel: React.FC<EdgeModelModelerSidePanelProps>
               )}
             >
               <div className="flex flex-col gap-2.5">
-                <MetaField label="Title" value={displayText(draft.title, model.objectName)} />
+                <MetaField label={t('dataStudio.modeler.general.titleLabel')} value={displayText(draft.title, model.objectName)} />
                 <MetaField
-                  label="Icon"
+                  label={t('dataStudio.modeler.general.icon')}
                   value={(
                     <span className="inline-flex min-w-0 items-center gap-1.5">
                       {draft.icon.trim() ? (
@@ -138,19 +140,24 @@ export const EdgeModelModelerSidePanel: React.FC<EdgeModelModelerSidePanelProps>
                           aria-hidden
                         />
                       )}
-                      <span className="truncate font-mono text-[11px] font-medium text-slate-600">
-                        {draft.icon.trim()
-                          ? formatNavigationIconRefLabel(draft.icon)
-                          : 'No icon'}
+                      <span className="truncate text-[11px] font-medium text-slate-600">
+                        {/* Mono only for the icon reference; the translated "No icon" label keeps the UI font. */}
+                        <bdi className={draft.icon.trim() ? 'font-mono' : undefined}>
+                          {draft.icon.trim()
+                            ? formatNavigationIconRefLabel(draft.icon)
+                            : t('dataStudio.modeler.general.noIcon')}
+                        </bdi>
                         {' · '}
-                        {resolveNavigationColorLabel(
-                          resolveNavColor(draft.color, NAV_DEFAULT_ICON_COLOR),
-                        )}
+                        <bdi>
+                          {resolveNavigationColorLabel(
+                            resolveNavColor(draft.color, NAV_DEFAULT_ICON_COLOR),
+                          )}
+                        </bdi>
                       </span>
                     </span>
                   )}
                 />
-                <MetaField label="Studio tags" value={displayText(draft.studio.tagsText)} />
+                <MetaField label={t('dataStudio.modeler.general.studioTags')} value={displayText(draft.studio.tagsText)} />
               </div>
             </FormSection>
 
@@ -190,7 +197,7 @@ export const EdgeModelModelerSidePanel: React.FC<EdgeModelModelerSidePanelProps>
         {showDestructiveFooter ? (
           <div className="flex shrink-0 flex-col gap-1.5 border-t border-slate-200 px-3 py-2.5">
             <p className={cn('ps-[4px] text-[10px] font-semibold uppercase tracking-wider text-slate-400')}>
-              Danger zone
+              {t('dataStudio.modeler.danger.title')}
             </p>
             <div className="flex items-center justify-end gap-1.5">
               {showTruncate ? (
@@ -198,22 +205,22 @@ export const EdgeModelModelerSidePanel: React.FC<EdgeModelModelerSidePanelProps>
                   intent="destructive-soft"
                   size="sm"
                   disabled={isTruncatingTable || isDeletingObject}
-                  title={`Truncate ${model.objectName} — type the object name to confirm`}
+                  title={t('dataStudio.modeler.danger.truncateHint').replace('{name}', isolatedObjectName)}
                   onClick={onTruncateTable}
                 >
                   <Eraser className={cn('h-3.5 w-3.5', isTruncatingTable && 'animate-pulse')} />
-                  Truncate
+                  {t('dataStudio.modeler.danger.truncate')}
                 </AppButton>
               ) : null}
               <AppButton
                 intent="destructive-soft"
                 size="sm"
                 disabled={isDeletingObject || isTruncatingTable}
-                title={`Delete ${model.objectName} — type the object name to confirm`}
+                title={t('dataStudio.modeler.danger.deleteHint').replace('{name}', isolatedObjectName)}
                 onClick={onDeleteObject}
               >
                 <Trash2 className={cn('h-3.5 w-3.5', isDeletingObject && 'animate-pulse')} />
-                Delete
+                {t('dataStudio.modeler.danger.delete')}
               </AppButton>
             </div>
           </div>

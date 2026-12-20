@@ -10,9 +10,16 @@ import { getVerifiedQueryModel } from '../domain/verified-queries/verifiedQueryS
 import { getUserMemoryModel } from '../domain/ai/userMemorySequelizeModels';
 import { getAiUsageModel } from '../domain/ai/aiUsageSequelizeModels';
 import {
-  getDbEnrichmentKnowledgeModel,
+  getDbEnrichmentDomainModel,
+  getDbEnrichmentItemModel,
   getDbEnrichmentQuestionModel,
   getDbEnrichmentRunModel,
+  getDbEnrichmentSettingsModel,
+  getDbEnrichmentTermModel,
+  getDbEnrichmentTranslationModel,
+  getDbEnrichmentEmbeddingModel,
+  getDbEnrichmentQueryPatternModel,
+  getDbEnrichmentQuerySuggestionModel,
 } from '../domain/db-enrichment/dbEnrichmentSequelizeModels';
 import { getSettingsProfileFieldModel, getSettingsSectionModel } from '../domain/settings/settingsSequelizeModels';
 import { getBaseInfoModel, getContactMessageModel } from '../domain/base-info/baseInfoSequelizeModels';
@@ -97,7 +104,14 @@ export const CONTROL_PLANE_TABLE_MODELS: ReadonlyArray<(sequelize: Sequelize) =>
   getRoleMcpGrantModel,
   getDbEnrichmentRunModel,
   getDbEnrichmentQuestionModel,
-  getDbEnrichmentKnowledgeModel,
+  getDbEnrichmentItemModel,
+  getDbEnrichmentSettingsModel,
+  getDbEnrichmentDomainModel,
+  getDbEnrichmentTermModel,
+  getDbEnrichmentTranslationModel,
+  getDbEnrichmentEmbeddingModel,
+  getDbEnrichmentQueryPatternModel,
+  getDbEnrichmentQuerySuggestionModel,
   getHotAppLogModel,
   getHotAuthAuditModel,
   getSampleMockStatusModel,

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { AppButton, UiInput } from "../../shared/ui";
+import { useCultureT } from "../../core/culture/CultureContext";
 import { ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_DELETE_CLASS } from "../../shared/ui/surfaceClasses";
 import type { HttpWorkshopKeyValue } from "../../shared/api/queries/api-talk";
 
@@ -38,11 +39,16 @@ type ApiTalkKeyValueListFieldProps = {
 export const ApiTalkKeyValueListField: React.FC<ApiTalkKeyValueListFieldProps> = ({
   value,
   onChange,
-  keyPlaceholder = "key",
-  valuePlaceholder = "value",
-  addLabel = "Add",
-  fieldLabel = "Entry",
+  keyPlaceholder: keyPlaceholderProp,
+  valuePlaceholder: valuePlaceholderProp,
+  addLabel: addLabelProp,
+  fieldLabel: fieldLabelProp,
 }) => {
+  const t = useCultureT();
+  const keyPlaceholder = keyPlaceholderProp ?? t("apiTalk.kv.key");
+  const valuePlaceholder = valuePlaceholderProp ?? t("apiTalk.kv.value");
+  const addLabel = addLabelProp ?? t("apiTalk.kv.add");
+  const fieldLabel = fieldLabelProp ?? t("apiTalk.kv.entry");
   const [rows, setRows] = useState<Row[]>(() => toRows(value));
   const skipSyncRef = useRef(false);
 
@@ -82,7 +88,7 @@ export const ApiTalkKeyValueListField: React.FC<ApiTalkKeyValueListFieldProps> =
                 <input
                   type="checkbox"
                   checked={row.enabled}
-                  aria-label={`${fieldLabel} enabled`}
+                  aria-label={`${fieldLabel}: ${t("apiTalk.kv.enabledAria")}`}
                   className="h-3.5 w-3.5 rounded border-slate-300"
                   onChange={(event) => {
                     persist(rows.map((item) => (item.rowId === row.rowId ? { ...item, enabled: event.target.checked } : item)));
@@ -92,7 +98,7 @@ export const ApiTalkKeyValueListField: React.FC<ApiTalkKeyValueListFieldProps> =
                   size="sm"
                   placeholder={keyPlaceholder}
                   autoDir={false}
-                  ariaLabel={`${fieldLabel} key`}
+                  ariaLabel={`${fieldLabel}: ${t("apiTalk.kv.keyAria")}`}
                   value={row.key}
                   onChange={(event) => {
                     persist(rows.map((item) => (item.rowId === row.rowId ? { ...item, key: event.target.value } : item)));
@@ -102,7 +108,7 @@ export const ApiTalkKeyValueListField: React.FC<ApiTalkKeyValueListFieldProps> =
                   size="sm"
                   placeholder={valuePlaceholder}
                   autoDir={false}
-                  ariaLabel={`${fieldLabel} value`}
+                  ariaLabel={`${fieldLabel}: ${t("apiTalk.kv.valueAria")}`}
                   value={row.value}
                   onChange={(event) => {
                     persist(rows.map((item) => (item.rowId === row.rowId ? { ...item, value: event.target.value } : item)));
@@ -113,7 +119,7 @@ export const ApiTalkKeyValueListField: React.FC<ApiTalkKeyValueListFieldProps> =
                   size="icon-sm"
                   tabStop="skip"
                   className={`${ICON_ACTION_BUTTON_SM_CLASS} ${ICON_ACTION_DELETE_CLASS}`}
-                  aria-label={`Remove ${fieldLabel.toLowerCase()} row`}
+                  aria-label={`${t("apiTalk.kv.removeRow")}: ${fieldLabel}`}
                   onClick={() => {
                     const next = rows.filter((item) => item.rowId !== row.rowId);
                     persist(next);
@@ -123,7 +129,7 @@ export const ApiTalkKeyValueListField: React.FC<ApiTalkKeyValueListFieldProps> =
                 </AppButton>
               </div>
               {duplicate ? (
-                <span className="ps-1 text-[10px] font-medium text-amber-600">Duplicate key — last row wins when enabled.</span>
+                <span className="ps-1 text-[10px] font-medium text-amber-600">{t("apiTalk.kv.duplicateKey")}</span>
               ) : null}
             </div>
           );

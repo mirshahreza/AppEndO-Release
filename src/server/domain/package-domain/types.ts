@@ -14,6 +14,7 @@ export type LifecycleStatusCode =
   | 'libraries_unsatisfied'
   | 'required_app_version_mismatch'
   | 'install_failed'
+  | 'uninstall_failed'
   | 'internal_error';
 
 export type PluginLifecycleOperation = 'install' | 'uninstall' | 'reinstall' | 'enable' | 'disable';

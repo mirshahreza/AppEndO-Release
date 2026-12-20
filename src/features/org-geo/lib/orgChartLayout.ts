@@ -10,12 +10,12 @@ export const ORG_CHART_LAYOUT_MODES: readonly OrgChartLayoutMode[] = [
   'free',
 ] as const;
 
-export const ORG_CHART_LAYOUT_LABELS: Record<OrgChartLayoutMode, string> = {
-  vertical: 'Vertical',
-  horizontal: 'Horizontal',
-  pyramid: 'Pyramid',
-  radial: 'Radial overview',
-  free: 'Free layout',
+export const ORG_CHART_LAYOUT_LABEL_KEYS: Record<OrgChartLayoutMode, string> = {
+  vertical: 'orgGeo.layout.vertical',
+  horizontal: 'orgGeo.layout.horizontal',
+  pyramid: 'orgGeo.layout.pyramid',
+  radial: 'orgGeo.layout.radial',
+  free: 'orgGeo.layout.free',
 };
 
 /** v1 stored `vertical` for every first visit; v2 uses {@link ORG_CHART_DEFAULT_LAYOUT_MODE} when unset. */

@@ -48,6 +48,15 @@ describe('#31 AI SDK providers — request shape', () => {
     expect(String(request.body.prompt_cache_key)).toMatch(/^appendo-/);
   });
 
+  it('OpenAI non-reasoning model: no encrypted reasoning, which it would reject', async () => {
+    for (const modelId of ['gpt-4o-mini', 'gpt-4.1', 'gpt-5-chat-latest']) {
+      const request = await capture('openai', { modelId });
+      expect(request.url).toBe('https://api.openai.com/v1/responses');
+      expect(request.body.store).toBe(false);
+      expect(request.body).not.toHaveProperty('include');
+    }
+  });
+
   it('OpenAI with a custom base URL: Chat Completions', async () => {
     const request = await capture('openai', { baseUrl: 'https://proxy.example.com/v1' });
     expect(request.url).toBe('https://proxy.example.com/v1/chat/completions');

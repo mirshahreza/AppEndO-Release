@@ -25,7 +25,6 @@ export const DataSourcesPageView: React.FC<DataSourcesPageViewProps> = ({ page }
         onTest={(id) => { void page.testConnectivity(id); }}
         onEdit={page.openEditDialog}
         onDelete={page.openDeleteConfirm}
-        onScroll={page.handleGridScroll}
       />
       <DataSourceFormModal page={page} />
       {page.deleteTarget && (

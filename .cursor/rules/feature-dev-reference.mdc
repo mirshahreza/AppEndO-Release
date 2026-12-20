@@ -1,0 +1,13 @@
+---
+description: dev-reference — studio feature
+globs:
+  - src/features/dev-reference/**
+alwaysApply: false
+---
+
+# dev-reference (`pageKey: dev-reference`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "dev-reference" })`
+- **Surface:** page `src/features/dev-reference/DevReferencePage.tsx` → `core:DevReference`
+- **Edit lock:** page is **locked** under policy `all-locked` — do **not** edit these paths unless the operator's **current prompt** explicitly names `pageKey: dev-reference`, route `dev-reference`, or this page label.
+- **Policy:** `.cursor/rules/operator-page-edit-lock.mdc` · manifest `docs/ai/page-edit-locks.json`

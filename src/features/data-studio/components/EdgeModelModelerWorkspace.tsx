@@ -8,6 +8,7 @@ import {
   TableProperties,
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import type { EdgeApiDefinition, EdgeModelDefinition } from '../../../shared/api/contracts/data-api';
 import type { ServerFunctionItem } from '../../../shared/api/contracts/server-functions/types';
 import type { SchemaObjectDependencyItem } from '../../../shared/api/contracts/data-sources/schemaObjectDependencies';
@@ -23,7 +24,6 @@ import {
   UiTooltip,
   WorkspaceBackIcon,
 } from '../../../shared/ui';
-import { CONTROL_PLANE_OBJECT_LOCK_LABEL } from '../lib/controlPlaneSchemaObjects';
 import { useEdgeModelModeler } from '../hooks/useEdgeModelModeler';
 import {
   MODELER_PAGE_SURFACE_CLASS,
@@ -88,6 +88,7 @@ export const EdgeModelModelerWorkspace: React.FC<EdgeModelModelerWorkspaceProps>
   isTruncatingTable = false,
   renderRecordPoliciesDialog,
 }) => {
+  const t = useCultureT();
   const modeler = useEdgeModelModeler(modelId);
   const policiesQuery = useRecordPoliciesQuery(modelId, Boolean(modeler.model));
   const policyCount = policiesQuery.data?.length ?? 0;
@@ -143,14 +144,14 @@ export const EdgeModelModelerWorkspace: React.FC<EdgeModelModelerWorkspaceProps>
       <div className="flex h-full flex-col">
         <div className={PAGE_TOOLBAR_SINGLE_ROW_CLASS}>
           <WorkspaceBackIcon
-            ariaLabel="Back to Data Studio list"
-            title="Back to list"
+            ariaLabel={t('dataStudio.modeler.backToListAria')}
+            title={t('dataStudio.modeler.backToList')}
             onClick={onBack}
           />
         </div>
         <QueryErrorPanel
-          message="Failed to open modeler."
-          detail={modeler.error ?? 'Model was not found.'}
+          message={t('dataStudio.modeler.openFailed')}
+          detail={modeler.error ?? t('dataStudio.modeler.modelNotFound')}
           onRetry={onBack}
         />
       </div>
@@ -169,8 +170,8 @@ export const EdgeModelModelerWorkspace: React.FC<EdgeModelModelerWorkspaceProps>
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-2">
           <WorkspaceBackIcon
-            ariaLabel="Back to Data Studio list"
-            title="Back to list"
+            ariaLabel={t('dataStudio.modeler.backToListAria')}
+            title={t('dataStudio.modeler.backToList')}
             onClick={onBack}
           />
           {draft.icon.trim() ? (
@@ -179,19 +180,19 @@ export const EdgeModelModelerWorkspace: React.FC<EdgeModelModelerWorkspaceProps>
             <TableProperties className={cn('h-4 w-4 shrink-0', iconColorClass)} />
           )}
           <div className="flex min-w-0 flex-col gap-0.5">
-            <p className={MODELER_TITLE_CLASS}>
+            <p className={MODELER_TITLE_CLASS} dir="auto">
               {model.objectName}
             </p>
-            <p className={MODELER_SUBTITLE_CLASS}>
-              {modeler.dataSource?.name ?? 'Data source'}
+            <p className={MODELER_SUBTITLE_CLASS} dir="auto">
+              {modeler.dataSource?.name ?? t('dataStudio.modeler.dataSourceFallback')}
             </p>
           </div>
           {modeler.isControlPlaneObject ? (
             <UiTooltip
               className="inline-flex shrink-0 cursor-default text-amber-500 outline-none"
-              aria-label={CONTROL_PLANE_OBJECT_LOCK_LABEL}
+              aria-label={t('dataStudio.modeler.controlPlaneLock')}
               contentClassName="z-[9999] max-w-[18rem] px-3 py-2 text-start text-[11px] font-medium leading-snug"
-              content={CONTROL_PLANE_OBJECT_LOCK_LABEL}
+              content={t('dataStudio.modeler.controlPlaneLock')}
             >
               <Lock className="h-3.5 w-3.5" aria-hidden="true" />
             </UiTooltip>
@@ -204,7 +205,7 @@ export const EdgeModelModelerWorkspace: React.FC<EdgeModelModelerWorkspaceProps>
             onClick={onOpenDatasheet}
           >
             <Sheet className="h-3.5 w-3.5" />
-            Data
+            {t('dataStudio.modeler.data')}
           </AppButton>
           <AppButton
             intent="secondary"
@@ -212,7 +213,7 @@ export const EdgeModelModelerWorkspace: React.FC<EdgeModelModelerWorkspaceProps>
             onClick={() => setDependenciesOpen(true)}
           >
             <GitFork className="h-3.5 w-3.5" />
-            Dependencies
+            {t('dataStudio.modeler.dependencies')}
           </AppButton>
           <AppButton
             intent="secondary"
@@ -220,7 +221,7 @@ export const EdgeModelModelerWorkspace: React.FC<EdgeModelModelerWorkspaceProps>
             onClick={() => setListAccessOpen(true)}
           >
             <Shield className="h-3.5 w-3.5" />
-            List &amp; access
+            {t('dataStudio.modeler.listAccess')}
             {policyCount > 0 ? (
               <span className="inline-flex min-w-[1.125rem] items-center justify-center rounded-full bg-indigo-100 px-1.5 py-px text-[10px] font-bold leading-none text-indigo-700">
                 {policyCount}
@@ -234,7 +235,7 @@ export const EdgeModelModelerWorkspace: React.FC<EdgeModelModelerWorkspaceProps>
             onClick={() => { void modeler.refreshFromDatabase(); }}
           >
             <RefreshCcw className={cn('h-3.5 w-3.5', modeler.isRefreshing && 'animate-spin')} />
-            Sync Model
+            {t('dataStudio.modeler.syncModel')}
           </AppButton>
         </div>
       </div>
@@ -277,8 +278,9 @@ export const EdgeModelModelerWorkspace: React.FC<EdgeModelModelerWorkspaceProps>
         resolveObjectHref={resolveObjectHref}
       />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className={cn('min-h-0 min-w-0 flex-1 overflow-auto px-5 py-4', MODELER_PAGE_SURFACE_CLASS)}>
+      {/* Below lg the inspector stacks under the body (ui-inspector-rail compact layout). */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+        <div className={cn('min-h-0 min-w-0 flex-1 overflow-auto px-3 py-4 sm:px-5', MODELER_PAGE_SURFACE_CLASS)}>
           <div className="flex w-full flex-col gap-5">
             <EdgeModelModelerColumnsSection
               objectName={model.objectName}

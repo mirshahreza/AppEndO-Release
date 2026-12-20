@@ -10,7 +10,11 @@ import {
   parseServerFunctionJobPayload,
   updateJobProgress,
 } from '../../domain/jobs/jobRepository';
-import { failRun as failEnrichmentRun, appendRunLog as appendEnrichmentRunLog } from '../../domain/db-enrichment/dbEnrichmentRepository';
+import {
+  failRun as failEnrichmentRun,
+  appendRunLog as appendEnrichmentRunLog,
+  cancelRun as cancelEnrichmentRun,
+} from '../../domain/db-enrichment/dbEnrichmentRepository';
 import type { JobRecord } from '../../domain/jobs/jobTypes';
 import type { EdgeDbQueryFn } from '../server-function.service';
 import type { DataSourcesService } from '../data-sources.service';
@@ -206,14 +210,28 @@ const processDbEnrichmentJob = async (job: JobRecord, deps: JobWorkerDeps) => {
   await updateJobProgress(job.id, 5, 'Starting DB enrichment…');
   if (await isJobCancelRequested(job.id)) {
     await markJobCancelled(job.id);
+    await cancelEnrichmentRun(envelope.runId).catch(() => undefined);
     return;
   }
 
   try {
-    await runEnrichment(envelope, deps.dataSourcesService, async (processed, total, message) => {
+    const outcome = await runEnrichment(envelope, {
+      dataSourcesService: deps.dataSourcesService,
+      edgeDbQuery: deps.edgeDbQuery,
+      isCancelRequested: () => isJobCancelRequested(job.id),
+    }, async (processed, total, message) => {
       const progress = total > 0 ? Math.round((processed / total) * 90) + 5 : 50;
       await updateJobProgress(job.id, progress, message);
     });
+    if (outcome === 'cancelled') {
+      await markJobCancelled(job.id);
+      logger.info('JobWorker', `Job #${job.id} cancelled (db enrichment run ${envelope.runId}).`, {
+        jobId: job.id,
+        runId: envelope.runId,
+        dataSourceId: envelope.dataSourceId,
+      });
+      return;
+    }
 
     await updateJobProgress(job.id, 100, 'Completed');
     await completeJob(job.id, { runId: envelope.runId, dataSourceId: envelope.dataSourceId });
@@ -290,6 +308,10 @@ const processNextJob = async (deps: JobWorkerDeps): Promise<boolean> => {
 
     if (await isJobCancelRequested(job.id)) {
       await markJobCancelled(job.id);
+      if (job.job_type === 'db_enrichment') {
+        const envelope = parseDbEnrichmentJobPayload(job.payload_json);
+        if (envelope) await cancelEnrichmentRun(envelope.runId).catch(() => undefined);
+      }
     } else if (job.job_type === 'edge_function') {
       await processEdgeFunctionJob(job, deps);
     } else if (job.job_type === 'agent_task') {

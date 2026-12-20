@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, HelpCircle, MessageCircleQuestion, Sparkles } from 'lucide-react';
+import { BookOpen, ClipboardCheck, History, LayoutDashboard, Library, ListTree, MessageCircleQuestion, Settings2, Sparkles } from 'lucide-react';
 import type { DataSourceRecord } from '../../../shared/api/contracts/data-sources/types';
 import { useDataSourcesQuery } from '../../../shared/api/queries/data-sources';
 import { dbEnrichmentQueryKeys } from '../../../shared/api/queries/dbEnrichment';
@@ -13,81 +13,22 @@ import {
   PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
   QueryErrorPanel,
   ToolbarActionGroupWithRefresh,
+  UiTabs,
 } from '../../../shared/ui';
-import { ActionTooltip } from '../../../shared/ui/ActionTooltip';
 import { DataSourceConnectionSelect } from '../../../shared/data-sources/DataSourceConnectionSelect';
 import { useCultureT } from '../../../core/culture/CultureContext';
-import { DataSourceTypeIcon } from '../../../shared/data-sources/DataSourceTypeIcon';
-import { useDataSourceEnrichmentStats } from '../hooks/useDataSourceEnrichmentStats';
-import { formatEnrichedAtDate } from '../utils/formatEnrichedAtDate';
 import { DataEnrichmentModal } from './DataEnrichmentModal';
 import { DataEnrichmentQuestionsPanel } from './DataEnrichmentQuestionsPanel';
 import { DataSourceConfidenceGuideModal } from './DataSourceConfidenceGuideModal';
 import { GenerateDocumentationModal } from './GenerateDocumentationModal';
+import { DbEnrichmentExplorerTab } from './DbEnrichmentExplorerTab';
+import { DbEnrichmentOrganizeTab } from './DbEnrichmentOrganizeTab';
+import { DbEnrichmentOverviewTab } from './DbEnrichmentOverviewTab';
+import { DbEnrichmentReviewTab } from './DbEnrichmentReviewTab';
+import { DbEnrichmentRunsTab } from './DbEnrichmentRunsTab';
+import { DbEnrichmentSettingsModal } from './DbEnrichmentSettingsModal';
 
-const STAT_ROW_CLASS =
-  'flex min-h-10 items-center justify-between gap-2 border-t border-slate-100 py-2 text-sm leading-5 text-slate-600 first:border-t-0';
-
-type DbEnrichmentConnectionSummaryProps = {
-  item: DataSourceRecord;
-  onOpenConfidence: () => void;
-};
-
-const DbEnrichmentConnectionSummary: React.FC<DbEnrichmentConnectionSummaryProps> = ({
-  item,
-  onOpenConfidence,
-}) => {
-  const t = useCultureT();
-  const stats = useDataSourceEnrichmentStats(item.id);
-  const enrichedAtLabel = formatEnrichedAtDate(stats.enrichedAt);
-  const coverageLabel = stats.tablesTotal > 0 ? `${Math.round(stats.coverage * 100)}%` : '—';
-  const confidenceLabel = stats.overallConfidence !== null
-    ? `${Math.round(stats.overallConfidence * 100)}%`
-    : '—';
-
-  return (
-    <div className="mx-auto w-full max-w-2xl rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm">
-      <div className="flex items-start gap-2">
-        <DataSourceTypeIcon type={item.type} className="mt-0.5 shrink-0" />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-semibold text-slate-900" title={item.name}>
-            {item.name}
-          </h2>
-          <p className="mt-0.5 text-xs font-medium text-slate-500" title={stats.enrichedAt ?? undefined}>
-            {t('dbEnrichment.card.enrichedAt').replace('{date}', enrichedAtLabel || '—')}
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-3">
-        <div className={STAT_ROW_CLASS}>
-          <ActionTooltip content={t('dbEnrichment.card.tablesEnriched').replace('{enriched}', String(stats.tablesEnriched)).replace('{total}', String(stats.tablesTotal))}>
-            <span className="inline-flex items-center gap-1 font-medium">
-              <Sparkles className="h-4 w-4 shrink-0 text-violet-500" aria-hidden="true" />
-              {t('dbEnrichment.card.coverage').replace('{value}', coverageLabel)}
-            </span>
-          </ActionTooltip>
-          <ActionTooltip content={t('dbEnrichment.card.confidenceHelp')}>
-            <button
-              type="button"
-              onClick={onOpenConfidence}
-              className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
-              aria-label={t('dbEnrichment.card.confidenceHelp')}
-            >
-              <HelpCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {t('dbEnrichment.card.confidence').replace('{value}', confidenceLabel)}
-            </button>
-          </ActionTooltip>
-        </div>
-        <div className={STAT_ROW_CLASS}>
-          <span className={stats.openQuestionCount > 0 ? 'font-semibold text-amber-600' : 'text-slate-400'}>
-            {t('dbEnrichment.card.openQuestions').replace('{count}', String(stats.openQuestionCount))}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-};
+type DbEnrichmentTab = 'overview' | 'review' | 'runs' | 'explorer' | 'organize';
 
 function resolveDefaultDataSourceId(items: DataSourceRecord[], current: string): string {
   const trimmed = current.trim();
@@ -111,6 +52,8 @@ export const DbEnrichmentPageView: React.FC = () => {
   const [docsOpen, setDocsOpen] = useState(false);
   const [confidenceOpen, setConfidenceOpen] = useState(false);
   const [questionsOpen, setQuestionsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<DbEnrichmentTab>('overview');
 
   useEffect(() => {
     if (items.length === 0) {
@@ -173,9 +116,57 @@ export const DbEnrichmentPageView: React.FC = () => {
     );
   } else {
     body = (
-      <DbEnrichmentConnectionSummary
-        item={selectedDataSource}
-        onOpenConfidence={() => setConfidenceOpen(true)}
+      <UiTabs
+        variant="line"
+        panelLifecycle="lazy-keep"
+        className="flex h-full min-h-0 flex-col"
+        selectedKey={activeTab}
+        onSelectionChange={(key) => setActiveTab(key as DbEnrichmentTab)}
+        ariaLabel={t('dbEnrichment.tab.aria')}
+        items={[
+          {
+            id: 'overview',
+            label: t('dbEnrichment.tab.overview'),
+            icon: LayoutDashboard,
+            content: (
+              <div className="pt-4">
+                <DbEnrichmentOverviewTab
+                  dataSource={selectedDataSource}
+                  onOpenConfidence={() => setConfidenceOpen(true)}
+                  onOpenQuestions={() => setActiveTab('review')}
+                />
+              </div>
+            ),
+          },
+          {
+            id: 'review',
+            label: t('dbEnrichment.tab.review'),
+            icon: ClipboardCheck,
+            content: <div className="flex h-full min-h-0 flex-col pt-4"><DbEnrichmentReviewTab dataSource={selectedDataSource} /></div>,
+          },
+          {
+            id: 'runs',
+            label: t('dbEnrichment.tab.runs'),
+            icon: History,
+            content: <div className="flex h-full min-h-0 flex-col pt-4"><DbEnrichmentRunsTab dataSource={selectedDataSource} /></div>,
+          },
+          {
+            id: 'explorer',
+            label: t('dbEnrichment.tab.explorer'),
+            icon: ListTree,
+            content: <div className="flex h-full min-h-0 flex-col pt-4"><DbEnrichmentExplorerTab dataSource={selectedDataSource} /></div>,
+          },
+          {
+            id: 'organize',
+            label: t('dbEnrichment.tab.organize'),
+            icon: Library,
+            content: (
+              <div className="flex h-full min-h-0 flex-col pt-4">
+                <DbEnrichmentOrganizeTab dataSource={selectedDataSource} onOpenDocumentation={() => setDocsOpen(true)} />
+              </div>
+            ),
+          },
+        ]}
       />
     );
   }
@@ -228,6 +219,16 @@ export const DbEnrichmentPageView: React.FC = () => {
             <BookOpen className="h-3.5 w-3.5" />
             {t('dbEnrichment.card.docs')}
           </AppButton>
+          <AppButton
+            intent="secondary"
+            size="sm"
+            disabled={actionsDisabled}
+            onClick={() => setSettingsOpen(true)}
+            aria-label={t('dbEnrichment.settings.open')}
+          >
+            <Settings2 className="h-3.5 w-3.5" />
+            {t('dbEnrichment.settings.open')}
+          </AppButton>
           <span className={PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS} aria-hidden="true" />
           <ToolbarActionGroupWithRefresh
             onRefresh={handleRefresh}
@@ -237,26 +238,30 @@ export const DbEnrichmentPageView: React.FC = () => {
         </div>
       </ListPageToolbarFrame>
 
-      <div className="min-h-0 flex-1 overflow-auto p-4">{body}</div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4">{body}</div>
 
       <DataEnrichmentModal
         dataSource={enrichOpen ? selectedDataSource : null}
         onClose={() => setEnrichOpen(false)}
         onOpenQuestions={() => {
           setEnrichOpen(false);
-          setQuestionsOpen(true);
+          setActiveTab('review');
         }}
       />
       <GenerateDocumentationModal
         dataSource={docsOpen ? selectedDataSource : null}
         onClose={() => setDocsOpen(false)}
       />
+      <DbEnrichmentSettingsModal
+        dataSource={settingsOpen ? selectedDataSource : null}
+        onClose={() => setSettingsOpen(false)}
+      />
       <DataSourceConfidenceGuideModal
         dataSource={confidenceOpen ? selectedDataSource : null}
         onClose={() => setConfidenceOpen(false)}
         onOpenQuestions={() => {
           setConfidenceOpen(false);
-          setQuestionsOpen(true);
+          setActiveTab('review');
         }}
       />
     </ListPageShell>

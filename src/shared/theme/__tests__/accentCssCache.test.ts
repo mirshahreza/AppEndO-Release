@@ -37,7 +37,7 @@ describe('accent CSS splash cache', () => {
     expect(cached['--app-accent-500']).toBe('#6366F1');
     expect(cached['--gradient-shell-atmosphere']).toContain('rgb(');
     expect(cached['--gradient-app-logo']).toContain('#6366F1');
-    expect(cached['--app-atmosphere-geometry']).toBe('on');
+    expect(cached['--app-atmosphere-geometry']).toBe('off');
 
     document.documentElement.removeAttribute('style');
     expect(applyCachedAccentCssVarsToDocument()).toBe(true);

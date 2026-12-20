@@ -1,0 +1,164 @@
+# Auto-deploy AppEndO-private-vertical-Built to production when tag private-vertical/v* is pushed.
+# Configure repository secrets (Settings → Secrets and variables → Actions) before first run.
+#
+# Required secrets:
+#   VERTICAL_PRODUCT_DEPLOY_HOST          — server IPv4/hostname
+#   VERTICAL_PRODUCT_DEPLOY_SSH_USER      — SSH user (e.g. root)
+#   VERTICAL_PRODUCT_DEPLOY_SSH_PASSWORD  — password (legacy) OR use private key below instead
+#   VERTICAL_PRODUCT_DEPLOY_SSH_PRIVATE_KEY — PEM private key (preferred over password)
+#   VERTICAL_PRODUCT_DEPLOY_ROOT          — operator deploy base on server (e.g. /opt/private-vertical)
+#
+# Optional secrets:
+#   VERTICAL_PRODUCT_DEPLOY_SSH_PORT      — default 22
+#   VERTICAL_PRODUCT_DEPLOY_SCRIPT        — server script path (default: $DEPLOY_ROOT/deploy-release.sh)
+#   VERTICAL_PRODUCT_DEPLOY_MODE          — `script` (default) or `git` (raw git checkout in DEPLOY_ROOT)
+#   VERTICAL_PRODUCT_DEPLOY_SERVICE       — only for `git` mode + [restart] in commit; script mode uses deploy-release.sh
+#   VERTICAL_PRODUCT_DEPLOY_GIT_REMOTE    — optional; default git@github-private-vertical:mirshahreza/AppEndO-private-vertical-Built.git
+#
+# Trigger: push tag `private-vertical/v*`. Script mode runs: deploy-release.sh <that-tag>
+# Use copy-only script from the publish tree: scripts/server-deploy/deploy-release.sh
+# (install once on the server as $DEPLOY_ROOT/deploy-release.sh — no npm/schema on deploy).
+
+name: Deploy AppEndO-private-vertical-Built to server
+
+on:
+  push:
+    tags:
+      - 'private-vertical/v*'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag to deploy (e.g. private-vertical/v0.0.33). Empty = latest tag on main from remote.
+        required: false
+        default: ''
+
+concurrency:
+  group: private-vertical-server-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ensure deploy secrets are configured
+        env:
+          HOST: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_HOST }}
+          USER: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_SSH_USER }}
+          ROOT: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_ROOT }}
+          PASS: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_SSH_PASSWORD }}
+          KEY: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_SSH_PRIVATE_KEY }}
+        run: |
+          if [ -z "$HOST" ] || [ -z "$USER" ] || [ -z "$ROOT" ]; then
+            echo "::error::Configure VERTICAL_PRODUCT_DEPLOY_HOST, VERTICAL_PRODUCT_DEPLOY_SSH_USER, and VERTICAL_PRODUCT_DEPLOY_ROOT in repo secrets."
+            exit 1
+          fi
+          if [ -z "$PASS" ] && [ -z "$KEY" ]; then
+            echo "::error::Configure VERTICAL_PRODUCT_DEPLOY_SSH_PASSWORD or VERTICAL_PRODUCT_DEPLOY_SSH_PRIVATE_KEY."
+            exit 1
+          fi
+          echo "Deploy target host is set."
+
+      - name: Install ssh client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssh-client sshpass
+
+      - name: Deploy via SSH
+        env:
+          HOST: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_HOST }}
+          USER: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_SSH_USER }}
+          PASS: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_SSH_PASSWORD }}
+          KEY: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_SSH_PRIVATE_KEY }}
+          PORT: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_SSH_PORT }}
+          DEPLOY_ROOT: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_ROOT }}
+          DEPLOY_SCRIPT: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_SCRIPT }}
+          DEPLOY_MODE: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_MODE }}
+          SERVICE: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_SERVICE }}
+          GIT_REMOTE: ${{ secrets.VERTICAL_PRODUCT_DEPLOY_GIT_REMOTE }}
+        run: |
+          set -euo pipefail
+          SSH_PORT="${PORT:-22}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.ref }}" ]; then
+            GIT_REF="${{ inputs.ref }}"
+          elif [ -n "${{ github.ref_name }}" ]; then
+            GIT_REF="${{ github.ref_name }}"
+          else
+            echo "::error::Missing ref — push a private-vertical/v* tag or pass workflow_dispatch ref."
+            exit 1
+          fi
+          # Keepalive so a wait on the server deploy lock does not idle-drop the session.
+          SSH_OPTS="-o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -p ${SSH_PORT}"
+
+          run_remote() {
+            if [ -n "$KEY" ]; then
+              KEY_FILE="$(mktemp)"
+              trap 'rm -f "$KEY_FILE"' EXIT
+              printf '%s\n' "$KEY" > "$KEY_FILE"
+              chmod 600 "$KEY_FILE"
+              ssh -i "$KEY_FILE" $SSH_OPTS "${USER}@${HOST}" "$@"
+            else
+              sshpass -p "$PASS" ssh $SSH_OPTS "${USER}@${HOST}" "$@"
+            fi
+          }
+
+          echo "[deploy] ${GIT_REF} on ${HOST} (base ${DEPLOY_ROOT})…"
+          run_remote "bash -s" <<REMOTE
+            set -euo pipefail
+            DEPLOY_ROOT="${DEPLOY_ROOT}"
+            GIT_REF="${GIT_REF}"
+            DEPLOY_SCRIPT="${DEPLOY_SCRIPT:-}"
+            DEPLOY_MODE="${DEPLOY_MODE:-script}"
+            SERVICE="${SERVICE:-}"
+            if [ -n "${GIT_REMOTE}" ]; then
+              export VERTICAL_PRODUCT_DEPLOY_GIT_REMOTE="${GIT_REMOTE}"
+            else
+              export VERTICAL_PRODUCT_DEPLOY_GIT_REMOTE="git@github-private-vertical:mirshahreza/AppEndO-private-vertical-Built.git"
+            fi
+
+            if [ ! -d "\${DEPLOY_ROOT}" ]; then
+              echo "::error::Missing deploy base \${DEPLOY_ROOT}"
+              exit 1
+            fi
+
+            run_git_deploy() {
+              if [ ! -d "\${DEPLOY_ROOT}/.git" ]; then
+                echo "::error::git mode: no .git under \${DEPLOY_ROOT}"
+                exit 1
+              fi
+              cd "\${DEPLOY_ROOT}"
+              git fetch origin --tags --force
+              git checkout "\${GIT_REF}"
+              git reset --hard "\${GIT_REF}"
+              git clean -fd
+              if command -v git-lfs >/dev/null 2>&1; then
+                git lfs pull
+              fi
+              echo "[deploy] HEAD: \$(git log -1 --oneline)"
+              COMMIT_MSG_LC="\$(git log -1 --pretty=%B | tr '[:upper:]' '[:lower:]')"
+              if [ -n "\${SERVICE}" ] && echo "\${COMMIT_MSG_LC}" | grep -Eq '(\[restart\]|#restart)'; then
+                systemctl restart "\${SERVICE}"
+              fi
+            }
+
+            run_script_deploy() {
+              cd "\${DEPLOY_ROOT}"
+              SCRIPT="\${DEPLOY_SCRIPT}"
+              if [ -z "\${SCRIPT}" ]; then
+                SCRIPT="\${DEPLOY_ROOT}/deploy-release.sh"
+              fi
+              if [ ! -f "\${SCRIPT}" ]; then
+                echo "::error::script mode: missing \${SCRIPT}"
+                exit 1
+              fi
+              chmod +x "\${SCRIPT}" 2>/dev/null || true
+              echo "[deploy] Running \${SCRIPT} \${GIT_REF}"
+              bash "\${SCRIPT}" "\${GIT_REF}"
+            }
+
+            if [ "\${DEPLOY_MODE}" = "git" ]; then
+              run_git_deploy
+            else
+              run_script_deploy
+            fi
+          REMOTE
+          echo "[deploy] Done."

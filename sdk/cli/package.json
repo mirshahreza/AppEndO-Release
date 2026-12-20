@@ -1,0 +1,16 @@
+{
+  "name": "@appendo/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pack a package UI page into one browser ESM that uses the host React runtime.",
+  "type": "module",
+  "bin": {
+    "appendo-pkg": "./src/main.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@appendo/sdk": "0.1.0"
+  }
+}

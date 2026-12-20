@@ -1,10 +1,15 @@
 import { isPlatformBuiltinPageKey, IS_APPENDO_PLATFORM_REPO } from '../../../config/appEndoPlatformRepo';
 import { coerceOwnedPackagePageModule } from '../../../core/packages/ownedPackagePageModule';
-import { listDeploymentAppliedRecords } from '../../../core/packages/PackageFileStore';
+import {
+  listDeploymentAppliedRecords,
+  readPackageIndex,
+  readPlatformCapabilitiesApplied,
+} from '../../../core/packages/PackageFileStore';
 import {
   isExtensionUiRoutesDeploymentApplied,
   isVerticalAppDeploymentApplied,
 } from '../../../shared/api/contracts/package-manifest/deploymentApplied';
+import { isBuiltInNavigationId } from '../../../shared/api/contracts/platform/navigation';
 import { isPluginRuntimeEnabled } from '../../domain/package-domain/installStateRepository';
 
 export type PackageHostRow = {
@@ -58,13 +63,41 @@ export function isPackageRuntimeEnabled(packageId: string): boolean {
   return isPluginRuntimeEnabled(packageId);
 }
 
-export function includePackageHostRow(row: PackageHostRow): boolean {
+/**
+ * Designer page paths (<folder>/<name>) a package installed through capabilities.designer_pages,
+ * by package id (#111). The portal page record that loads one has no owner of its own.
+ */
+export function packageInstalledDesignerPageOwners(): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const entry of readPackageIndex().packages) {
+    const applied = readPlatformCapabilitiesApplied(entry.packageId);
+    for (const page of applied?.designerPages ?? []) {
+      if (!owners.has(page.path)) owners.set(page.path, applied!.packageId);
+    }
+  }
+  return owners;
+}
+
+const designerPathFromLoaderRef = (loaderRef: string | null | undefined): string => (
+  (loaderRef ?? '').trim().replace(/^designer:/, '').replace(/@v\d+$/, '')
+);
+
+export function includePackageHostRow(
+  row: PackageHostRow,
+  designerOwners?: Map<string, string>,
+): boolean {
   const owner = row.ownerPackageId?.trim();
   if (owner) {
     return isPluginRuntimeEnabled(owner);
   }
   if (!IS_APPENDO_PLATFORM_REPO) {
     return true;
+  }
+  const designerOwner = row.loaderRef
+    ? (designerOwners ?? packageInstalledDesignerPageOwners()).get(designerPathFromLoaderRef(row.loaderRef))
+    : undefined;
+  if (designerOwner) {
+    return isPluginRuntimeEnabled(designerOwner);
   }
   const loaderPackageId = packageIdFromLoaderRef(row.loaderRef);
   if (loaderPackageId) {
@@ -110,7 +143,26 @@ function filterNavItemsUnlessInstalled<T extends NavItemLike>(items: T[]): T[] {
 }
 
 export function filterPackageHostRowsUnlessInstalled<T extends PackageHostRow>(rows: T[]): T[] {
-  return rows.filter(includePackageHostRow);
+  const designerOwners = packageInstalledDesignerPageOwners();
+  return rows.filter((row) => includePackageHostRow(row, designerOwners));
+}
+
+/**
+ * Navigation ids a package installed through capabilities.navigations or capabilities.portals, by
+ * package id (#111). Their items name the package's own pages and sub-routes, which no other
+ * install record lists.
+ */
+function packageInstalledNavigationOwners(): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const entry of readPackageIndex().packages) {
+    const applied = readPlatformCapabilitiesApplied(entry.packageId);
+    if (!applied) continue;
+    for (const id of [...(applied.navigations ?? []), ...(applied.portalCompile?.navigationIds ?? [])]) {
+      const navId = id.trim();
+      if (navId && !isBuiltInNavigationId(navId) && !owners.has(navId)) owners.set(navId, applied.packageId);
+    }
+  }
+  return owners;
 }
 
 export function filterPackageNavigationsUnlessInstalled<
@@ -120,8 +172,13 @@ export function filterPackageNavigationsUnlessInstalled<
     groups?: Array<{ items?: NavItemLike[] }>;
   },
 >(navigations: T[]): T[] {
+  const installedOwners = packageInstalledNavigationOwners();
   return navigations.flatMap((nav) => {
     const navId = (nav.id ?? nav.portalSegment ?? '').trim();
+    const installedBy = navId ? installedOwners.get(navId) : undefined;
+    if (installedBy) {
+      return isPluginRuntimeEnabled(installedBy) ? [nav] : [];
+    }
     if (navId) {
       for (const applied of listDeploymentAppliedRecords()) {
         if (applied.kind !== 'vertical-app') {

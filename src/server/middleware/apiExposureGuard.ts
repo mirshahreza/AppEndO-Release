@@ -15,6 +15,7 @@ import { BlockList, isIP } from 'node:net';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { logger } from '../../core/logging/Logger';
+import { ensurePackageServerModulesCurrent } from '../services/package-runtime/packageServerModuleRuntime.service';
 import {
   DEFAULT_API_EXPOSURE_SETTINGS,
   findApiRule,
@@ -76,6 +77,8 @@ const PREFLIGHT_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 /** Classify one request. Cached on `req` so the front guard and the session gate agree. */
 export async function resolveApiExposure(req: Request, rules: ApiExposureRuleSet): Promise<ApiExposureDecision> {
   if (req.apiExposure) return req.apiExposure;
+  // Enabled packages' server modules carry public rules of their own (#111): load them first.
+  await ensurePackageServerModulesCurrent();
   const pathname = (req.originalUrl || req.url || '').split('?')[0] || '';
   const apiRelativePath = toApiRelativePath(pathname);
   let decision: ApiExposureDecision = { exposure: 'internal', ruleId: null, group: null, attachOptionalAuth: false };

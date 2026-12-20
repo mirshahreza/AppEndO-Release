@@ -163,6 +163,8 @@ describe('Phase 14 — dialog/wizard shell chrome unification', () => {
     const className = panel!.className;
     expect(className).toMatch(/\bborder\b/);
     expect(CREATE_EDIT_MODAL_SHELL_CLASS).toContain('border border-slate-200');
+    // A min-height would beat the size's max-height, and a tall dialog would grow past the window.
+    expect(CREATE_EDIT_MODAL_SHELL_CLASS).not.toMatch(/\bmin-h-/);
     expect(className).not.toContain(DIALOG_SHELL_CHROME_BORDER_CLASS);
     expect(countOuterBorderWidthClasses(className)).toEqual(['border']);
   });

@@ -21,6 +21,23 @@ export const DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS: Record<DataStudio
   TABLE_VALUED_FUNCTION: 'Table-valued function',
 };
 
+/** Translation keys for the explorer kind labels (plural: lists and filters; singular: one object). */
+export const DATA_STUDIO_EXPLORER_OBJECT_KIND_LABEL_KEYS: Record<DataStudioExplorerObjectKind, string> = {
+  TABLE: 'dataStudio.objectKind.tables',
+  VIEW: 'dataStudio.objectKind.views',
+  STORED_PROCEDURE: 'dataStudio.objectKind.storedProcedures',
+  SCALAR_FUNCTION: 'dataStudio.objectKind.scalarFunctions',
+  TABLE_VALUED_FUNCTION: 'dataStudio.objectKind.tableValuedFunctions',
+};
+
+export const DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS: Record<DataStudioExplorerObjectKind, string> = {
+  TABLE: 'dataStudio.objectKind.table',
+  VIEW: 'dataStudio.objectKind.view',
+  STORED_PROCEDURE: 'dataStudio.objectKind.storedProcedure',
+  SCALAR_FUNCTION: 'dataStudio.objectKind.scalarFunction',
+  TABLE_VALUED_FUNCTION: 'dataStudio.objectKind.tableValuedFunction',
+};
+
 export const DEFAULT_DATA_STUDIO_EXPLORER_OBJECT_KIND: DataStudioExplorerObjectKind = 'TABLE';
 
 export const getDataStudioExplorerObjectKindLabel = (kind: DataStudioExplorerObjectKind): string => (

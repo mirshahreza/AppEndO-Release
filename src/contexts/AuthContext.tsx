@@ -39,7 +39,7 @@ interface AuthContextType {
   currentUser: { id: number; email: string; role: string; roles: string[] } | null;
   /** #437 — signed in, but only the change-password screen is allowed until the password is changed. */
   mustChangePassword: boolean;
-  login: (identifier: string, password: string, otp?: { challengeId: number; otpCode: string }) => Promise<{ success: boolean; error?: string; requiresOtp?: boolean; challengeId?: number; message?: string; maskedTarget?: string }>;
+  login: (identifier: string, password: string, otp?: { challengeId: number; otpCode: string }) => Promise<{ success: boolean; error?: string; errorKey?: string; requiresOtp?: boolean; challengeId?: number; message?: string; maskedTarget?: string }>;
   loginAs: (userId: number) => Promise<boolean>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
@@ -63,8 +63,24 @@ type AuthSessionResponse = {
   user?: AuthUserPayload;
   clientContext?: SessionContextMap;
   error?: string;
+  /** Translation key for `error`; the page shows this, never the English `error` text. */
+  errorKey?: string;
   code?: string;
   mustChangePassword?: boolean;
+};
+
+/** Translation key for a failed sign-in: the server's own key, else one picked from the HTTP status. */
+const loginFailureErrorKey = (status: number, data: AuthSessionResponse): string => {
+  if (typeof data.errorKey === 'string' && data.errorKey.startsWith('auth.public.')) {
+    return data.errorKey;
+  }
+  if (status === 429) {
+    return 'auth.public.tooManyLoginAttempts';
+  }
+  if (status === 401 || status === 404) {
+    return 'auth.public.invalidCredentials';
+  }
+  return 'auth.public.loginFailed';
 };
 
 type AuthContextResponse = {
@@ -259,10 +275,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         error: typeof data.error === 'string' && data.error.trim()
           ? data.error
           : 'Invalid credentials. Please try again.',
+        errorKey: loginFailureErrorKey(response.status, data),
       };
     } catch (error) {
       console.error('Login failed', error);
-      return { success: false, error: 'Login failed. Please try again.' };
+      return { success: false, error: 'Login failed. Please try again.', errorKey: 'auth.public.loginFailed' };
     }
   }, [queryClient, resolveClientContextAfterAuth]);
 

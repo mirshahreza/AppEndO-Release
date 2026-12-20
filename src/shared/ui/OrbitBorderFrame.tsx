@@ -14,8 +14,8 @@ export type OrbitBorderPalette = {
   track: string;
 };
 
-const ACCENT = 'rgb(var(--app-accent-rgb, 0 162 138))';
-const ACCENT_HEX = '#00a28a';
+const ACCENT = 'rgb(var(--app-accent-rgb, 7 132 136))';
+const ACCENT_HEX = '#038387';
 
 const paletteOf = (
   stops: readonly string[],
@@ -40,7 +40,7 @@ export const ORBIT_BORDER_PRESETS: Record<OrbitBorderPreset, OrbitBorderPalette>
   accent: paletteOf(
     [ACCENT_HEX, '#2dd4bf', '#ffffff'],
     ACCENT,
-    'rgb(var(--app-accent-rgb, 0 162 138) / 0.22)',
+    'rgb(var(--app-accent-rgb, 7 132 136) / 0.22)',
   ),
   sunset: paletteOf(
     ['#7c3aed', '#c084fc', '#f472b6', '#fb923c', '#fff7ed'],

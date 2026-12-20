@@ -202,3 +202,27 @@ export const topAiUsageRuns = async (from: Date, toExclusive: Date, limit: numbe
 export const pruneAiUsageBefore = async (before: Date): Promise<number> => (
   model().destroy({ where: { occurredAt: { [Op.lt]: before } } })
 );
+
+export type AiUsageRunModelTotals = AiCostTotals & { runKey: string; modelId: string; currency: string };
+
+/** Totals per run and model for the given run keys (a run's own report, e.g. DB Enrichment). */
+export const groupAiUsageByRunAndModel = async (runKeys: string[]): Promise<AiUsageRunModelTotals[]> => {
+  if (runKeys.length === 0) return [];
+  const rows = await model().findAll({
+    attributes: [
+      [col('run_key'), 'runKey'],
+      [col('model_id'), 'modelId'],
+      [fn('MAX', col('currency')), 'currency'],
+      ...TOTAL_ATTRIBUTES(),
+    ],
+    where: { runKey: { [Op.in]: runKeys } },
+    group: [col('run_key'), col('model_id')],
+    raw: true,
+  }) as unknown as Array<TotalsRow & { runKey: unknown; modelId: unknown; currency: unknown }>;
+  return rows.map((row) => ({
+    runKey: String(row.runKey),
+    modelId: String(row.modelId ?? ''),
+    currency: String(row.currency ?? ''),
+    ...toTotals(row),
+  }));
+};

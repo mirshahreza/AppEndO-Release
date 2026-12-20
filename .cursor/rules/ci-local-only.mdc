@@ -1,0 +1,23 @@
+---
+description: Never run AppEndO tests or CI on GitHub Actions; run the PR-tier checks locally before merge, heavy checks at publish time
+alwaysApply: true
+---
+
+# GitHub Actions: never run tests or CI here
+
+Never run AppEndO tests or CI on GitHub Actions. The CI workflow is disabled in this repository's GitHub Actions settings and must not be re-enabled — do not turn it back on in the UI, and do not restore automatic `push` / `pull_request` triggers. GitHub-hosted minutes cost money.
+
+Before every merge, run local CI **locally** (`npm run ci:local` — PR tier: Typecheck + Unit for the diff; `npm run ci:local:plan` to preview; `npm run ci:local:full` for all six). The heavy checks (Build, SQL Server) run at publish time in `appendo check`, which `appendo release` requires — see `AGENTS.md`. State the plan and results in the PR:
+
+1. Typecheck — `tsc` error count must not exceed `scripts/ci/tsc-error-baseline.txt`, and tsc must report no undefined names (`scripts/ci/check-undefined-names.mjs`)
+2. Unit tests and guards — `test:ci:guards`, `test:ci`, model column snapshot (`control-plane-model-columns.ts`), operator-script allowlist
+3. Build — `npm run build:app`, alone (not alongside tsc)
+4. Model columns vs database
+5. SQL Server e2e
+6. Prod startup to `/api/ready`
+
+The merge does not depend on GitHub checks. GitHub Actions is used only for the deploy workflow in the **AppEndO-private-vertical-Built** repository.
+
+تست‌ها و CI این مخزن هیچ‌وقت روی GitHub Actions اجرا نمی‌شوند چون هزینه دارد؛ گردش‌کار CI در تنظیمات Actions گیت‌هاب غیرفعال است و نباید دوباره روشن شود. قبل از هر مرج، `ci:local` را محلی اجرا کنید (فقط تایپ‌چک و تست واحد برای diff)؛ چک‌های سنگین موقع انتشار با `appendo check` اجرا می‌شوند.
+
+Commit messages carry `[skip ci]`. Merge with a squash merge only after every check `ci:local` selects for that PR passes (use `ci:local:full` when you need all six before merging). Issue-first git and pull request rules are in `AGENTS.md`.

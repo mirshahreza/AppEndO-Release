@@ -237,7 +237,27 @@
             "allowUsers": [],
             "denyRoles": [],
             "denyUsers": []
-          }
+          },
+          "children": [
+            {
+              "pageKey": "platform-navigations",
+              "routePattern": "navigations",
+              "label": "Navigations",
+              "icon": "ListTree",
+              "description": "Manage navigation tree JSON manifests.",
+              "iconColor": "text-indigo-500",
+              "order": 1,
+              "auth": {
+                "accessMode": "specific",
+                "allowRoles": [
+                  "ADMIN"
+                ],
+                "allowUsers": [],
+                "denyRoles": [],
+                "denyUsers": []
+              }
+            }
+          ]
         },
         {
           "pageKey": "workflows",

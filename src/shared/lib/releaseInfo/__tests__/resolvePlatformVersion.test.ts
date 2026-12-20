@@ -30,3 +30,18 @@ describe('resolvePlatformVersion', () => {
     expect(version).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });
+describe('readInstalledPlatformPackageVersion (#111)', () => {
+  it('reads the version of the @appendo/platform package that holds the server bundle', async () => {
+    const fsMod = await import('node:fs');
+    const osMod = await import('node:os');
+    const pathMod = await import('node:path');
+    const { readInstalledPlatformPackageVersion } = await import('../readReleaseVersions');
+    const root = fsMod.mkdtempSync(pathMod.join(osMod.tmpdir(), 'platform-pkg-'));
+    fsMod.mkdirSync(pathMod.join(root, 'dist'));
+    fsMod.writeFileSync(pathMod.join(root, 'package.json'), JSON.stringify({ name: '@appendo/platform', version: '0.0.28' }));
+    expect(readInstalledPlatformPackageVersion(pathMod.join(root, 'dist', 'server.cjs'))).toBe('0.0.28');
+    fsMod.writeFileSync(pathMod.join(root, 'package.json'), JSON.stringify({ name: 'appendo', version: '0.0.50' }));
+    expect(readInstalledPlatformPackageVersion(pathMod.join(root, 'dist', 'server.cjs'))).toBeNull();
+    fsMod.rmSync(root, { recursive: true, force: true });
+  });
+});

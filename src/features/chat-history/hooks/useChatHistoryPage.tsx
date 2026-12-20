@@ -18,7 +18,8 @@ import {
   SORT_OPTIONS,
 } from '../constants';
 import { useCultureT } from '../../../core/culture/CultureContext';
-import { createChatHistoryGridColumns } from '../chatHistoryGridColumns';
+import { columnCommonKey } from '../../../core/culture/translations/cultureKeyHelpers';
+import { chatHistoryRowActions, createChatHistoryGridColumns } from '../chatHistoryGridColumns';
 import type { ToastState } from '../types';
 import { getMutationError } from '../utils';
 type ChatHistoryListFilters = {
@@ -168,6 +169,17 @@ export function useChatHistoryPage() {
     [t],
   );
 
+  const sortOptions = useMemo(
+    () => SORT_OPTIONS.map((option) => ({ value: option.value, label: t(columnCommonKey(option.labelKey)) })),
+    [t],
+  );
+
+  const getCardRowActions = useCallback(
+    (session: AiChatSessionAdminSummary) => chatHistoryRowActions(session, { onView: openView, onDelete: requestDelete }, t),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- openView/requestDelete are stable state setters, as for gridColumns.
+    [t],
+  );
+
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const safePage = Math.min(Math.max(page, 1), totalPages);
 
@@ -226,7 +238,8 @@ export function useChatHistoryPage() {
     sortBy,
     sortDirection,
     setFooterSort,
-    sortOptions: SORT_OPTIONS,
+    sortOptions,
+    getCardRowActions,
     pageSizes: PAGE_SIZES,
     viewSessionId,
     viewSession: viewSessionQuery.data ?? null,

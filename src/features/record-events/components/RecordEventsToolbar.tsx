@@ -40,6 +40,7 @@ export const RecordEventsToolbar: React.FC<RecordEventsToolbarProps> = ({ page }
         <ListFilterToolbarControl
           filterButtonProps={page.filterButtonProps}
           separatorBefore={page.includeArchivedAllowed}
+          visibility="always"
         />
       </div>
 
@@ -53,7 +54,7 @@ export const RecordEventsToolbar: React.FC<RecordEventsToolbarProps> = ({ page }
               label: controlLabel,
               icon: <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />,
               intent: 'utility',
-              primary: true,
+              priority: 'always',
               onClick: () => page.setShowControlDialog(true),
               guideHint: PAGE_GUIDE_EN['pageGuide.page.recordEvents.control.hint'],
             },

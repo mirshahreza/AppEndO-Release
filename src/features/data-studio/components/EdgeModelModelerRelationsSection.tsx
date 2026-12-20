@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Waypoints } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import type {
   EdgeModelAssociation,
   EdgeModelStudioAssociationMeta,
@@ -73,12 +74,13 @@ const RelationBadge: React.FC<{
   displayLabel?: string;
   onOpen: () => void;
 }> = ({ row, displayLabel, onOpen }) => {
+  const t = useCultureT();
   const title = displayLabel?.trim() || row.name;
 
   return (
     <NativeButton
       type="button"
-      aria-label={`Open relation ${title}`}
+      aria-label={t('dataStudio.modeler.relations.openRelation').replace('{name}', title)}
       title={title}
       className={cn(
         'inline-flex w-full min-w-0 items-center overflow-hidden rounded-md border px-2 py-1.5 text-start shadow-sm',
@@ -88,7 +90,7 @@ const RelationBadge: React.FC<{
       )}
       onClick={onOpen}
     >
-      <span className={cn(MODELER_RELATION_TITLE_CLASS, 'min-w-0 truncate')}>{title}</span>
+      <span dir="auto" className={cn(MODELER_RELATION_TITLE_CLASS, 'min-w-0 truncate')}>{title}</span>
     </NativeButton>
   );
 };
@@ -109,6 +111,7 @@ export const EdgeModelModelerRelationsSection: React.FC<EdgeModelModelerRelation
   onApplyRelationStudioMeta,
   onOpenRelations,
 }) => {
+  const t = useCultureT();
   const modelsQuery = useEdgeModelsQuery();
   const relationsQuery = useDataSourceObjectRelationsQuery(
     dataSourceId,
@@ -154,10 +157,10 @@ export const EdgeModelModelerRelationsSection: React.FC<EdgeModelModelerRelation
   return (
     <>
       <FormSection
-        title="Relations"
+        title={t('dataStudio.modeler.relations.title')}
         ink="complement"
         divided
-        hint="Links between this table and others. Open the diagram to add or edit a relation."
+        hint={t('dataStudio.modeler.relations.hint')}
         headerExtra={(
           <AppButton
             intent="secondary"
@@ -165,12 +168,12 @@ export const EdgeModelModelerRelationsSection: React.FC<EdgeModelModelerRelation
             onClick={onOpenRelations}
           >
             <Waypoints className="h-3.5 w-3.5" />
-            Open diagram
+            {t('dataStudio.modeler.relations.openDiagram')}
           </AppButton>
         )}
       >
         {isLoading && rows.length === 0 ? (
-          <p className={cn('ps-[4px]', MODELER_CAPTION_CLASS)}>Loading relations…</p>
+          <p className={cn('ps-[4px]', MODELER_CAPTION_CLASS)}>{t('dataStudio.modeler.relations.loading')}</p>
         ) : null}
 
         {!isLoading && rows.length === 0 ? (
@@ -181,10 +184,10 @@ export const EdgeModelModelerRelationsSection: React.FC<EdgeModelModelerRelation
           >
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
               <Waypoints className={cn('h-3.5 w-3.5', MODELER_NEUTRAL_ICON_CLASS)} aria-hidden="true" />
-              No relations yet
+              {t('dataStudio.modeler.relations.emptyTitle')}
             </span>
             <span className={cn('ps-[4px]', MODELER_CAPTION_CLASS)}>
-              Open the diagram to add a logical relation or connect tables.
+              {t('dataStudio.modeler.relations.emptyHint')}
             </span>
           </button>
         ) : null}

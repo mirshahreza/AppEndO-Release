@@ -25,9 +25,11 @@ import {
   PAGE_TOOLBAR_MULTI_ROW_CLASS,
   QueryErrorPanel,
   ToolbarFilterSelect,
-  ToolbarRefreshButton,
   ToolbarSearchInput,
   useListPageToolbarScrollContext,
+  ToolbarActionGroup,
+  type ToolbarActionItem,
+  ToolbarActionGroupWithRefresh,
 } from '../../../shared/ui';
 import { ListPageToolbarActionsEnd } from '../../../shared/ui/list-page/ListPageToolbarActionsEnd';
 import { useListPageToolbarScroll } from '../../../shared/lib/useListPageToolbarScroll';
@@ -180,7 +182,7 @@ type PersonalInboxWorkspaceProps = {
   initialKind?: PersonalInboxKindFilter;
   initialFolder?: string;
   initialListUiFilters?: PersonalInboxListUiFilters;
-  composeToolbarAction?: React.ReactNode;
+  composeToolbarAction?: ToolbarActionItem | null;
 };
 
 export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
@@ -962,7 +964,8 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
         width: INBOX_ATTENTION_COLUMN_WIDTH_PX,
         headerClassName: 'text-center personal-inbox-grid-attention-cell',
         cellClassName: 'text-center personal-inbox-grid-attention-cell',
-        card: { role: 'meta' },
+        // Cards carry read / unread in their action menu; the icon would sit alone in a row.
+        card: { role: 'hidden' },
         renderCell: (row) => {
           const showMark = showInboxGridPrimaryActions && row.kind !== 'message_dispatch';
           if (!showMark) {
@@ -1068,7 +1071,8 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
         width: 52,
         headerClassName: 'text-center personal-inbox-grid-attachments-cell',
         cellClassName: 'text-center personal-inbox-grid-attachments-cell',
-        card: { role: 'meta' },
+        // The header is an icon, so a card field would show an empty label.
+        card: { role: 'hidden' },
         renderCell: (row) => {
           const count = row.attachmentCount ?? 0;
           if (count <= 0) {
@@ -1094,13 +1098,13 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
         id: 'surfacedAt',
         label: dateLabel,
         width: 112,
-        headerClassName: 'text-center',
-        cellClassName: 'text-center',
+        headerClassName: 'text-start',
+        cellClassName: 'text-start',
         card: { role: 'field', label: dateLabel },
         renderCell: (row) => (
           <MountGridDateText
             value={row.surfacedAt}
-            align="center"
+            align="start"
             className="font-mono text-xs text-slate-500"
           />
         ),
@@ -1381,31 +1385,35 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
     />
   );
 
-  const manageFoldersControl = (
-    <AppButton
-      size="sm"
-      intent="utility"
-      aria-label={manageFoldersAria}
-      title={manageFoldersLabel}
-      onClick={() => setFolderManageOpen(true)}
-    >
-      <FolderKanban className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      {manageFoldersLabel}
-    </AppButton>
+  // One group: compose is the primary (always shown, last); Manage folders is labeled from lg and folds into ⋯ below lg.
+  const inboxToolbarActions: ToolbarActionItem[] = [
+    {
+      id: 'manage-folders',
+      label: manageFoldersLabel,
+      title: manageFoldersAria,
+      icon: <FolderKanban className="h-3.5 w-3.5 shrink-0" aria-hidden />,
+      intent: 'secondary',
+      priority: 'high',
+      onClick: () => setFolderManageOpen(true),
+    },
+    ...(composeToolbarAction ? [composeToolbarAction] : []),
+  ];
+  const inboxToolbarActionGroup = (
+    <ToolbarActionGroup ariaLabel={manageFoldersAria} actions={inboxToolbarActions} />
   );
 
   const useVerticalInboxToolbarActionsEnd = isVerticalProductHostPageKey(PERSONAL_INBOX_PAGE_KEY);
 
   const platformInboxToolbarActionsEnd = (
     <>
-      {manageFoldersControl}
-      {composeToolbarAction}
-      {!legacyFieldFiltersVisible ? (
-        <ToolbarRefreshButton
-          onClick={() => void load(true)}
+      {legacyFieldFiltersVisible ? inboxToolbarActionGroup : (
+        <ToolbarActionGroupWithRefresh
+          ariaLabel={manageFoldersAria}
+          actions={inboxToolbarActions}
+          onRefresh={() => void load(true)}
           isRefreshing={isRefreshing}
         />
-      ) : null}
+      )}
       <ListPageToolbarActionsEnd separatorBefore />
     </>
   );
@@ -1439,8 +1447,7 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
           helpPageKey={PERSONAL_INBOX_PAGE_KEY}
           actionsLeading={(
             <>
-              {manageFoldersControl}
-              {composeToolbarAction}
+              {inboxToolbarActionGroup}
             </>
           )}
           legacyFieldFilterToggle={(
@@ -1656,6 +1663,14 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
     ? resolveCultureLabel(t, 'shell.inbox.search.noMatches', 'No inbox items match this search.')
     : listEmptyLabel;
 
+  // The attachments column only earns its width when some visible row has attachments.
+  const gridColumns = useMemo(
+    () => (filteredItems.some((row) => (row.attachmentCount ?? 0) > 0)
+      ? columns
+      : columns.filter((column) => column.id !== 'attachments')),
+    [columns, filteredItems],
+  );
+
   const inboxCardRowActions = useCallback((row: PersonalInboxItem): GridRowActionItem[] => {
     if (bulkSelectMode) {
       return [];
@@ -1714,7 +1729,6 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
       title: tagLabel,
       icon: <Tag className="h-3.5 w-3.5" aria-hidden />,
       intent: 'utility',
-      cardLabeled: true,
       onClick: () => setCardTagItem(row),
     });
     const softDeleted = itemHasInboxSoftDeletedFolderTag(row.folderRefs ?? []);
@@ -1762,7 +1776,6 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
         />
       ),
       intent: 'utility',
-      cardLabeled: true,
       disabled: softDeleted && row.kind === 'work_item',
       onClick: () => setCardDeleteItem(row),
     });
@@ -1870,7 +1883,7 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
           chrome="classic"
           tableClassName="personal-inbox-grid-table text-slate-700"
           theadClassName="text-xs font-bold text-slate-500 uppercase tracking-wider"
-          columns={columns}
+          columns={gridColumns}
           rows={filteredItems}
           getRowKey={(row) => row.id}
           onScroll={handleGridScroll}

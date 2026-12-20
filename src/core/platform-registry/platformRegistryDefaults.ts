@@ -1,3 +1,4 @@
+import { resolvePlatformRegistryDefaultsRoot } from '../../server/utils/clientDistPath';
 import fs from 'fs';
 import path from 'path';
 import {
@@ -27,7 +28,7 @@ import {
 import { isRegistryEntityDeleted } from './platformRegistryDeletions';
 import { platformRegistryDirs } from './platformRegistryPaths';
 
-export const PLATFORM_REGISTRY_DEFAULTS_ROOT = path.join(process.cwd(), 'src/config/platform-registry');
+export const PLATFORM_REGISTRY_DEFAULTS_ROOT = resolvePlatformRegistryDefaultsRoot();
 
 const ENTITY_DIRS = ['mounts', 'shells', 'page-modules', 'shell-rules', 'route-bindings', 'navigation'] as const;
 

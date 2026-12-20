@@ -16,13 +16,13 @@ import { HttpError } from '../errors/HttpError';
 import { listManagedFunctionCatalogRows } from '../domain/functions/functionRepository';
 import type { RequestDbContext } from '../types/requestContext';
 import type { SystemFunctionRoute } from '../utils/systemApiRoutes';
-import { resolveUiComponentModule } from './package-runtime/packageUiRuntime.service';
 import { resolvePackageStaticAsset } from './package-runtime/packageAssetsRuntime.service';
 import { readPackageRegistryProposalPreview } from './package-runtime/extensionUiRoutes.service';
 import { buildDesignerComponentExportBundle, enrichPackageArtifactBuffer } from './package/packageComponentExport.service';
 import { listPackageBuilderShellCatalog } from './package/packageDesignerShellExport.service';
 import { buildManagedFunctionExportBundle } from './package/packageFunctionExport.service';
 import { compilePackageUiModuleFile } from './package-runtime/packageUiModuleCompile.service';
+import { resolveUiComponentModule } from './package-runtime/packageUiRuntime.service';
 import { getWebFontsAssetsRootPath } from './platform/platformWebFonts.service';
 import { listDesignerDrafts } from '../domain/component-designer/drafts';
 import { isBuiltInComponentId } from '../../domain/component-designer/layout-presets/builtInComponents';
@@ -468,7 +468,7 @@ export class PackagesService {
       if (failure.code === 'script_execution_unsafe') {
         return { statusCode: 422, body: failure };
       }
-      const status = failure.code === 'not_found' ? 404 : 409;
+      const status = failure.code === 'not_found' ? 404 : failure.code === 'uninstall_failed' ? 500 : 409;
       return { statusCode: status, body: failure };
     }
     return { body: result };

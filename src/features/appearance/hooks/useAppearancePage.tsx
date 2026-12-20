@@ -1,18 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { isAdminUser } from '../../../app/guards/roleAccess';
 import { useOptionalPortal } from '../../../app/platform/PortalContext';
 import { usePlatformMount } from '../../../app/platform/PlatformMountContext';
-import { useAccentTheme } from '../../../contexts/AccentThemeContext';
-import { useClientContext } from '../../../contexts/ClientContextContext';
-import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
+import { useAuth } from '../../../contexts/AuthContext';
 import {
-  useThemePresetQuery,
-  useUpdateThemePresetMutation,
-} from '../../../shared/api/queries/appearance-presets';
-import type { AccentPaletteSource } from '../../../shared/theme/accentColorUtils';
+  COMPONENT_ALONE_PORTAL_SEGMENT,
+  STUDIO_PORTAL_SEGMENT,
+} from '../../../shared/api/contracts/platform/mountConstants';
+import { useExperienceManifestQuery } from '../../../shared/api/queries/platform';
 import {
-  persistThemeTokenMap,
-  reconcileNeutralChromeTokens,
+  PortalThemeSaveError,
+  usePortalThemeQuery,
+  useResetPortalThemeMutation,
+  useSavePortalThemeMutation,
+  useSaveStudioDefaultAccentMutation,
+} from '../../../shared/api/queries/portalTheme';
+import {
+  checkPortalThemeContrast,
+  DEFAULT_PORTAL_THEME,
+  resolvePortalThemeTokens,
+  sanitizePortalThemeTokens,
+} from '../../../shared/theme/portalTheme';
+import {
   syncDerivedThemeTokens,
   type ThemeTokenMap,
 } from '../../../shared/theme/themePresetUtils';
@@ -21,155 +31,77 @@ import {
   setAppearanceLivePreviewTokens,
 } from '../../../shared/theme/appearanceLivePreview';
 import {
-  THEME_PRESETS_CONTEXT_KEY,
-  upsertUserThemePresetTokens,
-} from '../../../shared/theme/userThemePresets';
-import {
   buildAppearanceListRelativePath,
   parseAppearanceEditId,
-  resolveActiveAppearanceSwatchId,
   resolveAppearanceRouteSuffix,
 } from '../lib/appearanceRoute';
 
-const AUTO_SAVE_DEBOUNCE_MS = 450;
 const HISTORY_LIMIT = 50;
 
-type ThemeDraft = {
-  swatchId: string;
-  label: string;
-  baseHex: string;
-  source: AccentPaletteSource;
+/** One portal theme being edited: its accent and every token it paints. */
+type PortalThemeDraft = {
+  accentHex: string;
   tokens: ThemeTokenMap;
 };
 
-const buildDraftFromPreset = (preset: {
-  id: string;
-  name: string;
-  baseHex: string;
-  source: AccentPaletteSource;
-  tokens: ThemeTokenMap;
-}): ThemeDraft => ({
-  swatchId: preset.id,
-  label: preset.name,
-  baseHex: preset.baseHex,
-  source: preset.source,
-  tokens: reconcileNeutralChromeTokens(preset.tokens, preset.baseHex, preset.source),
+const draftFromAccent = (accentHex: string): PortalThemeDraft => ({
+  accentHex,
+  tokens: resolvePortalThemeTokens({ accentHex, tokens: {} }),
 });
 
-const cloneThemeTokens = (tokens: ThemeTokenMap): ThemeTokenMap => ({ ...tokens });
+/** Only the tokens that differ from what the accent derives are saved as overrides. */
+const overridesOf = (draft: PortalThemeDraft): ThemeTokenMap => {
+  const derived = resolvePortalThemeTokens({ accentHex: draft.accentHex, tokens: {} });
+  const own = sanitizePortalThemeTokens(draft.tokens);
+  return Object.fromEntries(Object.entries(own).filter(([key, value]) => derived[key] !== value));
+};
 
+/**
+ * Appearance page model (#116 step 5c-2). Every user keeps their personal Studio prefs (the
+ * shell section); admins also edit each portal's theme and the Studio default accent.
+ */
 export function useAppearancePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { mountId, toMountPath } = usePlatformMount();
   const application = useOptionalPortal();
-  const { accentHex } = useAccentTheme();
-  const { clientContext, patchClientContext } = useClientContext();
+  const { currentUser } = useAuth();
+  const isAdmin = isAdminUser(currentUser);
+  const manifestQuery = useExperienceManifestQuery('admin', isAdmin);
   const routeParamSuffix = useParams()['*'];
   const applicationSuffix = application?.pageRemainderPath.replace(/^\/+/, '') || undefined;
   const pathSuffix = resolveAppearanceRouteSuffix(applicationSuffix ?? routeParamSuffix);
-  const activeSwatchId = useMemo(
-    () => resolveActiveAppearanceSwatchId(accentHex),
-    [accentHex],
+
+  // Portals as on the Portals page; Studio, the preview-only portal and redirects have no theme.
+  const portals = useMemo(
+    () => (manifestQuery.data?.portals ?? [])
+      .filter((portal) => portal.segment !== STUDIO_PORTAL_SEGMENT
+        && portal.segment !== COMPONENT_ALONE_PORTAL_SEGMENT
+        && portal.entryMode !== 'redirect')
+      .map((portal) => ({ id: portal.segment, name: portal.name || portal.segment })),
+    [manifestQuery.data?.portals],
   );
+  const [selectedPortalId, setSelectedPortalId] = useState<string | null>(null);
+  const portalId = selectedPortalId && portals.some((portal) => portal.id === selectedPortalId)
+    ? selectedPortalId
+    : portals[0]?.id ?? null;
+  const [isEditingPortalTheme, setEditingPortalTheme] = useState(false);
 
-  const detailQuery = useThemePresetQuery(activeSwatchId);
-  const updateMutation = useUpdateThemePresetMutation();
+  const themeQuery = usePortalThemeQuery(portalId, { enabled: isAdmin });
+  const studioQuery = usePortalThemeQuery(STUDIO_PORTAL_SEGMENT, { enabled: isAdmin });
+  const saveMutation = useSavePortalThemeMutation(portalId ?? '');
+  const resetMutation = useResetPortalThemeMutation(portalId ?? '');
+  const studioAccentMutation = useSaveStudioDefaultAccentMutation();
 
-  const [draft, setDraft] = useState<ThemeDraft | null>(null);
+  const [draft, setDraft] = useState<PortalThemeDraft | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
-
-  const isDirtyRef = useRef(false);
-  const isSavingRef = useRef(false);
-  const hydratedSwatchIdRef = useRef<string | null>(null);
-  const draftRef = useRef<ThemeDraft | null>(null);
-  const pastTokensRef = useRef<ThemeTokenMap[]>([]);
-  const futureTokensRef = useRef<ThemeTokenMap[]>([]);
-  const isApplyingHistoryRef = useRef(false);
-
+  const draftRef = useRef<PortalThemeDraft | null>(null);
+  const hydratedPortalIdRef = useRef<string | null>(null);
+  const pastRef = useRef<PortalThemeDraft[]>([]);
+  const futureRef = useRef<PortalThemeDraft[]>([]);
   draftRef.current = draft;
-
-  const resetHistory = useCallback(() => {
-    pastTokensRef.current = [];
-    futureTokensRef.current = [];
-    setHistoryVersion((version) => version + 1);
-  }, []);
-
-  const bumpHistory = useCallback(() => {
-    setHistoryVersion((version) => version + 1);
-  }, []);
-
-  const pushHistorySnapshot = useCallback((tokens: ThemeTokenMap) => {
-    pastTokensRef.current = [
-      ...pastTokensRef.current.slice(-(HISTORY_LIMIT - 1)),
-      cloneThemeTokens(tokens),
-    ];
-    futureTokensRef.current = [];
-    bumpHistory();
-  }, [bumpHistory]);
-
-  const applyDraftTokens = useCallback((
-    tokens: ThemeTokenMap,
-    options?: { preferredMirrorKey?: string },
-  ) => {
-    const syncedTokens = syncDerivedThemeTokens(tokens, options);
-    applyAppearanceLivePreview(syncedTokens);
-    return syncedTokens;
-  }, []);
-
-  const persistTokens = useCallback(async (tokens: ThemeTokenMap) => {
-    isSavingRef.current = true;
-    try {
-      const syncedTokens = syncDerivedThemeTokens(tokens);
-      const saved = await updateMutation.mutateAsync({
-        swatchId: activeSwatchId,
-        payload: {
-          tokens: syncedTokens,
-        },
-      });
-      persistThemeTokenMap(saved.tokens);
-      patchClientContext({
-        [THEME_PRESETS_CONTEXT_KEY]: upsertUserThemePresetTokens(
-          clientContext[THEME_PRESETS_CONTEXT_KEY],
-          activeSwatchId,
-          saved.tokens,
-        ),
-      });
-      isDirtyRef.current = false;
-      setFormError(null);
-    } catch (error) {
-      setFormError(isApiError(error) ? formatApiErrorMessage(error) : 'Failed to save theme preset.');
-    } finally {
-      isSavingRef.current = false;
-    }
-  }, [activeSwatchId, clientContext, patchClientContext, updateMutation]);
-
-  const commitTokens = useCallback((
-    produceNextTokens: (current: ThemeTokenMap) => ThemeTokenMap,
-    options?: { recordHistory?: boolean; preferredMirrorKey?: string },
-  ) => {
-    const current = draftRef.current;
-    if (!current) {
-      return;
-    }
-
-    if (options?.recordHistory !== false && !isApplyingHistoryRef.current) {
-      pushHistorySnapshot(current.tokens);
-    }
-
-    const nextTokens = applyDraftTokens(
-      produceNextTokens(current.tokens),
-      { preferredMirrorKey: options?.preferredMirrorKey },
-    );
-
-    setDraft({
-      ...current,
-      tokens: nextTokens,
-    });
-    isDirtyRef.current = true;
-    setFormError(null);
-  }, [applyDraftTokens, pushHistorySnapshot]);
 
   useEffect(() => {
     if (!parseAppearanceEditId(pathSuffix)) {
@@ -178,171 +110,167 @@ export function useAppearancePage() {
     navigate(toMountPath(buildAppearanceListRelativePath(mountId)), { replace: true });
   }, [mountId, navigate, pathSuffix, toMountPath]);
 
-  useEffect(() => {
-    if (!detailQuery.data || detailQuery.data.id !== activeSwatchId) {
-      return;
-    }
+  const resetHistory = useCallback(() => {
+    pastRef.current = [];
+    futureRef.current = [];
+    setHistoryVersion((version) => version + 1);
+  }, []);
 
-    if (hydratedSwatchIdRef.current === activeSwatchId && draftRef.current) {
-      return;
-    }
-
-    const nextDraft = buildDraftFromPreset(detailQuery.data);
-    setDraft(nextDraft);
-    applyAppearanceLivePreview(nextDraft.tokens);
-    isDirtyRef.current = false;
+  const showDraft = useCallback((next: PortalThemeDraft, dirty: boolean) => {
+    setDraft(next);
+    setIsDirty(dirty);
     setFormError(null);
-    hydratedSwatchIdRef.current = activeSwatchId;
-    resetHistory();
-  }, [activeSwatchId, detailQuery.data, resetHistory]);
+  }, []);
 
+  // Load the selected portal's saved theme (or the platform default) into the editor.
   useEffect(() => {
-    if (!isDirtyRef.current || !draftRef.current?.tokens) {
-      return undefined;
+    const view = themeQuery.data;
+    if (!portalId || !view || view.portal !== portalId) {
+      return;
     }
+    if (hydratedPortalIdRef.current === portalId && draftRef.current) {
+      return;
+    }
+    hydratedPortalIdRef.current = portalId;
+    const theme = view.theme ?? DEFAULT_PORTAL_THEME;
+    showDraft({ accentHex: theme.accentHex, tokens: view.resolvedTokens ?? resolvePortalThemeTokens(theme) }, false);
+    resetHistory();
+  }, [portalId, resetHistory, showDraft, themeQuery.data]);
 
-    const timer = window.setTimeout(() => {
-      const currentDraft = draftRef.current;
-      if (!currentDraft?.tokens || !isDirtyRef.current) {
-        return;
-      }
-      void persistTokens(currentDraft.tokens);
-    }, AUTO_SAVE_DEBOUNCE_MS);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [draft?.tokens, persistTokens]);
+  // The Studio chrome previews the draft while the portal theme section is open.
+  useEffect(() => {
+    if (isEditingPortalTheme && draft) {
+      applyAppearanceLivePreview(draft.tokens);
+    } else {
+      setAppearanceLivePreviewTokens(null);
+    }
+  }, [draft, isEditingPortalTheme]);
 
   useEffect(() => () => {
     setAppearanceLivePreviewTokens(null);
   }, []);
 
-  const updateToken = useCallback((key: string, value: string) => {
-    commitTokens(
-      (tokens) => ({ ...tokens, [key]: value }),
-      { preferredMirrorKey: key },
-    );
-  }, [commitTokens]);
-
-  const regenerateFromBase = useCallback(() => {
+  const commit = useCallback((produce: (current: PortalThemeDraft) => PortalThemeDraft) => {
     const current = draftRef.current;
     if (!current) {
       return;
     }
+    pastRef.current = [...pastRef.current.slice(-(HISTORY_LIMIT - 1)), current];
+    futureRef.current = [];
+    setHistoryVersion((version) => version + 1);
+    showDraft(produce(current), true);
+  }, [showDraft]);
 
-    pushHistorySnapshot(current.tokens);
-    isDirtyRef.current = false;
-    isSavingRef.current = true;
-    void (async () => {
-      try {
-        const saved = await updateMutation.mutateAsync({
-          swatchId: activeSwatchId,
-          payload: { resetToDefaults: true },
-        });
-        const nextDraft = buildDraftFromPreset(saved);
-        setDraft(nextDraft);
-        applyAppearanceLivePreview(nextDraft.tokens);
-        persistThemeTokenMap(saved.tokens);
-        patchClientContext({
-          [THEME_PRESETS_CONTEXT_KEY]: upsertUserThemePresetTokens(
-            clientContext[THEME_PRESETS_CONTEXT_KEY],
-            activeSwatchId,
-            null,
-          ),
-        });
-        isDirtyRef.current = false;
-        setFormError(null);
-      } catch (error) {
-        setFormError(isApiError(error) ? formatApiErrorMessage(error) : 'Failed to reset theme preset.');
-      } finally {
-        isSavingRef.current = false;
-      }
-    })();
-  }, [activeSwatchId, clientContext, patchClientContext, pushHistorySnapshot, updateMutation]);
+  const updateToken = useCallback((key: string, value: string) => {
+    commit((current) => ({
+      ...current,
+      tokens: syncDerivedThemeTokens({ ...current.tokens, [key]: value }, { preferredMirrorKey: key }),
+    }));
+  }, [commit]);
 
-  const undo = useCallback(() => {
-    const previous = pastTokensRef.current.pop();
+  /** A new accent derives every color again; earlier single-color edits are dropped (undo brings them back). */
+  const setPortalAccent = useCallback((accentHex: string) => {
+    commit(() => draftFromAccent(accentHex.toUpperCase()));
+  }, [commit]);
+
+  const regenerateFromBase = useCallback(() => {
+    commit((current) => draftFromAccent(current.accentHex));
+  }, [commit]);
+
+  const stepHistory = useCallback((from: PortalThemeDraft[], to: PortalThemeDraft[]) => {
+    const target = from.pop();
     const current = draftRef.current;
-    if (!previous || !current) {
+    if (!target || !current) {
       return;
     }
+    to.push(current);
+    setHistoryVersion((version) => version + 1);
+    showDraft(target, true);
+  }, [showDraft]);
 
-    isApplyingHistoryRef.current = true;
-    futureTokensRef.current.push(cloneThemeTokens(current.tokens));
-    const nextTokens = applyDraftTokens(previous);
-    setDraft({
-      ...current,
-      tokens: nextTokens,
-    });
-    isDirtyRef.current = true;
-    setFormError(null);
-    bumpHistory();
-    isApplyingHistoryRef.current = false;
-  }, [applyDraftTokens, bumpHistory]);
+  const undo = useCallback(() => stepHistory(pastRef.current, futureRef.current), [stepHistory]);
+  const redo = useCallback(() => stepHistory(futureRef.current, pastRef.current), [stepHistory]);
 
-  const redo = useCallback(() => {
-    const next = futureTokensRef.current.pop();
+  const save = useCallback(async () => {
     const current = draftRef.current;
-    if (!next || !current) {
+    if (!current || !portalId) {
       return;
     }
-
-    isApplyingHistoryRef.current = true;
-    pastTokensRef.current.push(cloneThemeTokens(current.tokens));
-    const nextTokens = applyDraftTokens(next);
-    setDraft({
-      ...current,
-      tokens: nextTokens,
-    });
-    isDirtyRef.current = true;
-    setFormError(null);
-    bumpHistory();
-    isApplyingHistoryRef.current = false;
-  }, [applyDraftTokens, bumpHistory]);
-
-  const retryLoad = useCallback(() => {
-    void detailQuery.refetch();
-  }, [detailQuery]);
-
-  const reloadSavedPreset = useCallback(async () => {
-    setFormError(null);
     try {
-      const result = await detailQuery.refetch();
-      const preset = result.data;
-      if (!preset || preset.id !== activeSwatchId) {
-        return;
-      }
-      const nextDraft = buildDraftFromPreset(preset);
-      setDraft(nextDraft);
-      applyAppearanceLivePreview(nextDraft.tokens);
-      isDirtyRef.current = false;
-      resetHistory();
-    } catch {
-      setFormError('Failed to reload saved theme preset.');
+      const view = await saveMutation.mutateAsync({ accentHex: current.accentHex, tokens: overridesOf(current) });
+      showDraft({ accentHex: view.theme?.accentHex ?? current.accentHex, tokens: view.resolvedTokens ?? current.tokens }, false);
+    } catch (error) {
+      setFormError(error instanceof PortalThemeSaveError || error instanceof Error ? error.message : 'Failed to save portal theme.');
     }
-  }, [activeSwatchId, detailQuery, resetHistory]);
+  }, [portalId, saveMutation, showDraft]);
 
-  const canUndo = useMemo(() => pastTokensRef.current.length > 0, [historyVersion]);
-  const canRedo = useMemo(() => futureTokensRef.current.length > 0, [historyVersion]);
+  const resetToDefault = useCallback(async () => {
+    if (!portalId) {
+      return;
+    }
+    try {
+      await resetMutation.mutateAsync();
+      showDraft(draftFromAccent(DEFAULT_PORTAL_THEME.accentHex), false);
+      resetHistory();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Failed to reset portal theme.');
+    }
+  }, [portalId, resetHistory, resetMutation, showDraft]);
+
+  const selectPortal = useCallback((id: string) => {
+    if (id === portalId) {
+      return;
+    }
+    hydratedPortalIdRef.current = null;
+    setDraft(null);
+    setIsDirty(false);
+    setFormError(null);
+    setSelectedPortalId(id);
+  }, [portalId]);
+
+  const saveStudioDefaultAccent = useCallback(async (accentHex: string) => {
+    try {
+      await studioAccentMutation.mutateAsync(accentHex);
+      setFormError(null);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Failed to save the Studio default accent.');
+    }
+  }, [studioAccentMutation]);
+
+  const contrast = useMemo(() => (draft ? checkPortalThemeContrast(draft.tokens) : []), [draft]);
+  const canUndo = useMemo(() => pastRef.current.length > 0, [historyVersion]);
+  const canRedo = useMemo(() => futureRef.current.length > 0, [historyVersion]);
 
   return {
-    swatchId: activeSwatchId,
+    isAdmin,
+    portals,
+    portalId,
+    selectPortal,
+    setEditingPortalTheme,
     draft,
+    isDirty,
+    hasSavedTheme: Boolean(themeQuery.data?.theme),
+    contrast,
+    canSave: isDirty && contrast.every((pair) => pair.ok),
     formError,
     updateToken,
+    setPortalAccent,
     regenerateFromBase,
-    reloadSavedPreset,
     undo,
     redo,
     canUndo,
     canRedo,
-    isEditorLoading: detailQuery.isLoading || !draft,
-    isEditorError: detailQuery.isError,
-    editorErrorMessage: detailQuery.error?.message,
-    isPersisting: updateMutation.isPending,
-    isRefreshing: detailQuery.isFetching,
-    retryLoad,
+    save,
+    resetToDefault,
+    isSaving: saveMutation.isPending || resetMutation.isPending,
+    isThemeLoading: Boolean(portalId) && (themeQuery.isLoading || !draft),
+    isThemeError: themeQuery.isError,
+    themeErrorMessage: themeQuery.error?.message,
+    retryLoad: () => void themeQuery.refetch(),
+    isRefreshing: themeQuery.isFetching,
+    studioDefaultAccentHex: studioQuery.data?.studioDefaultAccentHex ?? null,
+    saveStudioDefaultAccent,
+    isSavingStudioDefaultAccent: studioAccentMutation.isPending,
     pathname: location.pathname,
   };
 }

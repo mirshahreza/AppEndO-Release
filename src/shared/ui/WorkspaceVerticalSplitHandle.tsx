@@ -55,7 +55,7 @@ function CollapseArrow({ direction }: { direction: 'left' | 'right' }) {
   return (
     <Icon
       aria-hidden="true"
-      className="pointer-events-none h-[17px] w-[17px] shrink-0 text-primary-700"
+      className="pointer-events-none h-[17px] w-[17px] shrink-0 text-primary-700 rtl:-scale-x-100"
       strokeWidth={3}
     />
   );

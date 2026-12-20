@@ -105,6 +105,8 @@ export const CULTURE_ACTION_FALLBACK_LABELS: Record<string, string> = {
   'actions.applied': 'Applied!',
   'actions.lock': 'Lock',
   'actions.unlock': 'Unlock',
+  'actions.new': 'New',
+  'actions.clearSelection': 'Clear selection',
   'feedback.saved': 'Saved successfully',
   'feedback.error': 'Something went wrong',
   'feedback.userCreated': 'User created successfully.',

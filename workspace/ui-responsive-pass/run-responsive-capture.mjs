@@ -1,5 +1,5 @@
 /**
- * Multi-viewport capture for appendo-qa-ui-responsive-pass (critic stays agent-driven).
+ * Multi-viewport capture for the appendo-ui responsive mode (critic stays agent-driven).
  * Usage: RESPONSIVE_ROUTES=/studio/users  or read RESPONSIVE_PAGE_KEY
  *        node workspace/ui-responsive-pass/run-responsive-capture.mjs
  */

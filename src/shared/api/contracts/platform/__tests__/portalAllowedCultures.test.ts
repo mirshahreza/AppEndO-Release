@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   isCultureAllowedForPortal,
   normalizePortalAllowedCultures,
-  resolvePortalFallbackCulture,
+  normalizePortalDefaultCulture,
+  resolvePortalDefaultCulture,
   validatePortalAllowedCulturesField,
+  validatePortalDefaultCultureField,
 } from '../portalAllowedCultures';
-import { validateExperienceManifest } from '../experienceManifest';
+import { validateExperienceManifest, validatePortalSegmentSlug } from '../experienceManifest';
 
 describe('portalAllowedCultures', () => {
   it('normalizes ids and treats empty as all cultures', () => {
@@ -29,11 +31,41 @@ describe('portalAllowedCultures', () => {
     expect(isCultureAllowedForPortal(['us', 'iq'], 'iq')).toBe(true);
   });
 
-  it('picks the fallback culture', () => {
-    expect(resolvePortalFallbackCulture(['iq', 'us'], ['us', 'ir', 'iq'], 'us')).toBe('us');
-    expect(resolvePortalFallbackCulture(['iq'], ['us', 'ir', 'iq'], 'us')).toBe('iq');
-    expect(resolvePortalFallbackCulture(['de'], ['us'], 'us')).toBeNull();
-    expect(resolvePortalFallbackCulture(null, ['us'], 'us')).toBeNull();
+  it('picks the portal default culture in order', () => {
+    const enabled = ['us', 'ir', 'iq'];
+    // portal default first
+    expect(resolvePortalDefaultCulture({ defaultCulture: 'ir' }, enabled, 'us')).toBe('ir');
+    expect(resolvePortalDefaultCulture({ allowedCultures: ['iq', 'ir'], defaultCulture: 'ir' }, enabled, 'us')).toBe('ir');
+    // then the app default, when allowed
+    expect(resolvePortalDefaultCulture({}, enabled, 'us')).toBe('us');
+    expect(resolvePortalDefaultCulture({ allowedCultures: ['iq', 'us'] }, enabled, 'us')).toBe('us');
+    // then the first allowed enabled culture
+    expect(resolvePortalDefaultCulture({ allowedCultures: ['iq'] }, enabled, 'us')).toBe('iq');
+    expect(resolvePortalDefaultCulture({ allowedCultures: ['de', 'iq'] }, enabled, 'us')).toBe('iq');
+    // a disabled or locked portal default is skipped
+    expect(resolvePortalDefaultCulture({ defaultCulture: 'de' }, enabled, 'us')).toBe('us');
+    expect(resolvePortalDefaultCulture({ allowedCultures: ['iq'], defaultCulture: 'ir' }, enabled, 'us')).toBe('iq');
+    // nothing qualifies
+    expect(resolvePortalDefaultCulture({ allowedCultures: ['de'] }, ['us'], 'us')).toBeNull();
+  });
+
+  it('normalizes and validates the default culture', () => {
+    expect(normalizePortalDefaultCulture(' IR ')).toBe('ir');
+    expect(normalizePortalDefaultCulture('')).toBeNull();
+    expect(normalizePortalDefaultCulture(7)).toBeNull();
+    expect(validatePortalDefaultCultureField(undefined, null)).toBeNull();
+    expect(validatePortalDefaultCultureField(null, null)).toBeNull();
+    expect(validatePortalDefaultCultureField('ir', null)).toBeNull();
+    expect(validatePortalDefaultCultureField('ir', ['ir', 'us'])).toBeNull();
+    expect(validatePortalDefaultCultureField('ir', ['us'])).toMatch(/allowed cultures/);
+    expect(validatePortalDefaultCultureField('I!', null)).toMatch(/must match/);
+  });
+});
+
+describe('validatePortalSegmentSlug culture ids', () => {
+  it('rejects a segment that equals a culture id', () => {
+    expect(validatePortalSegmentSlug('ir', ['us', 'ir'])).toMatch(/culture id/);
+    expect(validatePortalSegmentSlug('crm', ['us', 'ir'])).toBeNull();
   });
 });
 
@@ -72,6 +104,31 @@ describe('validateExperienceManifest allowedCultures', () => {
   it('rejects invalid ids', () => {
     const result = validateExperienceManifest(
       { id: 'admin', cultureId: 'us', portals: [{ ...basePortal, allowedCultures: ['Us!'] }] },
+      { requireBuiltInPortals: false },
+    );
+    expect(result.valid).toBe(false);
+  });
+
+  it('keeps a default culture that is allowed', () => {
+    const result = validateExperienceManifest(
+      {
+        id: 'admin',
+        cultureId: 'us',
+        portals: [{ ...basePortal, allowedCultures: ['us', 'iq'], defaultCulture: 'IQ' }],
+      },
+      { requireBuiltInPortals: false },
+    );
+    expect(result.valid).toBe(true);
+    expect(findPortal(result)?.defaultCulture).toBe('iq');
+  });
+
+  it('rejects a default culture outside the allowed list', () => {
+    const result = validateExperienceManifest(
+      {
+        id: 'admin',
+        cultureId: 'us',
+        portals: [{ ...basePortal, allowedCultures: ['us'], defaultCulture: 'ir' }],
+      },
       { requireBuiltInPortals: false },
     );
     expect(result.valid).toBe(false);

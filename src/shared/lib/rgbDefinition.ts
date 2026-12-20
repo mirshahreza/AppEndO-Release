@@ -20,7 +20,7 @@ export type RgbVariableOption = {
 };
 
 export const DEFAULT_RGB_VARIABLES: readonly RgbVariableOption[] = [
-  { name: '--app-accent-rgb', label: 'Accent', fallback: '0 162 138' },
+  { name: '--app-accent-rgb', label: 'Accent', fallback: '7 132 136' },
   { name: '--app-accent-secondary-rgb', label: 'Secondary', fallback: '0 130 120' },
   { name: '--app-accent-tertiary-rgb', label: 'Tertiary', fallback: '0 110 150' },
 ];

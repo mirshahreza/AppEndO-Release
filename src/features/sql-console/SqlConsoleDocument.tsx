@@ -1,20 +1,19 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import type { OnMount } from '@monaco-editor/react';
 import { FileSpreadsheet, FileText, Play, Redo2, Save, Sparkles, Undo2, Waypoints } from 'lucide-react';
+import { useCultureT } from '../../core/culture/CultureContext';
 import { exportDesignerData } from '../../domain/component-designer/designerDataExport';
 import {
-  AppButton,
   PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS,
-  PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS,
-  PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
   PAGE_TOOLBAR_SINGLE_ROW_CLASS,
+  ToolbarActionGroup,
+  type ToolbarActionItem,
   WorkspaceHorizontalSplitHandle,
   showAppFeedbackToast,
   useWorkspaceHorizontalSplitPanel,
   WORKSPACE_SPLIT_PANEL_KEYS,
 } from '../../shared/ui';
 import { cn } from '../../lib/utils';
-import { pageGuideLocalProps } from '../../shared/ui/shell/pageGuide/pageGuideChrome';
 import { MonacoEditorPanel, setupSqlScriptEditorOnMount, SQL_SCRIPT_MONACO_OPTIONS } from '../../shared/ui/MonacoEditorPanel';
 import { DataSourceQueryResultView } from '../../shared/data-sources/DataSourceQueryResultView';
 import { getSqlConsoleResultRecords, sqlConsoleResultExportFilename } from './sqlConsoleResultExport';
@@ -53,6 +52,7 @@ export const SqlConsoleDocument: React.FC<SqlConsoleDocumentProps> = ({
   onApplySample,
   onRunSuggestedSql,
 }) => {
+  const t = useCultureT();
   const editorRef = useRef<SqlConsoleEditor | null>(null);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const onRunRef = useRef(onRun);
@@ -99,13 +99,13 @@ export const SqlConsoleDocument: React.FC<SqlConsoleDocumentProps> = ({
     setupSqlScriptEditorOnMount(editor, monaco);
     editor.addAction({
       id: 'sql-console.execute',
-      label: 'Run',
+      label: t('sqlConsole.toolbar.run'),
       keybindings: [monaco.KeyCode.F5, monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
       run: () => { onRunRef.current(); },
     });
     editor.onDidChangeModelContent(() => syncUndoRedo(editor));
     syncUndoRedo(editor);
-  }, [syncUndoRedo]);
+  }, [syncUndoRedo, t]);
 
   const handleExportResults = useCallback(async (format: 'xlsx' | 'csv') => {
     if (resultRows.length === 0 || exportingFormat) {
@@ -118,137 +118,110 @@ export const SqlConsoleDocument: React.FC<SqlConsoleDocumentProps> = ({
         rows: resultRows,
         filename: sqlConsoleResultExportFilename(tab.name),
       });
-      showAppFeedbackToast(format === 'xlsx' ? 'Excel downloaded.' : 'CSV downloaded.', { type: 'success' });
+      showAppFeedbackToast(t(format === 'xlsx' ? 'sqlConsole.export.excelDownloaded' : 'sqlConsole.export.csvDownloaded'), { type: 'success' });
     } catch (error) {
-      showAppFeedbackToast(error instanceof Error ? error.message : 'Export failed.', { type: 'error' });
+      showAppFeedbackToast(error instanceof Error ? error.message : t('sqlConsole.export.failed'), { type: 'error' });
     } finally {
       setExportingFormat(null);
     }
-  }, [exportingFormat, resultRows, tab.name]);
+  }, [exportingFormat, resultRows, t, tab.name]);
+
+  const toolbarActions: ToolbarActionItem[] = [
+    {
+      id: 'undo',
+      label: t('sqlConsole.toolbar.undo'),
+      title: t('sqlConsole.toolbar.undoTitle'),
+      guideHint: t('sqlConsole.toolbar.undoGuide'),
+      icon: <Undo2 className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden />,
+      intent: 'utility',
+      disabled: !canUndo,
+      onClick: handleUndo,
+      priority: 'low',
+      group: 'history',
+    },
+    {
+      id: 'redo',
+      label: t('sqlConsole.toolbar.redo'),
+      title: t('sqlConsole.toolbar.redoTitle'),
+      guideHint: t('sqlConsole.toolbar.redoGuide'),
+      icon: <Redo2 className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden />,
+      intent: 'utility',
+      disabled: !canRedo,
+      onClick: handleRedo,
+      priority: 'low',
+      group: 'history',
+    },
+    ...(hasExecutedQuery ? [
+      {
+        id: 'export-excel',
+        label: t('sqlConsole.toolbar.exportExcel'),
+        icon: <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />,
+        intent: 'utility' as const,
+        disabled: !canExportResults,
+        loading: exportingFormat === 'xlsx',
+        onClick: () => { void handleExportResults('xlsx'); },
+        priority: 'low' as const,
+        group: 'export',
+      },
+      {
+        id: 'export-csv',
+        label: t('sqlConsole.toolbar.exportCsv'),
+        icon: <FileText className="h-3.5 w-3.5" aria-hidden />,
+        intent: 'utility' as const,
+        disabled: !canExportResults,
+        loading: exportingFormat === 'csv',
+        onClick: () => { void handleExportResults('csv'); },
+        priority: 'low' as const,
+        group: 'export',
+      },
+    ] : []),
+    ...(canExplain ? [{
+      id: 'explain',
+      label: t('sqlConsole.toolbar.explain'),
+      title: t('sqlConsole.toolbar.explainTitle'),
+      icon: <Waypoints className="h-3.5 w-3.5" aria-hidden />,
+      intent: 'secondary' as const,
+      disabled: !canRun,
+      onClick: onExplain,
+      priority: 'high' as const,
+    }] : []),
+    ...(showAi ? [{
+      id: 'assistant',
+      label: t('sqlConsole.toolbar.assistant'),
+      title: t(aiOpen ? 'sqlConsole.toolbar.hideAi' : 'sqlConsole.toolbar.showAi'),
+      icon: <Sparkles className="h-3.5 w-3.5" aria-hidden />,
+      intent: aiOpen ? 'toggle-on' as const : 'toggle-off' as const,
+      onClick: () => setAiOpen((open) => !open),
+      priority: 'high' as const,
+    }] : []),
+    {
+      id: 'save',
+      label: t('actions.save'),
+      title: t('sqlConsole.toolbar.saveTitle'),
+      icon: <Save className="h-3.5 w-3.5" aria-hidden />,
+      intent: 'secondary',
+      onClick: onSave,
+      priority: 'high',
+    },
+    {
+      id: 'run',
+      label: t('sqlConsole.toolbar.run'),
+      title: t('sqlConsole.toolbar.runTitle'),
+      icon: <Play className="h-3.5 w-3.5" aria-hidden />,
+      intent: 'primary',
+      disabled: !canRun,
+      onClick: onRun,
+      priority: 'always',
+    },
+  ];
 
   return (
     <div className="flex h-full min-h-0 flex-1">
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <div className={cn(PAGE_TOOLBAR_SINGLE_ROW_CLASS, 'relative z-20 min-w-0')}>
-        <div className={PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS}>
-          <AppButton
-            type="button"
-            intent="primary"
-            size="sm"
-            className="shrink-0"
-            disabled={!canRun}
-            onClick={onRun}
-            aria-label="Run query (F5 or Ctrl+Enter)"
-            title="Run query (F5 or Ctrl+Enter)"
-          >
-            <Play className="h-3.5 w-3.5" />
-            Run
-          </AppButton>
-          {canExplain ? (
-            <AppButton
-              type="button"
-              intent="secondary"
-              size="sm"
-              className="shrink-0"
-              disabled={!canRun}
-              onClick={onExplain}
-              aria-label="Explain query plan"
-              title="Show the query plan for this SQL"
-            >
-              <Waypoints className="h-3.5 w-3.5" />
-              Explain
-            </AppButton>
-          ) : null}
-          <span className={PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS} aria-hidden="true" />
-          <AppButton
-            size="icon-md"
-            intent="utility"
-            className="shrink-0"
-            aria-label="Undo"
-            title="Undo (Ctrl+Z)"
-            disabled={!canUndo}
-            onClick={handleUndo}
-            {...pageGuideLocalProps(
-              'Undo',
-              'Revert the last SQL editor change in this tab.',
-              21,
-            )}
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-          </AppButton>
-          <AppButton
-            size="icon-md"
-            intent="utility"
-            className="shrink-0"
-            aria-label="Redo"
-            title="Redo (Ctrl+Y)"
-            disabled={!canRedo}
-            onClick={handleRedo}
-            {...pageGuideLocalProps(
-              'Redo',
-              'Restore the last undone SQL editor change in this tab.',
-              22,
-            )}
-          >
-            <Redo2 className="h-3.5 w-3.5" />
-          </AppButton>
-        </div>
-        <div className={PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS}>
-          {showAi ? (
-            <>
-              <AppButton
-                size="icon-md"
-                intent={aiOpen ? 'toggle-on' : 'toggle-off'}
-                aria-label={aiOpen ? 'Hide AI assistant' : 'Show AI assistant'}
-                title={aiOpen ? 'Hide AI assistant' : 'Show AI assistant'}
-                aria-pressed={aiOpen}
-                onClick={() => setAiOpen((open) => !open)}
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-              </AppButton>
-              <span className={PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS} aria-hidden="true" />
-            </>
-          ) : null}
-          {hasExecutedQuery ? (
-            <>
-              <AppButton
-                type="button"
-                size="icon-md"
-                intent="utility"
-                className="shrink-0"
-                disabled={!canExportResults}
-                onClick={() => { void handleExportResults('xlsx'); }}
-                aria-label="Export results to Excel"
-                title="Export results to Excel"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-              </AppButton>
-              <AppButton
-                type="button"
-                size="icon-md"
-                intent="utility"
-                className="shrink-0"
-                disabled={!canExportResults}
-                onClick={() => { void handleExportResults('csv'); }}
-                aria-label="Export results to CSV"
-                title="Export results to CSV"
-              >
-                <FileText className="h-3.5 w-3.5" />
-              </AppButton>
-              <span className={PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS} aria-hidden="true" />
-            </>
-          ) : null}
-          <AppButton
-            type="button"
-            intent="secondary"
-            size="sm"
-            onClick={onSave}
-            aria-label="Save script"
-            title="Save this query"
-          >
-            <Save className="h-3.5 w-3.5" />
-            Save
-          </AppButton>
+      {/* Editor toolbar: one action group (edit tools → secondary → Run last), one row at every width. */}
+      <div className={cn(PAGE_TOOLBAR_SINGLE_ROW_CLASS, 'relative z-20 min-w-0 flex-row items-center justify-end gap-3 py-0')}>
+        <div className={cn(PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS, 'w-full')}>
+          <ToolbarActionGroup ariaLabel={t('sqlConsole.toolbar.ariaLabel')} actions={toolbarActions} />
         </div>
       </div>
 
@@ -272,7 +245,7 @@ export const SqlConsoleDocument: React.FC<SqlConsoleDocumentProps> = ({
         <WorkspaceHorizontalSplitHandle
           {...editorHeightSplit.splitHandleProps}
           displayClassName="block"
-          title="Drag to resize the script and results panes"
+          title={t('sqlConsole.editor.resizeHandle')}
         />
 
         <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden">

@@ -18,8 +18,9 @@ afterEach(() => {
 });
 
 describe('atmosphereGeometry', () => {
-  it('defaults to on when the token is missing', () => {
-    expect(isAtmosphereGeometryOn(undefined)).toBe(true);
+  it('defaults to off when the token is missing (owner decision 3, #116)', () => {
+    expect(isAtmosphereGeometryOn(undefined)).toBe(false);
+    expect(isAtmosphereGeometryOn('')).toBe(false);
     expect(isAtmosphereGeometryOn('on')).toBe(true);
     expect(isAtmosphereGeometryOn('off')).toBe(false);
     expect(isAtmosphereGeometryOn('0')).toBe(false);

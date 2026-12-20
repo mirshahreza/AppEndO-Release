@@ -13,6 +13,7 @@ import type { AppTableGridColumnDef } from '../../shared/lib/appTableGridQuery';
 
 import { BuiltInBadge } from '../../shared/ui';
 import { NativeButton } from '../../shared/ui/NativeButton';
+import { TEXT_MUTED_CLASS, TEXT_STRONG_CLASS } from '../../shared/ui/neutralTones';
 import { APP_TABLE_GRID_NOTE_COLUMN_MAX_WIDTH } from '../../shared/ui/surfaceClasses';
 
 import type { RoleRecord } from './types';
@@ -20,7 +21,7 @@ import type { RoleRecord } from './types';
 import { AppGridRowActions, type GridRowActionItem } from '../../shared/ui/AppGridRowActions';
 import {
   DEFAULT_GRID_MAX_VISIBLE_ACTIONS,
-  gridActionsColumnWidth,
+  gridActionsColumnWidthForOverlayLastColumn,
   resolveGridActionSlotCount,
 } from '../../shared/lib/gridRowActions';
 const ROLE_TABLE_ICON_ACTION_COUNT = 6;
@@ -65,9 +66,9 @@ export function createRoleGridRowActions(
     },
     {
       id: 'history',
-      label: 'History',
+      label: t('roles.list.history'),
       icon: <History className="h-3.5 w-3.5" aria-hidden="true" />,
-      intent: 'utility',
+      intent: 'view',
       onClick: () => handlers.onOpenHistory(role),
     },
     {
@@ -128,7 +129,7 @@ export function createRoleGridColumns(
 
       headerClassName: 'text-start',
 
-      cellClassName: 'text-start font-mono text-lg font-bold tabular-nums text-slate-700 whitespace-nowrap',
+      cellClassName: `text-start text-xs tabular-nums ${TEXT_MUTED_CLASS} whitespace-nowrap`,
 
       renderCell: (role) => role.id,
 
@@ -166,13 +167,7 @@ export function createRoleGridColumns(
 
           className={cn(
 
-            'rounded-full px-2 py-0.5 font-mono text-[10px] font-bold underline-offset-2 disabled:cursor-default',
-
-            role.name === 'ADMIN'
-
-              ? 'bg-indigo-100 text-indigo-700'
-
-              : 'bg-cyan-100 text-cyan-700 hover:text-cyan-800',
+            `font-mono text-xs font-semibold ${TEXT_STRONG_CLASS} underline-offset-2 disabled:cursor-default`,
 
             isAdminRoleName(role.name) ? '' : 'hover:underline',
 
@@ -250,7 +245,7 @@ export function createRoleGridColumns(
 
       cellClassName: 'text-end',
 
-      width: gridActionsColumnWidth(
+      width: gridActionsColumnWidthForOverlayLastColumn(
         resolveGridActionSlotCount(ROLE_TABLE_ICON_ACTION_COUNT, DEFAULT_GRID_MAX_VISIBLE_ACTIONS),
       ),
 

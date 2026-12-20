@@ -4,6 +4,7 @@ import { cn } from '../../../lib/utils';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { useAuth } from '../../../contexts/AuthContext';
 import { AppButton, AppSearchBox } from '../../../shared/ui';
+import { TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 import type { FileManagerEntry } from '../../../shared/api/queries/file-manager';
 import { FILE_MANAGER_DRAG_MIME, getFileManagerEntryName, isFileManagerZipEntry } from '../constants';
 import type { FileManagerPageModel } from '../hooks/useFileManagerPage';
@@ -24,6 +25,8 @@ type FileManagerTreeRowProps = {
   isTreeViewAnchor?: boolean;
   isExpanded?: boolean;
   isLoading?: boolean;
+  /** Expanded directory whose listing loaded with no entries. */
+  isEmpty?: boolean;
   error?: string;
   onToggleExpand?: () => void;
   onSelect: () => void;
@@ -42,14 +45,16 @@ const FileManagerTreeRow: React.FC<FileManagerTreeRowProps> = ({
   isTreeViewAnchor = false,
   isExpanded = false,
   isLoading = false,
+  isEmpty = false,
   error,
   onToggleExpand,
   onSelect,
   onOpen,
   children,
 }) => {
+  const t = useCultureT();
   const isDirectory = kind === 'directory';
-  const isSelected = page.selectedPath === path;
+  const isSelected = page.selectedPath === path && page.selectedEntry != null;
   const isDragging = page.draggingPath === path;
   const isDropTarget = isDirectory && page.dropTargetPath === path;
   const isMoveLocked = Boolean(page.movingPath);
@@ -92,7 +97,7 @@ const FileManagerTreeRow: React.FC<FileManagerTreeRowProps> = ({
     <div>
       <div
         className={cn(
-          'group/tree-row flex h-6 w-full items-center gap-0.5 rounded px-1 text-left text-xs leading-none transition-colors',
+          'group/tree-row flex h-6 w-full items-center gap-0.5 rounded px-1 text-start text-xs leading-none transition-colors',
           isSelected ? 'bg-sky-50 text-sky-950' : 'text-slate-900 hover:bg-slate-50',
           isDragging && 'opacity-40',
           isDropTarget && 'bg-emerald-50 ring-1 ring-inset ring-emerald-300',
@@ -105,7 +110,7 @@ const FileManagerTreeRow: React.FC<FileManagerTreeRowProps> = ({
           <button
             type="button"
             className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-slate-600"
-            aria-label={isExpanded ? 'Collapse folder' : 'Expand folder'}
+            aria-label={isExpanded ? t('fileManager.tree.collapse') : t('fileManager.tree.expand')}
             onClick={onToggleExpand}
           >
             {isExpanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
@@ -124,7 +129,7 @@ const FileManagerTreeRow: React.FC<FileManagerTreeRowProps> = ({
               isMoveLocked ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing',
             )}
             aria-label={`Drag ${name}`}
-            title="Drag to move"
+            title={t('fileManager.tree.dragToMove')}
           >
             <GripVertical className="h-3 w-3" />
           </span>
@@ -165,6 +170,15 @@ const FileManagerTreeRow: React.FC<FileManagerTreeRowProps> = ({
         </p>
       ) : null}
 
+      {isEmpty && isExpanded && !isLoading && !error ? (
+        <p
+          className={cn('px-1 py-0.5 text-xs italic leading-snug', TEXT_MUTED_CLASS)}
+          style={{ paddingInlineStart: `${rowIndent + 14}px` }}
+        >
+          {t('fileManager.tree.emptyFolder')}
+        </p>
+      ) : null}
+
       {children}
     </div>
   );
@@ -190,6 +204,7 @@ const FileManagerTreeNode: React.FC<FileManagerTreeNodeProps> = ({ page, entry, 
       extension={entry.extension}
       isExpanded={isExpanded}
       isLoading={Boolean(page.treeLoadingPaths[entry.path])}
+      isEmpty={page.treeEntriesByPath[entry.path]?.length === 0}
       error={page.treeErrorsByPath[entry.path]}
       onToggleExpand={() => page.toggleExpanded(entry.path)}
       onSelect={() => page.handleSelectPath(entry.path, entry.kind)}
@@ -235,8 +250,8 @@ export const FileManagerTreePanel: React.FC<FileManagerTreePanelProps> = ({ page
       <AppSearchBox
         value={page.searchQuery}
         onChange={page.setSearchQuery}
-        placeholder="files…"
-        ariaLabel="Search files"
+        placeholder={t('fileManager.search.placeholder')}
+        ariaLabel={t('fileManager.search.aria')}
         className={FILE_MANAGER_HEADER_BAR_OVERRIDES}
       />
 
@@ -245,17 +260,24 @@ export const FileManagerTreePanel: React.FC<FileManagerTreePanelProps> = ({ page
           {enabledRoots.map((root) => (
             <AppButton
               key={root.id}
-              intent="utility"
+              intent={displayTreeRootPath === root.relativePath ? 'toggle-on' : 'toggle-off'}
               size="sm"
+              aria-pressed={displayTreeRootPath === root.relativePath}
               onClick={() => page.handleSelectPath(root.relativePath, 'directory')}
             >
               {root.label}
             </AppButton>
           ))}
           {isAdmin ? (
-            <AppButton intent="utility" size="sm" onClick={page.openStorageRootsDialog}>
-              <Settings2 className="h-3.5 w-3.5" />
-              {t('fileManager.storageRoots.manage')}
+            <AppButton
+              intent="utility"
+              size="icon-sm"
+              className="ms-auto"
+              onClick={page.openStorageRootsDialog}
+              title={t('fileManager.storageRoots.manage')}
+              aria-label={t('fileManager.storageRoots.manage')}
+            >
+              <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
             </AppButton>
           ) : null}
         </div>
@@ -302,6 +324,7 @@ export const FileManagerTreePanel: React.FC<FileManagerTreePanelProps> = ({ page
           isTreeViewAnchor={isTreeViewAnchored}
           isExpanded={isRootExpanded}
           isLoading={Boolean(page.treeLoadingPaths[displayTreeRootPath])}
+          isEmpty={page.treeEntriesByPath[displayTreeRootPath]?.length === 0}
           error={page.treeErrorsByPath[displayTreeRootPath]}
           onToggleExpand={() => page.toggleExpanded(displayTreeRootPath)}
           onSelect={() => page.handleSelectPath(displayTreeRootPath, 'directory')}

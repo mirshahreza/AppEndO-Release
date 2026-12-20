@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BookOpen, Pencil } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import {
   AppButton,
   FormSection,
@@ -15,9 +16,6 @@ import {
 } from '../../../shared/data-studio/modelerChipStyles';
 import { isModelStoryEmpty } from '../../../shared/lib/edgeModelStory';
 
-const STORY_SECTION_HINT =
-  'Use this for business rules, descriptions, relationships to other entities, interactions, flows, and anything else about this entity. Later, the AI assistant will rely on it heavily to understand what responsibilities the application carries at this point.';
-
 type EdgeModelModelerStorySectionProps = {
   modeler: EdgeModelModelerModel;
 };
@@ -25,6 +23,7 @@ type EdgeModelModelerStorySectionProps = {
 export const EdgeModelModelerStorySection: React.FC<EdgeModelModelerStorySectionProps> = ({
   modeler,
 }) => {
+  const t = useCultureT();
   const draft = modeler.draft!;
   const [storyEditOpen, setStoryEditOpen] = useState(false);
   const storyMarkdown = draft.studio.story.trim();
@@ -33,16 +32,16 @@ export const EdgeModelModelerStorySection: React.FC<EdgeModelModelerStorySection
   return (
     <>
       <FormSection
-        title="Story"
+        title={t('dataStudio.modeler.story.title')}
         ink="complement"
         divided
-        hint={STORY_SECTION_HINT}
+        hint={t('dataStudio.modeler.story.hint')}
         headerExtra={(
           <AppButton
             intent="secondary"
             size="icon-sm"
-            aria-label="Edit story"
-            title="Edit story"
+            aria-label={t('dataStudio.modeler.story.edit')}
+            title={t('dataStudio.modeler.story.edit')}
             onClick={() => setStoryEditOpen(true)}
           >
             <Pencil className="h-3.5 w-3.5" />
@@ -57,24 +56,25 @@ export const EdgeModelModelerStorySection: React.FC<EdgeModelModelerStorySection
           >
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
               <BookOpen className={cn('h-3.5 w-3.5', MODELER_NEUTRAL_ICON_CLASS)} aria-hidden="true" />
-              No story yet
+              {t('dataStudio.modeler.story.emptyTitle')}
             </span>
             <span className={cn('ps-[4px]', MODELER_CAPTION_CLASS)}>
-              Add a Markdown description for operators and builders.
+              {t('dataStudio.modeler.story.emptyHint')}
             </span>
           </button>
         ) : (
-          <MarkdownPreview content={storyMarkdown} />
+          // Story text is authored content: it takes its own direction, not the page's.
+          <MarkdownPreview content={storyMarkdown} dir="auto" />
         )}
       </FormSection>
 
       <MarkdownEditDialog
         open={storyEditOpen}
-        title="Edit story"
+        title={t('dataStudio.modeler.story.edit')}
         initialValue={draft.studio.story}
         onClose={() => setStoryEditOpen(false)}
         onSave={modeler.updateStudioStory}
-        placeholder="Write the model story in Markdown…"
+        placeholder={t('dataStudio.modeler.story.placeholder')}
       />
     </>
   );

@@ -1,5 +1,6 @@
 import {
   buildAccentCssVars,
+  DEFAULT_ACCENT_HEX,
   harmonizeAccentHex,
   persistAccentCssVars,
   type AccentPaletteSource,
@@ -357,7 +358,7 @@ const rgbTokenToCssColor = (value: string): string => {
 export const rgbTokenToHex = (value: string): string => {
   const parts = value.trim().split(/\s+/).map((part) => Number.parseInt(part, 10));
   if (parts.length !== 3 || parts.some((part) => Number.isNaN(part))) {
-    return '#00A28A';
+    return DEFAULT_ACCENT_HEX;
   }
   const [red, green, blue] = parts;
   return `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
@@ -366,7 +367,7 @@ export const rgbTokenToHex = (value: string): string => {
 export const hexToRgbToken = (hex: string): string => {
   const normalized = hex.trim().replace(/^#/, '');
   if (!/^[0-9a-f]{6}$/i.test(normalized)) {
-    return '0 162 138';
+    return hexToRgbToken(DEFAULT_ACCENT_HEX);
   }
   const red = Number.parseInt(normalized.slice(0, 2), 16);
   const green = Number.parseInt(normalized.slice(2, 4), 16);

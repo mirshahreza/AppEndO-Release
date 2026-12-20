@@ -1,4 +1,7 @@
-/** Theme Designer token that shows or hides AtmosphereBackdrop in the studio shell. */
+/**
+ * Theme Designer token that shows or hides AtmosphereBackdrop in the studio shell.
+ * Default off (owner decision 3, #116): shapes show only when a theme sets the token to \on\.
+ */
 
 export const ATMOSPHERE_GEOMETRY_TOKEN_KEY = '--app-atmosphere-geometry';
 export const ATMOSPHERE_GEOMETRY_ON = 'on';
@@ -7,7 +10,7 @@ export const ATMOSPHERE_GEOMETRY_DOCUMENT_ATTR = 'data-atmosphere-geometry';
 
 export const isAtmosphereGeometryOn = (value: string | undefined | null): boolean => {
   const normalized = value?.trim().toLowerCase();
-  return normalized !== ATMOSPHERE_GEOMETRY_OFF && normalized !== '0';
+  return normalized === ATMOSPHERE_GEOMETRY_ON || normalized === '1';
 };
 
 export const atmosphereGeometryTokenValue = (enabled: boolean): string => (

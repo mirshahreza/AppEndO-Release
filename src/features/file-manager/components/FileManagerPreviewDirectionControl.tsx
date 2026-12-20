@@ -1,4 +1,5 @@
 import React from 'react';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import { AppButton } from '../../../shared/ui';
 import type { FileManagerPreviewDirectionOverride } from '../textPreview';
@@ -19,11 +20,13 @@ export const FileManagerPreviewDirectionControl: React.FC<FileManagerPreviewDire
   value,
   onChange,
   className,
-}) => (
+}) => {
+  const t = useCultureT();
+  return (
   <div
     className={cn('inline-flex items-center gap-0.5 rounded-md border border-slate-200 bg-white p-0.5', className)}
     role="group"
-    aria-label="Preview text direction"
+    aria-label={t('fileManager.preview.direction')}
   >
     {OPTIONS.map((option) => (
       <AppButton
@@ -39,4 +42,5 @@ export const FileManagerPreviewDirectionControl: React.FC<FileManagerPreviewDire
       </AppButton>
     ))}
   </div>
-);
+  );
+};

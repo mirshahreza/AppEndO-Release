@@ -70,6 +70,11 @@ export type PlatformShell = {
   brand?: PortalBrand | null;
   /** Culture pack ids this portal serves. Null/omitted → every enabled culture (see `portalAllowedCultures.ts`). */
   allowedCultures?: string[] | null;
+  /**
+   * Culture pack id the portal opens with when the URL has no culture. Null/omitted → the
+   * app default culture (see `resolvePortalDefaultCulture`).
+   */
+  defaultCulture?: string | null;
   auth?: PlatformRouteBindingAuth | null;
   /** Navigation manifest id in platform-registry/navigation */
   navigationRef?: string | null;

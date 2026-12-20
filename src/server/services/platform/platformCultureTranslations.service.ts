@@ -30,6 +30,10 @@ import { buildSeedCultureTranslationBundles } from './platformCultureTranslation
 import { upsertDataHelpTranslation } from './dataHelpTranslations.service';
 import { mergeRepoProductCultureOverlays } from '../../../core/culture/cultureTranslationLayers';
 import {
+  mergePackageCultureTranslations,
+  packageCultureTranslationsTag,
+} from '../package-runtime/packageCultureTranslations.service';
+import {
   ensureRepoProductCultureOverlaysLoaded,
   getRepoProductCultureOverlays,
 } from '../../../core/culture/repoProductCultureOverlays';
@@ -100,9 +104,10 @@ export class PlatformCultureTranslationsService {
     // Repo product overlays (primary product, then the vertical) go on top of the
     // stored bundle. Admin overrides (cultureOverrides) are applied by the client after this,
     // so the order is: base -> product overlays -> admin overrides, same as the client.
+    // Installed packages' own translations go between the stored bundle and the repo overlays.
     const bundle = mergeRepoProductCultureOverlays(
       normalized,
-      storedBundle,
+      mergePackageCultureTranslations(normalized, storedBundle),
       getRepoProductCultureOverlays(),
     );
     if (Object.keys(bundle).length === 0) {
@@ -155,9 +160,11 @@ export class PlatformCultureTranslationsService {
   }
 }
 
-export function cultureBundleEntityTag(revision: number, bundleId: string): string {
+/** `packagesTag` (installed packages' translations) is left out when no package ships any. */
+export function cultureBundleEntityTag(revision: number, bundleId: string, packagesTag = ''): string {
   const merged = bundleId !== MASTER_TRANSLATION_BUNDLE_ID ? '-merged' : '';
-  return `"ct-${revision}-${bundleId}${merged}"`;
+  const packages = packagesTag ? `-p${packagesTag}` : '';
+  return `"ct-${revision}-${bundleId}${merged}${packages}"`;
 }
 
 export function cultureBundleCacheControl(): string {
@@ -190,7 +197,7 @@ function normalizeCultureBundleId(bundleId: string): string {
 }
 
 function builtCultureBundleCacheKey(revision: number, bundleId: string): string {
-  return `${revision}:${normalizeCultureBundleId(bundleId)}`;
+  return `${revision}:${normalizeCultureBundleId(bundleId)}:${packageCultureTranslationsTag()}`;
 }
 
 /** ETag from the in-memory revision. Does not read settings or rebuild the bundle. */
@@ -199,7 +206,7 @@ export function peekCultureTranslationBundleEtag(bundleId: string): string | nul
   if (revision <= 0) {
     return null;
   }
-  return cultureBundleEntityTag(revision, normalizeCultureBundleId(bundleId));
+  return cultureBundleEntityTag(revision, normalizeCultureBundleId(bundleId), packageCultureTranslationsTag());
 }
 
 export function resetCultureTranslationBundleBuildStateForTests(): void {
@@ -254,7 +261,7 @@ export function storeBuiltCultureTranslationBundle(
   const built: BuiltCultureTranslationBundle = {
     revision: body.revision,
     bundleId: body.bundleId,
-    etag: cultureBundleEntityTag(body.revision, body.bundleId),
+    etag: cultureBundleEntityTag(body.revision, body.bundleId, packageCultureTranslationsTag()),
     json,
     gzip: gzipSync(json),
   };

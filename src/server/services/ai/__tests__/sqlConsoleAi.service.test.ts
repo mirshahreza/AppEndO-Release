@@ -234,7 +234,8 @@ describe('SqlConsoleAiService', () => {
 
     await service.assist({ prompt: 'orders created by me', dataSourceId: 'ds-1' });
 
-    expect(executeSpy).not.toHaveBeenCalled();
+    // #112 Phase 5b — only the plan of the suggested SQL is asked for (EXPLAIN), never rows.
+    expect(executeSpy.mock.calls.filter(([input]) => !/^\s*EXPLAIN\b/i.test(String((input as { sql: string }).sql)))).toEqual([]);
     const userContent = vi.mocked(aiManager.processChat).mock.calls[0][0].at(-1)?.content ?? '';
     expect(userContent).not.toContain('Reference data for base_users');
   });
@@ -374,7 +375,8 @@ describe('SqlConsoleAiService', () => {
       } as unknown as AiSettings);
       await service.assist({ prompt: 'open orders', dataSourceId: 'ds-1' });
 
-      expect(fakeDataSourcesService.executeDataSourceQuery).not.toHaveBeenCalled();
+      expect(vi.mocked(fakeDataSourcesService.executeDataSourceQuery).mock.calls
+        .filter(([input]) => !/^\s*EXPLAIN\b/i.test(String((input as { sql: string }).sql)))).toEqual([]);
       expect(lastUserContent()).not.toContain('Reference data for statuses');
       expect(lastUserContent()).toContain('TABLE statuses');
     });
@@ -392,6 +394,43 @@ describe('SqlConsoleAiService', () => {
 
       expect(lastUserContent()).toContain('"owner_name":"Sara Ahmadi"');
       expect(lastUserContent()).toContain('09121234567');
+    });
+  });
+
+  describe('#112 Phase 5b — lookups and checked SQL', () => {
+    it('lets the model look things up first and puts what it found into the answer request', async () => {
+      const chatWithTools = vi.fn()
+        .mockResolvedValueOnce({ text: '', toolCalls: [{ id: 'c1', name: 'describe_object', args: { name: 'orders' } }] })
+        .mockResolvedValueOnce({ text: 'orders has id and email.' });
+      vi.mocked(aiManager.resolveModel).mockReturnValue({ entry: CHAT_MODEL, provider: { chatWithTools } } as never);
+      const result = await service.assist({ prompt: 'newest orders', dataSourceId: 'ds-1' });
+
+      expect(chatWithTools).toHaveBeenCalledTimes(2);
+      const toolResult = chatWithTools.mock.calls[1][0].at(-1);
+      expect(toolResult).toMatchObject({ role: 'tool', toolCallId: 'c1', name: 'describe_object' });
+      expect(toolResult.content).toContain('TABLE orders');
+      const userContent = vi.mocked(aiManager.processChat).mock.calls[0][0].at(-1)?.content ?? '';
+      expect(userContent).toContain('What lookups found');
+      expect(userContent).toContain('Summary: orders has id and email.');
+      expect(result.body.knowledge).toEqual({ linking: 'all', lookups: 1, examples: [], reportedQuestions: [] });
+      vi.mocked(aiManager.resolveModel).mockReset();
+    });
+
+    it('sends a statement that fails its check back once, and returns the fixed one with its check', async () => {
+      vi.mocked(aiManager.processChat)
+        .mockResolvedValueOnce('{"text":"Users","commands":["SELECT idd FROM users"]}')
+        .mockResolvedValueOnce('{"text":"Users","commands":["SELECT id FROM users"]}');
+      fakeDataSourcesService.executeDataSourceQuery = vi.fn().mockImplementation(async ({ sql }: { sql: string }) => {
+        if (sql.includes('idd')) throw new Error("column \"idd\" does not exist");
+        return { body: { success: true, data: [], count: 0, truncated: false } };
+      });
+      const result = await service.assist({ prompt: 'users', dataSourceId: 'ds-1' });
+
+      expect(aiManager.processChat).toHaveBeenCalledTimes(2);
+      const repairRequest = vi.mocked(aiManager.processChat).mock.calls[1][0].at(-1)?.content ?? '';
+      expect(repairRequest).toContain('column "idd" does not exist');
+      expect(result.body.commands).toEqual(['SELECT id FROM users']);
+      expect(result.body.checks).toEqual([{ command: 'SELECT id FROM users', ok: true, checked: 'explain', errors: [] }]);
     });
   });
 });

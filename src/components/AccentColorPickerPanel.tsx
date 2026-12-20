@@ -63,7 +63,7 @@ export const AccentColorPickerPanel: React.FC<AccentColorPickerPanelProps> = ({
         </div>
 
         <div className="px-3 py-3">
-          <div className="grid grid-cols-[52px_repeat(5,minmax(0,1fr))] items-center gap-x-1.5 gap-y-1.5">
+          <div className="grid grid-cols-[max-content_repeat(5,minmax(0,1fr))] items-center gap-x-1.5 gap-y-1.5">
             <div />
             {ACCENT_INTENSITY_LABELS.map((label) => (
               <div
@@ -79,7 +79,7 @@ export const AccentColorPickerPanel: React.FC<AccentColorPickerPanelProps> = ({
 
             {ACCENT_COLOR_MATRIX.map((row) => (
               <React.Fragment key={row.id}>
-                <div className="truncate pe-1 text-[10px] font-semibold text-slate-600">
+                <div className="whitespace-nowrap pe-1 text-[10px] font-semibold text-slate-600">
                   {row.name}
                 </div>
                 {row.swatches.map((swatch) => {

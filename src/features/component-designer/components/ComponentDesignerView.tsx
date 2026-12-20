@@ -1,6 +1,4 @@
 import * as React from 'react';
-import { CultureProvider } from '../../../core/culture/CultureContext';
-import { DEFAULT_PREVIEW_CULTURE_ID } from '../lib/designerPreviewSession';
 import type { UseDesignerStateResult } from '../hooks/useDesignerState';
 import type { UseDesignerVersionsResult } from '../hooks/useDesignerVersions';
 import { DesignerPaletteSidebar } from './DesignerPaletteSidebar';
@@ -24,8 +22,6 @@ type ComponentDesignerViewProps = UseDesignerStateResult
     isCatalogListMode?: boolean;
     onOpenLiveDesigner?: (draftId: string) => void;
   };
-
-const STUDIO_CULTURE_ID = DEFAULT_PREVIEW_CULTURE_ID;
 
 /** Client Components catalog list — Live Designer is the only editor surface. */
 export const ComponentDesignerView: React.FC<ComponentDesignerViewProps> = (props) => {
@@ -100,99 +96,97 @@ export const ComponentDesignerView: React.FC<ComponentDesignerViewProps> = (prop
   }, [draftDialogMode, handleDuplicateDraft, handleSaveEditDraft, setDraftTagsInput]);
 
   return (
-    <CultureProvider cultureId={STUDIO_CULTURE_ID}>
-      <div id="component-designer-page-wrapper" className={pageWrapperClassName}>
-        {designerToast ? <AppToast type={designerToast.type} text={designerToast.text} /> : null}
-        <div className="flex h-full min-h-0 flex-1 flex-col bg-white">
-          <DesignerPaletteSidebar
-            layout="page"
-            paletteSearch={state.paletteSearch}
-            onPaletteSearchChange={(value) => dispatch({ type: 'set-palette-search', value })}
-            onOpenCreate={openCreateWizard}
-            onRefreshComponents={handleRefreshComponents}
-            catalogKindFilter={catalogKindFilter}
-            onCatalogKindFilterChange={setCatalogKindFilter}
-            catalogBuiltInFilter={catalogBuiltInFilter}
-            onCatalogBuiltInFilterChange={setCatalogBuiltInFilter}
-            onEditComponent={handleEditComponent}
-            onEditComponentTags={handleEditComponentTags}
-            onDuplicateComponent={handleDuplicateComponent}
-            onDeleteComponent={handleDeleteComponent}
-            isComponentActionBusy={draftDialogBusy}
-            isDraftsLoading={isDraftsLoading}
-            groups={componentGroups}
-            activeDraftId={activeDraftId}
-            loadingComponentId={loadingComponentId}
-            onOpenLiveDesigner={onOpenLiveDesigner}
-            onOpenUnusedComponents={() => setIsUnusedComponentsDialogOpen(true)}
-          />
-        </div>
-
-        <CreateComponentWizardDialog
-          open={isCreateWizardOpen}
-          initialKind={createWizardKind}
-          onClose={() => setIsCreateWizardOpen(false)}
-          onComplete={(result) => {
-            setIsCreateWizardOpen(false);
-            handleCreateWizardComplete(result);
-          }}
-          tagSuggestions={tagSuggestions}
-        />
-
-        <DesignerDraftDialog
-          mode={draftDialogMode === 'duplicate' || draftDialogMode === 'edit' ? draftDialogMode : null}
-          busy={draftDialogBusy}
-          error={draftDialogError}
-          activeDraftId={activeDraftId}
-          activeComponentName={activeComponentName}
-          activePageKey={activeDraftSummary ? resolveDesignerDraftPageKey(activeDraftSummary) : null}
-          draftNameInput={draftNameInput}
-          onDraftNameInputChange={(value) => setDraftNameInput(sanitizeDesignerComponentNameInput(value))}
-          onClose={handleDraftDialogClose}
-          onCancel={handleCancelDraftDialog}
-          onSave={() => handleDraftDialogSave(draftTagsInput)}
-        />
-
-        <DesignerTagsDialog
-          open={draftDialogMode === 'tags'}
-          error={draftDialogError}
-          componentName={draftNameInput || activeComponentName}
-          tags={draftTagsInput}
-          suggestions={tagSuggestions}
-          onTagsChange={(tags) => {
-            setDraftTagsInput(tags);
-            void handleSaveComponentTags(tags);
-          }}
-          onClose={handleDraftDialogClose}
-        />
-
-        <DesignerDeleteComponentDialog
-          open={draftDialogMode === 'delete'}
-          busy={draftDialogBusy}
-          error={draftDialogError}
-          componentName={deleteTargetComponentName}
-          draftId={deleteTargetDraftId}
-          hasUnsavedChanges={hasUnsavedChanges && false}
-          onClose={handleCancelDraftDialog}
-          onCancel={handleCancelDraftDialog}
-          onConfirm={() => { void handleConfirmDeleteComponent(); }}
-        />
-
-        <DesignerUnsavedChangesDialog
-          open={isUnsavedChangesDialogOpen}
-          busy={draftDialogBusy}
-          onCancel={handleCancelUnsavedChangesDialog}
-          onDiscard={handleDiscardUnsavedChanges}
-          onSave={() => { void handleSaveUnsavedChanges(); }}
-        />
-
-        <DesignerUnusedComponentsDialog
-          open={isUnusedComponentsDialogOpen}
-          onClose={() => setIsUnusedComponentsDialogOpen(false)}
+    <div id="component-designer-page-wrapper" className={pageWrapperClassName}>
+      {designerToast ? <AppToast type={designerToast.type} text={designerToast.text} /> : null}
+      <div className="flex h-full min-h-0 flex-1 flex-col bg-white">
+        <DesignerPaletteSidebar
+          layout="page"
+          paletteSearch={state.paletteSearch}
+          onPaletteSearchChange={(value) => dispatch({ type: 'set-palette-search', value })}
+          onOpenCreate={openCreateWizard}
+          onRefreshComponents={handleRefreshComponents}
+          catalogKindFilter={catalogKindFilter}
+          onCatalogKindFilterChange={setCatalogKindFilter}
+          catalogBuiltInFilter={catalogBuiltInFilter}
+          onCatalogBuiltInFilterChange={setCatalogBuiltInFilter}
+          onEditComponent={handleEditComponent}
+          onEditComponentTags={handleEditComponentTags}
+          onDuplicateComponent={handleDuplicateComponent}
           onDeleteComponent={handleDeleteComponent}
-          isDeleteBusy={draftDialogBusy}
+          isComponentActionBusy={draftDialogBusy}
+          isDraftsLoading={isDraftsLoading}
+          groups={componentGroups}
+          activeDraftId={activeDraftId}
+          loadingComponentId={loadingComponentId}
+          onOpenLiveDesigner={onOpenLiveDesigner}
+          onOpenUnusedComponents={() => setIsUnusedComponentsDialogOpen(true)}
         />
       </div>
-    </CultureProvider>
+
+      <CreateComponentWizardDialog
+        open={isCreateWizardOpen}
+        initialKind={createWizardKind}
+        onClose={() => setIsCreateWizardOpen(false)}
+        onComplete={(result) => {
+          setIsCreateWizardOpen(false);
+          handleCreateWizardComplete(result);
+        }}
+        tagSuggestions={tagSuggestions}
+      />
+
+      <DesignerDraftDialog
+        mode={draftDialogMode === 'duplicate' || draftDialogMode === 'edit' ? draftDialogMode : null}
+        busy={draftDialogBusy}
+        error={draftDialogError}
+        activeDraftId={activeDraftId}
+        activeComponentName={activeComponentName}
+        activePageKey={activeDraftSummary ? resolveDesignerDraftPageKey(activeDraftSummary) : null}
+        draftNameInput={draftNameInput}
+        onDraftNameInputChange={(value) => setDraftNameInput(sanitizeDesignerComponentNameInput(value))}
+        onClose={handleDraftDialogClose}
+        onCancel={handleCancelDraftDialog}
+        onSave={() => handleDraftDialogSave(draftTagsInput)}
+      />
+
+      <DesignerTagsDialog
+        open={draftDialogMode === 'tags'}
+        error={draftDialogError}
+        componentName={draftNameInput || activeComponentName}
+        tags={draftTagsInput}
+        suggestions={tagSuggestions}
+        onTagsChange={(tags) => {
+          setDraftTagsInput(tags);
+          void handleSaveComponentTags(tags);
+        }}
+        onClose={handleDraftDialogClose}
+      />
+
+      <DesignerDeleteComponentDialog
+        open={draftDialogMode === 'delete'}
+        busy={draftDialogBusy}
+        error={draftDialogError}
+        componentName={deleteTargetComponentName}
+        draftId={deleteTargetDraftId}
+        hasUnsavedChanges={hasUnsavedChanges && false}
+        onClose={handleCancelDraftDialog}
+        onCancel={handleCancelDraftDialog}
+        onConfirm={() => { void handleConfirmDeleteComponent(); }}
+      />
+
+      <DesignerUnsavedChangesDialog
+        open={isUnsavedChangesDialogOpen}
+        busy={draftDialogBusy}
+        onCancel={handleCancelUnsavedChangesDialog}
+        onDiscard={handleDiscardUnsavedChanges}
+        onSave={() => { void handleSaveUnsavedChanges(); }}
+      />
+
+      <DesignerUnusedComponentsDialog
+        open={isUnusedComponentsDialogOpen}
+        onClose={() => setIsUnusedComponentsDialogOpen(false)}
+        onDeleteComponent={handleDeleteComponent}
+        isDeleteBusy={draftDialogBusy}
+      />
+    </div>
   );
 };

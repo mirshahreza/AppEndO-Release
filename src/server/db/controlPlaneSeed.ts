@@ -185,11 +185,6 @@ const SETTINGS_ATTRIBUTE_SEED: SettingsAttributeSeed[] = [
     userEditable: true, userEditPolicy: 'ALWAYS', viewOrder: 0,
   },
   {
-    scope: 'USER', key: 'theme_presets', label: 'Theme Presets',
-    sourceType: 'CUSTOM', dataType: 'json', cardinality: 'single', visibility: 'CLIENT', isBuiltin: true,
-    userEditable: false, userEditPolicy: 'NONE', viewOrder: 0,
-  },
-  {
     scope: 'USER', key: 'shell_experience', label: 'Shell Experience',
     sourceType: 'CUSTOM', dataType: 'json', cardinality: 'single', visibility: 'CLIENT', isBuiltin: true,
     userEditable: true, userEditPolicy: 'ALWAYS', viewOrder: 0,

@@ -86,7 +86,7 @@ export const UserFilterToolbar: React.FC<UserFilterToolbarProps> = ({
         {availableRoles.length > 0 ? (
           <ToolbarFilterSelect
             multiple
-            className="max-lg:w-full max-lg:max-w-none max-lg:flex-[1_1_100%]"
+            className="max-lg:w-full max-lg:max-w-none max-lg:flex-[1_1_100%] lg:w-40 lg:flex-none 2xl:w-48 2xl:min-w-[9rem]"
             value={roleFilterValue}
             options={roleOptions}
             onChange={(csv) => {
@@ -97,12 +97,12 @@ export const UserFilterToolbar: React.FC<UserFilterToolbarProps> = ({
               }
               onRoleFiltersChange(next);
             }}
-            ariaLabel="Roles"
+            ariaLabel={culture?.ready ? culture.t('columns.common.roles') : 'Roles'}
             allLabel={filterAllLabel}
             hint={PAGE_GUIDE_EN['pageGuide.page.users.roles.hint']}
             matchLogic={roleMatchLogic}
             onMatchLogicChange={onRoleMatchLogicChange}
-            matchLogicAriaLabel="Role filter match logic"
+            matchLogicAriaLabel={culture?.ready ? culture.t('users.filter.roleMatchAria') : 'Role filter match logic'}
           />
         ) : null}
 
@@ -136,7 +136,7 @@ export const UserFilterToolbar: React.FC<UserFilterToolbarProps> = ({
                 : CULTURE_ACTION_FALLBACK_LABELS['toolbar.addIndividualUser'],
               icon: <User className="h-3.5 w-3.5" />,
               intent: 'create',
-              primary: true,
+              priority: 'always',
               onClick: onAddIndividualUser,
               guideHint: PAGE_GUIDE_EN['pageGuide.page.users.addIndividual.hint'],
             },

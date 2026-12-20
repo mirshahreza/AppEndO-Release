@@ -141,7 +141,7 @@ describe('PortalsPageView', () => {
     expect(screen.queryByText(BUILT_IN_STUDIO_SHELL_ENTRY)).not.toBeInTheDocument();
     expect(screen.queryByText(BUILT_IN_COMPONENT_ALONE_SHELL_ENTRY)).not.toBeInTheDocument();
     expect(screen.getByText('my-portal')).toBeInTheDocument();
-    expect(screen.getByText('→ us/studio')).toBeInTheDocument();
+    expect(screen.getByText('us/studio')).toBeInTheDocument();
     expect(screen.queryByText('Compile')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Default root application')).not.toBeInTheDocument();
   });
@@ -189,10 +189,11 @@ describe('PortalsPageView', () => {
     expect(homeRow).toBeDefined();
     expect(studioRow).toBeDefined();
 
-    expect(within(homeRow!).getByLabelText('Duplicate application')).toBeDisabled();
-    expect(within(homeRow!).getByLabelText('Delete application')).toBeDisabled();
+    // Disabled row actions carry the reason as their accessible name.
+    expect(within(homeRow!).getByLabelText('Root and built-in Component Alone portals cannot be duplicated')).toBeDisabled();
+    expect(within(homeRow!).getByLabelText('The root portal cannot be deleted')).toBeDisabled();
     expect(within(studioRow!).getByLabelText('Duplicate application')).not.toBeDisabled();
-    expect(within(studioRow!).getByLabelText('Delete application')).toBeDisabled();
+    expect(within(studioRow!).getByLabelText('Built-in Studio application cannot be deleted')).toBeDisabled();
 
     fireEvent.click(within(studioRow!).getByLabelText('Duplicate application'));
     expect(screen.getByLabelText('Duplicate application URL segment')).toBeInTheDocument();

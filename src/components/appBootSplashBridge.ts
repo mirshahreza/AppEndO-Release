@@ -1,4 +1,5 @@
 import { isDefaultAppEndBrandLogoUrl } from '../config/appendoBrandAssets';
+import { PACKAGE_STATIC_ASSET_PATH_RE } from '../shared/api/contracts/platform/portalBrand';
 import { classifyLoadingLogoShape, loadingLogoStageClassName } from './appRouteLoadingLogoStage';
 import { scheduleAppBootSplashDismiss } from './scheduleAppBootSplashDismiss';
 
@@ -26,7 +27,8 @@ function isAllowedSplashLogo(pathOnly: string): boolean {
   if (!pathOnly || pathOnly.includes('..') || pathOnly.includes('<')) {
     return false;
   }
-  return ALLOWED_LOGO_PREFIXES.some((prefix) => pathOnly.startsWith(prefix));
+  return ALLOWED_LOGO_PREFIXES.some((prefix) => pathOnly.startsWith(prefix))
+    || PACKAGE_STATIC_ASSET_PATH_RE.test(pathOnly);
 }
 
 /** Keep the HTML first-paint loader in sync when React resolves a portal logo. */

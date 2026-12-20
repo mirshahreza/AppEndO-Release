@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { cn } from '../../../lib/utils';
-import { TYPE_IDENTIFIER_CLASS, TYPE_MICRO_CLASS } from '../typographyRoles';
+import { TYPE_IDENTIFIER_CLASS } from '../typographyRoles';
 
 type CatalogSpecimenCodeBadgeProps = {
   code: string;
@@ -32,7 +32,7 @@ export const CatalogSpecimenCodeBadge: React.FC<CatalogSpecimenCodeBadgeProps> =
       title="Copy reference code"
       aria-label={`Copy reference code ${code}`}
     >
-      <span dir="ltr" className={cn(TYPE_IDENTIFIER_CLASS, TYPE_MICRO_CLASS, 'truncate font-mono text-sky-900')}>
+      <span dir="ltr" className={cn(TYPE_IDENTIFIER_CLASS, 'truncate text-sky-900')}>
         {code}
       </span>
       {copied ? (

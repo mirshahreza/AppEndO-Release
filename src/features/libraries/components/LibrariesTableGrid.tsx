@@ -6,6 +6,7 @@ import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys
 import { GridRowCountFooter } from '../../../shared/ui/GridRowCountFooter';
 import { QueryErrorPanel } from '../../../shared/ui/QueryErrorPanel';
 import type { LibraryGridRow } from '../types';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 
 type LibrariesTableGridProps = {
   isLoading: boolean;
@@ -31,7 +32,9 @@ export const LibrariesTableGrid: React.FC<LibrariesTableGridProps> = ({
   rows,
   rowCount,
   onScroll,
-}) => (
+}) => {
+  const t = useOptionalCultureT();
+  return (
   <AppTableGrid
     presentation="auto"
     persistListKey={APP_LIST_PREFERENCE_KEYS.libraries}
@@ -42,14 +45,15 @@ export const LibrariesTableGrid: React.FC<LibrariesTableGridProps> = ({
     onScroll={onScroll}
     compact={{ tablet: { cardsPerRow: 2 } }}
     isLoading={isLoading}
-    loadingMessage="Loading libraries..."
+    loadingMessage={t('libraries.list.loading')}
     errorContent={
       isError && error ? (
-        <QueryErrorPanel message="Failed to load libraries." detail={error} onRetry={onRetry} isRetrying={isRetrying} />
+        <QueryErrorPanel message={t('libraries.list.loadError')} detail={error} onRetry={onRetry} isRetrying={isRetrying} />
       ) : undefined
     }
     isEmpty={!isLoading && !(isError && error) && rows.length === 0}
-    emptyMessage="No libraries found."
+    emptyMessage={t('libraries.list.empty')}
     footer={<GridRowCountFooter count={rowCount} />}
   />
-);
+  );
+};

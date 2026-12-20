@@ -12,6 +12,31 @@ import { PaletteIcon } from './accentColorPickerIcon';
 
 // Lazy: the panel is the only part of this component that needs motion/framer-motion (for its
 // enter/exit transition) — see AccentColorPickerPanel.tsx for why that matters here.
+/** Panel width: `w-[min(94vw,380px)]` in AccentColorPickerPanel. */
+const ACCENT_PANEL_MAX_WIDTH_PX = 380;
+const ACCENT_PANEL_VIEWPORT_GAP_PX = 12;
+
+/**
+ * Opens the palette from the trigger's start edge and grows toward the end; when that would leave
+ * the viewport it grows toward the start instead (a header trigger at the far end, #116 step 5c).
+ */
+export function resolveAccentPanelPosition(
+  rect: Pick<DOMRect, 'left' | 'right' | 'bottom'>,
+  viewportWidth: number,
+  isRtl: boolean,
+): { top: number; left?: number; right?: number } {
+  const width = Math.min(viewportWidth * 0.94, ACCENT_PANEL_MAX_WIDTH_PX);
+  const gap = ACCENT_PANEL_VIEWPORT_GAP_PX;
+  const top = rect.bottom + 8;
+  if (isRtl) {
+    const fromRight = viewportWidth - rect.right;
+    const fits = fromRight + width <= viewportWidth - gap;
+    return { top, right: Math.max(gap, fits ? fromRight : viewportWidth - rect.left - width) };
+  }
+  const fits = rect.left + width <= viewportWidth - gap;
+  return { top, left: Math.max(gap, fits ? rect.left : rect.right - width) };
+}
+
 const AccentColorPickerPanel = React.lazy(() => import('./AccentColorPickerPanel').then((m) => ({ default: m.AccentColorPickerPanel })));
 
 type AccentColorPickerSize = 'md' | 'sm';
@@ -30,8 +55,25 @@ const PICKER_SIZE_CLASS: Record<AccentColorPickerSize, { button: string; swatch:
   },
 };
 
-export const AccentColorPicker: React.FC<{ size?: AccentColorPickerSize }> = ({ size = 'md' }) => {
-  const { accentHex, setAccentColor } = useAccentTheme();
+type AccentColorPickerProps = {
+  size?: AccentColorPickerSize;
+  /** Controlled use (an admin picking a portal or default accent): the shown color. Omit for the user's own accent. */
+  value?: string;
+  /** Controlled use: called with the picked palette color instead of changing the user's accent. */
+  onSelect?: (hex: string) => void;
+  /** Accessible name in controlled use. */
+  label?: string;
+};
+
+export const AccentColorPicker: React.FC<AccentColorPickerProps> = ({
+  size = 'md',
+  value,
+  onSelect,
+  label,
+}) => {
+  const accentTheme = useAccentTheme();
+  const accentHex = value ?? accentTheme.accentHex;
+  const setAccentColor = accentTheme.setAccentColor;
   const culture = useOptionalCulture();
   const isRtl = culture?.direction === 'rtl';
   const [isOpen, setIsOpen] = useState(false);
@@ -46,18 +88,7 @@ export const AccentColorPicker: React.FC<{ size?: AccentColorPickerSize }> = ({ 
   const updatePanelPosition = useCallback(() => {
     const trigger = triggerRef.current;
     if (!trigger) return;
-    const rect = trigger.getBoundingClientRect();
-    setPanelStyle(
-      isRtl
-        ? {
-            top: rect.bottom + 8,
-            left: Math.max(12, rect.left),
-          }
-        : {
-            top: rect.bottom + 8,
-            right: Math.max(12, window.innerWidth - rect.right),
-          },
-    );
+    setPanelStyle(resolveAccentPanelPosition(trigger.getBoundingClientRect(), window.innerWidth, isRtl));
   }, [isRtl]);
 
   useEffect(() => {
@@ -101,11 +132,15 @@ export const AccentColorPicker: React.FC<{ size?: AccentColorPickerSize }> = ({ 
   const handleSwatchSelect = useCallback((swatch: AccentMatrixSwatch) => {
     const normalized = normalizeHex(swatch.hex);
     if (!normalized) return;
+    if (onSelect) {
+      onSelect(normalized);
+      return;
+    }
     setAccentColor(normalized, swatch.source);
-  }, [setAccentColor]);
+  }, [onSelect, setAccentColor]);
 
   const sizeClass = PICKER_SIZE_CLASS[size];
-  const accentTitle = PAGE_GUIDE_EN['pageGuide.chrome.accent.title'];
+  const accentTitle = label ?? PAGE_GUIDE_EN['pageGuide.chrome.accent.title'];
   const accentHint = PAGE_GUIDE_EN['pageGuide.chrome.accent.hint'];
 
   return (
@@ -118,7 +153,7 @@ export const AccentColorPicker: React.FC<{ size?: AccentColorPickerSize }> = ({ 
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         aria-controls={panelId}
-        {...pageGuideChromeProps((key) => PAGE_GUIDE_EN[key] ?? key, 'accent', 21)}
+        {...(onSelect ? {} : pageGuideChromeProps((key) => PAGE_GUIDE_EN[key] ?? key, 'accent', 21))}
         onClick={() => {
           setIsOpen((open) => {
             const next = !open;

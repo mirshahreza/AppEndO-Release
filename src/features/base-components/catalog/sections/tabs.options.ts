@@ -11,11 +11,6 @@ export const TABS_COMPONENT_META = {
   kind: 'primitive',
   maturity: 'experimental',
   publicExportIds: ['UiTabs'],
-  useWhen: ['Switching between peer content panels in one local context.'],
-  avoidWhen: [
-    'Navigating between unrelated routes.',
-    'Presenting wizard steps or document lifecycle actions.',
-  ],
   anatomy: {
     required: ['tablist', 'tab', 'tabpanel', 'accessible group name'],
     optional: ['icon', 'badge', 'status', 'start content', 'end content'],

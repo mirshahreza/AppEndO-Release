@@ -30,6 +30,7 @@ export const mountPackagesRoutes = (app: Express, deps: PackagesServiceDeps): vo
   const adminOnly = requireRole('ADMIN');
 
   const publicRouter = Router();
+  publicRouter.get('/client-boot-modules', controller.clientBootModules);
   publicRouter.get('/:id/assets/:assetKey', controller.serveStaticAsset);
   publicRouter.get('/:id/ui/*', (req, res, next) => {
     const packageId = String(req.params.id || '');

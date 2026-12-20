@@ -50,7 +50,6 @@ function buildSectionSearchHaystack(section: BaseComponentsSectionEntry): string
     getBaseComponentsSectionDescription(section.id),
     catalog?.family,
     ...(catalog?.publicExportIds ?? []),
-    ...(catalog?.useWhen ?? []),
     ...(catalog?.anatomy.required ?? []),
     ...(catalog?.anatomy.optional ?? []),
   ];

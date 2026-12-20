@@ -1,10 +1,17 @@
 import React from 'react';
 import { MessagesSquare } from 'lucide-react';
+import { cn } from '../../../lib/utils';
 import {
   ListPageShell,
   QueryErrorPanel,
   WorkspaceBackIcon,
 } from '../../../shared/ui';
+import {
+  BORDER_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 import { FeedbackPageCommentCard } from './FeedbackPageCommentCard';
 import { FeedbackPageCommentThread } from './FeedbackPageCommentThread';
 import { PageCommentsHubToolbar } from './PageCommentsHubToolbar';
@@ -14,30 +21,43 @@ type PageCommentsHubPageViewProps = {
   page: PageCommentsHubPageModel;
 };
 
+/** First-use / off empty state (Base Components › Loading, error, empty: first use). */
+const HubEmptyState: React.FC<{ title: string; hint: string }> = ({ title, hint }) => (
+  <div role="status" className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12">
+    <div className="max-w-md text-center">
+      <MessagesSquare className="mx-auto h-9 w-9 text-sky-600" aria-hidden />
+      <h2 className={`mt-3 text-base font-bold ${TEXT_STRONG_CLASS}`}>{title}</h2>
+      <p className={`mt-1 text-sm ${TEXT_SECONDARY_CLASS}`}>{hint}</p>
+    </div>
+  </div>
+);
+
 export const PageCommentsHubPageView: React.FC<PageCommentsHubPageViewProps> = ({ page }) => {
   if (!page.enabled) {
     return (
       <ListPageShell>
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
-          <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50 shadow-sm">
-            <MessagesSquare className="h-7 w-7 text-slate-300" aria-hidden />
-          </span>
-          <p className="text-base font-semibold text-slate-900">
-            {page.t('feedback.pageComments.hub.disabledTitle')}
-          </p>
-          <p className="max-w-md text-sm leading-relaxed text-slate-500">
-            {page.t('feedback.pageComments.hub.disabledHint')}
-          </p>
-        </div>
+        <HubEmptyState
+          title={page.t('feedback.pageComments.hub.disabledTitle')}
+          hint={page.t('feedback.pageComments.hub.disabledHint')}
+        />
       </ListPageShell>
     );
   }
 
+  const isEmpty = !page.error && !page.loading && page.items.length === 0;
+
   return (
     <ListPageShell>
       <PageCommentsHubToolbar page={page} />
+      {isEmpty ? (
+        <HubEmptyState
+          title={page.t('feedback.pageComments.hub.empty')}
+          hint={page.t('feedback.pageComments.hub.emptyHint')}
+        />
+      ) : (
       <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto border-e border-slate-200 p-3">
+        {/* Below lg the list and the open thread take turns; from lg they sit side by side. */}
+        <div className={cn(`flex min-w-0 flex-1 flex-col overflow-y-auto p-3 lg:border-e ${BORDER_DEFAULT_CLASS}`, page.selected && 'max-lg:hidden')}>
           {page.actionError ? (
             <p role="alert" className="mb-2 text-xs font-semibold text-rose-700">{page.actionError}</p>
           ) : null}
@@ -48,9 +68,7 @@ export const PageCommentsHubPageView: React.FC<PageCommentsHubPageViewProps> = (
               onRetry={() => void page.load('refresh')}
             />
           ) : page.loading ? (
-            <p className="text-sm text-slate-500">{page.t('shell.inbox.loading')}</p>
-          ) : page.items.length === 0 ? (
-            <p className="text-sm text-slate-500">{page.t('feedback.pageComments.hub.empty')}</p>
+            <p className={`text-sm ${TEXT_MUTED_CLASS}`}>{page.t('shell.inbox.loading')}</p>
           ) : (
             <ul className="flex w-full flex-col gap-4">
               {page.items.map((item) => (
@@ -72,12 +90,12 @@ export const PageCommentsHubPageView: React.FC<PageCommentsHubPageViewProps> = (
           )}
         </div>
 
-        <div className="flex w-[28rem] shrink-0 flex-col p-3">
+        <div className={cn('flex w-full min-w-0 flex-col overflow-y-auto p-3 lg:w-[28rem] lg:shrink-0', !page.selected && 'max-lg:hidden', (page.loading || page.error) && !page.selected && 'hidden')}>
           {!page.selected ? (
-            <p className="text-xs text-slate-500">{page.t('feedback.pageComments.hub.selectComment')}</p>
+            <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{page.t('feedback.pageComments.hub.selectComment')}</p>
           ) : (
             <>
-              <div className="mb-3">
+              <div className="mb-3 lg:hidden">
                 <WorkspaceBackIcon
                   ariaLabel={page.t('feedback.pageComments.back')}
                   title={page.t('feedback.pageComments.back')}
@@ -98,6 +116,7 @@ export const PageCommentsHubPageView: React.FC<PageCommentsHubPageViewProps> = (
           )}
         </div>
       </div>
+      )}
     </ListPageShell>
   );
 };

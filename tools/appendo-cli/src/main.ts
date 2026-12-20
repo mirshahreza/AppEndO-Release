@@ -5,7 +5,14 @@
  */
 import { CliError, parseArgs } from './util';
 
-const VALUE_FLAGS = ['owner', 'database', 'settings', 'script-deadline-min', 'via', 'env', 'timeout-min', 'run', 'lines', 'out', 'port', 'sql-host'];
+const VALUE_FLAGS = ['owner', 'database', 'settings', 'script-deadline-min', 'via', 'env', 'timeout-min', 'run', 'lines', 'out', 'port', 'sql-host', 'dist', 'server', 'version', 'ssh-source', 'dest', 'source', 'branch', 'token-env', 'release-ref', 'author', 'repair-history', 'repo', 'platform-version', 'release-commit'];
+
+const KNOWN_FLAGS = new Set([
+  ...VALUE_FLAGS,
+  'yes', 'guards-only', 'plan', 'contract', 'maintenance', 'resume', 'cancel-git-runs', 'run-local', 'no-run-local',
+  'all', 'apply', 'push', 'dry-run', 'confirm-main', 'confirm-force', 'main', 'publish', 'json', 'run-checks',
+  'skip-build', 'take-over', 'no-start', 'force-new', 'pack-only', 'initial-setup',
+]);
 
 const HELP = `appendo <command>
 
@@ -16,6 +23,30 @@ const HELP = `appendo <command>
   new product <name>   package folder, manifest and product file for a new product
   check [--guards-only] ci:local + product guards, recorded for this commit (release needs it)
   build <product>      build the release archive only (no version commit), to look at it
+  sync-package <name|--all> --initial-setup [--main] [--dry-run] [--platform-version X.Y.Z]
+                       [--token-env NAME] [--author "Name <email>"]
+                       One-time package setup. Without --initial-setup the command refuses.
+                       Commits the package tree on each existing branch tip and pushes
+                       without force. A branch that already depends on @appendo/platform
+                       from AppEndO-Release is left unchanged. sync-all does not call this.
+                       --repair-history branch=oldsha or package/branch=oldsha, or a JSON file,
+                       reparents the current tip onto that sha. It force-pushes with lease only
+                       with --confirm-force, and only when the remote tip tree matches the staged tree.
+  publish-platform --repo mirshahreza/AppEndO-Release [--version X.Y.Z] [--dry-run]
+                       [--pack-only] [--source <dir>] [--out <file>] [--token-env NAME]
+                       [--release-ref origin/main] [--release-commit SHA]
+                       pack @appendo/platform from a worktree of --release-ref and upload it
+                       as a GitHub Release asset. The next patch after the latest vX.Y.Z tag
+                       is the default version. An identical asset is skipped.
+  sync-all [--confirm-main] [--dry-run] [--token-env NAME] [--release-ref origin/main]
+                       Updates only AppEndO-Release: export-public to Release main, then
+                       publish-platform with the next version tag and tarball.
+                       Does not push to package repos and does not change their
+                       @appendo/platform pins. Exit code is non-zero when Release fails.
+  release-part platform [--run-checks]
+                       dry-run plan for one part: three-part version, tag vX.Y.Z, that part's checks only.
+                       Platform checklist includes sync-all and export-public. Does not create a tag or a GitHub Release.
+                       Versions are not approved.
   release <product|platform> <env> [db|app] [--plan] [--yes] [--contract] [--maintenance]
           [--via ssh] [--resume] [--cancel-git-runs] [--run-local | --no-run-local]
                        plan, then build, deliver, db, app; after an app release it asks
@@ -32,6 +63,20 @@ const HELP = `appendo <command>
                        instance database; every arg after the product is passed on as typed,
                        e.g. appendo etl private-vertical --first-time
   hooks install        pre-commit secret scan for this clone
+  deploy-dist <product> --dist <dir> --server <dir> [--version v] [--apply] [--ssh-source <dir>]
+                       place an already-built Dist release on a local server directory.
+                       Without --apply, print the plan only. Does not rebuild or deploy remotely.
+  export-public [--dry-run] [--push] [--release-ref origin/main] [--branch name]
+                       [--confirm-main] [--token-env NAME] [--source <dir>] [--dest <dir>]
+                       rebuild mirshahreza/AppEndO-Release from a worktree of --release-ref
+                       (default origin/main, fetched first). The commit message contains that sha.
+                       --source overrides the worktree. Default branch is release-from-platform.
+                       main needs --branch main --confirm-main.
+                       --dry-run prints the file count and the diff against that branch.
+                       --push commits on that branch tip when the tree changed, then pushes without force.
+                       A token that updates .github/workflows needs the GitHub workflow scope.
+                       Token env defaults to GITHUB_TOKEN (example: --token-env GITHUB_APPENDO_TOKEN) and is never printed.
+                       Electron, Docker, packages, package-staging, dist-staging, and secrets are left out.
 
   Following a git-push run needs a GitHub token: APPENDO_GITHUB_TOKEN, else GH_TOKEN, else GITHUB_TOKEN.
 `;
@@ -46,6 +91,22 @@ const commands: Record<string, () => Promise<Handler>> = {
   new: async () => (await import('./commands/products')).newCommand,
   check: async () => (await import('./commands/ops')).checkCommand,
   build: async () => (await import('./commands/ops')).buildCommand,
+  'sync-package': async () => {
+    const { syncPackageCommand } = await import('./commands/sync');
+    return async (args) => syncPackageCommand(args);
+  },
+  'sync-all': async () => {
+    const { syncAllCommand } = await import('./commands/sync');
+    return async (args) => syncAllCommand(args);
+  },
+  'publish-platform': async () => {
+    const { publishPlatformCommand } = await import('./commands/publishPlatform');
+    return (args) => publishPlatformCommand(args);
+  },
+  'release-part': async () => {
+    const { partReleaseCommand } = await import('./commands/partRelease');
+    return async (args) => partReleaseCommand(args);
+  },
   release: async () => {
     const { releaseCommand } = await import('./commands/release');
     const { exportSource } = await import('./sourceExport');
@@ -58,11 +119,29 @@ const commands: Record<string, () => Promise<Handler>> = {
   server: async () => (await import('./commands/ops')).serverCommand,
   etl: async () => (await import('./commands/ops')).etlCommand,
   hooks: async () => (await import('./commands/ops')).hooksCommand,
+  'deploy-dist': async () => {
+    const { deployDistCommand } = await import('./commands/dist');
+    return async (args) => deployDistCommand(args);
+  },
+  'export-public': async () => {
+    const { exportPublicCommand } = await import('./commands/dist');
+    return async (args) => exportPublicCommand(args);
+  },
 };
+
+function wantsHelp(argv: readonly string[]): boolean {
+  return argv.some((item) => item === '--help' || item === '-h' || item === 'help');
+}
+
+export function assertKnownFlags(flags: Record<string, string | boolean>): void {
+  for (const name of Object.keys(flags)) {
+    if (!KNOWN_FLAGS.has(name)) throw new CliError(`Unknown flag --${name}.`);
+  }
+}
 
 export async function main(argv: readonly string[]): Promise<number> {
   const [name, ...rest] = argv;
-  if (!name || name === 'help' || name === '--help') {
+  if (!name || name === 'help' || name === '--help' || name === '-h' || wantsHelp(rest)) {
     console.log(HELP);
     return 0;
   }
@@ -73,7 +152,9 @@ export async function main(argv: readonly string[]): Promise<number> {
     const { etlCommand } = await import('./commands/ops');
     return etlCommand(parseArgs(rest, VALUE_FLAGS), rest);
   }
-  return (await load())(parseArgs(rest, VALUE_FLAGS));
+  const args = parseArgs(rest, VALUE_FLAGS);
+  assertKnownFlags(args.flags);
+  return (await load())(args);
 }
 
 const isMain = process.argv[1] && /appendo-cli[\\/]src[\\/]main\.ts$/.test(process.argv[1]);

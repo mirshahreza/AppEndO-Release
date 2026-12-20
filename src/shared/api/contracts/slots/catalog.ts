@@ -14,6 +14,18 @@ export type SlotCatalogEntry = {
 
 export const CORE_SLOT_CATALOG: SlotCatalogEntry[] = [
   {
+    id: 'core.client.boot',
+    label: 'Client Boot',
+    description: 'A module whose default export runs once in the browser before the app renders: a package registers its portal, shell identity and Designer grid cells there (#163). It renders nothing.',
+    surface: 'portal',
+    propsHint: 'No props. Default export: () => void | Promise<void>.',
+    exampleManifest: {
+      componentKey: 'client-boot',
+      slotId: 'core.client.boot',
+      entry: 'ui/client-boot.js',
+    },
+  },
+  {
     id: 'core.sidebar.navigation',
     label: 'Sidebar Navigation',
     description: 'Primary sidebar menu items contributed by plugins.',

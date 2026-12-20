@@ -4,13 +4,13 @@
 > **Shell chrome (geometry lock):** [`ui-core.md`](./ui-core.md) §Admin shell · §Responsive (summary) · §Overlay motion  
 > **Surface shards:** [`ui-toolbar.md`](./ui-toolbar.md) · [`ui-grid.md`](./ui-grid.md) · [`ui-dialog.md`](./ui-dialog.md) · [`ui-inspector-rail.md`](./ui-inspector-rail.md) · [`crud-pages.md`](./crud-pages.md)  
 > **Living catalog:** Base Components → Client component (`UiClientComponent`) · Grid → Presentation + Compact viewport · **Responsive card grid** (`RESPONSIVE_CARD_GRID_*`)  
-> **QA skill:** `.claude/skills/appendo-qa-ui-responsive-pass/SKILL.md`
+> **QA skill:** `.claude/skills/appendo-ui` responsive mode (`modes/responsive.md`)
 
 ## Intent
 
 AppEndO is **desktop-first** in design but **must work on phone and tablet** for every studio route. Responsive behavior is **selective adaptation** (change presentation and layout), not shrinking a fixed desktop canvas.
 
-External references (inform our rules, not copy blindly). QA agents: [`.claude/skills/appendo-qa-ui-responsive-pass/SKILL.md`](../../.claude/skills/appendo-qa-ui-responsive-pass/SKILL.md) §Design-system lens.
+External references (inform our rules, not copy blindly). QA agents: [`.claude/skills/appendo-ui/modes/responsive.md`](../../.claude/skills/appendo-ui/modes/responsive.md) §Design-system lens.
 
 | Source | Takeaway for AppEndO |
 |--------|----------------------|
@@ -34,7 +34,7 @@ Do **not** add parallel breakpoint constants — map guidance to **`viewportToke
 | Phablet | Compact &lt;600 | `medium` 480–639 | `phone` / early `tablet` | Overlay nav; second title row &lt;`sm` (640) |
 | Tablet | Medium 600–839 | `large` 640–1023 | `tablet` 400–1023 | **Same overlay nav as phone** (not hover rail) |
 | Desktop | Expanded ≥840 | `x-large` ≥1024 | `desktop` / `wide` | Docked sidebar ≥**1024** (`lg`); table grid |
-| Wide | Large ≥1200 | `xx-large` ≥1366 | `wide` ≥1280 | Toolbar labels `xl+` |
+| Wide | Large ≥1200 | `xx-large` ≥1366 | `wide` ≥1280 | More toolbar actions inline before ⋯ |
 
 **Do not copy without adaptation:** M3 **bottom navigation bar** (studio uses hamburger drawer); M3 **bottom sheet** for long CRUD forms (use near-fullscreen dialog); Fluent **separate adaptive markup** (prefer one tree + visibility props); M3 **persistent drawer at 840dp** (AppEndO rail at **1024** — geometry lock).
 
@@ -94,7 +94,7 @@ Helpers:
 | `sm` | 640 | Page header metadata row; form pair grid second column |
 | `md` | 768 | Toolbar search min width; column `hideBelow: 'md'` (= phone only) |
 | `lg` | **1024** | Shell rail vs overlay; toolbar single row; master-detail row layout |
-| `xl` | 1280 | Toolbar action labels; wider search |
+| `xl` | 1280 | Wider search; more toolbar actions inline before ⋯ |
 
 **Rule:** Shell / nav / compact dialog policy follows **JS tier at 1024**. Page layout stacks often use **`lg:`** so they match overlay nav. Form pairs use **`sm:grid-cols-2`** (640) — acceptable: fields reflow earlier than the shell rail.
 
@@ -208,8 +208,8 @@ Override per page when the feature needs a different contract (`visibility="alwa
 
 | Tier | List toolbar | Actions |
 |------|--------------|---------|
-| `<lg` | Filters cluster **above** actions (`flex-col`) | **`ToolbarActionGroup`**: on **`isCompactChromeTier`**, keep `primary` actions visible + **overflow (⋯)** for secondary (phone **and** tablet) |
-| `lg`–`xl` | Single row `lg:h-14` | Icon-only actions (`TOOLBAR_ACTION_COMPACT_BUTTON_CLASS`) |
+| `<lg` | Filters cluster **above** actions (`flex-col`) | **`ToolbarActionGroup`**: on **`isCompactChromeTier`**, keep the `always` action(s) visible + **overflow (⋯)** for the rest (phone **and** tablet); create is icon-only Plus |
+| `lg`+ | Single row `lg:h-14`, **never wraps** | Text labels on every non-allowlisted action (create: Plus + "New"); when width runs out, `low` then `high` priority actions move into ⋯ instead of losing their label (owner decisions T2, T3) |
 | `xl`+ | Same | Full text labels |
 
 Search: `ToolbarSearchInput` — full width on phone; **150px** from `md`; **200px** from `xl`.
@@ -398,9 +398,9 @@ Living sample: Base Components → Client component.
 
 ---
 
-## Verification (`appendo-qa-ui-responsive-pass`)
+## Verification (`appendo-ui` responsive mode)
 
-**Operator must not be the first mobile QA.** Implementation runs in [`.claude/skills/appendo-qa-ui-responsive-pass/SKILL.md`](../../.claude/skills/appendo-qa-ui-responsive-pass/SKILL.md):
+**Operator must not be the first mobile QA.** Implementation runs in [`.claude/skills/appendo-ui/modes/responsive.md`](../../.claude/skills/appendo-ui/modes/responsive.md):
 
 1. **Browser screenshots** at **390**, **768**, **1280** (+ nav open, dialog/filter, inspector scroll on nested editors).
 2. **Different-model critic** (`Task` + image attachments) returns P0/P1 — parent model **does not** self-approve layout.

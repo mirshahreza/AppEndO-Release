@@ -8,8 +8,6 @@ import {
   ToolbarSearchInput,
   ListPageToolbarFrame,
 } from '../../../shared/ui';
-import { ListPageToolbarScrollRoot } from '../../../shared/ui/list-page/listPageToolbarChrome';
-import { cn } from '../../../lib/utils';
 
 type ChatHistoryToolbarProps = {
   searchInput: string;
@@ -36,8 +34,8 @@ export const ChatHistoryToolbar: React.FC<ChatHistoryToolbarProps> = ({
       <ToolbarSearchInput
         value={searchInput}
         onChange={onSearchInputChange}
-        placeholder="title, user, model, id, message content"
-        ariaLabel="Search chat history"
+        placeholder={t('chatHistory.list.searchPlaceholder')}
+        ariaLabel={t('chatHistory.list.searchAria')}
       />
     </div>
     <div className={PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS}>
@@ -50,7 +48,7 @@ export const ChatHistoryToolbar: React.FC<ChatHistoryToolbarProps> = ({
             label: t('endo.proposalOutcomes.open'),
             icon: <ChartColumn className="h-3.5 w-3.5" aria-hidden="true" />,
             intent: 'utility',
-            alwaysLabeled: true,
+            priority: 'high',
             onClick: onOpenProposalOutcomes,
           },
         ]}

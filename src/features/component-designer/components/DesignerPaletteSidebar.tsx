@@ -24,11 +24,13 @@ import {
 import { ListPageToolbarScrollRoot } from '../../../shared/ui/list-page/listPageToolbarChrome';
 import { useListPageToolbarScroll } from '../../../shared/lib/useListPageToolbarScroll';
 import { cn } from '../../../lib/utils';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import type { DesignerVersionSummary } from '../../../shared/api/queries/component-designer';
 import { useComponentUsageCatalogQuery } from '../../../shared/api/queries/component-usage';
 import type { ComponentUsageCatalogEntry } from '../../../shared/api/contracts/component-usage/catalog';
 import { isComponentUsageActiveInWindow } from '../../../shared/lib/componentUsageWindowHits';
 import { TYPE_CAPTION_CLASS } from '../../../shared/ui/typographyRoles';
+import { NEUTRAL_BADGE_TONE_CLASS } from '../../../shared/ui/neutralTones';
 import { CATALOG_CREATE_KINDS, type CatalogCreateKind } from './create-wizard/catalogCreateKinds';
 import {
   CATALOG_KIND_FILTER_OPTIONS,
@@ -52,21 +54,32 @@ const CATALOG_STALE_WINDOW_DAYS = 90;
 /** Locked catalog page size — no page-size or paging/infinite switch in this footer. */
 const CATALOG_PAGE_SIZE = 1000;
 
-const SORT_OPTIONS: Array<{ value: ComponentSortField; label: string }> = [
-  { value: 'name', label: 'Name' },
-  { value: 'createdAt', label: 'Created At' },
-  { value: 'updatedAt', label: 'Updated At' },
-  { value: 'lastUsed', label: 'Last used' },
-  { value: 'hits90d', label: 'Hits (90d)' },
-  { value: 'createdBy', label: 'Created By' },
-  { value: 'updatedBy', label: 'Updated By' },
+const SORT_OPTION_KEYS: Array<{ value: ComponentSortField; labelKey: string }> = [
+  { value: 'name', labelKey: 'designer.catalog.sort.name' },
+  { value: 'createdAt', labelKey: 'designer.catalog.sort.createdAt' },
+  { value: 'updatedAt', labelKey: 'designer.catalog.sort.updatedAt' },
+  { value: 'lastUsed', labelKey: 'designer.catalog.sort.lastUsed' },
+  { value: 'hits90d', labelKey: 'designer.catalog.sort.hits90d' },
+  { value: 'createdBy', labelKey: 'designer.catalog.sort.createdBy' },
+  { value: 'updatedBy', labelKey: 'designer.catalog.sort.updatedBy' },
 ];
 
-const CATALOG_USAGE_FILTER_OPTIONS: Array<{ value: CatalogUsageFilter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'active', label: 'Active' },
-  { value: 'stale', label: 'Stale' },
+const CATALOG_USAGE_FILTER_OPTION_KEYS: Array<{ value: Exclude<CatalogUsageFilter, 'all'>; labelKey: string }> = [
+  { value: 'active', labelKey: 'designer.catalog.usage.active' },
+  { value: 'stale', labelKey: 'designer.catalog.usage.stale' },
 ];
+
+const CATALOG_TAG_LABEL_KEYS: Record<string, string> = {
+  builtin: 'grid.filter.builtIn',
+  custom: 'grid.badge.custom',
+  shell: 'designer.catalog.kind.shell',
+  template: 'designer.catalog.kind.template',
+};
+
+const CATALOG_CREATE_KIND_LABEL_KEYS: Record<string, string> = {
+  'crud-set': 'designer.catalog.create.crudSet',
+  templates: 'designer.catalog.create.templates',
+};
 
 const formatUsageLastHit = (value: string | null | undefined): string => {
   if (!value) {
@@ -156,6 +169,7 @@ const CatalogDraftCard: React.FC<{
   onDuplicateComponent,
   onDeleteComponent,
 }) => {
+  const t = useCultureT();
   const isBuiltIn = Boolean(draft.isBuiltIn);
   const isPackageComponent = Boolean(draft.isPackageComponent);
   const canDelete = !isBuiltIn && !isPackageComponent;
@@ -174,18 +188,18 @@ const CatalogDraftCard: React.FC<{
   return (
     <DevelopmentCatalogCard isActive={isActive} isLoading={isLoading}>
       <DevelopmentCatalogCardHeader
-        title={isLoading ? 'Loading…' : draft.name}
+        title={isLoading ? t('designer.catalog.loadingOne') : draft.name}
         onTitleClick={handleTitleClick}
-        trailing={!isLoading && isStale ? (
-          <span className="shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
-            Stale
+        trailing={!isLoading && isStale && usage?.lastHitAt ? (
+          <span className={cn('shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold', NEUTRAL_BADGE_TONE_CLASS)}>
+            {t('designer.catalog.usage.stale')}
           </span>
         ) : null}
         titleAction={canDelete ? (
           <DevelopmentCatalogIconAction
             intent="delete"
-            aria-label={`Delete ${draft.name}`}
-            title="Delete"
+            aria-label={t('designer.catalog.action.deleteNamed').replace('{name}', draft.name)}
+            title={t('actions.delete')}
             disabled={isComponentActionBusy || isLoading}
             onClick={(event) => {
               event.stopPropagation();
@@ -198,22 +212,28 @@ const CatalogDraftCard: React.FC<{
       />
 
       {!isLoading ? (
-        <p className={cn(TYPE_CAPTION_CLASS, 'mt-1 min-w-0 truncate text-slate-500')} title={`Last used ${lastUsedLabel}`}>
-          {`Last used ${lastUsedLabel} · ${hits90d} hits (90d)`}
+        <p className={cn(TYPE_CAPTION_CLASS, 'mt-1 min-w-0 truncate text-slate-500')} title={t('designer.catalog.lastUsed').replace('{date}', lastUsedLabel)}>
+          {usage?.lastHitAt
+            ? t('designer.catalog.usageLine').replace('{date}', lastUsedLabel).replace('{hits}', String(hits90d))
+            : t('designer.catalog.neverUsed')}
         </p>
       ) : null}
 
       <div className="mt-auto">
         <DevelopmentCatalogCardFooter
-          date={formatCatalogDate(draft.updatedAt)}
+          date={t('designer.catalog.updatedOn').replace('{date}', formatCatalogDate(draft.updatedAt))}
           badge={
             footerBadgeTag === CATALOG_TAG_BUILTIN ? (
-              <BuiltInBadge data-testid={`catalog-type-badge-${footerBadgeTag}`} />
+              <BuiltInBadge data-testid={`catalog-type-badge-${footerBadgeTag}`}>
+                {t('grid.filter.builtIn')}
+              </BuiltInBadge>
             ) : (
               <CatalogSystemTagBadge
                 tag={footerBadgeTag}
                 data-testid={`catalog-type-badge-${footerBadgeTag}`}
-              />
+              >
+                {CATALOG_TAG_LABEL_KEYS[footerBadgeTag] ? t(CATALOG_TAG_LABEL_KEYS[footerBadgeTag]) : footerBadgeTag}
+              </CatalogSystemTagBadge>
             )
           }
         >
@@ -222,8 +242,8 @@ const CatalogDraftCard: React.FC<{
               {canRename ? (
                 <DevelopmentCatalogIconAction
                   intent="duplicate"
-                  aria-label={`Rename ${draft.name}`}
-                  title="Rename"
+                  aria-label={t('designer.catalog.action.renameNamed').replace('{name}', draft.name)}
+                  title={t('serverFunctions.list.action.rename')}
                   disabled={isComponentActionBusy || isLoading}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -236,8 +256,8 @@ const CatalogDraftCard: React.FC<{
               {canRename ? (
                 <DevelopmentCatalogIconAction
                   intent="settings"
-                  aria-label={`Tags for ${draft.name}`}
-                  title="Tags"
+                  aria-label={t('designer.catalog.action.tagsNamed').replace('{name}', draft.name)}
+                  title={t('serverFunctions.list.column.tags')}
                   disabled={isComponentActionBusy || isLoading}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -250,8 +270,8 @@ const CatalogDraftCard: React.FC<{
               {canDuplicate ? (
                 <DevelopmentCatalogIconAction
                   intent="duplicate"
-                  aria-label={`Duplicate ${draft.name}`}
-                  title="Duplicate"
+                  aria-label={t('designer.catalog.action.duplicateNamed').replace('{name}', draft.name)}
+                  title={t('serverFunctions.list.action.duplicate')}
                   disabled={isComponentActionBusy || isLoading}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -355,6 +375,7 @@ export const DesignerPaletteSidebar: React.FC<DesignerPaletteSidebarProps> = ({
   onOpenLiveDesigner,
   onOpenUnusedComponents,
 }) => {
+  const t = useCultureT();
   const [sortBy, setSortBy] = React.useState<ComponentSortField>('updatedAt');
   const [sortDirection, setSortDirection] = React.useState<SortDirection>('desc');
   const [catalogUsageFilter, setCatalogUsageFilter] = React.useState<CatalogUsageFilter>('all');
@@ -413,16 +434,19 @@ export const DesignerPaletteSidebar: React.FC<DesignerPaletteSidebarProps> = ({
           <ToolbarSearchInput
             value={paletteSearch}
             onChange={onPaletteSearchChange}
-            placeholder="Search components"
-            ariaLabel="Search palette components"
+            placeholder={t('designer.catalog.searchPlaceholder')}
+            ariaLabel={t('designer.catalog.searchAriaLabel')}
           />
           <ToolbarFilterSelect
             value={catalogKindFilter}
             onChange={onCatalogKindFilterChange}
-            ariaLabel="Kind"
-            allLabel="All"
-            hint="Filter by type: Custom, Shell, or Template. BuiltIn is a separate filter."
-            options={[...CATALOG_KIND_FILTER_OPTIONS]}
+            ariaLabel={t('designer.catalog.kind.label')}
+            allLabel={t('designer.catalog.all')}
+            hint={t('designer.catalog.kind.hint')}
+            options={CATALOG_KIND_FILTER_OPTIONS.map((option) => ({
+              value: option.value,
+              label: CATALOG_TAG_LABEL_KEYS[option.value] ? t(CATALOG_TAG_LABEL_KEYS[option.value]) : option.label,
+            }))}
           />
           <ToolbarBuiltInFilter
             value={catalogBuiltInFilter}
@@ -433,12 +457,11 @@ export const DesignerPaletteSidebar: React.FC<DesignerPaletteSidebarProps> = ({
             onChange={(value) => {
               setCatalogUsageFilter((value === 'active' || value === 'stale' ? value : 'all'));
             }}
-            ariaLabel="Runtime usage"
-            allLabel="All usage"
-            allOptionPrefixWithAriaLabel={false}
-            hint="Filter by published runtime hits in the last 90 days."
-            options={CATALOG_USAGE_FILTER_OPTIONS.filter((option) => option.value !== 'all').map(
-              (option) => ({ value: option.value, label: option.label }),
+            ariaLabel={t('designer.catalog.usage.label')}
+            allLabel={t('designer.catalog.all')}
+            hint={t('designer.catalog.usage.hint')}
+            options={CATALOG_USAGE_FILTER_OPTION_KEYS.map(
+              (option) => ({ value: option.value, label: t(option.labelKey) }),
             )}
           />
         </div>
@@ -448,11 +471,11 @@ export const DesignerPaletteSidebar: React.FC<DesignerPaletteSidebarProps> = ({
               intent="create"
               size="sm"
               icon={<Plus className="h-3.5 w-3.5" />}
-              label="Create"
+              label={t('actions.create')}
               isOpen={isCreateMenuOpen}
               onOpenChange={setIsCreateMenuOpen}
-              triggerAriaLabel="Create component"
-              menuAriaLabel="Create component kinds"
+              triggerAriaLabel={t('designer.catalog.create.triggerAriaLabel')}
+              menuAriaLabel={t('designer.catalog.create.menuAriaLabel')}
               menuClassName="min-w-[16rem]"
             >
               {CATALOG_CREATE_KINDS.map((option) => {
@@ -467,7 +490,7 @@ export const DesignerPaletteSidebar: React.FC<DesignerPaletteSidebarProps> = ({
                       onOpenCreate(option.value);
                     }}
                   >
-                    {option.title}
+                    {CATALOG_CREATE_KIND_LABEL_KEYS[option.value] ? t(CATALOG_CREATE_KIND_LABEL_KEYS[option.value]) : option.title}
                   </SplitButtonMenuItem>
                 );
               })}
@@ -482,7 +505,7 @@ export const DesignerPaletteSidebar: React.FC<DesignerPaletteSidebarProps> = ({
             actions={onOpenUnusedComponents
               ? [{
                 id: 'unused-components',
-                label: 'Unused',
+                label: t('designer.catalog.findUnused'),
                 icon: <Unplug className="h-3.5 w-3.5" aria-hidden="true" />,
                 intent: 'secondary',
                 onClick: onOpenUnusedComponents,
@@ -495,15 +518,15 @@ export const DesignerPaletteSidebar: React.FC<DesignerPaletteSidebarProps> = ({
       <div className="min-h-0 flex-1 overflow-auto" onScroll={handleGridScroll}>
         {isDraftsLoading ? (
           <div className="flex h-40 items-center justify-center text-sm font-medium text-slate-400">
-            Loading components…
+            {t('designer.catalog.loading')}
           </div>
         ) : sortedItems.length === 0 ? (
           <div className="flex h-40 flex-col items-center justify-center gap-1 px-5 text-center">
             <p className="text-sm font-medium text-slate-400">
-              No results
+              {t('designer.catalog.empty.title')}
             </p>
             <p className="text-xs font-medium text-slate-500">
-              Try another search or create a layout.
+              {t('designer.catalog.empty.hint')}
             </p>
           </div>
         ) : (
@@ -529,7 +552,7 @@ export const DesignerPaletteSidebar: React.FC<DesignerPaletteSidebarProps> = ({
         onPageSizeChange={() => undefined}
         showPageSizeControls={false}
         sortBy={sortBy}
-        sortOptions={SORT_OPTIONS}
+        sortOptions={SORT_OPTION_KEYS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
         onSortByChange={setSortBy}
         sortDirection={sortDirection}
         onToggleSortDirection={toggleSortDirection}

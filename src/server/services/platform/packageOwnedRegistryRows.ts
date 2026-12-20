@@ -1,4 +1,4 @@
-import { includePackageHostRow } from './installedPackageRuntime';
+import { includePackageHostRow, packageInstalledDesignerPageOwners } from './installedPackageRuntime';
 
 /** Package-owned registry rows appear only while that package runtime is enabled. */
 export function includePackageOwnedRegistryRow(row: {
@@ -12,5 +12,6 @@ export function includePackageOwnedRegistryRow(row: {
 export function filterPackageOwnedRegistryRows<T extends { ownerPackageId?: string | null }>(
   rows: readonly T[],
 ): T[] {
-  return rows.filter(includePackageOwnedRegistryRow);
+  const designerOwners = packageInstalledDesignerPageOwners();
+  return rows.filter((row) => includePackageHostRow(row, designerOwners));
 }

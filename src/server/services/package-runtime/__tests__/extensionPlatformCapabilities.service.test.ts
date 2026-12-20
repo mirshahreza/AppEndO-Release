@@ -13,7 +13,9 @@ vi.mock('../../../../core/platform-registry/PlatformRegistryFileStore', () => ({
     navigationStore.delete(id);
   }),
   readNavigationFile: vi.fn((id: string) => navigationStore.get(id) ?? null),
+  readRouteBindingFile: vi.fn(() => null),
   readShellFile: vi.fn(() => null),
+  writeRouteBindingFile: vi.fn(),
   writeShellFile: vi.fn(),
   withPlatformRegistryLock: vi.fn((fn: () => void) => fn()),
   writeNavigationFile: vi.fn((manifest: { id: string }) => {

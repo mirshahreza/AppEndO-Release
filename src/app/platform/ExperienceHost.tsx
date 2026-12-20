@@ -203,7 +203,7 @@ export const ExperienceHost: React.FC<ExperienceHostProps> = ({ mountId }) => {
   }, []);
 
   if (legacyRedirectPath) {
-    return <Navigate to={legacyRedirectPath} replace />;
+    return <Navigate to={`${legacyRedirectPath}${search}`} replace />;
   }
 
   if (cultureLockRedirectPath) {

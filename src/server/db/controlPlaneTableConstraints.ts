@@ -190,12 +190,75 @@ export const CONTROL_PLANE_TABLE_CONSTRAINTS: Readonly<Record<string, ControlPla
       },
     ],
   },
-  base_db_enrichment_knowledge: {
+  base_db_enrichment_items: {
     indexes: [
-      { name: 'uq_db_enrichment_knowledge_object', columns: ['data_source_id', 'object_type', 'object_name'], unique: true },
-      { name: 'idx_db_enrichment_knowledge_source', columns: ['data_source_id'], unique: false },
+      { name: 'uq_db_enrichment_items_key', columns: ['data_source_id', 'item_kind', 'object_type', 'object_name', 'item_name'], unique: true },
+      { name: 'idx_db_enrichment_items_object', columns: ['data_source_id', 'object_type', 'object_name'], unique: false },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_db_enrichment_items_updated_by_fkey',
+        columns: ['updated_by'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'SET NULL',
+        onUpdate: 'NO ACTION',
+      },
+    ],
+  },
+  base_db_enrichment_domains: {
+    indexes: [
+      { name: 'uq_db_enrichment_domains_key', columns: ['data_source_id', 'domain_key'], unique: true },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_db_enrichment_domains_updated_by_fkey',
+        columns: ['updated_by'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'SET NULL',
+        onUpdate: 'NO ACTION',
+      },
+    ],
+  },
+  base_db_enrichment_embeddings: {
+    indexes: [
+      { name: 'uq_db_enrichment_embeddings_doc', columns: ['data_source_id', 'model_id', 'doc_hash'], unique: true },
     ],
     foreignKeys: [],
+  },
+  base_db_enrichment_query_patterns: {
+    indexes: [
+      { name: 'uq_db_enrichment_query_patterns_hash', columns: ['data_source_id', 'query_hash'], unique: true },
+    ],
+    foreignKeys: [],
+  },
+  base_db_enrichment_query_suggestions: {
+    indexes: [
+      { name: 'uq_db_enrichment_query_suggestions_hash', columns: ['data_source_id', 'query_hash'], unique: true },
+    ],
+    foreignKeys: [],
+  },
+  base_db_enrichment_translations: {
+    indexes: [
+      { name: 'uq_db_enrichment_translations_text', columns: ['language', 'source_hash'], unique: true },
+    ],
+    foreignKeys: [],
+  },
+  base_db_enrichment_terms: {
+    indexes: [
+      { name: 'uq_db_enrichment_terms_key', columns: ['data_source_id', 'term_key'], unique: true },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_db_enrichment_terms_updated_by_fkey',
+        columns: ['updated_by'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'SET NULL',
+        onUpdate: 'NO ACTION',
+      },
+    ],
   },
   base_db_enrichment_questions: {
     indexes: [
@@ -219,6 +282,21 @@ export const CONTROL_PLANE_TABLE_CONSTRAINTS: Readonly<Record<string, ControlPla
       { name: 'idx_db_enrichment_runs_status', columns: ['status'], unique: false },
     ],
     foreignKeys: [],
+  },
+  base_db_enrichment_settings: {
+    indexes: [
+      { name: 'uq_db_enrichment_settings_source', columns: ['data_source_id'], unique: true },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_db_enrichment_settings_updated_by_fkey',
+        columns: ['updated_by'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'SET NULL',
+        onUpdate: 'NO ACTION',
+      },
+    ],
   },
   base_info: {
     indexes: [

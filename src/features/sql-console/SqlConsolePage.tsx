@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useCultureT } from '../../core/culture/CultureContext';
 import { formatApiErrorMessage, isApiError } from '../../shared/api/client';
 import { useDataSourcesQuery, useExecuteDataSourceQueryMutation } from '../../shared/api/queries/data-sources';
 import {
@@ -47,6 +48,7 @@ type PendingModal =
 
 export const SqlConsolePage: React.FC = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const t = useCultureT();
   const viewportTier = useViewportTier();
   const compactChrome = isCompactChromeTier(viewportTier);
   const [searchParams] = useSearchParams();
@@ -69,7 +71,7 @@ export const SqlConsolePage: React.FC = () => {
 
   const dataSources = useMemo(() => dataSourcesQuery.data?.items ?? [], [dataSourcesQuery.data]);
   const [tabs, setTabs] = useState<SqlConsoleTab[]>(() => [
-    createBlankSqlConsoleTab({ dataSourceId: searchParams.get('dataSourceId')?.trim() ?? '' }),
+    createBlankSqlConsoleTab(t, { dataSourceId: searchParams.get('dataSourceId')?.trim() ?? '' }),
   ]);
   const [activeTabId, setActiveTabId] = useState(() => tabs[0].id);
   const [pendingModal, setPendingModal] = useState<PendingModal>(null);
@@ -89,7 +91,7 @@ export const SqlConsolePage: React.FC = () => {
 
   const closeTab = (tabId: string) => {
     setTabs((prev) => {
-      const closed = closeSqlConsoleTab(prev, tabId, activeTabId);
+      const closed = closeSqlConsoleTab(prev, tabId, activeTabId, t);
       if (prev.length === 1) {
         setActiveTabId(closed.activeTabId);
       }
@@ -133,7 +135,7 @@ export const SqlConsolePage: React.FC = () => {
   ): Promise<ExecuteDataSourceQueryResult | null> => {
     const dataSourceId = resolveSqlConsoleDataSourceId(tab.dataSourceId, dataSources);
     if (!sqlToRun || !dataSourceId) {
-      updateTab(tab.id, { error: 'Pick a data source and enter a SELECT statement.', result: null });
+      updateTab(tab.id, { error: t('sqlConsole.run.missingInput'), result: null });
       return null;
     }
 
@@ -145,11 +147,11 @@ export const SqlConsolePage: React.FC = () => {
     } catch (runError) {
       const message = isApiError(runError)
         ? formatApiErrorMessage(runError)
-        : (runError instanceof Error ? runError.message : 'Failed to run SQL.');
+        : (runError instanceof Error ? runError.message : t('sqlConsole.run.failed'));
       updateTab(tab.id, { isRunning: false, error: message });
       return null;
     }
-  }, [dataSources, runMutation]);
+  }, [dataSources, runMutation, t]);
 
   const runSuggestedSql = useCallback((tab: SqlConsoleTab, sql: string, allowWrite: boolean) => {
     updateTab(tab.id, { sql, dirty: true, error: null });
@@ -196,8 +198,8 @@ export const SqlConsolePage: React.FC = () => {
             return {
               id: tab.id,
               label: tab.name,
-              accessibleLabel: `${tab.name}, ${formatSqlConsoleConnectionTitle(tabDataSource)}`,
-              hint: `${tab.name}\n${formatSqlConsoleConnectionTitle(tabDataSource)}`,
+              accessibleLabel: `${tab.name}, ${formatSqlConsoleConnectionTitle(tabDataSource, t)}`,
+              hint: `${tab.name}\n${formatSqlConsoleConnectionTitle(tabDataSource, t)}`,
               dirty: tab.dirty,
               closeable: true,
               status: tab.isRunning ? 'loading' : tab.error ? 'error' : 'none',
@@ -226,12 +228,12 @@ export const SqlConsolePage: React.FC = () => {
           addSlot={(
             <SqlConsoleNewTabMenu
               dataSources={dataSources}
-              onPick={(dataSourceId) => openTab(createBlankSqlConsoleTab({ dataSourceId }))}
+              onPick={(dataSourceId) => openTab(createBlankSqlConsoleTab(t, { dataSourceId }))}
             />
           )}
           onRequestCloseDirty={async () => 'discard'}
           showAllTabsMenu={false}
-          ariaLabel="Open queries"
+          ariaLabel={t('sqlConsole.tabs.ariaLabel')}
           className="min-h-0 flex-1"
         />
       </div>

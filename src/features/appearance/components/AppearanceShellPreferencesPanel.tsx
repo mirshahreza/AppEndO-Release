@@ -22,6 +22,8 @@ import {
   UiInput,
   UiSelect,
   UiSwitch,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
 } from '../../../shared/ui';
 import {
   ADMIN_SHELL_SIDEBAR_WIDTH_EXPANDED_DEFAULT_PX,
@@ -290,7 +292,7 @@ export const AppearanceShellPreferencesPanel: React.FC<AppearanceShellPreference
         <p className="text-xs text-slate-600">
           {label(
             'shell.intro',
-            'Accent color, sidebar behavior, and page width. Portal defaults apply until you save personal overrides. Use the Atmosphere tokens tab for frost, textures, and nav chrome.',
+            'Your own Studio accent, sidebar behavior, and page width. Portal defaults apply until you save personal overrides. Inside a portal, the portal\'s own brand colors apply.',
           )}
         </p>
       </div>
@@ -355,7 +357,7 @@ export const AppearanceShellPreferencesPanel: React.FC<AppearanceShellPreference
             />
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-              <div className="flex min-w-0 items-center gap-1">
+              <div className="flex min-w-0 items-center gap-1 sm:shrink-0">
                 <span className="text-[11px] font-semibold leading-snug text-slate-600">
                   {label('shell.userPrefs.pageWidth', 'Page width')}
                 </span>
@@ -415,13 +417,13 @@ export const AppearanceShellPreferencesPanel: React.FC<AppearanceShellPreference
                 <p className="mt-1 text-[11px] text-slate-500">
                   {label(
                     'shell.portal.description',
-                    'Applies to every user on this mount until they save personal overrides.',
+                    'Applies to every user of this Studio until they save their own preferences.',
                   )}
                 </p>
               </div>
 
               <div className="space-y-3">
-                <p className="text-[11px] font-semibold text-indigo-700">
+                <p className={`text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
                   {label('shell.portal.sidebar', 'Sidebar')}
                 </p>
                 <AppearanceSwitchRow
@@ -431,7 +433,7 @@ export const AppearanceShellPreferencesPanel: React.FC<AppearanceShellPreference
                   ariaLabel={label('shell.portal.newUsersCollapsed.aria', 'Default sidebar collapsed')}
                 />
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                  <span className="text-[11px] font-semibold leading-snug text-slate-600">
+                  <span className="text-[11px] font-semibold leading-snug text-slate-600 sm:shrink-0">
                     {label('shell.portal.whenCollapsed', 'When collapsed')}
                   </span>
                   <UiSelect
@@ -456,7 +458,7 @@ export const AppearanceShellPreferencesPanel: React.FC<AppearanceShellPreference
                   ariaLabel={label('shell.portal.userSidebarControl.aria', 'Users may override sidebar preference')}
                 />
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                  <div className="flex min-w-0 items-center gap-1">
+                  <div className="flex min-w-0 items-center gap-1 sm:shrink-0">
                     <span className="text-[11px] font-semibold leading-snug text-slate-600">
                       {label('shell.portal.sidebarWidth', 'Sidebar width')}
                     </span>
@@ -470,6 +472,7 @@ export const AppearanceShellPreferencesPanel: React.FC<AppearanceShellPreference
                       label={label('shell.portal.sidebarWidth', 'Sidebar width')}
                     />
                   </div>
+                  <div className="flex items-center gap-1.5">
                   <UiInput
                     className="w-full sm:max-w-[7rem]"
                     size={shellFieldSize}
@@ -493,11 +496,13 @@ export const AppearanceShellPreferencesPanel: React.FC<AppearanceShellPreference
                     }}
                     ariaLabel={label('shell.portal.sidebarWidth.aria', 'Sidebar expanded width pixels')}
                   />
+                  <span className={`text-xs ${TEXT_MUTED_CLASS}`} aria-hidden="true">px</span>
+                  </div>
                 </div>
               </div>
 
               <div className="space-y-3 border-t border-slate-200/80 pt-4">
-                <p className="text-[11px] font-semibold text-indigo-700">
+                <p className={`text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
                   {label('shell.portal.pageWidthSection', 'Page width')}
                 </p>
                 <AppearanceSwitchRow

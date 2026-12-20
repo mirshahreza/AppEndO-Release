@@ -64,6 +64,8 @@ scripts/git-pack/*.zip
 runtime/package-artifacts/
 runtime/vertical-pack-backups/
 runtime/vertical-pack-cache/
+runtime/hawiety-pack-cache/
+runtime/hawiety-ui-serve/
 runtime/platform-ui-build.json
 workspace/temp/
 

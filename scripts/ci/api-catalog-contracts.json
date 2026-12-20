@@ -930,6 +930,20 @@
       }
     ]
   },
+  "core.appearance.portalTheme": {
+    "id": "core.appearance.portalTheme",
+    "routes": [
+      "GET /api/appearance/portal-theme/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "portal",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
   "core.appearance.resetMine": {
     "id": "core.appearance.resetMine",
     "routes": [
@@ -938,15 +952,15 @@
     "risk": "write",
     "fields": []
   },
-  "core.appearance.resetThemePreset": {
-    "id": "core.appearance.resetThemePreset",
+  "core.appearance.resetPortalTheme": {
+    "id": "core.appearance.resetPortalTheme",
     "routes": [
-      "PUT /api/appearance/presets/:"
+      "DELETE /api/appearance/portal-theme/:"
     ],
-    "risk": "write",
+    "risk": "sensitive",
     "fields": [
       {
-        "name": "swatchId",
+        "name": "portal",
         "type": "string",
         "required": true
       }
@@ -1015,6 +1029,44 @@
         "name": "sidebarExpandedWidthPx",
         "type": "integer",
         "required": false
+      }
+    ]
+  },
+  "core.appearance.setPortalTheme": {
+    "id": "core.appearance.setPortalTheme",
+    "routes": [
+      "PUT /api/appearance/portal-theme/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "accentHex",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "portal",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "tokens",
+        "type": "object",
+        "required": false
+      }
+    ]
+  },
+  "core.appearance.setStudioDefaultAccent": {
+    "id": "core.appearance.setStudioDefaultAccent",
+    "routes": [
+      "PUT /api/appearance/studio-default-accent"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "accentHex",
+        "type": "string",
+        "required": true
       }
     ]
   },
@@ -2564,6 +2616,35 @@
       }
     ]
   },
+  "core.dbEnrichment.approveQuerySuggestion": {
+    "id": "core.dbEnrichment.approveQuerySuggestion",
+    "routes": [
+      "POST /api/db-enrichment/query-suggestions/approve"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "questionText",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "sql",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
   "core.dbEnrichment.dismiss": {
     "id": "core.dbEnrichment.dismiss",
     "routes": [
@@ -2582,6 +2663,20 @@
     "id": "core.dbEnrichment.documentation",
     "routes": [
       "GET /api/db-enrichment/documentation"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.domains": {
+    "id": "core.dbEnrichment.domains",
+    "routes": [
+      "GET /api/db-enrichment/domains"
     ],
     "risk": "read",
     "fields": [
@@ -2611,6 +2706,253 @@
       }
     ]
   },
+  "core.dbEnrichment.editDomain": {
+    "id": "core.dbEnrichment.editDomain",
+    "routes": [
+      "PATCH /api/db-enrichment/domains"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enum": [
+          "dismissed",
+          "verified"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.dbEnrichment.editItem": {
+    "id": "core.dbEnrichment.editItem",
+    "routes": [
+      "PATCH /api/db-enrichment/items"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "action",
+        "type": "string",
+        "enum": [
+          "describe",
+          "verify"
+        ],
+        "required": true
+      },
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "itemKind",
+        "type": "string",
+        "enum": [
+          "COLUMN",
+          "OBJECT",
+          "PARAMETER",
+          "RELATION"
+        ],
+        "required": true
+      },
+      {
+        "name": "itemName",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "objectName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectType",
+        "type": "string",
+        "enum": [
+          "FUNCTION",
+          "PROCEDURE",
+          "TABLE",
+          "TRIGGER",
+          "VIEW"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.editTerm": {
+    "id": "core.dbEnrichment.editTerm",
+    "routes": [
+      "POST /api/db-enrichment/glossary"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "definition",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enum": [
+          "dismissed",
+          "verified"
+        ],
+        "required": false
+      },
+      {
+        "name": "synonyms",
+        "type": "array",
+        "items": "string",
+        "required": false
+      },
+      {
+        "name": "term",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.dbEnrichment.estimate": {
+    "id": "core.dbEnrichment.estimate",
+    "routes": [
+      "GET /api/db-enrichment/estimate"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "mode",
+        "type": "string",
+        "enum": [
+          "full",
+          "incremental"
+        ],
+        "required": false
+      },
+      {
+        "name": "modelId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "scope",
+        "type": "string",
+        "enum": [
+          "FULL",
+          "TABLES"
+        ],
+        "required": false
+      },
+      {
+        "name": "tables",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.dbEnrichment.export": {
+    "id": "core.dbEnrichment.export",
+    "routes": [
+      "GET /api/db-enrichment/export"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "format",
+        "type": "string",
+        "enum": [
+          "html",
+          "markdown",
+          "word"
+        ],
+        "required": true
+      },
+      {
+        "name": "language",
+        "type": "string",
+        "enum": [
+          "ar",
+          "en",
+          "fa"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.dbEnrichment.glossary": {
+    "id": "core.dbEnrichment.glossary",
+    "routes": [
+      "GET /api/db-enrichment/glossary"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.indexStatus": {
+    "id": "core.dbEnrichment.indexStatus",
+    "routes": [
+      "GET /api/db-enrichment/index"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
   "core.dbEnrichment.metrics": {
     "id": "core.dbEnrichment.metrics",
     "routes": [
@@ -2622,6 +2964,130 @@
         "name": "dataSourceId",
         "type": "string",
         "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.moveToDomain": {
+    "id": "core.dbEnrichment.moveToDomain",
+    "routes": [
+      "POST /api/db-enrichment/domains/move"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "domainKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectType",
+        "type": "string",
+        "enum": [
+          "FUNCTION",
+          "PROCEDURE",
+          "TABLE",
+          "TRIGGER",
+          "VIEW"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.object": {
+    "id": "core.dbEnrichment.object",
+    "routes": [
+      "GET /api/db-enrichment/objects/detail"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectType",
+        "type": "string",
+        "enum": [
+          "FUNCTION",
+          "PROCEDURE",
+          "TABLE",
+          "TRIGGER",
+          "VIEW"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.objects": {
+    "id": "core.dbEnrichment.objects",
+    "routes": [
+      "GET /api/db-enrichment/objects"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.organize": {
+    "id": "core.dbEnrichment.organize",
+    "routes": [
+      "POST /api/db-enrichment/organize"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "modelId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.dbEnrichment.querySuggestions": {
+    "id": "core.dbEnrichment.querySuggestions",
+    "routes": [
+      "GET /api/db-enrichment/query-suggestions"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "enum": [
+          "approved",
+          "pending",
+          "rejected"
+        ],
+        "required": false
       }
     ]
   },
@@ -2650,10 +3116,216 @@
       }
     ]
   },
+  "core.dbEnrichment.rebuildIndex": {
+    "id": "core.dbEnrichment.rebuildIndex",
+    "routes": [
+      "POST /api/db-enrichment/index"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.rejectQuerySuggestion": {
+    "id": "core.dbEnrichment.rejectQuerySuggestion",
+    "routes": [
+      "POST /api/db-enrichment/query-suggestions/reject"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.rerunObject": {
+    "id": "core.dbEnrichment.rerunObject",
+    "routes": [
+      "POST /api/db-enrichment/objects/rerun"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "modelId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "objectName",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "objectType",
+        "type": "string",
+        "enum": [
+          "FUNCTION",
+          "PROCEDURE",
+          "TABLE",
+          "TRIGGER",
+          "VIEW"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.resume": {
+    "id": "core.dbEnrichment.resume",
+    "routes": [
+      "POST /api/db-enrichment/runs/:/resume"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.review": {
+    "id": "core.dbEnrichment.review",
+    "routes": [
+      "POST /api/db-enrichment/review"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "action",
+        "type": "string",
+        "enum": [
+          "answer",
+          "confirm",
+          "dismiss",
+          "out-of-scope",
+          "retry"
+        ],
+        "required": true
+      },
+      {
+        "name": "answer",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "hint",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "modelId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "questionIds",
+        "type": "array",
+        "items": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.reviewQueue": {
+    "id": "core.dbEnrichment.reviewQueue",
+    "routes": [
+      "GET /api/db-enrichment/review"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
   "core.dbEnrichment.runs": {
     "id": "core.dbEnrichment.runs",
     "routes": [
       "GET /api/db-enrichment/runs"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.saveSettings": {
+    "id": "core.dbEnrichment.saveSettings",
+    "routes": [
+      "PUT /api/db-enrichment/settings"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "settings",
+        "type": "object",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.search": {
+    "id": "core.dbEnrichment.search",
+    "routes": [
+      "GET /api/db-enrichment/search"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "kinds",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "q",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.settings": {
+    "id": "core.dbEnrichment.settings",
+    "routes": [
+      "GET /api/db-enrichment/settings"
     ],
     "risk": "read",
     "fields": [
@@ -2677,6 +3349,25 @@
         "required": true
       },
       {
+        "name": "limits",
+        "type": "object",
+        "required": false
+      },
+      {
+        "name": "mode",
+        "type": "string",
+        "enum": [
+          "full",
+          "incremental"
+        ],
+        "required": false
+      },
+      {
+        "name": "modelId",
+        "type": "string",
+        "required": false
+      },
+      {
         "name": "scope",
         "type": "string",
         "enum": [
@@ -2690,6 +3381,73 @@
         "type": "array",
         "items": "string",
         "required": false
+      }
+    ]
+  },
+  "core.dbEnrichment.stop": {
+    "id": "core.dbEnrichment.stop",
+    "routes": [
+      "POST /api/db-enrichment/runs/:/stop"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "integer",
+        "required": true
+      }
+    ]
+  },
+  "core.dbEnrichment.translate": {
+    "id": "core.dbEnrichment.translate",
+    "routes": [
+      "POST /api/db-enrichment/export/translate"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "language",
+        "type": "string",
+        "enum": [
+          "ar",
+          "en",
+          "fa"
+        ],
+        "required": true
+      },
+      {
+        "name": "modelId",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
+  "core.dbEnrichment.translationStatus": {
+    "id": "core.dbEnrichment.translationStatus",
+    "routes": [
+      "GET /api/db-enrichment/export/translation"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "dataSourceId",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "language",
+        "type": "string",
+        "enum": [
+          "ar",
+          "en",
+          "fa"
+        ],
+        "required": true
       }
     ]
   },

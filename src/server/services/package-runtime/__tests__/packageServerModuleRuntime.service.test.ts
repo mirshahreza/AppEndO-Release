@@ -121,12 +121,62 @@ describe('evaluateServerModuleBundle', () => {
     ].join('\n');
     const exports = evaluateServerModuleBundle(code, await preloadHostModules(code), 'test.cjs');
     const router: Record<string, unknown> = {};
-    await exports.mount?.(router as never, { packageId: 'pkg', version: '1.0.0', settingsPath: 'settings.json' });
+    await exports.mount?.(router as never, { packageId: 'pkg', version: '1.0.0', settingsPath: 'settings.json', packageDir: '' });
     expect(router.mounted).toEqual(['pkg', 'b', 'function']);
   });
 
   it('fails when a host module was not preloaded', () => {
     expect(() => evaluateServerModuleBundle('require("appendo-host:src/core/logging/Logger.ts")', new Map(), 'test.cjs'))
       .toThrow('was not preloaded');
+  });
+});
+
+describe('appendo-ui-host requires in server bundles (#111)', () => {
+  it('resolves a listed platform module through its src path', async () => {
+    const code = 'module.exports.read = () => require("appendo-ui-host:@/shared/profile/profileDisplayName");';
+    const hostModules = await preloadHostModules(code);
+    const mod = hostModules.get('appendo-ui-host:@/shared/profile/profileDisplayName');
+    expect(mod).toBe(await import('../../../../shared/profile/profileDisplayName'));
+  });
+
+  it('loads a UI-only module and fails only when the server reads from it', async () => {
+    const code = 'const ui = require("appendo-ui-host:@/shared/ui/GridStackedLinesCell"); module.exports.mount = () => ui.GridStackedLinesCell;';
+    const exports = evaluateServerModuleBundle(code, await preloadHostModules(code), 'ui-only.cjs');
+    expect(() => (exports.mount as () => unknown)()).toThrow(/not available to package server modules/);
+  });
+});
+
+describe('requireFromPlatform', () => {
+  it('tries each install location and returns the first that has the module', async () => {
+    const { requireFromPlatform } = await import('../packageServerModuleRuntime.service');
+    const missing = Object.assign(() => { throw Object.assign(new Error('nope'), { code: 'MODULE_NOT_FOUND' }); }, {}) as unknown as NodeJS.Require;
+    const found = Object.assign(() => ({ ok: true }), {}) as unknown as NodeJS.Require;
+    expect(requireFromPlatform('x', [missing, found])).toEqual({ ok: true });
+    expect(() => requireFromPlatform('x', [missing])).toThrow('nope');
+  });
+});
+
+describe('extractPackageFiles', () => {
+  it('extracts once per artifact and again when the artifact changes', async () => {
+    const fsMod = await import('node:fs');
+    const osMod = await import('node:os');
+    const pathMod = await import('node:path');
+    const AdmZipMod = (await import('adm-zip')).default;
+    const { extractPackageFiles } = await import('../packageServerModuleRuntime.service');
+    const root = fsMod.mkdtempSync(pathMod.join(osMod.tmpdir(), 'pkg-extract-'));
+    const zipA = new AdmZipMod();
+    zipA.addFile('db/install/a.sql', Buffer.from('select 1'));
+    const dir = extractPackageFiles(zipA, 'demo', '1.0.0', 'sig-a', root);
+    expect(fsMod.readFileSync(pathMod.join(dir, 'db/install/a.sql'), 'utf8')).toBe('select 1');
+
+    const zipB = new AdmZipMod();
+    zipB.addFile('db/install/b.sql', Buffer.from('select 2'));
+    expect(extractPackageFiles(zipB, 'demo', '1.0.0', 'sig-a', root)).toBe(dir);
+    expect(fsMod.existsSync(pathMod.join(dir, 'db/install/b.sql'))).toBe(false);
+
+    extractPackageFiles(zipB, 'demo', '1.0.0', 'sig-b', root);
+    expect(fsMod.existsSync(pathMod.join(dir, 'db/install/a.sql'))).toBe(false);
+    expect(fsMod.readFileSync(pathMod.join(dir, 'db/install/b.sql'), 'utf8')).toBe('select 2');
+    fsMod.rmSync(root, { recursive: true, force: true });
   });
 });

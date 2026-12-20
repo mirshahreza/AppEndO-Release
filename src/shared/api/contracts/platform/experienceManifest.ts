@@ -1,6 +1,11 @@
 import type { PlatformRouteBindingAuth, PlatformRouteBindingNav } from './types';
 import { defaultPortalBrand, parsePortalBrandField, type PortalBrand } from './portalBrand';
-import { normalizePortalAllowedCultures, validatePortalAllowedCulturesField } from './portalAllowedCultures';
+import {
+  normalizePortalAllowedCultures,
+  normalizePortalDefaultCulture,
+  validatePortalAllowedCulturesField,
+  validatePortalDefaultCultureField,
+} from './portalAllowedCultures';
 import {
   STUDIO_PORTAL_SEGMENT,
   SITE_PORTAL_SEGMENT,
@@ -47,6 +52,11 @@ export type ExperienceManifestPortal = {
    * Other cultures are locked: their URLs redirect to an allowed culture.
    */
   allowedCultures?: string[] | null;
+  /**
+   * Culture pack id the portal opens with when the URL has no culture (`/{portal}/…`).
+   * Null/omitted → the app default. Must be one of `allowedCultures` when that is set.
+   */
+  defaultCulture?: string | null;
   navigationRef?: string;
   /** Navigation manifest ids owned by this portal. */
   navigations?: string[];
@@ -86,13 +96,23 @@ export function isValidExperiencePageKey(pageKey: string): boolean {
 /** Lowercase slug for operator-created portal URL segments (duplicate + create). */
 export const PORTAL_SEGMENT_SLUG_RE = LATIN_SLUG_RE;
 
-export function validatePortalSegmentSlug(segment: string): string | null {
+/**
+ * Validation error for a portal URL segment, or `null` when valid. `cultureIds` are the known
+ * culture pack ids: a portal named like a culture would make `/{segment}/…` ambiguous (#126).
+ */
+export function validatePortalSegmentSlug(
+  segment: string,
+  cultureIds: readonly string[] = [],
+): string | null {
   const slugError = validateLatinSlug(segment, { fieldLabel: 'URL segment' });
   if (slugError) {
     return slugError;
   }
 
   const trimmed = segment.trim();
+  if (cultureIds.some((cultureId) => cultureId.trim().toLowerCase() === trimmed.toLowerCase())) {
+    return 'URL segment cannot be a culture id.';
+  }
   if (isBuiltInHomePortal({ segment: trimmed }) || isBuiltInStudioPortal({ segment: trimmed })) {
     return 'URL segment is reserved.';
   }
@@ -581,6 +601,19 @@ export function validateExperienceManifest(
         allowedCultures = normalizePortalAllowedCultures(item.allowedCultures);
       }
 
+      let defaultCulture: string | null | undefined;
+      if (item.defaultCulture !== undefined) {
+        const defaultCultureError = validatePortalDefaultCultureField(
+          item.defaultCulture,
+          allowedCultures,
+        );
+        if (defaultCultureError) {
+          errors.push(`${pathPrefix}${defaultCultureError}`);
+          return;
+        }
+        defaultCulture = normalizePortalDefaultCulture(item.defaultCulture);
+      }
+
       let notFoundPageRef: string | null = null;
       if (entryMode === 'shell' && item.notFoundPageRef !== undefined && item.notFoundPageRef !== null) {
         if (typeof item.notFoundPageRef !== 'string' || !item.notFoundPageRef.trim()) {
@@ -638,6 +671,9 @@ export function validateExperienceManifest(
         ...(brand !== undefined ? { brand: entryMode === 'shell' ? brand : null } : {}),
         ...(allowedCultures !== undefined
           ? { allowedCultures: entryMode === 'shell' ? allowedCultures : null }
+          : {}),
+        ...(defaultCulture !== undefined
+          ? { defaultCulture: entryMode === 'shell' ? defaultCulture : null }
           : {}),
         navigationRef: entryMode === 'shell' && item.navigationRef != null
           ? String(item.navigationRef).trim()

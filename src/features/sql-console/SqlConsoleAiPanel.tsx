@@ -1,5 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { useCultureT } from '../../core/culture/CultureContext';
 import { isAiModelChatCapable } from '../../shared/api/contracts/ai/constants';
+import { useSaveVerifiedQueryMutation } from '../../shared/api/queries/verifiedQueries';
+import { showAppFeedbackToast } from '../../shared/ui/appFeedbackToast';
 import { useAvailableAiModelsQuery } from '../../shared/api/queries/aiModels';
 import type { ExecuteDataSourceQueryResult } from '../../shared/api/contracts/data-sources/executeQuery';
 import { validateExecuteDataSourceSql } from '../../shared/lib/executeDataSourceQuery';
@@ -39,7 +42,9 @@ export const SqlConsoleAiPanel: React.FC<SqlConsoleAiPanelProps> = ({
   sql,
   onRunSuggestedSql,
 }) => {
+  const t = useCultureT();
   const modelsQuery = useAvailableAiModelsQuery();
+  const saveVerified = useSaveVerifiedQueryMutation();
   const [agencyMode, setAgencyMode] = useState<UiContextChatAgencyMode>(
     () => readChatAgencyMode(AGENCY_SURFACE, UI_CONTEXT_CHAT_AGENCY_MODES, 'read-only'),
   );
@@ -66,7 +71,7 @@ export const SqlConsoleAiPanel: React.FC<SqlConsoleAiPanelProps> = ({
         modelId,
         history,
       },
-      'SQL Console AI request failed.',
+      t('sqlConsole.ai.requestFailed'),
     );
 
     const commands = mapUiContextAssistCommandStrings(data.commands, (command, index) => ({
@@ -85,37 +90,58 @@ export const SqlConsoleAiPanel: React.FC<SqlConsoleAiPanelProps> = ({
 
   return (
     <UiContextChatPanel
-      welcomeText="Ask for a query in plain language. Ask keeps SQL in this panel. Read only runs SELECT automatically. Agentic also runs writes."
-      placeholder="Ask for data, e.g. top 10 customers by revenue this month..."
-      sendingLabel="Working..."
-      promptAriaLabel="SQL Console AI prompt"
-      sendTitle="Send prompt"
+      welcomeText={t('sqlConsole.ai.welcome')}
+      placeholder={t('sqlConsole.ai.placeholder')}
+      sendingLabel={t('sqlConsole.ai.sending')}
+      promptAriaLabel={t('sqlConsole.ai.promptAriaLabel')}
+      sendTitle={t('sqlConsole.ai.sendTitle')}
       models={chatModels.map((model) => ({ id: model.id, name: model.name }))}
       defaultModelId={modelsQuery.data?.defaultModelId}
       modelsLoading={modelsQuery.isLoading}
       aiEnabled={modelsQuery.data?.enabled ?? false}
-      disabledBanner="AI is disabled in platform settings."
-      emptyModelsBanner="Enable a chat model in AI settings."
+      disabledBanner={t('sqlConsole.ai.disabled')}
+      emptyModelsBanner={t('sqlConsole.ai.noModels')}
       panelKey={WORKSPACE_SPLIT_PANEL_KEYS.sqlConsoleAiPanel}
       sessionHistoryKey={`sql-console:${dataSourceId}`}
-      commandRunLabel="Run"
-      commandRunningLabel="Running..."
-      commandRanLabel="Ran"
-      commandFailedLabel="Failed"
-      commandPendingHint="Review this query, then run it."
+      commandRunLabel={t('sqlConsole.ai.commandRun')}
+      commandRunningLabel={t('sqlConsole.ai.commandRunning')}
+      commandRanLabel={t('sqlConsole.ai.commandRan')}
+      commandFailedLabel={t('sqlConsole.ai.commandFailed')}
+      commandPendingHint={t('sqlConsole.ai.commandPendingHint')}
       agencyModes={UI_CONTEXT_CHAT_AGENCY_MODES}
       agencyMode={agencyMode}
       agencyPickerVariant="dropdown"
-      agencyAriaLabel="SQL assistant agency"
+      agencyAriaLabel={t('sqlConsole.ai.agencyAriaLabel')}
       onAgencyModeChange={(next) => {
         setAgencyMode(next);
         persistChatAgencyMode(AGENCY_SURFACE, next);
       }}
       onSend={handleSend}
+      commandExtraAction={{
+        label: t('dbEnrichment.sqlConsole.approve'),
+        title: t('dbEnrichment.sqlConsole.approveHint'),
+        onAction: ({ command, prompt }) => {
+          const questionText = prompt.trim();
+          if (!questionText || command.effect !== 'read' || saveVerified.isPending) {
+            showAppFeedbackToast(t('dbEnrichment.sqlConsole.approveReadOnly'), { type: 'warning' });
+            return;
+          }
+          saveVerified.mutate(
+            { questionText: questionText.slice(0, 2000), answerKind: 'sql', dataSourceId, sql: command.command },
+            {
+              onSuccess: () => showAppFeedbackToast(t('dbEnrichment.sqlConsole.approved'), { type: 'success' }),
+              onError: (error) => showAppFeedbackToast(
+                `${t('endo.verifiedQuery.failed')} ${error instanceof Error ? error.message : String(error)}`,
+                { type: 'error' },
+              ),
+            },
+          );
+        },
+      }}
       onRunCommand={async ({ command }) => {
         const result = await onRunSuggestedSql(command.command, agencyModeRef.current === 'agentic');
         if (result === null) {
-          throw new Error('Query did not run.');
+          throw new Error(t('sqlConsole.ai.queryDidNotRun'));
         }
         lastResultPreviewRef.current = formatResultPreview(command.command, result);
       }}

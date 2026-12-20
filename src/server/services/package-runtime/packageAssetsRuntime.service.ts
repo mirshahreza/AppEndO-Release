@@ -74,7 +74,13 @@ export function resolvePackageStaticAsset(
   }
 
   const manifest = resolveManifestForInstalledVersion(normalizedPluginId, version);
-  if (!manifest || !isVerticalAppManifest(manifest)) {
+  // Vertical-app manifests and packed 1.0 manifests both list static_assets (#163).
+  const staticAssets = manifest
+    ? (isVerticalAppManifest(manifest)
+      ? manifest.capabilities.static_assets
+      : (manifest.capabilities as { static_assets?: Array<{ assetKey: string; path: string; mime?: string; public?: boolean }> }).static_assets)
+    : undefined;
+  if (!manifest || !Array.isArray(staticAssets)) {
     return {
       ok: false,
       error: `Package "${normalizedPluginId}" does not expose static assets.`,
@@ -82,7 +88,7 @@ export function resolvePackageStaticAsset(
     };
   }
 
-  const asset = (manifest.capabilities.static_assets ?? []).find((item) => item.assetKey === normalizedAssetKey);
+  const asset = staticAssets.find((item) => item.assetKey === normalizedAssetKey);
   if (!asset) {
     return {
       ok: false,

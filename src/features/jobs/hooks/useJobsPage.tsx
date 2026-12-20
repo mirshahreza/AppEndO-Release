@@ -21,7 +21,7 @@ import { DEFAULT_PAGE_SIZE, EMPTY_ENQUEUE_FORM } from '../constants';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { operationsKey } from '../../../core/culture/translations/cultureKeyHelpers';
 import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
-import { createJobGridColumns } from '../jobGridColumns';
+import { createJobGridColumns, jobRowActions, type JobGridActions } from '../jobGridColumns';
 
 type ToastState = { type: 'success' | 'error'; text: string } | null;
 
@@ -209,14 +209,19 @@ export function useJobsPage(options: UseJobsPageOptions = {}) {
     }
   };
 
-  const gridColumns = useMemo(
-    () => createJobGridColumns({
-      onCancel: setCancelTarget,
-      onRetry: (job) => { void handleRetry(job); },
-      pendingActionJobId,
-    }, t),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pendingActionJobId, t],
+  const rowActionHandlers = useMemo<JobGridActions>(() => ({
+    onCancel: setCancelTarget,
+    onRetry: (job) => { void handleRetry(job); },
+    pendingActionJobId,
+  }),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [pendingActionJobId]);
+
+  const gridColumns = useMemo(() => createJobGridColumns(rowActionHandlers, t), [rowActionHandlers, t]);
+
+  const getCardRowActions = useCallback(
+    (row: unknown) => jobRowActions(row as JobGridRow, rowActionHandlers, t),
+    [rowActionHandlers, t],
   );
 
   const retryLoad = useCallback(() => {
@@ -241,6 +246,7 @@ export function useJobsPage(options: UseJobsPageOptions = {}) {
     presentation,
     onGridScroll,
     gridColumns,
+    getCardRowActions,
     openEnqueueModal,
     showEnqueueModal,
     setShowEnqueueModal,

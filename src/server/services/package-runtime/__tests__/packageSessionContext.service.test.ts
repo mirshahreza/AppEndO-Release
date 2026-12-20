@@ -42,6 +42,8 @@ function addPackage(packageId: string, overrides: Partial<LoadedPackageServerMod
       { key: 'edition', scope: 'application', visibility: 'CLIENT', label: 'Edition' },
       { key: 'maxSeats', scope: 'application', visibility: 'SERVER', label: 'Seats' },
     ],
+    publicApiRules: [],
+    rateLimitedInternalApiRules: [],
     ...overrides,
   });
 }

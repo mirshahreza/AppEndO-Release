@@ -15,6 +15,8 @@ export type ExtensionPlatformCapabilitiesApplied = {
   appliedAt: string;
   navigations: string[];
   portals: string[];
+  /** Designer pages this install saved and published (#111). */
+  designerPages?: Array<{ path: string; draftId: string }>;
   portalCompile?: ExtensionPlatformCapabilitiesPortalCompile;
 };
 

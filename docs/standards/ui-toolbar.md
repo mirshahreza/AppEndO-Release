@@ -8,6 +8,72 @@
 
 List toolbars, page headers, and button intents share one chrome. Item identity never lives in a list toolbar.
 
+## Action order, labels and overflow (#116 step 2b)
+
+One rule set for every toolbar: list and grid toolbars, editor and canvas toolbars, the batch bar, and dialog footers. Sources: Fluent 2 Toolbar / CommandBar, Carbon Data table and Button, Apple HIG Toolbars, WAI-ARIA APG Toolbar, NN/g (icon usability, contextual menus, OK–Cancel order), GOV.UK Button, WCAG 2.2 target size. Owner decisions T1–T3 (2026-12-19) are marked.
+
+**Order — logical start → end** (mirrors in RTL; never physical left/right):
+
+| # | Group | Contents |
+|---|-------|----------|
+| 1 | Filters cluster | Search → inline filters (selects, checkboxes) → List Filter |
+| 2 | View | View switch (`UiSegmentedControl`), density, column chooser |
+| 3 | Tools | Utility actions (test, expand / collapse, export, import) |
+| 4 | Secondary | Secondary actions (push / pull, duplicate, open settings) |
+| 5 | Destructive | Clear, flush, bulk delete — only where deleting is the page's job; separator before |
+| 6 | Primary | The **one** primary or create action |
+| 7 | Refresh | `ToolbarRefreshButton`, separator before, always last |
+
+- A separator (`PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS`) goes between groups of different kinds, never inside one group. At most three action groups besides Refresh.
+- **One primary per toolbar** (`primary` or `create` intent, the accent fill). Everything else is `secondary`, `utility`, `confirm`, `cancel` or `destructive-soft`.
+
+**Labels (T1, T3):**
+
+- **Icon-only allowlist** — these glyphs may stay icon-only at every width: Refresh, Filter, Settings, More (⋯), Close, Back, Search, Expand / Collapse, Copy. Each one has a tooltip and an `aria-label` (sentence case, no end punctuation).
+- **Every other action carries its text label from `lg` up**, with a leading Lucide icon (`ui.button.labeled-icon-required`).
+- **Create (T1):** from `lg`, Plus + **"New"** or the entity name ("New user"). On compact widths (`<lg`) it is the icon-only Plus. When there are 2+ create targets, use one Plus `AppSplitButton` labeled "New" whose menu lists the targets.
+- **Destructive and finalizing actions** (Delete, Clear, Save, Publish, Commit) are **never** icon-only in a toolbar or footer. Inline row removes keep the ghost `Trash2` icon (§Icon action buttons).
+- Never use a tooltip as the only label for an action outside the allowlist — tooltips fail on touch.
+
+**Count and overflow (T2):**
+
+- At most **5 visible actions** besides Refresh. The rest live in the ⋯ menu (`ToolbarActionGroup`).
+- **Never wrap** to a second row. Every action has a **priority**: `always` (the primary / create action), `high`, or `low` (default).
+- When width runs out, `low` actions move into ⋯ first, then `high`; at equal priority, the action farthest from the primary moves first. `always` never moves.
+- A non-allowlisted action **moves into ⋯ instead of losing its label**.
+- Items inside ⋯ always show icon **and** text, in the same order as the toolbar.
+- Never hide an essential or frequent action in ⋯, and never make ⋯ hold a single item — show it inline instead.
+- **Phone and tablet (`<lg`):** filters stack above actions; actions show the `always` action(s) + ⋯ (today's `isCompactChromeTier` behavior); Refresh folds into ⋯.
+- Every target is at least 24×24 CSS px (toolbar controls are `h-8`).
+
+**Batch bar (selection):**
+
+- When one or more rows are selected, a **batch bar** replaces the toolbar's action cluster in the same `lg:h-14` band.
+- It shows the selected count ("3 selected"), actions that apply to every selected row (labeled, same order rules), and **Clear selection** at the end.
+- Deselecting the last row or pressing Escape returns to the normal toolbar. Per-row actions stay available; bulk actions never act on hidden rows without saying so.
+
+**Hidden vs disabled:**
+
+- **Hide** an action the user can never use (no permission, feature off).
+- **Disable** an action that is unavailable only now (nothing selected, form invalid). Its tooltip says why ("Select rows to delete").
+
+**Keyboard and accessibility:**
+
+- Page, editor and batch toolbars with 3+ controls are `role="toolbar"` with an `aria-label` ("Users actions"); one Tab stop, arrow keys move between controls (roving tabindex), Home / End jump to the ends. Controls that need arrow keys themselves (search input, selects) sit at the start of the filters cluster.
+- Disabled controls stay focusable inside the toolbar so their reason can be read.
+
+**Editor and canvas toolbars** (Designer, Workflows, Data Studio modeler, Server Functions editor):
+
+- Start: `WorkspaceBackIcon` + item identity (content header).
+- Middle: document tools grouped by task — edit (undo / redo), insert, view (zoom, layout), with separators between groups.
+- End: preview / test, then the one primary (Save or Publish). Same labels, count and overflow rules as list toolbars.
+
+**RTL:** clusters use logical properties (`ms-` / `me-`, `ps-` / `pe-`, `border-s`), so the whole bar mirrors: the primary and Refresh sit at the left edge in Persian and Arabic, and overflow collapses from that side. Directional glyphs mirror (`rtl:rotate-180` on back / forward / chevrons); Refresh, clock and media glyphs never mirror.
+
+**Dialog footers:** see [`ui-dialog.md`](./ui-dialog.md) §Footer order.
+
+**Rollout:** the shared primitives implement these rules (#116 step 3b): `ToolbarActionGroup` (`priority`, `iconOnly` allowlist, `planToolbarActions`, at most 5 visible, never wraps, `role="toolbar"` + roving tabindex from 3 controls), `ToolbarCreateControl` (Plus + label from `lg`), `ToolbarBatchBar`, `useToolbarRovingFocus`, and `DialogFooter` `start` slot. Still open: disabled controls are not yet focusable inside toolbars (native `disabled`), width-measured overflow (today the tier decides: `lg` shows `always` + `high`, `xl` shows all up to 5); guards come in step 4 and hand-built toolbars are fixed in the step-6 burn-down.
+
 ## Toolbar layout
 - No page titles in **list/grid page toolbars**.
 - **Exception — studio content headers:** document-style workspaces may use a **content header** (back + **item identity title** + optional technical subtitle + primary action) instead of `PAGE_TOOLBAR_*` filter clusters — shell on nested editors is `{group} / {page} / Edit`; item identity belongs in the content header; see [`deep-linking.md`](./deep-linking.md) and [`data-studio-modeler.md`](./data-studio-modeler.md) §Content header. Do not put object titles into ordinary CRUD list toolbars.
@@ -20,7 +86,7 @@ List toolbars, page headers, and button intents share one chrome. Item identity 
 - **Height:** single-row toolbars use `PAGE_TOOLBAR_SINGLE_ROW_CLASS` → `lg:h-14` (56px) on desktop. **Default for all list/grid pages** — do not use `PAGE_TOOLBAR_MULTI_ROW_CLASS` unless the toolbar genuinely needs 2+ stacked rows on desktop.
 - Multi-row (rare): `PAGE_TOOLBAR_MULTI_ROW_CLASS` + one `PAGE_TOOLBAR_INNER_ROW_CLASS` per row (each inner row is also `lg:h-14`).
 - **Responsive:** `PAGE_TOOLBAR_SINGLE_ROW_CLASS` stacks filters then actions on phone/tablet (`flex-col`); single row from `lg` up.
-- **Dense actions:** use `ToolbarActionGroup` — **`isCompactChromeTier`** (phone and tablet) keeps `primary` actions + overflow (⋯) menu for secondary; `lg`–`xl` icon-only square buttons (`TOOLBAR_ACTION_COMPACT_BUTTON_CLASS`); **`2xl+`** full labels (`TOOLBAR_ACTION_LABEL_CLASS`) so docked sidebar at ~1280 content width does not shear Filter beside create buttons. **Create toolbar actions** (`intent: 'create'`) are **never** labeled — they always render via **`ToolbarCreateControl`**: one icon-only **Plus** (`AppButton` `size="icon-md"` `intent="secondary"`) or, when a page exposes **2+ create targets**, one **Plus** **`AppSplitButton`** dropdown (menu items keep their labels/icons — e.g. Users Individual / Company). `PAGE_TOOLBAR_SINGLE_ROW_CLASS` wraps `lg`–`xl` (`xl:flex-nowrap`). Optional `compactOverflowActions` merges extra items (e.g. Refresh) into the compact menu. Prefer **`ToolbarActionGroupWithRefresh`** when the cluster includes Refresh — desktop keeps `ToolbarRefreshButton` inline; compact chrome folds Refresh into ⋯. See [`ui-responsive.md`](./ui-responsive.md).
+- **Dense actions:** use `ToolbarActionGroup` (order, labels, priority and overflow: §Action order, labels and overflow). **`isCompactChromeTier`** (phone and tablet) keeps the `always` action(s) + overflow (⋯); from `lg` every non-allowlisted action shows its label and low-priority actions move into ⋯ when width runs out — the row never wraps. **Create toolbar actions** render via **`ToolbarCreateControl`**: Plus + "New" (or the entity name) from `lg`, icon-only Plus below `lg`; when a page exposes **2+ create targets**, one Plus **`AppSplitButton`** labeled "New" whose menu items keep their labels/icons (e.g. Users Individual / Company). Optional `compactOverflowActions` merges extra items (e.g. Refresh) into the compact menu. Prefer **`ToolbarActionGroupWithRefresh`** when the cluster includes Refresh — desktop keeps `ToolbarRefreshButton` inline; compact chrome folds Refresh into ⋯. See [`ui-responsive.md`](./ui-responsive.md).
 - `ToolbarSearchInput` uses `TOOLBAR_SEARCH_INPUT_HOST_CLASS`: full width on phone; **150px** from `md`; **200px** from `xl`.
 - `ToolbarFilterSelect` uses `TOOLBAR_FILTER_SELECT_SINGLE_HOST_CLASS` / `TOOLBAR_FILTER_SELECT_MULTIPLE_HOST_CLASS`: below `lg`, hosts **flex-grow** inside `PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS` (Fluent reposition) so a fixed `20rem` multi-select does not force a solo filter row on tablet; from `lg` the filters cluster is **`flex-nowrap`** (one row; horizontal overflow scrolls inside the cluster when cramped — **no visible horizontal scrollbar** in the `h-14` band; see `index.css` — never a second row that clips under `index.css` h-14). Roles multi-select is **narrower `lg`–`xl`** (`12rem` cap) and **full `20rem` from `2xl`**; low-priority selects (e.g. Users **Person type**) use `visibility="wide-only"`. Do not override width with raw `w-full sm:w-44` on list filters — use `ToolbarFilterSelect` (reference `PackagesToolbar.tsx`, `UserFilterToolbar.tsx`).
 - **Filter bar tiers (list pages):** (1) **Always inline** — `ToolbarSearchInput` + 1–2 primary `ToolbarFilterSelect` / checkbox groups; (2) **Wide-only** — secondary enumerations (`wide-only` visibility); (3) **List Filter** — nested WHERE via `ListFilterToolbarControl` last in the filters cluster; (4) **Column header** filters — grid only, not duplicated in the toolbar. Do not add a second toolbar row on desktop — `PAGE_TOOLBAR_MULTI_ROW_CLASS` is for rare tab+filter shells only (`page-toolbar-multi-row` in `index.css`).
@@ -62,14 +128,14 @@ Reuse `buttonSemantics.ts` intents — no ad-hoc colors:
 
 | Action | Intent | Notes |
 |--------|--------|-------|
-| Create / Add / New (modal footer, wizards — labeled) | `create` | solid indigo |
-| Create toolbar (icon-only Plus; `ToolbarCreateControl`) | `secondary` | soft indigo outline; 2+ targets → Plus dropdown |
+| Create / Add / New (modal footer, wizards — labeled) | `create` | solid accent |
+| Create toolbar (`ToolbarCreateControl`) | `create` from `lg` (Plus + "New"), `secondary` icon-only Plus below `lg` | the toolbar's one primary; 2+ targets → Plus "New" dropdown |
 | Refresh / Reload | `utility` via `ToolbarRefreshButton` | icon-only, rightmost |
 | Test / connectivity / expand-collapse tree | `utility` | cyan outline |
-| Sync / positive remote reconcile | `confirm` | emerald outline — Data Studio **Sync Model** uses this (never indigo fill) |
-| Push / Pull / secondary remote | `secondary` | indigo outline |
+| Sync / positive remote reconcile | `confirm` | emerald outline — Data Studio **Sync Model** uses this (never the accent fill) |
+| Push / Pull / secondary remote | `secondary` | accent outline |
 | Clear / Flush / bulk delete | `destructive-soft` | rose outline |
-| Commit / primary workflow step | `primary` | solid indigo |
+| Commit / primary workflow step | `primary` | solid accent — only when the toolbar has no create action (one primary per toolbar) |
 | Cancel / dismiss | `cancel` | slate outline |
 
 ## Workspace back (`WorkspaceBackIcon`)
@@ -109,7 +175,7 @@ Reuse `buttonSemantics.ts` intents — no ad-hoc colors:
 - **No text-only buttons:** a labeled `AppButton` (any visible text label) is **invalid without** a leading Lucide icon `h-3.5 w-3.5` before the label — including modal footers, form actions, toolbar actions, and wizard steps. Do not ship Cancel, Save, Create, or Publish rows with text alone.
 - **Icon required:** every labeled/text `AppButton` must include that leading icon. **Exceptions only:** icon-only buttons (`size="icon-sm"` / `size="icon-md"` with no visible label) and `AppButton closeIcon`.
 - Intents from `buttonSemantics.ts` — no ad-hoc colors:
-  - `primary`/`create` (solid indigo), `cancel` (slate outline), `destructive` (solid rose), `destructive-soft` (rose outline), `confirm` (emerald outline), `secondary` (indigo outline), `utility` (cyan outline), `warning` (amber outline), `toggle-on`/`toggle-off` (cyan/indigo soft — **pressed tools only**).
+  - `primary`/`create` (solid accent), `cancel` (slate outline), `destructive` (solid rose), `destructive-soft` (rose outline), `confirm` (emerald outline), `secondary` (accent outline), `utility` (cyan outline), `warning` (amber outline), `toggle-on`/`toggle-off` (cyan/indigo soft — **pressed tools only**).
 - Modal close: `AppButton closeIcon`.
 
 ## Icon action buttons (non-grid)
@@ -120,7 +186,7 @@ Reuse `buttonSemantics.ts` intents — no ad-hoc colors:
 
 ## Icon-only buttons
 - Square: `size="icon-sm"` (`h-7 w-7`) or `icon-md` (`h-8 w-8`).
-- List/toolbar **Create**: always icon-only **`Plus`** via **`ToolbarCreateControl`** (`secondary`); never a visible Create/Add label on the toolbar.
+- List/toolbar **Create**: **`ToolbarCreateControl`** — icon-only **`Plus`** below `lg`, Plus + "New" from `lg` (owner decision T1).
 
 ## Split buttons
 - Use `AppSplitButton`; modes: dropdown-only or primary+menu.
@@ -147,4 +213,4 @@ Reuse `buttonSemantics.ts` intents — no ad-hoc colors:
 - **Not** joined peer actions — those stay `AppButtonGroup`.
 - Living sample: Base Components → CRUD Set → Export dialog columns; interactive chips on Base Components → Chip.
 
-**IDs:** `ui.toolbar.*`, `ui.toolbar.list-where-filter`, `ui.button.*`, `ui.icon-action.*`, `ui.search.panel.appsearchbox`, `ui.surface.box.appsurfacebox`, `ui.tool.active-color.non-gray`, `ui.list.footer.sort`.
+**IDs:** `ui.toolbar.*`, `ui.toolbar.action-order`, `ui.toolbar.icon-only-allowlist`, `ui.toolbar.overflow-priority`, `ui.toolbar.batch-bar`, `ui.toolbar.keyboard`, `ui.action.hidden-vs-disabled`, `ui.toolbar.list-where-filter`, `ui.button.*`, `ui.icon-action.*`, `ui.search.panel.appsearchbox`, `ui.surface.box.appsurfacebox`, `ui.tool.active-color.non-gray`, `ui.list.footer.sort`.

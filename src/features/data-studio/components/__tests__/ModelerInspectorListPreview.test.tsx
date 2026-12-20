@@ -2,9 +2,18 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+
+vi.mock('../../../../core/culture/CultureContext', async (importOriginal) => {
+  const { EMBEDDED_ENGLISH_BUNDLE } = await import('../../../../core/culture/embeddedTranslationBundles');
+  return {
+    ...(await importOriginal<typeof import('../../../../core/culture/CultureContext')>()),
+    useCultureT: () => (key: string) => EMBEDDED_ENGLISH_BUNDLE[key] ?? key,
+  };
+});
+
 import { ModelerInspectorListPreview } from '../ModelerInspectorListPreview';
 
 describe('ModelerInspectorListPreview', () => {

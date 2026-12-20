@@ -78,7 +78,7 @@ export const LogsTableGrid: React.FC<LogsTableGridProps> = ({
       isEmpty={!isLoading && !(isError && loadError) && rows.length === 0}
       emptyMessage={emptyMessage}
       emptyContent={<div className="h-32 flex items-center justify-center text-sm text-slate-500">{emptyMessage}</div>}
-      getCardRowActions={(row) => logRowActions(row as LogSummaryItem, handlers)}
+      getCardRowActions={(row) => logRowActions(row as LogSummaryItem, handlers, t)}
     />
   );
 };

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Copy, FolderPlus, Plus, Trash2 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { useCultureT } from "../../core/culture/CultureContext";
 import {
   AppButton,
   AppSearchBox,
@@ -64,6 +65,7 @@ function FolderTree({
   onNewRequest: (collectionId: string, folderId: string | null) => void;
   onNewFolder: (collectionId: string, parentFolderId: string | null) => void;
 }) {
+  const t = useCultureT();
   const deleteFolderMutation = useDeleteHttpWorkshopFolderMutation();
   const deleteRequestMutation = useDeleteHttpWorkshopRequestMutation();
   const duplicateFolderMutation = useDuplicateHttpWorkshopFolderMutation();
@@ -84,12 +86,12 @@ function FolderTree({
                 {expanded ? <ChevronDown className="h-3 w-3 shrink-0 text-slate-400" /> : <ChevronRight className="h-3 w-3 shrink-0 text-slate-400" />}
                 <span className="truncate text-[12px] text-slate-700">{folder.name}</span>
               </button>
-              <button type="button" title="New request" onClick={() => onNewRequest(collectionId, folder.id)} className="hidden shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-300 group-hover:block">
+              <button type="button" title={t("apiTalk.sidebar.newRequest")} onClick={() => onNewRequest(collectionId, folder.id)} className="hidden shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-300 group-hover:block">
                 <Plus className="h-3 w-3" />
               </button>
               <button
                 type="button"
-                title="Duplicate folder"
+                title={t("apiTalk.sidebar.duplicateFolder")}
                 onClick={() => { void duplicateFolderMutation.mutateAsync({ id: folder.id, collectionId }); }}
                 className="hidden shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-300 group-hover:block"
               >
@@ -97,7 +99,7 @@ function FolderTree({
               </button>
               <button
                 type="button"
-                title="Delete folder"
+                title={t("apiTalk.sidebar.deleteFolder")}
                 onClick={() => { void deleteFolderMutation.mutateAsync({ id: folder.id, collectionId }); }}
                 className="hidden shrink-0 rounded p-0.5 text-slate-400 hover:bg-rose-100 hover:text-rose-600 group-hover:block"
               >
@@ -130,7 +132,7 @@ function FolderTree({
           </button>
           <button
             type="button"
-            title="Duplicate request"
+            title={t("apiTalk.sidebar.duplicateRequest")}
             onClick={() => {
               void duplicateRequestMutation.mutateAsync({ id: request.id, collectionId }).then((created) => {
                 onOpenRequest(created);
@@ -142,7 +144,7 @@ function FolderTree({
           </button>
           <button
             type="button"
-            title="Delete request"
+            title={t("apiTalk.sidebar.deleteRequest")}
             onClick={() => { void deleteRequestMutation.mutateAsync({ id: request.id, collectionId }); }}
             className="hidden shrink-0 rounded p-0.5 text-slate-400 hover:bg-rose-100 hover:text-rose-600 group-hover:block"
           >
@@ -171,6 +173,7 @@ function CollectionNode({
   onNewRequest: (collectionId: string, folderId: string | null) => void;
   onNewFolder: (collectionId: string, parentFolderId: string | null) => void;
 }) {
+  const t = useCultureT();
   const foldersQuery = useHttpWorkshopFoldersQuery(expanded ? collection.id : null);
   const requestsQuery = useHttpWorkshopRequestsQuery(expanded ? collection.id : null);
   const deleteCollectionMutation = useDeleteHttpWorkshopCollectionMutation();
@@ -192,15 +195,15 @@ function CollectionNode({
           {expanded ? <ChevronDown className="h-3 w-3 shrink-0 text-slate-400" /> : <ChevronRight className="h-3 w-3 shrink-0 text-slate-400" />}
           <span className="truncate text-[12px] font-semibold text-slate-800">{collection.name}</span>
         </button>
-        <button type="button" title="New folder" onClick={() => onNewFolder(collection.id, null)} className="hidden shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-300 group-hover:block">
+        <button type="button" title={t("apiTalk.sidebar.newFolder")} onClick={() => onNewFolder(collection.id, null)} className="hidden shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-300 group-hover:block">
           <FolderPlus className="h-3 w-3" />
         </button>
-        <button type="button" title="New request" onClick={() => onNewRequest(collection.id, null)} className="hidden shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-300 group-hover:block">
+        <button type="button" title={t("apiTalk.sidebar.newRequest")} onClick={() => onNewRequest(collection.id, null)} className="hidden shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-300 group-hover:block">
           <Plus className="h-3 w-3" />
         </button>
         <button
           type="button"
-          title="Duplicate collection"
+          title={t("apiTalk.sidebar.duplicateCollection")}
           onClick={() => { void duplicateCollectionMutation.mutateAsync(collection.id); }}
           className="hidden shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-300 group-hover:block"
         >
@@ -208,7 +211,7 @@ function CollectionNode({
         </button>
         <button
           type="button"
-          title="Delete collection"
+          title={t("apiTalk.sidebar.deleteCollection")}
           onClick={() => { void deleteCollectionMutation.mutateAsync(collection.id); }}
           className="hidden shrink-0 rounded p-0.5 text-slate-400 hover:bg-rose-100 hover:text-rose-600 group-hover:block"
         >
@@ -217,7 +220,7 @@ function CollectionNode({
       </div>
       {expanded ? (
         foldersQuery.isLoading || requestsQuery.isLoading ? (
-          <p className="ps-4 text-[11px] text-slate-400">Loading…</p>
+          <p className="ps-4 text-[11px] text-slate-400">{t("apiTalk.common.loading")}</p>
         ) : (
           <FolderTree
             collectionId={collection.id}
@@ -244,6 +247,7 @@ export const ApiTalkSidebar: React.FC<ApiTalkSidebarProps> = ({
   onNewCollection,
   onNewFolder,
 }) => {
+  const t = useCultureT();
   const collectionsQuery = useHttpWorkshopCollectionsQuery();
   const [search, setSearch] = useState("");
   const [expandedCollectionIds, setExpandedCollectionIds] = useState<Set<string>>(new Set());
@@ -267,12 +271,12 @@ export const ApiTalkSidebar: React.FC<ApiTalkSidebarProps> = ({
       <AppSearchBox
         value={search}
         onChange={setSearch}
-        placeholder="Search…"
-        ariaLabel="Search collections"
+        placeholder={t("apiTalk.sidebar.search")}
+        ariaLabel={t("apiTalk.sidebar.searchAria")}
         trailing={(
           <AppButton
             type="button"
-            aria-label="New collection"
+            aria-label={t("apiTalk.sidebar.newCollection")}
             className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_CANCEL_CLASS, "shrink-0")}
             onClick={onNewCollection}
           >
@@ -282,9 +286,9 @@ export const ApiTalkSidebar: React.FC<ApiTalkSidebarProps> = ({
       />
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {collectionsQuery.isLoading ? (
-          <p className="p-2 text-[11px] text-slate-400">Loading…</p>
+          <p className="p-2 text-[11px] text-slate-400">{t("apiTalk.common.loading")}</p>
         ) : collections.length === 0 ? (
-          <p className="p-2 text-[11px] text-slate-400">No collections yet.</p>
+          <p className="p-2 text-[11px] text-slate-400">{t("apiTalk.sidebar.empty")}</p>
         ) : (
           <div className="flex flex-col gap-0.5">
             {collections.map((collection) => (

@@ -15,6 +15,7 @@ import {
 import { PAGE_GUIDE_EN } from '../../../core/culture/translations/pageGuideEn';
 import { pageGuideLocalProps } from '../../../shared/ui/shell/pageGuide/pageGuideChrome';
 import type { ScopedBaseInfoTreeModel } from '../hooks/useScopedBaseInfoTree';
+import { useCultureT } from '../../../core/culture/CultureContext';
 
 type OrgGeoToolbarProps = {
   page: ScopedBaseInfoTreeModel;
@@ -42,7 +43,8 @@ export const OrgGeoToolbar: React.FC<OrgGeoToolbarProps> = ({
   onViewModeChange,
   supportsDatasheetView = false,
 }) => {
-  const treeActionsDisabled = page.isLoading || page.isSaving || page.isMoving;
+  const t = useCultureT();
+  const treeActionsDisabled = page.isLoading || page.isSaving || page.isMoving || page.rootCount === 0;
 
   return (
     <div
@@ -51,26 +53,26 @@ export const OrgGeoToolbar: React.FC<OrgGeoToolbarProps> = ({
     >
       {supportsDatasheetView && onViewModeChange ? (
         <div className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-white/95 p-0.5 shadow-sm backdrop-blur-sm">
-          <UiTooltip content="Canvas" contentClassName={TOOLBAR_HINT_CLASS}>
+          <UiTooltip content={t('orgGeo.toolbar.canvas')} contentClassName={TOOLBAR_HINT_CLASS}>
             <AppButton
               type="button"
               intent={viewMode === 'canvas' ? 'secondary' : 'utility'}
               size="icon-md"
-              aria-label="Canvas view"
-              title="Canvas view"
+              aria-label={t('orgGeo.toolbar.canvasView')}
+              title={t('orgGeo.toolbar.canvasView')}
               aria-pressed={viewMode === 'canvas'}
               onClick={() => onViewModeChange('canvas')}
             >
               <Network className="h-3.5 w-3.5" />
             </AppButton>
           </UiTooltip>
-          <UiTooltip content="Datasheet" contentClassName={TOOLBAR_HINT_CLASS}>
+          <UiTooltip content={t('orgGeo.toolbar.datasheet')} contentClassName={TOOLBAR_HINT_CLASS}>
             <AppButton
               type="button"
               intent={viewMode === 'datasheet' ? 'secondary' : 'utility'}
               size="icon-md"
-              aria-label="Datasheet view"
-              title="Datasheet view"
+              aria-label={t('orgGeo.toolbar.datasheetView')}
+              title={t('orgGeo.toolbar.datasheetView')}
               aria-pressed={viewMode === 'datasheet'}
               onClick={() => onViewModeChange('datasheet')}
             >
@@ -82,13 +84,13 @@ export const OrgGeoToolbar: React.FC<OrgGeoToolbarProps> = ({
       {onExpandAll || onCollapseAll ? (
         <div className="flex items-center gap-1 rounded-md border border-slate-200 bg-white/95 p-0.5 shadow-sm backdrop-blur-sm">
           {onExpandAll ? (
-            <UiTooltip content="Expand all" contentClassName={TOOLBAR_HINT_CLASS}>
+            <UiTooltip content={t('orgGeo.toolbar.expandAll')} contentClassName={TOOLBAR_HINT_CLASS}>
               <AppButton
                 type="button"
                 intent="utility"
                 size="icon-md"
-                aria-label="Expand all"
-                title="Expand all"
+                aria-label={t('orgGeo.toolbar.expandAll')}
+                title={t('orgGeo.toolbar.expandAll')}
                 disabled={treeActionsDisabled}
                 onClick={onExpandAll}
                 {...pageGuideLocalProps(
@@ -102,13 +104,13 @@ export const OrgGeoToolbar: React.FC<OrgGeoToolbarProps> = ({
             </UiTooltip>
           ) : null}
           {onCollapseAll ? (
-            <UiTooltip content="Collapse all" contentClassName={TOOLBAR_HINT_CLASS}>
+            <UiTooltip content={t('orgGeo.toolbar.collapseAll')} contentClassName={TOOLBAR_HINT_CLASS}>
               <AppButton
                 type="button"
                 intent="utility"
                 size="icon-md"
-                aria-label="Collapse all"
-                title="Collapse all"
+                aria-label={t('orgGeo.toolbar.collapseAll')}
+                title={t('orgGeo.toolbar.collapseAll')}
                 disabled={treeActionsDisabled}
                 onClick={onCollapseAll}
                 {...pageGuideLocalProps(
@@ -129,8 +131,8 @@ export const OrgGeoToolbar: React.FC<OrgGeoToolbarProps> = ({
           intent="secondary"
           size="sm"
           className="shadow-sm backdrop-blur-sm"
-          aria-label="Chart settings"
-          title="Chart settings"
+          aria-label={t('orgGeo.toolbar.chartSettings')}
+          title={t('orgGeo.toolbar.chartSettings')}
           disabled={page.isLoading || page.isSaving}
           onClick={onOpenSettings}
           {...pageGuideLocalProps(
@@ -140,7 +142,7 @@ export const OrgGeoToolbar: React.FC<OrgGeoToolbarProps> = ({
           )}
         >
           <Settings2 className="h-3.5 w-3.5" />
-          Settings
+          {t('orgGeo.toolbar.settings')}
         </AppButton>
       ) : null}
       {onOpenDetails ? (
@@ -149,8 +151,8 @@ export const OrgGeoToolbar: React.FC<OrgGeoToolbarProps> = ({
           intent="secondary"
           size="sm"
           className="shadow-sm backdrop-blur-sm"
-          aria-label="Open details"
-          title="Open details"
+          aria-label={t('orgGeo.toolbar.openDetails')}
+          title={t('orgGeo.toolbar.openDetails')}
           onClick={onOpenDetails}
           {...pageGuideLocalProps(
             PAGE_GUIDE_EN['pageGuide.page.org.details.title'],
@@ -159,7 +161,7 @@ export const OrgGeoToolbar: React.FC<OrgGeoToolbarProps> = ({
           )}
         >
           <PanelRightOpen className="h-3.5 w-3.5" />
-          Details
+          {t('actions.details')}
         </AppButton>
       ) : null}
     </div>

@@ -374,7 +374,7 @@ export const WebFontsSection: React.FC<Props> = ({ page }) => {
                 label: 'Upload Font',
                 icon: <Upload className="h-3.5 w-3.5" aria-hidden="true" />,
                 intent: 'create',
-                primary: true,
+                priority: 'always',
                 disabled: page.isUploading,
                 onClick: page.openUploadPicker,
               },

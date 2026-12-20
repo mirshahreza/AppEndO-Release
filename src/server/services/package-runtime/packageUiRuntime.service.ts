@@ -21,7 +21,7 @@ type UiRuntimeExtractResult =
   | { ok: true; extractedCount: number }
   | { ok: false; error: string; details?: string[] };
 
-type UiModuleResolveResult =
+export type UiModuleResolveResult =
   | { ok: true; absPath: string; contentType: string }
   | { ok: false; error: string; statusCode: number };
 
@@ -93,6 +93,11 @@ function collectUiRuntimeEntries(manifest: PackageManifest): Array<{ key: string
 
   for (const route of manifest.capabilities.ui_routes ?? []) {
     entries.push({ key: route.pageKey, entry: route.entry });
+  }
+
+  // Served by resolvePackageStaticAsset from the same runtime folder (#163).
+  for (const asset of manifest.capabilities.static_assets ?? []) {
+    entries.push({ key: `asset:${asset.assetKey}`, entry: asset.path });
   }
 
   return entries;
@@ -367,4 +372,26 @@ export function listActiveSlotComponents(): ActiveSlotComponent[] {
     || left.packageId.localeCompare(right.packageId)
     || left.componentKey.localeCompare(right.componentKey)
   ));
+}
+
+/** The ui_components slot a package uses for client code that must run before the app renders (#163). */
+export const PACKAGE_CLIENT_BOOT_SLOT_ID = 'core.client.boot';
+
+export type PackageClientBootModule = { packageId: string; componentKey: string; url: string };
+
+/** Each enabled package's client boot modules, in install order. */
+export function listPackageClientBootModules(): PackageClientBootModule[] {
+  const modules: PackageClientBootModule[] = [];
+  for (const [packageId, version] of getEnabledInstalledVersionsMap()) {
+    const registry = readObjectRegistry(packageId);
+    for (const record of registry?.records.uiComponents ?? []) {
+      if (record.slotId !== PACKAGE_CLIENT_BOOT_SLOT_ID) continue;
+      modules.push({
+        packageId,
+        componentKey: record.componentKey,
+        url: buildPackageUiModuleUrl(packageId, record.componentKey, version),
+      });
+    }
+  }
+  return modules;
 }

@@ -69,8 +69,38 @@ function readReleaseInfoPlatformVersion(repoRoot: string): string | null {
   }
 }
 
+/**
+ * The version of the installed @appendo/platform tarball the server runs from: the package.json named
+ * @appendo/platform above the running server bundle (dist/server.cjs). Null when running from a checkout.
+ */
+export function readInstalledPlatformPackageVersion(entryScript = process.argv[1]): string | null {
+  if (!entryScript) return null;
+  let dir = path.dirname(path.resolve(entryScript));
+  for (let depth = 0; depth < 4; depth += 1) {
+    const pkgPath = path.join(dir, 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { name?: string; version?: string };
+        if (parsed.name === '@appendo/platform') return String(parsed.version ?? '').trim() || null;
+      } catch {
+        return null;
+      }
+      return null;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
 /** Running platform semver for package install gates (independent of process.chdir for storage tests). */
 export function resolvePlatformVersion(): string {
+  // A platform started from the @appendo/platform tarball is that package's version (#111).
+  const fromInstalledPackage = readInstalledPlatformPackageVersion();
+  if (fromInstalledPackage) {
+    return fromInstalledPackage;
+  }
   const repoRoot = resolveAppRepoRoot();
   const fromReleaseCut = readReleaseVersionsFile(repoRoot)?.platform?.trim();
   if (fromReleaseCut) {

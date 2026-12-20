@@ -159,8 +159,9 @@ export function useRecordEventsPage() {
       onOpenDetail: openDetail,
       onViewHttpLog: viewHttpLog,
       entityTitles,
+      t,
     }),
-    [entityTitles, openDetail, viewHttpLog],
+    [entityTitles, openDetail, viewHttpLog, t],
   );
 
   const { query, handleGridQueryChange } = useGridQueryState({

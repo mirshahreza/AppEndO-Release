@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Save, X } from 'lucide-react';
+import { useCultureT } from '../../core/culture/CultureContext';
+import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { formatApiErrorMessage } from '../../shared/api/client';
 import { AppButton, UiInput } from '../../shared/ui';
 import { CreateEditModalShell } from '../../shared/ui/CreateEditModalShell';
@@ -15,13 +17,14 @@ export const NewCollectionModal: React.FC<{ onClose: () => void; onCreated: (col
   onClose,
   onCreated,
 }) => {
+  const t = useCultureT();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const createMutation = useCreateSqlConsoleCollectionMutation();
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      setError('Name is required.');
+      setError(t('sqlConsole.modals.nameRequired'));
       return;
     }
     const created = await createMutation.mutateAsync({ name: name.trim() });
@@ -30,23 +33,23 @@ export const NewCollectionModal: React.FC<{ onClose: () => void; onCreated: (col
   };
 
   return (
-    <CreateEditModalShell title="New collection" onClose={onClose} footer={(
+    <CreateEditModalShell title={t('sqlConsole.modals.newCollectionTitle')} onClose={onClose} footer={(
       <>
         <AppButton intent="cancel" onClick={onClose}>
           <X className="h-3.5 w-3.5" />
-          Cancel
+          {t('actions.cancel')}
         </AppButton>
         <AppButton intent="create" disabled={createMutation.isPending} onClick={() => { void handleSubmit(); }}>
           <Plus className="h-3.5 w-3.5" />
-          Create
+          {t('actions.create')}
         </AppButton>
       </>
     )}
     >
       <div className="flex flex-col gap-3 p-1">
         <div>
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Name</span>
-          <UiInput value={name} onChange={(event) => setName(event.target.value)} size="sm" ariaLabel="Collection name" placeholder="e.g. Reporting" />
+          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">{t('sqlConsole.modals.nameLabel')}</span>
+          <UiInput value={name} onChange={(event) => setName(event.target.value)} size="sm" ariaLabel={t('sqlConsole.modals.collectionNameAriaLabel')} placeholder={t('sqlConsole.modals.collectionNamePlaceholder')} />
         </div>
         {error ? <p className="text-[11px] text-rose-600">{error}</p> : null}
       </div>
@@ -59,13 +62,14 @@ export const NewFolderModal: React.FC<{
   parentFolderId: string | null;
   onClose: () => void;
 }> = ({ collectionId, parentFolderId, onClose }) => {
+  const t = useCultureT();
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const createMutation = useCreateSqlConsoleFolderMutation();
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      setError('Name is required.');
+      setError(t('sqlConsole.modals.nameRequired'));
       return;
     }
     await createMutation.mutateAsync({ collectionId, parentFolderId, name: name.trim() });
@@ -73,23 +77,23 @@ export const NewFolderModal: React.FC<{
   };
 
   return (
-    <CreateEditModalShell title="New folder" onClose={onClose} footer={(
+    <CreateEditModalShell title={t('sqlConsole.modals.newFolderTitle')} onClose={onClose} footer={(
       <>
         <AppButton intent="cancel" onClick={onClose}>
           <X className="h-3.5 w-3.5" />
-          Cancel
+          {t('actions.cancel')}
         </AppButton>
         <AppButton intent="create" disabled={createMutation.isPending} onClick={() => { void handleSubmit(); }}>
           <Plus className="h-3.5 w-3.5" />
-          Create
+          {t('actions.create')}
         </AppButton>
       </>
     )}
     >
       <div className="flex flex-col gap-3 p-1">
         <div>
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Name</span>
-          <UiInput value={name} onChange={(event) => setName(event.target.value)} size="sm" ariaLabel="Folder name" placeholder="e.g. Daily" />
+          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">{t('sqlConsole.modals.nameLabel')}</span>
+          <UiInput value={name} onChange={(event) => setName(event.target.value)} size="sm" ariaLabel={t('sqlConsole.modals.folderNameAriaLabel')} placeholder={t('sqlConsole.modals.folderNamePlaceholder')} />
         </div>
         {error ? <p className="text-[11px] text-rose-600">{error}</p> : null}
       </div>
@@ -97,9 +101,12 @@ export const NewFolderModal: React.FC<{
   );
 };
 
-const isPlaceholderTabName = (name: string): boolean => (
-  /^Query \d+$/.test(name) || name === 'Untitled query'
-);
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const isPlaceholderTabName = (name: string, t: TranslationFn): boolean => {
+  const [before = '', after = ''] = t('sqlConsole.tab.defaultName').split('{n}');
+  return new RegExp(`^${escapeRegExp(before)}\\d+${escapeRegExp(after)}$`).test(name);
+};
 
 export const SaveScriptModal: React.FC<{
   tab: SqlConsoleTab;
@@ -107,14 +114,15 @@ export const SaveScriptModal: React.FC<{
   onClose: () => void;
   onSaved: (info: { collectionId: string | null; folderId: string | null; scriptId: string; name: string }) => void;
 }> = ({ tab, dataSourceId, onClose, onSaved }) => {
-  const [name, setName] = useState(isPlaceholderTabName(tab.name) ? '' : tab.name);
+  const t = useCultureT();
+  const [name, setName] = useState(isPlaceholderTabName(tab.name, t) ? '' : tab.name);
   const [error, setError] = useState<string | null>(null);
   const createMutation = useCreateSqlConsoleScriptMutation();
   const updateMutation = useUpdateSqlConsoleScriptMutation();
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      setError('Name is required.');
+      setError(t('sqlConsole.modals.nameRequired'));
       return;
     }
     const destinationCollectionId = tab.collectionId ?? null;
@@ -156,23 +164,23 @@ export const SaveScriptModal: React.FC<{
   };
 
   return (
-    <CreateEditModalShell title="Save script" onClose={onClose} footer={(
+    <CreateEditModalShell title={t('sqlConsole.modals.saveScriptTitle')} onClose={onClose} footer={(
       <>
         <AppButton intent="cancel" onClick={onClose}>
           <X className="h-3.5 w-3.5" />
-          Cancel
+          {t('actions.cancel')}
         </AppButton>
         <AppButton intent="create" disabled={createMutation.isPending || updateMutation.isPending} onClick={() => { void handleSubmit(); }}>
           <Save className="h-3.5 w-3.5" />
-          Save
+          {t('actions.save')}
         </AppButton>
       </>
     )}
     >
       <div className="flex flex-col gap-3 p-1">
         <div>
-          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Script name</span>
-          <UiInput value={name} onChange={(event) => setName(event.target.value)} size="sm" ariaLabel="Script name" placeholder="e.g. Orders today" />
+          <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">{t('sqlConsole.modals.scriptNameLabel')}</span>
+          <UiInput value={name} onChange={(event) => setName(event.target.value)} size="sm" ariaLabel={t('sqlConsole.modals.scriptNameLabel')} placeholder={t('sqlConsole.modals.scriptNamePlaceholder')} />
         </div>
         {error ? <p className="text-[11px] text-rose-600">{error}</p> : null}
       </div>

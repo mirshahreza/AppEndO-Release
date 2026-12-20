@@ -27,11 +27,6 @@ type ThemePresetSummary = {
   updatedAt: string;
 };
 
-export type UpdateThemePresetInput = {
-  tokens?: ThemeTokenMap;
-  resetToDefaults?: boolean;
-};
-
 function toThemePresetSummary(document: ThemePresetDocument): ThemePresetSummary {
   return {
     id: document.id,

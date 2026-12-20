@@ -45,7 +45,7 @@ import {
 } from '../../../shared/ui/surfaceClasses';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { columnCommonKey } from '../../../core/culture/translations/cultureKeyHelpers';
-import { createPortalGridColumns } from '../portalGridColumns';
+import { createPortalGridColumns, portalRowActions, type ApplicationGridHandlers } from '../portalGridColumns';
 import type { PortalsPageModel } from '../hooks/usePortalsPage';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys';
 import { ListPageToolbarScrollRoot } from '../../../shared/ui/list-page/listPageToolbarChrome';
@@ -70,7 +70,14 @@ import {
   uploadPortalLogo,
   usePlatformCulturesQuery,
 } from '../../../shared/api/queries/platform';
-import { normalizePortalAllowedCultures } from '../../../shared/api/contracts/platform/portalAllowedCultures';
+import {
+  isCultureAllowedForPortal,
+  normalizePortalAllowedCultures,
+  normalizePortalDefaultCulture,
+} from '../../../shared/api/contracts/platform/portalAllowedCultures';
+
+/** Select value for "use the app default"; never a culture id (those start with a letter). */
+const APP_DEFAULT_CULTURE_OPTION = '_app-default';
 
 /** Props of the navigations editor the page opens for one portal. */
 export type PortalNavigationsModalRenderProps = {
@@ -148,6 +155,8 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
   const [pendingAssistantIconFile, setPendingAssistantIconFile] = useState<File | null>(null);
 
   const cultureOptions = culturesQuery.data?.enabledCulturePackIds ?? ['us'];
+  /** Every known culture pack id: a portal segment may not reuse one (#126). */
+  const knownCultureIds = culturesQuery.data?.packs.map((pack) => pack.id) ?? cultureOptions;
   const cultureId = page.manifestQuery.data?.cultureId ?? cultureOptions[0] ?? 'us';
   const designerDrafts = (componentDraftsQuery.data ?? []) as DesignerVersionSummary[];
 
@@ -174,7 +183,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
     return base;
   }, []);
 
-  const columns = useMemo(() => createPortalGridColumns({
+  const gridHandlers = useMemo((): ApplicationGridHandlers => ({
     resolveRowIndex,
     onEdit: (_index, row) => {
       setModal({
@@ -216,7 +225,14 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
       setDeleteError(null);
       setDeleteSegment(row.segment);
     },
-  }, t), [page, resolveEditLayoutHref, resolveRowIndex, t]);
+  }), [page, resolveEditLayoutHref, resolveRowIndex, t]);
+
+  const columns = useMemo(() => createPortalGridColumns(gridHandlers, t), [gridHandlers, t]);
+
+  const getCardRowActions = useCallback(
+    (row: unknown) => portalRowActions(row as ExperienceManifestPortal, gridHandlers, t),
+    [gridHandlers, t],
+  );
 
   const redirectTargetOptions = page.shellPortals.filter(
     (portal) => portal.enabled && portal.segment !== modal?.form.segment,
@@ -270,6 +286,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
           notFoundPageRef: isRedirect ? null : current.form.notFoundPageRef,
           brand: isRedirect ? null : current.form.brand,
           allowedCultures: isRedirect ? null : current.form.allowedCultures,
+          defaultCulture: isRedirect ? null : current.form.defaultCulture,
           shellKey: nextShellKey,
         },
       };
@@ -279,7 +296,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
   const submitDuplicateApplication = async () => {
     if (!duplicateTarget) return;
 
-    const segmentError = validatePortalSegmentSlug(duplicateSegmentInput);
+    const segmentError = validatePortalSegmentSlug(duplicateSegmentInput, knownCultureIds);
     if (segmentError) {
       setDuplicateError(segmentError);
       return;
@@ -319,7 +336,10 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
     const name = modal.form.name.trim();
 
     if (!isBuiltInStudioPortal(modal.form) && !isBuiltInHomePortal(modal.form) && !isBuiltInComponentAlonePortal(modal.form)) {
-      const segmentError = validatePortalSegmentSlug(segment);
+      const segmentError = validatePortalSegmentSlug(
+        segment,
+        modal.mode === 'create' ? knownCultureIds : [],
+      );
       if (segmentError) {
         showPortalFormError(segmentError);
         return;
@@ -368,6 +388,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
         notFoundPageRef: null,
         brand: null,
         allowedCultures: null,
+        defaultCulture: null,
         shellKey: modal.form.shellKey,
         pages: [],
         auth: null,
@@ -391,6 +412,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
         notFoundPageRef: modal.form.notFoundPageRef?.trim() || null,
         brand: nextBrand,
         allowedCultures: normalizePortalAllowedCultures(modal.form.allowedCultures),
+        defaultCulture: normalizePortalDefaultCulture(modal.form.defaultCulture),
       };
 
     try {
@@ -478,7 +500,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
                 label: t('portals.addPortal'),
                 icon: <Plus className="h-3.5 w-3.5" aria-hidden="true" />,
                 intent: 'create',
-                primary: true,
+                priority: 'always',
                 onClick: () => {
                   setPendingLogoFile(null);
                   setPendingAssistantIconFile(null);
@@ -494,6 +516,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
         presentation="auto"
         persistListKey={APP_LIST_PREFERENCE_KEYS.platformPortals}
         columns={columns}
+        getCardRowActions={getCardRowActions}
         rows={page.displayPortals}
         getRowKey={(row) => row.segment}
         isLoading={page.manifestQuery.isLoading}
@@ -828,16 +851,53 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
                         } else {
                           selected.delete(optionCultureId);
                         }
+                        const nextAllowed = normalizePortalAllowedCultures([...selected]);
+                        const keepDefault = current.form.defaultCulture
+                          && isCultureAllowedForPortal(nextAllowed, current.form.defaultCulture);
                         return {
                           ...current,
                           form: {
                             ...current.form,
-                            allowedCultures: normalizePortalAllowedCultures([...selected]),
+                            allowedCultures: nextAllowed,
+                            defaultCulture: keepDefault ? current.form.defaultCulture : null,
                           },
                         };
                       }),
                     }))}
                   />
+                  <FormField
+                    label={t('portals.defaultCulture')}
+                    hint={t('portals.defaultCultureHelper')}
+                  >
+                    <UiSelect
+                      size="sm"
+                      className={APPLICATION_FORM_CONTROL_CLASS}
+                      ariaLabel={t('portals.defaultCultureAria')}
+                      value={modal.form.defaultCulture || APP_DEFAULT_CULTURE_OPTION}
+                      disabled={bodyFieldsLocked}
+                      onChange={(event) => setModal((current) => (
+                        current ? {
+                          ...current,
+                          form: {
+                            ...current.form,
+                            defaultCulture: event.target.value === APP_DEFAULT_CULTURE_OPTION
+                              ? null
+                              : normalizePortalDefaultCulture(event.target.value),
+                          },
+                        } : current
+                      ))}
+                    >
+                      <option value={APP_DEFAULT_CULTURE_OPTION}>{t('portals.defaultCultureAppDefault')}</option>
+                      {cultureOptions
+                        .filter((optionCultureId) => isCultureAllowedForPortal(
+                          modal.form.allowedCultures,
+                          optionCultureId,
+                        ))
+                        .map((optionCultureId) => (
+                          <option key={optionCultureId} value={optionCultureId}>{optionCultureId}</option>
+                        ))}
+                    </UiSelect>
+                  </FormField>
                 </FormSection>
               </div>
             </div>

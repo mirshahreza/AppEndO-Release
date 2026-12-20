@@ -55,6 +55,31 @@ describe('UiContextChatPanel', () => {
     expect(screen.getByText('pong').closest('[data-chat-role="assistant"]')).toHaveClass('w-full');
   });
 
+  it('offers a second action on each suggested command with the question it answered', async () => {
+    const onAction = vi.fn();
+    render(
+      <div style={{ height: 400 }}>
+        <UiContextChatPanel
+          placeholder="Ask…"
+          promptAriaLabel="SQL prompt"
+          models={MODELS}
+          aiEnabled
+          panelKey="sql-console.ai-panel"
+          onSend={async () => ({ text: 'Here', commands: [{ id: 'c1', command: 'SELECT 1', language: 'sql', effect: 'read', status: 'pending' }] })}
+          onRunCommand={async () => undefined}
+          commandExtraAction={{ label: 'Approve', title: 'Save it', onAction }}
+        />
+      </div>,
+    );
+    fireEvent.change(screen.getByLabelText('SQL prompt'), { target: { value: 'how many?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send prompt' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Approve/ }));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({
+      prompt: 'how many?',
+      command: expect.objectContaining({ command: 'SELECT 1' }),
+    }));
+  });
+
   it('restores the latest chat when the panel remounts', async () => {
     const onSend = vi.fn(async () => ({ text: 'saved reply' }));
     const { unmount } = render(

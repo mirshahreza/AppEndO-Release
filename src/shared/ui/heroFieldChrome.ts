@@ -104,7 +104,8 @@ export const resolveHeroUiFieldSelectTriggerClass = ({
 export const resolveHeroUiFieldSelectValueClass = (size: HeroUiFieldSize = 'sm'): string => {
   const tokens = resolveHeroUiFieldSizeTokens(size);
   return cn(
-    'min-w-0 flex-1 truncate whitespace-nowrap leading-normal',
+    // pe-5 keeps the value clear of the absolutely placed chevron (the trigger's !px-2 drops HeroUI's own reserve).
+    'min-w-0 flex-1 truncate whitespace-nowrap leading-normal pe-5',
     HERO_UI_FIELD_TEXT_ALIGN_CLASS,
     HERO_UI_FIELD_VALUE_CLASS,
     tokens.textClass,

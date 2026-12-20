@@ -3,7 +3,7 @@
   "mountId": "studio",
   "routePattern": "navigations",
   "pageKey": "platform-navigations",
-  "enabled": false,
+  "enabled": true,
   "auth": {
     "accessMode": "specific",
     "allowRoles": [
@@ -13,7 +13,14 @@
     "denyRoles": [],
     "denyUsers": []
   },
-  "nav": null,
+  "nav": {
+    "label": "Navigations",
+    "icon": "ListTree",
+    "group": "Development",
+    "order": 4,
+    "description": "Manage navigation tree JSON manifests.",
+    "color": "text-indigo-500"
+  },
   "ownerPackageId": null,
   "ownerPluginVersion": null,
   "source": "manual",

@@ -199,7 +199,7 @@ export const OrgGeoWorkspace: React.FC<OrgGeoWorkspaceProps> = ({ config }) => {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:flex-row">
 
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-lg:min-h-[55dvh]">
 
           {viewMode === 'datasheet' && config.supportsDatasheetView ? (
 
@@ -223,6 +223,14 @@ export const OrgGeoWorkspace: React.FC<OrgGeoWorkspaceProps> = ({ config }) => {
             <OrgChartCanvas
 
               roots={page.chartTreeData}
+
+              onCreateFirst={page.openCreateModal}
+
+              searchPlaceholderKey={config.canvasSearchPlaceholderKey}
+
+              emptyMessageKey={config.canvasEmptyKey}
+
+              narrowOverlay={showInspector}
 
               hideChartRootInDiagram={config.hideChartRootInDiagram === true}
 

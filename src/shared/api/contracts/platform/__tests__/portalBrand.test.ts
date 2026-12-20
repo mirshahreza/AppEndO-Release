@@ -28,6 +28,12 @@ describe('portal brand contract', () => {
     expect(isAllowedPortalBrandLogoUrl('/assets/workspace/../secret.png')).toBe(false);
   });
 
+  it('accepts an installed package static asset as a portal logo (#163)', () => {
+    expect(isAllowedPortalBrandLogoUrl('/api/packages/hawiety/assets/mark-blue')).toBe(true);
+    expect(isAllowedPortalBrandLogoUrl('/api/packages/hawiety/assets/../secret')).toBe(false);
+    expect(isAllowedPortalBrandLogoUrl('/api/packages/Hawiety/assets/mark-blue')).toBe(false);
+  });
+
   it('normalizes empty brand objects to null', () => {
     expect(normalizePortalBrand({ title: '  ' })).toBeNull();
     expect(normalizePortalBrand({

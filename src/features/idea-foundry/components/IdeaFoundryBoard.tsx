@@ -4,7 +4,8 @@ import {
   IDEA_MATURITY_VALUES,
   type ProductIdeaListItem,
 } from '../../../shared/api/contracts/idea-foundry/types';
-import { IDEA_MATURITY_CHROME, IDEA_MATURITY_LABEL } from '../ideaFoundryCatalog';
+import { useCultureT } from '../../../core/culture/CultureContext';
+import { IDEA_MATURITY_CHROME, IDEA_MATURITY_LABEL_KEYS } from '../ideaFoundryCatalog';
 import { IdeaFoundryCard } from './IdeaFoundryCard';
 
 type IdeaFoundryBoardProps = {
@@ -27,41 +28,43 @@ export const IdeaFoundryBoard: React.FC<IdeaFoundryBoardProps> = ({
   onCreate,
   onOpen,
   onScroll,
-}) => (
+}) => {
+  const t = useCultureT();
+  return (
   <div className="min-h-0 flex-1 overflow-auto" data-testid="idea-foundry-board" onScroll={onScroll}>
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-100 px-5 py-2">
-      <p className="text-[11px] font-normal text-slate-400">
-        Hue follows stage
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 pb-1 pt-2">
+      <p className="text-xs font-normal text-slate-500">
+        {t('ideaFoundry.board.legend')}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {IDEA_MATURITY_VALUES.map((maturity) => (
-          <span key={maturity} className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+          <span key={maturity} className="inline-flex items-center gap-1 text-xs font-normal text-slate-600">
             <span className={`h-2 w-2 rounded-sm ${IDEA_MATURITY_CHROME[maturity].barClass}`} aria-hidden />
-            {IDEA_MATURITY_LABEL[maturity]}
+            {t(IDEA_MATURITY_LABEL_KEYS[maturity])}
           </span>
         ))}
       </div>
     </div>
 
     {isLoading ? (
-      <div className="flex h-40 items-center justify-center text-sm font-normal text-slate-400">
-        Loading ideas…
+      <div className="flex h-40 items-center justify-center text-sm font-normal text-slate-500">
+        {t('ideaFoundry.board.loading')}
       </div>
     ) : loadError ? (
       <QueryErrorPanel
-        message="Failed to load ideas."
+        message={t('ideaFoundry.board.loadFailed')}
         detail={loadError}
         onRetry={onRetry}
         isRetrying={isRetrying}
       />
     ) : items.length === 0 ? (
       <div className="flex h-56 flex-col items-center justify-center gap-2 px-5 text-center">
-        <p className="text-sm font-normal text-slate-400">No ideas on the floor yet.</p>
+        <p className="text-sm font-semibold text-slate-700">{t('ideaFoundry.board.emptyTitle')}</p>
         <p className="max-w-md text-xs font-normal text-slate-500">
-          Register a spark. The board tints tiles by stage.
+          {t('ideaFoundry.board.emptyHint')}
         </p>
         <AppButton intent="create" size="sm" className="mt-1" onClick={onCreate}>
-          Register the first idea
+          {t('ideaFoundry.board.emptyAction')}
         </AppButton>
       </div>
     ) : (
@@ -72,4 +75,5 @@ export const IdeaFoundryBoard: React.FC<IdeaFoundryBoardProps> = ({
       </div>
     )}
   </div>
-);
+  );
+};

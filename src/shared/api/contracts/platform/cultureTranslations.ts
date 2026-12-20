@@ -17,7 +17,10 @@ export type PlatformCultureTranslationsConfig = {
 export type PlatformCultureTranslationsBootMeta = Pick<
   PlatformCultureTranslationsConfig,
   'revision' | 'cultureOverrides'
->;
+> & {
+  /** Changes when installed packages' translations change; the client sends it with bundle requests. */
+  packagesTag?: string;
+};
 
 export const DEFAULT_PLATFORM_CULTURE_TRANSLATIONS_CONFIG: PlatformCultureTranslationsConfig = {
   revision: 0,

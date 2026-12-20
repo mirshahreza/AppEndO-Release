@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { HelpCircle, Sparkles } from 'lucide-react';
+import { HelpCircle, PlayCircle, Sparkles } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { DataSourceRecord } from '../../../shared/api/contracts/data-sources/types';
 import {
@@ -16,12 +16,23 @@ import { useCultureT } from '../../../core/culture/CultureContext';
 import {
   dbEnrichmentQueryKeys,
   formatDbEnrichmentError,
+  useDbEnrichmentEstimateQuery,
   useDbEnrichmentRunsQuery,
+  useDbEnrichmentSettingsQuery,
+  useResumeDbEnrichmentRunMutation,
   useTriggerDbEnrichmentMutation,
 } from '../../../shared/api/queries/dbEnrichment';
+import type { DbEnrichmentRunLimits, DbEnrichmentRunMode } from '../../../shared/api/contracts/db-enrichment';
 import { useDataSourceEnrichmentStats } from '../hooks/useDataSourceEnrichmentStats';
+import { PAUSE_REASON_LABEL_KEY } from '../utils/dbEnrichmentLabels';
+import { DbEnrichmentEstimatePanel } from './DbEnrichmentEstimatePanel';
+import { DbEnrichmentLimitFields } from './DbEnrichmentLimitFields';
+import { DbEnrichmentStopRunButton } from './DbEnrichmentStopRunButton';
 
-const LARGE_SCHEMA_TABLE_WARNING_THRESHOLD = 50;
+/** The model select's value for routing between the allowed models, cheapest first. */
+/** The select's value for routing between the allowed models; a select treats an empty value as no choice. */
+const AUTO_MODEL = '__auto__';
+const NO_LIMITS: DbEnrichmentRunLimits = { maxTokens: null, maxCost: null, maxMinutes: null };
 
 type DataEnrichmentModalProps = {
   dataSource: DataSourceRecord | null;
@@ -51,17 +62,30 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
   const logEndRef = useRef<HTMLDivElement>(null);
   const [sessionActive, setSessionActive] = useState(false);
   const [awaitingNewRun, setAwaitingNewRun] = useState(false);
-  const [selectedModelId, setSelectedModelId] = useState('');
+  const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
+  const [mode, setMode] = useState<DbEnrichmentRunMode>('incremental');
+  const [limits, setLimits] = useState<DbEnrichmentRunLimits | null>(null);
 
   const aiSettingsQuery = useAiSettingsQuery({ enabled: open });
   const modelsQuery = useAvailableAiModelsQuery(open);
+  const settingsQuery = useDbEnrichmentSettingsQuery(dataSourceId, { enabled: open });
+  const allowedModelIds = settingsQuery.data?.allowedModelIds;
+  // #112 — only the models this data source allows (none listed = every chat model).
   const chatModels = useMemo(
-    () => (modelsQuery.data?.models ?? []).filter((model) => isAiModelChatCapable(model)),
-    [modelsQuery.data?.models],
+    () => (modelsQuery.data?.models ?? []).filter((model) => (
+      isAiModelChatCapable(model) && (!allowedModelIds?.length || allowedModelIds.includes(model.id))
+    )),
+    [allowedModelIds, modelsQuery.data?.models],
   );
   const aiEnabled = isAiGloballyEnabled(aiSettingsQuery.data?.enabled);
   const hasChatModel = chatModels.length > 0;
   const canEnrich = aiEnabled && hasChatModel;
+  // Without a usable model a run still reads the structure and profiles the data.
+  const structureOnly = !canEnrich;
+  // #112 Phase 2 — with routing on and a choice of models, "automatic" climbs them cheapest first.
+  const autoAvailable = settingsQuery.data?.routing.strategy === 'cheapest-first' && chatModels.length > 1;
+  const runLimits = limits ?? settingsQuery.data?.limits ?? NO_LIMITS;
+  const modelForRun = structureOnly || !selectedModelId || selectedModelId === AUTO_MODEL ? undefined : selectedModelId;
 
   const runsQuery = useDbEnrichmentRunsQuery(dataSourceId, {
     enabled: open,
@@ -74,26 +98,40 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
   const isRunActive = latestRun?.status === 'pending' || latestRun?.status === 'running';
   const stats = useDataSourceEnrichmentStats(dataSourceId, { enabled: open });
   const triggerMutation = useTriggerDbEnrichmentMutation();
-  const tablesTotal = stats.tablesTotal;
-  const hasStats = stats.isReady && (
-    stats.tablesEnriched > 0
-    || stats.openQuestionCount > 0
-    || stats.overallConfidence !== null
-    || Boolean(stats.enrichedAt)
+  const resumeMutation = useResumeDbEnrichmentRunMutation(dataSourceId);
+  const estimateQuery = useDbEnrichmentEstimateQuery(
+    { dataSourceId, scope: 'FULL', mode, ...(modelForRun ? { modelId: modelForRun } : {}) },
+    { enabled: open && !sessionActive && settingsQuery.isSuccess && selectedModelId !== null },
   );
-  const showLargeSchemaWarning = tablesTotal > LARGE_SCHEMA_TABLE_WARNING_THRESHOLD;
+  const hasStats = stats.isReady && stats.itemsTotal > 0;
   const progressLog = awaitingNewRun ? [] : (latestRun?.progressLog ?? []);
-  const runFinished = latestRun?.status === 'completed' || latestRun?.status === 'failed';
+  const runPaused = latestRun?.status === 'paused';
+  const runFinished = latestRun?.status === 'completed' || latestRun?.status === 'failed' || latestRun?.status === 'cancelled' || runPaused;
   const showQuestionsButton = sessionActive && !isRunActive && runFinished;
+  const canResume = runPaused && !latestRun?.resumedByRunId;
 
   useEffect(() => {
     setSessionActive(false);
     setAwaitingNewRun(false);
-    setSelectedModelId('');
+    setSelectedModelId(null);
+    setMode('incremental');
+    setLimits(null);
   }, [dataSourceId]);
 
   useEffect(() => {
-    if (!open || selectedModelId || chatModels.length === 0) {
+    // The first choice waits for the settings: with routing on it is "automatic".
+    if (!open || !settingsQuery.isSuccess || chatModels.length === 0) {
+      return;
+    }
+    if (selectedModelId === AUTO_MODEL && autoAvailable) {
+      return;
+    }
+    if (selectedModelId === null && autoAvailable) {
+      setSelectedModelId(AUTO_MODEL);
+      return;
+    }
+    // A model the allow list no longer covers is replaced too.
+    if (selectedModelId && selectedModelId !== AUTO_MODEL && chatModels.some((model) => model.id === selectedModelId)) {
       return;
     }
     const preferred = modelsQuery.data?.defaultModelId;
@@ -102,7 +140,7 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
       : chatModels.find((model) => model.isDefault)?.id)
       ?? chatModels[0].id;
     setSelectedModelId(next);
-  }, [chatModels, modelsQuery.data?.defaultModelId, open, selectedModelId]);
+  }, [autoAvailable, chatModels, modelsQuery.data?.defaultModelId, open, selectedModelId, settingsQuery.isSuccess]);
 
   useEffect(() => {
     if (isRunActive) {
@@ -119,7 +157,7 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
     if (!dataSourceId) {
       return;
     }
-    if (latestRun?.status !== 'completed' && latestRun?.status !== 'failed') {
+    if (latestRun?.status !== 'completed' && latestRun?.status !== 'failed' && latestRun?.status !== 'paused') {
       return;
     }
     void queryClient.invalidateQueries({ queryKey: dbEnrichmentQueryKeys.metrics(dataSourceId) });
@@ -136,10 +174,23 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
     triggerMutation.mutate({
       dataSourceId,
       scope: 'FULL',
-      modelId: selectedModelId || undefined,
+      mode,
+      modelId: modelForRun,
+      limits: runLimits,
     }, {
       onError: (error) => {
         setSessionActive(false);
+        setAwaitingNewRun(false);
+        showAppFeedbackToast(formatDbEnrichmentError(error), { type: 'error' });
+      },
+    });
+  };
+
+  const handleResume = () => {
+    if (!latestRun) return;
+    setAwaitingNewRun(true);
+    resumeMutation.mutate(latestRun.id, {
+      onError: (error) => {
         setAwaitingNewRun(false);
         showAppFeedbackToast(formatDbEnrichmentError(error), { type: 'error' });
       },
@@ -164,19 +215,19 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-500">{t('dbEnrichment.enrich.coverage')}</p>
             <p className="truncate text-sm font-semibold text-slate-800">
-              {hasStats && stats.tablesTotal > 0 ? formatPercent(stats.coverage) : '—'}
+              {hasStats ? formatPercent(stats.coverage) : '—'}
             </p>
             <p className="truncate text-[10px] text-slate-500">
-              {hasStats ? t('dbEnrichment.enrich.tables').replace('{enriched}', String(stats.tablesEnriched)).replace('{total}', String(stats.tablesTotal)) : ''}
+              {hasStats ? t('dbEnrichment.enrich.items').replace('{described}', String(stats.itemsDescribed)).replace('{total}', String(stats.itemsTotal)) : ''}
             </p>
           </div>
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-600">{t('dbEnrichment.enrich.confidence')}</p>
             <p className="truncate text-sm font-semibold text-slate-800">
-              {stats.overallConfidence !== null ? formatPercent(stats.overallConfidence) : '—'}
+              {stats.confidence !== null ? formatPercent(stats.confidence) : '—'}
             </p>
             <p className="truncate text-[10px] text-slate-500">
-              {stats.humanShare > 0 ? t('dbEnrichment.enrich.humanVerified').replace('{value}', formatPercent(stats.humanShare)) : ''}
+              {stats.verified > 0 ? t('dbEnrichment.enrich.humanVerified').replace('{value}', formatPercent(stats.verified)) : ''}
             </p>
           </div>
           <button
@@ -219,8 +270,24 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
             ) : null}
             <div ref={logEndRef} />
           </div>
-          {showQuestionsButton ? (
+          {isRunActive && latestRun ? (
             <div className="flex shrink-0 justify-start">
+              <DbEnrichmentStopRunButton key={latestRun.id} dataSourceId={dataSourceId} runId={latestRun.id} />
+            </div>
+          ) : null}
+          {runPaused && !awaitingNewRun && latestRun?.pauseReason ? (
+            <p className="shrink-0 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800" data-testid="db-enrichment-paused">
+              {t('dbEnrichment.enrich.paused').replace('{reason}', t(PAUSE_REASON_LABEL_KEY[latestRun.pauseReason]))}
+            </p>
+          ) : null}
+          {showQuestionsButton ? (
+            <div className="flex shrink-0 flex-wrap justify-start gap-2">
+              {canResume && !awaitingNewRun ? (
+                <AppButton intent="primary" size="sm" disabled={resumeMutation.isPending} onClick={handleResume}>
+                  <PlayCircle className="h-3.5 w-3.5" />
+                  {t('dbEnrichment.resume')}
+                </AppButton>
+              ) : null}
               <AppButton
                 intent="warning"
                 size="sm"
@@ -233,24 +300,36 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
           ) : null}
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
+        <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto py-4 text-center">
           <p className="max-w-xl text-xs text-slate-500">
             {t('dbEnrichment.enrich.intro')}
           </p>
           {!aiEnabled ? (
-            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-              {t('dbEnrichment.enrich.aiDisabled')}
+            <p className="max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              {t('dbEnrichment.enrich.aiDisabled')} {t('dbEnrichment.enrich.structureOnly')}
             </p>
           ) : !hasChatModel ? (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-              {t('dbEnrichment.enrich.noChatModel')}
+            <p className="max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              {t('dbEnrichment.enrich.noChatModel')} {t('dbEnrichment.enrich.structureOnly')}
             </p>
           ) : null}
-          {showLargeSchemaWarning ? (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              {t('dbEnrichment.enrich.largeSchema').replace('{count}', String(tablesTotal))}
-            </p>
-          ) : null}
+          <FormField
+            label={t('dbEnrichment.enrich.mode')}
+            className="w-full max-w-sm text-start"
+            hint={t('dbEnrichment.enrich.modeHint')}
+            reserveHintSlot={false}
+          >
+            <UiSelect
+              size="sm"
+              value={mode}
+              onChange={(event) => setMode(event.target.value as DbEnrichmentRunMode)}
+              isDisabled={triggerMutation.isPending}
+              ariaLabel={t('dbEnrichment.enrich.mode')}
+            >
+              <option value="incremental">{t('dbEnrichment.runMode.incremental')}</option>
+              <option value="full">{t('dbEnrichment.runMode.full')}</option>
+            </UiSelect>
+          </FormField>
           {canEnrich ? (
             <FormField
               label={t('dbEnrichment.enrich.model')}
@@ -260,11 +339,12 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
             >
               <UiSelect
                 size="sm"
-                value={selectedModelId}
+                value={selectedModelId ?? ''}
                 onChange={(event) => setSelectedModelId(event.target.value)}
                 isDisabled={modelsQuery.isLoading || chatModels.length === 0 || triggerMutation.isPending}
                 ariaLabel={t('dbEnrichment.enrich.modelAria')}
               >
+                {autoAvailable ? <option value={AUTO_MODEL}>{t('dbEnrichment.enrich.modelAuto')}</option> : null}
                 {chatModels.map((model) => (
                   <option key={model.id} value={model.id}>
                     {model.name}
@@ -273,14 +353,33 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
               </UiSelect>
             </FormField>
           ) : null}
+          {canEnrich ? (
+            <>
+              <DbEnrichmentEstimatePanel
+                estimate={estimateQuery.data}
+                isLoading={estimateQuery.isLoading}
+                error={estimateQuery.isError ? formatDbEnrichmentError(estimateQuery.error) : null}
+              />
+              <div className="w-full max-w-sm text-start">
+                <p className="text-xs font-semibold text-slate-700">{t('dbEnrichment.limits.title')}</p>
+                <p className="mb-2 text-[11px] text-slate-500">{t('dbEnrichment.limits.hint')}</p>
+                <DbEnrichmentLimitFields
+                  limits={runLimits}
+                  onChange={setLimits}
+                  currency={estimateQuery.data?.currency}
+                  isDisabled={triggerMutation.isPending}
+                />
+              </div>
+            </>
+          ) : null}
           <AppButton
             intent="primary"
             size="sm"
-            disabled={!canEnrich || triggerMutation.isPending || !selectedModelId}
+            disabled={triggerMutation.isPending || (!structureOnly && selectedModelId === null)}
             onClick={handleRun}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            {t('dbEnrichment.enrich.start')}
+            {structureOnly ? t('dbEnrichment.enrich.startStructureOnly') : t('dbEnrichment.enrich.start')}
           </AppButton>
         </div>
       )}

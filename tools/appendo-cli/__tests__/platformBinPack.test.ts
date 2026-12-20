@@ -1,0 +1,171 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import AdmZip from 'adm-zip';
+import { describe, expect, it } from 'vitest';
+import { computePackageArtifactHashFromZip } from '../../../src/core/packages/packageArtifactHash';
+import { validateManifest } from '../../../src/core/packages/PackageManifestValidator';
+
+const repoRoot = path.resolve(__dirname, '../../..');
+const bin = path.join(repoRoot, 'tools/platform-package/bin/appendo-platform.mjs');
+
+const write = (file: string, text: string): void => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+};
+
+describe('appendo-platform pack (#111)', () => {
+  it('writes an installable zip with server modules, own files and a valid manifest', () => {
+    const pkg = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-pack-'));
+    write(path.join(pkg, 'appendo.package.json'), JSON.stringify({
+      id: 'demo',
+      name: 'Demo',
+      version: '1.2.3',
+      requiredAppVersion: '>=0.0.1',
+      serverModules: [{ id: 'main', source: 'server/main.ts' }],
+      migrationsDir: 'db',
+    }));
+    write(path.join(pkg, 'server/main.ts'), [
+      "import { logger } from 'appendo-host:src/core/logging/Logger.ts';",
+      'export const publicApiRules = [];',
+      'export function mount(): void { void logger; }',
+    ].join('\n'));
+    write(path.join(pkg, 'db/install/a.sqlserver.sql'), 'SELECT 1;');
+
+    const result = spawnSync(process.execPath, [bin, 'pack', '--package', pkg], { encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+
+    const zip = new AdmZip(path.join(pkg, 'dist/demo-1.2.3.zip'));
+    const names = zip.getEntries().map((entry) => entry.entryName).sort();
+    expect(names).toEqual(['db/install/a.sqlserver.sql', 'package.json', 'server/main.cjs']);
+    const manifest = JSON.parse(zip.readAsText('package.json'));
+    const validation = validateManifest(manifest);
+    expect(validation.errors).toEqual([]);
+    expect(manifest.capabilities.server_modules).toEqual([{ id: 'main', entry: 'server/main.cjs' }]);
+    expect(manifest.integrity.artifactHash).toBe(computePackageArtifactHashFromZip(zip));
+    expect(zip.readAsText('server/main.cjs')).toContain('require("appendo-host:src/core/logging/Logger.ts")');
+    fs.rmSync(pkg, { recursive: true, force: true });
+  }, 60_000);
+
+  it('ships cultureDir as culture/<bundleId>.json and refuses a file that is not a key map', () => {
+    const pkg = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-pack-culture-'));
+    write(path.join(pkg, 'appendo.package.json'), JSON.stringify({
+      id: 'demo',
+      name: 'Demo',
+      version: '1.0.0',
+      requiredAppVersion: '>=0.0.1',
+      serverModules: [{ id: 'main', source: 'server/main.ts' }],
+      cultureDir: 'translations',
+    }));
+    write(path.join(pkg, 'server/main.ts'), 'export function mount(): void {}');
+    write(path.join(pkg, 'translations/us.json'), '\uFEFF{"demo.title":"Demo"}');
+    write(path.join(pkg, 'translations/iq.json'), '{"demo.title":"تجربة"}');
+
+    const ok = spawnSync(process.execPath, [bin, 'pack', '--package', pkg], { encoding: 'utf8' });
+    expect(ok.status, ok.stderr).toBe(0);
+    const zip = new AdmZip(path.join(pkg, 'dist/demo-1.0.0.zip'));
+    expect(zip.getEntries().map((entry) => entry.entryName).filter((name) => name.startsWith('culture/')).sort())
+      .toEqual(['culture/iq.json', 'culture/us.json']);
+    expect(JSON.parse(zip.readAsText('culture/us.json'))).toEqual({ 'demo.title': 'Demo' });
+    expect(JSON.parse(zip.readAsText('package.json')).integrity.artifactHash).toBe(computePackageArtifactHashFromZip(zip));
+
+    write(path.join(pkg, 'translations/ir.json'), '{"demo.count":3}');
+    const bad = spawnSync(process.execPath, [bin, 'pack', '--package', pkg], { encoding: 'utf8' });
+    expect(bad.status).not.toBe(0);
+    expect(bad.stderr).toContain('translations/ir.json must be a map of translation key to text');
+    fs.rmSync(pkg, { recursive: true, force: true });
+  }, 60_000);
+
+  it('ships portals, navigations, Designer pages and Data API files in a valid manifest', () => {
+    const pkg = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-pack-portal-'));
+    write(path.join(pkg, 'appendo.package.json'), JSON.stringify({
+      id: 'demo',
+      name: 'Demo',
+      version: '1.0.0',
+      requiredAppVersion: '>=0.0.1',
+      serverModules: [{ id: 'main', source: 'server/main.ts' }],
+      portals: [{ segment: 'demo', file: 'portal/demo.json' }],
+      navigations: [{ id: 'demo', file: 'navigation/demo.json' }],
+      designerPages: [{ path: 'general/demo-list', file: 'designer/demo-list.json' }],
+      edgeModels: [{ id: 'em_demo', file: 'data/em_demo.json' }],
+      edgeApis: [{ id: 'ea_demo', file: 'data/ea_demo.json' }],
+    }));
+    write(path.join(pkg, 'server/main.ts'), 'export function mount(): void {}');
+    write(path.join(pkg, 'portal/demo.json'), JSON.stringify({ segment: 'demo', pages: [] }));
+    write(path.join(pkg, 'navigation/demo.json'), JSON.stringify({ id: 'demo', groups: [] }));
+    write(path.join(pkg, 'designer/demo-list.json'), JSON.stringify({ document: { nodes: {} } }));
+    write(path.join(pkg, 'data/em_demo.json'), JSON.stringify({ id: 'em_demo' }));
+    write(path.join(pkg, 'data/ea_demo.json'), JSON.stringify({ id: 'ea_demo', edgeModelId: 'em_demo' }));
+
+    const result = spawnSync(process.execPath, [bin, 'pack', '--package', pkg], { encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+    const zip = new AdmZip(path.join(pkg, 'dist/demo-1.0.0.zip'));
+    const manifest = JSON.parse(zip.readAsText('package.json'));
+    expect(validateManifest(manifest).errors).toEqual([]);
+    expect(manifest.capabilities).toMatchObject({
+      portals: [{ segment: 'demo', entry: 'portals/demo.json' }],
+      navigations: [{ id: 'demo', entry: 'navigations/demo.json' }],
+      designer_pages: [{ path: 'general/demo-list', entry: 'designer/general/demo-list.json' }],
+      edge_models: [{ id: 'em_demo', entry: 'edge-models/em_demo.json' }],
+      edge_apis: [{ id: 'ea_demo', edgeModelId: 'em_demo', entry: 'edge-apis/ea_demo.json' }],
+    });
+    expect(JSON.parse(zip.readAsText('designer/general/demo-list.json'))).toEqual({ document: { nodes: {} } });
+    fs.rmSync(pkg, { recursive: true, force: true });
+  }, 60_000);
+});
+
+describe('appendo-platform pack dbObjects (#111)', () => {
+  it('ships dbObjects as capabilities.db_objects and refuses a script the zip does not carry', () => {
+    const pkg = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-pack-db-'));
+    const repo = {
+      id: 'demo',
+      name: 'Demo',
+      version: '1.0.0',
+      requiredAppVersion: '>=0.0.1',
+      serverModules: [{ id: 'main', source: 'server/main.ts' }],
+      migrationsDir: 'db',
+      dbObjects: [{
+        objectType: 'table',
+        objectName: 'demo_schema',
+        installScript: 'db/install/demo.sqlserver.sql',
+        uninstallScript: 'db/uninstall/demo.sqlserver.sql',
+      }],
+    };
+    write(path.join(pkg, 'appendo.package.json'), JSON.stringify(repo));
+    write(path.join(pkg, 'server/main.ts'), 'export function mount(): void {}');
+    write(path.join(pkg, 'db/install/demo.sqlserver.sql'), 'SELECT 1;');
+    write(path.join(pkg, 'db/uninstall/demo.sqlserver.sql'), 'SELECT 2;');
+
+    const ok = spawnSync(process.execPath, [bin, 'pack', '--package', pkg], { encoding: 'utf8' });
+    expect(ok.status, ok.stderr).toBe(0);
+    const manifest = JSON.parse(new AdmZip(path.join(pkg, 'dist/demo-1.0.0.zip')).readAsText('package.json'));
+    expect(validateManifest(manifest).errors).toEqual([]);
+    expect(manifest.capabilities.db_objects).toEqual(repo.dbObjects);
+
+    write(path.join(pkg, 'appendo.package.json'), JSON.stringify({
+      ...repo,
+      dbObjects: [{ ...repo.dbObjects[0], uninstallScript: 'db/uninstall/missing.sql' }],
+    }));
+    const bad = spawnSync(process.execPath, [bin, 'pack', '--package', pkg], { encoding: 'utf8' });
+    expect(bad.status).not.toBe(0);
+    expect(bad.stderr).toContain('db/uninstall/missing.sql');
+    fs.rmSync(pkg, { recursive: true, force: true });
+  }, 60_000);
+});
+
+describe('resolvePlatformRegistryDefaultsRoot (#111)', () => {
+  it('uses cwd/src/config/platform-registry, else config/platform-registry beside dist', async () => {
+    const { resolvePlatformRegistryDefaultsRoot } = await import('../../../src/server/utils/clientDistPath');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'registry-root-'));
+    const pkg = path.join(root, 'pkg');
+    fs.mkdirSync(path.join(pkg, 'config', 'platform-registry'), { recursive: true });
+    const cwd = path.join(root, 'cwd');
+    fs.mkdirSync(cwd);
+    const entry = path.join(pkg, 'dist', 'server.cjs');
+    expect(resolvePlatformRegistryDefaultsRoot(cwd, entry)).toBe(path.join(pkg, 'dist', '..', 'config', 'platform-registry'));
+    fs.mkdirSync(path.join(cwd, 'src', 'config', 'platform-registry'), { recursive: true });
+    expect(resolvePlatformRegistryDefaultsRoot(cwd, entry)).toBe(path.join(cwd, 'src', 'config', 'platform-registry'));
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+});

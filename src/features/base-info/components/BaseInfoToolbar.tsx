@@ -45,7 +45,7 @@ export const BaseInfoToolbar: React.FC<BaseInfoToolbarProps> = ({ page }) => {
               label: t('actions.create'),
               icon: <Plus className="h-3.5 w-3.5" aria-hidden="true" />,
               intent: 'create',
-              primary: true,
+              priority: 'always',
               onClick: page.openCreateModal,
             },
             {

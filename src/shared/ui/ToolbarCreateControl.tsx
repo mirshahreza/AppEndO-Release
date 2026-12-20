@@ -4,6 +4,10 @@ import { AppButton } from './AppButton';
 import { AppSplitButton, SplitButtonMenuItem } from './AppSplitButton';
 import { PAGE_GUIDE_EN } from '../../core/culture/translations/pageGuideEn';
 import { pageGuideLocalProps } from './shell/pageGuide/pageGuideChrome';
+import { useOptionalCulture } from '../../core/culture/CultureContext';
+import { CULTURE_ACTION_FALLBACK_LABELS } from '../../core/culture/cultureShellKeys';
+import { useViewportTier } from '../lib/useViewportTier';
+import { isCompactChromeTier } from '../lib/viewportTokens';
 
 export type ToolbarCreateItem = {
   id: string;
@@ -20,6 +24,11 @@ export type ToolbarCreateControlProps = {
   menuAriaLabel?: string;
 };
 
+/**
+ * Toolbar create (`ui.button.new-plus-icon.secondary`, owner decision T1):
+ * from lg Plus + label as the toolbar's one primary (intent create); below lg an icon-only Plus.
+ * Two or more targets become one Plus menu labeled "New".
+ */
 export const ToolbarCreateControl: React.FC<ToolbarCreateControlProps> = ({
   items,
   'data-testid': testId = 'toolbar-create',
@@ -27,13 +36,18 @@ export const ToolbarCreateControl: React.FC<ToolbarCreateControlProps> = ({
   menuAriaLabel = 'Create options',
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const culture = useOptionalCulture();
+  const labeled = !isCompactChromeTier(useViewportTier());
+  const newLabel = culture?.ready
+    ? culture.t('actions.new')
+    : CULTURE_ACTION_FALLBACK_LABELS['actions.new'] ?? 'New';
 
   if (items.length === 0) {
     return null;
   }
 
   const resolvedTriggerLabel = triggerAriaLabel
-    ?? (items.length > 1 ? 'Create' : (items[0]?.label ?? 'Create'));
+    ?? (items.length > 1 ? newLabel : (items[0]?.label ?? 'Create'));
 
   if (items.length === 1) {
     const item = items[0]!;
@@ -48,15 +62,16 @@ export const ToolbarCreateControl: React.FC<ToolbarCreateControlProps> = ({
     return (
       <AppButton
         type="button"
-        intent="secondary"
-        size="icon-md"
+        intent={labeled ? 'create' : 'secondary'}
+        size={labeled ? 'sm' : 'icon-md'}
         onClick={item.onClick}
-        aria-label={item.label}
-        title={item.label}
+        aria-label={labeled ? undefined : item.label}
+        title={labeled ? undefined : item.label}
         data-testid={testId}
         {...guideProps}
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        {labeled ? <span className="whitespace-nowrap">{item.label}</span> : null}
       </AppButton>
     );
   }
@@ -64,8 +79,9 @@ export const ToolbarCreateControl: React.FC<ToolbarCreateControlProps> = ({
   return (
     <span data-testid={testId}>
       <AppSplitButton
-        intent="secondary"
+        intent={labeled ? 'create' : 'secondary'}
         size="sm"
+        label={labeled ? newLabel : undefined}
         icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
         menuFixed
         menuAlign="end"

@@ -6,7 +6,7 @@ import { WorkItemInboxPanel } from '../../features/work-items/components/WorkIte
 import { PersonalInboxPage } from '../../features/work-items/components/PersonalInboxPage';
 import { DirectMessageComposeDialog } from '../../features/direct-messages/components/DirectMessageComposeDialog';
 import { DirectMessageThreadPanel } from '../../features/direct-messages/components/DirectMessageThreadPanel';
-import { AppButton } from '../../shared/ui';
+import type { ToolbarActionItem } from '../../shared/ui';
 import { useCultureT } from '../../core/culture/CultureContext';
 import { resolveCultureLabel } from '../../core/culture/cultureShellKeys';
 import {
@@ -80,18 +80,15 @@ export const MyInboxPage: React.FC = () => {
       studioHrefOptions,
     ));
   }, [location.pathname, navigate, studioHrefOptions]);
-  const composeToolbarAction = (
-    <AppButton
-      type="button"
-      size="icon-md"
-      intent="primary"
-      aria-label={composeLabel}
-      title={composeLabel}
-      onClick={() => setComposeOpen(true)}
-    >
-      <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" aria-hidden />
-    </AppButton>
-  );
+  const composeToolbarAction: ToolbarActionItem = {
+    id: 'compose',
+    label: composeLabel,
+    title: composeLabel,
+    icon: <MessageSquarePlus className="h-3.5 w-3.5 shrink-0" aria-hidden />,
+    intent: 'primary',
+    priority: 'always',
+    onClick: () => setComposeOpen(true),
+  };
   const workItemId = parsePersonalInboxWorkItemId(searchParams);
   const feedbackTicketId = parsePersonalInboxFeedbackTicketId(searchParams);
   const feedbackScope = parsePersonalInboxFeedbackScope(searchParams);

@@ -82,22 +82,22 @@ export const ServerFunctionEditorPanel: React.FC<ServerFunctionEditorPanelProps>
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden border-b bg-white xl:border-b-0">
 
       <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-[9px]">
-        <div className="flex min-h-8 min-w-0 flex-1 items-center justify-between gap-2 font-sans text-xs font-semibold text-slate-500 select-none">
-          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+        <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center justify-between gap-2 font-sans text-xs font-semibold text-slate-500 select-none">
+          <div className="flex min-w-0 flex-1 basis-full items-center gap-2 overflow-hidden sm:basis-0">
             <WorkspaceBackIcon
               ariaLabel={t('serverFunctions.editor.backAria')}
               title={t('serverFunctions.editor.backTitle')}
               onClick={() => setActiveId(null)}
             />
-            <div className="flex min-w-0 items-center gap-1">
+            <div className="flex min-w-0 max-w-[14rem] shrink-0 items-center gap-1">
               <span className="shrink-0 font-mono text-[9px] font-bold uppercase text-slate-400">{t(columnCommonKey('name'))}</span>
               <span className="truncate font-mono text-xs font-semibold text-slate-700" title={displayName}>
                 {displayName}
               </span>
             </div>
             <div className="hidden min-w-0 items-center gap-1 sm:flex">
-              <span className="shrink-0 font-mono text-[9px] font-bold uppercase text-slate-400">Path</span>
-              <span className="truncate font-mono text-[11px] text-slate-500" title={displayPath}>
+              <span className="shrink-0 font-mono text-[9px] font-bold uppercase text-slate-400">{t(columnCommonKey('path'))}</span>
+              <span className="truncate font-mono text-[11px] text-slate-500" dir="ltr" title={displayPath}>
                 {displayPath}
               </span>
             </div>
@@ -135,7 +135,7 @@ export const ServerFunctionEditorPanel: React.FC<ServerFunctionEditorPanelProps>
               />
             ) : null}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:ms-auto">
             {showAi ? (
               <AppButton
                 size="icon-md"
@@ -154,12 +154,12 @@ export const ServerFunctionEditorPanel: React.FC<ServerFunctionEditorPanelProps>
               intent="utility"
               size="sm"
               icon={<Code2 className="h-3.5 w-3.5" />}
-              label="Code Snippets"
+              label={<span className="hidden lg:inline">{t('serverFunctions.editor.snippets')}</span>}
               isOpen={isMoreMenuOpen}
               onOpenChange={setIsMoreMenuOpen}
-              triggerAriaLabel="Code Snippets"
-              menuAriaLabel="Code Snippets"
-              title="Code Snippets"
+              triggerAriaLabel={t('serverFunctions.editor.snippets')}
+              menuAriaLabel={t('serverFunctions.editor.snippets')}
+              title={t('serverFunctions.editor.snippets')}
               menuClassName="w-72 overflow-hidden"
             >
               <div className="max-h-72 overflow-y-auto py-1">
@@ -197,7 +197,7 @@ export const ServerFunctionEditorPanel: React.FC<ServerFunctionEditorPanelProps>
 
             {isLargeScreen && activeId && activeFn ? (
               <>
-                <div className="w-px h-5 bg-slate-300/80" aria-hidden="true" />
+                <div className="hidden h-5 w-px bg-slate-300/80 sm:block" aria-hidden="true" />
                 <AppButton
                   size="icon-md"
                   intent={payloadCollapsed ? 'toggle-off' : 'toggle-on'}
@@ -212,7 +212,7 @@ export const ServerFunctionEditorPanel: React.FC<ServerFunctionEditorPanelProps>
               </>
             ) : null}
 
-            <div className="w-px h-5 bg-slate-300/80" aria-hidden="true" />
+            <div className="hidden h-5 w-px bg-slate-300/80 sm:block" aria-hidden="true" />
             {!isActiveBuiltIn ? (
               <AppButton
                 intent="utility"

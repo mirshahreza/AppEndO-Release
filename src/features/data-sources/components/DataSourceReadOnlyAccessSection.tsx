@@ -82,6 +82,7 @@ export const DataSourceReadOnlyAccessSection: React.FC<DataSourceReadOnlyAccessS
                 <UiInput
                   size="sm"
                   autoDir={false}
+                  dir="ltr"
                   value={form.username}
                   onChange={(e) => page.updateReadOnlyForm({ username: e.target.value })}
                   ariaLabel={t('dataSources.readOnlyAccess.username')}
@@ -101,6 +102,7 @@ export const DataSourceReadOnlyAccessSection: React.FC<DataSourceReadOnlyAccessS
               <UiInput
                 size="sm"
                 autoDir={false}
+                dir="ltr"
                 value={form.allowedSchemas}
                 onChange={(e) => page.updateReadOnlyForm({ allowedSchemas: e.target.value })}
                 placeholder="dbo, reporting"

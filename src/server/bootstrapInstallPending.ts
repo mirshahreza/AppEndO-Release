@@ -21,6 +21,7 @@ import {
   registerInstallServerPromotion,
 } from './installServerPromotion';
 import type { FullServerRuntime } from './bootstrapFullRuntime';
+import { resolveClientDistPath } from './utils/clientDistPath';
 import { startDevViteChild, type DevViteChild } from './utils/devViteChild';
 import { sendSpaIndexHtml } from './middleware/dashboardEmbedHeaders';
 import { createRootRedirectMiddleware } from './http/rootRedirect';
@@ -128,7 +129,7 @@ export async function startInstallPendingServer(settingsPath: string): Promise<v
       viteChild.proxyHttp(req, res);
     });
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const distPath = resolveClientDistPath();
     app.use(createPrecompressedAssetsMiddleware(distPath));
     app.use(createSpaDistStaticHandler(distPath));
     app.get('*', (req, res, next) => {

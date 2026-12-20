@@ -11,6 +11,7 @@ import {
   useScopeRoleMembershipsQuery,
 } from '../../../shared/api/queries/scope-memberships';
 import { AppButton } from '../../../shared/ui';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import { OrgGeoPersonAvatar } from './OrgGeoPersonAvatar';
 import { OrgGeoPersonPickerDialog } from './OrgGeoPersonPickerDialog';
 import { OrgGeoRolePickerDialog } from './OrgGeoRolePickerDialog';
@@ -27,17 +28,28 @@ const formatEventWhen = (iso: string | null): string => {
   return date.toLocaleString();
 };
 
-const eventVerb = (eventType: string): string => {
-  if (eventType === 'assigned') return 'Assigned';
-  if (eventType === 'removed') return 'Removed';
-  if (eventType === 'updated') return 'Updated';
-  return eventType;
+const EVENT_TITLE_KEYS: Record<string, { person: string; role: string }> = {
+  assigned: { person: 'orgGeo.history.assignedPerson', role: 'orgGeo.history.assignedRole' },
+  removed: { person: 'orgGeo.history.removedPerson', role: 'orgGeo.history.removedRole' },
+  updated: { person: 'orgGeo.history.updatedPerson', role: 'orgGeo.history.updatedRole' },
+};
+
+const eventTitle = (
+  t: (key: string) => string,
+  eventType: string,
+  kind: 'person' | 'role',
+  name: string,
+): string => {
+  const keys = EVENT_TITLE_KEYS[eventType];
+  if (!keys) return `${eventType} ${name}`;
+  return t(keys[kind]).replace('{name}', name);
 };
 
 export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
   dimensionKey,
   nodeId,
 }) => {
+  const t = useCultureT();
   const enabled = Boolean(nodeId);
 
   const membershipsQuery = useScopeMembershipsQuery(
@@ -91,7 +103,7 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
       <div className="mb-2 flex items-center gap-1.5">
         <Users className="h-3.5 w-3.5 text-slate-400" aria-hidden />
         <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-          People
+          {t('orgGeo.members.people')}
         </h3>
         <span className="ms-auto font-mono text-[10px] text-slate-400">{items.length}</span>
       </div>
@@ -99,7 +111,7 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
       {membershipsQuery.isLoading ? (
         <p className="flex items-center gap-1.5 text-xs text-slate-400">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          Loading members…
+          {t('orgGeo.members.loadingPeople')}
         </p>
       ) : null}
 
@@ -107,12 +119,12 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
         <p className="text-xs text-rose-600">
           {membershipsQuery.error instanceof Error
             ? membershipsQuery.error.message
-            : 'Failed to load members.'}
+            : t('orgGeo.members.loadPeopleFailed')}
         </p>
       ) : null}
 
       {!membershipsQuery.isLoading && items.length === 0 ? (
-        <p className="mb-2 text-xs text-slate-400">No people assigned yet.</p>
+        <p className="mb-2 text-xs text-slate-400">{t('orgGeo.members.noPeople')}</p>
       ) : null}
 
       <ul className="mb-2 space-y-1.5">
@@ -128,21 +140,23 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium text-slate-800">{row.displayName}</p>
             </div>
-            <button
+            <AppButton
               type="button"
-              aria-label={`Remove ${row.displayName}`}
-              title="Remove"
+              intent="destructive-soft"
+              size="icon-sm"
+              aria-label={t('orgGeo.members.removePerson').replace('{name}', row.displayName)}
+              title={t('orgGeo.members.remove')}
               disabled={busy}
-              className="rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200/80 hover:text-rose-600 focus-visible:opacity-100 disabled:opacity-0 group-hover:opacity-100"
+              className="opacity-0 transition-opacity focus-visible:opacity-100 disabled:opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
               onClick={() => {
                 setLocalError(null);
                 void deleteMutation.mutateAsync(row.id).catch((err) => {
-                  setLocalError(err instanceof Error ? err.message : 'Failed to remove member.');
+                  setLocalError(err instanceof Error ? err.message : t('orgGeo.members.removePersonFailed'));
                 });
               }}
             >
               <X className="h-3.5 w-3.5" />
-            </button>
+            </AppButton>
           </li>
         ))}
       </ul>
@@ -159,14 +173,14 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
         }}
       >
         <Plus className="h-3.5 w-3.5" />
-        Add person
+        {t('orgGeo.members.addPerson')}
       </AppButton>
 
       <div className="mt-3 border-t border-slate-100 pt-3">
         <div className="mb-2 flex items-center gap-1.5">
           <Shield className="h-3.5 w-3.5 text-slate-400" aria-hidden />
           <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-            Roles
+            {t('orgGeo.members.roles')}
           </h3>
           <span className="ms-auto font-mono text-[10px] text-slate-400">{roleItems.length}</span>
         </div>
@@ -174,7 +188,7 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
         {roleMembershipsQuery.isLoading ? (
           <p className="flex items-center gap-1.5 text-xs text-slate-400">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            Loading roles…
+            {t('orgGeo.members.loadingRoles')}
           </p>
         ) : null}
 
@@ -182,12 +196,12 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
           <p className="text-xs text-rose-600">
             {roleMembershipsQuery.error instanceof Error
               ? roleMembershipsQuery.error.message
-              : 'Failed to load roles.'}
+              : t('orgGeo.members.loadRolesFailed')}
           </p>
         ) : null}
 
         {!roleMembershipsQuery.isLoading && roleItems.length === 0 ? (
-          <p className="mb-2 text-xs text-slate-400">No roles assigned yet.</p>
+          <p className="mb-2 text-xs text-slate-400">{t('orgGeo.members.noRoles')}</p>
         ) : null}
 
         <ul className="mb-2 space-y-1.5">
@@ -202,21 +216,23 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-medium text-slate-800">{row.roleName}</p>
               </div>
-              <button
+              <AppButton
                 type="button"
-                aria-label={`Remove role ${row.roleName}`}
-                title="Remove"
+                intent="destructive-soft"
+                size="icon-sm"
+                aria-label={t('orgGeo.members.removeRole').replace('{name}', row.roleName)}
+                title={t('orgGeo.members.remove')}
                 disabled={busy}
-                className="rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200/80 hover:text-rose-600 focus-visible:opacity-100 disabled:opacity-0 group-hover:opacity-100"
+                className="opacity-0 transition-opacity focus-visible:opacity-100 disabled:opacity-0 group-hover:opacity-100 [@media(pointer:coarse)]:opacity-100"
                 onClick={() => {
                   setLocalError(null);
                   void deleteRoleMutation.mutateAsync(row.id).catch((err) => {
-                    setLocalError(err instanceof Error ? err.message : 'Failed to remove role.');
+                    setLocalError(err instanceof Error ? err.message : t('orgGeo.members.removeRoleFailed'));
                   });
                 }}
               >
                 <X className="h-3.5 w-3.5" />
-              </button>
+              </AppButton>
             </li>
           ))}
         </ul>
@@ -233,7 +249,7 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
           }}
         >
           <Plus className="h-3.5 w-3.5" />
-          Add role
+          {t('orgGeo.members.addRole')}
         </AppButton>
       </div>
 
@@ -246,10 +262,10 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
         >
           <History className="h-3.5 w-3.5 text-slate-400" aria-hidden />
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-            History
+            {t('orgGeo.members.history')}
           </span>
           <span className="ms-auto text-[10px] font-medium text-slate-400">
-            {historyOpen ? 'Hide' : 'Show'}
+            {t(historyOpen ? 'orgGeo.members.hide' : 'orgGeo.members.show')}
           </span>
         </button>
 
@@ -257,26 +273,26 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
           eventsQuery.isLoading || roleEventsQuery.isLoading ? (
             <p className="flex items-center gap-1.5 text-xs text-slate-400">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Loading history…
+              {t('orgGeo.members.loadingHistory')}
             </p>
           ) : eventsQuery.isError || roleEventsQuery.isError ? (
-            <p className="text-xs text-rose-600">Failed to load history.</p>
+            <p className="text-xs text-rose-600">{t('orgGeo.members.loadHistoryFailed')}</p>
           ) : events.length === 0 && roleEvents.length === 0 ? (
-            <p className="text-xs text-slate-400">No membership changes recorded yet.</p>
+            <p className="text-xs text-slate-400">{t('orgGeo.members.noHistory')}</p>
           ) : (
             <ul className="space-y-2">
               {[
                 ...events.map((event) => ({
                   id: `u-${event.id}`,
                   sortAt: event.createdAt || '',
-                  title: `${eventVerb(event.eventType)} ${event.displayName}`,
-                  meta: `${formatEventWhen(event.createdAt)}${event.actorDisplayName ? ` · by ${event.actorDisplayName}` : ''}`,
+                  title: eventTitle(t, event.eventType, 'person', event.displayName),
+                  meta: `${formatEventWhen(event.createdAt)}${event.actorDisplayName ? ` · ${t('orgGeo.history.by').replace('{name}', event.actorDisplayName)}` : ''}`,
                 })),
                 ...roleEvents.map((event) => ({
                   id: `r-${event.id}`,
                   sortAt: event.createdAt || '',
-                  title: `${eventVerb(event.eventType)} role ${event.roleName}`,
-                  meta: `${formatEventWhen(event.createdAt)}${event.actorDisplayName ? ` · by ${event.actorDisplayName}` : ''}`,
+                  title: eventTitle(t, event.eventType, 'role', event.roleName),
+                  meta: `${formatEventWhen(event.createdAt)}${event.actorDisplayName ? ` · ${t('orgGeo.history.by').replace('{name}', event.actorDisplayName)}` : ''}`,
                 })),
               ]
                 .sort((a, b) => b.sortAt.localeCompare(a.sortAt))

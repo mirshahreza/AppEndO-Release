@@ -18,9 +18,9 @@ import {
   usePersistedListPaging,
 } from '../../../shared/lib/usePersistedListPreferences';
 import { useCultureT } from '../../../core/culture/CultureContext';
-import { operationsKey } from '../../../core/culture/translations/cultureKeyHelpers';
-import { createCacheGridColumns } from '../cacheGridColumns';
-import { CACHE_SORT_FIELDS, DEFAULT_PAGE_SIZE } from '../constants';
+import { columnCommonKey, operationsKey } from '../../../core/culture/translations/cultureKeyHelpers';
+import { cacheRowActions, createCacheGridColumns, type CacheGridColumnHandlers } from '../cacheGridColumns';
+import { CACHE_SORT_FIELDS, CACHE_SORT_OPTIONS, DEFAULT_PAGE_SIZE } from '../constants';
 
 export type CachePageModel = ReturnType<typeof useCachePage>;
 
@@ -88,12 +88,21 @@ export function useCachePage() {
     }
   }, [evictMutation, t]);
 
-  const gridColumns = useMemo(
-    () => createCacheGridColumns({
-      onView: (item) => { void handleViewItem(item); },
-      onEvict: (key) => { void handleEvictItem(key); },
-    }, t),
-    [handleEvictItem, handleViewItem, t],
+  const rowHandlers = useMemo<CacheGridColumnHandlers>(() => ({
+    onView: (item) => { void handleViewItem(item); },
+    onEvict: (key) => { void handleEvictItem(key); },
+  }), [handleEvictItem, handleViewItem]);
+
+  const gridColumns = useMemo(() => createCacheGridColumns(rowHandlers, t), [rowHandlers, t]);
+
+  const getCardRowActions = useCallback(
+    (row: unknown) => cacheRowActions(row as CacheEntryRecord, rowHandlers, t),
+    [rowHandlers, t],
+  );
+
+  const sortOptions = useMemo(
+    () => CACHE_SORT_OPTIONS.map((option) => ({ value: option.value, label: t(columnCommonKey(option.labelKey)) })),
+    [t],
   );
 
   const {
@@ -184,6 +193,8 @@ export function useCachePage() {
 
   return {
     gridColumns,
+    getCardRowActions,
+    sortOptions,
     query,
     handleGridQueryChange,
     filteredItems,

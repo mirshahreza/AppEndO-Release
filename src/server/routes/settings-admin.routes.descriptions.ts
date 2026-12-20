@@ -539,8 +539,8 @@ export const SETTINGS_ADMIN_OPERATIONS: OperationDefinition[] = [
   }),
   coreOperation('core.appearance.themePreset', {
     routes: [{ method: 'GET', path: '/api/appearance/presets/:swatchId' }],
-    summary: 'Reads the color theme of one accent swatch, with my own changes applied.',
-    purpose: 'See the colors behind an accent, such as blue-core, before resetting it.',
+    summary: 'Reads the built-in Studio colors behind one accent swatch.',
+    purpose: 'See the colors behind an accent, such as blue-core. These are the locked Studio skin; portals have their own theme.',
     input: {
       type: 'object',
       properties: { swatchId: { type: 'string', description: 'Accent swatch id: color and intensity, such as blue-core, teal-soft or green-deep.', minLength: 1, maxLength: 100 } },
@@ -553,29 +553,74 @@ export const SETTINGS_ADMIN_OPERATIONS: OperationDefinition[] = [
         { name: 'preset.name', description: 'Swatch name.' },
         { name: 'preset.baseHex', description: 'Base accent color.' },
         { name: 'preset.tokens', description: 'Theme color tokens.' },
-        { name: 'preset.updatedAt', description: 'When it last changed.' },
       ],
     },
     risk: 'read',
     tags: ['idempotent'],
   }),
-  coreOperation('core.appearance.resetThemePreset', {
-    routes: [{ method: 'PUT', path: '/api/appearance/presets/:swatchId' }],
-    summary: 'Resets my own color changes of one accent swatch back to the built-in colors.',
-    purpose: 'Answer "undo my color changes to the blue theme". Editing single colors is done in the Appearance editor.',
+  coreOperation('core.appearance.portalTheme', {
+    routes: [{ method: 'GET', path: '/api/appearance/portal-theme/:portal' }],
+    summary: 'Reads a portal\'s brand theme: its accent, color overrides and contrast results, plus the Studio default accent.',
+    purpose: 'Answer "what color is the shop portal" or "does the portal theme pass contrast". Inside a portal its theme wins over each user\'s own accent.',
     input: {
       type: 'object',
-      properties: { swatchId: { type: 'string', description: 'Accent swatch id, such as blue-core.', minLength: 1, maxLength: 100 } },
-      required: ['swatchId'],
+      properties: { portal: { type: 'string', description: 'Portal URL segment, as on the Portals page, such as home or site. Studio has no portal theme.', minLength: 1, maxLength: 200 } },
+      required: ['portal'],
       additionalProperties: false,
     },
-    risk: 'write',
+    output: {
+      fields: [
+        { name: 'theme', description: 'The saved theme (accentHex, tokens, updatedAt), or null when the portal wears the platform default.' },
+        { name: 'resolvedTokens', description: 'Every color the portal paints, or null.' },
+        { name: 'contrast', description: 'Each text and fill pair with its contrast ratio and whether it passes 4.5:1.' },
+        { name: 'studioDefaultAccentHex', description: 'Studio accent for users who never picked one, or null for the platform default.' },
+      ],
+    },
+    risk: 'read',
     tags: ['idempotent'],
-    run: async (args, { dispatch }) => dispatch({
-      method: 'PUT',
-      path: `/api/appearance/presets/${encodeURIComponent(String(args.swatchId))}`,
-      body: { resetToDefaults: true },
-    }),
+  }),
+  coreOperation('core.appearance.setPortalTheme', {
+    routes: [{ method: 'PUT', path: '/api/appearance/portal-theme/:portal' }],
+    summary: 'Sets a portal\'s brand theme for every user: its accent and optional color overrides (admins).',
+    purpose: 'Answer "make the shop portal green". Refused when any text would fall below 4.5:1 contrast; the answer lists the failing pairs.',
+    input: {
+      type: 'object',
+      properties: {
+        portal: { type: 'string', description: 'Portal URL segment, as on the Portals page, such as home or site. Studio has no portal theme.', minLength: 1, maxLength: 200 },
+        accentHex: { type: 'string', description: 'Brand accent as #rrggbb (six hex digits).', minLength: 7, maxLength: 7 },
+        tokens: { type: 'object', description: 'Optional overrides of theme tokens: CSS variable name (such as --app-shell-bg) to value. Left out, the accent derives every color.' },
+      },
+      required: ['portal', 'accentHex'],
+      additionalProperties: false,
+    },
+    risk: 'sensitive',
+    tags: ['idempotent'],
+  }),
+  coreOperation('core.appearance.resetPortalTheme', {
+    routes: [{ method: 'DELETE', path: '/api/appearance/portal-theme/:portal' }],
+    summary: 'Removes a portal\'s brand theme so it wears the platform default colors again (admins).',
+    purpose: 'Answer "reset the shop portal colors".',
+    input: {
+      type: 'object',
+      properties: { portal: { type: 'string', description: 'Portal URL segment, as on the Portals page, such as home or site. Studio has no portal theme.', minLength: 1, maxLength: 200 } },
+      required: ['portal'],
+      additionalProperties: false,
+    },
+    risk: 'sensitive',
+    tags: ['idempotent'],
+  }),
+  coreOperation('core.appearance.setStudioDefaultAccent', {
+    routes: [{ method: 'PUT', path: '/api/appearance/studio-default-accent' }],
+    summary: 'Sets the Studio accent color for users who never picked their own (admins).',
+    purpose: 'Answer "make blue the default Studio color". Must be one of the palette swatches; users can still pick their own.',
+    input: {
+      type: 'object',
+      properties: { accentHex: { type: 'string', description: 'A palette swatch color as #rrggbb (six hex digits), from the accent palette.', minLength: 7, maxLength: 7 } },
+      required: ['accentHex'],
+      additionalProperties: false,
+    },
+    risk: 'sensitive',
+    tags: ['idempotent'],
   }),
 
   // Retention.

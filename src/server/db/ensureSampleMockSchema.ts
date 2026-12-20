@@ -1,7 +1,8 @@
 import type { ControlPlaneDatabaseSettings, ControlPlaneDbProvider } from './controlPlaneDatabase';
 import { executeControlPlaneSql, queryControlPlaneSql } from './controlPlaneRawSql';
 
-const SAMPLE_MOCK_TABLE = 'base_sample_mock_statuses';
+/** The last table the create statements make: a run that stopped part way is finished on the next boot. */
+const SAMPLE_MOCK_TABLE = 'base_sample_mock_record_tags';
 
 const POSTGRES_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS base_sample_mock_statuses (
@@ -261,7 +262,7 @@ const SQLSERVER_STATEMENTS = [
     updated_at DATETIME2 NULL,
     updated_by BIGINT NULL,
     CONSTRAINT uq_base_sample_mock_records_code UNIQUE (code),
-    CONSTRAINT fk_base_sample_mock_records_parent FOREIGN KEY (parent_id) REFERENCES base_sample_mock_records(id) ON DELETE SET NULL,
+    CONSTRAINT fk_base_sample_mock_records_parent FOREIGN KEY (parent_id) REFERENCES base_sample_mock_records(id),
     CONSTRAINT fk_base_sample_mock_records_status FOREIGN KEY (status_id) REFERENCES base_sample_mock_statuses(id),
     CONSTRAINT fk_base_sample_mock_records_owner FOREIGN KEY (owner_id) REFERENCES base_sample_mock_people(id) ON DELETE SET NULL
   )`),
@@ -378,7 +379,7 @@ async function sampleMockTablesExist(provider: ControlPlaneDbProvider): Promise<
     switch (provider) {
       case 'postgresql': {
         const rows = await queryControlPlaneSql<{ exists: string | null }>(
-          "SELECT to_regclass('public.base_sample_mock_statuses')::text AS exists",
+          `SELECT to_regclass('public.${SAMPLE_MOCK_TABLE}')::text AS exists`,
         );
         return Boolean(rows[0]?.exists);
       }
@@ -391,7 +392,7 @@ async function sampleMockTablesExist(provider: ControlPlaneDbProvider): Promise<
       }
       case 'sqlserver': {
         const rows = await queryControlPlaneSql<{ id: unknown }>(
-          "SELECT OBJECT_ID(N'base_sample_mock_statuses', N'U') AS id",
+          `SELECT OBJECT_ID(N'${SAMPLE_MOCK_TABLE}', N'U') AS id`,
         );
         return rows[0]?.id != null;
       }

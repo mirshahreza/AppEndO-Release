@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import { NativeButton } from '../../../shared/ui';
 import {
   MODELER_INSPECTOR_LIST_PREVIEW_COUNT,
@@ -21,6 +22,7 @@ export function ModelerInspectorListPreview<T>({
   previewCount = MODELER_INSPECTOR_LIST_PREVIEW_COUNT,
   children,
 }: ModelerInspectorListPreviewProps<T>): React.ReactElement {
+  const t = useCultureT();
   const [expanded, setExpanded] = useState(false);
   const { visible, hiddenCount } = sliceModelerInspectorList(items, expanded, previewCount);
 
@@ -32,11 +34,11 @@ export function ModelerInspectorListPreview<T>({
           type="button"
           className={MODELER_INSPECTOR_MORE_LINK_CLASS}
           aria-expanded={expanded}
-          aria-label={modelerInspectorMoreLinkAriaLabel(hiddenCount, expanded)}
-          title={modelerInspectorMoreLinkAriaLabel(hiddenCount, expanded)}
+          aria-label={modelerInspectorMoreLinkAriaLabel(hiddenCount, expanded, t)}
+          title={modelerInspectorMoreLinkAriaLabel(hiddenCount, expanded, t)}
           onClick={() => setExpanded((open) => !open)}
         >
-          {modelerInspectorMoreLinkLabel(hiddenCount, expanded)}
+          {modelerInspectorMoreLinkLabel(hiddenCount, expanded, t)}
         </NativeButton>
       ) : null}
     </div>

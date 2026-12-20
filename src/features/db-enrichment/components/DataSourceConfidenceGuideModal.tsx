@@ -1,7 +1,8 @@
 import React from 'react';
 import { HelpCircle, X } from 'lucide-react';
 import type { DataSourceRecord } from '../../../shared/api/contracts/data-sources/types';
-import { DB_ENRICHMENT_CONFIDENCE_BY_BASIS } from '../../../shared/api/contracts/db-enrichment';
+import { DEFAULT_DB_ENRICHMENT_SETTINGS } from '../../../shared/api/contracts/db-enrichment';
+import { useDbEnrichmentSettingsQuery } from '../../../shared/api/queries/dbEnrichment';
 import { AppButton, CreateEditModalShell, FormSection } from '../../../shared/ui';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { useDataSourceEnrichmentStats } from '../hooks/useDataSourceEnrichmentStats';
@@ -55,13 +56,15 @@ export const DataSourceConfidenceGuideModal: React.FC<DataSourceConfidenceGuideM
   const t = useCultureT();
   const open = Boolean(dataSource);
   const stats = useDataSourceEnrichmentStats(dataSource?.id ?? '', { enabled: open });
+  const settingsQuery = useDbEnrichmentSettingsQuery(dataSource?.id ?? '', { enabled: open });
+  const confidenceByBasis = (settingsQuery.data ?? DEFAULT_DB_ENRICHMENT_SETTINGS).confidenceByBasis;
 
   if (!open || !dataSource) {
     return null;
   }
 
-  const confidenceLabel = stats.overallConfidence !== null
-    ? formatPercent(stats.overallConfidence)
+  const confidenceLabel = stats.confidence !== null
+    ? formatPercent(stats.confidence)
     : '—';
 
   return (
@@ -82,10 +85,10 @@ export const DataSourceConfidenceGuideModal: React.FC<DataSourceConfidenceGuideM
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-500">{t('dbEnrichment.confidence.coverage')}</p>
             <p className="truncate text-sm font-semibold text-slate-800">
-              {stats.tablesTotal > 0
+              {stats.itemsTotal > 0
                 ? t('dbEnrichment.confidence.coverageValue')
-                  .replace('{enriched}', String(stats.tablesEnriched))
-                  .replace('{total}', String(stats.tablesTotal))
+                  .replace('{described}', String(stats.itemsDescribed))
+                  .replace('{total}', String(stats.itemsTotal))
                 : '—'}
             </p>
           </div>
@@ -123,7 +126,7 @@ export const DataSourceConfidenceGuideModal: React.FC<DataSourceConfidenceGuideM
             {EVIDENCE_ROWS.map((row) => (
               <li key={row.basis} className="flex items-start gap-3">
                 <span className="w-12 shrink-0 pt-0.5 text-sm font-semibold tabular-nums text-slate-800">
-                  {formatPercent(DB_ENRICHMENT_CONFIDENCE_BY_BASIS[row.basis])}
+                  {formatPercent(confidenceByBasis[row.basis])}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-slate-800">{t(row.titleKey)}</p>

@@ -56,10 +56,24 @@ export function repoRoot(start = process.cwd()): string {
   return child.stdout.trim();
 }
 
-export function git(cwd: string, args: readonly string[]): string {
-  const child = spawnSync('git', args, { cwd, encoding: 'utf8' });
-  if (child.status !== 0) throw new CliError(`git ${args.join(' ')} failed: ${(child.stderr || '').trim()}`);
-  return child.stdout.trim();
+/** Large enough for `git ls-tree` and push progress. Avoids ENOBUFS on package trees. */
+export const GIT_MAX_BUFFER = 64 * 1024 * 1024;
+
+export function formatGitFailure(command: string, stderr: string, stdout: string): string {
+  const clean = (value: string) => value.replace(/x-access-token:[^@\s]+/g, 'x-access-token:***').trim();
+  const err = clean(stderr);
+  const out = clean(stdout);
+  if (/refusing to allow a Personal Access Token to create or update workflow/i.test(`${err}\n${out}`)) {
+    return `git ${command} failed: the token cannot update .github/workflows. GitHub requires the workflow scope on this token. Pass that token with --token-env. The workflow file was kept.\n${err}`;
+  }
+  return `git ${command} failed: ${err || out.slice(-4000)}`;
+}
+
+export function git(cwd: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): string {
+  const child = spawnSync('git', args, { cwd, env, encoding: 'utf8', maxBuffer: GIT_MAX_BUFFER });
+  if (child.error) throw new CliError(`git ${args[0]} failed: ${child.error.message}`);
+  if (child.status !== 0) throw new CliError(formatGitFailure(args[0] ?? 'git', child.stderr || '', child.stdout || ''));
+  return (child.stdout ?? '').trim();
 }
 
 /** Machine-wide AppEndO folder (`~/.appendo`, or `APPENDO_HOME`). Never inside a repo. */

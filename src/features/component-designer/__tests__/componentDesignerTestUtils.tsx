@@ -7,6 +7,7 @@ import { generateDesignerTsx } from '../../../domain/component-designer/codegen'
 import type { DesignerBindingDefinitions, DesignerDocument } from '../../../domain/component-designer/types';
 import { createInitialDesignerState } from '../../../domain/component-designer/state';
 import { ComponentDesignerPage } from '../ComponentDesignerPage';
+import { CultureProvider } from '../../../core/culture/CultureContext';
 
 export const installDesignerCanvasTestPolyfills = () => {
   class ResizeObserverStub {
@@ -405,11 +406,13 @@ export const renderComponentDesigner = (options?: {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[initialEntry]}>
-        <Routes>
-          <Route path="/studio/client-components/*" element={<ComponentDesignerPage />} />
-        </Routes>
-      </MemoryRouter>
+      <CultureProvider cultureId="us">
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <Routes>
+            <Route path="/studio/client-components/*" element={<ComponentDesignerPage />} />
+          </Routes>
+        </MemoryRouter>
+      </CultureProvider>
     </QueryClientProvider>,
   );
 };

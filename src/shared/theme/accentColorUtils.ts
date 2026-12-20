@@ -1,5 +1,5 @@
 import {
-  ATMOSPHERE_GEOMETRY_ON,
+  ATMOSPHERE_GEOMETRY_OFF,
   ATMOSPHERE_GEOMETRY_TOKEN_KEY,
   syncAtmosphereGeometryDocumentAttr,
 } from './atmosphereGeometry';
@@ -17,7 +17,8 @@ import {
   WCAG_AA_CONTRAST,
 } from './colorTokens';
 
-export const DEFAULT_ACCENT_HEX = '#00A28A';
+/** One default teal for login, splash and new users (#116 step 5c): the palette's teal-core, AA on white (4.56:1). */
+export const DEFAULT_ACCENT_HEX = '#038387';
 export const ACCENT_STORAGE_KEY = 'appendo-accent-color';
 /** First-paint splash cache — keep the key in sync with the hydrate script in `index.html`. */
 export const ACCENT_CSS_STORAGE_KEY = 'appendo-accent-css-v3';
@@ -180,7 +181,7 @@ const saturateForInk = (hsl: Hsl): Hsl => (
 );
 
 /** Darken (or lighten on dark paper) until WCAG AA against the background. */
-const ensureContrastOnBackground = (
+export const ensureContrastOnBackground = (
   foreground: string,
   background: string,
   minRatio = WCAG_AA_CONTRAST,
@@ -514,7 +515,7 @@ export const buildAccentCssVars = (tokens: AccentCssTokens): Record<string, stri
   '--app-logo-via': tokens.logoVia,
   '--app-logo-to': tokens.logoTo,
   '--app-shell-bg': NEUTRAL_SURFACE.page,
-  [ATMOSPHERE_GEOMETRY_TOKEN_KEY]: ATMOSPHERE_GEOMETRY_ON,
+  [ATMOSPHERE_GEOMETRY_TOKEN_KEY]: ATMOSPHERE_GEOMETRY_OFF,
   [SIDEBAR_FILL_TOKEN_KEY]: CHROME_OPACITY_DEFAULT,
   [HEADER_FILL_TOKEN_KEY]: CHROME_OPACITY_DEFAULT,
   [MENU_TEXTURE_TOKEN_KEY]: CHROME_OPACITY_DEFAULT,

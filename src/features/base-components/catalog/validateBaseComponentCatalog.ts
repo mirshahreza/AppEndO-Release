@@ -266,11 +266,11 @@ export const validateBaseComponentCatalog = (
     if (!entry.url.startsWith('https://')) {
       issues.push({ code: 'non-https-evidence', path, message: 'Evidence URL must use HTTPS.' });
     }
-    if (entry.observedOn !== '2026-08-03') {
+    if (entry.observedOn !== '2026-08-03' && entry.observedOn !== '2026-12-19') {
       issues.push({
         code: 'invalid-observed-date',
         path,
-        message: 'Evidence observedOn must match the approved research date.',
+        message: 'Evidence observedOn must match an approved research date (2026-08-03 catalog, 2026-12-19 usage cards).',
       });
     }
     if (entry.supports.length === 0) {
@@ -359,8 +359,6 @@ export const validateBaseComponentCatalog = (
     pushDuplicates(issues, 'duplicate-component-option', path, component.optionIds);
     pushDuplicates(issues, 'duplicate-public-export', path, component.publicExportIds);
     if (
-      component.useWhen.length === 0 ||
-      component.avoidWhen.length === 0 ||
       component.anatomy.required.length === 0 ||
       component.optionIds.length === 0 ||
       component.antiOptions.length === 0
@@ -368,7 +366,7 @@ export const validateBaseComponentCatalog = (
       issues.push({
         code: 'incomplete-component-metadata',
         path,
-        message: 'Component decision, anatomy, options, and anti-options must be substantive.',
+        message: 'Component anatomy, options, and anti-options must be substantive (usage cards are checked in validateBaseComponentUsageCards).',
       });
     }
 

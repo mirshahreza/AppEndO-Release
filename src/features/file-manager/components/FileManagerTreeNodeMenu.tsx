@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import {
   Archive,
   ArrowUpFromLine,
@@ -44,6 +45,7 @@ export const FileManagerTreeNodeMenu: React.FC<FileManagerTreeNodeMenuProps> = (
   target,
   className,
 }) => {
+  const t = useCultureT();
   const [isOpen, setIsOpen] = useState(false);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const isDirectory = target.kind === 'directory';
@@ -147,7 +149,7 @@ export const FileManagerTreeNodeMenu: React.FC<FileManagerTreeNodeMenuProps> = (
               disabled={isUploading}
               onClick={() => runAction(() => uploadInputRef.current?.click())}
             >
-              {isUploading ? 'Uploading…' : 'Upload files'}
+              {isUploading ? t('fileManager.menu.uploading') : t('fileManager.menu.upload')}
             </SplitButtonMenuItem>
             <SplitButtonMenuItem
               className={FILE_MANAGER_TREE_MENU_ITEM_CLASS}
@@ -184,7 +186,7 @@ export const FileManagerTreeNodeMenu: React.FC<FileManagerTreeNodeMenuProps> = (
               disabled={isExtracting}
               onClick={() => runAction(() => { void page.handleExtractZip(target); })}
             >
-              {isExtracting ? 'Extracting…' : 'Extract zip'}
+              {isExtracting ? t('fileManager.menu.extracting') : t('fileManager.menu.extract')}
             </SplitButtonMenuItem>
           </>
         ) : null}
@@ -204,7 +206,7 @@ export const FileManagerTreeNodeMenu: React.FC<FileManagerTreeNodeMenuProps> = (
               icon={<Trash2 className="h-3.5 w-3.5 shrink-0 text-rose-600" />}
               onClick={() => runAction(() => page.openDeleteModal(target))}
             >
-              {isDirectory ? 'Delete folder' : 'Delete file'}
+              {isDirectory ? t('fileManager.menu.deleteFolder') : t('fileManager.menu.deleteFile')}
             </SplitButtonMenuItem>
           </>
         ) : null}

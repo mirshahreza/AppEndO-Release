@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { CheckCircle2, Hourglass, Pencil, Plus, Settings, Trash2, Webhook } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import type { ServerFunctionItem } from '../../../shared/api/contracts/server-functions/types';
 import { isPackageServerFunction } from '../../../shared/api/contracts/server-functions/packageFunctions';
 import type { EdgeApiDefinition } from '../../../shared/api/contracts/data-api';
@@ -10,12 +11,10 @@ import {
 } from '../../../shared/api/queries/data-api';
 import { useServerFunctionsCatalogQuery } from '../../../shared/api/queries/server-functions';
 import {
-  ACCESS_CONTROL_ACTION_ARIA_LABEL,
   AccessControlActionIcon,
   AppButton,
   buildSideHintContent,
   FormSection,
-  HOOKS_ACTION_ARIA_LABEL,
   NativeButton,
   SideHintTooltip,
 } from '../../../shared/ui';
@@ -60,6 +59,7 @@ const MODELER_API_PATH_CLASS = cn(
 );
 
 const ModelerApiPublishIndicator: React.FC<{ row: ModelerApiOperationRow }> = ({ row }) => {
+  const t = useCultureT();
   if (row.source !== 'data-api') {
     return <span className="inline-flex w-3.5 shrink-0" aria-hidden="true" />;
   }
@@ -71,8 +71,8 @@ const ModelerApiPublishIndicator: React.FC<{ row: ModelerApiOperationRow }> = ({
       <SideHintTooltip
         placement="left"
         content={buildSideHintContent(
-          'Published',
-          'This route is live and callable with the access rules you configured.',
+          t('dataStudio.modeler.apis.published'),
+          t('dataStudio.modeler.apis.publishedHint'),
           'emerald',
         )}
         className="inline-flex w-3.5 shrink-0 items-center justify-center"
@@ -86,8 +86,8 @@ const ModelerApiPublishIndicator: React.FC<{ row: ModelerApiOperationRow }> = ({
     <SideHintTooltip
       placement="left"
       content={buildSideHintContent(
-        'Draft',
-        'Open the API designer and publish to activate this route.',
+        t('dataStudio.modeler.apis.draft'),
+        t('dataStudio.modeler.apis.draftHint'),
         'amber',
       )}
       className="inline-flex w-3.5 shrink-0 items-center justify-center"
@@ -105,6 +105,7 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
   onEditFunctionApi,
   onDeleteApi,
 }) => {
+  const t = useCultureT();
   const definitionsQuery = useEdgeApiDefinitionsQuery();
   const modelsQuery = useEdgeModelsQuery();
   const functionsQuery = useServerFunctionsCatalogQuery();
@@ -134,10 +135,10 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
 
   return (
     <FormSection
-      title="APIs"
+      title={t('dataStudio.modeler.apis.title')}
       ink="contrast"
       divided
-      hint="Platform routes, built-in functions, and published Data APIs for this model."
+      hint={t('dataStudio.modeler.apis.hint')}
       headerExtra={(
         <AppButton
           intent="create"
@@ -145,12 +146,12 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
           onClick={onCreateApi}
         >
           <Plus className="h-3.5 w-3.5" />
-          Create API
+          {t('dataStudio.modeler.apis.create')}
         </AppButton>
       )}
     >
       {isLoading && modelApis.length === 0 ? (
-        <p className={cn('ps-[4px]', MODELER_CAPTION_CLASS)}>Loading APIs…</p>
+        <p className={cn('ps-[4px]', MODELER_CAPTION_CLASS)}>{t('dataStudio.modeler.apis.loading')}</p>
       ) : null}
 
       {!isLoading && modelApis.length === 0 ? (
@@ -161,10 +162,10 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
         >
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600">
             <Plus className={cn('h-3.5 w-3.5', MODELER_NEUTRAL_ICON_CLASS)} aria-hidden="true" />
-            No APIs yet
+            {t('dataStudio.modeler.apis.emptyTitle')}
           </span>
           <span className={cn('ps-[4px]', MODELER_CAPTION_CLASS)}>
-            Create an API to expose this model.
+            {t('dataStudio.modeler.apis.emptyHint')}
           </span>
         </button>
       ) : null}
@@ -198,17 +199,17 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
                       </span>
                       {row.source === 'platform' ? (
                         <span className="inline-flex shrink-0 rounded border border-indigo-200 bg-indigo-50 px-1 py-px text-[10px] font-semibold uppercase tracking-wide text-indigo-800">
-                          Platform
+                          {t('dataStudio.modeler.apis.badgePlatform')}
                         </span>
                       ) : null}
                       {row.source === 'function' ? (
                         <span className="inline-flex shrink-0 rounded border border-slate-200 bg-slate-50 px-1 py-px text-[10px] font-semibold uppercase tracking-wide text-slate-600">
-                          Built-in
+                          {t('dataStudio.modeler.apis.badgeBuiltin')}
                         </span>
                       ) : null}
                       {row.source === 'data-api' && row.definition?.operations.some((operation) => operation.recordScopeTree) ? (
                         <span className="inline-flex shrink-0 rounded border border-amber-200 bg-amber-50 px-1 py-px text-[10px] font-semibold uppercase tracking-wide text-amber-800">
-                          Scope
+                          {t('dataStudio.modeler.apis.badgeScope')}
                         </span>
                       ) : null}
                       <span dir="rtl" className={MODELER_API_PATH_CLASS}>
@@ -238,8 +239,8 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
                           <>
                             <NativeButton
                               type="button"
-                              aria-label={`Settings for ${row.label}`}
-                              title="Settings"
+                              aria-label={t('dataStudio.modeler.apis.settingsFor').replace('{name}', row.label)}
+                              title={t('dataStudio.modeler.apis.settings')}
                               className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_EDIT_CLASS)}
                               onClick={() => onEditFunctionApi(row.function!, 'settings')}
                             >
@@ -249,8 +250,8 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
                               <>
                                 <NativeButton
                                   type="button"
-                                  aria-label={`${ACCESS_CONTROL_ACTION_ARIA_LABEL} for ${row.label}`}
-                                  title="Access"
+                                  aria-label={t('dataStudio.modeler.apis.accessFor').replace('{name}', row.label)}
+                                  title={t('dataStudio.modeler.apis.access')}
                                   className={cn(ICON_ACTION_BUTTON_SM_CLASS, GRID_ACTION_ACCESS_CLASS)}
                                   onClick={() => onEditFunctionApi(row.function!, 'access')}
                                 >
@@ -258,8 +259,8 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
                                 </NativeButton>
                                 <NativeButton
                                   type="button"
-                                  aria-label={`${HOOKS_ACTION_ARIA_LABEL} for ${row.label}`}
-                                  title="Hooks"
+                                  aria-label={t('dataStudio.modeler.apis.hooksFor').replace('{name}', row.label)}
+                                  title={t('dataStudio.modeler.apis.hooks')}
                                   className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_VIEW_CLASS)}
                                   onClick={() => onEditFunctionApi(row.function!, 'hooks')}
                                 >
@@ -273,8 +274,8 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
                           <>
                             <NativeButton
                               type="button"
-                              aria-label={`Edit ${row.label}`}
-                              title="Edit API"
+                              aria-label={t('dataStudio.modeler.apis.editFor').replace('{name}', row.label)}
+                              title={t('dataStudio.modeler.apis.editApi')}
                               className={ICON_ACTION_BUTTON_SM_CLASS}
                               onClick={() => onEditApi(row.definition!.id)}
                             >
@@ -282,8 +283,8 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
                             </NativeButton>
                             <NativeButton
                               type="button"
-                              aria-label={`${ACCESS_CONTROL_ACTION_ARIA_LABEL} for ${row.label}`}
-                              title="Access"
+                              aria-label={t('dataStudio.modeler.apis.accessFor').replace('{name}', row.label)}
+                              title={t('dataStudio.modeler.apis.access')}
                               className={cn(ICON_ACTION_BUTTON_SM_CLASS, GRID_ACTION_ACCESS_CLASS)}
                               onClick={() => onEditApi(row.definition!.id, {
                                 initialTab: 'access',
@@ -294,8 +295,8 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
                             </NativeButton>
                             <NativeButton
                               type="button"
-                              aria-label={`${HOOKS_ACTION_ARIA_LABEL} for ${row.label}`}
-                              title="Hooks"
+                              aria-label={t('dataStudio.modeler.apis.hooksFor').replace('{name}', row.label)}
+                              title={t('dataStudio.modeler.apis.hooks')}
                               className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_VIEW_CLASS)}
                               onClick={() => onEditApi(row.definition!.id, {
                                 initialTab: 'hooks',
@@ -306,8 +307,8 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
                             </NativeButton>
                             <NativeButton
                               type="button"
-                              aria-label={`Delete ${row.label}`}
-                              title="Delete API"
+                              aria-label={t('dataStudio.modeler.apis.deleteFor').replace('{name}', row.label)}
+                              title={t('dataStudio.modeler.apis.deleteApi')}
                               className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_CANCEL_CLASS)}
                               onClick={() => onDeleteApi(row.definition!)}
                             >
@@ -327,7 +328,7 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
                     {canEdit ? (
                       <button
                         type="button"
-                        aria-label={`Edit ${row.label}`}
+                        aria-label={t('dataStudio.modeler.apis.editFor').replace('{name}', row.label)}
                         className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-start"
                         onClick={handleOpenEditor}
                       >

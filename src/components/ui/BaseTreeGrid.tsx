@@ -132,6 +132,7 @@ function BaseTreeGridHybridRowInner<T extends BaseTreeGridRow>({
   canClickRow,
 }: BaseTreeGridHybridRowProps<T>) {
   const TREE_INDENT = 20;
+  const expandT = useOptionalCultureT();
   const cultureDirection = useOptionalCulture()?.direction ?? 'ltr';
   const idColumnDirectionChrome = useMemo(
     () => resolveTreeGridIdColumnDirectionChrome(cultureDirection),
@@ -167,8 +168,8 @@ function BaseTreeGridHybridRowInner<T extends BaseTreeGridRow>({
             type="button"
             onClick={() => onToggleExpand(row)}
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded text-cyan-600 transition-colors hover:bg-cyan-50 hover:text-cyan-700"
-            title={isExpanded ? 'Collapse' : 'Expand'}
-            aria-label={isExpanded ? `Collapse ${row.id}` : `Expand ${row.id}`}
+            title={expandT(isExpanded ? 'treeGrid.collapse' : 'treeGrid.expand')}
+            aria-label={expandT(isExpanded ? 'treeGrid.collapseRow' : 'treeGrid.expandRow').replace('{id}', String(row.id))}
           >
             {isLoadingChildren ? (
               <Loader2 className="h-4 w-4 animate-spin" />

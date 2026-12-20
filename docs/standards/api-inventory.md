@@ -13,7 +13,7 @@ Every Express route found under `src/server/routes` (issue #290). Rules: [`api-e
   server functions and Data API (edge API) routes whose access control is public. They are
   public only through those labels; their rate-limit group is inferred from the path.
 
-Totals: 793 routes, 49 public, 744 internal.
+Totals: 822 routes, 49 public, 773 internal.
 
 | Method | Path | Route check | Exposure | Rule | Group | File |
 |---|---|---|---|---|---|---|
@@ -146,9 +146,12 @@ Totals: 793 routes, 49 public, 744 internal.
 | PUT | `/api/appearance/me` | session | internal |  |  | appearance.routes.ts |
 | POST | `/api/appearance/me/reset` | session | internal |  |  | appearance.routes.ts |
 | PUT | `/api/appearance/portal-defaults/:mountId` | session | internal |  |  | appearance.routes.ts |
+| DELETE | `/api/appearance/portal-theme/:portal` | session | internal |  |  | appearance.routes.ts |
+| GET | `/api/appearance/portal-theme/:portal` | session | internal |  |  | appearance.routes.ts |
+| PUT | `/api/appearance/portal-theme/:portal` | session | internal |  |  | appearance.routes.ts |
 | GET | `/api/appearance/presets/:swatchId` | session | internal |  |  | appearance-presets.routes.ts |
-| PUT | `/api/appearance/presets/:swatchId` | session | internal |  |  | appearance-presets.routes.ts |
 | GET | `/api/appearance/session` | session | internal |  |  | appearance.routes.ts |
+| PUT | `/api/appearance/studio-default-accent` | session | internal |  |  | appearance.routes.ts |
 | DELETE | `/api/auth/account` | session | internal |  |  | auth.routes.ts |
 | GET | `/api/auth/audit-logs` | session | internal |  |  | auth.routes.ts |
 | POST | `/api/auth/change-password` | session | internal |  |  | auth.routes.ts |
@@ -308,13 +311,39 @@ Totals: 793 routes, 49 public, 744 internal.
 | POST | `/api/data-sources/test-all` | session | internal |  |  | data-sources.routes.ts |
 | POST | `/api/data-sources/test-draft` | session | internal |  |  | data-sources.routes.ts |
 | GET | `/api/db-enrichment/documentation` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/domains` | none | internal |  |  | db-enrichment.routes.ts |
+| PATCH | `/api/db-enrichment/domains` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/domains/move` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/estimate` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/export` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/export/translate` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/export/translation` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/glossary` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/glossary` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/index` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/index` | none | internal |  |  | db-enrichment.routes.ts |
+| PATCH | `/api/db-enrichment/items` | none | internal |  |  | db-enrichment.routes.ts |
 | GET | `/api/db-enrichment/metrics` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/objects` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/objects/detail` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/objects/rerun` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/organize` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/query-suggestions` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/query-suggestions/approve` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/query-suggestions/reject` | none | internal |  |  | db-enrichment.routes.ts |
 | GET | `/api/db-enrichment/questions` | none | internal |  |  | db-enrichment.routes.ts |
 | PATCH | `/api/db-enrichment/questions/:id([^/]+)` | none | internal |  |  | db-enrichment.routes.ts |
 | POST | `/api/db-enrichment/questions/:id([^/]+)/dismiss` | none | internal |  |  | db-enrichment.routes.ts |
 | POST | `/api/db-enrichment/questions/:id([^/]+)/draft` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/review` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/review` | none | internal |  |  | db-enrichment.routes.ts |
 | GET | `/api/db-enrichment/runs` | none | internal |  |  | db-enrichment.routes.ts |
 | POST | `/api/db-enrichment/runs` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/runs/:id(\\d+)/resume` | none | internal |  |  | db-enrichment.routes.ts |
+| POST | `/api/db-enrichment/runs/:id(\\d+)/stop` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/search` | none | internal |  |  | db-enrichment.routes.ts |
+| GET | `/api/db-enrichment/settings` | none | internal |  |  | db-enrichment.routes.ts |
+| PUT | `/api/db-enrichment/settings` | none | internal |  |  | db-enrichment.routes.ts |
 | GET | `/api/dev-session` | none | public | core.dev-session | panel-bootstrap | devSession.routes.ts |
 | POST | `/api/dev-toolbar/impersonate` | session | internal |  |  | dev-toolbar.routes.ts |
 | DELETE | `/api/dev-toolbar/impersonate/:grantId` | session | internal |  |  | dev-toolbar.routes.ts |

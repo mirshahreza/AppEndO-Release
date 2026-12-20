@@ -9,6 +9,7 @@ import type { UserRecord } from '../../../shared/api/queries/users';
 import { cn } from '../../../lib/utils';
 import { AppButton, AppTableGrid, GridPagingFooter } from '../../../shared/ui';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { SORT_OPTIONS } from '../constants';
 import type { UserSortField } from '../types';
 
@@ -70,7 +71,13 @@ export const UserTableGrid: React.FC<UserTableGridProps> = ({
   pageNumbers,
   onPageChange,
   visibleInfiniteCount,
-}) => (
+}) => {
+  const t = useOptionalCultureT();
+  const sortOptions = React.useMemo(
+    () => SORT_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) })),
+    [t],
+  );
+  return (
   <AppTableGrid
     presentation="auto"
     compact={{ tablet: { cardsPerRow: 2 } }}
@@ -111,7 +118,7 @@ export const UserTableGrid: React.FC<UserTableGridProps> = ({
         pageSize={pageSize}
         onPageSizeChange={onPageSizeChange}
         sortBy={sortBy}
-        sortOptions={SORT_OPTIONS}
+        sortOptions={sortOptions}
         onSortByChange={onSortByChange}
         sortDirection={sortDirection}
         onToggleSortDirection={() => onSortDirectionChange(sortDirection === 'asc' ? 'desc' : 'asc')}
@@ -125,3 +132,4 @@ export const UserTableGrid: React.FC<UserTableGridProps> = ({
     )}
   />
 );
+};

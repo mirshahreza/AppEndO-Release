@@ -128,6 +128,7 @@ export const CORE_PUBLIC_API_RULES: readonly PublicApiRule[] = [
   { id: 'core.boot', methods: ['GET'], path: '/boot', group: 'panel-bootstrap', consumers: ['panel-login', 'portal'], note: 'Boot payload; optional session.' },
   { id: 'core.release-info', methods: ['GET'], path: '/release-info/**', group: 'panel-bootstrap', consumers: ['panel-login'], note: 'Version shown on the login page.' },
   { id: 'core.pwa-config', methods: ['GET'], path: '/pwa/config', group: 'panel-bootstrap', consumers: ['panel-login', 'portal', 'mobile-app'], note: 'PWA manifest data.' },
+  { id: 'core.pwa-portal-name', methods: ['GET'], path: '/pwa/portal-name/:segment', group: 'panel-bootstrap', consumers: ['panel-login', 'portal', 'mobile-app'], note: 'Name of one enabled portal for the install prompt; never lists portals.' },
   { id: 'core.pwa-icon', methods: ['GET'], path: '/pwa/icons/:slot/file', group: 'media', consumers: ['panel-login', 'portal', 'mobile-app'], note: 'PWA icons.' },
   { id: 'core.runtime-config', methods: ['GET'], path: '/platform/runtime-config', group: 'panel-bootstrap', consumers: ['panel-login', 'portal'], note: 'Portal and shell routing config.' },
   { id: 'core.cultures', methods: ['GET'], path: '/platform/cultures', group: 'panel-bootstrap', consumers: ['panel-login', 'portal'], note: 'Language list.' },
@@ -160,6 +161,8 @@ export const CORE_PUBLIC_API_RULES: readonly PublicApiRule[] = [
   { id: 'core.mcp', methods: '*', path: '/mcp', group: 'external-api', consumers: ['external-system'], note: 'Inbound MCP; admin-issued API key.' },
 
   // Installed package ZIP — anonymous package UI modules for the public site.
+  { id: 'package.client-boot-modules', methods: ['GET'], path: '/packages/client-boot-modules', group: 'public-read', consumers: ['public-site', 'panel-login'], note: 'Which installed packages run client code at boot (#163); lists URLs only.' },
+  { id: 'package.static-assets', methods: ['GET'], path: '/packages/:id/assets/:assetKey', group: 'public-read', consumers: ['public-site', 'panel-login'], note: 'Package images; the route asks for a session unless the manifest marks the asset public (#163).' },
   { id: 'package.public-ui', methods: ['GET'], test: isAnonymousPackageUiApiPath, group: 'public-read', consumers: ['public-site'], note: 'Package UI modules listed in the installed manifest public_ui_modules.' },
 ];
 

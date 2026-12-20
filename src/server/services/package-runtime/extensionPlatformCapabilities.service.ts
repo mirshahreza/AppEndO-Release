@@ -12,8 +12,10 @@ import {
 import {
   deleteNavigationFile,
   readNavigationFile,
+  readRouteBindingFile,
   readShellFile,
   withPlatformRegistryLock,
+  writeRouteBindingFile,
   writeNavigationFile,
   writeShellFile,
 } from '../../../core/platform-registry/PlatformRegistryFileStore';
@@ -49,6 +51,7 @@ import {
 } from '../platform/compileExperienceManifest';
 import { invalidatePlatformRuntimeConfig } from '../platform/platformRuntimeConfig.service';
 import type { DeploymentConflict } from './packageDeployment.service';
+import { installPackageDesignerPages, removePackageDesignerPages } from './packageDesignerPages.service';
 
 function normalizeZipEntryName(entryName: string): string {
   return entryName.replace(/\\/g, '/').replace(/^\.\//, '');
@@ -101,7 +104,8 @@ function toPortalCompileResult(
 
 export function hasExtensionPlatformCapabilities(manifest: PackageManifest): boolean {
   return (manifest.capabilities.navigations?.length ?? 0) > 0
-    || (manifest.capabilities.portals?.length ?? 0) > 0;
+    || (manifest.capabilities.portals?.length ?? 0) > 0
+    || (manifest.capabilities.designer_pages?.length ?? 0) > 0;
 }
 
 export function collectExtensionPlatformCapabilitiesConflicts(
@@ -159,6 +163,21 @@ export async function applyExtensionPlatformCapabilities(
 
   const appliedNavigationIds: string[] = [];
   const appliedPortalSegments: string[] = [];
+
+  // Designer pages first: a portal page may load one as designer:<folder>/<name>.
+  let appliedDesignerPages: ExtensionPlatformCapabilitiesApplied['designerPages'];
+  const designerPages = manifest.capabilities.designer_pages ?? [];
+  if (designerPages.length > 0) {
+    const designerResult = installPackageDesignerPages(
+      packageId,
+      designerPages,
+      (entry) => readJsonFromArtifact(packageId, version, entry),
+    );
+    if (!designerResult.ok) {
+      return { ok: false, error: designerResult.error, details: designerResult.details };
+    }
+    appliedDesignerPages = designerResult.installed;
+  }
 
   for (const navigationCap of manifest.capabilities.navigations ?? []) {
     const raw = readJsonFromArtifact(packageId, version, navigationCap.entry);
@@ -225,6 +244,7 @@ export async function applyExtensionPlatformCapabilities(
     try {
       const compileResult = await compileExperienceManifest(experienceManifest, packageActor(packageId));
       portalCompile = toPortalCompileResult(compileResult);
+      stampPortalCompileOwner(packageId, compileResult.routeBindingIds, compileResult.shellKeys);
       appliedPortalSegments.push(...portals.map((portal) => portal.segment));
     } catch (error: unknown) {
       return {
@@ -242,6 +262,7 @@ export async function applyExtensionPlatformCapabilities(
     appliedAt: new Date().toISOString(),
     navigations: appliedNavigationIds,
     portals: appliedPortalSegments,
+    ...(appliedDesignerPages ? { designerPages: appliedDesignerPages } : {}),
     ...(portalCompile ? { portalCompile } : {}),
   });
 
@@ -336,6 +357,28 @@ function rollbackPortalCompile(
   })();
 }
 
+/**
+ * The portal compile writes registry rows without an owner. The runtime config drops an ownerless
+ * binding whose page it cannot trace to an installed package, so a package portal served 404 for
+ * every page (#111). Its bindings and shell belong to the package that installed them.
+ */
+function stampPortalCompileOwner(packageId: string, routeBindingIds: number[], shellKeys: string[]): void {
+  withPlatformRegistryLock(() => {
+    for (const id of routeBindingIds) {
+      const binding = readRouteBindingFile(id);
+      if (binding && binding.ownerPackageId !== packageId) {
+        writeRouteBindingFile({ ...binding, ownerPackageId: packageId });
+      }
+    }
+    for (const shellKey of shellKeys) {
+      const shell = readShellFile(shellKey);
+      if (shell && !BUILT_IN_SHELL_KEYS.has(shellKey) && shell.ownerPackageId !== packageId) {
+        writeShellFile({ ...shell, ownerPackageId: packageId });
+      }
+    }
+  });
+}
+
 export async function rollbackExtensionPlatformCapabilities(
   packageId: string,
   manifest?: PackageManifest | null,
@@ -371,6 +414,10 @@ export async function rollbackExtensionPlatformCapabilities(
     withPlatformRegistryLock(() => {
       deleteNavigationFile(normalizedId);
     });
+  }
+
+  if (applied?.designerPages?.length) {
+    removePackageDesignerPages(applied.designerPages);
   }
 
   removePlatformCapabilitiesApplied(packageId);

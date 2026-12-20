@@ -6,6 +6,7 @@ import { cn } from '../../lib/utils';
 import type { AccessibleApiRouteItem } from '../../shared/api/contracts/my-apis/types';
 import type { AppTableGridColumnDef } from '../../shared/lib/appTableGridQuery';
 import { ActionTooltip } from '../../shared/ui/ActionTooltip';
+import type { GridRowActionItem } from '../../shared/ui/AppGridRowActions';
 import {
   buildServerFunctionOpenApiUrl,
   buildServerFunctionSwaggerUrl,
@@ -46,6 +47,35 @@ const openSwaggerDoc = (route: AccessibleApiRouteItem) => {
   openServerFunctionDocUrl(buildServerFunctionSwaggerUrl('function', route.id));
 };
 
+/** Card (phone/tablet) footer actions: the same three tools as the table's actions column. */
+export function myApisCardRowActions(
+  route: AccessibleApiRouteItem,
+  handlers: MyApisGridColumnHandlers,
+  t: TranslationFn,
+): GridRowActionItem[] {
+  return [
+    {
+      id: 'test',
+      label: t('actions.test'),
+      title: t('columns.myApis.testRoute'),
+      icon: <Play className="h-3.5 w-3.5" />,
+      onClick: () => handlers.onOpenTest(route),
+    },
+    {
+      id: 'openapi',
+      label: t('columns.myApis.openapiJson'),
+      icon: <Braces className="h-3.5 w-3.5" />,
+      onClick: () => openOpenApiDoc(route),
+    },
+    {
+      id: 'swagger',
+      label: t('columns.myApis.swaggerUi'),
+      icon: <BookOpen className="h-3.5 w-3.5" />,
+      onClick: () => openSwaggerDoc(route),
+    },
+  ];
+}
+
 export function createMyApisGridColumns(
   handlers: MyApisGridColumnHandlers,
   t: TranslationFn,
@@ -55,7 +85,7 @@ export function createMyApisGridColumns(
       id: 'method',
       label: t(columnCommonKey('method')),
       width: '4.5rem',
-      card: { role: 'meta', priority: -10 },
+      card: { role: 'subtitle' },
       renderCell: (route) => renderMethodBadge(route.method),
       sort: false,
       filter: false,
@@ -65,18 +95,18 @@ export function createMyApisGridColumns(
       label: t(columnCommonKey('path')),
       card: { role: 'title' },
       cellClassName: 'font-mono text-xs text-slate-700',
-      renderCell: (route) => route.path,
+      renderCell: (route) => <span dir="ltr">{route.path}</span>,
       sort: false,
       filter: false,
     },
     {
       id: 'name',
       label: t(columnCommonKey('name')),
-      card: { role: 'subtitle' },
+      card: { role: 'field', label: t(columnCommonKey('name')), priority: -10 },
       renderCell: (route) => (
         <>
-          <p className="truncate text-sm font-medium text-slate-800">{route.name}</p>
-          <p className="truncate text-[11px] text-slate-500">{route.id}</p>
+          <p className="truncate text-sm font-medium text-slate-800"><span dir="ltr">{route.name}</span></p>
+          <p className="truncate text-[11px] text-slate-500"><span dir="ltr">{route.id}</span></p>
         </>
       ),
       sort: false,
@@ -87,7 +117,7 @@ export function createMyApisGridColumns(
       label: t(columnCommonKey('folder')),
       card: { role: 'field', label: t(columnCommonKey('folder')) },
       cellClassName: 'text-xs text-slate-600',
-      renderCell: (route) => route.folder,
+      renderCell: (route) => <span dir="ltr">{route.folder}</span>,
       sort: false,
       filter: false,
     },
@@ -100,6 +130,16 @@ export function createMyApisGridColumns(
       card: { role: 'actions' },
       renderCell: (route) => (
         <div className="inline-flex items-center gap-[7px]">
+          <ActionTooltip content={t('columns.myApis.testRoute')}>
+            <button
+              type="button"
+              className={cn(ACTION_BUTTON_BASE_CLASS, 'text-cyan-600 hover:bg-cyan-50 hover:text-cyan-700')}
+              aria-label={t('actions.test')}
+              onClick={() => handlers.onOpenTest(route)}
+            >
+              <Play className="h-3.5 w-3.5" />
+            </button>
+          </ActionTooltip>
           <ActionTooltip content={t('columns.myApis.openapiJson')}>
             <button
               type="button"
@@ -118,16 +158,6 @@ export function createMyApisGridColumns(
               onClick={() => openSwaggerDoc(route)}
             >
               <BookOpen className="h-3.5 w-3.5" />
-            </button>
-          </ActionTooltip>
-          <ActionTooltip content={t('columns.myApis.testRoute')}>
-            <button
-              type="button"
-              className={cn(ACTION_BUTTON_BASE_CLASS, 'text-cyan-600 hover:bg-cyan-50 hover:text-cyan-700')}
-              aria-label={t('actions.test')}
-              onClick={() => handlers.onOpenTest(route)}
-            >
-              <Play className="h-3.5 w-3.5" />
             </button>
           </ActionTooltip>
         </div>

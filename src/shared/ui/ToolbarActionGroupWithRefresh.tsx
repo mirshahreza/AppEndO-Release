@@ -8,7 +8,7 @@ import { isCompactChromeTier } from '../lib/viewportTokens';
 import { ToolbarActionGroup, type ToolbarActionGroupProps, type ToolbarActionItem } from './ToolbarActionGroup';
 import { ToolbarRefreshButton } from './ToolbarRefreshButton';
 
-export type ToolbarActionGroupWithRefreshProps = Omit<ToolbarActionGroupProps, 'actions'> & {
+export type ToolbarActionGroupWithRefreshProps = Omit<ToolbarActionGroupProps, 'actions' | 'trailing'> & {
   actions?: ToolbarActionItem[];
   onRefresh: () => void;
   isRefreshing?: boolean;
@@ -19,6 +19,7 @@ export const ToolbarActionGroupWithRefresh: React.FC<ToolbarActionGroupWithRefre
   actions = [],
   compactOverflowActions,
   overflowSecondary = 'compact',
+  ariaLabel,
   onRefresh,
   isRefreshing = false,
   refreshDisabled = false,
@@ -37,6 +38,7 @@ export const ToolbarActionGroupWithRefresh: React.FC<ToolbarActionGroupWithRefre
       label: refreshLabel,
       icon: <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />,
       intent: 'utility',
+      iconOnly: 'refresh',
       onClick: onRefresh,
       disabled: refreshDisabled || isRefreshing,
       loading: isRefreshing,
@@ -51,20 +53,19 @@ export const ToolbarActionGroupWithRefresh: React.FC<ToolbarActionGroupWithRefre
   );
 
   return (
-    <>
-      <ToolbarActionGroup
-        actions={actions}
-        overflowSecondary={overflowSecondary}
-        compactOverflowActions={compactChrome ? mergedCompactOverflow : compactOverflowActions}
-      />
-      {!compactChrome ? (
+    <ToolbarActionGroup
+      actions={actions}
+      overflowSecondary={overflowSecondary}
+      ariaLabel={ariaLabel}
+      compactOverflowActions={compactChrome ? mergedCompactOverflow : compactOverflowActions}
+      trailing={!compactChrome ? (
         <ToolbarRefreshButton
           onClick={onRefresh}
           isRefreshing={isRefreshing}
           disabled={refreshDisabled}
-          separatorBefore
+          separatorBefore={actions.length > 0}
         />
       ) : null}
-    </>
+    />
   );
 };

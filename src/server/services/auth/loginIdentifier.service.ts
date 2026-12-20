@@ -84,6 +84,8 @@ export const resolveUserByIdentifier = async (
 
 export const assertLoginMethodAllowed = (settings: AuthLoginSettings = readAuthLoginSettings()) => {
   if (!settings.allowUsername && !settings.allowEmail && !settings.allowMobile) {
-    throw new HttpError(503, 'No login methods are enabled in settings.');
+    throw new HttpError(503, 'No login methods are enabled in settings.', {
+      errorKey: 'auth.public.noLoginMethodsEnabled',
+    });
   }
 };

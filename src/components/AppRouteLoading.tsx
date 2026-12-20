@@ -179,9 +179,13 @@ export const AppRouteLoading: React.FC<AppRouteLoadingProps> = ({
     [bootPayload?.runtimeConfig.shells, logoSrc, pathname],
   );
   const alt = logoAlt?.trim() || 'Loading';
-  const portalRouteBoot =
+  // Studio is marked as a route segment too, but it has no portal logo of its own:
+  // without this exception the embedded loader on Studio pages renders an empty panel.
+  const portalRouteSegment =
     typeof document !== 'undefined'
-    && document.documentElement.hasAttribute('data-portal-route');
+      ? document.documentElement.getAttribute('data-portal-route')
+      : null;
+  const portalRouteBoot = Boolean(portalRouteSegment) && portalRouteSegment !== 'studio';
   const logoPath = logo.src?.trim().split('?')[0] ?? '';
   const showAppEndMark =
     !portalRouteBoot

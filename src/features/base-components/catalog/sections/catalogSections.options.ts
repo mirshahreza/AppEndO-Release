@@ -57,7 +57,6 @@ type SectionDefinition = {
   kind: BaseComponentMeta['kind'];
   maturity: BaseComponentMeta['maturity'];
   purpose: string;
-  avoid: string;
   anatomy: readonly [required: readonly string[], optional: readonly string[]];
   antiOptions: readonly string[];
   evidenceRefs: readonly string[];
@@ -143,7 +142,6 @@ const section = (
   label: string,
   family: string,
   purpose: string,
-  avoid: string,
   anatomy: SectionDefinition['anatomy'],
   antiOptions: readonly string[],
   evidenceRefs: readonly string[],
@@ -157,7 +155,6 @@ const section = (
   kind,
   maturity,
   purpose,
-  avoid,
   anatomy,
   antiOptions,
   evidenceRefs,
@@ -197,7 +194,7 @@ export const TARGET_BASE_COMPONENT_SECTION_IDS = [
 ] as const;
 
 const NON_TABS_SECTION_DEFINITIONS = [
-  section('toolbar', 'Toolbar', 'Actions', 'Groups related actions with predictable priority and overflow.', 'A single standalone action or route navigation.', [['toolbar', 'accessible label', 'action groups'], ['search', 'filters', 'overflow menu']], ['Unlabeled duplicate toolbars', 'Phone layouts that only clip actions'], ACTION_EVIDENCE, [
+  section('toolbar', 'Toolbar', 'Actions', 'Groups related actions with predictable priority and overflow.', [['toolbar', 'accessible label', 'action groups'], ['search', 'filters', 'overflow menu']], ['Unlabeled duplicate toolbars', 'Phone layouts that only clip actions'], ACTION_EVIDENCE, [
     ['toolbar.preset', 'preset', 'catalog-only', 'segmented', 'page', ['page', 'editor', 'selection', 'formatting']],
     ['toolbar.orientation', 'layout', 'public-prop', 'segmented', 'horizontal', ['horizontal', 'vertical'], 'orientation'],
     ['toolbar.density', 'layout', 'public-prop', 'segmented', 'default', ['compact', 'default'], 'density'],
@@ -212,7 +209,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['toolbar.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'disabled', 'pending', 'pressed']],
     ['toolbar.viewport', 'responsive', 'scenario', 'responsive-matrix', 'desktop', viewport],
   ], 'supported'),
-  section('buttons', 'Buttons', 'Actions', 'Canonical action controls: WorkspaceBackIcon for nested-editor back, AppButton intents for labeled actions, AppSplitButton for a primary action plus overflow menu, and AppButtonGroup for joined peer actions.', 'Custom arrow/chevron back chrome, text-only labeled buttons, or adjacent AppButtons faking a joined group.', [['WorkspaceBackIcon', 'aria-label'], ['AppButton', 'leading Lucide icon', 'intent'], ['AppSplitButton', 'menu'], ['AppButtonGroup', 'orientation']], ['AppButton or ChevronLeft used as workspace back', 'Text-only labeled AppButton rows', 'Loose adjacent AppButtons instead of AppButtonGroup', 'UiSegmentedControl used as an action cluster'], ACTION_EVIDENCE, [
+  section('buttons', 'Buttons', 'Actions', 'Canonical action controls: WorkspaceBackIcon for nested-editor back, AppButton intents for labeled actions, AppSplitButton for a primary action plus overflow menu, and AppButtonGroup for joined peer actions.', [['WorkspaceBackIcon', 'aria-label'], ['AppButton', 'leading Lucide icon', 'intent'], ['AppSplitButton', 'menu'], ['AppButtonGroup', 'orientation']], ['AppButton or ChevronLeft used as workspace back', 'Text-only labeled AppButton rows', 'Loose adjacent AppButtons instead of AppButtonGroup', 'UiSegmentedControl used as an action cluster'], ACTION_EVIDENCE, [
     ['buttons.kind', 'preset', 'catalog-only', 'segmented', 'workspace-back', ['workspace-back', 'labeled-app-button', 'split-button', 'button-group']],
     ['buttons.ariaLabel', 'content', 'public-prop', 'text', 'Back to list', undefined, 'ariaLabel', { enabledWhen: { optionId: 'buttons.kind', equals: 'workspace-back' } }],
     ['buttons.title', 'content', 'public-prop', 'text', 'Back to list', undefined, 'title', { enabledWhen: { optionId: 'buttons.kind', equals: 'workspace-back' } }],
@@ -220,7 +217,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['buttons.labeledLabel', 'content', 'public-prop', 'text', 'Create', undefined, 'label', { enabledWhen: { optionId: 'buttons.kind', in: ['labeled-app-button', 'split-button'] } }],
     ['buttons.groupOrientation', 'layout', 'public-prop', 'segmented', 'horizontal', ['horizontal', 'vertical'], 'orientation', { enabledWhen: { optionId: 'buttons.kind', equals: 'button-group' } }],
   ], 'preferred'),
-  section('search', 'Search', 'Form fields', 'Collects a query with clear, submit, and pending behavior.', 'Filtering a short fixed option list.', [['search field', 'accessible label'], ['leading icon', 'clear action', 'shortcut badge']], ['Unannounced loading or no-results state', 'Unbounded debounce values'], ACTION_EVIDENCE, [
+  section('search', 'Search', 'Form fields', 'Collects a query with clear, submit, and pending behavior.', [['search field', 'accessible label'], ['leading icon', 'clear action', 'shortcut badge']], ['Unannounced loading or no-results state', 'Unbounded debounce values'], ACTION_EVIDENCE, [
     ['search.presentation', 'preset', 'public-prop', 'segmented', 'panel', ['panel', 'toolbar', 'command'], 'presentation'],
     ['search.valueMode', 'behavior', 'catalog-only', 'segmented', 'uncontrolled', ['controlled', 'uncontrolled']],
     ['search.leadingIcon', 'content', 'public-prop', 'checkbox', true, bool, 'showLeadingIcon'],
@@ -232,7 +229,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['search.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'loading', 'no-results', 'disabled']],
     ['search.direction', 'accessibility', 'scenario', 'segmented', 'ltr', ['ltr', 'rtl', 'mixed']],
   ], 'supported', 'primitive'),
-  section('floating-panel', 'Floating Panel', 'Overlays', 'Hosts movable tools with bounded geometry and explicit scroll ownership.', 'Blocking tasks that require modal focus containment.', [['window', 'drag handle', 'body'], ['bands', 'footer', 'resize handles']], ['Unbounded off-screen persistence', 'Modal behavior without dialog semantics'], LAYOUT_EVIDENCE, [
+  section('floating-panel', 'Floating Panel', 'Overlays', 'Hosts movable tools with bounded geometry and explicit scroll ownership.', [['window', 'drag handle', 'body'], ['bands', 'footer', 'resize handles']], ['Unbounded off-screen persistence', 'Modal behavior without dialog semantics'], LAYOUT_EVIDENCE, [
     ['floatingPanel.preset', 'preset', 'catalog-only', 'select', 'inspector', ['inspector', 'toolbox', 'editor', 'data-studio']],
     ['floatingPanel.size', 'layout', 'public-prop', 'select', 'md', ['sm', 'md', 'lg', 'custom'], 'size'],
     ['floatingPanel.position', 'layout', 'public-prop', 'select', 'end', ['start', 'end', 'top', 'bottom', 'free'], 'position'],
@@ -248,7 +245,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['floatingPanel.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'maximized', 'dragging', 'resizing', 'disabled']],
     ['floatingPanel.direction', 'accessibility', 'scenario', 'segmented', 'ltr', direction],
   ], 'supported'),
-  section('canvas-toolbar', 'Canvas Toolbar', 'Layout', 'Places canvas actions along a logical edge with responsive overflow.', 'Page-level CRUD actions unrelated to a canvas.', [['toolbar', 'action groups'], ['zoom', 'history', 'overflow']], ['Physical left/right edge values', 'Hidden actions with no overflow access'], ACTION_EVIDENCE, [
+  section('canvas-toolbar', 'Canvas Toolbar', 'Layout', 'Places canvas actions along a logical edge with responsive overflow.', [['toolbar', 'action groups'], ['zoom', 'history', 'overflow']], ['Physical left/right edge values', 'Hidden actions with no overflow access'], ACTION_EVIDENCE, [
     ['canvasToolbar.edge', 'layout', 'public-prop', 'select', 'start', ['start', 'end', 'top', 'bottom'], 'edge'],
     ['canvasToolbar.layout', 'layout', 'public-prop', 'segmented', 'stack', ['stack', 'row'], 'layout'],
     ['canvasToolbar.width', 'layout', 'public-prop', 'segmented', 'fit', ['fit', 'full'], 'width'],
@@ -258,7 +255,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['canvasToolbar.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'disabled', 'pressed']],
     ['canvasToolbar.viewport', 'responsive', 'scenario', 'responsive-matrix', 'desktop', viewport],
   ]),
-  section('toolbox-panel', 'Toolbox Panel', 'Layout', 'Browses categorized tools and optionally supports drag insertion.', 'Navigation between application routes.', [['panel', 'section collection', 'items'], ['search', 'badges', 'descriptions']], ['Drag-only insertion', 'Unbounded simultaneous expansion', 'All sections collapsed'], LAYOUT_EVIDENCE, [
+  section('toolbox-panel', 'Toolbox Panel', 'Layout', 'Browses categorized tools and optionally supports drag insertion.', [['panel', 'section collection', 'items'], ['search', 'badges', 'descriptions']], ['Drag-only insertion', 'Unbounded simultaneous expansion', 'All sections collapsed'], LAYOUT_EVIDENCE, [
     ['toolbox.preset', 'preset', 'catalog-only', 'select', 'categorized', ['categorized', 'flat', 'search-first']],
     ['toolbox.open', 'state', 'public-prop', 'checkbox', true, bool, 'isOpen'],
     ['toolbox.initialSection', 'behavior', 'public-prop', 'combobox', 'first', ['first', 'basics', 'data', 'layout'], 'defaultExpandedKeys'],
@@ -268,7 +265,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['toolbox.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'empty', 'loading', 'error']],
     ['toolbox.draggableItems', 'behavior', 'public-prop', 'checkbox', false, bool, 'allowItemDrag'],
   ]),
-  section('sidebar-menu', 'Sidebar Menu', 'Navigation', 'Renders route navigation with registered responsive fallbacks.', 'Local peer-panel switching.', [['navigation landmark', 'groups', 'links'], ['badges', 'descriptions', 'collapse control']], ['Production selection of mega/drawer stubs', 'Icons without accessible route labels'], SHELL_EVIDENCE, [
+  section('sidebar-menu', 'Sidebar Menu', 'Navigation', 'Renders route navigation with registered responsive fallbacks.', [['navigation landmark', 'groups', 'links'], ['badges', 'descriptions', 'collapse control']], ['Production selection of mega/drawer stubs', 'Icons without accessible route labels'], SHELL_EVIDENCE, [
     ['sidebarMenu.renderer', 'preset', 'composition-prop', 'select', 'standard', ['standard', 'rail', 'mega', 'drawer'], 'rendererId'],
     ['sidebarMenu.structure', 'data', 'fixture', 'segmented', 'grouped', ['grouped', 'flat']],
     ['sidebarMenu.collapsed', 'state', 'public-prop', 'checkbox', false, bool, 'collapsed'],
@@ -282,7 +279,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['sidebarMenu.viewport', 'responsive', 'scenario', 'responsive-matrix', 'desktop', viewport],
     ['sidebarMenu.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'loading', 'empty', 'unavailable-route']],
   ]),
-  section('surface-box', 'Surface Box', 'Layout', 'Groups related content in a neutral semantic surface.', 'Ordinary form field grouping.', [['surface', 'body'], ['title', 'subtitle', 'icon', 'footer']], ['Large saturated body fills', 'Actionable surfaces without keyboard semantics'], LAYOUT_EVIDENCE, [
+  section('surface-box', 'Surface Box', 'Layout', 'Groups related content in a neutral semantic surface.', [['surface', 'body'], ['title', 'subtitle', 'icon', 'footer']], ['Large saturated body fills', 'Actionable surfaces without keyboard semantics'], LAYOUT_EVIDENCE, [
     ['surfaceBox.preset', 'preset', 'public-prop', 'select', 'static', ['static', 'actionable', 'selectable'], 'preset'],
     ['surfaceBox.layout', 'layout', 'public-prop', 'segmented', 'panel', ['panel', 'strip'], 'layout'],
     ['surfaceBox.orientation', 'layout', 'public-prop', 'segmented', 'vertical', ['vertical', 'horizontal'], 'orientation', { visibleWhen: { optionId: 'surfaceBox.layout', equals: 'panel' } }],
@@ -299,13 +296,13 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['surfaceBox.collapsible', 'behavior', 'public-prop', 'checkbox', false, bool, 'collapsible', { visibleWhen: { optionId: 'surfaceBox.layout', equals: 'panel' } }],
     ['surfaceBox.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'hover', 'selected', 'disabled', 'loading']],
   ], 'supported'),
-  section('responsive-card-grid', 'Responsive Card Grid', 'Layout', 'Hosts dashboard, settings, and picker cards with a content minimum width and intrinsic column reflow.', 'Fixed grid-cols-N on every viewport or list AppTableGrid compact card hosts.', [['card grid host', 'card shell'], ['auto-fit / auto-fill', 'simple / informational min width']], ['List-page AppTableGrid card columns', 'minmax(rem,1fr) without min(rem,100%) in modals'], LAYOUT_EVIDENCE, [
+  section('responsive-card-grid', 'Responsive Card Grid', 'Layout', 'Hosts dashboard, settings, and picker cards with a content minimum width and intrinsic column reflow.', [['card grid host', 'card shell'], ['auto-fit / auto-fill', 'simple / informational min width']], ['List-page AppTableGrid card columns', 'minmax(rem,1fr) without min(rem,100%) in modals'], LAYOUT_EVIDENCE, [
     ['responsiveCardGrid.density', 'layout', 'public-prop', 'segmented', 'informational', ['simple', 'informational'], 'density'],
     ['responsiveCardGrid.mode', 'layout', 'public-prop', 'segmented', 'auto-fit', ['auto-fit', 'auto-fill'], 'mode'],
     ['responsiveCardGrid.host', 'responsive', 'scenario', 'segmented', 'full', ['full', 'narrow']],
     ['responsiveCardGrid.cardCount', 'content', 'composition-prop', 'segmented', 6, [3, 6], 'cardCount'],
   ], 'preferred'),
-  section('scroll-area', 'Scroll Area', 'Layout', 'Hosts overflow with the default overlay thumb (left, right, or follow direction), a fully hidden bar, or reserved end marks.', 'Unbounded page-level document scroll.', [['viewport', 'overflow content'], ['start mark', 'end mark', 'drag surface']], ['Visible thumb when the bar is hidden', 'Drag without a bounded host'], LAYOUT_EVIDENCE, [
+  section('scroll-area', 'Scroll Area', 'Layout', 'Hosts overflow with the default overlay thumb (left, right, or follow direction), a fully hidden bar, or reserved end marks.', [['viewport', 'overflow content'], ['start mark', 'end mark', 'drag surface']], ['Visible thumb when the bar is hidden', 'Drag without a bounded host'], LAYOUT_EVIDENCE, [
     ['scrollArea.variant', 'preset', 'public-prop', 'segmented', 'bar', ['bar', 'hidden', 'nudge'], 'variant'],
     ['scrollArea.axis', 'layout', 'public-prop', 'segmented', 'vertical', ['vertical', 'horizontal'], 'axis'],
     ['scrollArea.dir', 'accessibility', 'public-prop', 'segmented', 'ltr', ['ltr', 'rtl'], 'dir'],
@@ -321,10 +318,10 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['scrollArea.nudgeOpacity', 'appearance', 'public-prop', 'select', 0.75, [0.35, 0.55, 0.75, 1], 'nudgeOpacity', { visibleWhen: { all: [{ optionId: 'scrollArea.variant', equals: 'nudge' }, { optionId: 'scrollArea.nudgePlacement', equals: 'overlay' }] } }],
     ['scrollArea.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'at-start', 'at-end']],
   ], 'supported', 'primitive'),
-  section('dock-pane', 'Dock Pane', 'Layout', 'Sticks a pane to the left, right, top, or bottom edge of a layout host.', 'In-page navigation trees or floating toolboxes.', [['docked pane', 'host'], ['content sibling']], ['Full-width stacking when a side rail is intended', 'Using a modal overlay for persistent chrome'], LAYOUT_EVIDENCE, [
+  section('dock-pane', 'Dock Pane', 'Layout', 'Sticks a pane to the left, right, top, or bottom edge of a layout host.', [['docked pane', 'host'], ['content sibling']], ['Full-width stacking when a side rail is intended', 'Using a modal overlay for persistent chrome'], LAYOUT_EVIDENCE, [
     ['dockPane.dock', 'layout', 'public-prop', 'segmented', 'left', ['left', 'right', 'top', 'bottom'], 'dock'],
   ], 'supported', 'primitive'),
-  section('breadcrumbs', 'Breadcrumbs', 'Navigation', 'Shows hierarchical location with bounded collapsing.', 'Linear task progress or peer views.', [['ordered path', 'current item'], ['home link', 'collapsed menu']], ['Wrapping to multiple rows', 'Using breadcrumbs as a page title'], LAYOUT_EVIDENCE, [
+  section('breadcrumbs', 'Breadcrumbs', 'Navigation', 'Shows hierarchical location with bounded collapsing.', [['ordered path', 'current item'], ['home link', 'collapsed menu']], ['Wrapping to multiple rows', 'Using breadcrumbs as a page title'], LAYOUT_EVIDENCE, [
     ['breadcrumbs.preset', 'preset', 'public-prop', 'segmented', 'full', ['full', 'collapsed-middle', 'back-context'], 'preset'],
     ['breadcrumbs.maxVisible', 'responsive', 'public-prop', 'number-step', 5, [2, 3, 4, 5, 6, 7, 8], 'maxVisibleItems'],
     ['breadcrumbs.home', 'content', 'public-prop', 'checkbox', true, bool, 'showHome'],
@@ -334,7 +331,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['breadcrumbs.direction', 'accessibility', 'scenario', 'segmented', 'ltr', direction],
     ['breadcrumbs.viewport', 'responsive', 'scenario', 'responsive-matrix', 'desktop', viewport],
   ]),
-  section('dialog', 'Dialog', 'Overlays', 'Contains focused modal work with explicit dismissal and focus return.', 'Non-blocking contextual information.', [['dialog', 'heading', 'body', 'focus policy'], ['bands', 'footer', 'header actions']], ['Missing accessible heading', 'Dismissal that loses unsaved work'], DIALOG_EVIDENCE, [
+  section('dialog', 'Dialog', 'Overlays', 'Contains focused modal work with explicit dismissal and focus return.', [['dialog', 'heading', 'body', 'focus policy'], ['bands', 'footer', 'header actions']], ['Missing accessible heading', 'Dismissal that loses unsaved work'], DIALOG_EVIDENCE, [
     ['dialog.preset', 'preset', 'composition-prop', 'select', 'informational', ['informational', 'transactional', 'danger', 'acknowledgment', 'progress'], 'preset'],
     ['dialog.size', 'layout', 'public-prop', 'select', 'md', ['sm', 'md', 'lg', 'maximized', 'full'], 'size'],
     ['dialog.header', 'content', 'composition-prop', 'data-editor', 'title-icon', ['title', 'title-icon', 'title-subtitle-icon', 'title-actions'], 'header'],
@@ -351,7 +348,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['dialog.focus', 'accessibility', 'composition-prop', 'data-editor', 'safe-defaults', ['safe-defaults', 'least-destructive', 'first-field'], 'focusPolicy'],
     ['dialog.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'loading', 'error']],
   ], 'supported'),
-  section('create-edit', 'Create / Edit', 'Overlays', 'Provides consistent record creation and editing shells.', 'A short irreversible confirmation.', [['modal shell', 'form body', 'primary and cancel actions'], ['access band', 'validation summary', 'summary rail']], ['Text-only action rows', 'Silent dirty-state loss'], DIALOG_EVIDENCE, [
+  section('create-edit', 'Create / Edit', 'Overlays', 'Provides consistent record creation and editing shells.', [['modal shell', 'form body', 'primary and cancel actions'], ['access band', 'validation summary', 'summary rail']], ['Text-only action rows', 'Silent dirty-state loss'], DIALOG_EVIDENCE, [
     ['createEdit.mode', 'preset', 'composition-prop', 'segmented', 'create', ['create', 'edit'], 'mode'],
     ['createEdit.size', 'layout', 'public-prop', 'select', 'lg', ['sm', 'md', 'lg', 'maximized', 'full'], 'size'],
     ['createEdit.composition', 'layout', 'composition-prop', 'select', 'sectioned', ['single', 'sectioned', 'two-column', 'editor-rail'], 'composition'],
@@ -367,7 +364,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['createEdit.headerActions', 'content', 'public-prop', 'select', 1, [0, 1, 2, 3], 'headerActionCount'],
     ['createEdit.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'invalid', 'saving', 'save-error']],
   ], 'preferred', 'recipe'),
-  section('confirm', 'Confirm', 'Overlays', 'Confirms consequential actions with impact-appropriate focus.', 'Collecting a full record form.', [['heading', 'impact message', 'confirm and cancel actions'], ['phrase input', 'impact list', 'secondary action']], ['Danger confirmation focused by default', 'Browser window.confirm'], DIALOG_EVIDENCE, [
+  section('confirm', 'Confirm', 'Overlays', 'Confirms consequential actions with impact-appropriate focus.', [['heading', 'impact message', 'confirm and cancel actions'], ['phrase input', 'impact list', 'secondary action']], ['Danger confirmation focused by default', 'Browser window.confirm'], DIALOG_EVIDENCE, [
     ['confirm.tone', 'preset', 'public-prop', 'select', 'warning', ['info', 'success', 'warning', 'danger'], 'tone'],
     ['confirm.body', 'content', 'composition-prop', 'select', 'simple', ['simple', 'typed', 'impact-list'], 'bodyPreset'],
     ['confirm.size', 'layout', 'public-prop', 'select', 'sm', ['sm', 'md', 'lg'], 'size'],
@@ -382,7 +379,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['confirm.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'pending', 'error']],
     ['confirm.focus', 'accessibility', 'composition-prop', 'segmented', 'safest', ['safest', 'primary'], 'initialFocus', { accessibilityImpact: 'Safest focus avoids accidental destructive activation.' }],
   ], 'preferred'),
-  section('wizard', 'Wizard', 'Overlays', 'Guides a multi-step task with explicit validation and progress.', 'Switching among peer content panels.', [['step list', 'active step panel', 'navigation actions'], ['descriptions', 'validation summary', 'save draft']], ['Tabs used as steps', 'Clickable future steps in linear mode'], DIALOG_EVIDENCE, [
+  section('wizard', 'Wizard', 'Overlays', 'Guides a multi-step task with explicit validation and progress.', [['step list', 'active step panel', 'navigation actions'], ['descriptions', 'validation summary', 'save draft']], ['Tabs used as steps', 'Clickable future steps in linear mode'], DIALOG_EVIDENCE, [
     ['wizard.orientation', 'layout', 'public-prop', 'segmented', 'horizontal', ['horizontal', 'vertical'], 'orientation'],
     ['wizard.marker', 'appearance', 'public-prop', 'segmented', 'number', ['number', 'icon'], 'marker'],
     ['wizard.stepTabColor', 'appearance', 'public-prop', 'segmented', 'theme', ['gray', 'theme'], 'stepTabColor'],
@@ -400,7 +397,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['wizard.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'blocked', 'invalid', 'saving', 'complete']],
     ['wizard.viewport', 'responsive', 'scenario', 'responsive-matrix', 'desktop', viewport],
   ]),
-  section('grid', 'Grid', 'Data Display', 'Displays tabular data with classic or hero chrome, explicit interaction, and responsive presentation.', 'Non-tabular layout styled as a table.', [['grid', 'columns', 'rows'], ['selection', 'filters', 'row actions', 'paging']], ['Responsive row cards for dense desktop-only data', 'Editable cells without keyboard operation'], DATA_EVIDENCE, [
+  section('grid', 'Grid', 'Data Display', 'Displays tabular data with classic or hero chrome, explicit interaction, and responsive presentation.', [['grid', 'columns', 'rows'], ['selection', 'filters', 'row actions', 'paging']], ['Responsive row cards for dense desktop-only data', 'Editable cells without keyboard operation'], DATA_EVIDENCE, [
     ['grid.preset', 'preset', 'composition-prop', 'select', 'sortable', ['read-only', 'sortable', 'selectable', 'expandable', 'editable'], 'preset'],
     ['grid.density', 'layout', 'public-prop', 'segmented', 'default', ['compact', 'default'], 'size'],
     ['grid.selection', 'behavior', 'public-prop', 'select', 'none', ['none', 'single', 'multiple'], 'selectionMode'],
@@ -430,7 +427,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['grid.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'empty', 'loading', 'error']],
     ['grid.viewport', 'responsive', 'scenario', 'responsive-matrix', 'desktop', viewport],
   ], 'preferred'),
-  section('treegrid', 'Tree Grid', 'Data Display', 'Navigates hierarchical data with explicit expansion and selection.', 'Flat tabular data or route-only trees.', [['tree/treegrid role', 'hierarchical rows', 'expand controls'], ['check state', 'guides', 'move actions', 'paging']], ['Pointer-only reordering', 'Tree keyboard behavior on a plain table'], ['wai-aria-apg-tree-view', 'wai-aria-apg-grid', 'fluent-tree'], [
+  section('treegrid', 'Tree Grid', 'Data Display', 'Navigates hierarchical data with explicit expansion and selection.', [['tree/treegrid role', 'hierarchical rows', 'expand controls'], ['check state', 'guides', 'move actions', 'paging']], ['Pointer-only reordering', 'Tree keyboard behavior on a plain table'], ['wai-aria-apg-tree-view', 'wai-aria-apg-grid', 'fluent-tree'], [
     ['treegrid.pattern', 'preset', 'composition-prop', 'segmented', 'treegrid', ['navigation-tree', 'treegrid'], 'pattern'],
     ['treegrid.selection', 'behavior', 'public-prop', 'select', 'none', ['none', 'single', 'multiple', 'check'], 'selectionMode'],
     ['treegrid.lazy', 'behavior', 'public-prop', 'checkbox', false, bool, 'lazyLoad'],
@@ -454,7 +451,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['treegrid.data.fixture', 'data', 'fixture', 'data-editor', 'three-level', ['three-level', 'wide', 'lazy-branches']],
     ['treegrid.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'branch-loading', 'empty', 'error']],
   ]),
-  section('crud-set', 'CRUD Set', 'Data Display', 'Renders a Users-like list plus dialogs as one CrudSet customized by spec props: optional toolbar chrome, grid / tree-grid / kanban / map, optional creates, patches, delete, and export. Every chrome piece except the body is on/off. The living sample shows every cellKind and every relation kind, each togglable.', 'A standalone form, an empty canvas, or a hand-written page that is not this list+dialogs pattern.', [['CrudSet', 'list API', 'columns', 'grid', 'kanban', 'map'], ['filter bar', 'create', 'content patch', 'purpose patch', 'delete', 'export', 'refresh', 'paging', 'relations']], ['Generating a parallel toolbar+grid+dialogs page instead of one CrudSet', 'Dumping every API field into columns or the filter bar'], DATA_EVIDENCE, [
+  section('crud-set', 'CRUD Set', 'Data Display', 'Renders a Users-like list plus dialogs as one CrudSet customized by spec props: optional toolbar chrome, grid / tree-grid / kanban / map, optional creates, patches, delete, and export. Every chrome piece except the body is on/off. The living sample shows every cellKind and every relation kind, each togglable.', [['CrudSet', 'list API', 'columns', 'grid', 'kanban', 'map'], ['filter bar', 'create', 'content patch', 'purpose patch', 'delete', 'export', 'refresh', 'paging', 'relations']], ['Generating a parallel toolbar+grid+dialogs page instead of one CrudSet', 'Dumping every API field into columns or the filter bar'], DATA_EVIDENCE, [
     ['crudSet.listBody', 'behavior', 'public-prop', 'segmented', 'grid', ['grid', 'tree-grid', 'kanban', 'map'], 'spec.listBody'],
     ['crudSet.kanban.height', 'layout', 'public-prop', 'segmented', 'full', ['auto', 'full'], 'spec.kanban.height', { visibleWhen: { optionId: 'crudSet.listBody', equals: 'kanban' } }],
     ['crudSet.kanban.columnWidth', 'layout', 'public-prop', 'select', 'md', ['sm', 'md', 'lg'], 'spec.kanban.columnWidth', { visibleWhen: { optionId: 'crudSet.listBody', equals: 'kanban' } }],
@@ -535,7 +532,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['crudSet.relations.tags', 'data', 'fixture', 'checkbox', true, bool],
     ['crudSet.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'empty', 'loading', 'error']],
   ], 'preferred'),
-  section('edit-view', 'Edit / View', 'Data Display', 'Record create, edit, and view body used by CRUD Set dialogs: main fields plus a side panel for checkboxes and other side-placed columns. The side panel uses the inspector wash and a ghost splitter by default. It can sit left, right, or with/against the theme direction, with optional pin and title chrome. The wrapping dialog can hide its standard header and footer and add extra header/footer bands. View is read-only with no submit. Dialogs with more than four fields open wider.', 'A list page, a modal shell with no record fields, or a hand-written form that is not RecordForm.', [['RecordForm', 'mode', 'columns', 'form placement'], ['side panel placement', 'pin', 'ghost splitter', 'side panel title', 'dialog header', 'dialog footer']], ['Wrapping each field in a second section with the same title', 'Stacking a checkbox under a FormField label'], DATA_EVIDENCE, [
+  section('edit-view', 'Edit / View', 'Data Display', 'Record create, edit, and view body used by CRUD Set dialogs: main fields plus a side panel for checkboxes and other side-placed columns. The side panel uses the inspector wash and a ghost splitter by default. It can sit left, right, or with/against the theme direction, with optional pin and title chrome. The wrapping dialog can hide its standard header and footer and add extra header/footer bands. View is read-only with no submit. Dialogs with more than four fields open wider.', [['RecordForm', 'mode', 'columns', 'form placement'], ['side panel placement', 'pin', 'ghost splitter', 'side panel title', 'dialog header', 'dialog footer']], ['Wrapping each field in a second section with the same title', 'Stacking a checkbox under a FormField label'], DATA_EVIDENCE, [
     ['editView.mode', 'behavior', 'public-prop', 'segmented', 'edit', ['create', 'edit', 'view'], 'mode'],
     ['editView.formSize', 'layout', 'public-prop', 'select', 'lg', ['sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', 'maximized', 'full'], 'formSize'],
     ['editView.showHeader', 'content', 'composition-prop', 'checkbox', true, bool, 'showHeader'],
@@ -551,7 +548,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['editView.sidePanelTitle', 'content', 'public-prop', 'text', 'Flags', undefined, 'sidePanelTitle', { visibleWhen: { optionId: 'editView.sidePanelShowTitle', equals: true } }],
     ['editView.sidePanelTitleInHeader', 'content', 'public-prop', 'checkbox', false, bool, 'sidePanelTitleInHeader', { visibleWhen: { optionId: 'editView.sidePanelShowTitle', equals: true } }],
   ], 'preferred'),
-  section('chart', 'Chart', 'Data Display', 'Chooses an Apache ECharts plot from analytical purpose, ready templates, and option keys — and preserves an accessible alternative.', 'Exact-value lookup better served by a table.', [['plot', 'data series', 'accessible alternative'], ['title', 'axes', 'legend', 'grid', 'tooltip', 'dataZoom', 'visualMap', 'toolbox', 'brush', 'marks', 'aria', 'takeaway']], ['Incompatible purpose/type combinations', 'Color-only series distinction'], CHART_EVIDENCE, [
+  section('chart', 'Chart', 'Data Display', 'Chooses an Apache ECharts plot from analytical purpose, ready templates, and option keys — and preserves an accessible alternative.', [['plot', 'data series', 'accessible alternative'], ['title', 'axes', 'legend', 'grid', 'tooltip', 'dataZoom', 'visualMap', 'toolbox', 'brush', 'marks', 'aria', 'takeaway']], ['Incompatible purpose/type combinations', 'Color-only series distinction'], CHART_EVIDENCE, [
     ['chart.template', 'preset', 'composition-prop', 'select', 'custom', ['custom', 'grouped-bar', 'stacked-bar', 'horizontal-bar', 'mixed-line-bar', 'bar-marks', 'polar-bar', 'pictorial-bar', 'smooth-line', 'stacked-area', 'step-line', 'line-zoom', 'pie', 'donut', 'nightingale', 'nested-pie', 'scatter-bubble', 'effect-scatter', 'radar', 'heatmap', 'calendar-heatmap', 'boxplot', 'funnel', 'waterfall', 'treemap', 'sunburst', 'sankey', 'candlestick', 'gauge', 'sparkline', 'graph-force', 'tree', 'theme-river', 'visual-map', 'brush-select', 'scroll-legend', 'dark-dashboard', 'crosshair'], 'template'],
     ['chart.purpose', 'preset', 'composition-prop', 'select', 'comparison', ['comparison', 'trend', 'part-to-whole', 'distribution', 'relationship', 'kpi'], 'purpose'],
     ['chart.kind', 'behavior', 'public-prop', 'select', 'bar', ['bar', 'line', 'area', 'pie', 'donut', 'sparkline', 'gauge', 'scatter', 'radar', 'heatmap', 'funnel', 'waterfall', 'treemap', 'sunburst', 'sankey', 'candlestick', 'boxplot'], 'kind'],
@@ -620,7 +617,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['chart.alternative', 'accessibility', 'composition-prop', 'segmented', 'table', ['table', 'narrative', 'both'], 'accessibleAlternative', { accessibilityImpact: 'Every chart exposes equivalent data or a narrative.' }],
     ['chart.viewport', 'responsive', 'scenario', 'responsive-matrix', 'desktop', viewport],
   ]),
-  section('kanban', 'Kanban', 'Data Display', 'Organizes movable cards with equivalent keyboard and programmatic actions.', 'Large exact-value datasets or phone-first lists.', [['board', 'columns', 'cards'], ['swimlanes', 'WIP limits', 'move actions']], ['Drag-only movement', 'Silent failed saves'], ['react-aria-kanban', 'wai-aria-apg-grid', 'wcag-target-size'], [
+  section('kanban', 'Kanban', 'Data Display', 'Organizes movable cards with equivalent keyboard and programmatic actions.', [['board', 'columns', 'cards'], ['swimlanes', 'WIP limits', 'move actions']], ['Drag-only movement', 'Silent failed saves'], ['react-aria-kanban', 'wai-aria-apg-grid', 'wcag-target-size'], [
     ['kanban.preset', 'preset', 'composition-prop', 'select', 'status', ['status', 'grouped', 'swimlane', 'read-only'], 'preset'],
     ['kanban.density', 'layout', 'public-prop', 'segmented', 'default', ['compact', 'default'], 'density'],
     ['kanban.columnWidth', 'layout', 'public-prop', 'select', 'md', ['sm', 'md', 'lg'], 'columnWidth'],
@@ -632,7 +629,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['kanban.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'dragging', 'invalid-drop', 'saving', 'move-error', 'empty']],
     ['kanban.viewport', 'responsive', 'scenario', 'responsive-matrix', 'desktop', ['desktop', 'tablet', 'phone-list', 'phone-snap']],
   ]),
-  section('text-fields', 'Text', 'Form fields', 'Collects typed values with shared FormField chrome — input, search, password, textarea, mask, image, prefix/suffix input groups, autoDir, and required/invalid state.', 'Custom one-off controls duplicating shared text wrappers.', [['label', 'control', 'accessible name'], ['hint', 'feedback', 'password strength', 'mask', 'image', 'prefix', 'suffix']], ['Raw text inputs and textareas', 'Helper text used instead of field hints', 'isClearable on UiInput — the prop is not implemented'], FORM_EVIDENCE, [
+  section('text-fields', 'Text', 'Form fields', 'Collects typed values with shared FormField chrome — input, search, password, textarea, mask, image, prefix/suffix input groups, autoDir, and required/invalid state.', [['label', 'control', 'accessible name'], ['hint', 'feedback', 'password strength', 'mask', 'image', 'prefix', 'suffix']], ['Raw text inputs and textareas', 'Helper text used instead of field hints', 'isClearable on UiInput — the prop is not implemented'], FORM_EVIDENCE, [
     fieldSizeOption('textFields'),
     ...fieldFeedbackOptions('textFields'),
     fieldDisabledOption('textFields'),
@@ -641,7 +638,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['textFields.prefix', 'content', 'public-prop', 'text', '', undefined, 'startContent'],
     ['textFields.suffix', 'content', 'public-prop', 'text', '', undefined, 'endContent'],
   ], 'preferred'),
-  section('choice-fields', 'Choice', 'Form fields', 'Picks among short label lists and exclusive title-plus-description options — checkbox lists, radios, switch, feature toggles, and option cards.', 'Radio dots on title-plus-description exclusive options.', [['choice list', 'accessible name'], ['switch', 'feature toggle', 'option cards']], ['Radio dots on title-plus-description exclusive options', 'Hand-rolled HeroUI Radio or Checkbox rows'], FORM_EVIDENCE, [
+  section('choice-fields', 'Choice', 'Form fields', 'Picks among short label lists and exclusive title-plus-description options — checkbox lists, radios, switch, feature toggles, and option cards.', [['choice list', 'accessible name'], ['switch', 'feature toggle', 'option cards']], ['Radio dots on title-plus-description exclusive options', 'Hand-rolled HeroUI Radio or Checkbox rows'], FORM_EVIDENCE, [
     fieldSizeOption('choiceFields'),
     fieldDisabledOption('choiceFields'),
     ['choiceFields.optionCard.fixture', 'data', 'fixture', 'select', 'policy', ['policy', 'encryption', 'delivery']],
@@ -650,23 +647,23 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['choiceFields.optionCard.showIcon', 'content', 'catalog-only', 'checkbox', true, bool],
     ['choiceFields.optionCard.showMeta', 'content', 'catalog-only', 'checkbox', true, bool],
   ], 'preferred'),
-  section('selection-fields', 'Selection', 'Form fields', 'Picks a value from a closed or filterable set — select, combobox, rich menus, multi-select, and tree nodes.', 'Button-style UiAutocomplete for typeable filterable pickers.', [['label', 'control', 'accessible name'], ['hint', 'feedback', 'tree', 'multi-select']], ['Button-style UiAutocomplete for typeable filterable pickers', 'Raw native select in product forms'], FORM_EVIDENCE, [
+  section('selection-fields', 'Selection', 'Form fields', 'Picks a value from a closed or filterable set — select, combobox, rich menus, multi-select, and tree nodes.', [['label', 'control', 'accessible name'], ['hint', 'feedback', 'tree', 'multi-select']], ['Button-style UiAutocomplete for typeable filterable pickers', 'Raw native select in product forms'], FORM_EVIDENCE, [
     fieldSizeOption('selectionFields'),
     ...fieldFeedbackOptions('selectionFields'),
     fieldDisabledOption('selectionFields'),
   ], 'preferred'),
-  section('structured-fields', 'Structured', 'Form fields', 'Collects character-restricted identifiers such as semantic version and URL segment slugs, with auto direction off.', 'Freeform text for identifiers that have their own grammar.', [['label', 'control', 'accessible name'], ['hint', 'feedback']], ['autoDir on character-restricted identifier fields', 'Raw text inputs for slugs and semver'], FORM_EVIDENCE, [
+  section('structured-fields', 'Structured', 'Form fields', 'Collects character-restricted identifiers such as semantic version and URL segment slugs, with auto direction off.', [['label', 'control', 'accessible name'], ['hint', 'feedback']], ['autoDir on character-restricted identifier fields', 'Raw text inputs for slugs and semver'], FORM_EVIDENCE, [
     fieldSizeOption('structuredFields'),
     ...fieldFeedbackOptions('structuredFields'),
     fieldDisabledOption('structuredFields'),
   ], 'preferred'),
-  section('ai-fields', 'AI Assist', 'Form fields', 'Attaches field-level suggestions, semantic LLM validation (rubric static or LOV-bound), and section-level structured extraction to published form controls.', 'Structured extract launched from FormSection headerExtra; semantic validation sample uses SemanticAssistTextarea.', [['label', 'control', 'AI action'], ['section toolbar', 'neighbor fields', 'semantic rubric feedback']], ['Structured extract in FormSection headerExtra', 'Sparkle icon without reserving the pair-grid label slot'], FORM_EVIDENCE, [
+  section('ai-fields', 'AI Assist', 'Form fields', 'Attaches field-level suggestions, semantic LLM validation (rubric static or LOV-bound), and section-level structured extraction to published form controls.', [['label', 'control', 'AI action'], ['section toolbar', 'neighbor fields', 'semantic rubric feedback']], ['Structured extract in FormSection headerExtra', 'Sparkle icon without reserving the pair-grid label slot'], FORM_EVIDENCE, [
     fieldSizeOption('aiFields'),
     ...fieldFeedbackOptions('aiFields'),
     fieldDisabledOption('aiFields'),
     ['aiFields.autoDir', 'behavior', 'public-prop', 'checkbox', true, bool, 'autoDir'],
   ], 'preferred'),
-  section('ai-chat-panel', 'AI Chat Panel', 'Form fields', 'One chat chrome for SQL Console, Image Editor, Server Functions editor, and the AppEndO header agent. Hosts send context and actions, and decide how the panel is docked. Agency (ask / read-only / agentic) is host-settable. Code dumps use ChatCodeBlock: changed-line diffs when the host passes codeDiffBaseline, collapsed after five lines. Session history stays in the host window (AppEndO), not in this chrome.', 'Rebuilding this chat chrome per surface.', [['message list', 'prompt', 'model picker', 'send', 'agency picker'], ['header slot', 'command cards', 'prompt toolbar', 'status banner', 'agency dropdown']], ['Separate chat chrome for Image Editor, SQL Console, or AppEndO', 'Session history inside the chat panel', 'Per-host Ask / Safe / Auto toggles', 'Placement as a chat-panel option'], FORM_EVIDENCE, [
+  section('ai-chat-panel', 'AI Chat Panel', 'Form fields', 'One chat chrome for SQL Console, Image Editor, Server Functions editor, and the AppEndO header agent. Hosts send context and actions, and decide how the panel is docked. Agency (ask / read-only / agentic) is host-settable. Code dumps use ChatCodeBlock: changed-line diffs when the host passes codeDiffBaseline, collapsed after five lines. Session history stays in the host window (AppEndO), not in this chrome.', [['message list', 'prompt', 'model picker', 'send', 'agency picker'], ['header slot', 'command cards', 'prompt toolbar', 'status banner', 'agency dropdown']], ['Separate chat chrome for Image Editor, SQL Console, or AppEndO', 'Session history inside the chat panel', 'Per-host Ask / Safe / Auto toggles', 'Placement as a chat-panel option'], FORM_EVIDENCE, [
     ['aiChatPanel.agencyMode', 'behavior', 'public-prop', 'segmented', 'ask', ['ask', 'read-only', 'agentic'], 'agencyMode'],
     ['aiChatPanel.agencyModes', 'behavior', 'catalog-only', 'select', 'all', ['all', 'ask-agentic', 'off']],
     ['aiChatPanel.agencyPickerVariant', 'layout', 'public-prop', 'segmented', 'buttons', ['buttons', 'dropdown'], 'agencyPickerVariant', { visibleWhen: { optionId: 'aiChatPanel.agencyModes', in: ['all', 'ask-agentic'] } }],
@@ -683,7 +680,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['aiChatPanel.commands', 'content', 'catalog-only', 'checkbox', true, bool],
     ['aiChatPanel.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'disabled', 'no-models', 'sending', 'empty']],
   ], 'preferred'),
-  section('where-builder', 'Where Builder', 'Query & relations', 'Authors nested AND/OR predicates as a query-builder tree: group header combinator, condition rows, and nested groups.', 'Using a tree grid, repeating AND/OR on every child row, or freeform SQL/JS for boolean filters.', [['group header', 'condition row', 'group rail', 'drag handle'], ['nested group', 'typed value', 'text expression', 'manual expression', 'SQL preview']], ['AND/OR on every child row', 'Tree-grid WHERE authoring'], FORM_EVIDENCE, [
+  section('where-builder', 'Where Builder', 'Query & relations', 'Authors nested AND/OR predicates as a query-builder tree: group header combinator, condition rows, and nested groups.', [['group header', 'condition row', 'group rail', 'drag handle'], ['nested group', 'typed value', 'text expression', 'manual expression', 'SQL preview']], ['AND/OR on every child row', 'Tree-grid WHERE authoring'], FORM_EVIDENCE, [
     ['whereBuilder.fixture', 'data', 'fixture', 'data-editor', 'nested', ['simple', 'nested', 'empty']],
     ['whereBuilder.density', 'layout', 'public-prop', 'segmented', 'default', ['compact', 'default'], 'density'],
     ['whereBuilder.allowNestedGroups', 'behavior', 'public-prop', 'checkbox', true, bool, 'allowNestedGroups'],
@@ -696,7 +693,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['whereBuilder.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'disabled', 'empty', 'invalid']],
     ['whereBuilder.viewport', 'responsive', 'scenario', 'responsive-matrix', 'desktop', ['desktop', 'phone']],
   ]),
-  section('relations', 'Relations', 'Query & relations', 'Configures relationship widgets by relation kind and cardinality.', 'Plain scalar selection without related-record semantics.', [['relation kind', 'widget', 'value binding'], ['lookup', 'limits', 'inline mutation']], ['One top-level section per widget', 'Multiple selection with single cardinality'], FORM_EVIDENCE, [
+  section('relations', 'Relations', 'Query & relations', 'Configures relationship widgets by relation kind and cardinality.', [['relation kind', 'widget', 'value binding'], ['lookup', 'limits', 'inline mutation']], ['One top-level section per widget', 'Multiple selection with single cardinality'], FORM_EVIDENCE, [
     ['relations.kind', 'preset', 'catalog-only', 'select', 'belongsTo', ['belongsTo', 'hasOne', 'hasMany', 'belongsToMany']],
     ['relations.widget', 'preset', 'catalog-only', 'combobox', 'kind-default', ['kind-default', 'lookup', 'select', 'dropdownButton', 'radio', 'buttonGroup', 'typeahead', 'nestedCard', 'nestedForm', 'relatedGrid', 'cardList', 'repeater', 'checkboxList', 'tagsList', 'tags', 'dualList', 'hidden']],
     ['relations.cardinality', 'behavior', 'composition-prop', 'segmented', 'single', ['single', 'multiple'], 'cardinality'],
@@ -707,7 +704,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['relations.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'read-only', 'disabled', 'invalid', 'loading', 'empty']],
     ['relations.data.fixture', 'data', 'fixture', 'data-editor', 'widget-default', ['widget-default', 'large-result', 'no-results', 'mixed-records']],
   ]),
-  section('markdown-editor', 'Markdown Editor', 'Editors', 'Edits Markdown with bounded capabilities and preview modes.', 'Rich layout requiring visual HTML authoring.', [['editor', 'toolbar', 'value'], ['preview', 'status', 'fullscreen']], ['Unsanitized preview HTML', 'Direction inferred for code blocks'], FORM_EVIDENCE, [
+  section('markdown-editor', 'Markdown Editor', 'Editors', 'Edits Markdown with bounded capabilities and preview modes.', [['editor', 'toolbar', 'value'], ['preview', 'status', 'fullscreen']], ['Unsanitized preview HTML', 'Direction inferred for code blocks'], FORM_EVIDENCE, [
     ['markdown.toolbar', 'preset', 'public-prop', 'select', 'standard', ['minimal', 'standard', 'full'], 'toolbarPreset'],
     ['markdown.mode', 'behavior', 'public-prop', 'segmented', 'edit', ['edit', 'preview', 'split'], 'mode'],
     ['markdown.direction', 'behavior', 'public-prop', 'segmented', 'auto', ['auto', 'ltr', 'rtl'], 'direction'],
@@ -715,7 +712,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['markdown.fullscreen', 'behavior', 'public-prop', 'checkbox', true, bool, 'allowFullscreen'],
     ['markdown.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'empty', 'long', 'read-only', 'invalid', 'dirty']],
   ], 'supported'),
-  section('html-editor', 'HTML Editor', 'Editors', 'Authors sanitized HTML across visual, source, split, and preview modes.', 'Plain text or Markdown content.', [['editor', 'toolbar', 'sanitized value'], ['source diagnostics', 'device preview', 'fullscreen']], ['Executing authored scripts', 'Source errors hidden from users'], FORM_EVIDENCE, [
+  section('html-editor', 'HTML Editor', 'Editors', 'Authors sanitized HTML across visual, source, split, and preview modes.', [['editor', 'toolbar', 'sanitized value'], ['source diagnostics', 'device preview', 'fullscreen']], ['Executing authored scripts', 'Source errors hidden from users'], FORM_EVIDENCE, [
     ['html.mode', 'behavior', 'public-prop', 'segmented', 'visual', ['visual', 'source', 'split', 'preview'], 'mode'],
     ['html.toolbar', 'preset', 'public-prop', 'select', 'standard', ['minimal', 'standard', 'full'], 'toolbarPreset'],
     ['html.previewDevice', 'responsive', 'public-prop', 'segmented', 'desktop', viewport, 'previewDevice'],
@@ -725,7 +722,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['html.fullscreen', 'behavior', 'public-prop', 'checkbox', true, bool, 'allowFullscreen'],
     ['html.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'empty', 'long', 'media', 'read-only', 'dirty', 'invalid']],
   ], 'supported'),
-  section('toast', 'Toast', 'Feedback & Status', 'Announces transient feedback with bounded actions and lifecycle.', 'Blocking confirmation or field validation.', [['live region', 'message'], ['title', 'close', 'one action']], ['Multiple actions', 'Persistent errors with no recovery path'], FEEDBACK_EVIDENCE, [
+  section('toast', 'Toast', 'Feedback & Status', 'Announces transient feedback with bounded actions and lifecycle.', [['live region', 'message'], ['title', 'close', 'one action']], ['Multiple actions', 'Persistent errors with no recovery path'], FEEDBACK_EVIDENCE, [
     ['toast.tone', 'appearance', 'public-prop', 'select', 'info', ['info', 'success', 'warning', 'error'], 'type'],
     ['toast.title', 'content', 'public-prop', 'checkbox', false, bool, 'title'],
     ['toast.duration', 'behavior', 'public-prop', 'select', 5000, ['persistent', 3000, 5000, 8000], 'duration'],
@@ -736,7 +733,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['toast.stack.fixture', 'data', 'fixture', 'number-step', 1, [1, 2, 3, 4, 5]],
     ['toast.state', 'state', 'scenario', 'state-matrix', 'visible', ['entering', 'visible', 'paused', 'updated', 'exiting']],
   ], 'supported'),
-  section('skeleton', 'Skeleton', 'Feedback & Status', 'Reserves measured layout while content is loading.', 'Unknown-duration operations needing determinate progress.', [['placeholder blocks', 'busy host'], ['animation', 'avatar', 'rows']], ['Skeletons that change final layout', 'Motion that ignores reduced-motion'], FEEDBACK_EVIDENCE, [
+  section('skeleton', 'Skeleton', 'Feedback & Status', 'Reserves measured layout while content is loading.', [['placeholder blocks', 'busy host'], ['animation', 'avatar', 'rows']], ['Skeletons that change final layout', 'Motion that ignores reduced-motion'], FEEDBACK_EVIDENCE, [
     ['skeleton.preset', 'preset', 'composition-prop', 'select', 'text', ['text', 'avatar', 'card', 'form', 'table', 'list'], 'preset'],
     ['skeleton.animation', 'appearance', 'public-prop', 'segmented', 'shimmer', ['shimmer', 'pulse', 'none'], 'animationType'],
     ['skeleton.density', 'layout', 'composition-prop', 'segmented', 'default', ['compact', 'default'], 'density'],
@@ -744,7 +741,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['skeleton.customBlocks', 'data', 'fixture', 'repeater', 'none', ['none', 'measured-card', 'measured-form']],
     ['skeleton.reducedMotion', 'accessibility', 'scenario', 'checkbox', false, bool],
   ], 'supported'),
-  section('progress', 'Progress', 'Feedback & Status', 'Communicates operation progress and terminal status.', 'Page content loading better represented by a skeleton.', [['progress indicator', 'accessible value or status'], ['label', 'output']], ['Determinate mode without a value', 'Overlay progress that traps no focus'], FEEDBACK_EVIDENCE, [
+  section('progress', 'Progress', 'Feedback & Status', 'Communicates operation progress and terminal status.', [['progress indicator', 'accessible value or status'], ['label', 'output']], ['Determinate mode without a value', 'Overlay progress that traps no focus'], FEEDBACK_EVIDENCE, [
     ['progress.preset', 'preset', 'composition-prop', 'select', 'bar', ['bar', 'spinner', 'inline-operation', 'steps'], 'preset'],
     ['progress.mode', 'behavior', 'public-prop', 'segmented', 'determinate', ['determinate', 'indeterminate'], 'isIndeterminate'],
     ['progress.value', 'state', 'public-prop', 'range', 45, [0, 25, 45, 75, 100], 'value', { enabledWhen: { optionId: 'progress.mode', equals: 'determinate' } }],
@@ -754,7 +751,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['progress.status', 'state', 'public-prop', 'select', 'active', ['inactive', 'active', 'success', 'error', 'paused'], 'status'],
     ['progress.presentation', 'layout', 'composition-prop', 'segmented', 'block', ['inline', 'block', 'overlay'], 'presentation'],
   ], 'supported'),
-  section('avatar', 'Avatar', 'Identity & Decoration', 'Represents a person or entity with robust fallbacks.', 'Decorative imagery without identity meaning.', [['identity image or fallback', 'accessible name'], ['presence', 'group overflow']], ['Initials without a source name', 'Status conveyed by color alone'], IDENTITY_EVIDENCE, [
+  section('avatar', 'Avatar', 'Identity & Decoration', 'Represents a person or entity with robust fallbacks.', [['identity image or fallback', 'accessible name'], ['presence', 'group overflow']], ['Initials without a source name', 'Status conveyed by color alone'], IDENTITY_EVIDENCE, [
     ['avatar.source', 'content', 'fixture', 'segmented', 'initials', ['image', 'initials', 'icon']],
     ['avatar.size', 'layout', 'public-prop', 'select', 'md', ['xs', 'sm', 'md', 'lg', 'xl'], 'size'],
     ['avatar.shape', 'appearance', 'public-prop', 'segmented', 'circle', ['circle', 'rounded'], 'shape'],
@@ -765,7 +762,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['avatar.maxVisible', 'layout', 'composition-prop', 'number-step', 5, [2, 3, 4, 5, 6, 7, 8], 'maxVisible'],
     ['avatar.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'image-loading', 'image-error', 'disabled']],
   ], 'supported', 'primitive'),
-  section('endo-companion', 'EndO companion', 'Identity & Decoration', 'Playground for the EndO companion face rig — silhouettes, travel hops, Ekman/FACS presets, kawaii features, and drawing looks from candy gel to woodcut.', 'Production chat chrome or a second header Bot.', [['silhouette', 'asymmetric rim', 'brows', 'eyes', 'mouth'], ['travel', 'trims', 'blush', 'spark', 'zzz', 'gaze', 'accessories', 'morph', 'look']], ['Face without brows', 'Perfectly mirrored rim or trims'], IDENTITY_EVIDENCE, [
+  section('endo-companion', 'EndO companion', 'Identity & Decoration', 'Playground for the EndO companion face rig — silhouettes, travel hops, Ekman/FACS presets, kawaii features, and drawing looks from candy gel to woodcut.', [['silhouette', 'asymmetric rim', 'brows', 'eyes', 'mouth'], ['travel', 'trims', 'blush', 'spark', 'zzz', 'gaze', 'accessories', 'morph', 'look']], ['Face without brows', 'Perfectly mirrored rim or trims'], IDENTITY_EVIDENCE, [
     ['endo.shape', 'preset', 'catalog-only', 'select', 'peach', ENDO_SHAPE_IDS],
     ['endo.size', 'layout', 'catalog-only', 'range', ENDO_DEFAULT_SIZE, ENDO_SIZE_STEPS],
     ['endo.wonk', 'appearance', 'catalog-only', 'range', ENDO_DEFAULT_WONK, ENDO_WONK_STEPS],
@@ -822,12 +819,12 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['endo.showZzz', 'content', 'catalog-only', 'checkbox', true, bool],
     ['endo.blinking', 'state', 'scenario', 'checkbox', false, bool],
   ]),
-  section('phone-number', 'Phone number', 'Identity & Decoration', 'Displays callable phone digits inside one pill badge with dial and WhatsApp circles.', 'Raw tel links or digits beside loose action icons.', [['pill badge', 'LTR tabular digits'], ['dial circle', 'WhatsApp circle']], ['Digits outside the shared badge', 'Invalid numbers shown with actions'], IDENTITY_EVIDENCE, [
+  section('phone-number', 'Phone number', 'Identity & Decoration', 'Displays callable phone digits inside one pill badge with dial and WhatsApp circles.', [['pill badge', 'LTR tabular digits'], ['dial circle', 'WhatsApp circle']], ['Digits outside the shared badge', 'Invalid numbers shown with actions'], IDENTITY_EVIDENCE, [
     ['phoneNumber.sample', 'content', 'fixture', 'select', 'iraq-mobile', ['iraq-mobile', 'intl', 'invalid']],
     ['phoneNumber.textSize', 'layout', 'scenario', 'segmented', 'sm', ['sm', 'md']],
     ['phoneNumber.showCopy', 'behavior', 'scenario', 'checkbox', false, bool],
   ]),
-  section('chip', 'Chip', 'Identity & Decoration', 'Shows compact status, count, filter, or removable input semantics.', 'Primary actions or long prose.', [['label', 'semantic container'], ['icon', 'avatar', 'remove action']], ['Interactive chips without button semantics', 'Arbitrary per-chip color values'], IDENTITY_EVIDENCE, [
+  section('chip', 'Chip', 'Identity & Decoration', 'Shows compact status, count, filter, or removable input semantics.', [['label', 'semantic container'], ['icon', 'avatar', 'remove action']], ['Interactive chips without button semantics', 'Arbitrary per-chip color values'], IDENTITY_EVIDENCE, [
     ['chip.preset', 'preset', 'public-prop', 'select', 'status', ['status', 'count', 'input', 'filter', 'choice', 'action'], 'preset'],
     ['chip.variant', 'appearance', 'public-prop', 'segmented', 'soft', ['solid', 'soft', 'bordered'], 'variant'],
     ['chip.tone', 'appearance', 'public-prop', 'select', 'neutral', ['neutral', 'accent', 'info', 'success', 'warning', 'danger'], 'color'],
@@ -838,7 +835,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['chip.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'selected', 'disabled', 'invalid']],
     ['chip.collection', 'layout', 'scenario', 'segmented', 'single', ['single', 'wrap', 'overflow-summary']],
   ], 'supported', 'primitive'),
-  section('orbit-border', 'Orbit Border', 'Identity & Decoration', 'A comet travels the true perimeter of any wrapped surface.', 'Large surfaces or essential status communication.', [['target border', 'motion path'], ['glow', 'tail']], ['Motion without a static fallback', 'Use on unapproved large targets'], IDENTITY_EVIDENCE, [
+  section('orbit-border', 'Orbit Border', 'Identity & Decoration', 'A comet travels the true perimeter of any wrapped surface.', [['target border', 'motion path'], ['glow', 'tail']], ['Motion without a static fallback', 'Use on unapproved large targets'], IDENTITY_EVIDENCE, [
     ['orbit.enabled', 'state', 'public-prop', 'checkbox', true, bool, 'enabled'],
     ['orbit.palette', 'preset', 'public-prop', 'select', 'rainbow', ['rainbow', 'accent', 'sunset', 'ocean', 'mono'], 'preset'],
     ['orbit.reverseColors', 'appearance', 'public-prop', 'checkbox', true, bool, 'reverseColors'],
@@ -853,7 +850,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['orbit.direction', 'behavior', 'public-prop', 'segmented', 'forward', ['forward', 'reverse'], 'direction'],
     ['orbit.motionPreference', 'accessibility', 'scenario', 'segmented', 'normal', ['normal', 'reduced']],
   ]),
-  section('orbit-bg', 'Orbit Bg', 'Identity & Decoration', 'An animated fill behind any wrapped surface — orbit, corners and edges, or irregular cloud drift.', 'Essential status communication or dense data surfaces.', [['host fill', 'motion bodies'], ['wash', 'glow']], ['Motion without a static fallback', 'Use on unapproved large targets'], IDENTITY_EVIDENCE, [
+  section('orbit-bg', 'Orbit Bg', 'Identity & Decoration', 'An animated fill behind any wrapped surface — orbit, corners and edges, or irregular cloud drift.', [['host fill', 'motion bodies'], ['wash', 'glow']], ['Motion without a static fallback', 'Use on unapproved large targets'], IDENTITY_EVIDENCE, [
     ['orbitBg.enabled', 'state', 'public-prop', 'checkbox', true, bool, 'enabled'],
     ['orbitBg.palette', 'preset', 'public-prop', 'select', 'rainbow', ['rainbow', 'accent', 'sunset', 'ocean', 'mono'], 'preset'],
     ['orbitBg.effect', 'preset', 'public-prop', 'select', 'orbs', ['orbs', 'aurora', 'mesh', 'beam', 'ripple'], 'effect'],
@@ -871,7 +868,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['orbitBg.direction', 'behavior', 'public-prop', 'segmented', 'forward', ['forward', 'reverse'], 'direction'],
     ['orbitBg.motionPreference', 'accessibility', 'scenario', 'segmented', 'normal', ['normal', 'reduced']],
   ]),
-  section('icon-sets', 'Icon Sets', 'Identity & Decoration', 'Audits registered icon packs, sizing, direction, and naming.', 'Replacing text labels for unfamiliar actions.', [['icon glyph', 'pack metadata'], ['accessible name', 'license info']], ['Unregistered pack IDs', 'Directional icons not mirrored in RTL'], IDENTITY_EVIDENCE, [
+  section('icon-sets', 'Icon Sets', 'Identity & Decoration', 'Audits registered icon packs, sizing, direction, and naming.', [['icon glyph', 'pack metadata'], ['accessible name', 'license info']], ['Unregistered pack IDs', 'Directional icons not mirrored in RTL'], IDENTITY_EVIDENCE, [
     ['icons.pack', 'preset', 'fixture', 'combobox', 'lucide', ['lucide', 'heroicons', 'phosphor', 'tabler', 'solar', 'simple-icons']],
     ['icons.query', 'data', 'fixture', 'text', ''],
     ['icons.size', 'layout', 'public-prop', 'select', 'md', ['xs', 'sm', 'md', 'lg', 'xl'], 'size'],
@@ -881,7 +878,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['icons.direction', 'accessibility', 'scenario', 'segmented', 'ltr', direction],
     ['icons.naming', 'accessibility', 'scenario', 'segmented', 'decorative', ['decorative', 'named']],
   ]),
-  section('accordion-disclosure', 'Accordion & Disclosure', 'Navigation', 'Reveals one region or coordinates a collection of expandable regions.', 'Peer content requiring tab semantics.', [['button trigger', 'controlled region'], ['heading icon', 'summary', 'status', 'heading actions']], ['Sibling coordination in Disclosure', 'Non-button expansion triggers'], ['wai-aria-apg-patterns', 'heroui-components', 'react-aria'], [
+  section('accordion-disclosure', 'Accordion & Disclosure', 'Navigation', 'Reveals one region or coordinates a collection of expandable regions.', [['button trigger', 'controlled region'], ['heading icon', 'summary', 'status', 'heading actions']], ['Sibling coordination in Disclosure', 'Non-button expansion triggers'], ['wai-aria-apg-patterns', 'heroui-components', 'react-aria'], [
     ['accordion.pattern', 'preset', 'catalog-only', 'segmented', 'accordion', ['accordion', 'disclosure']],
     ['accordion.expansion', 'behavior', 'public-prop', 'segmented', 'single', ['single', 'multiple', 'persistent-one'], 'selectionMode'],
     ['accordion.collapsible', 'behavior', 'public-prop', 'checkbox', true, bool, 'isCollapsible'],
@@ -895,7 +892,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['accordion.items.fixture', 'data', 'fixture', 'data-editor', 'standard', ['standard', 'long-content', 'disabled-item']],
     ['accordion.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'disabled', 'invalid-inside']],
   ]),
-  section('popover-tooltip', 'Popover & Tooltip', 'Overlays', 'Shows noninteractive hints or focus-managed contextual content.', 'Persistent page content or blocking tasks.', [['trigger', 'overlay'], ['arrow', 'dismiss controls']], ['Interactive content in a tooltip', 'Hover-only access'], ['react-aria', 'radix-dropdown-menu', 'wai-aria-apg-patterns'], [
+  section('popover-tooltip', 'Popover & Tooltip', 'Overlays', 'Shows noninteractive hints or focus-managed contextual content.', [['trigger', 'overlay'], ['arrow', 'dismiss controls']], ['Interactive content in a tooltip', 'Hover-only access'], ['react-aria', 'radix-dropdown-menu', 'wai-aria-apg-patterns'], [
     ['overlay.pattern', 'preset', 'catalog-only', 'segmented', 'tooltip', ['tooltip', 'informational-popover', 'interactive-popover', 'picker-popover']],
     ['overlay.placement', 'layout', 'public-prop', 'select', 'top', ['top', 'bottom', 'start', 'end'], 'placement'],
     ['overlay.alignment', 'layout', 'public-prop', 'select', 'center', ['start', 'center', 'end'], 'align'],
@@ -905,7 +902,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['overlay.collision', 'responsive', 'public-prop', 'checkbox', true, bool, 'shouldFlip'],
     ['overlay.state', 'state', 'scenario', 'state-matrix', 'closed', ['closed', 'open', 'disabled']],
   ]),
-  section('date-time', 'Date & Time', 'Form fields', 'Collects calendar-aware dates and times with pattern-compatible selection.', 'Freeform text dates.', [['field or calendar', 'label', 'value'], ['popover', 'presets', 'timezone']], ['Pattern-incompatible selection modes', 'Locale-formatted strings as stored values'], ['react-aria-datepicker', 'react-aria', 'heroui-components'], [
+  section('date-time', 'Date & Time', 'Form fields', 'Collects calendar-aware dates and times with pattern-compatible selection.', [['field or calendar', 'label', 'value'], ['popover', 'presets', 'timezone']], ['Pattern-incompatible selection modes', 'Locale-formatted strings as stored values'], ['react-aria-datepicker', 'react-aria', 'heroui-components'], [
     ['dateTime.pattern', 'preset', 'catalog-only', 'select', 'date-picker', ['date-field', 'date-picker', 'date-range', 'time-field', 'time-picker', 'date-time', 'calendar']],
     ['dateTime.calendar', 'behavior', 'public-prop', 'select', 'gregorian', ['gregorian', 'persian', 'islamic'], 'calendar'],
     ['dateTime.locale', 'behavior', 'public-prop', 'combobox', 'en-US', ['en-US', 'en-GB', 'fa-IR', 'ar-IQ'], 'locale'],
@@ -917,7 +914,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['dateTime.viewport', 'responsive', 'scenario', 'responsive-matrix', 'desktop', ['desktop', 'phone']],
     ['dateTime.direction', 'accessibility', 'scenario', 'segmented', 'ltr', direction],
   ]),
-  section('file-media-input', 'File & Media Input', 'Form fields', 'Selects, validates, previews, and transforms files with queue recovery.', 'Existing-media browsing without upload.', [['file input or drop target', 'accessible instructions'], ['preview', 'queue', 'transform actions']], ['Drop-only selection', 'Unbounded file size or count'], ['react-aria-dropzone', 'react-aria', 'wcag-target-size'], [
+  section('file-media-input', 'File & Media Input', 'Form fields', 'Selects, validates, previews, and transforms files with queue recovery.', [['file input or drop target', 'accessible instructions'], ['preview', 'queue', 'transform actions']], ['Drop-only selection', 'Unbounded file size or count'], ['react-aria-dropzone', 'react-aria', 'wcag-target-size'], [
     ['fileInput.preset', 'preset', 'composition-prop', 'select', 'button', ['button', 'drop-zone', 'image', 'avatar', 'queue'], 'preset'],
     ['fileInput.multiple', 'behavior', 'public-prop', 'checkbox', false, bool, 'allowsMultiple'],
     ['fileInput.accept', 'behavior', 'public-prop', 'data-editor', 'any', ['any', 'images', 'documents', 'audio-video'], 'acceptedFileTypes'],
@@ -927,7 +924,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['fileInput.queueActions', 'behavior', 'composition-prop', 'multi-select', ['retry', 'cancel', 'remove'], [[], ['remove'], ['retry', 'remove'], ['retry', 'cancel', 'remove']], 'queueActions'],
     ['fileInput.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'dragging', 'rejected', 'transforming', 'uploading', 'success', 'error']],
   ]),
-  section('loading-error-empty', 'Loading / Error / Empty', 'Feedback & Status', 'Selects context-specific asynchronous loading, failure, and empty recipes.', 'Field-level validation feedback.', [['status region', 'contextual message'], ['retry', 'details', 'primary action']], ['Generic empty copy without context', 'Immediate spinner flashes'], FEEDBACK_EVIDENCE, [
+  section('loading-error-empty', 'Loading / Error / Empty', 'Feedback & Status', 'Selects context-specific asynchronous loading, failure, and empty recipes.', [['status region', 'contextual message'], ['retry', 'details', 'primary action']], ['Generic empty copy without context', 'Immediate spinner flashes'], FEEDBACK_EVIDENCE, [
     ['asyncPattern.kind', 'preset', 'catalog-only', 'segmented', 'loading', ['loading', 'error', 'empty']],
     ['asyncPattern.loading', 'preset', 'composition-prop', 'select', 'delayed-spinner', ['delayed-spinner', 'skeleton', 'inline-progress'], 'loadingPreset'],
     ['asyncPattern.error', 'preset', 'composition-prop', 'select', 'inline', ['inline', 'panel', 'page'], 'errorPreset'],
@@ -937,11 +934,11 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['asyncPattern.primaryAction', 'content', 'composition-prop', 'checkbox', true, bool, 'primaryAction'],
     ['asyncPattern.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'long-message', 'offline', 'retrying']],
   ], 'preferred', 'recipe'),
-  section('record-subject-timeline', 'Record timeline', 'Data Display', 'Alternating spine timeline for append-only record events on a subject.', 'Cross-record audit grids or non-event ledgers.', [['central spine', 'year dividers', 'event cards'], ['History icon trigger', 'newest/oldest toggle']], ['Grid-only per-record history', 'Different icons or titles per surface'], DATA_EVIDENCE, [
+  section('record-subject-timeline', 'Record timeline', 'Data Display', 'Alternating spine timeline for append-only record events on a subject.', [['central spine', 'year dividers', 'event cards'], ['History icon trigger', 'newest/oldest toggle']], ['Grid-only per-record history', 'Different icons or titles per surface'], DATA_EVIDENCE, [
     ['recordSubjectTimeline.direction', 'layout', 'public-prop', 'segmented', 'newestFirst', ['newestFirst', 'oldestFirst'], 'direction'],
     ['recordSubjectTimeline.viewport', 'responsive', 'scenario', 'responsive-matrix', 'desktop', viewport],
   ]),
-  section('shell-foundation', 'Shell Foundation', 'Shell', 'Audits registered Shell frame, region, surface, and responsive primitives.', 'Page-local component composition.', [['frame', 'content host', 'registered regions'], ['surface editor', 'logo editor', 'responsive matrix']], ['Unregistered component IDs', 'Recipe-only leaves fabricated as props'], SHELL_EVIDENCE, [
+  section('shell-foundation', 'Shell Foundation', 'Shell', 'Audits registered Shell frame, region, surface, and responsive primitives.', [['frame', 'content host', 'registered regions'], ['surface editor', 'logo editor', 'responsive matrix']], ['Unregistered component IDs', 'Recipe-only leaves fabricated as props'], SHELL_EVIDENCE, [
     ['shellFoundation.component', 'preset', 'catalog-only', 'combobox', 'ShellFrame', ['ShellFrame', 'ShellRegion', 'ShellHeader', 'ShellSidebar', 'ShellContentHost', 'ShellAside', 'ShellHero', 'ShellFooter', 'ShellSurface', 'ShellLogoRegion', 'ShellHeaderContext', 'ShellHeaderActions', 'ShellResponsiveDrawer', 'ShellResponsivePopover', 'ShellAccentControl', 'ShellMotionControl', 'ShellBackToTop']],
     ['shellFoundation.layoutWidth', 'layout', 'public-prop', 'segmented', 'fluid', ['fluid', 'bounded'], 'layoutWidth'],
     ['shellFoundation.boundedMaxWidth', 'layout', 'public-prop', 'segmented', 'lg', ['sm', 'md', 'lg'], 'boundedMaxWidth', { visibleWhen: { optionId: 'shellFoundation.layoutWidth', equals: 'bounded' } }],
@@ -955,7 +952,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['shellFoundation.forcedColors', 'accessibility', 'scenario', 'checkbox', false, bool],
     ['shellFoundation.focusTrace', 'accessibility', 'catalog-only', 'checkbox', false, bool],
   ]),
-  section('shell-navigation', 'Shell Navigation', 'Shell', 'Audits registered navigation renderers against manifests and keyboard models.', 'Ad-hoc route arrays or local tab switching.', [['navigation landmark', 'manifest', 'active path'], ['badges', 'featured items', 'keyboard trace']], ['Relabeling a disclosure renderer as tree or menubar', 'Missing escape path'], SHELL_EVIDENCE, [
+  section('shell-navigation', 'Shell Navigation', 'Shell', 'Audits registered navigation renderers against manifests and keyboard models.', [['navigation landmark', 'manifest', 'active path'], ['badges', 'featured items', 'keyboard trace']], ['Relabeling a disclosure renderer as tree or menubar', 'Missing escape path'], SHELL_EVIDENCE, [
     ['shellNavigation.component', 'preset', 'catalog-only', 'combobox', 'ShellSidebarNavigation', ['ShellNavRoot', 'ShellNavList', 'ShellNavGroup', 'ShellNavItem', 'ShellNavLink', 'ShellNavTrigger', 'ShellNavIcon', 'ShellNavBadge', 'ShellNavDescription', 'ShellNavDivider', 'ShellSidebarNavigation', 'ShellSidebarRailNavigation', 'ShellSidebarMegaNavigation', 'ShellTopNavigation', 'ShellTopNavigationOverflow', 'ShellTopMegaNavigation', 'ShellMegaMenuPanel', 'ShellMegaMenuGroup', 'ShellMegaMenuFeatured', 'ShellMobileDrawerNavigation', 'ShellMobilePopoverNavigation', 'ShellFooterNavigation', 'ShellContextNavigation', 'ShellNavigationSearch', 'ShellNavigationUtilities']],
     ['shellNavigation.manifest', 'data', 'fixture', 'select', 'shell-designer-ci', ['flat', 'grouped', 'deep', 'long-labels', 'badges', 'featured', 'shell-designer-ci']],
     ['shellNavigation.activePath', 'state', 'fixture', 'combobox', 'fixture-default', ['fixture-default', 'first', 'nested', 'unavailable']],
@@ -966,7 +963,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['shellNavigation.direction', 'accessibility', 'scenario', 'segmented', 'ltr', direction],
     ['shellNavigation.keyboardTrace', 'accessibility', 'catalog-only', 'checkbox', false, bool],
   ]),
-  section('shell-effects', 'Shell Effects', 'Shell', 'Composes registered effects with bounded layers, parameters, and fallbacks.', 'Essential content or status communication.', [['effect stack', 'registered effect', 'target'], ['layers', 'diagnostics', 'fallback']], ['Unregistered effect IDs', 'Parameters outside the selected effect schema'], SHELL_EVIDENCE, [
+  section('shell-effects', 'Shell Effects', 'Shell', 'Composes registered effects with bounded layers, parameters, and fallbacks.', [['effect stack', 'registered effect', 'target'], ['layers', 'diagnostics', 'fallback']], ['Unregistered effect IDs', 'Parameters outside the selected effect schema'], SHELL_EVIDENCE, [
     ['shellEffects.composer', 'preset', 'catalog-only', 'select', 'single', ['single', 'stack', 'preset-gallery', 'fallback-audit']],
     ['shellEffects.effectId', 'preset', 'composition-prop', 'combobox', 'aurora', ['animated-gradient', 'mesh-gradient', 'aurora', 'gradient-orbs', 'floating-blobs', 'flowing-waves', 'light-rays', 'conic-rays', 'shimmer-bands', 'film-grain', 'particle-field', 'starfield', 'animated-dot-field', 'perspective-grid', 'floating-geometry', 'image-depth-pan', 'scroll-parallax', 'pointer-parallax', 'cursor-spotlight', 'section-reveal'], 'effectId'],
     ['shellEffects.presetId', 'preset', 'composition-prop', 'combobox', 'subtle', ['subtle', 'expressive'], 'presetId'],
@@ -982,7 +979,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['shellEffects.viewport', 'responsive', 'scenario', 'responsive-matrix', 'desktop', viewport],
     ['shellEffects.diagnostics', 'state', 'catalog-only', 'multi-select', ['cost', 'fps'], [[], ['cost'], ['cost', 'fps'], ['cost', 'fps', 'pause', 'contrast', 'fallback']]],
   ]),
-  section('landing-widgets', 'Landing Widgets', 'Creative', 'Composes every registered landing widget from typed production fixtures.', 'Untrusted markup, remote assets, or app-incompatible widgets.', [['registered widget', 'typed fixture', 'semantic content'], ['variant', 'responsive projection', 'fallback']], ['Raw HTML or script fields', 'App parity inferred from site support'], CREATIVE_EVIDENCE, [
+  section('landing-widgets', 'Landing Widgets', 'Creative', 'Composes every registered landing widget from typed production fixtures.', [['registered widget', 'typed fixture', 'semantic content'], ['variant', 'responsive projection', 'fallback']], ['Raw HTML or script fields', 'App parity inferred from site support'], CREATIVE_EVIDENCE, [
     ['landingWidgets.widgetId', 'preset', 'catalog-only', 'combobox', 'landing-hero-split', ['landing-announcement', 'landing-hero-centered', 'landing-hero-split', 'landing-hero-product-stage', 'landing-logo-cloud', 'landing-stat-strip', 'landing-feature-grid', 'landing-bento-features', 'landing-feature-tabs', 'landing-process-steps', 'landing-comparison', 'landing-pricing', 'landing-testimonial-grid', 'landing-featured-quote', 'landing-case-study', 'landing-integration-grid', 'landing-media-gallery', 'landing-marquee', 'landing-newsletter', 'landing-cta-band', 'landing-faq', 'landing-team', 'landing-timeline', 'landing-contact']],
     ['landingWidgets.variant', 'appearance', 'composition-prop', 'segmented', 'default', ['default', 'compact', 'editorial'], 'variant'],
     ['landingWidgets.target', 'behavior', 'public-prop', 'segmented', 'site', ['site', 'app'], 'target'],
@@ -991,7 +988,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['landingWidgets.reducedMotion', 'accessibility', 'scenario', 'checkbox', false, bool, undefined, { visibleWhen: { all: [{ optionId: 'landingWidgets.fallback', equals: 'runtime' }, { optionId: 'landingWidgets.widgetId', in: ['landing-hero-split', 'landing-hero-product-stage', 'landing-bento-features', 'landing-feature-tabs', 'landing-comparison', 'landing-pricing', 'landing-case-study', 'landing-media-gallery', 'landing-marquee', 'landing-timeline'] }] } }],
     ['landingWidgets.saveData', 'accessibility', 'scenario', 'checkbox', false, bool, undefined, { visibleWhen: { all: [{ optionId: 'landingWidgets.fallback', equals: 'runtime' }, { optionId: 'landingWidgets.widgetId', in: ['landing-hero-split', 'landing-hero-product-stage', 'landing-bento-features', 'landing-feature-tabs', 'landing-comparison', 'landing-pricing', 'landing-case-study', 'landing-media-gallery', 'landing-marquee', 'landing-timeline'] }] } }],
   ]),
-  section('motion-behaviors', 'Motion Behaviors', 'Creative', 'Binds registered motion behaviors to semantic targets with deterministic preference fallbacks.', 'Essential meaning that exists only during animation.', [['registered behavior', 'semantic target', 'runtime decision'], ['intensity', 'viewport', 'fallback']], ['Pointer-only interaction', 'Missing reduced-motion disposition'], CREATIVE_EVIDENCE, [
+  section('motion-behaviors', 'Motion Behaviors', 'Creative', 'Binds registered motion behaviors to semantic targets with deterministic preference fallbacks.', [['registered behavior', 'semantic target', 'runtime decision'], ['intensity', 'viewport', 'fallback']], ['Pointer-only interaction', 'Missing reduced-motion disposition'], CREATIVE_EVIDENCE, [
     ['motionBehaviors.behaviorId', 'preset', 'catalog-only', 'combobox', 'reveal-stagger', ['reveal-fade', 'reveal-slide', 'reveal-scale', 'reveal-mask', 'reveal-stagger', 'metric-count-up', 'hover-lift', 'pointer-tilt', 'pointer-attract', 'track-marquee', 'scroll-progress', 'scroll-parallax-layers', 'sticky-chapter', 'scene-scrub', 'scene-camera-path', 'scene-orbit', 'scene-object-focus', 'route-crossfade']],
     ['motionBehaviors.target', 'content', 'composition-prop', 'select', 'card', ['card', 'metric', 'route'], 'target'],
     ['motionBehaviors.intensity', 'behavior', 'composition-prop', 'segmented', 'standard', ['subtle', 'standard', 'expressive'], 'intensity'],
@@ -1001,7 +998,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['motionBehaviors.reducedMotion', 'accessibility', 'scenario', 'checkbox', false, bool, undefined, { visibleWhen: { optionId: 'motionBehaviors.fallback', equals: 'runtime' } }],
     ['motionBehaviors.saveData', 'accessibility', 'scenario', 'checkbox', false, bool, undefined, { visibleWhen: { all: [{ optionId: 'motionBehaviors.fallback', equals: 'runtime' }, { optionId: 'motionBehaviors.behaviorId', in: ['reveal-mask', 'reveal-stagger', 'pointer-tilt', 'pointer-attract', 'track-marquee', 'scroll-parallax-layers', 'sticky-chapter', 'scene-scrub', 'scene-camera-path', 'scene-orbit', 'scene-object-focus', 'route-crossfade'] }] } }],
   ]),
-  section('creative-scenes', 'Creative Scenes', 'Creative', 'Composes registered scenes with typed content, hosts, and deterministic engine projections.', 'Decorative engines that own semantic content.', [['scene composition', 'semantic widgets', 'fallback projection'], ['advanced module', 'motion behavior']], ['Multiple foreground scenes per host', 'Missing no-engine fallback'], CREATIVE_EVIDENCE, [
+  section('creative-scenes', 'Creative Scenes', 'Creative', 'Composes registered scenes with typed content, hosts, and deterministic engine projections.', [['scene composition', 'semantic widgets', 'fallback projection'], ['advanced module', 'motion behavior']], ['Multiple foreground scenes per host', 'Missing no-engine fallback'], CREATIVE_EVIDENCE, [
     ['creativeScenes.sceneId', 'preset', 'catalog-only', 'combobox', 'scene-kinetic-cards', ['scene-layered-hero', 'scene-product-orbit', 'scene-product-explode', 'scene-editorial-chapters', 'scene-spatial-gallery', 'scene-data-constellation', 'scene-globe-network', 'scene-ambient-landscape', 'scene-image-reveal-story', 'scene-portal-tunnel', 'scene-kinetic-cards', 'scene-ambient-particles']],
     ['creativeScenes.preset', 'appearance', 'composition-prop', 'segmented', 'balanced', ['calm', 'balanced', 'expressive'], 'preset'],
     ['creativeScenes.density', 'layout', 'composition-prop', 'segmented', 'normal', ['sparse', 'normal', 'dense'], 'density'],
@@ -1012,7 +1009,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['creativeScenes.reducedMotion', 'accessibility', 'scenario', 'checkbox', false, bool, undefined, { visibleWhen: { optionId: 'creativeScenes.fallback', equals: 'runtime' } }],
     ['creativeScenes.saveData', 'accessibility', 'scenario', 'checkbox', false, bool, undefined, { visibleWhen: { optionId: 'creativeScenes.fallback', equals: 'runtime' } }],
   ]),
-  section('visual-engines', 'Visual Engines', 'Creative', 'Runs registered Canvas and Three modules behind bounded capability and fallback gates.', 'User-authored shaders, scripts, or unbounded assets.', [['closed engine config', 'capability resolver', 'semantic fallback'], ['pause control', 'runtime diagnostics']], ['Eager Three imports', 'Fallbacks without semantic parity'], CREATIVE_EVIDENCE, [
+  section('visual-engines', 'Visual Engines', 'Creative', 'Runs registered Canvas and Three modules behind bounded capability and fallback gates.', [['closed engine config', 'capability resolver', 'semantic fallback'], ['pause control', 'runtime diagnostics']], ['Eager Three imports', 'Fallbacks without semantic parity'], CREATIVE_EVIDENCE, [
     ['visualEngines.engineId', 'preset', 'catalog-only', 'combobox', 'canvas-particle-system', ['canvas-particle-system', 'canvas-vector-field', 'three-product-stage', 'three-model-orbit', 'three-spatial-gallery', 'three-data-constellation', 'shader-image-reveal', 'shader-ambient-field']],
     ['visualEngines.quality', 'behavior', 'composition-prop', 'segmented', 'balanced', ['efficient', 'balanced', 'maximum'], 'quality'],
     ['visualEngines.experience', 'behavior', 'scenario', 'segmented', 'site', ['site', 'app']],
@@ -1022,7 +1019,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['visualEngines.saveData', 'accessibility', 'scenario', 'checkbox', false, bool, undefined, { visibleWhen: { all: [{ optionId: 'visualEngines.experience', equals: 'site' }, { optionId: 'visualEngines.fallback', equals: 'runtime' }] } }],
     ['visualEngines.paused', 'behavior', 'public-prop', 'checkbox', false, bool, 'paused', { visibleWhen: { all: [{ optionId: 'visualEngines.experience', equals: 'site' }, { optionId: 'visualEngines.fallback', equals: 'runtime' }] } }],
   ]),
-  section('color-picker', 'Color Picker', 'Pickers', 'Picks solid colors with spectrum, presets, alpha, and format controls.', 'Theme accent selection or semantic token editing.', [['color picker', 'spectrum', 'format input'], ['presets', 'eyedropper', 'alpha']], ['Raw native color inputs without labels', 'Unlabeled swatch grids'], PICKERS_EVIDENCE, [
+  section('color-picker', 'Color Picker', 'Pickers', 'Picks solid colors with spectrum, presets, alpha, and format controls.', [['color picker', 'spectrum', 'format input'], ['presets', 'eyedropper', 'alpha']], ['Raw native color inputs without labels', 'Unlabeled swatch grids'], PICKERS_EVIDENCE, [
     ['colorPicker.variant', 'appearance', 'public-prop', 'select', 'field', ['field', 'popover', 'inline', 'swatch', 'minimal'], 'variant'],
     ['colorPicker.format', 'content', 'public-prop', 'segmented', 'hex', ['hex', 'rgb', 'hsl'], 'format'],
     ['colorPicker.size', 'layout', 'public-prop', 'segmented', 'md', ['sm', 'md', 'lg'], 'size'],
@@ -1033,7 +1030,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['colorPicker.clearable', 'behavior', 'public-prop', 'checkbox', false, bool, 'clearable'],
     ['colorPicker.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'disabled']],
   ], 'supported'),
-  section('variable-color-picker', 'Variable Color Picker', 'Pickers', 'Builds modern rgb() values from CSS variables or literal channels, with alpha and optional copy-ready output.', 'Hex-only color fields or theme token pickers that cannot emit var() RGB.', [['variable color picker', 'CSS variable source', 'alpha'], ['presets panel', 'CSS output']], ['Raw rgb() pasted without validation', 'Literal RGB where a live CSS variable is required'], PICKERS_EVIDENCE, [
+  section('variable-color-picker', 'Variable Color Picker', 'Pickers', 'Builds modern rgb() values from CSS variables or literal channels, with alpha and optional copy-ready output.', [['variable color picker', 'CSS variable source', 'alpha'], ['presets panel', 'CSS output']], ['Raw rgb() pasted without validation', 'Literal RGB where a live CSS variable is required'], PICKERS_EVIDENCE, [
     ['variableColorPicker.variant', 'appearance', 'public-prop', 'select', 'inline', ['field', 'popover', 'inline', 'swatch', 'minimal'], 'variant'],
     ['variableColorPicker.size', 'layout', 'public-prop', 'segmented', 'md', ['sm', 'md', 'lg'], 'size'],
     ['variableColorPicker.compact', 'layout', 'public-prop', 'checkbox', true, bool, 'compact'],
@@ -1042,7 +1039,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['variableColorPicker.showPresets', 'content', 'composition-prop', 'checkbox', true, bool, 'showPresets'],
     ['variableColorPicker.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'disabled']],
   ], 'supported'),
-  section('gradient-picker', 'Gradient Picker', 'Pickers', 'Builds CSS gradients with stop tracks, geometry controls, and optional copy-ready output.', 'Single solid-color fields or theme token pickers.', [['gradient picker', 'stop track', 'geometry controls'], ['type selector', 'CSS output']], ['Gradients without stop minimum enforcement', 'Raw CSS pasted without validation'], PICKERS_EVIDENCE, [
+  section('gradient-picker', 'Gradient Picker', 'Pickers', 'Builds CSS gradients with stop tracks, geometry controls, and optional copy-ready output.', [['gradient picker', 'stop track', 'geometry controls'], ['type selector', 'CSS output']], ['Gradients without stop minimum enforcement', 'Raw CSS pasted without validation'], PICKERS_EVIDENCE, [
     ['gradientPicker.variant', 'appearance', 'public-prop', 'select', 'inline', ['field', 'popover', 'inline', 'swatch', 'minimal'], 'variant'],
     ['gradientPicker.size', 'layout', 'public-prop', 'segmented', 'md', ['sm', 'md', 'lg'], 'size'],
     ['gradientPicker.compact', 'layout', 'public-prop', 'checkbox', true, bool, 'compact'],
@@ -1052,7 +1049,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['gradientPicker.showPresets', 'content', 'composition-prop', 'checkbox', true, bool, 'showPresets'],
     ['gradientPicker.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'disabled']],
   ], 'supported'),
-  section('border-shadow-picker', 'Border & Shadow Picker', 'Pickers', 'Builds border and layered box-shadow CSS with style controls, radius, offset dial, inset layers, and optional copy-ready output.', 'Single utility classes or raw CSS pasted without validation.', [['border shadow picker', 'border controls', 'shadow layers'], ['presets panel', 'CSS output']], ['Borders without validation', 'Raw CSS pasted without validation'], PICKERS_EVIDENCE, [
+  section('border-shadow-picker', 'Border & Shadow Picker', 'Pickers', 'Builds border and layered box-shadow CSS with style controls, radius, offset dial, inset layers, and optional copy-ready output.', [['border shadow picker', 'border controls', 'shadow layers'], ['presets panel', 'CSS output']], ['Borders without validation', 'Raw CSS pasted without validation'], PICKERS_EVIDENCE, [
     ['borderShadowPicker.variant', 'appearance', 'public-prop', 'select', 'inline', ['field', 'popover', 'inline', 'swatch', 'minimal'], 'variant'],
     ['borderShadowPicker.size', 'layout', 'public-prop', 'segmented', 'md', ['sm', 'md', 'lg'], 'size'],
     ['borderShadowPicker.compact', 'layout', 'public-prop', 'checkbox', true, bool, 'compact'],
@@ -1061,23 +1058,23 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['borderShadowPicker.showPresets', 'content', 'composition-prop', 'checkbox', true, bool, 'showPresets'],
     ['borderShadowPicker.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'disabled']],
   ], 'supported'),
-  section('transfer-list', 'Transfer List', 'Form fields', 'Assigns records between two lists with drag and double-click move.', 'Single-select pickers or unordered tag chips for large assignment sets.', [['left list', 'right list', 'move action'], ['column headers', 'empty copy', 'compact density']], ['Unbounded lists without empty states', 'Pointer-only move with no keyboard equivalent'], FORM_EVIDENCE, [
+  section('transfer-list', 'Transfer List', 'Form fields', 'Assigns records between two lists with drag and double-click move.', [['left list', 'right list', 'move action'], ['column headers', 'empty copy', 'compact density']], ['Unbounded lists without empty states', 'Pointer-only move with no keyboard equivalent'], FORM_EVIDENCE, [
     ['transferList.compact', 'layout', 'public-prop', 'checkbox', false, bool, 'compact'],
     ['transferList.tone', 'appearance', 'public-prop', 'select', 'slate', ['slate', 'indigo', 'emerald', 'cyan'], 'tone'],
     ['transferList.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'empty-left', 'empty-right']],
   ], 'supported', 'composite'),
-  section('component-layout', 'Component Layout', 'Layout', 'Composes page regions from a closed preset with optional split asides.', 'Ad-hoc flex shells that reimplement header, aside, and footer.', [['root', 'main'], ['header', 'footer', 'start aside', 'end aside', 'split handle']], ['Fill height inside an unbounded host', 'Unregistered layout presets'], LAYOUT_EVIDENCE, [
+  section('component-layout', 'Component Layout', 'Layout', 'Composes page regions from a closed preset with optional split asides.', [['root', 'main'], ['header', 'footer', 'start aside', 'end aside', 'split handle']], ['Fill height inside an unbounded host', 'Unregistered layout presets'], LAYOUT_EVIDENCE, [
     ['componentLayout.preset', 'preset', 'public-prop', 'select', 'form', ['form', 'editor-rail', 'inspector', 'settings-nav', 'dashboard', 'single'], 'preset'],
     ['componentLayout.density', 'layout', 'public-prop', 'segmented', 'default', ['compact', 'default'], 'density'],
     ['componentLayout.heightMode', 'layout', 'public-prop', 'segmented', 'content', ['content', 'fill'], 'heightMode'],
     ['componentLayout.direction', 'accessibility', 'public-prop', 'segmented', 'ltr', direction, 'direction'],
   ], 'supported', 'composite'),
-  section('client-component', 'Client Component', 'Layout', 'Base host every client component inherits: set the smallest viewport that keeps the full layout, then choose whether smaller sizes continue with adapted behavior, hide, or show the Desktop only placeholder.', 'Per-widget CSS display hacks or a hard-coded DesktopOnlyGate inside a page that should still adapt.', [['UiClientComponent', 'minViewport', 'belowMin'], ['placeholder title', 'placeholder message', 'recovery action']], ['Always wrapping with placeholder when the inner layout can compact', 'A second viewport gate beside UiClientComponent'], LAYOUT_EVIDENCE, [
+  section('client-component', 'Client Component', 'Layout', 'Base host every client component inherits: set the smallest viewport that keeps the full layout, then choose whether smaller sizes continue with adapted behavior, hide, or show the Desktop only placeholder.', [['UiClientComponent', 'minViewport', 'belowMin'], ['placeholder title', 'placeholder message', 'recovery action']], ['Always wrapping with placeholder when the inner layout can compact', 'A second viewport gate beside UiClientComponent'], LAYOUT_EVIDENCE, [
     ['clientComponent.minViewport', 'responsive', 'public-prop', 'segmented', 'always', ['always', 'tablet', 'desktop'], 'minViewport'],
     ['clientComponent.belowMin', 'behavior', 'public-prop', 'segmented', 'continue', ['continue', 'hide', 'placeholder'], 'belowMin', { enabledWhen: { optionId: 'clientComponent.minViewport', in: ['tablet', 'desktop'] } }],
     ['clientComponent.viewport', 'responsive', 'scenario', 'responsive-matrix', 'phone', viewport],
   ], 'preferred', 'primitive'),
-  section('spreadsheet', 'Spreadsheet', 'Data Display', 'Hosts an Excel-like workbook with sheets, formulas, FortuneSheet Settings, and a curated action API.', 'Read-only grids that do not need cell editing or formulas.', [['workbook', 'sheets', 'formula bar'], ['toolbar items', 'context menus', 'imperative actions']], ['Blocking the page when FortuneSheet is unavailable', 'Raw FortuneSheet Workbook without UiSpreadsheet'], SPREADSHEET_EVIDENCE, [
+  section('spreadsheet', 'Spreadsheet', 'Data Display', 'Hosts an Excel-like workbook with sheets, formulas, FortuneSheet Settings, and a curated action API.', [['workbook', 'sheets', 'formula bar'], ['toolbar items', 'context menus', 'imperative actions']], ['Blocking the page when FortuneSheet is unavailable', 'Raw FortuneSheet Workbook without UiSpreadsheet'], SPREADSHEET_EVIDENCE, [
     ['spreadsheet.showToolbar', 'content', 'public-prop', 'checkbox', true, bool, 'showToolbar'],
     ['spreadsheet.toolbarPreset', 'preset', 'public-prop', 'select', 'full', ['full', 'compact', 'format', 'none'], 'toolbarPreset', { enabledWhen: { optionId: 'spreadsheet.showToolbar', equals: true } }],
     ['spreadsheet.showFormulaBar', 'content', 'public-prop', 'checkbox', true, bool, 'showFormulaBar'],
@@ -1105,13 +1102,13 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['spreadsheet.sheetTabMenuPreset', 'preset', 'public-prop', 'select', 'full', ['full', 'none'], 'sheetTabMenuPreset'],
     ['spreadsheet.filterMenuPreset', 'preset', 'public-prop', 'select', 'full', ['full', 'none'], 'filterMenuPreset'],
   ], 'supported', 'primitive'),
-  section('map', 'Map', 'Data Display', 'Plots pins or choropleth regions on a tiled map with a list fallback.', 'Tabular coordinates that do not need geography.', [['map viewport', 'pins or regions'], ['tile provider', 'cluster', 'fallback list']], ['Blocking the page when Leaflet is unavailable', 'Color-only region distinction'], DATA_EVIDENCE, [
+  section('map', 'Map', 'Data Display', 'Plots pins or choropleth regions on a tiled map with a list fallback.', [['map viewport', 'pins or regions'], ['tile provider', 'cluster', 'fallback list']], ['Blocking the page when Leaflet is unavailable', 'Color-only region distinction'], DATA_EVIDENCE, [
     ['map.kind', 'preset', 'catalog-only', 'segmented', 'pin', ['pin', 'choropleth']],
     ['map.tileProvider', 'appearance', 'public-prop', 'segmented', 'osm', ['osm', 'mapbox', 'google'], 'tileProvider'],
     ['map.clusterMarkers', 'behavior', 'public-prop', 'checkbox', false, bool, 'clusterMarkers', { enabledWhen: { optionId: 'map.kind', equals: 'pin' } }],
     ['map.height', 'layout', 'public-prop', 'number-step', 280, [200, 280, 360], 'height'],
   ], 'supported', 'primitive'),
-  section('codes', 'QR & Barcode', 'Data Display', 'Renders scannable QR and linear barcodes from a string value.', 'Decorative marks that are not meant to scan.', [['code graphic', 'value'], ['download', 'logo overlay', 'human-readable text']], ['Empty value with no placeholder', 'Invalid barcode payloads hidden from the operator'], DATA_EVIDENCE, [
+  section('codes', 'QR & Barcode', 'Data Display', 'Renders scannable QR and linear barcodes from a string value.', [['code graphic', 'value'], ['download', 'logo overlay', 'human-readable text']], ['Empty value with no placeholder', 'Invalid barcode payloads hidden from the operator'], DATA_EVIDENCE, [
     ['codes.kind', 'preset', 'catalog-only', 'segmented', 'qr', ['qr', 'barcode']],
     ['codes.value', 'content', 'public-prop', 'text', 'https://appendO.dev', undefined, 'value'],
     ['codes.size', 'layout', 'public-prop', 'number-step', 160, [120, 160, 200], 'size'],
@@ -1119,7 +1116,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['codes.format', 'appearance', 'public-prop', 'select', 'CODE128', ['CODE128', 'EAN13', 'UPC'], 'format', { enabledWhen: { optionId: 'codes.kind', equals: 'barcode' } }],
     ['codes.showValue', 'content', 'public-prop', 'checkbox', true, bool, 'showValue', { enabledWhen: { optionId: 'codes.kind', equals: 'barcode' } }],
   ], 'supported', 'primitive'),
-  section('media-players', 'Media Players', 'Data Display', 'Plays video or audio with native controls and optional captions, poster, waveform, and speed.', 'Decorative motion that belongs in Creative scenes.', [['media element', 'controls'], ['poster', 'captions', 'waveform', 'speed']], ['Autoplay with sound', 'Missing captions for spoken video'], DATA_EVIDENCE, [
+  section('media-players', 'Media Players', 'Data Display', 'Plays video or audio with native controls and optional captions, poster, waveform, and speed.', [['media element', 'controls'], ['poster', 'captions', 'waveform', 'speed']], ['Autoplay with sound', 'Missing captions for spoken video'], DATA_EVIDENCE, [
     ['mediaPlayers.kind', 'preset', 'catalog-only', 'segmented', 'video', ['video', 'audio']],
     ['mediaPlayers.controls', 'behavior', 'public-prop', 'checkbox', true, bool, 'controls', { enabledWhen: { optionId: 'mediaPlayers.kind', equals: 'video' } }],
     ['mediaPlayers.loop', 'behavior', 'public-prop', 'checkbox', false, bool, 'loop'],
@@ -1135,7 +1132,6 @@ const PRIMITIVE_AS_SECTIONS: readonly SectionDefinition[] = PRIMITIVE_SECTION_DE
     definition.label,
     'Primitives',
     definition.purpose,
-    'A different host or a hand-rolled substitute.',
     [[definition.label], []],
     ['Do not invent a parallel host outside this catalog section'],
     PRIMITIVE_SECTION_EVIDENCE,
@@ -1261,8 +1257,6 @@ export const CATALOG_SECTION_COMPONENTS = ALL_SECTION_DEFINITIONS.map((definitio
     kind: definition.kind,
     maturity: definition.maturity,
     publicExportIds: KNOWN_PUBLIC_EXPORTS_BY_SECTION[definition.id] ?? [],
-    useWhen: [definition.purpose],
-    avoidWhen: [definition.avoid],
     anatomy: {
       required: definition.anatomy[0],
       optional: definition.anatomy[1],

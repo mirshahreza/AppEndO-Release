@@ -1,3 +1,4 @@
+import { useCultureT } from '../../core/culture/CultureContext';
 import React from 'react';
 import { cn } from '../../lib/utils';
 import { PAGE_GUIDE_EN } from '../../core/culture/translations/pageGuideEn';
@@ -21,8 +22,6 @@ export type ToolbarFilterRadioGroupProps = {
   className?: string;
 };
 
-const TOOLBAR_FILTER_RADIO_ALL_LABEL = 'All';
-
 export const TOOLBAR_FILTER_RADIO_ALL_VALUE = '';
 
 const TOOLBAR_FILTER_RADIO_ITEM_CLASS =
@@ -38,7 +37,9 @@ export const ToolbarFilterRadioGroup: React.FC<ToolbarFilterRadioGroupProps> = (
   ariaLabel = 'Filter options',
   hint,
   className,
-}) => (
+}) => {
+  const t = useCultureT();
+  return (
   <div
     className={cn(PAGE_TOOLBAR_FILTER_CHECKBOX_GROUP_CLASS, className)}
     role="radiogroup"
@@ -59,7 +60,7 @@ export const ToolbarFilterRadioGroup: React.FC<ToolbarFilterRadioGroupProps> = (
       )}
       onClick={() => onChange('')}
     >
-      {TOOLBAR_FILTER_RADIO_ALL_LABEL}
+      {t('grid.filter.all')}
     </NativeButton>
     {options.map((option) => (
       <NativeButton
@@ -82,4 +83,5 @@ export const ToolbarFilterRadioGroup: React.FC<ToolbarFilterRadioGroupProps> = (
       </NativeButton>
     ))}
   </div>
-);
+  );
+};

@@ -6,6 +6,7 @@ import { getBaseComponentsSectionGuideHint, getBaseComponentsSectionLabel } from
 import { getBaseComponentsSectionTheme } from '../baseComponentsSectionTheme';
 import { BASE_COMPONENTS_TITLE_CLASS } from '../baseComponentsVisualTokens';
 import { useBaseComponentsPageHeader } from './BaseComponentsPageHeaderContext';
+import { BaseComponentsUsageButton } from './BaseComponentsUsageButton';
 
 type BaseComponentsHeaderProps = {
   page: BaseComponentsPageModel;
@@ -27,6 +28,7 @@ export const BaseComponentsHeader: React.FC<BaseComponentsHeaderProps> = ({ page
       actions={(
         <span className="flex flex-wrap items-center gap-2">
           <CatalogSpecimenCodeBadge code={sectionSpecimenCode} />
+          <BaseComponentsUsageButton sectionId={page.activeSection} sectionLabel={sectionLabel} />
           {actions}
         </span>
       )}

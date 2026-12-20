@@ -15,6 +15,7 @@ const pageModuleRows: Array<{
   enabled: boolean;
 }> = [];
 let nextBindingId = 100;
+const insertedPageModules: Array<{ pageKey: string; loaderKind: string; loaderRef: string }> = [];
 
 vi.mock('../../../../core/platform-registry/PlatformRegistryFileStore', () => ({
   listNavigationFiles: () => [],
@@ -66,7 +67,9 @@ vi.mock('../../../domain/platform', () => ({
     const index = bindingRows.findIndex((row) => row.id === id);
     if (index >= 0) bindingRows.splice(index, 1);
   },
-  insertPlatformPageModule: async () => undefined,
+  insertPlatformPageModule: async (input: { pageKey: string; loaderKind: string; loaderRef: string }) => {
+    insertedPageModules.push(input);
+  },
   updatePlatformPageModule: async () => undefined,
   updatePlatformShell: async (
     shellKey: string,
@@ -122,6 +125,7 @@ describe('compileExperienceManifest', () => {
     bindingRows.length = 0;
     pageModuleRows.length = 0;
     nextBindingId = 100;
+    insertedPageModules.length = 0;
     vi.mocked(writeNavigationFile).mockClear();
 
     shellRows.push({
@@ -183,6 +187,30 @@ describe('compileExperienceManifest', () => {
     });
     expect(writeNavigationFile).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'studio', groups: expect.any(Array) }),
+    );
+  });
+
+  it('stores a package:<id>:<pageKey> page as the <id>:<pageKey> the client loads (#111)', async () => {
+    const manifest: ExperienceManifest = {
+      id: 'admin',
+      cultureId: 'us',
+      portals: [
+        defaultHomePortal(),
+        {
+          segment: 'studio',
+          name: 'Studio',
+          shellKey: 'studio',
+          navigationRef: 'studio',
+          enabled: true,
+          pages: [{ path: 'studio/orders', pageKey: 'acme-orders', loaderRef: 'package:acme:acme-orders' }],
+        },
+      ],
+    };
+
+    await compileExperienceManifest(manifest, actor);
+
+    expect(insertedPageModules).toContainEqual(
+      expect.objectContaining({ pageKey: 'acme-orders', loaderKind: 'package', loaderRef: 'acme:acme-orders' }),
     );
   });
 

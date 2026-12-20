@@ -64,9 +64,18 @@ const runNodeScript = (scriptRel: string): void => {
   }
 };
 
+/**
+ * The client build holds every module a package may import (#111) and outgrows Node's default heap.
+ * An explicit --max-old-space-size in NODE_OPTIONS wins.
+ */
+const VITE_BUILD_HEAP_MB = 8192;
+
+export const viteBuildNodeArgs = (nodeOptions = process.env.NODE_OPTIONS ?? ''): string[] =>
+  /--max-old-space-size/.test(nodeOptions) ? [] : [`--max-old-space-size=${VITE_BUILD_HEAP_MB}`];
+
 const runViteBuild = (): void => {
   const viteBin = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
-  const child = spawnSync(process.execPath, [viteBin, 'build'], {
+  const child = spawnSync(process.execPath, [...viteBuildNodeArgs(), viteBin, 'build'], {
     cwd: root,
     env: process.env,
     encoding: 'utf8',
@@ -103,6 +112,7 @@ export async function runBuildApp(
   if (plan.action === 'reuse-ui') {
     console.log(`[build-app] Reusing client dist (${plan.reason}); rebuilding server bundle only.`);
     await runServerBundle();
+    nodeWithTsx('scripts/write-package-ui-internal-exports.ts');
     return;
   }
 
@@ -113,6 +123,7 @@ export async function runBuildApp(
   const currentHash = hashPlatformUiInputs(repoRoot);
   writePlatformUiBuildStamp(repoRoot, currentHash);
   await runPostViteArtifacts();
+  nodeWithTsx('scripts/write-package-ui-internal-exports.ts');
 }
 
 const invokedAsCli = (): boolean => {

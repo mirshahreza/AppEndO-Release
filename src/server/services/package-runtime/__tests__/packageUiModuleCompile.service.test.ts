@@ -362,7 +362,10 @@ export default function Widget() {
     );
 
     const compiled = await compilePackageUiModuleFile(entryPath, fs.statSync(entryPath).mtimeMs);
-    for (const specifier of PACKAGE_UI_INTERNAL_MODULE_SPECIFIERS) {
+    const fixtureSource = fs.readFileSync(entryPath, 'utf8');
+    const imported = PACKAGE_UI_INTERNAL_MODULE_SPECIFIERS.filter((specifier) => fixtureSource.includes(`'${specifier}'`));
+    expect(imported).toHaveLength(16);
+    for (const specifier of imported) {
       expect(compiled).toContain(`AppInternalModules?.[${JSON.stringify(specifier)}]`);
     }
     expect(compiled).toContain('UiInput');

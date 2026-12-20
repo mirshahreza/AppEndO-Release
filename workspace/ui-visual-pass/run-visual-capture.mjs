@@ -1,5 +1,5 @@
 /**
- * Capture-only queue for appendo-qa-ui-visual-pass (critic stays agent-driven).
+ * Capture-only queue for the appendo-ui review mode (critic stays agent-driven).
  * Usage: set VISUAL_ROUTES=/studio/users,/studio/roles  or VISUAL_PAGE_KEY=users
  *        node workspace/ui-visual-pass/run-visual-capture.mjs
  */

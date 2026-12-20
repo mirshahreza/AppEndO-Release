@@ -32,12 +32,39 @@ function entryFromExports(exportsField: unknown, depth = 0): string | null {
   return null;
 }
 
-export function resolveInstalledPackageEntry(specifier: string): string {
-  const packageDir = path.join(process.cwd(), 'node_modules', specifier);
-  const packageJsonPath = path.join(packageDir, 'package.json');
-  if (!fs.existsSync(packageJsonPath)) {
-    throw new Error(`Installed package "${specifier}" was not found at ${packageDir}.`);
+/**
+ * Folders that may hold the package: `<cwd>/node_modules` (the repository and the deploy tree), then every
+ * `node_modules` above the running server bundle, as Node resolves. A platform installed from the
+ * `@appendo/platform` tarball runs from a package's working folder, and its dependencies sit in that
+ * package's `node_modules`, above `node_modules/@appendo/platform/dist/server.cjs` (#111).
+ */
+export function installedPackageDirCandidates(
+  specifier: string,
+  cwd: string = process.cwd(),
+  entryScript: string | undefined = process.argv[1],
+): string[] {
+  const dirs = [path.join(cwd, 'node_modules', specifier)];
+  if (entryScript) {
+    let dir = path.dirname(path.resolve(entryScript));
+    for (;;) {
+      if (path.basename(dir) !== 'node_modules') dirs.push(path.join(dir, 'node_modules', specifier));
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
   }
+  return [...new Set(dirs)];
+}
+
+export function resolveInstalledPackageEntry(
+  specifier: string,
+  candidates: string[] = installedPackageDirCandidates(specifier),
+): string {
+  const packageDir = candidates.find((dir) => fs.existsSync(path.join(dir, 'package.json')));
+  if (!packageDir) {
+    throw new Error(`Installed package "${specifier}" was not found in ${candidates.join(', ')}.`);
+  }
+  const packageJsonPath = path.join(packageDir, 'package.json');
 
   const pkg = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')) as {
     exports?: unknown;

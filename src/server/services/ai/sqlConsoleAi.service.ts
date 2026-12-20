@@ -22,7 +22,20 @@ import {
 } from '../../utils/sqlSchemaSemantics';
 import type { DataSourcesService } from '../data-sources.service';
 import * as dbEnrichmentRepository from '../../domain/db-enrichment/dbEnrichmentRepository';
-import type { DbEnrichmentKnowledge } from '../../../shared/api/contracts/db-enrichment';
+import { DEFAULT_DB_ENRICHMENT_SETTINGS, type DbEnrichmentKnowledge, type DbEnrichmentSettings } from '../../../shared/api/contracts/db-enrichment';
+import type { ChatWithToolsMessage } from '../../../core/ai/IAiProvider';
+import {
+  sqlConsoleToolsFor,
+  checkSql,
+  describeSqlCheck,
+  knownObjectNames,
+  linkSchema,
+  runSqlConsoleTool,
+  type QueryableObject,
+  type SqlCheck,
+  type SqlConsoleToolContext,
+} from './sqlConsoleKnowledge';
+import { describeVerifiedSqlExamples, findVerifiedSqlExamples, type VerifiedSqlExample } from './sqlConsoleVerifiedExamples';
 import { listEdgeModels } from '../data-api/edgeModelStore';
 import {
   maskPersonalValues,
@@ -37,15 +50,11 @@ const MAX_HISTORY_ITEMS = 20;
 const MAX_PROMPT_CHARS = 4_000;
 const MAX_RESULT_PREVIEW_CHARS = 4_000;
 
-/**
- * Below this many tables/views, every single one gets full columns embedded -
- * no ranking, no omissions, guaranteed complete recall. Configured chat models here
- * have 1M-token context windows, so this can be generous; it only falls back to
- * lexical ranking for genuinely huge schemas.
+/*
+ * #112 Phase 5b — how many tables/views are shown before picking, how many picked ones get their
+ * columns, and the knowledge confidence floor come from the data source's DB Enrichment settings
+ * (`sqlConsole`). Below the threshold every object gets full columns: complete recall.
  */
-const MAX_SCHEMA_OBJECTS_BEFORE_RANKING = 200;
-/** Above that, how many top-scoring objects still get full columns. */
-const MAX_SCHEMA_OBJECTS_WITH_COLUMNS = 80;
 const MAX_COLUMNS_PER_OBJECT = 40;
 /** Caps concurrent column-introspection queries against the target DB when a schema is huge. */
 const SCHEMA_INTROSPECTION_CONCURRENCY = 12;
@@ -149,14 +158,24 @@ const scoreObjectName = (name: string, promptTokens: Set<string>): number => {
   return score;
 };
 
-type QueryableObject = { name: string; objectType: 'TABLE' | 'VIEW' };
+type SchemaContext = {
+  dialectLabel: string;
+  schemaText: string;
+  queryable: QueryableObject[];
+  knowledgeByObject: Map<string, DbEnrichmentKnowledge>;
+  /** How the tables shown with columns were picked. */
+  linking: 'all' | 'index' | 'names';
+};
 
 const buildSchemaContext = async (
   dataSourcesService: DataSourcesService,
   dataSourceId: string,
-  promptTokens: Set<string>,
+  prompt: string,
   privacy: ModelPrivacyPolicy,
-): Promise<{ dialectLabel: string; schemaText: string }> => {
+  settings: DbEnrichmentSettings,
+): Promise<SchemaContext> => {
+  const promptTokens = tokenizePrompt(prompt);
+  const { rankingThreshold, objectsWithColumns, knowledgeMinConfidence, useIndex, termsInContext } = settings.sqlConsole;
   const sources = dataSourcesService.list({}).body.items;
   const source = sources.find((item) => item.id === dataSourceId);
   if (!source) {
@@ -169,14 +188,32 @@ const buildSchemaContext = async (
     ...catalog.VIEW.map((name) => ({ name, objectType: 'VIEW' as const })),
   ];
 
+  // #112 Phase 5b — the index finds the tables a question is about by words and meaning, and the
+  // glossary terms it uses; without an index the names alone rank them, as before.
+  const link = useIndex
+    ? await linkSchema({ dataSourceId, prompt, queryable, termsInContext })
+    : null;
+  let linking: SchemaContext['linking'] = 'all';
   let withColumns = queryable;
   let omittedNames: string[] = [];
-  if (queryable.length > MAX_SCHEMA_OBJECTS_BEFORE_RANKING) {
+  if (queryable.length > rankingThreshold) {
     const ranked = queryable
       .map((item) => ({ item, score: scoreObjectName(item.name, promptTokens) }))
       .sort((left, right) => right.score - left.score);
-    const top = ranked.filter((entry) => entry.score > 0).slice(0, MAX_SCHEMA_OBJECTS_WITH_COLUMNS);
-    withColumns = (top.length > 0 ? top : ranked.slice(0, MAX_SCHEMA_OBJECTS_WITH_COLUMNS)).map((entry) => entry.item);
+    const byNames = ranked.filter((entry) => entry.score > 0).map((entry) => entry.item);
+    if (link && link.ranked.length > 0) {
+      // Index picks first; a table the question names that the index missed still gets in.
+      const picked = new Map<string, QueryableObject>();
+      for (const item of [...link.ranked, ...byNames]) {
+        if (picked.size >= objectsWithColumns) break;
+        picked.set(`${item.objectType}:${item.name}`, item);
+      }
+      withColumns = [...picked.values()];
+      linking = 'index';
+    } else {
+      withColumns = (byNames.length > 0 ? byNames : ranked.map((entry) => entry.item)).slice(0, objectsWithColumns);
+      linking = 'names';
+    }
     const keep = new Set(withColumns.map((item) => `${item.objectType}:${item.name}`));
     omittedNames = queryable
       .filter((item) => !keep.has(`${item.objectType}:${item.name}`))
@@ -205,7 +242,7 @@ const buildSchemaContext = async (
   // decent confidence, its one-line "meaning" rides along the plain name:type column entry.
   // Structure (columns/types/PK) always still comes from live introspection above - enrichment
   // is never the source of truth for structure, only for meaning, so schema drift can't go stale.
-  const MIN_KNOWLEDGE_CONFIDENCE = 0.7;
+  const MIN_KNOWLEDGE_CONFIDENCE = knowledgeMinConfidence;
   const knowledgeList = await dbEnrichmentRepository.listKnowledgeForDataSource(dataSourceId).catch((): DbEnrichmentKnowledge[] => []);
   const knowledgeByObject = new Map(knowledgeList.map((entry) => [`${entry.objectType}:${entry.objectName}`, entry]));
 
@@ -260,7 +297,7 @@ const buildSchemaContext = async (
     const sourceColumnKnowledge = sourceKnowledge?.columns.find((column) => column.columnName === edge.fromColumn);
     if (
       sourceColumnKnowledge
-      && sourceColumnKnowledge.confidence >= 0.7
+      && sourceColumnKnowledge.confidence >= MIN_KNOWLEDGE_CONFIDENCE
       && sourceColumnKnowledge.valueGlossary?.length
     ) {
       return `Reference data for ${edge.toTable} (values used by ${edge.fromTable}.${edge.fromColumn}, from DB Enricher, use these exact stored values, do not guess): ${JSON.stringify(sourceColumnKnowledge.valueGlossary)}`;
@@ -287,6 +324,10 @@ const buildSchemaContext = async (
 
   lines.push(...referenceDataLines);
 
+  if (link && link.termLines.length > 0) {
+    lines.push(`Business terms of this database (from DB Enrichment; use them to read the request): ${link.termLines.join(' | ')}`);
+  }
+
   if (omittedNames.length > 0) {
     lines.push(`Other tables/views without columns shown here - mention one by name if you need it: ${omittedNames.join(', ')}`);
   }
@@ -300,7 +341,55 @@ const buildSchemaContext = async (
   return {
     dialectLabel: source.type,
     schemaText: lines.join('\n') || '(no tables or views found)',
+    queryable,
+    knowledgeByObject,
+    linking,
   };
+};
+
+const TOOL_PHASE_SYSTEM = `You prepare an answer for the AppEndO SQL Console. Before the answer is written, look up what you need with the tools: search the documented knowledge for the tables and columns the request is about, describe a table you will use, sample the stored values of a column you will filter on, and check a draft statement with validate_sql. A verified example in the request that matches it is already the answer to follow; look up only what it does not settle. When a table, column or coded value the request depends on stays unclear after looking it up, and report_ambiguity is available, report it once for a person to answer, then go on with your best reading. Use few lookups. When you know enough, reply with one or two plain sentences on what you found (names, values, join keys) and no SQL.`;
+
+const MAX_FINDINGS_CHARS = 8_000;
+
+/**
+ * #112 Phase 5b — up to the settings' number of steps, the chat model looks things up with the
+ * tools; what it found goes into the answer's context. Any failure leaves the findings empty.
+ */
+const runToolPhase = async (input: {
+  modelId: string;
+  messages: ChatMessage[];
+  context: SqlConsoleToolContext;
+  maxSteps: number;
+}): Promise<string> => {
+  let provider;
+  try {
+    provider = aiManager.resolveModel(input.modelId).provider;
+  } catch {
+    return '';
+  }
+  if (!provider?.chatWithTools) return '';
+  const conversation: ChatWithToolsMessage[] = [...input.messages];
+  const findings: string[] = [];
+  try {
+    for (let step = 0; step < input.maxSteps; step += 1) {
+      const result = await provider.chatWithTools(conversation, sqlConsoleToolsFor(input.context.settings), TOOL_PHASE_SYSTEM);
+      const calls = result.toolCalls ?? [];
+      if (calls.length === 0) {
+        if (result.text?.trim()) findings.push(`Summary: ${result.text.trim()}`);
+        break;
+      }
+      conversation.push({ role: 'assistant', content: result.text ?? '', toolCalls: calls, ...(result.providerContent ? { providerContent: result.providerContent } : {}) });
+      for (const call of calls) {
+        const output = await runSqlConsoleTool(input.context, call);
+        conversation.push({ role: 'tool', toolCallId: call.id, name: call.name, content: output });
+        findings.push(`${call.name}(${JSON.stringify(call.args)}):\n${output}`);
+      }
+    }
+  } catch {
+    // The answer is still written, from the schema summary alone or with what was found so far.
+  }
+  const text = findings.join('\n\n');
+  return text.length > MAX_FINDINGS_CHARS ? `${text.slice(0, MAX_FINDINGS_CHARS)}…` : text;
 };
 
 export class SqlConsoleAiService {
@@ -336,7 +425,9 @@ export class SqlConsoleAiService {
 
     const dataSourceId = typeof params.dataSourceId === 'string' ? params.dataSourceId.trim() : '';
     const allowWrite = params.allowWrite === true;
-    const promptTokens = tokenizePrompt(prompt);
+    const enrichmentSettings = dataSourceId
+      ? await dbEnrichmentRepository.getSettings(dataSourceId).catch(() => DEFAULT_DB_ENRICHMENT_SETTINGS)
+      : null;
 
     const privacy = resolveModelPrivacyPolicy(settings, modelId);
     // #31 decision 27 — the operator's last result reaches a cloud model with personal values masked.
@@ -355,8 +446,16 @@ export class SqlConsoleAiService {
         '',
       );
     }
-    if (dataSourceId) {
-      const { dialectLabel, schemaText } = await buildSchemaContext(this.dataSourcesService, dataSourceId, promptTokens, privacy);
+    let schema: SchemaContext | null = null;
+    let examples: VerifiedSqlExample[] = [];
+    if (dataSourceId && enrichmentSettings) {
+      schema = await buildSchemaContext(this.dataSourcesService, dataSourceId, prompt, privacy, enrichmentSettings);
+      // #112 Phase 5c — verified queries of this data source, closest first, as examples.
+      examples = await findVerifiedSqlExamples({ dataSourceId, prompt, settings: enrichmentSettings }).catch(() => []);
+      if (examples.length > 0) {
+        contentSections.unshift(describeVerifiedSqlExamples(examples), '');
+      }
+      const { dialectLabel, schemaText } = schema;
       contentSections.unshift(
         'Current editor SQL:',
         '```sql',
@@ -380,26 +479,97 @@ export class SqlConsoleAiService {
       { role: 'user', content: contentSections.join('\n') },
     ];
 
-    const completion = await completeDraftTask({
-      route: routeDraftTask('sql-console-draft', modelId, requestedModelId, settings),
-      messages,
-      system: buildSqlConsoleAssistSystemPrompt(allowWrite),
-      schema: sqlConsoleAssistAnswerSchema,
-      schemaName: 'sql_console_draft',
-    });
-    const parsed = parseRemoteAssistResponse(completion.text);
+    const toolContext: SqlConsoleToolContext | null = schema && enrichmentSettings ? {
+      dataSourcesService: this.dataSourcesService,
+      dataSourceId,
+      dialect: schema.dialectLabel,
+      queryable: schema.queryable,
+      allowWrite,
+      privacy,
+      settings: enrichmentSettings,
+      knowledgeByObject: schema.knowledgeByObject,
+      prompt,
+      reportedQuestionIds: [],
+    } : null;
 
-    const validCommands = parsed.commands.filter((command) => validateExecuteDataSourceSql(command, { allowWrite }).ok);
+    // #112 Phase 5b — lookups before the answer, when the settings allow them.
+    let lookups = 0;
+    if (toolContext && enrichmentSettings?.sqlConsole.tools) {
+      const findings = await runToolPhase({ modelId, messages, context: toolContext, maxSteps: enrichmentSettings.sqlConsole.maxToolSteps });
+      if (findings) {
+        lookups = findings.split('\n\n').filter((part) => !part.startsWith('Summary:')).length;
+        const last = messages[messages.length - 1];
+        messages[messages.length - 1] = {
+          ...last,
+          content: `${last.content}\n\nWhat lookups found (use it to write correct SQL; do not repeat it in text). It never replaces the answer: still write the statement the request asks for, even when the sampled values suggest it would return no rows.\n${findings}`,
+        };
+      }
+    }
+
+    const route = routeDraftTask('sql-console-draft', modelId, requestedModelId, settings);
+    const system = buildSqlConsoleAssistSystemPrompt(allowWrite);
+    const draft = async (conversation: ChatMessage[]) => {
+      const completion = await completeDraftTask({
+        route,
+        messages: conversation,
+        system,
+        schema: sqlConsoleAssistAnswerSchema,
+        schemaName: 'sql_console_draft',
+      });
+      return { completion, parsed: parseRemoteAssistResponse(completion.text) };
+    };
+
+    let { completion, parsed } = await draft(messages);
+    let validCommands = parsed.commands.filter((command) => validateExecuteDataSourceSql(command, { allowWrite }).ok);
+
+    // #112 Phase 5b — every statement is checked without running it; a failed one goes back to
+    // the model with the database's message, up to the settings' number of rounds.
+    let checks: Array<SqlCheck & { command: string }> = [];
+    if (toolContext && enrichmentSettings?.sqlConsole.validateSql) {
+      const knownObjects = knownObjectNames(toolContext.queryable);
+      const runChecks = async (commands: string[]) => Promise.all(commands.map(async (command) => ({
+        command,
+        ...(await checkSql({ dataSourcesService: this.dataSourcesService, dataSourceId, dialect: toolContext.dialect, sql: command, allowWrite, knownObjects })),
+      })));
+      checks = await runChecks(validCommands);
+      let conversation = messages;
+      for (let round = 0; round < enrichmentSettings.sqlConsole.repairRounds && checks.some((check) => !check.ok); round += 1) {
+        const failures = checks.filter((check) => !check.ok).map((check) => `- ${check.command}\n  ${describeSqlCheck(check)}`).join('\n');
+        conversation = [
+          ...conversation,
+          { role: 'assistant', content: completion.text },
+          { role: 'user', content: `These statements failed the check before running:\n${failures}\nReturn the whole answer again with every statement fixed (same JSON shape). Use only tables and columns from the schema summary.` },
+        ];
+        ({ completion, parsed } = await draft(conversation));
+        validCommands = parsed.commands.filter((command) => validateExecuteDataSourceSql(command, { allowWrite }).ok);
+        checks = await runChecks(validCommands);
+      }
+    }
+
     const droppedCount = parsed.commands.length - validCommands.length;
-    const text = droppedCount > 0 && validCommands.length === 0
-      ? [parsed.text, 'The suggested SQL was not a read-only statement, so it was withheld.'].filter(Boolean).join('\n\n')
-      : parsed.text;
+    const failedChecks = checks.filter((check) => !check.ok);
+    const text = [
+      droppedCount > 0 && validCommands.length === 0
+        ? [parsed.text, 'The suggested SQL was not a read-only statement, so it was withheld.'].filter(Boolean).join('\n\n')
+        : parsed.text,
+      failedChecks.length > 0
+        ? `Check before running: ${failedChecks.map((check) => describeSqlCheck(check)).join(' ')}`
+        : '',
+    ].filter(Boolean).join('\n\n');
 
     return {
       body: {
         text,
         commands: validCommands,
         modelId: completion.modelId,
+        // #112 Phase 5b — how the tables were picked, the lookups made, and each statement's check.
+        knowledge: schema ? {
+          linking: schema.linking,
+          lookups,
+          examples: examples.map((example) => example.id),
+          reportedQuestions: toolContext?.reportedQuestionIds ?? [],
+        } : null,
+        checks: checks.map((check) => ({ command: check.command, ok: check.ok, checked: check.checked, errors: check.errors })),
       },
     };
   }

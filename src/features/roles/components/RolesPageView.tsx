@@ -23,8 +23,6 @@ export const RolesPageView: React.FC<RolesPageViewProps> = ({ page }) => (
       onAddRole={page.openCreateModal}
       onRefresh={page.retryLoadRoles}
       isRefreshing={page.isRefreshingRoles}
-      rowCount={page.rowCount}
-      showRowCount={!page.isLoading && !page.isError}
     />
 
     <RolesTableGrid
@@ -36,6 +34,7 @@ export const RolesPageView: React.FC<RolesPageViewProps> = ({ page }) => (
       columns={page.gridColumns}
       rows={page.displayRoles}
       getCardRowActions={page.getCardRowActions}
+      rowCount={page.rowCount}
     />
 
     <RoleCreateModal

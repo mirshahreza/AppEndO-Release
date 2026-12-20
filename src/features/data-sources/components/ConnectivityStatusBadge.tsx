@@ -1,5 +1,6 @@
 import React from 'react';
 import type { DataSourceStatus } from '../../../shared/api/contracts/data-sources/types';
+import { useCultureT } from '../../../core/culture/CultureContext';
 
 export const DATA_SOURCE_CARD_BADGE_BASE_CLASS =
   'inline-flex h-5 items-center rounded px-2 text-[10px] font-semibold uppercase tracking-wide leading-none';
@@ -8,7 +9,9 @@ type ConnectivityStatusBadgeProps = {
   status: DataSourceStatus;
 };
 
-const ConnectivityStatusBadge: React.FC<ConnectivityStatusBadgeProps> = ({ status }) => (
+const ConnectivityStatusBadge: React.FC<ConnectivityStatusBadgeProps> = ({ status }) => {
+  const t = useCultureT();
+  return (
   <span
     className={`${DATA_SOURCE_CARD_BADGE_BASE_CLASS} ${
       status === 'connected'
@@ -20,6 +23,7 @@ const ConnectivityStatusBadge: React.FC<ConnectivityStatusBadgeProps> = ({ statu
             : 'bg-slate-100 text-slate-700'
     }`}
   >
-    {status}
+    {t(`dataSources.status.${status}`)}
   </span>
-);
+  );
+};

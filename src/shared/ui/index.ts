@@ -7,7 +7,6 @@ export {
   TYPE_FIELD_LABEL_CLASS,
   TYPE_FIELD_VALUE_CLASS,
   TYPE_IDENTIFIER_CLASS,
-  TYPE_MICRO_CLASS,
   TYPE_PAGE_TITLE_CLASS,
   TYPE_SECTION_TITLE_CLASS,
 } from './typographyRoles';
@@ -162,7 +161,30 @@ export {
   type ToolboxPanelShellProps,
 } from './ToolboxPanelShell';
 export { PageHeaderToolbar, type PageHeaderToolbarProps } from './PageHeaderToolbar';
-export { ToolbarActionGroup, type ToolbarActionGroupProps, type ToolbarActionItem } from './ToolbarActionGroup';
+export {
+  planToolbarActions,
+  ToolbarActionGroup,
+  TOOLBAR_MAX_VISIBLE_ACTIONS,
+  type ToolbarActionGroupProps,
+  type ToolbarActionItem,
+  type ToolbarActionPlan,
+  type ToolbarActionPriority,
+  type ToolbarIconOnlyKind,
+} from './ToolbarActionGroup';
+export {
+  BORDER_DEFAULT_CLASS,
+  BORDER_SUBTLE_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  NEUTRAL_BADGE_TONE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+  TEXT_SUBTLE_CLASS,
+} from './neutralTones';
+export { ToolbarBatchBar, type ToolbarBatchBarProps } from './ToolbarBatchBar';
+export { useToolbarRovingFocus, listToolbarRovingItems } from './useToolbarRovingFocus';
 export { ToolbarCreateControl, type ToolbarCreateControlProps, type ToolbarCreateItem } from './ToolbarCreateControl';
 export {
   ToolbarActionGroupWithRefresh,

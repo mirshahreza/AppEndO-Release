@@ -6,7 +6,9 @@ import { formatQueryError } from '../../../shared/api/client';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys';
 import { usePersistedListFilters, usePersistedListPaging } from '../../../shared/lib/usePersistedListPreferences';
 import type { AppTableGridColumnDef } from '../../../shared/lib/appTableGridQuery';
-import { gridActionsColumnWidth } from '../../../shared/lib/gridRowActions';
+import { gridActionsColumnWidthForOverlayLastColumn } from '../../../shared/lib/gridRowActions';
+import { formatRecordEventOccurredAt } from '../../../shared/lib/formatRecordEventValue';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS, TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { columnCommonKey, operationsKey } from '../../../core/culture/translations/cultureKeyHelpers';
 import { AppGridRowActions } from '../../../shared/ui';
@@ -32,15 +34,12 @@ function sanitizeFilters(raw: unknown): InAppNotificationsListFilters | null {
   };
 }
 
-const formatWhen = (iso: string): string => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
-};
+type ReadState = 'read' | 'seen' | 'unread';
 
-const readStateLabel = (row: InAppNotificationAdminRow): string => {
-  if (row.readAt) return 'Read';
-  if (row.seenAt) return 'Seen';
-  return 'Unread';
+const readStateOf = (row: InAppNotificationAdminRow): ReadState => {
+  if (row.readAt) return 'read';
+  if (row.seenAt) return 'seen';
+  return 'unread';
 };
 
 export function useInAppNotificationsAdminPage() {
@@ -122,10 +121,12 @@ export function useInAppNotificationsAdminPage() {
     {
       id: 'createdAt',
       label: t(columnCommonKey('created')),
-      width: 168,
+      width: 136,
       card: { role: 'meta' },
       renderCell: (row) => (
-        <span className="font-mono text-[11px] text-slate-500 whitespace-nowrap">{formatWhen(row.createdAt)}</span>
+        <span dir="ltr" className={`inline-block whitespace-nowrap font-mono text-xs tabular-nums ${TEXT_MUTED_CLASS}`}>
+          {formatRecordEventOccurredAt(row.createdAt)}
+        </span>
       ),
       sort: false,
       filter: false,
@@ -133,9 +134,11 @@ export function useInAppNotificationsAdminPage() {
     {
       id: 'username',
       label: t(columnCommonKey('user')),
-      width: 120,
+      width: 144,
       card: { role: 'subtitle' },
-      renderCell: (row) => <span className="text-slate-700">{row.username}</span>,
+      renderCell: (row) => (
+        <span dir="ltr" className={`inline-block max-w-full truncate align-bottom ${TEXT_DEFAULT_CLASS}`} title={row.username}>{row.username}</span>
+      ),
       sort: false,
       filter: false,
     },
@@ -144,7 +147,7 @@ export function useInAppNotificationsAdminPage() {
       label: t(columnCommonKey('title')),
       card: { role: 'title' },
       renderCell: (row) => (
-        <span className="block max-w-[280px] truncate font-medium text-slate-800" title={row.title}>
+        <span className={`block max-w-full truncate ${readStateOf(row) === 'unread' ? 'font-semibold' : 'font-normal'} ${TEXT_STRONG_CLASS}`} title={row.title}>
           {row.title}
         </span>
       ),
@@ -154,9 +157,11 @@ export function useInAppNotificationsAdminPage() {
     {
       id: 'source',
       label: t(columnCommonKey('source')),
-      width: 112,
       card: { role: 'field', label: t(columnCommonKey('source')) },
-      renderCell: (row) => <span className="font-mono text-[11px] text-slate-500">{row.source}</span>,
+      width: 144,
+      renderCell: (row) => (
+        <span dir="ltr" className={`inline-block max-w-full truncate align-bottom font-mono text-xs ${TEXT_MUTED_CLASS}`} title={row.source}>{row.source}</span>
+      ),
       sort: false,
       filter: false,
     },
@@ -165,7 +170,15 @@ export function useInAppNotificationsAdminPage() {
       label: t(operationsKey('inAppNotifications.readState')),
       width: 88,
       card: { role: 'meta' },
-      renderCell: (row) => <span className="text-xs text-slate-600">{readStateLabel(row)}</span>,
+      renderCell: (row) => {
+        const state = readStateOf(row);
+        return (
+          <span className={`inline-flex items-center gap-1.5 text-xs ${state === 'unread' ? TEXT_DEFAULT_CLASS : TEXT_MUTED_CLASS}`}>
+            {state === 'unread' ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-500" aria-hidden="true" /> : null}
+            {t(operationsKey(`inAppNotifications.state.${state}`))}
+          </span>
+        );
+      },
       sort: false,
       filter: false,
     },
@@ -173,7 +186,7 @@ export function useInAppNotificationsAdminPage() {
       id: 'actions',
       label: '',
       layout: { hideable: false, resizable: false },
-      width: gridActionsColumnWidth(1),
+      width: gridActionsColumnWidthForOverlayLastColumn(1),
       card: { role: 'actions' },
       renderCell: (row) => (
         <AppGridRowActions
@@ -181,12 +194,12 @@ export function useInAppNotificationsAdminPage() {
             {
               id: 'view',
               label: t(operationsKey('inAppNotifications.viewDetail')),
-              icon: <Eye className="h-3.5 w-3.5" />,
+              icon: <Eye className="h-3.5 w-3.5" aria-hidden="true" />,
               intent: 'view',
               onClick: () => openView(row),
             },
           ]}
-          align="start"
+          align="end"
         />
       ),
       sort: false,

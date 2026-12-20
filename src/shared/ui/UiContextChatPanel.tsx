@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  BadgeCheck,
   ChevronDown,
   HelpCircle,
   History,
@@ -224,6 +225,15 @@ export type UiContextChatPanelProps = {
   onStop?: () => void;
   stopTitle?: string;
   onRunCommand?: (request: UiContextChatRunCommandRequest) => Promise<void>;
+  /**
+   * A second action on each suggested command (e.g. "Approve"), next to Run. `prompt` is the user
+   * message the command answered.
+   */
+  commandExtraAction?: {
+    label: string;
+    title?: string;
+    onAction: (request: UiContextChatRunCommandRequest & { prompt: string }) => void;
+  };
   /** Host editor/source used to render chat code as a changed-line diff. */
   codeDiffBaseline?: string;
   /**
@@ -408,6 +418,7 @@ type ContextChatCommandCardProps = {
   failedLabel: string;
   pendingHint: string;
   onRun?: () => void;
+  extraAction?: { label: string; title?: string; onAction: () => void };
   diffAgainst?: string;
 };
 
@@ -419,9 +430,22 @@ const ContextChatCommandCard: React.FC<ContextChatCommandCardProps> = ({
   failedLabel,
   pendingHint,
   onRun,
+  extraAction,
   diffAgainst,
 }) => {
   const showRun = Boolean(onRun) && command.status !== 'running';
+  const extraButton = extraAction && command.status !== 'running' ? (
+    <AppButton
+      intent="utility"
+      size="sm"
+      className="h-6 min-h-0 px-2 text-xs"
+      title={extraAction.title}
+      onClick={extraAction.onAction}
+    >
+      <BadgeCheck className="h-3 w-3" />
+      {extraAction.label}
+    </AppButton>
+  ) : null;
   const statusLabel = command.status === 'pending' ? pendingHint : null;
 
   return (
@@ -434,6 +458,7 @@ const ContextChatCommandCard: React.FC<ContextChatCommandCardProps> = ({
         diffMode="always"
         actions={showRun && onRun ? (
           <div className="flex items-center gap-1.5">
+            {extraButton}
             {command.status === 'ran' ? (
               <span className="px-1 text-[10px] font-semibold text-emerald-700">{ranLabel}</span>
             ) : command.status === 'failed' ? (
@@ -454,7 +479,7 @@ const ContextChatCommandCard: React.FC<ContextChatCommandCardProps> = ({
             <Loader2 className="h-3 w-3 animate-spin" />
             {runningLabel}
           </span>
-        ) : null}
+        ) : extraButton}
       />
       {showRun && command.status === 'pending' && statusLabel ? (
         <p className="px-1 text-[10px] text-amber-700">{statusLabel}</p>
@@ -472,6 +497,7 @@ const ContextChatBubble: React.FC<{
   pendingHint: string;
   welcomeWarningText?: string;
   onRunCommand?: (command: UiContextChatCommand) => void;
+  commandExtraAction?: (command: UiContextChatCommand) => { label: string; title?: string; onAction: () => void } | undefined;
   codeDiffBaseline?: string;
 }> = ({
   message,
@@ -482,6 +508,7 @@ const ContextChatBubble: React.FC<{
   pendingHint,
   welcomeWarningText,
   onRunCommand,
+  commandExtraAction,
   codeDiffBaseline,
 }) => {
   const direction = useMemo(() => getChatTextDirection(message.text), [message.text]);
@@ -527,6 +554,7 @@ const ContextChatBubble: React.FC<{
               failedLabel={failedLabel}
               pendingHint={pendingHint}
               onRun={onRunCommand ? () => onRunCommand(command) : undefined}
+              extraAction={commandExtraAction?.(command)}
               diffAgainst={codeDiffBaseline}
             />
           ))}
@@ -755,6 +783,7 @@ const ChatPanelChrome: React.FC<ChatPanelChromeProps> = ({
   onStop,
   stopTitle = 'Stop',
   onRunCommand,
+  commandExtraAction,
   codeDiffBaseline,
   sessionHistory: sessionHistoryProp,
   sessionHistoryKey,
@@ -1349,7 +1378,7 @@ const ChatPanelChrome: React.FC<ChatPanelChromeProps> = ({
             'min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-0 pt-3',
             messageListClassName,
           )}>
-            {messages.map((message) => (
+            {messages.map((message, messageIndex) => (
               <ContextChatBubble
                 key={message.id}
                 message={message}
@@ -1362,6 +1391,15 @@ const ChatPanelChrome: React.FC<ChatPanelChromeProps> = ({
                 onRunCommand={onRunCommand ? (command) => {
                   void handleRunCommand(message.id, command);
                 } : undefined}
+                commandExtraAction={commandExtraAction && message.role === 'assistant' ? (command) => ({
+                  label: commandExtraAction.label,
+                  title: commandExtraAction.title,
+                  onAction: () => commandExtraAction.onAction({
+                    messageId: message.id,
+                    command,
+                    prompt: messages.slice(0, messageIndex).reverse().find((item) => item.role === 'user')?.text ?? '',
+                  }),
+                }) : undefined}
                 codeDiffBaseline={codeDiffBaseline}
               />
             ))}

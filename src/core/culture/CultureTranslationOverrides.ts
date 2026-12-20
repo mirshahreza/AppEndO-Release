@@ -10,15 +10,22 @@ import { loadBuiltinTranslationBundle } from './builtinTranslationLoader';
 
 let cultureOverridesByCultureId: PlatformCultureTranslationOverrides = {};
 let translationRuntimeRevision = 0;
+let packageTranslationsTag = '';
 
 export function getCultureTranslationOverridesRevision(): number {
   return translationRuntimeRevision;
+}
+
+/** Installed packages' translations tag from boot (#111). */
+export function getCulturePackageTranslationsTag(): string {
+  return packageTranslationsTag;
 }
 
 export function bootstrapCultureTranslationRuntime(
   meta?: PlatformCultureTranslationsBootMeta | null,
 ): void {
   cultureOverridesByCultureId = normalizeOverrides(meta?.cultureOverrides);
+  packageTranslationsTag = typeof meta?.packagesTag === 'string' ? meta.packagesTag : '';
   translationRuntimeRevision = typeof meta?.revision === 'number' && meta.revision > 0
     ? meta.revision
     : translationRuntimeRevision + 1;

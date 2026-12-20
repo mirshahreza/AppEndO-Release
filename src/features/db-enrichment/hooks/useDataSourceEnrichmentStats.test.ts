@@ -1,83 +1,74 @@
 import { describe, expect, it } from 'vitest';
-import type { DbEnrichmentQuestion, DbEnrichmentRun } from '../../../shared/api/contracts/db-enrichment';
+import type { DbEnrichmentMetrics, DbEnrichmentRun } from '../../../shared/api/contracts/db-enrichment';
 import { deriveDataSourceEnrichmentStats } from './useDataSourceEnrichmentStats';
 
 const completedRun: DbEnrichmentRun = {
   id: 1,
   dataSourceId: 'ds-1',
   scope: 'FULL',
+  mode: 'incremental',
   status: 'completed',
+  stage: 'finish',
   jobId: 9,
   modelId: 'gpt-test',
   tablesTotal: 10,
   tablesProcessed: 10,
   columnsResolved: 4,
   columnsAmbiguous: 2,
-  questionsCreated: 366,
+  questionsCreated: 3,
   overallConfidence: 0.3,
+  resourceStatus: [],
   progressLog: [],
   errorMessage: null,
+  limits: null,
+  pauseReason: null,
+  resumedFromRunId: null,
+  resumedByRunId: null,
+  usage: [],
   startedAt: '2024-06-15T09:00:00.000Z',
   finishedAt: '2024-06-15T10:00:00.000Z',
   createdAt: '2024-06-15T09:00:00.000Z',
 };
 
-const openQuestion = (objectName: string, index: number): DbEnrichmentQuestion => ({
-  id: index,
+const metrics: DbEnrichmentMetrics = {
   dataSourceId: 'ds-1',
-  runId: 1,
-  objectType: 'TABLE',
-  objectName,
-  columnName: null,
-  kind: 'table_purpose',
-  question: 'What is this table for?',
-  reason: [],
-  candidates: [],
-  status: 'open',
-  answer: null,
-  answeredBy: null,
-  answeredAt: null,
-  createdAt: '2024-06-15T10:00:00.000Z',
-});
+  readiness: 'usable',
+  coverage: 0.75,
+  confidence: 0.62,
+  verified: 0.1,
+  itemsTotal: 40,
+  itemsDescribed: 30,
+  itemsVerified: 4,
+  itemsOutOfScope: 2,
+  objectsTotal: 5,
+  byObjectType: [],
+  openQuestionCount: 2,
+  blockingQuestionCount: 1,
+  enrichedAt: '2024-06-15T10:00:00.000Z',
+  lastRun: completedRun,
+};
 
 describe('deriveDataSourceEnrichmentStats', () => {
-  it('keeps coverage, confidence, open questions, and finishedAt from a completed run', () => {
-    const stats = deriveDataSourceEnrichmentStats(
-      [completedRun],
-      [openQuestion('users', 1), openQuestion('orders', 2)],
-    );
+  it('takes coverage, confidence, verified share and questions from the server metrics', () => {
+    const stats = deriveDataSourceEnrichmentStats(metrics);
+    expect(stats.isReady).toBe(true);
+    expect(stats.readiness).toBe('usable');
+    expect(stats.coverage).toBe(0.75);
+    expect(stats.confidence).toBe(0.62);
+    expect(stats.verified).toBe(0.1);
+    expect(stats.itemsDescribed).toBe(30);
+    expect(stats.itemsTotal).toBe(40);
+    expect(stats.openQuestionCount).toBe(2);
     expect(stats.enrichedAt).toBe('2024-06-15T10:00:00.000Z');
-    expect(stats.coverage).toBe(1);
-    expect(stats.overallConfidence).toBe(0.3);
-    expect(stats.openQuestionCount).toBe(2);
+    expect(stats.columnsResolved).toBe(4);
+    expect(stats.columnsAmbiguous).toBe(2);
   });
 
-  it('falls back to the latest open question when no run timestamps exist', () => {
-    const stats = deriveDataSourceEnrichmentStats(
-      [],
-      [
-        openQuestion('users', 1),
-        { ...openQuestion('orders', 2), createdAt: '2024-07-01T12:00:00.000Z' },
-      ],
-    );
-    expect(stats.enrichedAt).toBe('2024-07-01T12:00:00.000Z');
-    expect(stats.openQuestionCount).toBe(2);
-  });
-
-  it('falls back to startedAt and unique question tables when the run is unfinished', () => {
-    const stats = deriveDataSourceEnrichmentStats(
-      [{
-        ...completedRun,
-        status: 'running',
-        tablesProcessed: 0,
-        overallConfidence: null,
-        finishedAt: null,
-      }],
-      [openQuestion('users', 1), openQuestion('users', 2), openQuestion('orders', 3)],
-    );
-    expect(stats.enrichedAt).toBe('2024-06-15T09:00:00.000Z');
-    expect(stats.tablesEnriched).toBe(2);
-    expect(stats.tablesTotal).toBe(10);
-    expect(stats.openQuestionCount).toBe(3);
+  it('is empty and not ready before the metrics arrive', () => {
+    const stats = deriveDataSourceEnrichmentStats(undefined);
+    expect(stats.isReady).toBe(false);
+    expect(stats.readiness).toBe('empty');
+    expect(stats.confidence).toBeNull();
+    expect(stats.latestRun).toBeUndefined();
   });
 });

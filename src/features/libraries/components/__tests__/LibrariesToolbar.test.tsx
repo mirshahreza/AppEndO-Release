@@ -27,15 +27,15 @@ describe('LibrariesToolbar', () => {
     );
 
     expect(screen.queryByRole('button', { name: /Kind/i })).not.toBeInTheDocument();
-    const builtInTrigger = screen.getByRole('button', { name: /BuiltIn/i });
+    const builtInTrigger = screen.getByRole('button', { name: /Built-in/i });
     expect(builtInTrigger.textContent).toMatch(/All/);
 
     await act(async () => {
       fireEvent.click(builtInTrigger);
     });
 
-    expect(await screen.findByRole('option', { name: 'BuiltIn' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Not BuiltIn' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Built-in' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Not built-in' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Custom' })).not.toBeInTheDocument();
   });
 });

@@ -205,8 +205,8 @@ describe('WorkbooksWorkspace navigation', () => {
     expect(screen.getByTestId('workbook-card-audit')).toHaveTextContent('2026-08-01');
     expect(screen.getByTestId('workbook-card-audit')).toHaveTextContent('Edited');
     expect(screen.getByTestId('workbook-card-audit')).toHaveTextContent('2026-08-28');
-    expect(screen.getByLabelText('Creator admin')).toBeInTheDocument();
-    expect(screen.getByLabelText('Editor admin')).toBeInTheDocument();
+    expect(screen.getByLabelText('Created by admin')).toBeInTheDocument();
+    expect(screen.getByLabelText('Edited by admin')).toBeInTheDocument();
   });
 
   it('opens the editor from a catalog card title', async () => {

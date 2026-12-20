@@ -350,7 +350,7 @@ function runNode(args: string[], cwd: string, env: NodeJS.ProcessEnv) {
 }
 
 /** A db task (e.g. vertical:db-objects) bundled the way the server bundle is (same import.meta rewrite and shims). */
-async function bundleDbTask(repo: string, entry: string, outfile: string, env: NodeJS.ProcessEnv): Promise<void> {
+export async function bundleDbTask(repo: string, entry: string, outfile: string, env: NodeJS.ProcessEnv): Promise<void> {
   const esbuild = await import('esbuild');
   const { createServerBundleSourcePlugin } = await import('../../../scripts/server-bundle-import-meta');
   const shims = path.join(repo, 'scripts', 'server-bundle-shims');
@@ -381,7 +381,7 @@ async function bundleDbTask(repo: string, entry: string, outfile: string, env: N
   }
 }
 
-async function bundleDbRunner(outfile: string): Promise<void> {
+export async function bundleDbRunner(outfile: string): Promise<void> {
   const esbuild = await import('esbuild');
   await esbuild.build({
     entryPoints: [path.join(TOOL_DIR, 'server', 'dbRunner.ts')],

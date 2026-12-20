@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformRuntimeConfig, PlatformShell } from '../../../shared/api/contracts/platform/types';
-import { resolvePortalCultureLockRedirect } from '../portalCultureLock';
+import { resolvePortalCultureLessRedirect, resolvePortalCultureLockRedirect } from '../portalCultureLock';
 
 const ENABLED = ['us', 'ir', 'iq'];
 
@@ -84,5 +84,54 @@ describe('resolvePortalCultureLockRedirect', () => {
       ENABLED,
       'us',
     )).toBeNull();
+  });
+});
+
+describe('resolvePortalCultureLockRedirect with a portal default', () => {
+  it('prefers the portal default over the app default', () => {
+    const config = configWith([{ ...privateVerticalPortal, allowedCultures: ['us', 'iq'], defaultCulture: 'iq' }]);
+    expect(resolvePortalCultureLockRedirect('/ir/private-vertical/members', config, ENABLED, 'us'))
+      .toBe('/iq/private-vertical/members');
+  });
+});
+
+describe('resolvePortalCultureLessRedirect', () => {
+  it('uses the portal default culture', () => {
+    const config = configWith([{ ...privateVerticalPortal, allowedCultures: null, defaultCulture: 'ir' }, studio]);
+    expect(resolvePortalCultureLessRedirect('/private-vertical/members', config, ENABLED, 'us'))
+      .toBe('/ir/private-vertical/members');
+  });
+
+  it('falls back to the app default, then the first allowed culture', () => {
+    expect(resolvePortalCultureLessRedirect('/studio/users', configWith([studio]), ENABLED, 'us'))
+      .toBe('/us/studio/users');
+    const iqOnly = configWith([{ ...privateVerticalPortal, allowedCultures: ['iq'] }]);
+    expect(resolvePortalCultureLessRedirect('/private-vertical', iqOnly, ENABLED, 'us'))
+      .toBe('/iq/private-vertical');
+  });
+
+  it('keeps a trailing slash', () => {
+    const config = configWith([{ ...privateVerticalPortal, defaultCulture: 'iq' }]);
+    expect(resolvePortalCultureLessRedirect('/private-vertical/', config, ENABLED, 'us'))
+      .toBe('/iq/private-vertical/');
+  });
+
+  it('leaves paths with a culture, unknown segments and disabled portals alone', () => {
+    const config = configWith([privateVerticalPortal, studio]);
+    expect(resolvePortalCultureLessRedirect('/us/private-vertical', config, ENABLED, 'us')).toBeNull();
+    expect(resolvePortalCultureLessRedirect('/nothing-here', config, ENABLED, 'us')).toBeNull();
+    expect(resolvePortalCultureLessRedirect('/', config, ENABLED, 'us')).toBeNull();
+    expect(resolvePortalCultureLessRedirect(
+      '/private-vertical',
+      configWith([{ ...privateVerticalPortal, enabled: false }]),
+      ENABLED,
+      'us',
+    )).toBeNull();
+  });
+
+  it('sends redirect-mode portals to the app default', () => {
+    const config = configWith([{ ...privateVerticalPortal, entryMode: 'redirect', defaultCulture: 'iq' }]);
+    expect(resolvePortalCultureLessRedirect('/private-vertical', config, ENABLED, 'us'))
+      .toBe('/us/private-vertical');
   });
 });

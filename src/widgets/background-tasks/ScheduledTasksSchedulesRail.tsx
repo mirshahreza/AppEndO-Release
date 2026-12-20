@@ -85,7 +85,9 @@ export const ScheduledTasksSchedulesRail: React.FC<ScheduledTasksSchedulesRailPr
             </div>
           ) : null}
           {!page.isLoading && !page.isError && tasks.length === 0 ? (
-            <p className="py-4 text-xs text-slate-500">{t(operationsKey('scheduler.empty'))}</p>
+            <p className="py-4 text-xs text-slate-500">
+              {t(operationsKey(page.searchInput.trim() ? 'scheduler.empty' : 'scheduler.emptyNone'))}
+            </p>
           ) : null}
           {tasks.map((task) => (
             <ScheduleRailRow

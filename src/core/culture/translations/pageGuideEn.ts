@@ -115,7 +115,7 @@ export const PAGE_GUIDE_EN: Record<string, string> = {
   'pageGuide.page.recordEvents.includeArchived.hint': 'Search the same-type archive database as well as hot record events.',
   'pageGuide.page.sources.testAll.title': 'Test All',
   'pageGuide.page.sources.testAll.hint': 'Ping every saved connection and update its connectivity status.',
-  'pageGuide.page.cache.flush.title': 'Flush All',
+  'pageGuide.page.cache.flush.title': 'Flush all',
   'pageGuide.page.cache.flush.hint': 'Delete every cache entry for this environment after confirmation.',
   'pageGuide.page.packages.upload.title': 'Upload',
   'pageGuide.page.packages.upload.hint': 'Install or stage a package from a local ZIP artifact.',

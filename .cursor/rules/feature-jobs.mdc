@@ -1,0 +1,14 @@
+---
+description: Background Tasks — JobsWorkspace entry
+globs:
+  - src/features/jobs/**
+alwaysApply: false
+---
+
+# Background Tasks (`pageKey: jobs`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "jobs" })`
+- **Surface:** workspace `src/features/jobs/components/JobsWorkspace.tsx` · page `src/widgets/background-tasks/BackgroundTasksPage.tsx` → `core:Jobs` · API /api/jobs · routes `src/server/routes/jobs.routes.ts`
+- **Contracts:** `src/shared/api/contracts/jobs/`
+- **Edit lock:** page is **locked** under policy `all-locked` — do **not** edit these paths unless the operator's **current prompt** explicitly names `pageKey: jobs`, route `jobs`, or this page label.
+- **Policy:** `.cursor/rules/operator-page-edit-lock.mdc` · manifest `docs/ai/page-edit-locks.json`

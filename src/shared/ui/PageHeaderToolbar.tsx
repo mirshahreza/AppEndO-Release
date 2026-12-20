@@ -60,7 +60,8 @@ export const PageHeaderToolbar: React.FC<PageHeaderToolbarProps> = ({
     >
       <div className={PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS}>
         <div className={cn(PAGE_HEADER_TITLE_ROW_CLASS, titleRowClassName)}>
-          <div className={PAGE_HEADER_ICON_TITLE_CLUSTER_CLASS}>
+          {/* Title cluster keeps its width; the inline description is what truncates. */}
+          <div className={cn(PAGE_HEADER_ICON_TITLE_CLUSTER_CLASS, 'shrink-0')}>
             {icon ? (
               <span className={PAGE_HEADER_ICON_SLOT_CLASS} aria-hidden>
                 {icon}

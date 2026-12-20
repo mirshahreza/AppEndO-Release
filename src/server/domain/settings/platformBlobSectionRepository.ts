@@ -51,6 +51,7 @@ async function listPlatformBlobSections(): Promise<PlatformBlobSectionRow[]> {
           'scheduler',
           'git',
           'appearancePortalDefaults',
+          'appearancePortalThemes',
           'platformRouteLoading',
           'platformMessaging',
         ],

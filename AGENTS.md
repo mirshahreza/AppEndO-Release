@@ -149,9 +149,9 @@ The AppEndO **monolith** (`mirshahreza/AppEndO`) still uses issue + sibling work
 | Full-app smoke (every studio route, errors + screenshots) | [`.claude/skills/appendo-qa-smoke-pass/SKILL.md`](.claude/skills/appendo-qa-smoke-pass/SKILL.md) |
 | Full-app functional QA (Appearance + Settings + Base Components + routes; screenshot/fix loop, non-stop) | [`.claude/skills/appendo-qa-functional-pass/SKILL.md`](.claude/skills/appendo-qa-functional-pass/SKILL.md) |
 | Startup / boot performance (READY, `/api/boot`, first shell paint) | [`.claude/skills/appendo-perf-startup/SKILL.md`](.claude/skills/appendo-perf-startup/SKILL.md) |
-| Soft / playful UI polish (گوگولی · خوشگل) on Studio chrome | [`.claude/skills/appendo-build-ui-playful-polish/SKILL.md`](.claude/skills/appendo-build-ui-playful-polish/SKILL.md) |
+| Any UI surface: build, review (visual pass), responsive (phone/tablet), polish (گوگولی · خوشگل) — guards + touchstone rubric | [`.claude/skills/appendo-ui/SKILL.md`](.claude/skills/appendo-ui/SKILL.md) |
 | Release and deploy any product (`appendo release`, replaces publish 3 and 8) | [`docs/release/appendo-release.md`](docs/release/appendo-release.md) |
-| Custom skill index (`appendo-build-*` · `appendo-qa-*` · `appendo-perf-*`) | [`.claude/skills/SKILLS-CATALOG.md`](.claude/skills/SKILLS-CATALOG.md) |
+| Custom skill index (`appendo-ui` · `appendo-build-*` · `appendo-qa-*` · `appendo-perf-*`) | [`.claude/skills/SKILLS-CATALOG.md`](.claude/skills/SKILLS-CATALOG.md) |
 
 ## Change management
 

@@ -28,6 +28,9 @@ export const ServerFunctionSidebarPanel: React.FC<ServerFunctionSidebarPanelProp
     groups={page.groups}
     isCatalogLoading={page.isCatalogLoading}
     isCatalogFetching={page.isCatalogFetching}
+    catalogError={page.catalogQuery.isError && !page.catalogQuery.data
+      ? (page.catalogQuery.error instanceof Error ? page.catalogQuery.error.message : String(page.catalogQuery.error))
+      : null}
     onRefreshCatalog={page.refreshCatalog}
     onCreateScript={page.openCreateDialog}
     onDuplicateFunction={page.openDuplicateDialog}

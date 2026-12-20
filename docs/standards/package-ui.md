@@ -33,6 +33,7 @@ Executable UI contract for operational Studio packages (CRM, …). Phase 3 names
 8. **No hardcoded UI text** — every visible string uses a translation key (`*TranslationKey` in the Designer, `culture.t` in code) with en/fa/ar values in the product culture overlays. See [`ui-i18n.md`](./ui-i18n.md).
 9. **Product brand** — a product with its own logo registers in `src/config/productBrandRegistry.ts` and ships the standard icon pack under `public/assets/<product>/brand/`; the server then brands `index.html` (tab icon, touch icon, title) and `/manifest.webmanifest?product=<id>` for that product's routes. Platform pages keep the AppEndO icons.
 10. **A product never goes into Studio** — nothing a product ships (pages, nav, route bindings, navigation patches, redirects) links or navigates to `/studio`. Use portal-relative targets (`~/orders/list`), which resolve inside the current portal; editors (`{list}/edit/{id}`, `{list}/new`) open as a dialog over the list in a product portal. Runtime guard: `resolveProductPortalScopedTarget` re-roots any `/studio/...` target inside the product. Guard test: `tools/appendo-cli/__tests__/verticalProductNoStudioLinks.test.ts`.
+11. **UI check gates the pack** — `npm run package:pack` refuses a package whose `uiPages` break a P0 rule of the UI touchstone: a raw form control, raw hex, arbitrary radius, an ad-hoc shadow, an icon-only destructive action, or hardcoded visible text. Run `npm run package:ui-check -- <repo>` first. See [`ui-design-system.md`](./ui-design-system.md) §10 *Package repos*.
 
 ---
 

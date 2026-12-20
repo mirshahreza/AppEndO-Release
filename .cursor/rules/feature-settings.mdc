@@ -1,0 +1,21 @@
+---
+description: Settings — SettingsWorkspace entry
+globs:
+  - src/features/settings/**
+  - src/server/routes/settings.routes.ts
+  - src/server/routes/settings-attributes.routes.ts
+  - src/server/routes/ai.routes.ts
+  - src/server/routes/mcp.routes.ts
+  - src/server/services/settings/**
+  - src/server/services/ai/**
+alwaysApply: false
+---
+
+# Settings (`pageKey: settings`)
+
+- **Graph node:** `get_feature_graph({ pageKey: "settings" })`
+- **Surface:** workspace `src/features/settings/components/SettingsWorkspace.tsx` · page `src/features/settings/SettingsPage.tsx` → `core:Settings` · API /api/settings · /api/ai · /api/mcp · routes `src/server/routes/settings.routes.ts` · `src/server/routes/settings-attributes.routes.ts` · `src/server/routes/ai.routes.ts` · `src/server/routes/mcp.routes.ts`
+- **Contracts:** `src/shared/api/contracts/settings/`
+- **Standards:** `docs/standards/ui-core.md` (forms) · `docs/standards/ai-mcp.md`
+- **Edit lock:** page is **locked** under policy `all-locked` — do **not** edit these paths unless the operator's **current prompt** explicitly names `pageKey: settings`, route `settings/*`, or this page label.
+- **Policy:** `.cursor/rules/operator-page-edit-lock.mdc` · manifest `docs/ai/page-edit-locks.json`

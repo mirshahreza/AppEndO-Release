@@ -50,6 +50,17 @@ describe('AppRouteLoading portal brand', () => {
     expect(document.querySelector('img.app-route-loading__logo')).not.toBeInTheDocument();
   });
 
+  it('shows the AppEnd mark in the embedded loader on Studio routes', () => {
+    window.history.replaceState({}, '', '/us/studio/server-functions');
+    document.documentElement.setAttribute('data-portal-route', 'studio');
+    try {
+      renderLoading(<AppRouteLoading variant="embedded" />);
+      expect(document.querySelector('.appendo-logo-themed')).toBeInTheDocument();
+    } finally {
+      document.documentElement.removeAttribute('data-portal-route');
+    }
+  });
+
   it('renders the portal logo when logoSrc is provided', () => {
     renderLoading(
       <AppRouteLoading

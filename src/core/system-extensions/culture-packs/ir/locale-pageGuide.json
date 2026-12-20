@@ -114,7 +114,7 @@
   "pageGuide.page.sources.testAll.title": "آزمایش همه",
   "pageGuide.page.sources.testAll.hint": "همه اتصال‌های ذخیره‌شده را ping کنید و وضعیت اتصال را به‌روز کنید.",
   "pageGuide.page.cache.flush.title": "پاک‌سازی همه",
-  "pageGuide.page.cache.flush.hint": "پس از تأیید همه ورودی‌های cache این محیط را حذف کنید.",
+  "pageGuide.page.cache.flush.hint": "پس از تأیید، همهٔ موردهای کش این محیط حذف می‌شوند.",
   "pageGuide.page.packages.upload.title": "بارگذاری",
   "pageGuide.page.packages.upload.hint": "بسته را از فایل ZIP محلی نصب یا stage کنید.",
   "pageGuide.page.packages.builder.title": "سازنده بسته",

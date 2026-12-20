@@ -297,9 +297,9 @@ const SPLIT_BUTTON_SIZE_CLASS: Record<SplitButtonSize, { dropdown: string; prima
     menuTrigger: 'inline-flex h-7 w-8 items-center justify-center transition-colors',
   },
   sm: {
-    dropdown: 'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors',
-    primary: 'inline-flex h-8 items-center gap-1.5 px-3 text-xs font-semibold transition-colors',
-    menuTrigger: 'inline-flex h-8 w-8 items-center justify-center transition-colors',
+    dropdown: 'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors [@media(pointer:coarse)]:min-h-11',
+    primary: 'inline-flex h-8 items-center gap-1.5 px-3 text-xs font-semibold transition-colors [@media(pointer:coarse)]:min-h-11',
+    menuTrigger: 'inline-flex h-8 w-8 items-center justify-center transition-colors [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11',
   },
 };
 

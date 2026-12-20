@@ -40,7 +40,7 @@ describe('UserFilterToolbar create control', () => {
     );
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+      fireEvent.click(screen.getByRole('button', { name: 'New' }));
     });
 
     await act(async () => {

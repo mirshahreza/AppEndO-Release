@@ -6,6 +6,8 @@ const isPluginRuntimeEnabled = vi.fn<(packageId: string) => boolean>(() => true)
 
 vi.mock('../../../../core/packages/PackageFileStore', () => ({
   listDeploymentAppliedRecords: () => listDeploymentAppliedRecords(),
+  readPackageIndex: () => ({ packages: [] }),
+  readPlatformCapabilitiesApplied: () => null,
 }));
 
 vi.mock('../../../domain/package-domain/installStateRepository', () => ({

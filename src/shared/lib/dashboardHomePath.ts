@@ -10,11 +10,9 @@ export const isDashboardHomePathname = (pathname: string): boolean => {
   if (last === 'studio') {
     return true;
   }
-  // appendo-package:private-vertical:start
-  // Package portal root (e.g. /iq/private-vertical) uses routePattern "" → pageKey dashboard.
-  if (last === 'private-vertical' && parts.length === 2) {
+  // A portal root (e.g. /iq/<segment>) uses routePattern "" → pageKey dashboard, for any package portal (#163).
+  if (parts.length === 2) {
     return true;
   }
-  // appendo-package:private-vertical:end
   return false;
 };

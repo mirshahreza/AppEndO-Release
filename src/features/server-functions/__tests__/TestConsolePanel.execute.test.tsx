@@ -95,7 +95,7 @@ describe('TestConsolePanel Execute', () => {
     expect(screen.queryByText(/VM Sandbox Thread Engine Trace/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Data API Executor Trace/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /FLUSH/i })).not.toBeInTheDocument();
-    expect(screen.getByText('Active Live Output')).toBeInTheDocument();
+    expect(screen.getByText('Live output')).toBeInTheDocument();
     expect(screen.getByText(/Status 400 — Missing SerpAPI key/)).toBeInTheDocument();
     expect(screen.queryByText('Execution failed: Missing SerpAPI key')).not.toBeInTheDocument();
     expect(screen.getByText(/Compiling probe\.ts/)).toBeInTheDocument();

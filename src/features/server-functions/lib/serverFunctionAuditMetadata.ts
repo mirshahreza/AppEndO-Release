@@ -1,6 +1,6 @@
 import type { ServerFunctionItem } from '../../../shared/server-functions/serverFunctionTypes';
 
-export const formatServerFunctionAuditDateTime = (value: string | undefined): string => {
+export const formatServerFunctionAuditDateTime = (value: string | undefined, locale?: string): string => {
   if (!value?.trim()) {
     return '—';
   }
@@ -10,7 +10,7 @@ export const formatServerFunctionAuditDateTime = (value: string | undefined): st
     return value;
   }
 
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString(locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',

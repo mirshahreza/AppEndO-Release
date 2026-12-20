@@ -877,13 +877,29 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
         const registryManifest = isVerticalAppManifest(uninstallManifest)
           ? manifestForRegistry(uninstallManifest)
           : uninstallManifest;
-        await runPluginUninstallDbScripts(
+        const dbScripts = await runPluginUninstallDbScripts(
           packageId,
           currentState.activeVersion as string,
           registryManifest,
           currentState.targetDataSource || 'default',
           { includeOptionalRecords: currentState.optionalRecordsInstalled !== false },
         );
+        // A failed uninstall script used to be dropped here, so uninstall reported success while
+        // the package's tables (and data) stayed in the database. Fail instead; uninstall can be retried.
+        if (!dbScripts.ok) {
+          const failedScripts = dbScripts as Extract<typeof dbScripts, { ok: false }>;
+          console.error(
+            `[package uninstall] ${packageId}: ${failedScripts.error}${failedScripts.details?.length ? `\n  ${failedScripts.details.join('\n  ')}` : ''}`,
+          );
+          return this.deps.installState.failUninstallFromUninstalling(
+            uninstallingState,
+            ctx,
+            failedScripts.error,
+            'uninstall_failed',
+            failedScripts.details,
+            { details: failedScripts.details },
+          );
+        }
       }
       const retainedArtifacts = resolveUninstallRetainedArtifacts(
         uninstallManifest,

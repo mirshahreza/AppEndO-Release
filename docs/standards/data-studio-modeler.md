@@ -219,6 +219,7 @@ Reference: `EdgeModelModelerSidePanel.tsx`.
 | Item | Spec |
 |------|------|
 | Width | `w-80` fixed (**exception** — nested-editor inspectors are `370px`) |
+| Compact (`<lg`) | Stacks **below** the body, full width, `max-h-[45%]`, `border-t` — same as [`ui-inspector-rail.md`](./ui-inspector-rail.md) §Compact layout; scroll area keeps `pb-16` so the last actions clear the floating chat button |
 | General | `tone="slate"`, `hint` for AI metadata guidance; identity + edit as `secondary` `icon-sm` |
 | Story | `tone="slate"` `divided`; Markdown preview or empty CTA; edit `icon-sm` `secondary` |
 | Relations / APIs lists | First **5** chips/rows (`MODELER_INSPECTOR_LIST_PREVIEW_COUNT`). Remainder stays hidden behind a caption `NativeButton` link **and N more** (`MODELER_INSPECTOR_MORE_LINK_CLASS`) that expands in place; **Show less** collapses. Do not let long lists stretch the `w-80` rail. |

@@ -9,6 +9,15 @@ const evidence = (
   supports: readonly string[],
 ): BaseComponentEvidence => ({ id, label, url, observedOn: OBSERVED_ON, supports });
 
+const USAGE_OBSERVED_ON = '2026-12-19' as const;
+
+const usageEvidence = (
+  id: string,
+  label: string,
+  url: `https://${string}`,
+  supports: readonly string[],
+): BaseComponentEvidence => ({ id, label, url, observedOn: USAGE_OBSERVED_ON, supports });
+
 export const BASE_COMPONENT_EVIDENCE_REGISTRY = [
   evidence('heroui-components', 'HeroUI v3 components', 'https://heroui.com/docs/react/components', [
     'HeroUI component ownership and wrapper reuse',
@@ -112,8 +121,36 @@ export const BASE_COMPONENT_EVIDENCE_REGISTRY = [
   evidence('apache-echarts', 'Apache ECharts option', 'https://echarts.apache.org/en/option.html#title', [
     'Chart option keys, components, series, and ready example configurations',
   ]),
+  // Usage-card sources (#116 step 2a): design systems and usability research behind widget choice.
+  usageEvidence('carbon-components', 'Carbon components', 'https://carbondesignsystem.com/components/overview/components/', [
+    'Component usage guidance and when-to-use tables',
+  ]),
+  usageEvidence('carbon-data-table', 'Carbon Data table', 'https://carbondesignsystem.com/components/data-table/usage/', [
+    'Tables for comparing records, density, batch actions',
+  ]),
+  usageEvidence('apple-hig-components', 'Apple Human Interface Guidelines — components', 'https://developer.apple.com/design/human-interface-guidelines/components', [
+    'Platform control choice and behavior',
+  ]),
+  usageEvidence('nngroup-heuristics', 'Nielsen Norman Group — 10 usability heuristics', 'https://www.nngroup.com/articles/ten-usability-heuristics/', [
+    'Visibility of status, error prevention, recognition over recall, minimalist design',
+  ]),
+  usageEvidence('nngroup-toggle-switch', 'Nielsen Norman Group — toggle switch guidelines', 'https://www.nngroup.com/articles/toggle-switch-guidelines/', [
+    'Switch for immediate effect, checkbox for submitted choices',
+  ]),
+  usageEvidence('nngroup-cards', 'Nielsen Norman Group — cards component', 'https://www.nngroup.com/articles/cards-component/', [
+    'Cards for heterogeneous browsable items, not for comparing records',
+  ]),
+  usageEvidence('nngroup-modal-dialogs', 'Nielsen Norman Group — modal and nonmodal dialogs', 'https://www.nngroup.com/articles/modal-nonmodal-dialog/', [
+    'When a dialog interrupts and when to use a page or panel instead',
+  ]),
+  usageEvidence('wcag-22', 'WCAG 2.2', 'https://www.w3.org/TR/WCAG22/', [
+    'Contrast, focus visible, labels, target size, status messages',
+  ]),
 ] as const satisfies readonly BaseComponentEvidence[];
 
 const BASE_COMPONENT_EVIDENCE_BY_ID = new Map(
   BASE_COMPONENT_EVIDENCE_REGISTRY.map((entry) => [entry.id, entry]),
 );
+
+export const getBaseComponentEvidence = (id: string): BaseComponentEvidence | undefined =>
+  BASE_COMPONENT_EVIDENCE_BY_ID.get(id);

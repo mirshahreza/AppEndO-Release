@@ -12,10 +12,11 @@ import {
   SplitButtonMenuItem,
 } from '../../../shared/ui';
 import { PAGE_GUIDE_EN } from '../../../core/culture/translations/pageGuideEn';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import { pageGuideLocalProps } from '../../../shared/ui/shell/pageGuide/pageGuideChrome';
 import {
   DATA_STUDIO_EXPLORER_OBJECT_KIND_OPTIONS,
-  DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS,
+  DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS,
 } from '../lib/explorerObjectKinds';
 import { canCreateSchemaObjectKind } from '../lib/schemaObjectSqlTemplates';
 import type { DataStudioExplorerObjectKind } from '../types';
@@ -39,6 +40,7 @@ export const CreateObjectToolbarButton: React.FC<CreateObjectToolbarButtonProps>
   dataSourceType = null,
   onPickKind,
 }) => {
+  const t = useCultureT();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const handlePickKind = (objectKind: DataStudioExplorerObjectKind) => {
@@ -51,20 +53,20 @@ export const CreateObjectToolbarButton: React.FC<CreateObjectToolbarButtonProps>
       className="inline-flex"
       {...pageGuideLocalProps(
         PAGE_GUIDE_EN['pageGuide.page.create.title'],
-        'Pick a table, view, procedure, or function to add on this connection.',
+        t('dataStudio.create.hint'),
         16,
       )}
     >
     <AppSplitButton
-      intent="secondary"
+      intent="create"
       size="sm"
       disabled={disabled}
       icon={<Plus className="h-3.5 w-3.5" />}
-      label="Create object"
+      label={t('dataStudio.create.label')}
       isOpen={isMenuOpen}
       onOpenChange={setIsMenuOpen}
-      triggerAriaLabel="Create schema object"
-      menuAriaLabel="Create schema object types"
+      triggerAriaLabel={t('dataStudio.create.triggerAriaLabel')}
+      menuAriaLabel={t('dataStudio.create.menuAriaLabel')}
       menuClassName="min-w-[12.5rem]"
     >
       {DATA_STUDIO_EXPLORER_OBJECT_KIND_OPTIONS.map((option) => (
@@ -74,7 +76,7 @@ export const CreateObjectToolbarButton: React.FC<CreateObjectToolbarButtonProps>
           disabled={Boolean(dataSourceType) && !canCreateSchemaObjectKind(dataSourceType, option.value)}
           onClick={() => handlePickKind(option.value)}
         >
-          {DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS[option.value]}
+          {t(DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS[option.value])}
         </SplitButtonMenuItem>
       ))}
     </AppSplitButton>

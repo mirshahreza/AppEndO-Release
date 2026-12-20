@@ -2,6 +2,7 @@ import React from 'react';
 import { Trash2 } from 'lucide-react';
 import { ConfirmDialogShell, DestructiveConfirmBody } from '../../../shared/ui';
 import type { DataSourceRecord } from '../../../shared/api/contracts/data-sources/types';
+import { useCultureT } from '../../../core/culture/CultureContext';
 
 type DataSourceDeleteModalProps = {
   target: DataSourceRecord;
@@ -13,18 +14,21 @@ export const DataSourceDeleteModal: React.FC<DataSourceDeleteModalProps> = ({
   target,
   onCancel,
   onConfirm,
-}) => (
+}) => {
+  const t = useCultureT();
+  return (
   <ConfirmDialogShell
     size="md"
-    title="Delete Data Source"
+    title={t('dataSources.delete.title')}
     icon={<Trash2 className="h-4 w-4" />}
     onClose={onCancel}
     onConfirm={onConfirm}
-    confirmLabel="Delete"
+    confirmLabel={t('actions.delete')}
   >
     <DestructiveConfirmBody
-      question="Are you sure you want to delete this data source?"
+      question={t('dataSources.delete.question')}
       entityName={target.name}
     />
   </ConfirmDialogShell>
-);
+  );
+};

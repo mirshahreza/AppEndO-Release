@@ -19,6 +19,7 @@ import { isAnalyticsDataSourceType } from '../../../shared/api/contracts/data-so
 import { isSqlServerNamedInstanceHost } from '../../../shared/lib/sqlServerAddress';
 import type { DataSourcesPageModel } from '../hooks/useDataSourcesPage';
 import { DataSourceReadOnlyAccessSection } from './DataSourceReadOnlyAccessSection';
+import { useCultureT } from '../../../core/culture/CultureContext';
 
 type DataSourceFormModalProps = {
   page: Pick<
@@ -50,10 +51,10 @@ type DataSourceFormModalProps = {
 };
 
 const FORM_FIELD_CLASS = 'min-w-0 w-full';
-/** Tall enough for SQL Server (3-col grid + credentials + checkboxes); keeps dialog height stable across types. */
-const CONNECTION_FIELDS_MIN_HEIGHT_CLASS = 'min-h-[14rem]';
 
 export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }) => {
+  const t = useCultureT();
+
   if (!page.isDialogOpen) {
     return null;
   }
@@ -86,21 +87,22 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
       return (
         <>
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-900">
-            SQLite stores data in a local file. Use an absolute or workspace-relative path.
+            {t('dataSources.form.sqliteNotice')}
           </div>
           <FormField
-            label="Database file path"
+            label={t('dataSources.form.databaseFilePath')}
             required
             className={FORM_FIELD_CLASS}
-            hint="Absolute or workspace-relative path to the SQLite file on the host. Example: data/app.sqlite"
+            hint={t('dataSources.form.databaseFilePathHint')}
           >
             <UiInput
               size="sm"
               autoDir={false}
+              dir="ltr"
               value={page.form.database}
               onChange={(e) => page.setForm((prev: DataSourceFormState) => ({ ...prev, database: e.target.value }))}
               placeholder="database.sqlite"
-              ariaLabel="SQLite database path"
+              ariaLabel={t('dataSources.form.sqlitePathAria')}
             />
           </FormField>
         </>
@@ -115,53 +117,57 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
       <>
         <div className={cn('grid w-full items-start gap-3', connectionGridClass)}>
           {page.showHost ? (
-            <FormField label="Host" required className={FORM_FIELD_CLASS} hint="Hostname, IP, or SQL Server named instance (host\\instance).">
+            <FormField label={t('dataSources.form.host')} required className={FORM_FIELD_CLASS} hint={t('dataSources.form.hostHint')}>
               <UiInput
                 size="sm"
                 autoDir={false}
+                dir="ltr"
                 value={page.form.host}
                 onChange={(e) => setHost(e.target.value)}
-                ariaLabel="Host"
+                ariaLabel={t('dataSources.form.host')}
               />
             </FormField>
           ) : null}
           {page.showPort && !isSqlServerNamedInstance ? (
-            <FormField label="Port" required className={FORM_FIELD_CLASS} hint="TCP port for this engine. Named SQL Server instances leave this empty.">
+            <FormField label={t('dataSources.form.port')} required className={FORM_FIELD_CLASS} hint={t('dataSources.form.portHint')}>
               <UiInput
                 size="sm"
                 type="number"
+                dir="ltr"
                 value={page.form.port}
                 onChange={(e) => page.setForm((prev: DataSourceFormState) => ({ ...prev, port: Number(e.target.value || 0) }))}
-                ariaLabel="Port"
+                ariaLabel={t('dataSources.form.port')}
               />
             </FormField>
           ) : null}
           {page.showDatabase ? (
-            <FormField label="Database" required className={FORM_FIELD_CLASS} hint="Catalog or schema name this connection should use.">
+            <FormField label={t('dataSources.form.database')} required className={FORM_FIELD_CLASS} hint={t('dataSources.form.databaseHint')}>
               <UiInput
                 size="sm"
                 autoDir={false}
+                dir="ltr"
                 value={page.form.database}
                 onChange={(e) => page.setForm((prev: DataSourceFormState) => ({ ...prev, database: e.target.value }))}
-                ariaLabel="Database"
+                ariaLabel={t('dataSources.form.database')}
               />
             </FormField>
           ) : null}
           {page.showUsername ? (
-            <FormField label="Username" required className={FORM_FIELD_CLASS} hint="Login used by EdgeDbRouter for server-side queries.">
+            <FormField label={t('dataSources.form.username')} required className={FORM_FIELD_CLASS} hint={t('dataSources.form.usernameHint')}>
               <UiInput
                 size="sm"
                 autoDir={false}
+                dir="ltr"
                 value={page.form.username}
                 onChange={(e) => page.setForm((prev: DataSourceFormState) => ({ ...prev, username: e.target.value }))}
-                ariaLabel="Username"
+                ariaLabel={t('dataSources.form.username')}
               />
             </FormField>
           ) : null}
           {page.showPassword ? (
             <FormField
-              label="Password"
-              hint="Stored for server-side access. Leave blank when editing to keep the current secret."
+              label={t('dataSources.form.password')}
+              hint={t('dataSources.form.passwordHint')}
               className={cn(
                 FORM_FIELD_CLASS,
                 !isSqlServerNamedInstance && page.showUsername ? 'col-span-2' : undefined,
@@ -171,7 +177,7 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
                 size="sm"
                 value={page.form.password}
                 onChange={(e) => page.setForm((prev: DataSourceFormState) => ({ ...prev, password: e.target.value }))}
-                ariaLabel="Password"
+                ariaLabel={t('dataSources.form.password')}
               />
             </FormField>
           ) : null}
@@ -183,14 +189,14 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
               checked={page.form.encrypt !== false}
               onChange={(checked) => page.setForm((prev: DataSourceFormState) => ({ ...prev, encrypt: checked }))}
             >
-              Encrypt connection
+              {t('dataSources.form.encrypt')}
             </UiCheckboxChoice>
             <UiCheckboxChoice
               id="datasource-trust-cert"
               checked={page.form.trustServerCertificate !== false}
               onChange={(checked) => page.setForm((prev: DataSourceFormState) => ({ ...prev, trustServerCertificate: checked }))}
             >
-              Trust server certificate
+              {t('dataSources.form.trustServerCertificate')}
             </UiCheckboxChoice>
           </div>
         ) : null}
@@ -212,7 +218,7 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
         : null}
       <CreateEditModalShell
         size="lg"
-        title={page.editingId ? 'Edit Data Source' : `New ${page.form.type} Data Source`}
+        title={page.editingId ? t('dataSources.form.editTitle') : t('dataSources.form.createTitle').replace('{type}', page.form.type)}
         onClose={page.closeDialog}
         onBackdropClick={page.closeDialog}
         bodyClassName="min-h-0 w-full"
@@ -223,35 +229,35 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
               intent="secondary"
               onClick={() => void page.testDraftConnectivity()}
               disabled={page.testingDraft || page.submitting}
-              {...pageGuideLocalProps('Test connection', 'Validate the draft host, port, and credentials before saving.', 16)}
+              {...pageGuideLocalProps(t('actions.testConnection'), t('dataSources.form.testConnectionHint'), 16)}
             >
               {page.testingDraft ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Testing…
+                  {t('dataSources.form.testing')}
                 </>
               ) : (
                 <>
                   <Wifi className="h-3.5 w-3.5" />
-                  Test connection
+                  {t('actions.testConnection')}
                 </>
               )}
             </AppButton>
             <div className="flex shrink-0 items-center gap-2">
               <AppButton type="button" intent="cancel" onClick={page.closeDialog}>
                 <X className="h-3.5 w-3.5" />
-                Cancel
+                {t('actions.cancel')}
               </AppButton>
               <AppButton type="button" intent="primary" disabled={page.submitting} onClick={() => void page.saveDataSource()}>
                 {page.editingId ? (
                   <>
                     <Save className="h-3.5 w-3.5" />
-                    Save Changes
+                    {t('actions.saveChanges')}
                   </>
                 ) : (
                   <>
                     <Plus className="h-3.5 w-3.5" />
-                    Create
+                    {t('actions.create')}
                   </>
                 )}
               </AppButton>
@@ -261,29 +267,29 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
       >
         <div className="flex w-full flex-col gap-1">
           <FormSection
-            title="Source"
-            hint="Identity of this data source in lists and Data Studio."
+            title={t('dataSources.form.sourceSection')}
+            hint={t('dataSources.form.sourceSectionHint')}
             ink="accent"
           >
-            <FormField label="Name" className={FORM_FIELD_CLASS} hint="Operator-facing label for this connection in Data Studio and hubs.">
+            <FormField label={t('dataSources.form.name')} className={FORM_FIELD_CLASS} hint={t('dataSources.form.nameHint')}>
               <UiInput
                 size="sm"
                 autoDir
                 value={page.form.name}
                 onChange={(e) => page.setForm((prev: DataSourceFormState) => ({ ...prev, name: e.target.value }))}
-                placeholder="Source name"
-                ariaLabel="Data source name"
+                placeholder={t('dataSources.form.namePlaceholder')}
+                ariaLabel={t('dataSources.form.nameAria')}
               />
             </FormField>
           </FormSection>
 
           <FormSection
-            title="Connection"
-            hint="Engine address and credentials EdgeDbRouter uses for this data source."
+            title={t('dataSources.form.connectionSection')}
+            hint={t('dataSources.form.connectionSectionHint')}
             ink="contrast"
             divided
           >
-            <div className={cn('flex w-full flex-col gap-3', CONNECTION_FIELDS_MIN_HEIGHT_CLASS)}>
+            <div className="flex w-full flex-col gap-3">
               {renderConnectionFields()}
             </div>
           </FormSection>
@@ -292,29 +298,30 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
 
           {isAnalyticsDataSourceType(page.form.type) ? (
             <FormSection
-              title="Analytics options"
-              hint="Provider extras (catalog/cube, collection, index, field whitelist) stored as JSON. Secrets stay in the credential vault."
+              title={t('dataSources.form.analyticsSection')}
+              hint={t('dataSources.form.analyticsSectionHint')}
               ink="accent"
               divided
             >
               <FormField
-                label="Options JSON"
+                label={t('dataSources.form.optionsJson')}
                 className={FORM_FIELD_CLASS}
                 hint={
                   page.form.type === DataSourceType.OLAP_BRIDGE
-                    ? 'catalog, cube, language (MDX or DAX), optional fields whitelist.'
+                    ? t('dataSources.form.optionsJsonHintOlap')
                     : page.form.type === DataSourceType.MONGODB_ANALYTICS
-                      ? 'collection and optional fields whitelist.'
-                      : 'index and optional fields whitelist.'
+                      ? t('dataSources.form.optionsJsonHintMongo')
+                      : t('dataSources.form.optionsJsonHintElastic')
                 }
               >
                 <UiInput
                   size="sm"
                   autoDir={false}
+                  dir="ltr"
                   value={page.form.optionsJson}
                   onChange={(e) => page.setForm((prev: DataSourceFormState) => ({ ...prev, optionsJson: e.target.value }))}
                   placeholder='{"catalog":"Adventure Works","cube":"Sales"}'
-                  ariaLabel="Analytics options JSON"
+                  ariaLabel={t('dataSources.form.optionsJsonAria')}
                 />
               </FormField>
             </FormSection>

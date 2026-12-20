@@ -1,0 +1,40 @@
+{
+  "packages": [
+    {
+      "id": "hawiety",
+      "repo": "mirshahreza/AppEndO-Pkg-Hawiety",
+      "devBranch": "hawiety-dev-mohsen",
+      "stagingDir": "package-staging/AppEndO-Pkg-Hawiety"
+    },
+    {
+      "id": "cms",
+      "repo": "mirshahreza/AppEndO-Pkg-Cms",
+      "devBranch": "cms-dev-mohsen",
+      "stagingDir": "package-staging/AppEndO-Pkg-Cms"
+    },
+    {
+      "id": "voting",
+      "repo": "mirshahreza/AppEndO-Pkg-Voting",
+      "devBranch": "voting-dev-mohsen",
+      "stagingDir": "package-staging/AppEndO-Pkg-Voting"
+    },
+    {
+      "id": "remote-hubs",
+      "repo": "mirshahreza/AppEndO-Pkg-RemoteHubs",
+      "devBranch": "remotehubs-dev-mohsen",
+      "stagingDir": "package-staging/AppEndO-Pkg-RemoteHubs"
+    },
+    {
+      "id": "radag",
+      "repo": "mirshahreza/AppEndO-Pkg-Radag",
+      "devBranch": "radag-dev-mohsen",
+      "stagingDir": "package-staging/AppEndO-Pkg-Radag"
+    },
+    {
+      "id": "git",
+      "repo": "mirshahreza/AppEndO-Pkg-Git",
+      "devBranch": "git-dev-mohsen",
+      "stagingDir": "package-staging/AppEndO-Pkg-Git"
+    }
+  ]
+}

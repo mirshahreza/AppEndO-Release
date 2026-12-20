@@ -20,7 +20,10 @@ describe('DevelopmentCatalogCards', () => {
     const { rerender } = render(
       <DevelopmentCatalogCardHeader title="vertical_members" titleTone="identifier" />,
     );
-    expect(screen.getByText('vertical_members').className).toContain(TYPE_IDENTIFIER_CLASS);
+    const identifier = screen.getByText('vertical_members');
+    expect(identifier.getAttribute('dir')).toBe('ltr');
+    expect(identifier.parentElement?.className).toContain(TYPE_IDENTIFIER_CLASS);
+    expect(identifier.parentElement?.getAttribute('dir')).toBeNull();
 
     rerender(<DevelopmentCatalogCardHeader title="Orders workflow" />);
     expect(screen.getByText('Orders workflow').className).toContain(TYPE_SECTION_TITLE_CLASS);

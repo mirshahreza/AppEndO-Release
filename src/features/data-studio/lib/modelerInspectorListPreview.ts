@@ -14,10 +14,24 @@ export function sliceModelerInspectorList<T>(
   return { visible: items.slice(0, previewCount), hiddenCount };
 }
 
-export function modelerInspectorMoreLinkLabel(hiddenCount: number, expanded: boolean): string {
-  return expanded ? 'Show less' : `and ${hiddenCount} more`;
+type TranslateFn = (key: string) => string;
+
+export function modelerInspectorMoreLinkLabel(
+  hiddenCount: number,
+  expanded: boolean,
+  t: TranslateFn,
+): string {
+  return expanded
+    ? t('dataStudio.modeler.listPreview.showLess')
+    : t('dataStudio.modeler.listPreview.more').replace('{count}', String(hiddenCount));
 }
 
-export function modelerInspectorMoreLinkAriaLabel(hiddenCount: number, expanded: boolean): string {
-  return expanded ? 'Show less' : `Show ${hiddenCount} more`;
+export function modelerInspectorMoreLinkAriaLabel(
+  hiddenCount: number,
+  expanded: boolean,
+  t: TranslateFn,
+): string {
+  return expanded
+    ? t('dataStudio.modeler.listPreview.showLess')
+    : t('dataStudio.modeler.listPreview.showMore').replace('{count}', String(hiddenCount));
 }

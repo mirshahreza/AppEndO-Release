@@ -1,7 +1,7 @@
 import { BUILTIN_CULTURE_PACK_IDS } from '../../shared/api/contracts/platform/cultures';
 import { MASTER_TRANSLATION_BUNDLE_ID } from '../../shared/api/contracts/platform/cultureTranslations';
 import type { PlatformCultureTranslationBundleResponse } from '../../shared/api/contracts/platform/cultureTranslations';
-import { getCultureTranslationOverridesRevision } from './CultureTranslationOverrides';
+import { getCulturePackageTranslationsTag, getCultureTranslationOverridesRevision } from './CultureTranslationOverrides';
 import {
   EMBEDDED_ENGLISH_BUNDLE,
   ensurePackageCultureOverlays,
@@ -15,6 +15,7 @@ const invokeFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Resp
 const bundleCache = new Map<string, Record<string, string>>();
 const bundleLoadPromises = new Map<string, Promise<Record<string, string>>>();
 let cachedRevision = 0;
+let cachedPackagesTag = '';
 
 function listBuiltinTranslationBundleIds(): string[] {
   return [...BUILTIN_CULTURE_PACK_IDS];
@@ -30,11 +31,13 @@ function normalizeBundleId(bundleId: string): string {
 
 function invalidateClientBundleCacheIfRevisionChanged(): void {
   const revision = getCultureTranslationOverridesRevision();
-  if (revision === cachedRevision) {
+  const packagesTag = getCulturePackageTranslationsTag();
+  if (revision === cachedRevision && packagesTag === cachedPackagesTag) {
     return;
   }
 
   cachedRevision = revision;
+  cachedPackagesTag = packagesTag;
   bundleCache.clear();
   bundleLoadPromises.clear();
 }
@@ -42,9 +45,12 @@ function invalidateClientBundleCacheIfRevisionChanged(): void {
 async function fetchTranslationBundleFromApi(bundleId: string): Promise<Record<string, string>> {
   invalidateClientBundleCacheIfRevisionChanged();
   const revision = getCultureTranslationOverridesRevision();
-  const path = revision > 0
-    ? `/api/platform/culture-translations/bundle/${encodeURIComponent(bundleId)}?revision=${revision}`
-    : `/api/platform/culture-translations/bundle/${encodeURIComponent(bundleId)}`;
+  const packagesTag = getCulturePackageTranslationsTag();
+  const query = [
+    revision > 0 ? `revision=${revision}` : '',
+    packagesTag ? `packages=${encodeURIComponent(packagesTag)}` : '',
+  ].filter(Boolean).join('&');
+  const path = `/api/platform/culture-translations/bundle/${encodeURIComponent(bundleId)}${query ? `?${query}` : ''}`;
   const response = await invokeFetch(path, {
     method: 'GET',
     credentials: 'include',

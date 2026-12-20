@@ -8,7 +8,7 @@ import {
   ListPageToolbarFrame,
 } from '../../../shared/ui';
 import { ListPageToolbarScrollRoot } from '../../../shared/ui/list-page/listPageToolbarChrome';
-import { cn } from '../../../lib/utils';
+import { TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 import { resolveFeedbackSubjectLabel } from '../feedbackSubjectLabel';
 import { feedbackStatusLabel } from '../feedbackDisplayLabels';
 import type { MyFeedbackPageModel } from '../hooks/useMyFeedbackPage';
@@ -24,8 +24,8 @@ export const MyFeedbackToolbar: React.FC<MyFeedbackToolbarProps> = ({ page }) =>
       <ToolbarSearchInput
         value={page.searchInput}
         onChange={page.setSearchInput}
-        placeholder={page.t('feedback.my.toolbar.searchPlaceholder')}
-        ariaLabel={page.t('feedback.my.toolbar.searchPlaceholder')}
+        placeholder={page.t('feedback.inbox.toolbar.search')}
+        ariaLabel={page.t('feedback.inbox.toolbar.search')}
       />
       <div className="w-full min-w-0 sm:w-40 sm:shrink-0">
         <UiSelect
@@ -59,13 +59,11 @@ export const MyFeedbackToolbar: React.FC<MyFeedbackToolbarProps> = ({ page }) =>
           ))}
         </UiSelect>
       </div>
-      <span className="text-xs font-medium whitespace-nowrap text-slate-500">
-        {page.t('feedback.my.toolbar.count')
-          .replace('{filtered}', String(page.totalCount))
-          .replace('{total}', String(page.totalCount))}
-      </span>
     </div>
     <div className={PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS}>
+      <span className={`shrink-0 text-xs whitespace-nowrap ${TEXT_MUTED_CLASS}`} aria-live="polite">
+        {page.t('feedback.inbox.toolbar.count').replace('{count}', String(page.totalCount))}
+      </span>
       <ToolbarActionGroupWithRefresh
         onRefresh={page.refresh}
         isRefreshing={page.isRefreshing && !page.isLoading}

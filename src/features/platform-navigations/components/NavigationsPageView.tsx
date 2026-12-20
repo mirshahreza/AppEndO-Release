@@ -104,7 +104,7 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
                 label: t("navigations.addNavigation"),
                 icon: <Plus className="h-3.5 w-3.5" aria-hidden="true" />,
                 intent: "create",
-                primary: true,
+                priority: 'always',
                 onClick: () => {
                   page.setFormError(null);
                   page.setCreateModalOpen(true);
@@ -124,8 +124,10 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
       <AppTableGrid
         persistListKey={APP_LIST_PREFERENCE_KEYS.platformNavigations}
         columns={page.gridColumns}
+        getCardRowActions={page.getCardRowActions}
         rows={page.displayItems}
         getRowKey={(row) => row.id}
+        presentation="cards"
         compact={{ tablet: { cardsPerRow: 2 } }}
         isLoading={page.listQuery.isLoading}
         loadingMessage={t("navigations.loading")}

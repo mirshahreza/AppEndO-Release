@@ -23,7 +23,7 @@
     "--app-logo-via": "#529D86",
     "--app-logo-to": "#A06390",
     "--app-shell-bg": "#F8FAFC",
-    "--app-atmosphere-geometry": "on",
+    "--app-atmosphere-geometry": "off",
     "--app-nav-hover": "#F1F5F9",
     "--app-nav-group": "#F8FAFC",
     "--app-nav-group-active": "#F8FAFC",

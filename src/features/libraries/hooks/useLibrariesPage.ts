@@ -11,6 +11,7 @@ import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys
 import { usePersistedListFilters } from '../../../shared/lib/usePersistedListPreferences';
 import { BUILTIN_FILTER_ALL, migrateLegacyBuiltInFilter } from '../../../shared/lib/builtInFilter';
 import { createLibraryGridColumns, createLibraryCardRowActions } from '../libraryGridColumns';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { filterLibraries } from '../lib/libraryListFilters';
 import type { LibraryGridRow } from '../types';
 export type LibrariesPageState = ReturnType<typeof useLibrariesPage>;
@@ -40,6 +41,7 @@ function sanitizeLibrariesFilters(raw: unknown): LibrariesListFilters | null {
 }
 
 export function useLibrariesPage() {
+  const t = useOptionalCultureT();
   const [filters, setFilters] = usePersistedListFilters({
     listKey: APP_LIST_PREFERENCE_KEYS.libraries,
     defaultFilters: DEFAULT_LIBRARIES_FILTERS,
@@ -100,8 +102,8 @@ export function useLibrariesPage() {
   );
 
   const gridColumns = useMemo(
-    () => createLibraryGridColumns(gridColumnHandlers),
-    [gridColumnHandlers],
+    () => createLibraryGridColumns(gridColumnHandlers, t),
+    [gridColumnHandlers, t],
   );
 
   const confirmDelete = async () => {
@@ -161,7 +163,7 @@ export function useLibrariesPage() {
     builtInFilter,
     setBuiltInFilter,
     gridColumns,
-    getCardRowActions: (row: LibraryGridRow) => createLibraryCardRowActions(row, gridColumnHandlers),
+    getCardRowActions: (row: LibraryGridRow) => createLibraryCardRowActions(row, gridColumnHandlers, t),
     displayRows,
     rowCount: displayRows.length,
     isLoading: listQuery.isLoading,

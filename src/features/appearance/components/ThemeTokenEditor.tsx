@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Redo2, RotateCcw, Undo2 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { DEFAULT_ACCENT_HEX } from '../../../shared/theme/accentColorUtils';
 import {
   buildGradientCss,
   resolveGradientDefinitionFromCss,
@@ -251,7 +252,7 @@ const resolvePickerHex = (
   if (token.valueKind === 'rgb') {
     return rgbTokenToHex(resolved);
   }
-  return resolved.startsWith('#') ? resolved : '#00A28A';
+  return resolved.startsWith('#') ? resolved : DEFAULT_ACCENT_HEX;
 };
 
 const ColorTokenCard: React.FC<{
@@ -455,7 +456,7 @@ export const ThemeTokenEditor: React.FC<ThemeTokenEditorProps> = ({
   return (
   <div className="flex min-h-0 min-w-0 flex-1 flex-col" id="appearance-atmosphere-tokens">
     <p className="border-b border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">
-      Frost, textures, washes, and nav chrome for your accent. Changes save with your theme preset automatically.
+      Frost, textures, washes, and nav chrome of this portal. Every color starts from the portal accent; save the portal theme to apply your changes.
     </p>
     <ListPageToolbarScrollHost collapsed={listToolbarCollapsed}>
     <div
@@ -465,7 +466,7 @@ export const ThemeTokenEditor: React.FC<ThemeTokenEditorProps> = ({
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <AppButton intent="utility" size="sm" onClick={onRegenerateFromBase}>
           <RotateCcw className="h-3.5 w-3.5 text-rose-600" />
-          Reset atmosphere to catalog
+          Reset colors to the accent
         </AppButton>
       </div>
       <div className="flex shrink-0 items-center gap-1">

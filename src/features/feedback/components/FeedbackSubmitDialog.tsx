@@ -84,7 +84,7 @@ export const FeedbackEntryButton: React.FC<FeedbackEntryButtonProps> = ({
       {...pageGuideChromeProps((key) => t(key) || PAGE_GUIDE_EN[key] || key, 'feedback', 22)}
       className={cn(
         variant === 'fab'
-          ? 'fixed bottom-6 end-6 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-slate-900 text-white shadow-lg transition hover:bg-slate-800 max-md:bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.75rem))] max-md:end-[max(1.5rem,calc(env(safe-area-inset-right)+0.75rem))]'
+          ? 'fixed bottom-6 end-6 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-slate-900 text-white shadow-lg transition hover:bg-slate-800 max-md:bottom-[calc(env(safe-area-inset-bottom)+6rem)] max-md:end-[max(1.5rem,calc(env(safe-area-inset-right)+0.75rem))]'
           : ADMIN_SHELL_HEADER_ICON_BUTTON_CLASS,
       )}
     >

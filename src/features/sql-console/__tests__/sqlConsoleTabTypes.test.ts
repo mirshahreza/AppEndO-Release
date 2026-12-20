@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EMBEDDED_ENGLISH_BUNDLE } from '../../../core/culture/embeddedTranslationBundles';
 import {
   closeSqlConsoleTab,
   createBlankSqlConsoleTab,
@@ -7,10 +8,12 @@ import {
   tabFromSavedScript,
 } from '../sqlConsoleTabTypes';
 
+const t = (key: string): string => EMBEDDED_ENGLISH_BUNDLE[key] ?? key;
+
 describe('sqlConsoleTabTypes', () => {
   it('names blank tabs Query 1, Query 2, …', () => {
-    const first = createBlankSqlConsoleTab();
-    const second = createBlankSqlConsoleTab({ dataSourceId: 'ds_a' });
+    const first = createBlankSqlConsoleTab(t);
+    const second = createBlankSqlConsoleTab(t, { dataSourceId: 'ds_a' });
     expect(first.name).toMatch(/^Query \d+$/);
     expect(second.name).toMatch(/^Query \d+$/);
     expect(second.name).not.toBe(first.name);
@@ -19,8 +22,8 @@ describe('sqlConsoleTabTypes', () => {
   });
 
   it('replaces the last closed tab with a fresh document', () => {
-    const only = createBlankSqlConsoleTab({ dataSourceId: 'ds_a', sql: 'SELECT 2;' });
-    const closed = closeSqlConsoleTab([only], only.id, only.id);
+    const only = createBlankSqlConsoleTab(t, { dataSourceId: 'ds_a', sql: 'SELECT 2;' });
+    const closed = closeSqlConsoleTab([only], only.id, only.id, t);
     expect(closed.tabs).toHaveLength(1);
     expect(closed.tabs[0]?.id).not.toBe(only.id);
     expect(closed.tabs[0]?.dataSourceId).toBe('ds_a');
@@ -29,9 +32,9 @@ describe('sqlConsoleTabTypes', () => {
   });
 
   it('activates the last remaining tab when the active tab closes', () => {
-    const a = createBlankSqlConsoleTab({ name: 'A' });
-    const b = createBlankSqlConsoleTab({ name: 'B' });
-    const closed = closeSqlConsoleTab([a, b], b.id, b.id);
+    const a = createBlankSqlConsoleTab(t, { name: 'A' });
+    const b = createBlankSqlConsoleTab(t, { name: 'B' });
+    const closed = closeSqlConsoleTab([a, b], b.id, b.id, t);
     expect(closed.tabs.map((tab) => tab.id)).toEqual([a.id]);
     expect(closed.activeTabId).toBe(a.id);
   });
@@ -82,11 +85,11 @@ describe('sqlConsoleTabTypes', () => {
       name: 'PostgreSQL 18 (Local)',
       type: 'PostgreSQL',
       isDefault: true,
-    })).toBe('PostgreSQL 18 (Local) (default)');
+    }, t)).toBe('PostgreSQL 18 (Local) (default)');
     expect(formatSqlConsoleConnectionTitle({
       name: 'default-db',
       type: 'SQL Server',
-    })).toBe('default-db (SQL Server)');
-    expect(formatSqlConsoleConnectionTitle(null)).toBe('—');
+    }, t)).toBe('default-db (SQL Server)');
+    expect(formatSqlConsoleConnectionTitle(null, t)).toBe('—');
   });
 });

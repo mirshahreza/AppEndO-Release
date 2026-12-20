@@ -1,0 +1,18 @@
+---
+description: Dev PORT for AppEndO-Platform (dev-mohsen); main is not used for local run
+alwaysApply: true
+---
+
+# Dev port
+
+Do not probe for a free port.
+
+Run dev from **AppEndO-Platform** on branch **`dev-mohsen`**, not from a `main` checkout. Git: `AGENTS.md` §Platform git (`dev-mohsen` → `main`).
+
+- Ports `1000–1019`: app `1000 + n`, Vite HMR `1100 + n` when several local clones run in parallel.
+- Set `PORT` before `npm run dev:ready`.
+- On Windows, ports under 1024 need no administrator; on Linux they may.
+- Auth cookie includes `PORT` (separate login per port).
+- Shell top bar shows repo, branch, port when `PORT` is outside 3000.
+
+`npm run dev:ready` waits for `GET /api/ready` (`status: ready`, 90s). `npm run start:local` runs `dist/server.cjs` with local settings.

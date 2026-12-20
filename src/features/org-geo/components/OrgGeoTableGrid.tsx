@@ -8,6 +8,9 @@ import type { ScopedBaseInfoTreeModel } from '../hooks/useScopedBaseInfoTree';
 import { resolveGeoNodeTypeLabel } from '../lib/orgGeoNodeKind';
 import type { BaseInfoTreeRow } from '../../../shared/base-info/baseInfoTypes';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys';
+import { useCultureT } from '../../../core/culture/CultureContext';
+import { SectionEmptyState } from '../../../shared/ui';
+import { TEXT_SECONDARY_CLASS, TEXT_SUBTLE_CLASS } from '../../../shared/ui/neutralTones';
 
 type OrgGeoTableGridProps = {
   page: ScopedBaseInfoTreeModel;
@@ -19,17 +22,20 @@ const selectedRowClass = (accent: 'sky' | 'emerald') => (
 );
 
 export const OrgGeoTableGrid: React.FC<OrgGeoTableGridProps> = ({ page, accent }) => {
+  const t = useCultureT();
   const viewportTier = useViewportTier();
   const compactChrome = isCompactChromeTier(viewportTier);
 
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       {page.isLoading ? (
-        <div className="flex h-40 items-center justify-center text-sm text-slate-400">Loading tree…</div>
+        <div className={cn('flex h-40 items-center justify-center text-sm', TEXT_SUBTLE_CLASS)}>{t('orgGeo.datasheet.loading')}</div>
       ) : page.error ? (
         <div className="flex h-40 items-center justify-center text-sm text-rose-500">{page.error}</div>
       ) : page.filteredTreeRows.length === 0 ? (
-        <div className="flex h-40 items-center justify-center text-sm text-slate-400">No places in this tree yet.</div>
+        <div className="flex justify-center p-6">
+          <SectionEmptyState className="max-w-md text-balance text-center">{t('orgGeo.datasheet.empty')}</SectionEmptyState>
+        </div>
       ) : (
         <BaseTreeGrid<BaseInfoTreeRow>
           rows={page.treeGridRows}
@@ -60,35 +66,35 @@ export const OrgGeoTableGrid: React.FC<OrgGeoTableGridProps> = ({ page, accent }
           columns={[
             {
               key: 'type',
-              header: 'Type',
-              className: 'text-left text-slate-600',
-              headerClassName: 'w-24 text-left',
+              header: t('orgGeo.datasheet.type'),
+              className: cn('text-start', TEXT_SECONDARY_CLASS),
+              headerClassName: 'w-24 text-start',
               renderCell: (item) => resolveGeoNodeTypeLabel(item.row) || '—',
             },
             {
               key: 'titleEn',
-              header: 'Title En',
-              className: 'text-left text-slate-600',
-              headerClassName: 'min-w-[8rem] text-left',
+              header: t('orgGeo.datasheet.titleEn'),
+              className: cn('text-start', TEXT_SECONDARY_CLASS),
+              headerClassName: 'min-w-[8rem] text-start',
               renderCell: (item) => item.row.title_en || '-',
             },
             {
               key: 'titleFa',
-              header: 'Title Fa',
-              className: 'text-left text-slate-600',
-              headerClassName: 'min-w-[8rem] text-left',
+              header: t('orgGeo.datasheet.titleFa'),
+              className: cn('text-start', TEXT_SECONDARY_CLASS),
+              headerClassName: 'min-w-[8rem] text-start',
               renderCell: (item) => item.row.title_fa || '-',
             },
             {
               key: 'titleAr',
-              header: 'Title Ar',
-              className: 'text-left text-slate-600',
-              headerClassName: 'min-w-[8rem] text-left',
+              header: t('orgGeo.datasheet.titleAr'),
+              className: cn('text-start', TEXT_SECONDARY_CLASS),
+              headerClassName: 'min-w-[8rem] text-start',
               renderCell: (item) => item.row.title_ar || '-',
             },
             {
               key: 'active',
-              header: 'Active',
+              header: t('orgGeo.datasheet.active'),
               className: 'text-center',
               headerClassName: 'w-20 text-center',
               renderCell: (item) => (
@@ -97,9 +103,9 @@ export const OrgGeoTableGrid: React.FC<OrgGeoTableGridProps> = ({ page, accent }
                   item.row.is_active ? 'text-emerald-700' : 'text-rose-700',
                 )}>
                   {item.row.is_active ? (
-                    <Check className="h-3.5 w-3.5" aria-label="Yes" />
+                    <Check className="h-3.5 w-3.5" aria-label={t('orgGeo.datasheet.yes')} />
                   ) : (
-                    <X className="h-3.5 w-3.5" aria-label="No" />
+                    <X className="h-3.5 w-3.5" aria-label={t('orgGeo.datasheet.no')} />
                   )}
                 </span>
               ),

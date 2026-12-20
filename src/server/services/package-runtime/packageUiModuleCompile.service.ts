@@ -319,12 +319,199 @@ const PACKAGE_UI_INTERNAL_SHIMS: Record<PackageUiInternalModuleSpecifier, { sour
       'useOpenVerticalGeoResponsibilityInlineListDialog',
     ],
   },
+  // Generic modules every package may import (#111). Export names come from the source file.
+  '@/app/guards/roleAccess': { sourceFile: 'src/app/guards/roleAccess.ts', fallback: [] },
+  '@/app/platform/MountGridDateText': { sourceFile: 'src/app/platform/MountGridDateText.tsx', fallback: [] },
+  '@/app/platform/packageUiContributions': { sourceFile: 'src/app/platform/packageUiContributions.tsx', fallback: [] },
+  '@/app/platform/clientVerticalExtension': { sourceFile: 'src/app/platform/clientVerticalExtension.ts', fallback: [] },
+  '@/app/platform/clientVerticalLeftovers': { sourceFile: 'src/app/platform/clientVerticalLeftovers.ts', fallback: [] },
+  '@/domain/component-designer/designerGridVerticalExtension': { sourceFile: 'src/domain/component-designer/designerGridVerticalExtension.ts', fallback: [] },
+  '@/shared/api/queries/boot': { sourceFile: 'src/shared/api/queries/boot.ts', fallback: [] },
+  '@/shared/ui/RouteNotFoundPage': { sourceFile: 'src/shared/ui/RouteNotFoundPage.tsx', fallback: [] },
+  '@/app/platform/platformConfigHelpers': { sourceFile: 'src/app/platform/platformConfigHelpers.ts', fallback: [] },
+  '@/app/platform/prefetchDesignerPageDraft': { sourceFile: 'src/app/platform/prefetchDesignerPageDraft.ts', fallback: [] },
+  '@/components/AboutAppModal': { sourceFile: 'src/components/AboutAppModal.tsx', fallback: [] },
+  '@/components/profile/ProfileAccountModals': { sourceFile: 'src/components/profile/ProfileAccountModals.tsx', fallback: [] },
+  '@/components/profile/ProfilePersonalDetails': { sourceFile: 'src/components/profile/ProfilePersonalDetails.tsx', fallback: [] },
+  '@/contexts/ShellExperienceContext': { sourceFile: 'src/contexts/ShellExperienceContext.tsx', fallback: [] },
+  '@/core/culture/cultureShellDirection': { sourceFile: 'src/core/culture/cultureShellDirection.ts', fallback: [] },
+  '@/core/culture/cultureShellKeys': { sourceFile: 'src/core/culture/cultureShellKeys.ts', fallback: [] },
+  '@/core/culture/TranslationRuntime': { sourceFile: 'src/core/culture/TranslationRuntime.ts', fallback: [] },
+  '@/core/culture/translations/cultureKeyHelpers': { sourceFile: 'src/core/culture/translations/cultureKeyHelpers.ts', fallback: [] },
+  '@/domain/component-designer/bindingGridEngine': { sourceFile: 'src/domain/component-designer/bindingGridEngine.ts', fallback: [] },
+  '@/domain/component-designer/bindingResourceModel': { sourceFile: 'src/domain/component-designer/bindingResourceModel.ts', fallback: [] },
+  '@/domain/component-designer/crudSetSpec': { sourceFile: 'src/domain/component-designer/crudSetSpec.ts', fallback: [] },
+  '@/domain/component-designer/designerDataGridColumns': { sourceFile: 'src/domain/component-designer/designerDataGridColumns.ts', fallback: [] },
+  '@/domain/component-designer/designerGridActionColumns': { sourceFile: 'src/domain/component-designer/designerGridActionColumns.ts', fallback: [] },
+  '@/domain/component-designer/designerGridRichCellColumns': { sourceFile: 'src/domain/component-designer/designerGridRichCellColumns.ts', fallback: [] },
+  '@/domain/component-designer/propRegistry': { sourceFile: 'src/domain/component-designer/propRegistry.ts', fallback: [] },
+  '@/domain/component-designer/resolvePublishedDesignerNavigateTarget': { sourceFile: 'src/domain/component-designer/resolvePublishedDesignerNavigateTarget.ts', fallback: [] },
+  '@/domain/component-designer/types': { sourceFile: 'src/domain/component-designer/types.ts', fallback: [] },
+  '@/domain/component-designer/useDesignerLovOptions': { sourceFile: 'src/domain/component-designer/useDesignerLovOptions.ts', fallback: [] },
+  '@/hooks/useCurrentUserDisplay': { sourceFile: 'src/hooks/useCurrentUserDisplay.ts', fallback: [] },
+  '@/hooks/useProfileAccount': { sourceFile: 'src/hooks/useProfileAccount.ts', fallback: [] },
+  '@/layouts/adminShell/mergeShellHeaderModule': { sourceFile: 'src/layouts/adminShell/mergeShellHeaderModule.ts', fallback: [] },
+  '@/layouts/adminShell/nestedEditorShellHeader': { sourceFile: 'src/layouts/adminShell/nestedEditorShellHeader.ts', fallback: [] },
+  '@/lib/utils': { sourceFile: 'src/lib/utils.ts', fallback: [] },
+  '@/shared/api/authSession': { sourceFile: 'src/shared/api/authSession.ts', fallback: [] },
+  '@/shared/api/client': { sourceFile: 'src/shared/api/client.ts', fallback: [] },
+  '@/shared/api/contracts/client-context': { sourceFile: 'src/shared/api/contracts/client-context/index.ts', fallback: [] },
+  '@/shared/api/contracts/platform/portalBrand': { sourceFile: 'src/shared/api/contracts/platform/portalBrand.ts', fallback: [] },
+  '@/shared/api/contracts/settings/sessionContext': { sourceFile: 'src/shared/api/contracts/settings/sessionContext.ts', fallback: [] },
+  '@/shared/api/contracts/users/avatar': { sourceFile: 'src/shared/api/contracts/users/avatar.ts', fallback: [] },
+  '@/shared/api/queries/base-info': { sourceFile: 'src/shared/api/queries/base-info.ts', fallback: [] },
+  '@/shared/api/queries/profile': { sourceFile: 'src/shared/api/queries/profile.ts', fallback: [] },
+  '@/shared/api/queries/roles': { sourceFile: 'src/shared/api/queries/roles.ts', fallback: [] },
+  '@/shared/api/queries/users': { sourceFile: 'src/shared/api/queries/users.ts', fallback: [] },
+  '@/shared/api/queryClient': { sourceFile: 'src/shared/api/queryClient.ts', fallback: [] },
+  '@/shared/context/ActiveStudioPageKeyContext': { sourceFile: 'src/shared/context/ActiveStudioPageKeyContext.tsx', fallback: [] },
+  '@/shared/lib/appTableGridColumnLayout': { sourceFile: 'src/shared/lib/appTableGridColumnLayout.ts', fallback: [] },
+  '@/shared/lib/appTableGridHorizontalScroll': { sourceFile: 'src/shared/lib/appTableGridHorizontalScroll.ts', fallback: [] },
+  '@/shared/lib/appTableGridPresentation': { sourceFile: 'src/shared/lib/appTableGridPresentation.ts', fallback: [] },
+  '@/shared/lib/appTableGridQuery': { sourceFile: 'src/shared/lib/appTableGridQuery.ts', fallback: [] },
+  '@/shared/lib/baseInfoCultureTranslations': { sourceFile: 'src/shared/lib/baseInfoCultureTranslations.ts', fallback: [] },
+  '@/shared/lib/baseInfoIqTitlesByEnglish': { sourceFile: 'src/shared/lib/baseInfoIqTitlesByEnglish.ts', fallback: [] },
+  '@/shared/lib/baseInfoSemanticContent': { sourceFile: 'src/shared/lib/baseInfoSemanticContent.ts', fallback: [] },
+  '@/shared/lib/clientContext': { sourceFile: 'src/shared/lib/clientContext.ts', fallback: [] },
+  '@/shared/lib/fieldNumericDateAlign': { sourceFile: 'src/shared/lib/fieldNumericDateAlign.ts', fallback: [] },
+  '@/shared/lib/fileFieldUtils': { sourceFile: 'src/shared/lib/fileFieldUtils.ts', fallback: [] },
+  '@/shared/lib/filterMatchLogic': { sourceFile: 'src/shared/lib/filterMatchLogic.ts', fallback: [] },
+  '@/shared/lib/formatRecordEventValue': { sourceFile: 'src/shared/lib/formatRecordEventValue.ts', fallback: [] },
+  '@/shared/lib/gridCellLines': { sourceFile: 'src/shared/lib/gridCellLines.ts', fallback: [] },
+  '@/shared/lib/gridDateFormat': { sourceFile: 'src/shared/lib/gridDateFormat.ts', fallback: [] },
+  '@/shared/lib/gridRowActions': { sourceFile: 'src/shared/lib/gridRowActions.ts', fallback: [] },
+  '@/shared/lib/listPreferenceKeys': { sourceFile: 'src/shared/lib/listPreferenceKeys.ts', fallback: [] },
+  '@/shared/lib/phoneContactLinks': { sourceFile: 'src/shared/lib/phoneContactLinks.ts', fallback: [] },
+  '@/shared/lib/portalBrandCache': { sourceFile: 'src/shared/lib/portalBrandCache.ts', fallback: [] },
+  '@/shared/lib/portalDocumentChrome': { sourceFile: 'src/shared/lib/portalDocumentChrome.ts', fallback: [] },
+  '@/shared/lib/shellBrowserDocumentTitle': { sourceFile: 'src/shared/lib/shellBrowserDocumentTitle.ts', fallback: [] },
+  '@/shared/lib/uiColorUtils': { sourceFile: 'src/shared/lib/uiColorUtils.ts', fallback: [] },
+  '@/shared/lib/useToolbarFieldFiltersMode': { sourceFile: 'src/shared/lib/useToolbarFieldFiltersMode.ts', fallback: [] },
+  '@/shared/lib/viewportTokens': { sourceFile: 'src/shared/lib/viewportTokens.ts', fallback: [] },
+  '@/shared/profile/profileDisplayName': { sourceFile: 'src/shared/profile/profileDisplayName.ts', fallback: [] },
+  '@/shared/routing/nestedEditorDeepLink': { sourceFile: 'src/shared/routing/nestedEditorDeepLink.ts', fallback: [] },
+  '@/shared/routing/shellAnchorClick': { sourceFile: 'src/shared/routing/shellAnchorClick.ts', fallback: [] },
+  '@/shared/ui/ActionTooltip': { sourceFile: 'src/shared/ui/ActionTooltip.tsx', fallback: [] },
+  '@/shared/ui/ai-field-assist/AiAssistInput': { sourceFile: 'src/shared/ui/ai-field-assist/AiAssistInput.tsx', fallback: [] },
+  '@/shared/ui/ai-field-assist/AiAssistTextarea': { sourceFile: 'src/shared/ui/ai-field-assist/AiAssistTextarea.tsx', fallback: [] },
+  '@/shared/ui/ai-field-assist/ContextVocabSemanticEditDialog': { sourceFile: 'src/shared/ui/ai-field-assist/ContextVocabSemanticEditDialog.tsx', fallback: [] },
+  '@/shared/ui/ai-field-assist/SemanticAssistTextarea': { sourceFile: 'src/shared/ui/ai-field-assist/SemanticAssistTextarea.tsx', fallback: [] },
+  '@/shared/ui/AppButton': { sourceFile: 'src/shared/ui/AppButton.tsx', fallback: [] },
+  '@/shared/ui/appFeedbackToast': { sourceFile: 'src/shared/ui/appFeedbackToast.ts', fallback: [] },
+  '@/shared/ui/AppSurfaceBox': { sourceFile: 'src/shared/ui/AppSurfaceBox.tsx', fallback: [] },
+  '@/shared/ui/AppTableGrid': { sourceFile: 'src/shared/ui/AppTableGrid.tsx', fallback: [] },
+  '@/shared/ui/AppTableGridRouteLoading': { sourceFile: 'src/shared/ui/AppTableGridRouteLoading.tsx', fallback: [] },
+  '@/shared/ui/AppToast': { sourceFile: 'src/shared/ui/AppToast.tsx', fallback: [] },
+  '@/shared/ui/AtmosphereBackdrop': { sourceFile: 'src/shared/ui/AtmosphereBackdrop.tsx', fallback: [] },
+  '@/shared/ui/AvatarWithCaption': { sourceFile: 'src/shared/ui/AvatarWithCaption.tsx', fallback: [] },
+  '@/shared/ui/buttonSemantics': { sourceFile: 'src/shared/ui/buttonSemantics.ts', fallback: [] },
+  '@/shared/ui/catalog/catalogInteractionApplied': { sourceFile: 'src/shared/ui/catalog/catalogInteractionApplied.ts', fallback: [] },
+  '@/shared/ui/catalog/catalogInteractionState': { sourceFile: 'src/shared/ui/catalog/catalogInteractionState.ts', fallback: [] },
+  '@/shared/ui/catalog/catalogSpecimenCode': { sourceFile: 'src/shared/ui/catalog/catalogSpecimenCode.ts', fallback: [] },
+  '@/shared/ui/catalog/CatalogSpecimenInteractionLanes': { sourceFile: 'src/shared/ui/catalog/CatalogSpecimenInteractionLanes.tsx', fallback: [] },
+  '@/shared/ui/ChatImageLightbox': { sourceFile: 'src/shared/ui/ChatImageLightbox.tsx', fallback: [] },
+  '@/shared/ui/CircuitTraceField': { sourceFile: 'src/shared/ui/CircuitTraceField.tsx', fallback: [] },
+  '@/shared/ui/CollapsibleFieldFilterPanel': { sourceFile: 'src/shared/ui/CollapsibleFieldFilterPanel.tsx', fallback: [] },
+  '@/shared/ui/ConfirmDialogShell': { sourceFile: 'src/shared/ui/ConfirmDialogShell.tsx', fallback: [] },
+  '@/shared/ui/CreateEditModalShell': { sourceFile: 'src/shared/ui/CreateEditModalShell.tsx', fallback: [] },
+  '@/shared/ui/dialog': { sourceFile: 'src/shared/ui/dialog/index.ts', fallback: [] },
+  '@/shared/ui/FieldRowsFilterStack': { sourceFile: 'src/shared/ui/FieldRowsFilterStack.tsx', fallback: [] },
+  '@/shared/ui/FilterPanelSection': { sourceFile: 'src/shared/ui/FilterPanelSection.tsx', fallback: [] },
+  '@/shared/ui/FormChoiceFields': { sourceFile: 'src/shared/ui/FormChoiceFields.tsx', fallback: [] },
+  '@/shared/ui/FormSection': { sourceFile: 'src/shared/ui/FormSection.tsx', fallback: [] },
+  '@/shared/ui/GridCountBadgeButton': { sourceFile: 'src/shared/ui/GridCountBadgeButton.tsx', fallback: [] },
+  '@/shared/ui/GridDualColumnHeader': { sourceFile: 'src/shared/ui/GridDualColumnHeader.tsx', fallback: [] },
+  '@/shared/ui/GridStackedLinesCell': { sourceFile: 'src/shared/ui/GridStackedLinesCell.tsx', fallback: [] },
+  '@/shared/ui/GridThreadAffordance': { sourceFile: 'src/shared/ui/GridThreadAffordance.tsx', fallback: [] },
+  '@/shared/ui/GridTwoPaneCell': { sourceFile: 'src/shared/ui/GridTwoPaneCell.tsx', fallback: [] },
+  '@/shared/ui/heroFieldChrome': { sourceFile: 'src/shared/ui/heroFieldChrome.ts', fallback: [] },
+  '@/shared/ui/InlineBreadcrumbLinks': { sourceFile: 'src/shared/ui/InlineBreadcrumbLinks.tsx', fallback: [] },
+  '@/shared/ui/MarkdownEditDialog': { sourceFile: 'src/shared/ui/MarkdownEditDialog.tsx', fallback: [] },
+  '@/shared/ui/MarkdownPreview': { sourceFile: 'src/shared/ui/MarkdownPreview.tsx', fallback: [] },
+  '@/shared/ui/NativeButton': { sourceFile: 'src/shared/ui/NativeButton.tsx', fallback: [] },
+  '@/shared/ui/paletteHues': { sourceFile: 'src/shared/ui/paletteHues.ts', fallback: [] },
+  '@/shared/ui/PhoneNumberDisplay': { sourceFile: 'src/shared/ui/PhoneNumberDisplay.tsx', fallback: [] },
+  '@/shared/ui/QueryErrorPanel': { sourceFile: 'src/shared/ui/QueryErrorPanel.tsx', fallback: [] },
+  '@/shared/ui/RecordForm': { sourceFile: 'src/shared/ui/RecordForm.tsx', fallback: [] },
+  '@/shared/ui/recordSubjectTimeline': { sourceFile: 'src/shared/ui/recordSubjectTimeline/index.ts', fallback: [] },
+  '@/shared/ui/SectionEmptyState': { sourceFile: 'src/shared/ui/SectionEmptyState.tsx', fallback: [] },
+  '@/shared/ui/shell-foundation': { sourceFile: 'src/shared/ui/shell-foundation/index.ts', fallback: [] },
+  '@/shared/ui/shell-foundation/ShellResponsiveDrawer': { sourceFile: 'src/shared/ui/shell-foundation/ShellResponsiveDrawer.tsx', fallback: [] },
+  '@/shared/ui/shell/registeredPageToolbarFeedback': { sourceFile: 'src/shared/ui/shell/registeredPageToolbarFeedback.tsx', fallback: [] },
+  '@/shared/ui/shell/ShellClientLink': { sourceFile: 'src/shared/ui/shell/ShellClientLink.tsx', fallback: [] },
+  '@/shared/ui/shell/useShellNavigate': { sourceFile: 'src/shared/ui/shell/useShellNavigate.ts', fallback: [] },
+  '@/shared/ui/SideHintTooltip': { sourceFile: 'src/shared/ui/SideHintTooltip.tsx', fallback: [] },
+  '@/shared/ui/StatusChipWithNestedDate': { sourceFile: 'src/shared/ui/StatusChipWithNestedDate.tsx', fallback: [] },
+  '@/shared/ui/StepWizardShell': { sourceFile: 'src/shared/ui/StepWizardShell.tsx', fallback: [] },
+  '@/shared/ui/surfaceClasses': { sourceFile: 'src/shared/ui/surfaceClasses.ts', fallback: [] },
+  '@/shared/ui/TechConstellation': { sourceFile: 'src/shared/ui/TechConstellation.tsx', fallback: [] },
+  '@/shared/ui/ToolbarFieldFiltersModeToggle': { sourceFile: 'src/shared/ui/ToolbarFieldFiltersModeToggle.tsx', fallback: [] },
+  '@/shared/ui/ToolbarFilterMultiSelect': { sourceFile: 'src/shared/ui/ToolbarFilterMultiSelect.tsx', fallback: [] },
+  '@/shared/ui/ToolbarFilterSelect': { sourceFile: 'src/shared/ui/ToolbarFilterSelect.tsx', fallback: [] },
+  '@/shared/ui/ToolbarFilterSelectMenu': { sourceFile: 'src/shared/ui/ToolbarFilterSelectMenu.tsx', fallback: [] },
+  '@/shared/ui/ToolbarSearchInput': { sourceFile: 'src/shared/ui/ToolbarSearchInput.tsx', fallback: [] },
+  '@/shared/ui/typographyRoles': { sourceFile: 'src/shared/ui/typographyRoles.ts', fallback: [] },
+  '@/shared/ui/UiChip': { sourceFile: 'src/shared/ui/UiChip.tsx', fallback: [] },
+  '@/shared/ui/UiImageUploadField': { sourceFile: 'src/shared/ui/UiImageUploadField.tsx', fallback: [] },
+  '@/shared/ui/UiSegmentedControl': { sourceFile: 'src/shared/ui/UiSegmentedControl.tsx', fallback: [] },
+  '@/shared/ui/UiSelectMenu': { sourceFile: 'src/shared/ui/UiSelectMenu.tsx', fallback: [] },
+  '@/shared/ui/UiTooltip': { sourceFile: 'src/shared/ui/UiTooltip.tsx', fallback: [] },
+  '@/shared/ui/userAdminPasswordModals': { sourceFile: 'src/shared/ui/userAdminPasswordModals.tsx', fallback: [] },
+  '@/shared/ui/where-builder/whereBuilderModel': { sourceFile: 'src/shared/ui/where-builder/whereBuilderModel.ts', fallback: [] },
+  '@/config/brandIconPack': { sourceFile: 'src/config/brandIconPack.ts', fallback: [] },
+  '@/shared/api/contracts/package-manifest/verticalApp': { sourceFile: 'src/shared/api/contracts/package-manifest/verticalApp.ts', fallback: [] },
 };
+
+/**
+ * Export names of every surface module, written by `build:app` beside the server bundle (#111). The
+ * `@appendo/platform` tarball has no `src/`, so a platform running from it reads the names here.
+ */
+export const PACKAGE_UI_INTERNAL_EXPORTS_FILE = 'package-ui-internal-exports.json';
+
+/** Export names read from the platform source, for `build:app` to ship. */
+export function collectPackageUiInternalExportNames(): Record<string, string[]> {
+  return Object.fromEntries(
+    Object.entries(PACKAGE_UI_INTERNAL_SHIMS).map(([specifier, spec]) => [
+      specifier,
+      namedExportsFromSourceFile(spec.sourceFile, spec.fallback),
+    ]),
+  );
+}
+
+export function readShippedPackageUiInternalExportNames(
+  cwd: string = process.cwd(),
+  entryScript: string | undefined = process.argv[1],
+): Record<string, string[]> {
+  const dirs = [path.join(cwd, 'dist'), ...(entryScript ? [path.dirname(path.resolve(entryScript))] : [])];
+  for (const dir of dirs) {
+    const file = path.join(dir, PACKAGE_UI_INTERNAL_EXPORTS_FILE);
+    if (!fs.existsSync(file)) continue;
+    try {
+      return JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, string[]>;
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+const SHIPPED_INTERNAL_EXPORT_NAMES = readShippedPackageUiInternalExportNames();
+
+/** Names from the source barrel when the platform source is here, else the names shipped with the build. */
+export function resolvePackageUiInternalExportNames(
+  specifier: string,
+  spec: { sourceFile: string; fallback: string[] },
+  shipped: Record<string, string[]> = SHIPPED_INTERNAL_EXPORT_NAMES,
+): string[] {
+  const fromSource = namedExportsFromSourceFile(spec.sourceFile, []);
+  const names = fromSource.length > 0 ? fromSource : (shipped[specifier] ?? []);
+  return [...new Set([...names, ...spec.fallback])].sort();
+}
 
 const KNOWN_HEAVY_INTERNAL_MODULES: Record<string, string[]> = Object.fromEntries(
   Object.entries(PACKAGE_UI_INTERNAL_SHIMS).map(([specifier, spec]) => [
     specifier,
-    namedExportsFromSourceFile(spec.sourceFile, spec.fallback),
+    resolvePackageUiInternalExportNames(specifier, spec),
   ]),
 );
 
@@ -552,6 +739,15 @@ function createPackageUiAliasPlugin(): esbuild.Plugin {
           return undefined;
         }
         return { path: specifier, namespace: PACKAGE_UI_GLOBAL_NS };
+      });
+
+      // A package built with `appendo-platform build` keeps platform imports as appendo-ui-host:@/x (#111).
+      build.onResolve({ filter: /^appendo-ui-host:/ }, (args) => {
+        const specifier = args.path.slice('appendo-ui-host:'.length).replace(/\.(tsx?|jsx?)$/, '');
+        if (specifier in KNOWN_HEAVY_INTERNAL_MODULES) {
+          return { path: specifier, namespace: PACKAGE_UI_GLOBAL_NS };
+        }
+        return { errors: [{ text: `"${specifier}" is not on the package UI surface (PACKAGE_UI_INTERNAL_MODULE_SPECIFIERS).` }] };
       });
 
       build.onResolve({ filter: /^@\// }, (args) => {

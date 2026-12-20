@@ -8,8 +8,7 @@ import {
   ToolbarSearchInput,
   ListPageToolbarFrame,
 } from '../../../shared/ui';
-import { ListPageToolbarScrollRoot } from '../../../shared/ui/list-page/listPageToolbarChrome';
-import { cn } from '../../../lib/utils';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 
 type LibrariesToolbarProps = {
   searchInput: string;
@@ -30,16 +29,17 @@ export const LibrariesToolbar: React.FC<LibrariesToolbarProps> = ({
   onInstall,
   onRefresh,
   isRefreshing,
-  listToolbarCollapsed = false,
-}) => (
+}) => {
+  const t = useOptionalCultureT();
+  return (
   <ListPageToolbarFrame>
 
     <div className={PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS}>
       <ToolbarSearchInput
         value={searchInput}
         onChange={onSearchInputChange}
-        placeholder="Search libraries"
-        ariaLabel="Search libraries"
+        placeholder={t('libraries.list.searchPlaceholder')}
+        ariaLabel={t('libraries.list.searchAria')}
       />
       <ToolbarBuiltInFilter
         value={builtInFilter}
@@ -53,14 +53,15 @@ export const LibrariesToolbar: React.FC<LibrariesToolbarProps> = ({
         actions={[
           {
             id: 'install-library',
-            label: 'Install',
+            label: t('actions.install'),
             icon: <Plus className="h-3.5 w-3.5" aria-hidden="true" />,
             intent: 'create',
-            primary: true,
+            priority: 'always',
             onClick: onInstall,
           },
         ]}
       />
     </div>
   </ListPageToolbarFrame>
-);
+  );
+};

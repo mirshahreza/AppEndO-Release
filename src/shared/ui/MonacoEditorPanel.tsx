@@ -30,7 +30,8 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
   onMount,
   options,
 }) => (
-  <div className="flex-grow flex-1 w-full h-full min-h-0 relative">
+  // Code is always left-to-right; without this, an RTL page mirrors Monaco and hides its gutter.
+  <div dir="ltr" className="flex-grow flex-1 w-full h-full min-h-0 relative">
     <ErrorBoundary
       context="MonacoEditorPanel"
       title="Code editor failed to load"

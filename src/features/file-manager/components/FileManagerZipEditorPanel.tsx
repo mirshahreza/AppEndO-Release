@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import {
   ChevronDown,
   File,
@@ -37,6 +38,7 @@ type ZipTreeRowProps = {
 };
 
 const ZipTreeRow: React.FC<ZipTreeRowProps> = ({ page, entry, depth }) => {
+  const t = useCultureT();
   const isDirectory = entry.kind === 'directory';
   const isSelected = page.zipSelectedEntryPath === entry.path;
   const isDragging = page.zipDraggingPath === entry.path;
@@ -149,7 +151,7 @@ const ZipTreeRow: React.FC<ZipTreeRowProps> = ({ page, entry, depth }) => {
             <button
               type="button"
               className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              title="Upload into folder"
+              title={t('fileManager.zip.uploadInto')}
               onClick={(event) => {
                 event.stopPropagation();
                 page.openZipUploadPicker(entry.path);
@@ -161,7 +163,7 @@ const ZipTreeRow: React.FC<ZipTreeRowProps> = ({ page, entry, depth }) => {
           <button
             type="button"
             className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-            title="Rename"
+            title={t('fileManager.zip.rename')}
             onClick={(event) => {
               event.stopPropagation();
               page.openZipRenameModal(entry);
@@ -172,7 +174,7 @@ const ZipTreeRow: React.FC<ZipTreeRowProps> = ({ page, entry, depth }) => {
           <button
             type="button"
             className="rounded p-0.5 text-rose-400 hover:bg-rose-50 hover:text-rose-700"
-            title="Delete"
+            title={t('fileManager.zip.delete')}
             onClick={(event) => {
               event.stopPropagation();
               page.openZipDeleteModal(entry);
@@ -199,6 +201,7 @@ type ZipRootDropRowProps = {
 };
 
 const ZipRootDropRow: React.FC<ZipRootDropRowProps> = ({ page }) => {
+  const t = useCultureT();
   const isDropTarget = page.zipDropTargetPath === '';
   const isMoveLocked = Boolean(page.zipMovingPath);
 
@@ -242,12 +245,13 @@ const ZipRootDropRow: React.FC<ZipRootDropRowProps> = ({ page }) => {
     >
       <Folder className="h-3 w-3 shrink-0 text-sky-600" />
       <span className="font-semibold text-slate-700">{page.zipArchiveName}</span>
-      <span className="text-[10px] text-slate-400">Archive root</span>
+      <span className="text-[10px] text-slate-400">{t('fileManager.zip.root')}</span>
     </div>
   );
 };
 
 const ZipEntryDetail: React.FC<{ page: FileManagerPageModel }> = ({ page }) => {
+  const t = useCultureT();
   const content = page.zipContentQuery.data;
   const selectedPath = page.zipSelectedEntryPath;
 
@@ -266,7 +270,7 @@ const ZipEntryDetail: React.FC<{ page: FileManagerPageModel }> = ({ page }) => {
   if (page.zipContentQuery.isError) {
     return (
       <div className="border-t border-slate-200 bg-white p-4">
-        <QueryErrorPanel message={page.zipContentQuery.error?.message ?? 'Failed to load zip entry.'} />
+        <QueryErrorPanel message={page.zipContentQuery.error?.message ?? t('fileManager.zip.entryLoadFailed')} />
       </div>
     );
   }
@@ -280,8 +284,8 @@ const ZipEntryDetail: React.FC<{ page: FileManagerPageModel }> = ({ page }) => {
         <FileManagerPreviewHeader
           title={page.zipSelectedEntryName ?? selectedPath}
           subtitle={page.zipIsTextEditing
-            ? (page.zipIsDirty ? 'Unsaved changes' : 'Editing')
-            : 'Double-click tree row to edit'}
+            ? (page.zipIsDirty ? t('fileManager.preview.unsaved') : t('fileManager.preview.editing'))
+            : t('fileManager.zip.doubleClickRow')}
           actions={page.zipIsTextEditing && page.zipIsDirty ? (
             <AppButton intent="primary" size="sm" disabled={page.isSavingZipContent} onClick={() => { void page.handleZipSaveContent(); }}>
               <Save className="h-3.5 w-3.5" />
@@ -360,12 +364,13 @@ type FileManagerZipEditorPanelProps = {
 };
 
 export const FileManagerZipEditorPanel: React.FC<FileManagerZipEditorPanelProps> = ({ page }) => {
+  const t = useCultureT();
   const archiveLabel = useMemo(() => {
     if (!page.zipEditArchivePath) {
-      return 'Zip archive';
+      return t('fileManager.zip.archive');
     }
     return page.zipEditArchivePath.split('/').pop() ?? page.zipEditArchivePath;
-  }, [page.zipEditArchivePath]);
+  }, [page.zipEditArchivePath, t]);
 
   if (page.zipEntriesQuery.isLoading) {
     return (
@@ -378,7 +383,7 @@ export const FileManagerZipEditorPanel: React.FC<FileManagerZipEditorPanelProps>
   if (page.zipEntriesQuery.isError) {
     return (
       <div className="flex h-full min-h-0 flex-1 items-center justify-center bg-white p-4">
-        <QueryErrorPanel message={page.zipEntriesQuery.error?.message ?? 'Failed to load zip archive.'} />
+        <QueryErrorPanel message={page.zipEntriesQuery.error?.message ?? t('fileManager.zip.loadFailed')} />
       </div>
     );
   }
@@ -407,8 +412,8 @@ export const FileManagerZipEditorPanel: React.FC<FileManagerZipEditorPanelProps>
       <FileManagerPreviewHeader
         title={archiveLabel}
         subtitle={zipData
-          ? `${formatFileManagerBytes(zipData.archiveSizeBytes)} · ${zipData.entryCount} entries · Editing archive`
-          : 'Editing archive'}
+          ? `${formatFileManagerBytes(zipData.archiveSizeBytes)} · ${t('fileManager.zip.entryCount').replace('{count}', String(zipData.entryCount))} · ${t('fileManager.zip.editing')}`
+          : t('fileManager.zip.editing')}
         actions={(
           <>
             <AppButton

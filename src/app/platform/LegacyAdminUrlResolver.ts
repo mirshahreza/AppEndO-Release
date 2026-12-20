@@ -13,6 +13,7 @@ import {
 import type { PlatformRuntimeConfig } from '../../shared/api/contracts/platform/types';
 import { getShellByKey, resolveShellRuleForPath } from './platformConfigHelpers';
 import { canonicalizeDesignerItemSlug } from '../../shared/lib/designerComponentPath';
+import { resolvePortalDefaultCulture } from '../../shared/api/contracts/platform/portalAllowedCultures';
 
 function normalizeSegments(path: string): string[] {
   return path.replace(/^\/+/, '').split('/').filter(Boolean);
@@ -80,7 +81,8 @@ export function resolveLegacyAdminCanonicalRedirect(
 }
 
 /**
- * Redirects bare `/studio/*` URLs (no culture prefix) to `/{culture}/studio/*`.
+ * Redirects bare `/studio/*` URLs (no culture prefix) to `/{culture}/studio/*`, using the
+ * Studio portal's default culture when it has one (#126).
  * Designer shell-rule paths keep their legacy mount host without redirect.
  */
 export function resolveBareStudioCultureRedirect(
@@ -103,7 +105,12 @@ export function resolveBareStudioCultureRedirect(
     return null;
   }
 
-  return buildCanonicalApplicationPath(cultureId, segments.slice(1));
+  const studioShell = getShellByKey(config, STUDIO_PORTAL_SEGMENT);
+  const portalCultureId = studioShell
+    ? resolvePortalDefaultCulture(studioShell, getEnabledCulturePackIds(), cultureId)
+    : null;
+
+  return buildCanonicalApplicationPath(portalCultureId ?? cultureId, segments.slice(1));
 }
 
 const LEGACY_STUDIO_PAGE_ALIASES: Record<string, string> = {

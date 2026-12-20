@@ -64,6 +64,7 @@ export const PLATFORM_BLOB_SECTION_KEYS = [
   'scheduler',
   'git',
   'appearancePortalDefaults',
+  'appearancePortalThemes',
   'platformRouteLoading',
   'platformPerformance',
   'platformMessaging',

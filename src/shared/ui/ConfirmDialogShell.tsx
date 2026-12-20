@@ -182,6 +182,8 @@ export const ConfirmDialogShell: React.FC<ConfirmDialogShellProps> = ({
     </span>
   ) : title;
 
+  // Danger confirms always start on Cancel so Enter never deletes (`ui.dialog.footers`).
+  const resolvedInitialFocus = confirmIntent === 'destructive' ? 'cancel' : initialFocus;
   const resolvedCancelIcon = cancelIcon ?? <X className={CONFIRM_DIALOG_BUTTON_ICON_CLASS} />;
   const resolvedConfirmIcon = resolveConfirmDialogConfirmIcon(confirmIntent, confirmIcon);
 
@@ -192,7 +194,7 @@ export const ConfirmDialogShell: React.FC<ConfirmDialogShellProps> = ({
           intent="cancel"
           size="sm"
           onClick={onClose}
-          autoFocus={initialFocus === 'cancel'}
+          autoFocus={resolvedInitialFocus === 'cancel'}
           disabled={cancelDisabled || isConfirming}
         >
           {resolvedCancelIcon}
@@ -204,7 +206,7 @@ export const ConfirmDialogShell: React.FC<ConfirmDialogShellProps> = ({
           intent={confirmIntent}
           size="sm"
           onClick={() => void onConfirm()}
-          autoFocus={initialFocus === 'confirm'}
+          autoFocus={resolvedInitialFocus === 'confirm'}
           disabled={confirmDisabled || isConfirming}
         >
           {isConfirming ? (

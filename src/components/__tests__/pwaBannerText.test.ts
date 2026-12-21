@@ -19,16 +19,16 @@ describe('PWA banner text', () => {
   });
 
   it('names the portal and uses the culture text while the settings are at their defaults', () => {
-    const text = buildPwaBannerText(DEFAULT_PWA_SETTINGS, iqT, 'هويتي');
-    expect(text.installTitle).toBe('تثبيت هويتي');
-    expect(text.installMessage).toContain('هويتي');
+    const text = buildPwaBannerText(DEFAULT_PWA_SETTINGS, iqT, 'متجري');
+    expect(text.installTitle).toBe('تثبيت متجري');
+    expect(text.installMessage).toContain('متجري');
     expect(text.installMessage).not.toContain('AppEndO');
     expect(text.installButton).toBe('تثبيت');
     expect(text.dismissButton).toBe('ليس الآن');
   });
 
   it('keeps text an admin wrote in Settings → PWA', () => {
-    const text = buildPwaBannerText({ ...DEFAULT_PWA_SETTINGS, installPromptTitle: 'Custom title' }, iqT, 'هويتي');
+    const text = buildPwaBannerText({ ...DEFAULT_PWA_SETTINGS, installPromptTitle: 'Custom title' }, iqT, 'متجري');
     expect(text.installTitle).toBe('Custom title');
     expect(text.installButton).toBe('تثبيت');
   });
@@ -36,27 +36,27 @@ describe('PWA banner text', () => {
   it('takes the name from the portal brand, else the PWA name', () => {
     window.localStorage.setItem(
       PORTAL_BRAND_CACHE_KEY,
-      JSON.stringify({ hawiety: { title: 'Hawiety', windowTitle: 'هويتي' } }),
+      JSON.stringify({ shop: { title: 'Shop', windowTitle: 'متجري' } }),
     );
-    expect(resolvePwaBannerAppName('/iq/hawiety/members', DEFAULT_PWA_SETTINGS)).toBe('هويتي');
+    expect(resolvePwaBannerAppName('/iq/shop/members', DEFAULT_PWA_SETTINGS)).toBe('متجري');
     expect(resolvePwaBannerAppName('/us/studio/settings', DEFAULT_PWA_SETTINGS)).toBe('AppEndO');
   });
 
   it('prefers the name the server gave, which works signed out on the first visit', () => {
-    expect(resolvePwaBannerAppName('/iq/hawiety', DEFAULT_PWA_SETTINGS, 'هويتي')).toBe('هويتي');
-    expect(resolvePwaBannerAppName('/iq/hawiety', DEFAULT_PWA_SETTINGS, null)).toBe('AppEndO');
+    expect(resolvePwaBannerAppName('/iq/shop', DEFAULT_PWA_SETTINGS, 'متجري')).toBe('متجري');
+    expect(resolvePwaBannerAppName('/iq/shop', DEFAULT_PWA_SETTINGS, null)).toBe('AppEndO');
   });
 
   it('finds the portal of the page and its manifest', () => {
-    expect(resolvePwaBannerPortalSegment('/iq/hawiety/members')).toBe('hawiety');
+    expect(resolvePwaBannerPortalSegment('/iq/shop/members')).toBe('shop');
     expect(resolvePwaBannerPortalSegment('/us/studio/settings')).toBe('');
     expect(resolvePwaBannerPortalSegment('/login')).toBe('');
-    expect(pwaManifestHrefForPortal('hawiety')).toBe('/manifest.webmanifest?portal=hawiety');
+    expect(pwaManifestHrefForPortal('shop')).toBe('/manifest.webmanifest?portal=shop');
     expect(pwaManifestHrefForPortal('')).toBe('/manifest.webmanifest');
   });
 
   it('loads the translation of the culture in the path', async () => {
-    const t = await loadPwaBannerTranslation('/iq/hawiety');
+    const t = await loadPwaBannerTranslation('/iq/shop');
     expect(t('pwa.install.button')).toBe('تثبيت');
   });
 });

@@ -13,10 +13,11 @@ type WorkbooksShellHeaderInput = {
   pageKey?: string;
 };
 
-export function buildWorkbooksShellHeaderOverride(listLabel: string) {
+export function buildWorkbooksShellHeaderOverride(listLabel: string, modeLabel?: string) {
   return buildNestedEditorShellHeaderOverride({
     listLabel,
     icon: WORKBOOKS_NAV_ICON,
+    ...(modeLabel ? { modeLabel } : {}),
   });
 }
 
@@ -25,10 +26,11 @@ export function useWorkbooksShellHeader(input: WorkbooksShellHeaderInput): void 
   const pageKey = input.pageKey || WORKBOOKS_PAGE_KEY;
   const fallback = pageKey === MY_WORKBOOKS_PAGE_KEY ? 'My Workbooks' : 'Workbooks';
   const listLabel = resolveNavLabel(culture?.t, pageKey, fallback);
+  const modeLabel = culture?.t('actions.edit');
 
   const override = useMemo(
-    () => (input.enabled ? buildWorkbooksShellHeaderOverride(listLabel) : null),
-    [input.enabled, listLabel],
+    () => (input.enabled ? buildWorkbooksShellHeaderOverride(listLabel, modeLabel) : null),
+    [input.enabled, listLabel, modeLabel],
   );
 
   useShellHeaderOverride(override);

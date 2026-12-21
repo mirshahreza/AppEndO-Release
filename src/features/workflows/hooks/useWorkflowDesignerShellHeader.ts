@@ -15,23 +15,26 @@ type WorkflowDesignerShellHeaderInput = {
 export function buildWorkflowDesignerShellHeaderOverride(
   listLabel: string,
   description?: string | null,
+  modeLabel?: string,
 ) {
   return buildNestedEditorShellHeaderOverride({
     listLabel,
     description: description?.trim() || undefined,
     icon: WORKFLOWS_NAV_ICON,
+    ...(modeLabel ? { modeLabel } : {}),
   });
 }
 
 export function useWorkflowDesignerShellHeader(input: WorkflowDesignerShellHeaderInput): void {
   const culture = useOptionalCulture();
   const listLabel = culture?.t(navLabelKey(WORKFLOWS_PAGE_KEY)) ?? 'Workflows';
+  const modeLabel = culture?.t('actions.edit');
 
   const override = useMemo(
     () => (input.enabled
-      ? buildWorkflowDesignerShellHeaderOverride(listLabel, input.description)
+      ? buildWorkflowDesignerShellHeaderOverride(listLabel, input.description, modeLabel)
       : null),
-    [input.description, input.enabled, listLabel],
+    [input.description, input.enabled, listLabel, modeLabel],
   );
 
   useShellHeaderOverride(override);

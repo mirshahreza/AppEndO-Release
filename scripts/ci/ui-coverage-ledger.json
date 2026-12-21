@@ -1592,7 +1592,17 @@
       "source": "src/config/platform-registry/route-bindings/81.json",
       "pageKey": "idea-foundry",
       "route": "/studio/idea-foundry/edit/*",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/idea-foundry-edit/idea-foundry-edit-r3-desktop.png",
+          "phone": "workspace/ui-review/screenshots/idea-foundry-edit/idea-foundry-edit-r3-phone.png",
+          "ir": "workspace/ui-review/screenshots/idea-foundry-edit/idea-foundry-edit-r3-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "route:/studio/in-app-notifications",
@@ -1768,7 +1778,17 @@
       "source": "src/config/platform-registry/route-bindings/83.json",
       "pageKey": "my-workbooks",
       "route": "/studio/my-workbooks/edit/*",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/my-workbooks-edit/my-workbooks-edit-r1-desktop.png",
+          "phone": "workspace/ui-review/screenshots/my-workbooks-edit/my-workbooks-edit-r1-phone.png",
+          "ir": "workspace/ui-review/screenshots/my-workbooks-edit/my-workbooks-edit-r1-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "route:/studio/navigations",
@@ -1946,7 +1966,17 @@
       "source": "src/config/platform-registry/route-bindings/7.json",
       "pageKey": "settings",
       "route": "/studio/settings/*",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/settings/settings-r3-desktop.png",
+          "phone": "workspace/ui-review/screenshots/settings/settings-r3-phone.png",
+          "ir": "workspace/ui-review/screenshots/settings/settings-r3-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "route:/studio/sql-console",
@@ -2008,7 +2038,17 @@
       "source": "src/config/platform-registry/route-bindings/66.json",
       "pageKey": "workbooks",
       "route": "/studio/workbooks/edit/*",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/workbooks-edit/workbooks-edit-r1-desktop.png",
+          "phone": "workspace/ui-review/screenshots/workbooks-edit/workbooks-edit-r1-phone.png",
+          "ir": "workspace/ui-review/screenshots/workbooks-edit/workbooks-edit-r1-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "route:/studio/workflows",
@@ -2034,7 +2074,17 @@
       "source": "src/config/platform-registry/route-bindings/31.json",
       "pageKey": "workflows",
       "route": "/studio/workflows/edit/*",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/workflows-edit/workflows-edit-r3-desktop.png",
+          "phone": "workspace/ui-review/screenshots/workflows-edit/workflows-edit-r3-phone.png",
+          "ir": "workspace/ui-review/screenshots/workflows-edit/workflows-edit-r3-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/access-assistant/components/AccessAssistantWizard.tsx",

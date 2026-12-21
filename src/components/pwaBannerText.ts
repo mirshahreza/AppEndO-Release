@@ -29,7 +29,7 @@ export function resolvePwaBannerPathname(location: Pick<Location, 'pathname' | '
 
 const NON_PORTAL_SEGMENTS = new Set(['', 'home', 'studio', 'login', 'install', 'register']);
 
-/** The portal segment of the page (`/iq/hawiety/...` → `hawiety`), or '' outside a portal. */
+/** The portal segment of the page (`/iq/shop/...` → `shop`), or '' outside a portal. */
 export function resolvePwaBannerPortalSegment(brandPathname: string): string {
   const segment = guessPortalSegmentFromPathname(brandPathname).trim().toLowerCase();
   return NON_PORTAL_SEGMENTS.has(segment) || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(segment) ? '' : segment;

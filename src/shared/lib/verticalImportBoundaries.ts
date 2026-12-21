@@ -45,7 +45,7 @@ export const VERTICAL_COMPOSITION_ROOTS: readonly string[] = [
   'shared/ui/geoResponsibilityInlineListDialogBridge.ts',
   // Pinned designer shell for member dossier page modules (issue #678).
   'app/platform/memberDossierDesignerPublishedShell.tsx',
-  // Test boot registers the Hawiety client vertical the same way production loads it from the package.
+  // Test boot registers an installed client vertical the same way production loads it from the package.
   'test/vitest.setup.ts',
 ];
 

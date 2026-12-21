@@ -398,7 +398,7 @@ export const WorkflowEditorWorkspace: React.FC<{
   );
 
   if (!projection || !localModel || !workingProjection) {
-    return <div className="p-6 text-sm text-slate-500">Loading workflow…</div>;
+    return <div className="p-6 text-sm text-slate-500">{t('workflows.editor.loading')}</div>;
   }
 
   const existingEdgeKeys = localModel.edges.map((edge) => edge.key);
@@ -409,12 +409,13 @@ export const WorkflowEditorWorkspace: React.FC<{
         <div className="flex min-h-8 min-w-0 items-center justify-between gap-2 font-sans text-xs font-semibold text-slate-500 select-none">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
             <WorkspaceBackIcon
-              ariaLabel="Back to workflows list"
-              title="Back to list"
+              ariaLabel={t('workflows.editor.backAria')}
+              title={t('workflows.editor.backTitle')}
               onClick={handleBack}
             />
             <span
               className="min-w-0 truncate font-mono text-xs font-semibold text-slate-700"
+              dir="ltr"
               title={projection.definition.key}
             >
               {projection.definition.key}
@@ -435,16 +436,16 @@ export const WorkflowEditorWorkspace: React.FC<{
               size="sm"
               disabled={!isDirty || busy || readOnly}
               onClick={() => { void saveDraft(); }}
-              title={readOnly ? 'Unpublish workflow to edit' : isDirty ? 'Save draft changes' : 'No unsaved changes'}
+              title={readOnly ? t('workflows.editor.unpublishToEdit') : isDirty ? t('workflows.editor.saveDraftTitle') : t('workflows.editor.noUnsavedChanges')}
             >
-              <Save className="h-3.5 w-3.5" /> Save
+              <Save className="h-3.5 w-3.5" /> {t('actions.save')}
             </AppButton>
           </div>
         </div>
       </header>
 
       {notice ? <div className="border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-xs text-amber-800">{notice}</div> : null}
-      {readOnly ? <div className="border-b border-slate-200 bg-slate-50 px-4 py-1.5 text-xs text-slate-600">Published workflow — read-only. Unpublish to edit.</div> : null}
+      {readOnly ? <div className="border-b border-slate-200 bg-slate-50 px-4 py-1.5 text-xs text-slate-600">{t('workflows.editor.readOnlyNotice')}</div> : null}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
@@ -473,16 +474,16 @@ export const WorkflowEditorWorkspace: React.FC<{
                   disabled={busy}
                   onOpen={() => onOpenDossier(definitionId)}
                 />
-                <AppButton intent={paletteOpen ? 'toggle-on' : 'toggle-off'} size="sm" disabled={readOnly || busy} title={readOnly ? 'Unpublish workflow to edit' : undefined} onClick={() => setPaletteOpen((v) => !v)}>
-                  <Blocks className="h-3.5 w-3.5" /> Toolbox
+                <AppButton intent={paletteOpen ? 'toggle-on' : 'toggle-off'} size="sm" disabled={readOnly || busy} title={readOnly ? t('workflows.editor.unpublishToEdit') : undefined} onClick={() => setPaletteOpen((v) => !v)}>
+                  <Blocks className="h-3.5 w-3.5" /> <span className="max-sm:sr-only">{t('workflows.editor.toolbox')}</span>
                 </AppButton>
               </CanvasToolbar.Group>
               <CanvasToolbar.Group fullWidthButtons>
                 <AppButton intent={secretReferencesOpen ? 'toggle-on' : 'toggle-off'} size="sm" disabled={busy} onClick={() => setSecretReferencesOpen((v) => !v)}>
-                  <Lock className="h-3.5 w-3.5" /> Secrets
+                  <Lock className="h-3.5 w-3.5" /> <span className="max-sm:sr-only">{t('workflows.editor.secrets')}</span>
                 </AppButton>
                 <AppButton intent={startSettingsOpen ? 'toggle-on' : 'toggle-off'} size="sm" disabled={busy} onClick={() => setStartSettingsOpen((v) => !v)}>
-                  <Rocket className="h-3.5 w-3.5" /> Start
+                  <Rocket className="h-3.5 w-3.5" /> <span className="max-sm:sr-only">{t('workflows.editor.start')}</span>
                 </AppButton>
               </CanvasToolbar.Group>
               <CanvasToolbar.Group layout="stack" fullWidthButtons>
@@ -490,27 +491,27 @@ export const WorkflowEditorWorkspace: React.FC<{
                   intent={executeOpen ? 'toggle-on' : 'toggle-off'}
                   size="sm"
                   disabled={isDirty || busy}
-                  title={isDirty ? 'Save draft before executing' : undefined}
+                  title={isDirty ? t('workflows.editor.saveBeforeExecute') : undefined}
                   onClick={() => setExecuteOpen((v) => !v)}
                 >
-                  <Play className="h-3.5 w-3.5" /> Execute
+                  <Play className="h-3.5 w-3.5" /> <span className="max-sm:sr-only">{t('workflows.editor.execute')}</span>
                 </AppButton>
                 <AppButton
                   intent={outputSchemaOpen ? 'toggle-on' : 'toggle-off'}
                   size="sm"
                   disabled={isDirty || busy}
-                  title={isDirty ? 'Save draft before editing output schema' : 'Simulated node outcomes for execute runs'}
+                  title={isDirty ? t('workflows.editor.saveBeforeOutputSchema') : t('workflows.editor.outputSchemaTitle')}
                   onClick={() => setOutputSchemaOpen(true)}
                 >
-                  <Braces className="h-3.5 w-3.5" /> Output Schema
+                  <Braces className="h-3.5 w-3.5" /> <span className="max-sm:sr-only">{t('workflows.editor.outputSchema')}</span>
                 </AppButton>
                 <AppButton
                   intent={aiPanelOpen ? 'toggle-on' : 'toggle-off'}
                   size="sm"
                   onClick={() => setAiPanelOpen((v) => !v)}
-                  title="Ask the AI assistant about this workflow"
+                  title={t('workflows.editor.aiAssistantTitle')}
                 >
-                  <Bot className="h-3.5 w-3.5" /> AI Assistant
+                  <Bot className="h-3.5 w-3.5" /> <span className="max-sm:sr-only">{t('workflows.editor.aiAssistant')}</span>
                 </AppButton>
               </CanvasToolbar.Group>
             </>

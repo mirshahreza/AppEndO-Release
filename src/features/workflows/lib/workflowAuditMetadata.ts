@@ -1,4 +1,4 @@
-export const formatWorkflowAuditDateTime = (value: string | null | undefined): string => {
+export const formatWorkflowAuditDateTime = (value: string | null | undefined, locale?: string): string => {
   if (!value?.trim()) {
     return '—';
   }
@@ -8,7 +8,7 @@ export const formatWorkflowAuditDateTime = (value: string | null | undefined): s
     return value;
   }
 
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString(locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',

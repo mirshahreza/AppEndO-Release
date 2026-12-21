@@ -22,6 +22,9 @@ export const NODE_KIND_LABELS: Record<NodeKind, string> = {
   SUBFLOW: 'Subflow',
 };
 
+/** Culture key for a node kind's display label (English fallback: `NODE_KIND_LABELS`). */
+export const workflowNodeKindLabelKey = (kind: string): string => `workflows.nodeKind.${kind}`;
+
 export const NODE_KIND_DESCRIPTIONS: Record<NodeKind, string> = {
   ACTION: 'Runs one registered Action (HTTP, CSV, Data API write, text, AI, email).',
   FOR_EACH: 'Runs one Action once per item in an array, then continues once the join condition is met.',

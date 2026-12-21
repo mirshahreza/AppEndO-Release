@@ -7,7 +7,8 @@ export const CANVAS_FLOW_BACKGROUND_SIZE = 1;
 export const CANVAS_FLOW_FIT_VIEW_PADDING = 0.2;
 export const CANVAS_FLOW_ZOOM_DURATION_MS = 200;
 
-export const CANVAS_FLOW_CONTROLS_PANEL_CLASS = '!m-2';
+/** Phone: lift above the shell's floating feedback button (bottom-start). */
+export const CANVAS_FLOW_CONTROLS_PANEL_CLASS = '!m-2 max-sm:!mb-36';
 
 export const CANVAS_FLOW_MINIMAP_CLASS =
   '!static !m-0 rounded-md border border-slate-300/60 bg-slate-50 shadow-sm';

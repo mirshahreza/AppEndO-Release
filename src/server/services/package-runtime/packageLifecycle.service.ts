@@ -956,26 +956,67 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
     }
   }
 
+  /**
+   * The install checks that read only the target manifest and the installed-package list. Reinstall
+   * runs them before its uninstall, so a refused version leaves the active one installed (#199).
+   */
+  private checkBeforeReinstall(packageId: string, version?: string): PackageLifecycleResult | null {
+    const refuse = (error: string, code: LifecycleStatusCode, details?: string[]): PackageLifecycleResult => ({
+      success: false,
+      error,
+      code,
+      ...(details ? { details } : {}),
+      operation: 'reinstall',
+    });
+
+    const selected = this.deps.registry.resolveVersionForInstall(packageId, version);
+    if (!selected) {
+      return refuse(`Package "${packageId}" or requested version was not found.`, 'not_found');
+    }
+    const manifest = this.deps.registry.loadManifest(selected.manifestPath);
+    if (!manifest) {
+      return refuse('Manifest is missing or invalid.', 'invalid_manifest');
+    }
+    const registryManifest: PackageManifest = isVerticalAppManifest(manifest)
+      ? manifestForRegistry(manifest)
+      : (manifest as PackageManifest);
+
+    const appVersionCheck = checkRequiredAppVersion(registryManifest.requiredAppVersion, resolvePlatformVersion());
+    if (!appVersionCheck.ok) {
+      return refuse(
+        `This package requires AppEndO ${appVersionCheck.requiredAppVersion}; the running platform is ${appVersionCheck.platformVersion}.`,
+        'required_app_version_mismatch',
+        [
+          `requiredAppVersion: ${appVersionCheck.requiredAppVersion}`,
+          `platformVersion: ${appVersionCheck.platformVersion}`,
+        ],
+      );
+    }
+
+    const scriptValidation = this.deps.scriptPolicy.validateForInstall(registryManifest);
+    if (!scriptValidation.ok) {
+      const failedValidation = scriptValidation as Extract<typeof scriptValidation, { ok: false }>;
+      return refuse(failedValidation.error, 'script_execution_unsafe', failedValidation.details);
+    }
+
+    const apiCatalogCheck = checkPackageApiCatalogBeforeInstall(packageId, selected.version, manifest);
+    if (!apiCatalogCheck.ok) {
+      return refuse(apiCatalogCheck.error, 'invalid_manifest', apiCatalogCheck.details);
+    }
+
+    const dependencyFailure = this.deps.dependency.checkInstallDependencies(packageId, registryManifest);
+    return dependencyFailure ? { ...dependencyFailure, operation: 'reinstall' } : null;
+  }
+
   async reinstall(
     packageId: string,
     actor: string,
     options: InstallPackageOptions = {},
   ): Promise<PackageLifecycleResult> {
     ensurePackageStorageDirs();
-    // Refuse a package the install would refuse before the uninstall changes anything.
-    const selected = this.deps.registry.resolveVersionForInstall(packageId, options.version);
-    const nextManifest = selected ? this.deps.registry.loadManifest(selected.manifestPath) : null;
-    if (selected && nextManifest) {
-      const apiCatalogCheck = checkPackageApiCatalogBeforeInstall(packageId, selected.version, nextManifest);
-      if (!apiCatalogCheck.ok) {
-        return {
-          success: false,
-          error: apiCatalogCheck.error,
-          code: 'invalid_manifest',
-          details: apiCatalogCheck.details,
-          operation: 'reinstall',
-        };
-      }
+    const refusal = this.checkBeforeReinstall(packageId, options.version);
+    if (refusal) {
+      return refusal;
     }
     const uninstallResult = await this.uninstall(packageId, actor, {
       removeScope: {

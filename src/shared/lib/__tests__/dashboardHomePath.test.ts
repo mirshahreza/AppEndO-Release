@@ -6,7 +6,7 @@ describe('isDashboardHomePathname', () => {
     expect(isDashboardHomePathname('/iq/studio')).toBe(true);
     expect(isDashboardHomePathname('/us/studio/dashboard')).toBe(true);
     expect(isDashboardHomePathname('/iq/private-vertical')).toBe(true);
-    expect(isDashboardHomePathname('/iq/hawiety')).toBe(true);
+    expect(isDashboardHomePathname('/iq/shop')).toBe(true);
     expect(isDashboardHomePathname('/iq/shop/members-all')).toBe(false);
     expect(isDashboardHomePathname('/iq/studio/users')).toBe(false);
   });

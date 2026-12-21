@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rewritePackageManifest } from './publishPlatform';
@@ -175,7 +176,7 @@ export function applyPlatformVersion(stagedDir: string, version: string): void {
 export function stagePackageTree(platformRoot: string, target: PackageSyncTarget, platformVersion?: string): { dir: string; refreshed: string[] } {
   const source = path.join(platformRoot, target.stagingDir);
   if (!fs.existsSync(source)) throw new CliError(`Package tree is missing: ${target.stagingDir}`);
-  const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'appendo-pkg-stage-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-pkg-stage-'));
   fs.cpSync(source, dir, {
     recursive: true,
     filter: (src) => {
@@ -272,7 +273,7 @@ export function publishPreparedTree(options: {
   if (options.repairParents && !options.confirmForce) {
     throw new CliError('Repairing history force-pushes with lease. Pass --confirm-force.');
   }
-  const parent = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'appendo-pkg-clone-'));
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-pkg-clone-'));
   const clone = path.join(parent, 'repo');
   fs.mkdirSync(clone);
   const env = options.author ? authorEnv(options.env, options.author) : options.env;

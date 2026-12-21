@@ -164,7 +164,6 @@ font-medium	src/features/feedback/components/FeedbackTextTools.tsx	2
 font-medium	src/features/file-manager/components/FileManagerTreePanel.tsx	2
 font-medium	src/features/file-manager/components/FileManagerZipEditorPanel.tsx	1
 font-medium	src/features/idea-foundry/components/IdeaFoundryToolbar.tsx	1
-font-medium	src/features/idea-foundry/components/IdeaFoundryView.tsx	1
 font-medium	src/features/idea-foundry/components/IdeaPersonPickerDialog.tsx	1
 font-medium	src/features/idea-foundry/components/IdeaTeamModelCard.tsx	1
 font-medium	src/features/idea-foundry/components/IdeaTeamModelPickerDialog.tsx	1
@@ -222,7 +221,6 @@ font-medium	src/features/work-items/components/PersonalInboxItemFolderTagMenu.ts
 font-medium	src/features/work-items/components/PersonalInboxWorkspace.tsx	4
 font-medium	src/features/work-items/components/WorkItemInboxPanel.tsx	16
 font-medium	src/features/workbooks/SharedWorkbookPage.tsx	2
-font-medium	src/features/workbooks/components/WorkbookEditor.tsx	1
 font-medium	src/features/workbooks/components/WorkbookSharePanel.tsx	4
 font-medium	src/features/workflows/components/ActionFieldsMappingEditor.tsx	2
 font-medium	src/features/workflows/components/ActionKeyCombobox.tsx	1
@@ -1817,7 +1815,6 @@ text-arbitrary-px	src/features/file-manager/components/FileManagerPreviewDirecti
 text-arbitrary-px	src/features/file-manager/components/FileManagerPreviewZoomControl.tsx	1
 text-arbitrary-px	src/features/file-manager/components/FileManagerTreePanel.tsx	1
 text-arbitrary-px	src/features/file-manager/components/FileManagerZipEditorPanel.tsx	2
-text-arbitrary-px	src/features/idea-foundry/components/IdeaFoundryView.tsx	1
 text-arbitrary-px	src/features/idea-foundry/components/IdeaIconPickerField.tsx	1
 text-arbitrary-px	src/features/idea-foundry/components/IdeaTeamModelCard.tsx	1
 text-arbitrary-px	src/features/idea-foundry/components/IdeaTeamPersonCard.tsx	1
@@ -1904,7 +1901,6 @@ text-arbitrary-px	src/features/work-items/components/PersonalInboxItemFolderTagM
 text-arbitrary-px	src/features/work-items/components/PersonalInboxWorkspace.tsx	1
 text-arbitrary-px	src/features/work-items/components/WorkItemInboxPanel.tsx	22
 text-arbitrary-px	src/features/workbooks/SharedWorkbookPage.tsx	1
-text-arbitrary-px	src/features/workbooks/components/WorkbookEditor.tsx	2
 text-arbitrary-px	src/features/workbooks/components/WorkbookSharePanel.tsx	2
 text-arbitrary-px	src/features/workbooks/components/WorkbooksListPanel.tsx	2
 text-arbitrary-px	src/features/workflows/components/ActionFieldsMappingEditor.tsx	17
@@ -1913,7 +1909,7 @@ text-arbitrary-px	src/features/workflows/components/DossierExecutionInstancesSec
 text-arbitrary-px	src/features/workflows/components/EdgeSelectorPopover.tsx	6
 text-arbitrary-px	src/features/workflows/components/EscalationPolicyEditor.tsx	10
 text-arbitrary-px	src/features/workflows/components/ExpressionField.tsx	2
-text-arbitrary-px	src/features/workflows/components/GraphCanvas.tsx	4
+text-arbitrary-px	src/features/workflows/components/GraphCanvas.tsx	1
 text-arbitrary-px	src/features/workflows/components/HttpRequestActionForm.tsx	4
 text-arbitrary-px	src/features/workflows/components/InternalApiCallActionForm.tsx	12
 text-arbitrary-px	src/features/workflows/components/MappingFieldsEditor.tsx	3

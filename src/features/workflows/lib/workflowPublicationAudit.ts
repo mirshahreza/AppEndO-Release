@@ -24,20 +24,23 @@ const buildWorkflowPublicationAudit = (input: {
 
 export const workflowPublicationStatusItems = (
   audit: WorkflowPublicationAudit,
-): Array<{ label: string; by: string; at: string }> => {
+  locale?: string,
+): Array<{ kind: 'published' | 'unpublished'; label: string; by: string; at: string }> => {
   if (audit.isPublished) {
     return [{
+      kind: 'published',
       label: 'Published',
       by: formatWorkflowAuditActor(audit.lastPublishedBy),
-      at: formatWorkflowAuditDateTime(audit.lastPublishedAt),
+      at: formatWorkflowAuditDateTime(audit.lastPublishedAt, locale),
     }];
   }
 
   if (audit.lastUnpublishedAt || audit.lastUnpublishedBy) {
     return [{
+      kind: 'unpublished',
       label: 'Unpublished',
       by: formatWorkflowAuditActor(audit.lastUnpublishedBy),
-      at: formatWorkflowAuditDateTime(audit.lastUnpublishedAt),
+      at: formatWorkflowAuditDateTime(audit.lastUnpublishedAt, locale),
     }];
   }
 

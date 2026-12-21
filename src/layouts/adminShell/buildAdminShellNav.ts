@@ -798,12 +798,13 @@ function formatNavGroupHeadingForShell(
   groupHeading: string,
   t?: (key: string) => string,
 ): string {
-  const displayLabel = resolveNavGroupDisplayLabel(groupHeading);
-  if (displayLabel !== groupHeading) {
-    return displayLabel;
+  // A culture translation wins; only an untranslated heading falls back to the short English display label.
+  const translated = translateNavGroupHeading(groupHeading, t);
+  if (translated !== groupHeading) {
+    return translated;
   }
 
-  return translateNavGroupHeading(groupHeading, t);
+  return resolveNavGroupDisplayLabel(groupHeading);
 }
 
 /** Resolve shell header title from route binding, then manifest nav, then fallback. */

@@ -71,7 +71,7 @@ const SETTINGS_SURFACE_CARD_CLASS =
   'rounded-xl border border-slate-200 bg-white shadow-sm';
 const SETTINGS_SURFACE_CARD_BODY_CLASS = 'p-6';
 const SETTINGS_SURFACE_CARD_TITLE_CLASS =
-  'text-base font-semibold capitalize text-slate-800';
+  'text-base font-semibold text-slate-800';
 export const SETTINGS_SURFACE_STACK_CLASS = 'flex flex-col gap-8';
 export const SETTINGS_CONTROL_CLASS =
   'w-full rounded-lg text-slate-900 focus-within:ring-2 focus-within:ring-indigo-100';

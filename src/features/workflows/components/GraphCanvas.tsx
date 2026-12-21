@@ -27,6 +27,7 @@ import {
 import { Check, Trash2, X } from 'lucide-react';
 import '@xyflow/react/dist/style.css';
 import { cn } from '../../../lib/utils';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { NavigationIcon } from '../../../shared/lib/navigationIcons/NavigationIcon';
 import {
   CANVAS_FLOW_BACKGROUND_COLOR,
@@ -53,7 +54,7 @@ import {
   type WorkflowGraphLayoutMode,
 } from '../lib/computeWorkflowGraphLayout';
 import { resolveWorkflowNodePositions } from '../lib/resolveWorkflowNodePositions';
-import { NODE_KIND_LABELS } from './nodeTemplates';
+import { NODE_KIND_LABELS, workflowNodeKindLabelKey } from './nodeTemplates';
 import { resolveWorkflowNodeIcon } from './workflowNodeIcons';
 import { WORKFLOW_NODE_DRAG_MIME, decodeWorkflowNodeDragPayload, type WorkflowNodeDragPayload } from './workflowDragPayload';
 import { WorkflowLayoutControl } from './WorkflowLayoutControl';
@@ -140,6 +141,7 @@ type FlowNodeData = {
 
 const WorkflowFlowNode: React.FC<NodeProps & { data: FlowNodeData }> = ({ data }) => {
   const { node, isStart, status, isSelected, onOpenProperties, onRenameNode, onRemoveNode } = data;
+  const t = useOptionalCultureT();
   const overlayColor = status ? statusOverlayColor(status) : null;
   const color = kindColor(node.kind);
   const [hovered, setHovered] = useState(false);
@@ -296,18 +298,18 @@ const WorkflowFlowNode: React.FC<NodeProps & { data: FlowNodeData }> = ({ data }
         style={{ borderColor: color, borderWidth: 1.5 }}
       >
         <div
-          className="flex items-center gap-1 px-2 py-0.5 text-[9px] font-semibold text-white"
+          className="flex items-center gap-1 px-2 py-0.5 text-xs leading-4 font-semibold text-white"
           style={{ backgroundColor: color }}
         >
           <span className="shrink-0 opacity-95">{resolveWorkflowNodeIcon(node, 'h-3 w-3 text-white')}</span>
-          <span className="truncate">{NODE_KIND_LABELS[node.kind] ?? node.kind}</span>
+          <span className="truncate">{NODE_KIND_LABELS[node.kind] ? t(workflowNodeKindLabelKey(node.kind)) : node.kind}</span>
         </div>
         <div className="flex flex-1 flex-col justify-center px-2">
           <span className="truncate text-xs font-medium text-slate-900">{node.key.length > 20 ? `${node.key.slice(0, 18)}…` : node.key}</span>
           <div className="flex items-center justify-between">
-            {isStart ? <span className="text-[9px] font-semibold text-emerald-600">START</span> : <span />}
+            {isStart ? <span className="text-xs leading-4 font-semibold text-emerald-700">{t('workflows.editor.startBadge')}</span> : <span />}
             {status && overlayColor ? (
-              <span className="text-[9px] font-semibold" style={{ color: overlayColor }}>{status}</span>
+              <span className="text-xs leading-4 font-semibold" style={{ color: overlayColor }}>{status}</span>
             ) : null}
           </div>
         </div>
@@ -429,6 +431,9 @@ const WorkflowFlowEdge: React.FC<EdgeProps & { data?: FlowEdgeData }> = ({
 const nodeTypes = { workflowNode: WorkflowFlowNode };
 const edgeTypes = { workflowEdge: WorkflowFlowEdge };
 
+/** Initial fit never zooms below this, so node text stays readable on narrow canvases. */
+const CANVAS_FIT_MIN_READABLE_ZOOM = 1;
+
 export const GraphCanvas: React.FC<{
   model: WorkflowModel;
   view: DesignerViewState;
@@ -490,6 +495,7 @@ export const GraphCanvas: React.FC<{
   onRemoveNode,
   endOverlay,
 }) => {
+  const pageDirection = useOptionalCulture()?.direction ?? 'ltr';
   const resolvedPositions = useMemo(
     () => resolveWorkflowNodePositions(model, view.nodePositions),
     [model, view.nodePositions],
@@ -517,7 +523,7 @@ export const GraphCanvas: React.FC<{
       void instance.setViewport(initialViewport, { duration: 0 });
     } else {
       markProgrammaticViewportChange();
-      void instance.fitView({ padding: CANVAS_FLOW_FIT_VIEW_PADDING, duration: 0 });
+      void instance.fitView({ padding: CANVAS_FLOW_FIT_VIEW_PADDING, duration: 0, minZoom: CANVAS_FIT_MIN_READABLE_ZOOM });
     }
     appliedViewportKeyRef.current = viewportRestoreKey;
   }, [initialViewport, markProgrammaticViewportChange, viewportRestoreKey]);
@@ -693,7 +699,7 @@ export const GraphCanvas: React.FC<{
             appliedViewportKeyRef.current = viewportRestoreKey;
           } else {
             markProgrammaticViewportChange();
-            void instance.fitView({ padding: CANVAS_FLOW_FIT_VIEW_PADDING, duration: 0 });
+            void instance.fitView({ padding: CANVAS_FLOW_FIT_VIEW_PADDING, duration: 0, minZoom: CANVAS_FIT_MIN_READABLE_ZOOM });
             appliedViewportKeyRef.current = 'fit';
           }
         }}
@@ -722,7 +728,7 @@ export const GraphCanvas: React.FC<{
           color={CANVAS_FLOW_BACKGROUND_COLOR}
         />
         {endOverlay ? (
-          <Panel position="top-right" className="!m-2 flex items-start gap-2">
+          <Panel position="top-right" className="!m-2 flex items-start gap-2" dir={pageDirection}>
             {endOverlay}
           </Panel>
         ) : null}

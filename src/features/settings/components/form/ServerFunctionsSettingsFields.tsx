@@ -69,6 +69,7 @@ export const ServerFunctionsSettingsFields: React.FC<ServerFunctionsSettingsFiel
               <option value={1500}>{t('settings.forms.serverFunctions.timeout.1500')}</option>
               <option value={3000}>{t('settings.forms.serverFunctions.timeout.3000')}</option>
               <option value={5000}>{t('settings.forms.serverFunctions.timeout.5000')}</option>
+              <option value={15000}>{t('settings.forms.serverFunctions.timeout.15000')}</option>
             </UiSelect>
           </SettingsField>
         </div>

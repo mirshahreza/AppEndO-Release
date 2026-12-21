@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { CliError, formatGitFailure, GIT_MAX_BUFFER } from './util';
 
@@ -239,7 +240,7 @@ export function materializeReleaseWorktree(
     runGit(repoRoot, ['fetch', 'origin', branch], env);
   }
   const sha = runGit(repoRoot, ['rev-parse', '--verify', ref], env);
-  const parent = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'appendo-release-src-'));
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-release-src-'));
   const dir = path.join(parent, 'src');
   try {
     runGit(repoRoot, ['worktree', 'add', '--detach', dir, sha], env);
@@ -300,7 +301,7 @@ export function gitEnvWithToken(env: NodeJS.ProcessEnv, tokenEnvName: string): N
 }
 
 function osTmp(): string {
-  return fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'appendo-export-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-export-'));
 }
 
 export function runGit(cwd: string, args: readonly string[], env: NodeJS.ProcessEnv): string {

@@ -167,7 +167,7 @@ describe('IdeaFoundryView', () => {
     expect(rail).not.toHaveTextContent('Weight');
     expect(screen.getByTestId('idea-foundry-view-audit')).toHaveTextContent('Created');
     expect(screen.getByTestId('idea-foundry-view-audit')).toHaveTextContent('Edited');
-    expect(screen.getByTestId('idea-foundry-view-audit')).toHaveTextContent('admin • 2026-08-01');
+    expect(screen.getByTestId('idea-foundry-view-audit')).toHaveTextContent(/admin • .*2026/);
     expect(rail).toHaveTextContent('None selected');
     expect(rail).not.toHaveTextContent('lucide:');
   });

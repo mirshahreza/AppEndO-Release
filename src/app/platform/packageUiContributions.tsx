@@ -5,6 +5,7 @@ import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import type { ShellHeaderOverride } from '../../layouts/adminShell/mergeShellHeaderModule';
 import { useShellHeaderOverride } from '../../layouts/adminShell/ShellHeaderOverrideContext';
 import { useToolbarFieldFiltersMode } from '../../shared/lib/useToolbarFieldFiltersMode';
+import { TEXT_SECONDARY_CLASS } from '../../shared/ui/neutralTones';
 import { ToolbarRefreshButton, ToolbarRefreshWithListCount } from '../../shared/ui';
 
 /**
@@ -112,7 +113,7 @@ export function resetPackageUiContributionsForTests(): void {
 
 function defaultAvatarCaption(user: AvatarCaptionUser): AvatarCaption {
   const text = user.username?.trim() || String(user.id) || '—';
-  return { text, className: 'text-slate-600' };
+  return { text, className: TEXT_SECONDARY_CLASS };
 }
 
 export function resolveAvatarCaption(user: AvatarCaptionUser): AvatarCaption {

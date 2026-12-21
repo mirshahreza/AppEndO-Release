@@ -3,6 +3,9 @@ import { Pencil, SlidersHorizontal } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { NavigationIcon } from '../../../shared/lib/navigationIcons/NavigationIcon';
 import { PAGE_GUIDE_EN } from '../../../core/culture/translations/pageGuideEn';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { useViewportTier } from '../../../shared/lib/useViewportTier';
+import { isCompactChromeTier } from '../../../shared/lib/viewportTokens';
 import type { ProductIdeaRecord } from '../../../shared/api/contracts/idea-foundry/types';
 import {
   AppButton,
@@ -21,7 +24,7 @@ import {
 } from '../../../shared/ui';
 import { pageGuideLocalProps } from '../../../shared/ui/shell/pageGuide/pageGuideChrome';
 import {
-  IDEA_MATURITY_LABEL,
+  IDEA_MATURITY_LABEL_KEYS,
   resolveIdeaCardChrome,
   resolveIdeaIconRef,
 } from '../ideaFoundryCatalog';
@@ -49,25 +52,26 @@ const EMPTY_MARKDOWN_CLASS = cn(
   'transition-colors hover:border-slate-300 hover:bg-slate-50/80',
 );
 
+/** Translation keys for each Markdown field: dialog title, placeholder, empty label. */
 const MARKDOWN_FIELDS: Record<IdeaMarkdownField, {
   dialogTitle: string;
   placeholder: string;
   emptyLabel: string;
 }> = {
   description: {
-    dialogTitle: 'Edit spark',
-    placeholder: 'Warehouse clerks lose half an hour each night reconciling pick lists by hand.',
-    emptyLabel: 'Add the pitch in Markdown.',
+    dialogTitle: 'ideaFoundry.view.editSpark',
+    placeholder: 'ideaFoundry.view.sparkPlaceholder',
+    emptyLabel: 'ideaFoundry.view.sparkEmpty',
   },
   frontOffice: {
-    dialogTitle: 'Edit front office',
-    placeholder: 'Catalog search, product page, and checkout.\n- Guest finds a SKU by barcode\n- Pays and gets an order number',
-    emptyLabel: 'Add front-office Markdown.',
+    dialogTitle: 'ideaFoundry.view.editFrontOffice',
+    placeholder: 'ideaFoundry.view.frontOfficePlaceholder',
+    emptyLabel: 'ideaFoundry.view.frontOfficeEmpty',
   },
   backOffice: {
-    dialogTitle: 'Edit back office',
-    placeholder: 'Pick-list desk and exception queue.\n- Clerk confirms the pick\n- Supervisor clears a short-pick',
-    emptyLabel: 'Add back-office Markdown.',
+    dialogTitle: 'ideaFoundry.view.editBackOffice',
+    placeholder: 'ideaFoundry.view.backOfficePlaceholder',
+    emptyLabel: 'ideaFoundry.view.backOfficeEmpty',
   },
 };
 
@@ -75,6 +79,7 @@ const IdeaHeaderTitle: React.FC<{
   title: string;
   onSave: (value: string) => void;
 }> = ({ title, onSave }) => {
+  const t = useOptionalCultureT();
   const [draft, setDraft] = useState<string | null>(null);
   const editingRef = useRef(false);
 
@@ -103,12 +108,12 @@ const IdeaHeaderTitle: React.FC<{
       <UiInputCore
         size="sm"
         value={draft}
-        ariaLabel="Idea title"
+        ariaLabel={t('ideaFoundry.view.titleAria')}
         autoDir
         autoFocus
         maxLength={255}
         className="min-w-0 max-w-full flex-1"
-        placeholder="Night-shift dispatch board"
+        placeholder={t('ideaFoundry.view.titlePlaceholder')}
         onChange={(event) => setDraft(event.target.value)}
         onFocus={(event) => {
           const node = event.target as HTMLInputElement;
@@ -132,6 +137,7 @@ const IdeaHeaderTitle: React.FC<{
   return (
     <button
       type="button"
+      dir="auto"
       data-testid="idea-foundry-view-title"
       className={cn(
         'm-0 min-w-0 max-w-full flex-1 truncate rounded-sm bg-transparent text-start',
@@ -179,6 +185,7 @@ const ClickableMarkdown: React.FC<{
   onEdit: () => void;
   className?: string;
 }> = ({ field, content, onEdit, className }) => {
+  const t = useOptionalCultureT();
   const copy = MARKDOWN_FIELDS[field];
   const open = (event: React.MouseEvent | React.KeyboardEvent) => {
     if ('target' in event && (event.target as HTMLElement).closest('a')) {
@@ -191,7 +198,8 @@ const ClickableMarkdown: React.FC<{
     <div
       role="button"
       tabIndex={0}
-      aria-label={copy.dialogTitle}
+      dir="auto"
+      aria-label={t(copy.dialogTitle)}
       className={cn(EDITABLE_MARKDOWN_CLASS, className)}
       onClick={open}
       onKeyDown={(event) => {
@@ -205,7 +213,7 @@ const ClickableMarkdown: React.FC<{
         content={content}
         emptyFallback={(
           <span className={EMPTY_MARKDOWN_CLASS}>
-            <span className="text-[11px] font-medium text-slate-600">{copy.emptyLabel}</span>
+            <span className="text-xs font-semibold text-slate-600">{t(copy.emptyLabel)}</span>
           </span>
         )}
       />
@@ -220,18 +228,20 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
   onSaveTitle,
   onSaveMarkdown,
 }) => {
+  const t = useOptionalCultureT();
   const chrome = resolveIdeaCardChrome(idea);
   const [editingField, setEditingField] = useState<IdeaMarkdownField | null>(null);
   const editingCopy = editingField ? MARKDOWN_FIELDS[editingField] : null;
   const { containerRef, split } = useInspectorRailSplit(WORKSPACE_SPLIT_PANEL_KEYS.ideaFoundryInspector);
+  const compact = isCompactChromeTier(useViewportTier());
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-white" data-testid="idea-foundry-view">
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-5">
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
           <WorkspaceBackIcon
-            ariaLabel="Back to Idea Foundry list"
-            title="Back to list"
+            ariaLabel={t('ideaFoundry.view.backAria')}
+            title={t('ideaFoundry.view.backTitle')}
             onClick={onBack}
           />
           <div className={PAGE_HEADER_ICON_TITLE_CLUSTER_CLASS}>
@@ -245,40 +255,40 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
               title={idea.title}
               onSave={onSaveTitle}
             />
-            <span className={cn('shrink-0', chrome.maturityChipClass)} aria-label="Stage">
-              {IDEA_MATURITY_LABEL[idea.maturity] ?? idea.maturity}
+            <span className={cn('shrink-0', chrome.maturityChipClass)} aria-label={t('ideaFoundry.filter.stage')}>
+              {IDEA_MATURITY_LABEL_KEYS[idea.maturity] ? t(IDEA_MATURITY_LABEL_KEYS[idea.maturity]) : idea.maturity}
             </span>
           </div>
         </div>
-        <div className={PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS}>
+        <div className={cn(PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS, 'w-auto')}>
           <AppButton
             intent="secondary"
             size="sm"
             onClick={onReconfigure}
             {...pageGuideLocalProps(
-              'Reconfigure',
+              t('ideaFoundry.view.reconfigure'),
               PAGE_GUIDE_EN['pageGuide.page.ideaFoundry.reconfigure.hint'],
             )}
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            Reconfigure
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+            <span className="max-sm:sr-only">{t('ideaFoundry.view.reconfigure')}</span>
           </AppButton>
         </div>
       </div>
 
       <div
         ref={containerRef}
-        className={cn('flex min-h-0 flex-1 overflow-hidden bg-white', split.isResizing && 'select-none')}
+        className={cn('flex min-h-0 flex-1 flex-col overflow-hidden bg-white lg:flex-row', split.isResizing && 'select-none')}
       >
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
           <div className="min-h-0 flex-1 overflow-auto px-5 py-4" data-testid="idea-foundry-view-body">
             <FormSection
-              title="Spark"
+              title={t('ideaFoundry.view.spark')}
               ink="accent"
-              hint="The pitch that landed on the board. Click the text to edit."
+              hint={t('ideaFoundry.view.sparkHint')}
               className="group"
               headerExtra={(
-                <EditMarkdownButton label="Edit spark" onClick={() => setEditingField('description')} />
+                <EditMarkdownButton label={t('ideaFoundry.view.editSpark')} onClick={() => setEditingField('description')} />
               )}
             >
               <ClickableMarkdown
@@ -291,10 +301,10 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
               <div className="group min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <p className="ps-[4px] text-xs font-semibold uppercase tracking-wider text-slate-600">
-                    Front office
+                    {t('ideaFoundry.view.frontOffice')}
                   </p>
                   <EditMarkdownButton
-                    label="Edit front office"
+                    label={t('ideaFoundry.view.editFrontOffice')}
                     onClick={() => setEditingField('frontOffice')}
                   />
                 </div>
@@ -308,10 +318,10 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
               <div className="group min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <p className="ps-[4px] text-xs font-semibold uppercase tracking-wider text-slate-600">
-                    Back office
+                    {t('ideaFoundry.view.backOffice')}
                   </p>
                   <EditMarkdownButton
-                    label="Edit back office"
+                    label={t('ideaFoundry.view.editBackOffice')}
                     onClick={() => setEditingField('backOffice')}
                   />
                 </div>
@@ -326,15 +336,15 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
           </div>
         </div>
 
-        <WorkspaceVerticalSplitHandle {...split.splitHandleProps} appearance="ghost" />
-        <IdeaFoundryViewRail idea={idea} widthPx={split.size} />
+        <WorkspaceVerticalSplitHandle {...split.splitHandleProps} appearance="ghost" displayClassName="hidden lg:block" />
+        <IdeaFoundryViewRail idea={idea} widthPx={compact ? undefined : split.size} compact={compact} />
       </div>
 
       <MarkdownEditDialog
         open={Boolean(editingField)}
-        title={editingCopy?.dialogTitle ?? 'Edit Markdown'}
+        title={t(editingCopy?.dialogTitle ?? 'ideaFoundry.view.editMarkdown')}
         initialValue={editingField ? idea[editingField] : ''}
-        placeholder={editingCopy?.placeholder}
+        placeholder={editingCopy ? t(editingCopy.placeholder) : undefined}
         onClose={() => setEditingField(null)}
         onSave={(value) => {
           if (!editingField) return;

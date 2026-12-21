@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { tokenLegacyPrivateProductStem, tokenVpkgLegacyStem } from '../../../../../scripts/hygiene/verticalFootprintTokens.mjs';
 import { PACKAGE_SERVER_HOST_MODULES } from '../packageServerModuleHost';
 
 const repoRoot = path.resolve(__dirname, '../../../../..');
@@ -11,6 +12,8 @@ const keys = Object.keys(PACKAGE_SERVER_HOST_MODULES);
  * which itself requires appendo-host modules. Removing platform imports of package-staging is step 7 of #111.
  */
 const LOADS_ONLY_IN_THE_SERVER_BUNDLE = new Set(['src/server/services/platform/platformRuntimeConfig.service.ts']);
+
+const PACKAGE_NAME_RE = new RegExp(`${tokenLegacyPrivateProductStem()}|${tokenVpkgLegacyStem()}|package-?staging`, 'i');
 
 describe('PACKAGE_SERVER_HOST_MODULES', () => {
   it('names only files that exist in the repository', () => {
@@ -23,7 +26,7 @@ describe('PACKAGE_SERVER_HOST_MODULES', () => {
   });
 
   it('names no package by name and nothing under package-staging', () => {
-    expect(keys.filter((key) => /hawiety|hwy|package-?staging/i.test(key))).toEqual([]);
+    expect(keys.filter((key) => PACKAGE_NAME_RE.test(key))).toEqual([]);
   });
 
   it('loads every listed module', async () => {

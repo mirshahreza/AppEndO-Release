@@ -5,6 +5,7 @@ import type { WorkflowDesignerProjection } from '../types';
 import { ConfirmDialogShell, UiSwitch } from '../../../shared/ui';
 import { WorkflowPublishDialog } from './ValidationPublishPanel';
 import { isWorkflowPublished } from '../lib/workflowPublished';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 
 export const WorkflowPublishedSwitch: React.FC<{
   definitionId: number;
@@ -12,6 +13,7 @@ export const WorkflowPublishedSwitch: React.FC<{
   disabled?: boolean;
   onChanged: () => void;
 }> = ({ definitionId, projection, disabled = false, onChanged }) => {
+  const t = useOptionalCultureT();
   const published = isWorkflowPublished(projection);
   const [publishOpen, setPublishOpen] = useState(false);
   const [unpublishOpen, setUnpublishOpen] = useState(false);
@@ -56,7 +58,7 @@ export const WorkflowPublishedSwitch: React.FC<{
     <>
       <div className="flex shrink-0 translate-y-px items-center gap-2 border-s border-slate-200 ps-2">
         <UiSwitch
-          aria-label="Published"
+          aria-label={t('workflows.editor.published')}
           isSelected={published}
           isDisabled={disabled || busy}
           onChange={(nextSelected) => {
@@ -66,7 +68,7 @@ export const WorkflowPublishedSwitch: React.FC<{
             }
             void requestUnpublish();
           }}
-          label="Published"
+          label={t('workflows.editor.published')}
         />
       </div>
 

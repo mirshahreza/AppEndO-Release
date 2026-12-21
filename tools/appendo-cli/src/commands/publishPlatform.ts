@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   assertPlatformPackageClean,
@@ -64,7 +65,7 @@ export async function publishPlatformCommand(args: Args, deps: PublishPlatformDe
     sourceDir = root;
     commitSha = commitSha || sourceRevision(sourceDir);
   }
-  const stageParent = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'appendo-platform-pack-'));
+  const stageParent = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-platform-pack-'));
   try {
     const stage = path.join(stageParent, 'package');
     stagePlatformPackage(sourceDir, stage, version);

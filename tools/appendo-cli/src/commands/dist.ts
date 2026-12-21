@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { CliError, flagString, type Args } from '../util';
 import { deployFromDistOrSsh } from '../distDeploy';
@@ -125,7 +126,7 @@ export function exportPublicCommand(
     log(`Release source: ${releaseRef} ${materialized.sha}`);
   }
   const ownsDest = !dest;
-  const destDir = dest ? path.resolve(dest) : fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'appendo-public-'));
+  const destDir = dest ? path.resolve(dest) : fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-public-'));
   try {
   const files = listSourceFiles(sourceDir);
   fs.rmSync(destDir, { recursive: true, force: true });

@@ -58,6 +58,7 @@ export const NON_OPERATION_ROUTES: readonly NonOperationRoute[] = [
   { method: 'POST', path: '/api/platform/mounts/:id/export/download', reason: 'binary', note: 'Mount export file.' },
   { method: 'POST', path: '/api/platform/web-fonts/upload', reason: 'binary', note: 'Font file upload.' },
   { method: 'GET', path: '/api/pwa/config', reason: 'plumbing', note: 'Installed-app manifest settings, read by the shell.' },
+  { method: 'GET', path: '/api/pwa/portal-name/:segment', reason: 'plumbing', note: 'Portal name for the install banner, read before sign-in.' },
   { method: 'GET', path: '/api/pwa/icons/:slot/file', reason: 'binary', note: 'App icon image.' },
   { method: 'POST', path: '/api/pwa/icons/:slot/upload', reason: 'binary', note: 'App icon upload.' },
   { method: 'GET', path: '/api/cache/:key', reason: 'chat-excluded', note: 'Raw cached value: may hold any data, not redacted.' },

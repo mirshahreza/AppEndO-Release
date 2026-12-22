@@ -3008,7 +3008,9 @@ export const DesignerRuntimeAppTableGrid: React.FC<DesignerRuntimeAppTableGridPr
     if (!verticalListUsesLegacyFieldFilterBar || !legacyFieldFiltersVisible || options.mode === 'design') {
       return;
     }
-    for (const filter of resolvedToolbarFieldFilters) {
+    // Keyed by the filter structure, not by the resolved list: revalidating replaces the
+    // resolved list, so depending on it re-ran this effect after every revalidation.
+    for (const filter of resolvedToolbarFieldFiltersRef.current) {
       if (filter.controlType === 'select') {
         void revalidateLovFilter(filter.id);
       }
@@ -3018,7 +3020,7 @@ export const DesignerRuntimeAppTableGrid: React.FC<DesignerRuntimeAppTableGridPr
     legacyFieldFiltersVisible,
     options.mode,
     revalidateLovFilter,
-    resolvedToolbarFieldFilters,
+    toolbarFieldFiltersStructureSignature,
   ]);
 
   React.useEffect(() => {

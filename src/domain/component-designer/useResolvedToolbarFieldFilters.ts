@@ -26,6 +26,20 @@ const mapToolbarLovOptions = (
     .map((option) => ({ value: option.value, label: option.label }))
 );
 
+type ToolbarLovOption = { value: string; label: string };
+
+/** True when two option lists hold the same values and labels in the same order. */
+export const toolbarLovOptionListsEqual = (
+  left: readonly ToolbarLovOption[],
+  right: readonly ToolbarLovOption[],
+): boolean => (
+  left.length === right.length
+  && left.every((option, index) => (
+    option.value === right[index]?.value
+    && option.label === right[index]?.label
+  ))
+);
+
 const buildLovEndpointEntries = (
   fieldFilters: readonly DesignerGridToolbarFieldFilterConfig[],
   bindingDefinitions?: DesignerBindingDefinitions,
@@ -127,15 +141,7 @@ export const useResolvedToolbarFieldFilters = (
           const nextKeys = Object.keys(next);
           if (
             currentKeys.length === nextKeys.length
-            && currentKeys.every((key) => {
-              const currentOptions = current[key] ?? [];
-              const nextOptions = next[key] ?? [];
-              return currentOptions.length === nextOptions.length
-                && currentOptions.every((option, index) => (
-                  option.value === nextOptions[index]?.value
-                  && option.label === nextOptions[index]?.label
-                ));
-            })
+            && currentKeys.every((key) => toolbarLovOptionListsEqual(current[key] ?? [], next[key] ?? []))
           ) {
             return current;
           }
@@ -156,10 +162,17 @@ export const useResolvedToolbarFieldFilters = (
     }
 
     const options = await loadDesignerLovOptions(entry.lovRef, bindingDefinitionsRef.current);
-    setLovOptionsByRef((current) => ({
-      ...current,
-      [entry.lovRef]: mapToolbarLovOptions(entry.lovRef, options),
-    }));
+    const nextOptions = mapToolbarLovOptions(entry.lovRef, options);
+    // Keep the same state object when nothing changed. A new object here rebuilds the
+    // resolved filter list, and a caller that revalidates on that list would loop
+    // without end while the options come from cache (a ~5-minute UI freeze).
+    setLovOptionsByRef((current) => {
+      const currentOptions = current[entry.lovRef];
+      if (currentOptions && toolbarLovOptionListsEqual(currentOptions, nextOptions)) {
+        return current;
+      }
+      return { ...current, [entry.lovRef]: nextOptions };
+    });
   }, []);
 
   const resolvedFieldFilters = React.useMemo(

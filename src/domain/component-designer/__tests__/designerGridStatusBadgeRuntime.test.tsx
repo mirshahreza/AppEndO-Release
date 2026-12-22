@@ -45,7 +45,8 @@ describe('Designer grid status badge runtime', () => {
     expect(container.querySelector('[data-lucide]')).not.toBeInTheDocument();
     const badge = screen.getByText('Draft').closest('span');
     expect(badge).toHaveClass('px-1.5');
-    expect(badge).toHaveStyle({ color: '#94a3b8', borderColor: '#94a3b8' });
+    expect(badge?.getAttribute('style')).toMatch(/color-mix\(in srgb, (#94a3b8|rgb\(148, 163, 184\)) var\(--ink-keep/);
+    expect(badge).toHaveStyle({ borderColor: '#94a3b8' });
     expect(container.textContent).toMatch(/2026/);
   });
 

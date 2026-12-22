@@ -213,7 +213,8 @@ async function main(): Promise<void> {
   const adminId = await app.ensureBootstrapAdminUser();
   const users = app.getUserModel();
   await users.update(
-    { passwordHash: bcrypt.hashSync(ADMIN_PASSWORD, 10) },
+    // Without an email the server takes the row for the install stub and gives it a new random password at boot.
+    { passwordHash: bcrypt.hashSync(ADMIN_PASSWORD, 10), email: 'ci-admin@example.com' },
     { where: { username: 'admin' } },
   );
   const notifyValues = {
@@ -300,7 +301,7 @@ async function main(): Promise<void> {
         userId: ciNotifyUserId,
         title: 'CI operator notify',
         body: 'Operator direct message e2e',
-        channels: ['IN_APP'],
+        channels: ['IN_APP:platform'],
       }),
     });
     const operatorSendText = await expectOk(operatorSend, 'operator notify send');

@@ -36,11 +36,35 @@ function readGitHeadSha(repoRoot: string): string {
   return (child.stdout ?? '').trim();
 }
 
+/**
+ * Every field of the payload is a string, whatever the file holds. Hand-built deploy bundles
+ * wrote `version` / `commit` / `builtAt` instead of the names below; the About dialog then got
+ * `undefined` fields and crashed. Those names are accepted, and anything still missing is filled.
+ */
+function normalizeReleaseInfoFile(raw: Record<string, string>): ReleaseInfoFile {
+  const pick = (...keys: string[]): string => {
+    for (const key of keys) {
+      const value = raw[key]?.trim();
+      if (value) return value;
+    }
+    return '';
+  };
+  const platformVersion = pick('platformVersion', 'version') || '0.0.0';
+  return {
+    releaseTag: pick('releaseTag') || `release/v${platformVersion}`,
+    platformVersion,
+    verticalProductPackageVersion: pick('verticalProductPackageVersion'),
+    standardsVersion: pick('standardsVersion') || PROJECT_STANDARDS.version,
+    buildDateUtc: pick('buildDateUtc', 'builtAt'),
+    commitSha: pick('commitSha', 'commit') || '00000000',
+  };
+}
+
 function readReleaseInfoFile(repoRoot: string): ReleaseInfoFile | null {
   const filePath = path.join(repoRoot, 'public', 'release-info.json');
   if (!fs.existsSync(filePath)) return null;
   try {
-    const raw = JSON.parse(fs.readFileSync(filePath, 'utf8')) as ReleaseInfoFile;
+    const raw = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, unknown>;
     for (const [key, value] of Object.entries(raw)) {
       if (SENSITIVE_JSON_KEY.test(key)) {
         throw new Error(`release-info.json contains disallowed key: ${key}`);
@@ -49,7 +73,7 @@ function readReleaseInfoFile(repoRoot: string): ReleaseInfoFile | null {
         throw new Error(`release-info.json invalid field: ${key}`);
       }
     }
-    return raw;
+    return normalizeReleaseInfoFile(raw as Record<string, string>);
   } catch {
     return null;
   }

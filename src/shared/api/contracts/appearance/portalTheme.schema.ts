@@ -9,12 +9,17 @@ export const PORTAL_THEME_SCHEMA_VERSION = 1 as const;
 
 export const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'A color is #rrggbb.');
 
+/** A portal can be pinned to one painted mode; `auto` is a personal choice, not a pin. */
+export const portalColorModeSchema = z.enum(['light', 'dim', 'dark']);
+
 export const portalThemeSchema = z.object({
   version: z.literal(PORTAL_THEME_SCHEMA_VERSION),
   /** The portal's brand accent; inside the portal it wins over every user's personal accent. */
   accentHex: hexColorSchema,
   /** Overrides of the theme token catalog (themeTokenCatalog.ts) on top of the tokens the accent derives. */
   tokens: z.record(z.string(), z.string()),
+  /** Pinned color mode (#116 step 7b); absent means every user keeps their own mode. */
+  colorMode: portalColorModeSchema.optional(),
   updatedAt: z.string().optional(),
 });
 
@@ -34,6 +39,8 @@ export type PortalThemesBlob = z.infer<typeof portalThemesBlobSchema>;
 export const savePortalThemeInputSchema = z.object({
   accentHex: hexColorSchema,
   tokens: z.record(z.string(), z.string()).default({}),
+  /** A mode pins the portal, `personal` removes the pin, left out keeps what is saved. */
+  colorMode: portalColorModeSchema.or(z.literal('personal')).optional(),
 });
 
 export type SavePortalThemeInput = z.infer<typeof savePortalThemeInputSchema>;

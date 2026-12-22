@@ -539,7 +539,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-c.png",
           "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-g.png",
-          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-c.png"
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-c.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/confirm-user-delete-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/confirm-user-delete-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -2715,7 +2717,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-2.png",
           "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-1.png",
-          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-2.png"
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-2.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/dialog-user-attributes-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/dialog-user-attributes-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -3259,7 +3263,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/dlg-k-w3-us-13.png",
           "phone": "workspace/ui-review/screenshots/dlg-k-w3-phone-4.png",
-          "ir": "workspace/ui-review/screenshots/dlg-k-w3-ir-13.png"
+          "ir": "workspace/ui-review/screenshots/dlg-k-w3-ir-13.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/inspector-idea-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/inspector-idea-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -3291,7 +3297,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/base-component-samples/floating-panel-r1-1280.png",
           "phone": "workspace/ui-review/screenshots/base-component-samples/floating-panel-r1-375.png",
-          "ir": "workspace/ui-review/screenshots/base-component-samples/floating-panel-r1-1280-ir.png"
+          "ir": "workspace/ui-review/screenshots/base-component-samples/floating-panel-r1-1280-ir.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/panel-floating-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/panel-floating-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -3485,7 +3493,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/dashboard/dashboard-r2-1207-home.png",
           "phone": "workspace/ui-review/screenshots/dashboard/dashboard-r2-375-home.png",
-          "ir": "workspace/ui-review/screenshots/dashboard/dashboard-r3-1207-ir-home.png"
+          "ir": "workspace/ui-review/screenshots/dashboard/dashboard-r3-1207-ir-home.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/home-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/home-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -3647,7 +3657,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/data-studio/data-studio-r3-desktop.png",
           "phone": "workspace/ui-review/screenshots/data-studio/data-studio-r3-phone.png",
-          "ir": "workspace/ui-review/screenshots/data-studio/data-studio-r3-ir.png"
+          "ir": "workspace/ui-review/screenshots/data-studio/data-studio-r3-ir.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/data-studio-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/data-studio-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -3809,7 +3821,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/insights-operations/insights-operations-r3-1280.png",
           "phone": "workspace/ui-review/screenshots/insights-operations/insights-operations-r2-375.png",
-          "ir": "workspace/ui-review/screenshots/insights-operations/insights-operations-r3-1280-ir.png"
+          "ir": "workspace/ui-review/screenshots/insights-operations/insights-operations-r3-1280-ir.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/insights-operations-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/insights-operations-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -3827,7 +3841,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/insights-people/insights-people-r2-1280.png",
           "phone": "workspace/ui-review/screenshots/insights-people/insights-people-r2-375.png",
-          "ir": "workspace/ui-review/screenshots/insights-people/insights-people-r2-1280-ir.png"
+          "ir": "workspace/ui-review/screenshots/insights-people/insights-people-r2-1280-ir.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/insights-people-ir-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/insights-people-ir-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -3989,7 +4005,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/organization-chart/organization-chart-r2-desktop.png",
           "phone": "workspace/ui-review/screenshots/organization-chart/organization-chart-r2-phone.png",
-          "ir": "workspace/ui-review/screenshots/organization-chart/organization-chart-r2-ir.png"
+          "ir": "workspace/ui-review/screenshots/organization-chart/organization-chart-r2-ir.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/org-chart-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/org-chart-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -4151,7 +4169,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/settings/settings-r3-desktop.png",
           "phone": "workspace/ui-review/screenshots/settings/settings-r3-phone.png",
-          "ir": "workspace/ui-review/screenshots/settings/settings-r3-ir.png"
+          "ir": "workspace/ui-review/screenshots/settings/settings-r3-ir.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/settings-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/settings-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -4169,7 +4189,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/sql-console/sql-console-r3-1207-empty.png",
           "phone": "workspace/ui-review/screenshots/sql-console/sql-console-r3-375-ir-empty.png",
-          "ir": "workspace/ui-review/screenshots/sql-console/sql-console-r3-1207-ir-empty.png"
+          "ir": "workspace/ui-review/screenshots/sql-console/sql-console-r3-1207-ir-empty.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/sql-console-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/sql-console-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -4187,7 +4209,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/users/users-r3-1207-list.png",
           "phone": "workspace/ui-review/screenshots/users/users-r3-375-list.png",
-          "ir": "workspace/ui-review/screenshots/users/users-r3-1207-ir-list.png"
+          "ir": "workspace/ui-review/screenshots/users/users-r3-1207-ir-list.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/users-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/users-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -4223,7 +4247,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/workflows-edit/workflows-edit-r3-desktop.png",
           "phone": "workspace/ui-review/screenshots/workflows-edit/workflows-edit-r3-phone.png",
-          "ir": "workspace/ui-review/screenshots/workflows-edit/workflows-edit-r3-ir.png"
+          "ir": "workspace/ui-review/screenshots/workflows-edit/workflows-edit-r3-ir.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/workflow-editor-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/workflow-editor-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -4431,7 +4457,9 @@
         "screenshots": {
           "desktop": "workspace/ui-review/screenshots/dlg-k-w3-us-4.png",
           "phone": "workspace/ui-review/screenshots/dlg-k-w3-phone-2.png",
-          "ir": "workspace/ui-review/screenshots/dlg-k-w3-ir-4.png"
+          "ir": "workspace/ui-review/screenshots/dlg-k-w3-ir-4.png",
+          "dim": "workspace/ui-review/screenshots/color-modes/wizard-user-create-dim.png",
+          "dark": "workspace/ui-review/screenshots/color-modes/wizard-user-create-dark.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,

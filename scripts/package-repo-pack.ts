@@ -23,7 +23,6 @@
  * UI pages are bundled to one ESM file each; `appendo-ui-host:@/x` becomes `@/x`, which the
  * platform's package UI compiler resolves.
  */
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
@@ -35,6 +34,7 @@ import {
   type CapabilityDbObject,
   type PackageManifest,
 } from '../src/core/packages/PackageManifestValidator';
+import { createPackageUiCssInjectPlugin } from '../src/server/services/package-runtime/packageUiCssInject';
 import { checkPackageUiPages, formatPackageUiFindings } from './package-ui-check';
 
 type RepoManifest = {
@@ -85,29 +85,6 @@ const serverHostExternalPlugin: esbuild.Plugin = {
     build.onResolve({ filter: /^appendo-ui-host:/ }, (args) => ({
       errors: [{ text: `Server code may not import UI host module "${args.path}".` }],
     }));
-  },
-};
-
-const uiCssInjectPlugin: esbuild.Plugin = {
-  name: 'appendo-package-ui-css-inject',
-  setup(build) {
-    build.onLoad({ filter: /\.css$/ }, (args) => {
-      const css = fs.readFileSync(args.path, 'utf8');
-      const id = `pkg-css-${createHash('sha1').update(args.path).digest('hex').slice(0, 12)}`;
-      return {
-        loader: 'js',
-        contents: [
-          `const id = ${JSON.stringify(id)};`,
-          'if (typeof document !== "undefined" && !document.getElementById(id)) {',
-          '  const el = document.createElement("style");',
-          '  el.id = id;',
-          `  el.textContent = ${JSON.stringify(css)};`,
-          '  document.head.appendChild(el);',
-          '}',
-          'export default {};',
-        ].join('\n'),
-      };
-    });
   },
 };
 
@@ -197,7 +174,7 @@ async function main(): Promise<void> {
           target: 'es2022',
           external: UI_HOST_EXTERNALS,
           loader: UI_BINARY_EMPTY_LOADERS,
-          plugins: [uiHostAliasPlugin, uiCssInjectPlugin, uiOptionalPeerStubPlugin],
+          plugins: [uiHostAliasPlugin, createPackageUiCssInjectPlugin(), uiOptionalPeerStubPlugin],
         }
         : {
           packages: 'external' as const,

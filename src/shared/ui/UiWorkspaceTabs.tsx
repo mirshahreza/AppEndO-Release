@@ -231,7 +231,7 @@ export const UiWorkspaceTabs = React.forwardRef<HTMLDivElement, UiWorkspaceTabsP
                         className={cn(
                           ICON_ACTION_BUTTON_SM_CLASS,
                           ICON_ACTION_CANCEL_CLASS,
-                          'ms-0.5 shrink-0 opacity-60 group-hover:opacity-100 group-focus-within:opacity-100',
+                          'ms-0.5 shrink-0 opacity-80 group-hover:opacity-100 group-focus-within:opacity-100',
                         )}
                         onClick={(event) => {
                           event.stopPropagation();

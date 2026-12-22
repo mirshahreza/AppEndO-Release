@@ -6,6 +6,7 @@ import {
   discoverUiSurfaces,
   evidenceProblems,
   formatUiCoverageSummary,
+  kindsWithoutColorModeSample,
   mergeUiCoverageLedger,
   readUiCoverageLedger,
   surfaceKindOf,
@@ -35,6 +36,10 @@ describe('UI coverage ledger (#116 step 6a)', () => {
     const report = compareUiCoverage(discovered, ledger!);
     expect(report.invalid).toEqual([]);
     expect(ledger!.rubricVersion).toBe(UI_RUBRIC_VERSION);
+  });
+
+  it('has a Dim and Dark sample for every surface kind', () => {
+    expect(kindsWithoutColorModeSample(ledger!)).toEqual([]);
   });
 
   it('covers all route bindings', () => {

@@ -4,6 +4,7 @@ import { AccentColorPicker } from '../../../components/AccentColorPicker';
 import { AppRouteLoading } from '../../../components/AppRouteLoading';
 import { useOptionalCulture } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
+import { setColorModePreview, useResolvedColorMode, type ResolvedColorMode } from '../../../shared/theme/colorMode';
 import { DEFAULT_ACCENT_HEX } from '../../../shared/theme/accentColorUtils';
 import {
   AppButton,
@@ -16,6 +17,7 @@ import {
   TEXT_MUTED_CLASS,
   TEXT_SECONDARY_CLASS,
   TEXT_STRONG_CLASS,
+  UiSegmentedControl,
   UiSelect,
 } from '../../../shared/ui';
 import type { AppearancePageModel } from '../hooks/useAppearancePage';
@@ -33,6 +35,12 @@ export const PortalThemeSection: React.FC<{ page: AppearancePageModel }> = ({ pa
   const t = useOptionalCulture()?.t;
   const label = (suffix: string, fallback: string) => appearanceLabel(t, `portalTheme.${suffix}`, fallback);
   const { setEditingPortalTheme } = page;
+  const previewMode = useResolvedColorMode();
+  const colorModes: Array<{ id: ResolvedColorMode; label: string }> = [
+    { id: 'light', label: appearanceLabel(t, 'shell.colorMode.light', 'Light') },
+    { id: 'dim', label: appearanceLabel(t, 'shell.colorMode.dim', 'Dim') },
+    { id: 'dark', label: appearanceLabel(t, 'shell.colorMode.dark', 'Dark') },
+  ];
 
   useEffect(() => {
     setEditingPortalTheme(true);
@@ -83,7 +91,7 @@ export const PortalThemeSection: React.FC<{ page: AppearancePageModel }> = ({ pa
         ) : (
           <section className={cn(CARD_CLASS, 'max-w-3xl space-y-3')}>
             <div className="flex flex-wrap items-end gap-3">
-              <div className="min-w-0 flex-1 sm:max-w-xs">
+              <div className="min-w-0 grow basis-full sm:max-w-xs sm:basis-0">
                 <FormField label={label('portal', 'Portal')}>
                   <UiSelect
                     size="sm"
@@ -138,6 +146,43 @@ export const PortalThemeSection: React.FC<{ page: AppearancePageModel }> = ({ pa
               </div>
             ) : null}
 
+            {page.draft ? (
+              <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+                <div className="min-w-0 grow basis-full sm:max-w-xs sm:basis-0">
+                  <FormField
+                    label={label('colorMode.title', 'Color mode in this portal')}
+                    hint={label('colorMode.hint', 'A fixed mode wins over each user\'s own Light, Dim or Dark choice inside this portal.')}
+                  >
+                    <UiSelect
+                      size="sm"
+                      value={page.draft.colorMode ?? 'personal'}
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        page.setPortalColorMode(colorModes.find((mode) => mode.id === next)?.id ?? null);
+                      }}
+                      ariaLabel={label('colorMode.title', 'Color mode in this portal')}
+                    >
+                      <option value="personal">{label('colorMode.personal', 'Each user\'s own choice')}</option>
+                      {colorModes.map((mode) => (
+                        <option key={mode.id} value={mode.id}>{mode.label}</option>
+                      ))}
+                    </UiSelect>
+                  </FormField>
+                </div>
+                <FormField label={label('preview.title', 'Preview')}>
+                  <UiSegmentedControl
+                    items={colorModes}
+                    selectedKey={previewMode}
+                    onSelectionChange={(key) => {
+                      const mode = colorModes.find((item) => item.id === key);
+                      if (mode) setColorModePreview(mode.id);
+                    }}
+                    ariaLabel={label('preview.aria', 'Preview color mode')}
+                  />
+                </FormField>
+              </div>
+            ) : null}
+
             {page.contrast.length > 0 ? (
               <div>
                 <h4 className={`mb-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
@@ -151,7 +196,7 @@ export const PortalThemeSection: React.FC<{ page: AppearancePageModel }> = ({ pa
                       ) : (
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-600" aria-hidden />
                       )}
-                      <span className="min-w-0 flex-1">{pair.label}</span>
+                      <span className="min-w-0 flex-1">{label(`contrast.pair.${pair.id}`, pair.label)}</span>
                       <span className={cn('font-mono tabular-nums', pair.ok ? TEXT_MUTED_CLASS : 'font-semibold text-rose-700')}>
                         {pair.ratio.toFixed(2)}:1
                       </span>

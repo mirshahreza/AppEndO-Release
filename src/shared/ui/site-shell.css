@@ -269,7 +269,7 @@
   inset: 0;
   z-index: 70;
   border: 0;
-  background: rgb(15 23 42 / 0.35);
+  background: color-mix(in srgb, var(--color-slate-900) 35%, transparent);
   backdrop-filter: blur(2px);
 }
 
@@ -679,7 +679,7 @@
   height: 100%;
   object-fit: contain;
   object-position: top center;
-  background: #0f172a;
+  background: var(--color-slate-900);
 }
 
 .site-window-zoom-hint {
@@ -688,8 +688,8 @@
   bottom: 0.7rem;
   padding: 0.28rem 0.55rem;
   border-radius: 999px;
-  background: rgb(15 23 42 / 0.82);
-  color: #f8fafc;
+  background: color-mix(in srgb, var(--color-slate-900) 82%, transparent);
+  color: var(--color-slate-50);
   font-family: var(--site-mono);
   font-size: 0.68rem;
   font-weight: 650;

@@ -1,3 +1,9 @@
+/* A sheet is paper in every color mode: FortuneSheet paints white cells on a canvas, so its chrome keeps dark ink. */
+[data-ui-spreadsheet] .fortune-container {
+  color: #334155;
+  color-scheme: light;
+}
+
 /* FortuneSheet column: workarea (toolbar + formula) + sheet (canvas) + tabs.
    Stretch only the container. height:100% on .fortune-workarea fills the host
    with chrome and leaves a blank canvas (no row/column headers). */

@@ -577,6 +577,67 @@
           }
         }
       ]
+    },
+    {
+      "heading": "Insights",
+      "icon": "tabler:IconChartBar",
+      "order": 6,
+      "items": [
+        {
+          "pageKey": "studio-insights-ops",
+          "routePattern": "insights/operations",
+          "label": "Studio operations",
+          "icon": "Activity",
+          "description": "Jobs, logs, and data source health.",
+          "iconColor": "text-emerald-500",
+          "order": 1,
+          "auth": {
+            "accessMode": "specific",
+            "allowRoles": [
+              "ADMIN"
+            ],
+            "allowUsers": [],
+            "denyRoles": [],
+            "denyUsers": []
+          }
+        },
+        {
+          "pageKey": "studio-insights-work",
+          "routePattern": "insights/work",
+          "label": "Work queue",
+          "icon": "Inbox",
+          "description": "Work items, workflows, and feedback waiting on people.",
+          "iconColor": "text-blue-500",
+          "order": 2,
+          "auth": {
+            "accessMode": "specific",
+            "allowRoles": [
+              "ADMIN"
+            ],
+            "allowUsers": [],
+            "denyRoles": [],
+            "denyUsers": []
+          }
+        },
+        {
+          "pageKey": "studio-insights-people",
+          "routePattern": "insights/people",
+          "label": "People and access",
+          "icon": "Users",
+          "description": "Accounts, roles, hygiene, and sign-in activity.",
+          "iconColor": "text-indigo-500",
+          "order": 3,
+          "auth": {
+            "accessMode": "specific",
+            "allowRoles": [
+              "ADMIN"
+            ],
+            "allowUsers": [],
+            "denyRoles": [],
+            "denyUsers": []
+          }
+        }
+      ]
     }
   ]
 }

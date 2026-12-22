@@ -24,7 +24,7 @@ const INPUT_CLASS = cn(
   'focus:outline-none focus:!ring-1 focus:!ring-inset focus:!ring-indigo-300',
   // Locked base columns stay readable — beat HeroUI/browser disabled fading.
   'disabled:cursor-not-allowed disabled:!opacity-100 disabled:!text-slate-800',
-  'disabled:[-webkit-text-fill-color:theme(colors.slate.800)]',
+  'disabled:[-webkit-text-fill-color:var(--color-slate-800)]',
   SURFACE_CLASS,
 );
 

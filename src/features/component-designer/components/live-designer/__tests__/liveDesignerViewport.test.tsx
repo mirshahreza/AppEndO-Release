@@ -33,7 +33,7 @@ describe('LiveDesignerViewport', () => {
     const stage = screen.getByTestId('live-designer-canvas-stage');
     expect(stage.className).toContain('absolute');
     expect(stage.className).toContain('inset-0');
-    expect(stage.className).toContain('bg-[radial-gradient(circle_at_1px_1px,#cbd5e1_1px,transparent_0)]');
+    expect(stage.className).toContain('bg-[radial-gradient(circle_at_1px_1px,var(--color-slate-300)_1px,transparent_0)]');
     expect(stage.className).toContain('[background-size:16px_16px]');
   });
 

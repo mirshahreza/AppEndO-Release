@@ -1045,6 +1045,17 @@
         "required": true
       },
       {
+        "name": "colorMode",
+        "type": "string",
+        "enum": [
+          "dark",
+          "dim",
+          "light",
+          "personal"
+        ],
+        "required": false
+      },
+      {
         "name": "portal",
         "type": "string",
         "required": true

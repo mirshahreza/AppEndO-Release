@@ -195,7 +195,7 @@ const AlphaSlider: React.FC<{
       className="relative h-2 w-full overflow-hidden rounded-full border border-slate-200"
       style={{
         backgroundImage:
-          'linear-gradient(45deg, #cbd5e1 25%, transparent 25%), linear-gradient(-45deg, #cbd5e1 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #cbd5e1 75%), linear-gradient(-45deg, transparent 75%, #cbd5e1 75%)',
+          'linear-gradient(45deg, var(--color-slate-300) 25%, transparent 25%), linear-gradient(-45deg, var(--color-slate-300) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--color-slate-300) 75%), linear-gradient(-45deg, transparent 75%, var(--color-slate-300) 75%)',
         backgroundSize: '8px 8px',
         backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0',
       }}

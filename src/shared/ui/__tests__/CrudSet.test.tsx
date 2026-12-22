@@ -179,7 +179,7 @@ describe('CrudSet', () => {
     expect(screen.getByText('ORD-001')).toBeInTheDocument();
     expect(screen.getByText('2026')).toBeInTheDocument();
     expect(screen.getByText('Yes')).toBeInTheDocument();
-    expect(container.querySelector('td[data-column-id="status"]')).toHaveStyle({ backgroundColor: '#F0F9FF' });
+    expect((container.querySelector('td[data-column-id="status"]') as HTMLElement).getAttribute('style')).toMatch(/#F0F9FF/i);
   });
 
   it('renders each column from its own display properties', () => {

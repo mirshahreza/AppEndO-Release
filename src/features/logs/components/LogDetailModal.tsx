@@ -7,6 +7,7 @@ import { interpolateOperationsTemplate } from '../../../shared/operations/operat
 import { parseLogParts } from '../utils/parseLogParts';
 import type { LogsPageModel } from '../hooks/useLogsPage';
 import { cn } from '../../../lib/utils';
+import { useMonacoTheme } from '../../../shared/theme/colorMode';
 import { CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS } from '../../../shared/ui/surfaceClasses';
 import {
   BORDER_DEFAULT_CLASS,
@@ -61,6 +62,7 @@ const LogFacts: React.FC<{ log: NonNullable<LogsPageModel['selectedLog']> }> = (
 
 export const LogDetailModal: React.FC<LogDetailModalProps> = ({ page }) => {
   const t = useOptionalCultureT();
+  const monacoTheme = useMonacoTheme();
 
   if (!page.isDetailLoading && !page.selectedLog && !page.isDetailFailed) {
     return null;
@@ -104,7 +106,7 @@ export const LogDetailModal: React.FC<LogDetailModalProps> = ({ page }) => {
                 height="100%"
                 defaultLanguage="json"
                 value={page.detailJsonPreview}
-                theme="vs"
+                theme={monacoTheme}
                 options={{
                   readOnly: true,
                   minimap: { enabled: false },

@@ -6,6 +6,8 @@ import {
   type UiChartDataPointClickDetail,
   type UiChartDataRow,
 } from '../uiChartModel';
+import { useResolvedColorMode } from '../../theme/colorMode';
+import { adaptEchartsOptionToColorMode } from './echartsColorMode';
 import {
   bindEchartsHandle,
   type UiEchartsHandle,
@@ -152,6 +154,7 @@ export const UiEchartsHost = React.forwardRef<UiEchartsHandle, UiEchartsHostProp
   className,
   style,
 }, ref) {
+  const colorMode = useResolvedColorMode();
   const hostRef = React.useRef<HTMLDivElement>(null);
   const chartRef = React.useRef<EChartsType | null>(null);
   const clickRef = React.useRef(onDataPointClick);
@@ -169,7 +172,8 @@ export const UiEchartsHost = React.forwardRef<UiEchartsHandle, UiEchartsHostProp
   readyRef.current = onChartReady;
   setOptionRef.current = { notMerge, replaceMerge, lazyUpdate, silent };
 
-  const applyOption = React.useCallback((instance: EChartsType, option: EChartsOption) => {
+  const applyOption = React.useCallback((instance: EChartsType, source: EChartsOption) => {
+    const option = adaptEchartsOptionToColorMode(source, colorMode);
     // Canvas text cannot inherit a CSS font, so hand the chart the font of the page around it.
     const fontFamily = hostRef.current ? getComputedStyle(hostRef.current).fontFamily : '';
     const next = fontFamily ? { ...option, textStyle: { fontFamily, ...option.textStyle } } : option;
@@ -179,7 +183,7 @@ export const UiEchartsHost = React.forwardRef<UiEchartsHandle, UiEchartsHostProp
     } catch {
       instance.setOption(next, { notMerge: true });
     }
-  }, []);
+  }, [colorMode]);
 
   React.useImperativeHandle(
     ref,

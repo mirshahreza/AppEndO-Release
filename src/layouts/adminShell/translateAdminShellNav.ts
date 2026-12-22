@@ -41,6 +41,7 @@ export function translateAdminShellNav(
   t: TranslationFn,
 ): AdminShellNavGroup[] {
   return groups.map((group) => ({
+    ...group,
     heading: group.heading
       ? translateOrFallback(t, navGroupKey(group.heading), group.heading)
       : null,

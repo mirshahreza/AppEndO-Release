@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import { createHash } from 'crypto';
 import * as esbuild from 'esbuild';
 import type { PackageUiInternalModuleSpecifier } from '../../../core/packages/packageUiRuntimeGlobals';
 import {
@@ -8,6 +7,7 @@ import {
   rewriteDefaultReExportFromNamedOnlyModule,
 } from '../../../shared/packages/packageUiModuleExport';
 import { unwrapPackageUiPrebuiltModule } from '../../../shared/packages/packageUiPrebuilt';
+import { createPackageUiCssInjectPlugin } from './packageUiCssInject';
 import { importInstalledPackageNamespace } from './importInstalledPackageNamespace';
 
 export { ensurePackageUiModuleDefaultExport, resolvePackageUiModuleExport } from '../../../shared/packages/packageUiModuleExport';
@@ -664,7 +664,7 @@ function resolveSrcAliasImportToFile(aliasPath: string): string | null {
   return resolveExistingModulePath(basePath);
 }
 
-const COMPILE_CACHE_EPOCH = 13;
+const COMPILE_CACHE_EPOCH = 14;
 const compileCache = new Map<string, { epoch: number; inputs: Record<string, number>; code: string }>();
 
 export function clearPackageUiCompileCache(): void {
@@ -701,31 +701,6 @@ function isCompileCacheFresh(epoch: number, inputs: Record<string, number>): boo
     }
   }
   return true;
-}
-
-function createPackageUiCssInjectPlugin(): esbuild.Plugin {
-  return {
-    name: 'appendo-package-ui-css-inject',
-    setup(build) {
-      build.onLoad({ filter: /\.css$/ }, (args) => {
-        const css = fs.readFileSync(args.path, 'utf8');
-        const id = `pkg-css-${createHash('sha1').update(args.path).digest('hex').slice(0, 12)}`;
-        return {
-          loader: 'js',
-          contents: [
-            `const id = ${JSON.stringify(id)};`,
-            'if (typeof document !== "undefined" && !document.getElementById(id)) {',
-            '  const el = document.createElement("style");',
-            '  el.id = id;',
-            `  el.textContent = ${JSON.stringify(css)};`,
-            '  document.head.appendChild(el);',
-            '}',
-            'export default {};',
-          ].join('\n'),
-        };
-      });
-    },
-  };
 }
 
 function createPackageUiAliasPlugin(): esbuild.Plugin {

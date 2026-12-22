@@ -13,7 +13,7 @@ describe('designerContentStatusTrigger', () => {
     expect(appearance.className).toBe(CONTENT_STATUS_OPTION_BUTTON_CLASS);
     expect(appearance.style).toMatchObject({
       borderColor: 'rgba(16, 185, 129, 0.38)',
-      color: '#10b981',
+      color: 'color-mix(in srgb, #10b981 var(--ink-keep, 100%), white)',
       backgroundColor: 'rgba(16, 185, 129, 0.055)',
       '--status-option-hover-bg': 'rgba(16, 185, 129, 0.14)',
       '--status-option-hover-border': 'rgba(16, 185, 129, 0.62)',

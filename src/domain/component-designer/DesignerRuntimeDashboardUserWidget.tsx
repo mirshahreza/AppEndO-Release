@@ -21,6 +21,7 @@ import {
   unwrapPivotApiResult,
   type DashboardCanvasQueryState,
 } from '../../shared/lib/dashboardCanvas';
+import { ECHARTS_AXIS_STRONG } from '../../shared/ui/echarts/echartsTheme';
 import { apiPost } from '../../shared/api/client';
 import { AppTableGrid } from '../../shared/ui';
 import { resolveChartDataPointClickPayload } from './bindingChartEngine';
@@ -322,8 +323,8 @@ export const DesignerRuntimeDashboardUserWidget: React.FC<DesignerRuntimeDashboa
     && (shownRows.length > 8 || shownRows.some((row) => String(row.label ?? '').length > 24));
   // Long names in one list usually share their start, so the middle is what gets cut.
   const shortName = (name: string) => (name.length > 22 ? `${name.slice(0, 10)}…${name.slice(-11)}` : name);
-  const nameAxisLabel = { color: '#475569', fontSize: 12, hideOverlap: true, overflow: 'truncate' as const };
-  const valueAxis = { minInterval: 1, axisLabel: { color: '#475569', fontSize: 12 } };
+  const nameAxisLabel = { color: ECHARTS_AXIS_STRONG, fontSize: 12, hideOverlap: true, overflow: 'truncate' as const };
+  const valueAxis = { minInterval: 1, axisLabel: { color: ECHARTS_AXIS_STRONG, fontSize: 12 } };
 
   const chartProps = {
     data: lined.rows,

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useMonacoTheme } from '../../../../shared/theme/colorMode';
 import { Suspense, lazy } from 'react';
 import { Code2 } from 'lucide-react';
 import type { DesignerDiagnostic } from '../../../../domain/component-designer/types';
@@ -23,7 +24,9 @@ export const LiveDesignerCodePanel: React.FC<LiveDesignerCodePanelProps> = ({
   onChange,
   onClose,
   width,
-}) => (
+}) => {
+  const monacoTheme = useMonacoTheme();
+  return (
   <aside
     className="flex h-full min-h-0 shrink-0 flex-col border-l border-slate-200 bg-white"
     style={{ width }}
@@ -48,6 +51,7 @@ export const LiveDesignerCodePanel: React.FC<LiveDesignerCodePanelProps> = ({
           key={documentKey}
           height="100%"
           language="typescript"
+          theme={monacoTheme}
           path={`live-designer://${documentKey}.tsx`}
           value={value}
           onChange={(next) => onChange(next ?? '')}
@@ -75,4 +79,5 @@ export const LiveDesignerCodePanel: React.FC<LiveDesignerCodePanelProps> = ({
       </div>
     ) : null}
   </aside>
-);
+  );
+};

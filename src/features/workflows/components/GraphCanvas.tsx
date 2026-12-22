@@ -57,6 +57,7 @@ import { workflowStatusLabel } from '../lib/workflowStatusLabel';
 import { resolveWorkflowNodePositions } from '../lib/resolveWorkflowNodePositions';
 import { NODE_KIND_LABELS, workflowNodeKindLabelKey } from './nodeTemplates';
 import { resolveWorkflowNodeIcon } from './workflowNodeIcons';
+import { storedColorAsInk } from '../../../shared/theme/colorModeTint';
 import { WORKFLOW_NODE_DRAG_MIME, decodeWorkflowNodeDragPayload, type WorkflowNodeDragPayload } from './workflowDragPayload';
 import { WorkflowLayoutControl } from './WorkflowLayoutControl';
 
@@ -77,7 +78,8 @@ export type NodeRuntimeStatus = 'PENDING' | 'READY' | 'RUNNING' | 'WAITING' | 'W
 
 /**
  * Node-kind colors — aligned to the Tier 2 object palette (docs/standards/ui-design-system.md
- * §1) using each hue's Tailwind 600-shade hex, so the workflow canvas reads as the same color
+ * §1) using each hue's Tailwind 600-shade hex (700 for amber, emerald and
+ * cyan, whose 600 leaves the white header text below 4.5:1), so the workflow canvas reads as the same color
  * language as the rest of the app instead of an independent blue/green/red/gray set.
  */
 export const kindColor = (kind: string): string => {
@@ -86,16 +88,16 @@ export const kindColor = (kind: string): string => {
       return '#4f46e5'; // indigo-600
     case 'DECISION':
     case 'SWITCH':
-      return '#d97706'; // amber-600
+      return '#b45309'; // amber-700
     case 'END':
-      return '#059669'; // emerald-600
+      return '#047857'; // emerald-700
     case 'FAIL':
       return '#e11d48'; // rose-600
     case 'WORK_ITEM':
       return '#7c3aed'; // violet-600
     case 'WAIT_EVENT':
     case 'DELAY':
-      return '#0891b2'; // cyan-600
+      return '#0e7490'; // cyan-700
     case 'PARALLEL_SPLIT':
     case 'PARALLEL_JOIN':
       return '#475569'; // slate-600
@@ -106,25 +108,25 @@ export const kindColor = (kind: string): string => {
   }
 };
 
-const statusOverlayColor = (status: NodeRuntimeStatus): string | null => {
+export const statusOverlayColor = (status: NodeRuntimeStatus): string | null => {
   switch (status) {
     case 'RUNNING':
       return '#2563eb';
     case 'READY':
-      return '#0891b2';
+      return '#0e7490';
     case 'WAITING':
     case 'WAITING_HUMAN':
     case 'RETRYING':
     case 'COMPENSATING':
-      return '#d97706';
+      return '#b45309';
     case 'SUCCEEDED':
     case 'COMPENSATED':
-      return '#16a34a';
+      return '#15803d';
     case 'FAILED':
       return '#dc2626';
     case 'CANCELLED':
     case 'SKIPPED':
-      return '#94a3b8';
+      return '#64748b';
     default:
       return null;
   }
@@ -310,7 +312,7 @@ const WorkflowFlowNode: React.FC<NodeProps & { data: FlowNodeData }> = ({ data }
           <div className="flex items-center justify-between">
             {isStart ? <span className="text-xs leading-4 font-semibold text-emerald-700">{t('workflows.editor.startBadge')}</span> : <span />}
             {status && overlayColor ? (
-              <span className="text-xs leading-4 font-semibold" style={{ color: overlayColor }}>{workflowStatusLabel(t, status)}</span>
+              <span className="text-xs leading-4 font-semibold" style={{ color: storedColorAsInk(overlayColor) }}>{workflowStatusLabel(t, status)}</span>
             ) : null}
           </div>
         </div>

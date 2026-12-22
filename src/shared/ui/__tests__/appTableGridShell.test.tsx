@@ -737,7 +737,7 @@ describe('AppTableGrid Hero-parity shell', () => {
     );
 
     const headerBand = document.querySelector('[data-table-grid-header-band="true"]');
-    expect(headerBand?.className).toContain('[--app-table-grid-pin-bg:theme(colors.slate.100)]');
+    expect(headerBand?.className).toContain('[--app-table-grid-pin-bg:var(--color-slate-100)]');
     const nameHeader = headerBand?.querySelector('th[data-column-id="name"]') as HTMLElement | null;
     expect(nameHeader?.className).toBeTruthy();
     expect(headerBand?.className).toContain('[&_th]:bg-[var(--app-table-grid-pin-bg');

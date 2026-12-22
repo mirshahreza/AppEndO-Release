@@ -6,6 +6,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 import type { CrudSetOpenRequest } from '../lib/endo/endoFormHandoff';
+import { storedColorAsFill } from '../theme/colorModeTint';
 import { useCrudSetOverlayDeepLink } from './crudSet/useCrudSetOverlayDeepLink';
 import type { CrudSetDialogOverlayState } from './crudSet/crudSetWorkspaceOverlay';
 import { Check, Eye, FileSpreadsheet, KeyRound, Loader2, Lock, LockOpen, Pencil, Plus, Shield, ToggleLeft, ToggleRight, Trash2, X } from 'lucide-react';
@@ -1267,7 +1268,7 @@ export const CrudSet: React.FC<CrudSetProps> = ({
         headerClassName: crudSetColumnHeaderClassName(column),
         getCellStyle: (row) => {
           const background = crudSetColumnConditionalBackground(column, row[column.field]);
-          return background ? { backgroundColor: background } : undefined;
+          return background ? { backgroundColor: storedColorAsFill(background) } : undefined;
         },
         getSortValue: (row) => sortFilterValue(column, row[column.field]),
         getFilterValue: (row) => sortFilterValue(column, row[column.field]),

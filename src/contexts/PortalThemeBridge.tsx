@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useOptionalPortal } from '../app/platform/PortalContext';
 import { STUDIO_PORTAL_SEGMENT } from '../shared/api/contracts/platform/mountConstants';
 import { usePortalThemeQuery } from '../shared/api/queries/portalTheme';
+import { readStoredPortalColorMode, rememberPortalColorMode, setPinnedColorMode } from '../shared/theme/colorMode';
 import { setActivePortalTheme } from '../shared/theme/portalThemeRuntime';
 import { useAuth } from './AuthContext';
 
@@ -28,6 +29,24 @@ export const PortalThemeBridge = (): null => {
     });
     return () => setActivePortalTheme(null);
   }, [view]);
+
+  // The admin's pinned color mode wins over the personal one inside the portal (#116 step 7b). Until the
+  // theme answers, the pin remembered on this device keeps the first paint.
+  useEffect(() => {
+    if (!isPortal) {
+      setPinnedColorMode(null);
+      return;
+    }
+    if (!view || view.portal !== portal) {
+      setPinnedColorMode(readStoredPortalColorMode(portal));
+      return;
+    }
+    const pin = view.theme?.colorMode ?? null;
+    rememberPortalColorMode(portal, pin);
+    setPinnedColorMode(pin);
+  }, [isPortal, portal, view]);
+
+  useEffect(() => () => setPinnedColorMode(null), []);
 
   return null;
 };

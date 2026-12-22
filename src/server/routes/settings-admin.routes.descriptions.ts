@@ -571,7 +571,7 @@ export const SETTINGS_ADMIN_OPERATIONS: OperationDefinition[] = [
     },
     output: {
       fields: [
-        { name: 'theme', description: 'The saved theme (accentHex, tokens, updatedAt), or null when the portal wears the platform default.' },
+        { name: 'theme', description: 'The saved theme (accentHex, tokens, colorMode when the portal is pinned to one mode, updatedAt), or null when the portal wears the platform default.' },
         { name: 'resolvedTokens', description: 'Every color the portal paints, or null.' },
         { name: 'contrast', description: 'Each text and fill pair with its contrast ratio and whether it passes 4.5:1.' },
         { name: 'studioDefaultAccentHex', description: 'Studio accent for users who never picked one, or null for the platform default.' },
@@ -582,14 +582,15 @@ export const SETTINGS_ADMIN_OPERATIONS: OperationDefinition[] = [
   }),
   coreOperation('core.appearance.setPortalTheme', {
     routes: [{ method: 'PUT', path: '/api/appearance/portal-theme/:portal' }],
-    summary: 'Sets a portal\'s brand theme for every user: its accent and optional color overrides (admins).',
-    purpose: 'Answer "make the shop portal green". Refused when any text would fall below 4.5:1 contrast; the answer lists the failing pairs.',
+    summary: 'Sets a portal\'s brand theme for every user: its accent, optional color overrides and optional pinned Light / Dim / Dark mode (admins).',
+    purpose: 'Answer "make the shop portal green" or "keep the shop portal always dark" (read its theme first and send its accent and tokens back). Refused when any text would fall below 4.5:1 contrast; the answer lists the failing pairs.',
     input: {
       type: 'object',
       properties: {
         portal: { type: 'string', description: 'Portal URL segment, as on the Portals page, such as home or site. Studio has no portal theme.', minLength: 1, maxLength: 200 },
         accentHex: { type: 'string', description: 'Brand accent as #rrggbb (six hex digits).', minLength: 7, maxLength: 7 },
         tokens: { type: 'object', description: 'Optional overrides of theme tokens: CSS variable name (such as --app-shell-bg) to value. Left out, the accent derives every color.' },
+        colorMode: { type: 'string', enum: ['light', 'dim', 'dark', 'personal'], description: 'Pins the portal to one color mode for every user. personal removes the pin, so each user keeps their own mode; left out keeps what is saved.' },
       },
       required: ['portal', 'accentHex'],
       additionalProperties: false,

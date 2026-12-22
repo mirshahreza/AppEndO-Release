@@ -310,13 +310,22 @@
           }
         } catch (e) {}
       })();
-      /* Paint the personal color mode before the splash (#116 step 7). Key: appendo-color-mode */
+      /* Paint the portal's pinned color mode, else the personal one, before the splash (#116 step 7).
+         Keys: appendo-portal-color-modes, appendo-color-mode */
       (function () {
         try {
           var mode = localStorage.getItem('appendo-color-mode');
           if (mode === 'auto') {
             mode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           }
+          try {
+            var bootSegment = (window.__appendoBootPath || location.pathname).split('/').filter(Boolean)[1];
+            var pin = JSON.parse(localStorage.getItem('appendo-portal-color-modes') || '{}')[bootSegment];
+            if (pin === 'light' || pin === 'dim' || pin === 'dark') {
+              mode = pin;
+              window.__appendoPinnedColorMode = pin;
+            }
+          } catch (e) {}
           if (mode === 'dim' || mode === 'dark') {
             document.documentElement.setAttribute('data-color-mode', mode);
             document.documentElement.classList.add('dark');

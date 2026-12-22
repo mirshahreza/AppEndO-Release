@@ -3,6 +3,7 @@ import path from 'path';
 import { readPackageUiModuleKeyFromParams } from '../../shared/api/contracts/package-manifest/extensionUiRoutes';
 import type { PackagesService } from '../services/packages.service';
 import { asyncHandler } from '../utils/asyncHandler';
+import { sendCompressedCachedBody } from '../utils/sendCompressedCachedBody';
 import { toRequestDbContext } from '../utils/requestContext';
 import { getAccessTokenFromRequest, toJwtAuthPayload } from '../middleware/auth.middleware';
 import jwt from 'jsonwebtoken';
@@ -333,9 +334,11 @@ export class PackagesController {
     const packageId = String(req.params.id || '').trim();
     const componentKey = readPackageUiModuleKeyFromParams(req.params);
     const resolved = await this.pluginsService.resolveUiModule(packageId, componentKey);
-    res.setHeader('Content-Type', resolved.contentType);
-    res.setHeader('Cache-Control', 'no-cache');
-    res.send(resolved.body);
+    await sendCompressedCachedBody(req, res, {
+      cacheKey: `${packageId}/${componentKey}`,
+      body: resolved.body,
+      contentType: resolved.contentType,
+    });
   }, 'Failed to load package UI module.');
 
   /** Client code each enabled package runs before the app renders (#163). Public: the sign-in page needs it too. */

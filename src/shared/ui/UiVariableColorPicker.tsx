@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Copy, GripVertical, Palette, Search } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { SURFACE_WELL_BG_CLASS } from './neutralTones';
 import { UiInput } from './ai-field-assist/AiAssistInput';
 import { AppButton } from './AppButton';
 import { UiColorPicker } from './UiColorPicker';
@@ -74,7 +75,7 @@ const SWATCH_PRESET_LIMIT = 18;
 const VARIABLE_COLOR_PICKER_NO_SELECT_CLASS = 'select-none [&_input]:select-text [&_textarea]:select-text';
 const CHECKERBOARD_STYLE: React.CSSProperties = {
   backgroundImage:
-    'linear-gradient(45deg, #cbd5e1 25%, transparent 25%), linear-gradient(-45deg, #cbd5e1 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #cbd5e1 75%), linear-gradient(-45deg, transparent 75%, #cbd5e1 75%)',
+    'linear-gradient(45deg, var(--color-slate-300) 25%, transparent 25%), linear-gradient(-45deg, var(--color-slate-300) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, var(--color-slate-300) 75%), linear-gradient(-45deg, transparent 75%, var(--color-slate-300) 75%)',
   backgroundSize: '10px 10px',
   backgroundPosition: '0 0, 0 5px, 5px -5px, -5px 0',
 };
@@ -663,7 +664,7 @@ export const UiVariableColorPicker: React.FC<UiVariableColorPickerProps> = ({
       className={cn(
         shellWidthClass,
         VARIABLE_COLOR_PICKER_SHELL_HEIGHT_CLASS,
-        'flex flex-col overflow-hidden rounded-lg border border-slate-200/80 bg-[#f3f5f9]',
+        `flex flex-col overflow-hidden rounded-lg border border-slate-200/80 ${SURFACE_WELL_BG_CLASS}`,
         VARIABLE_COLOR_PICKER_NO_SELECT_CLASS,
       )}
       style={{

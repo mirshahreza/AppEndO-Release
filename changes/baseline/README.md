@@ -1,6 +1,6 @@
 # Control-plane baseline (SQL Server)
 
-`0000_baseline.sql` creates every control-plane table (`base_*`: 97 tables, 135 indexes, 86 foreign keys)
+`0000_baseline.sql` creates every control-plane table (`base_*`: 116 tables)
 as the current install paths build them. It is step 2 of the schema plan, in which `changes/*.sql` becomes
 the only way to change the SQL Server schema.
 
@@ -45,6 +45,10 @@ Several control-plane tables are created on first use rather than at boot. The e
 which is why the e2e database is the source and the boot-only database of check 6 is not.
 
 #688 (File Manager storage roots) added `base_file_manager_storage_roots` (Sequelize, created on first use, plus `changes/0014_base_file_manager_storage_roots.sql`) to both files: generated from `AppEndOCiLocal20261215135149E2e` (SQL Server e2e on `main` 3f51deea1), only that table's statements were taken into `0000_baseline.sql`; `sqlserver-baseline.ts check` on that database shows no differences.
+
+Regenerated in full on 2026-12-23 (116 tables) from the SQL Server e2e database: DB Enrichment tables and run columns (`changes/0022`-`0028`),
+`base_ai_*`, `base_files` and `base_verified_queries` were missing, so a new install had no `base_db_enrichment_runs.mode`, `stage`,
+`resource_status_json` and `options_json`. `base_db_enrichment_knowledge` is gone (dropped by `0022`). `check` and `verify` show no differences.
 
 ## Regenerate
 

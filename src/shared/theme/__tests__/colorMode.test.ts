@@ -3,14 +3,21 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   applyResolvedColorModeToDocument,
   COLOR_MODE_STORAGE_KEY,
+  PORTAL_COLOR_MODES_STORAGE_KEY,
   getColorModePreference,
   isColorModePreference,
   resolveColorMode,
+  readStoredPortalColorMode,
+  rememberPortalColorMode,
   setColorModePreference,
+  setColorModePreview,
+  setPinnedColorMode,
 } from '../colorMode';
 import { userShellExperienceSchema } from '../../api/contracts/appearance/shellExperience.schema';
 
 afterEach(() => {
+  setColorModePreview(null);
+  setPinnedColorMode(null);
   setColorModePreference('light');
   localStorage.clear();
 });
@@ -39,6 +46,33 @@ describe('color mode (#116 step 7)', () => {
     expect(getColorModePreference()).toBe('dark');
     expect(localStorage.getItem(COLOR_MODE_STORAGE_KEY)).toBe('dark');
     expect(document.documentElement.getAttribute('data-color-mode')).toBe('dark');
+  });
+
+  it('paints preview over portal pin over the personal mode, and leaves the personal choice alone', () => {
+    const painted = () => document.documentElement.getAttribute('data-color-mode') ?? 'light';
+    setColorModePreference('dark');
+    setPinnedColorMode('light');
+    expect(painted()).toBe('light');
+    setColorModePreview('dim');
+    expect(painted()).toBe('dim');
+    setColorModePreference('auto');
+    expect(painted()).toBe('dim');
+    setColorModePreview(null);
+    expect(painted()).toBe('light');
+    setColorModePreference('dark');
+    setPinnedColorMode(null);
+    expect(painted()).toBe('dark');
+    expect(localStorage.getItem(COLOR_MODE_STORAGE_KEY)).toBe('dark');
+  });
+
+  it('remembers portal pins per device and forgets a removed pin', () => {
+    rememberPortalColorMode('shop', 'dark');
+    rememberPortalColorMode('site', 'dim');
+    rememberPortalColorMode('shop', null);
+    expect(readStoredPortalColorMode('shop')).toBeNull();
+    expect(readStoredPortalColorMode('site')).toBe('dim');
+    localStorage.setItem(PORTAL_COLOR_MODES_STORAGE_KEY, '{"site":"sepia"}');
+    expect(readStoredPortalColorMode('site')).toBeNull();
   });
 
   it('accepts only the four modes, in the guard and in the saved shell experience', () => {

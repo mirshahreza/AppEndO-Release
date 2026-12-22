@@ -1,6 +1,6 @@
 /** Shared React Flow canvas chrome — gold sample is the workflow editor GraphCanvas. */
 
-export const CANVAS_FLOW_BACKGROUND_COLOR = '#cbd5e1';
+export const CANVAS_FLOW_BACKGROUND_COLOR = 'var(--color-slate-300)';
 export const CANVAS_FLOW_BACKGROUND_GAP = 16;
 export const CANVAS_FLOW_BACKGROUND_SIZE = 1;
 
@@ -18,9 +18,9 @@ export const CANVAS_FLOW_MINIMAP_CHROME = {
   zoomable: true,
   nodeBorderRadius: 4,
   nodeStrokeWidth: 0,
-  bgColor: '#f8fafc',
+  bgColor: 'var(--color-slate-50)',
   maskColor: 'transparent',
-  maskStrokeColor: '#94a3b8',
+  maskStrokeColor: 'var(--color-slate-400)',
   maskStrokeWidth: 1.25,
   offsetScale: 10,
 } as const;

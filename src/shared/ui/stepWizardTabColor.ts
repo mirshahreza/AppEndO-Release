@@ -53,22 +53,22 @@ const THEME_SELECTED = {
   icon: STEP_WIZARD_HEADER_TITLE_INK_CLASS,
 };
 const THEME_UNSELECTED = {
-  cell: `bg-[color:color-mix(in_srgb,var(--app-accent-500)_10%,white)] ${STEP_WIZARD_HEADER_TITLE_INK_CLASS}`,
+  cell: `bg-[color:color-mix(in_srgb,var(--app-accent-500)_10%,var(--color-white))] ${STEP_WIZARD_HEADER_TITLE_INK_CLASS}`,
   icon: STEP_WIZARD_HEADER_TITLE_INK_CLASS,
 };
 
 const customWash = (color: string, percent: number): string => {
   const base = normalizeHex(color) ?? (color.trim() || '#94A3B8');
-  return `color-mix(in srgb, ${base} ${percent}%, white)`;
+  return `color-mix(in srgb, ${base} ${percent}%, var(--color-white))`;
 };
 
 const customInk = (color: string): string => {
   if (!normalizeHex(color) && color.trim()) {
-    // The hue is unknown until the browser resolves it, so mix enough black to stay readable.
-    return `color-mix(in srgb, ${color.trim()} 45%, black)`;
+    // The hue is unknown until the browser resolves it, so mix enough of the mode's ink end to stay readable.
+    return `color-mix(in srgb, ${color.trim()} 45%, var(--ink-mix))`;
   }
   const active = harmonizeAccentHex(color, true).active;
-  return `color-mix(in srgb, ${active} 64%, black)`;
+  return `color-mix(in srgb, ${active} 64%, var(--ink-mix))`;
 };
 
 export const resolveStepWizardTabAppearance = (
@@ -82,7 +82,7 @@ export const resolveStepWizardTabAppearance = (
 
   if (state === 'upcoming') {
     return {
-      className: cn(TEXT_SECONDARY_CLASS, pointer, hoverable && 'hover:bg-[color:color-mix(in_srgb,var(--app-accent-500)_8%,white)]'),
+      className: cn(TEXT_SECONDARY_CLASS, pointer, hoverable && 'hover:bg-[color:color-mix(in_srgb,var(--app-accent-500)_8%,var(--color-white))]'),
       iconClassName: TEXT_MUTED_CLASS,
     };
   }
@@ -108,7 +108,7 @@ export const resolveStepWizardTabAppearance = (
       className: cn(
         pair.cell,
         pointer,
-        hoverable && 'hover:bg-[color:color-mix(in_srgb,var(--app-accent-500)_16%,white)]',
+        hoverable && 'hover:bg-[color:color-mix(in_srgb,var(--app-accent-500)_16%,var(--color-white))]',
       ),
       iconClassName: pair.icon,
     };

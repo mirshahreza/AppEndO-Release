@@ -145,6 +145,176 @@
       "checks": []
     },
     {
+      "name": "base_ai_agent_runs",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "run_key",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "user_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "chat_session_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "trigger",
+          "type": "nvarchar(32)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "nvarchar(32)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "error",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "cancel_requested_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "heartbeat_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "started_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "ended_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "resume_state",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_ai_agent_runs_session_started",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "chat_session_id",
+            "started_at DESC"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "idx_ai_agent_runs_user_started",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "user_id",
+            "started_at DESC"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_ai_agent_runs_run_key",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "run_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_ai_agent_runs_user_id_fkey",
+          "columns": [
+            "user_id"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "NO_ACTION",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
       "name": "base_ai_agent_traces",
       "columns": [
         {
@@ -515,6 +685,282 @@
           ],
           "onDelete": "CASCADE",
           "onUpdate": "CASCADE"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "name": "base_ai_usage",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "occurred_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "user_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "roles",
+          "type": "nvarchar(512)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "model_id",
+          "type": "nvarchar(128)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "provider",
+          "type": "nvarchar(32)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "kind",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "run_key",
+          "type": "nvarchar(64)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "chat_session_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "audience",
+          "type": "nvarchar(16)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "input_tokens",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "output_tokens",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "cached_input_tokens",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "cost_micros",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "currency",
+          "type": "nvarchar(3)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_ai_usage_occurred",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "occurred_at"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "idx_ai_usage_run_key",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "run_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "idx_ai_usage_user_occurred",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "user_id",
+            "occurred_at"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [],
+      "checks": []
+    },
+    {
+      "name": "base_ai_user_memories",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "user_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "text",
+          "type": "nvarchar(500)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "source",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_ai_user_memories_user_updated",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "user_id",
+            "updated_at DESC"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_ai_user_memories_user_id_fkey",
+          "columns": [
+            "user_id"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO_ACTION"
         }
       ],
       "checks": []
@@ -3538,7 +3984,7 @@
       "checks": []
     },
     {
-      "name": "base_db_enrichment_knowledge",
+      "name": "base_db_enrichment_domains",
       "columns": [
         {
           "name": "id",
@@ -3550,30 +3996,30 @@
         },
         {
           "name": "data_source_id",
-          "type": "nvarchar(1000)",
+          "type": "nvarchar(200)",
           "nullable": false,
           "identity": null,
           "computed": null,
           "default": null
         },
         {
-          "name": "object_type",
-          "type": "nvarchar(1000)",
+          "name": "domain_key",
+          "type": "nvarchar(120)",
           "nullable": false,
           "identity": null,
           "computed": null,
           "default": null
         },
         {
-          "name": "object_name",
-          "type": "nvarchar(1000)",
+          "name": "name",
+          "type": "nvarchar(200)",
           "nullable": false,
           "identity": null,
           "computed": null,
           "default": null
         },
         {
-          "name": "table_purpose",
+          "name": "description",
           "type": "nvarchar(max)",
           "nullable": true,
           "identity": null,
@@ -3581,7 +4027,26 @@
           "default": null
         },
         {
-          "name": "table_confidence",
+          "name": "members_json",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(N'[]')"
+          }
+        },
+        {
+          "name": "members_hash",
+          "type": "nvarchar(64)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "cohesion",
           "type": "float",
           "nullable": true,
           "identity": null,
@@ -3589,40 +4054,26 @@
           "default": null
         },
         {
-          "name": "columns_json",
-          "type": "nvarchar(max)",
+          "name": "confidence",
+          "type": "float",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "nvarchar(16)",
           "nullable": false,
           "identity": null,
           "computed": null,
           "default": {
-            "name": "base_db_enrichment_knowledge_columns_json_df",
-            "definition": "('[]')"
+            "name": null,
+            "definition": "(N'inferred')"
           }
         },
         {
-          "name": "relations_json",
-          "type": "nvarchar(max)",
-          "nullable": false,
-          "identity": null,
-          "computed": null,
-          "default": {
-            "name": "base_db_enrichment_knowledge_relations_json_df",
-            "definition": "('[]')"
-          }
-        },
-        {
-          "name": "source_of_truth",
-          "type": "nvarchar(1000)",
-          "nullable": false,
-          "identity": null,
-          "computed": null,
-          "default": {
-            "name": "base_db_enrichment_knowledge_source_of_truth_df",
-            "definition": "('INFERRED')"
-          }
-        },
-        {
-          "name": "last_enriched_run_id",
+          "name": "last_run_id",
           "type": "bigint",
           "nullable": true,
           "identity": null,
@@ -3630,50 +4081,51 @@
           "default": null
         },
         {
-          "name": "stale_since",
-          "type": "datetime2(7)",
-          "nullable": true,
-          "identity": null,
-          "computed": null,
-          "default": null
-        },
-        {
           "name": "created_at",
-          "type": "datetime2(7)",
+          "type": "datetimeoffset(7)",
           "nullable": true,
           "identity": null,
           "computed": null,
           "default": {
-            "name": "base_db_enrichment_knowledge_created_at_df",
+            "name": null,
             "definition": "(getdate())"
           }
         },
         {
           "name": "updated_at",
-          "type": "datetime2(7)",
+          "type": "datetimeoffset(7)",
           "nullable": true,
           "identity": null,
           "computed": null,
           "default": {
-            "name": "base_db_enrichment_knowledge_updated_at_df",
+            "name": null,
             "definition": "(getdate())"
           }
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
         }
       ],
       "indexes": [
         {
-          "name": "idx_db_enrichment_knowledge_source",
+          "name": "uq_db_enrichment_domains_key",
           "kind": "index",
-          "unique": false,
+          "unique": true,
           "clustered": false,
           "keys": [
-            "data_source_id"
+            "data_source_id",
+            "domain_key"
           ],
           "includes": [],
           "filter": null
         },
         {
-          "name": "base_db_enrichment_knowledge_pkey",
+          "name": null,
           "kind": "primary-key",
           "unique": true,
           "clustered": true,
@@ -3682,16 +4134,668 @@
           ],
           "includes": [],
           "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_db_enrichment_domains_updated_by_fkey",
+          "columns": [
+            "updated_by"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "SET_NULL",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "name": "base_db_enrichment_embeddings",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
         },
         {
-          "name": "uq_db_enrichment_knowledge_object",
-          "kind": "unique-constraint",
+          "name": "data_source_id",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "model_id",
+          "type": "nvarchar(120)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "doc_key",
+          "type": "nvarchar(1000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "doc_hash",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "kind",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "object_type",
+          "type": "nvarchar(16)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "object_name",
+          "type": "nvarchar(400)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "column_name",
+          "type": "nvarchar(400)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "term",
+          "type": "nvarchar(200)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "text",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "text_hash",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "vector",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_db_enrichment_embeddings_doc",
+          "kind": "index",
           "unique": true,
+          "clustered": false,
+          "keys": [
+            "data_source_id",
+            "model_id",
+            "doc_hash"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [],
+      "checks": []
+    },
+    {
+      "name": "base_db_enrichment_items",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "data_source_id",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "item_kind",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "object_type",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "object_name",
+          "type": "nvarchar(256)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "item_name",
+          "type": "nvarchar(256)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(N'')"
+          }
+        },
+        {
+          "name": "description",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "details_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "evidence_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "confidence",
+          "type": "float",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "confidence_basis",
+          "type": "nvarchar(32)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(N'pending')"
+          }
+        },
+        {
+          "name": "importance",
+          "type": "float",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "definition_hash",
+          "type": "nvarchar(64)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "stale_since",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "last_run_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_db_enrichment_items_object",
+          "kind": "index",
+          "unique": false,
           "clustered": false,
           "keys": [
             "data_source_id",
             "object_type",
             "object_name"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_db_enrichment_items_key",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "data_source_id",
+            "item_kind",
+            "object_type",
+            "object_name",
+            "item_name"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_db_enrichment_items_updated_by_fkey",
+          "columns": [
+            "updated_by"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "SET_NULL",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "name": "base_db_enrichment_query_patterns",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "data_source_id",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "query_hash",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "query_text",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "statement_kind",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "executions",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "avg_duration_ms",
+          "type": "float",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "last_executed_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "tables_json",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "joins_json",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "log_source",
+          "type": "nvarchar(32)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "run_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_db_enrichment_query_patterns_hash",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "data_source_id",
+            "query_hash"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [],
+      "checks": []
+    },
+    {
+      "name": "base_db_enrichment_query_suggestions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "data_source_id",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "query_hash",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "query_text",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "question_text",
+          "type": "nvarchar(2000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "executions",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "status",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(N'pending')"
+          }
+        },
+        {
+          "name": "verified_query_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "run_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_db_enrichment_query_suggestions_hash",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "data_source_id",
+            "query_hash"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
           ],
           "includes": [],
           "filter": null
@@ -4083,6 +5187,41 @@
             "name": "base_db_enrichment_runs_updated_at_df",
             "definition": "(getdate())"
           }
+        },
+        {
+          "name": "mode",
+          "type": "nvarchar(32)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_db_enrichment_runs_mode_df",
+            "definition": "(N'incremental')"
+          }
+        },
+        {
+          "name": "stage",
+          "type": "nvarchar(32)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "resource_status_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "options_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
         }
       ],
       "indexes": [
@@ -4111,6 +5250,353 @@
         },
         {
           "name": "base_db_enrichment_runs_pkey",
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [],
+      "checks": []
+    },
+    {
+      "name": "base_db_enrichment_settings",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "data_source_id",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "settings_json",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(N'{}')"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_db_enrichment_settings_source",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "data_source_id"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_db_enrichment_settings_updated_by_fkey",
+          "columns": [
+            "updated_by"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "SET_NULL",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "name": "base_db_enrichment_terms",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "data_source_id",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "term_key",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "term",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "definition",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "synonyms_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "domain_keys_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "refs_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "confidence",
+          "type": "float",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(N'inferred')"
+          }
+        },
+        {
+          "name": "last_run_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_db_enrichment_terms_key",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "data_source_id",
+            "term_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_db_enrichment_terms_updated_by_fkey",
+          "columns": [
+            "updated_by"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "SET_NULL",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "name": "base_db_enrichment_translations",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "language",
+          "type": "nvarchar(8)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "source_hash",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "source_text",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "translated_text",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "model_id",
+          "type": "nvarchar(200)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_db_enrichment_translations_text",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "language",
+            "source_hash"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
           "kind": "primary-key",
           "unique": true,
           "clustered": true,
@@ -4703,10 +6189,18 @@
       "checks": []
     },
     {
-      "name": "base_vertical_business_rule_docs",
+      "name": "base_files",
       "columns": [
         {
-          "name": "slug",
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "file_key",
           "type": "nvarchar(64)",
           "nullable": false,
           "identity": null,
@@ -4714,7 +6208,47 @@
           "default": null
         },
         {
-          "name": "nav_group_id",
+          "name": "owner_user_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "purpose",
+          "type": "nvarchar(40)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "name",
+          "type": "nvarchar(260)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "mime_type",
+          "type": "nvarchar(120)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "size_bytes",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "sha256",
           "type": "nvarchar(64)",
           "nullable": false,
           "identity": null,
@@ -4722,71 +6256,75 @@
           "default": null
         },
         {
-          "name": "title",
-          "type": "nvarchar(500)",
+          "name": "storage_key",
+          "type": "nvarchar(400)",
           "nullable": false,
           "identity": null,
           "computed": null,
           "default": null
         },
         {
-          "name": "intro_markdown",
-          "type": "nvarchar(max)",
-          "nullable": true,
-          "identity": null,
-          "computed": null,
-          "default": null
-        },
-        {
-          "name": "body_markdown",
-          "type": "nvarchar(max)",
-          "nullable": false,
-          "identity": null,
-          "computed": null,
-          "default": null
-        },
-        {
-          "name": "sort_order",
-          "type": "int",
-          "nullable": false,
-          "identity": null,
-          "computed": null,
-          "default": {
-            "name": null,
-            "definition": "((0))"
-          }
-        },
-        {
-          "name": "updated_at",
+          "name": "created_at",
           "type": "datetimeoffset(7)",
           "nullable": true,
           "identity": null,
           "computed": null,
-          "default": null
-        },
-        {
-          "name": "updated_by_username",
-          "type": "nvarchar(128)",
-          "nullable": true,
-          "identity": null,
-          "computed": null,
-          "default": null
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
         }
       ],
       "indexes": [
+        {
+          "name": "idx_files_owner_created",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "owner_user_id",
+            "created_at DESC"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_files_file_key",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "file_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
         {
           "name": null,
           "kind": "primary-key",
           "unique": true,
           "clustered": true,
           "keys": [
-            "slug"
+            "id"
           ],
           "includes": [],
           "filter": null
         }
       ],
-      "foreignKeys": [],
+      "foreignKeys": [
+        {
+          "name": "base_files_owner_user_id_fkey",
+          "columns": [
+            "owner_user_id"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "NO_ACTION",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
       "checks": []
     },
     {
@@ -10852,6 +12390,275 @@
           "onUpdate": "NO_ACTION"
         }
       ],
+      "checks": []
+    },
+    {
+      "name": "base_verified_queries",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "question_text",
+          "type": "nvarchar(2000)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "question_culture",
+          "type": "nvarchar(32)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "alternate_questions_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "answer_kind",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "answer_json",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "operation_id",
+          "type": "nvarchar(200)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "data_source_id",
+          "type": "nvarchar(200)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "edge_model_ids_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "note",
+          "type": "nvarchar(2000)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "verified_by",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "verified_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "updated_by",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_verified_queries_operation",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "operation_id"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "idx_verified_queries_verified_at",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "verified_at DESC"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_verified_queries_updated_by_fkey",
+          "columns": [
+            "updated_by"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "NO_ACTION",
+          "onUpdate": "NO_ACTION"
+        },
+        {
+          "name": "base_verified_queries_verified_by_fkey",
+          "columns": [
+            "verified_by"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "NO_ACTION",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "name": "base_vertical_business_rule_docs",
+      "columns": [
+        {
+          "name": "slug",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "nav_group_id",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "title",
+          "type": "nvarchar(500)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "intro_markdown",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "body_markdown",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "sort_order",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "updated_by_username",
+          "type": "nvarchar(128)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "slug"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [],
       "checks": []
     },
     {

@@ -6,9 +6,10 @@ import {
 } from '../uiChartModel';
 
 export const ECHARTS_AXIS_MUTED = '#64748b';
+export const ECHARTS_AXIS_STRONG = '#475569';
 export const ECHARTS_GRID_LINE = '#e2e8f0';
 export const ECHARTS_AXIS_LINE = '#cbd5e1';
-export const ECHARTS_TRACK = '#e2e8f0';
+export const ECHARTS_TRACK = ECHARTS_GRID_LINE;
 
 export const resolveChartPalette = (palette?: UiChartPaletteId): readonly string[] =>
   UI_CHART_PALETTES[palette ?? 'categorical'];

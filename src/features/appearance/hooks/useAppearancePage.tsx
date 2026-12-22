@@ -22,6 +22,7 @@ import {
   resolvePortalThemeTokens,
   sanitizePortalThemeTokens,
 } from '../../../shared/theme/portalTheme';
+import { setColorModePreview, type ResolvedColorMode } from '../../../shared/theme/colorMode';
 import {
   syncDerivedThemeTokens,
   type ThemeTokenMap,
@@ -38,14 +39,17 @@ import {
 
 const HISTORY_LIMIT = 50;
 
-/** One portal theme being edited: its accent and every token it paints. */
+/** One portal theme being edited: its accent, every token it paints and its pinned color mode. */
 type PortalThemeDraft = {
   accentHex: string;
   tokens: ThemeTokenMap;
+  /** null: every user keeps their own mode. */
+  colorMode: ResolvedColorMode | null;
 };
 
-const draftFromAccent = (accentHex: string): PortalThemeDraft => ({
+const draftFromAccent = (accentHex: string, colorMode: ResolvedColorMode | null): PortalThemeDraft => ({
   accentHex,
+  colorMode,
   tokens: resolvePortalThemeTokens({ accentHex, tokens: {} }),
 });
 
@@ -133,7 +137,11 @@ export function useAppearancePage() {
     }
     hydratedPortalIdRef.current = portalId;
     const theme = view.theme ?? DEFAULT_PORTAL_THEME;
-    showDraft({ accentHex: theme.accentHex, tokens: view.resolvedTokens ?? resolvePortalThemeTokens(theme) }, false);
+    showDraft({
+      accentHex: theme.accentHex,
+      tokens: view.resolvedTokens ?? resolvePortalThemeTokens(theme),
+      colorMode: view.theme?.colorMode ?? null,
+    }, false);
     resetHistory();
   }, [portalId, resetHistory, showDraft, themeQuery.data]);
 
@@ -146,8 +154,15 @@ export function useAppearancePage() {
     }
   }, [draft, isEditingPortalTheme]);
 
+  // Start the preview in the portal's pinned mode; the preview switch can then show the other modes.
+  const draftColorMode = draft?.colorMode ?? null;
+  useEffect(() => {
+    setColorModePreview(isEditingPortalTheme ? draftColorMode : null);
+  }, [draftColorMode, isEditingPortalTheme, portalId]);
+
   useEffect(() => () => {
     setAppearanceLivePreviewTokens(null);
+    setColorModePreview(null);
   }, []);
 
   const commit = useCallback((produce: (current: PortalThemeDraft) => PortalThemeDraft) => {
@@ -170,11 +185,15 @@ export function useAppearancePage() {
 
   /** A new accent derives every color again; earlier single-color edits are dropped (undo brings them back). */
   const setPortalAccent = useCallback((accentHex: string) => {
-    commit(() => draftFromAccent(accentHex.toUpperCase()));
+    commit((current) => draftFromAccent(accentHex.toUpperCase(), current.colorMode));
+  }, [commit]);
+
+  const setPortalColorMode = useCallback((colorMode: ResolvedColorMode | null) => {
+    commit((current) => ({ ...current, colorMode }));
   }, [commit]);
 
   const regenerateFromBase = useCallback(() => {
-    commit((current) => draftFromAccent(current.accentHex));
+    commit((current) => draftFromAccent(current.accentHex, current.colorMode));
   }, [commit]);
 
   const stepHistory = useCallback((from: PortalThemeDraft[], to: PortalThemeDraft[]) => {
@@ -197,8 +216,16 @@ export function useAppearancePage() {
       return;
     }
     try {
-      const view = await saveMutation.mutateAsync({ accentHex: current.accentHex, tokens: overridesOf(current) });
-      showDraft({ accentHex: view.theme?.accentHex ?? current.accentHex, tokens: view.resolvedTokens ?? current.tokens }, false);
+      const view = await saveMutation.mutateAsync({
+        accentHex: current.accentHex,
+        tokens: overridesOf(current),
+        colorMode: current.colorMode ?? 'personal',
+      });
+      showDraft({
+        accentHex: view.theme?.accentHex ?? current.accentHex,
+        tokens: view.resolvedTokens ?? current.tokens,
+        colorMode: view.theme?.colorMode ?? null,
+      }, false);
     } catch (error) {
       setFormError(error instanceof PortalThemeSaveError || error instanceof Error ? error.message : 'Failed to save portal theme.');
     }
@@ -210,7 +237,7 @@ export function useAppearancePage() {
     }
     try {
       await resetMutation.mutateAsync();
-      showDraft(draftFromAccent(DEFAULT_PORTAL_THEME.accentHex), false);
+      showDraft(draftFromAccent(DEFAULT_PORTAL_THEME.accentHex, null), false);
       resetHistory();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Failed to reset portal theme.');
@@ -255,6 +282,7 @@ export function useAppearancePage() {
     formError,
     updateToken,
     setPortalAccent,
+    setPortalColorMode,
     regenerateFromBase,
     undo,
     redo,

@@ -228,7 +228,7 @@ body,
 	min-height: 0;
 	border: 0;
 	padding: 0;
-	color: rgb(15 23 42 / 0.78);
+	color: color-mix(in srgb, var(--color-slate-900) 78%, transparent);
 	background: transparent;
 }
 
@@ -246,15 +246,15 @@ body,
 }
 
 .ui-scroll-area-nudge[data-nudge-mark="button"] {
-	background: rgb(15 23 42 / 0.05);
-	border: 1px solid rgb(15 23 42 / 0.1);
+	background: color-mix(in srgb, var(--color-slate-900) 5%, transparent);
+	border: 1px solid color-mix(in srgb, var(--color-slate-900) 10%, transparent);
 	box-shadow: 0 1px 1px rgb(15 23 42 / 0.04);
 }
 
 .ui-scroll-area-nudge[data-nudge-mark="button"]:hover:not(:disabled) {
 	color: rgb(var(--app-accent-rgb, 7 132 136) / 0.92);
-	background: rgb(15 23 42 / 0.08);
-	border-color: rgb(15 23 42 / 0.16);
+	background: color-mix(in srgb, var(--color-slate-900) 8%, transparent);
+	border-color: color-mix(in srgb, var(--color-slate-900) 16%, transparent);
 }
 
 .ui-scroll-area-nudge:focus-visible {
@@ -263,8 +263,8 @@ body,
 }
 
 #admin-shell-sidebar [data-ui-scroll-nudge-slot][data-nudge-band] {
-	background-color: rgb(248 250 252 / 0.72);
-	border-color: rgb(15 23 42 / 0.06);
+	background-color: color-mix(in srgb, var(--color-slate-50) 72%, transparent);
+	border-color: color-mix(in srgb, var(--color-slate-900) 6%, transparent);
 }
 
 /*
@@ -297,7 +297,7 @@ td[data-pinned] {
 
 .app-table-grid-row:hover > td[data-pinned],
 .app-table-grid-row:focus-within > td[data-pinned] {
-	background: rgb(241 245 249 / 0.8) !important;
+	background: color-mix(in srgb, var(--color-slate-100) 80%, transparent) !important;
 }
 
 /* private-vertical courses/activities grid: workflow label visible; button chrome on row hover. */
@@ -319,7 +319,7 @@ td[data-pinned] {
 	font-size: 11px;
 	font-weight: 600;
 	line-height: 1.25;
-	color: rgb(159 18 57 / 0.92);
+	color: color-mix(in srgb, var(--color-rose-800) 92%, transparent);
 	cursor: pointer;
 	transition:
 		border-color 150ms ease,
@@ -329,24 +329,24 @@ td[data-pinned] {
 }
 
 .app-table-grid-workflow-action:focus-visible {
-	outline: 2px solid rgb(148 163 184 / 0.45);
+	outline: 2px solid color-mix(in srgb, var(--color-slate-400) 45%, transparent);
 	outline-offset: 1px;
 }
 
 .app-table-grid-row:hover .app-table-grid-workflow-action,
 .app-table-grid-row:focus-within .app-table-grid-workflow-action,
 .app-table-grid-workflow-action.app-table-grid-workflow-action--open {
-	border-color: rgb(254 205 211 / 0.9);
-	background: linear-gradient(to bottom, rgb(255 255 255), rgb(255 241 242 / 0.7));
+	border-color: color-mix(in srgb, var(--color-rose-200) 90%, transparent);
+	background: linear-gradient(to bottom, var(--color-white), color-mix(in srgb, var(--color-rose-50) 70%, transparent));
 	box-shadow: 0 1px 2px 0 rgb(15 23 42 / 0.05);
-	color: rgb(136 19 55);
+	color: var(--color-rose-900);
 }
 
 .app-table-grid-row:hover .app-table-grid-workflow-action:hover,
 .app-table-grid-row:focus-within .app-table-grid-workflow-action:hover,
 .app-table-grid-workflow-action.app-table-grid-workflow-action--open:hover {
-	border-color: rgb(253 164 175 / 0.9);
-	background: linear-gradient(to bottom, rgb(255 255 255), rgb(255 241 242));
+	border-color: color-mix(in srgb, var(--color-rose-300) 90%, transparent);
+	background: linear-gradient(to bottom, var(--color-white), var(--color-rose-50));
 	box-shadow: 0 1px 3px 0 rgb(15 23 42 / 0.08);
 }
 
@@ -359,9 +359,9 @@ td[data-pinned] {
 .app-table-grid-row:focus-within .app-table-grid-workflow-menu-trigger,
 .app-table-grid-workflow-menu-trigger.app-table-grid-workflow-menu-trigger--open {
 	opacity: 1;
-	border-color: rgb(254 205 211 / 0.95);
-	background: linear-gradient(to bottom, rgb(255 255 255), rgb(255 241 242 / 0.85));
-	color: rgb(136 19 55);
+	border-color: color-mix(in srgb, var(--color-rose-200) 95%, transparent);
+	background: linear-gradient(to bottom, var(--color-white), color-mix(in srgb, var(--color-rose-50) 85%, transparent));
+	color: var(--color-rose-900);
 }
 
 /* Override HeroUI forced white background on raw search inputs */
@@ -551,6 +551,12 @@ html.is-scrolling * {
 	--accent-foreground: #ffffff;
 	--focus: var(--app-accent-500);
 	--app-field-border: var(--color-border-field);
+	/* Ink helpers: mix toward --ink-mix for a stronger ink; Dim / Dark turn the direction over (colorModes.css). */
+	--ink-mix: black;
+	--ink-keep: 100%;
+	--fill-keep: 100%;
+	--app-accent-secondary-ink: rgb(var(--app-accent-secondary-rgb));
+	--app-accent-tertiary-ink: rgb(var(--app-accent-tertiary-rgb));
 
 	/* Pattern mask fades (shell line textures) */
 	--gradient-mask-menu-vertical: linear-gradient(to bottom, rgb(0 0 0 / 0.62) 0%, rgb(0 0 0 / 0.92) 10%, black 48%, rgb(0 0 0 / 0.88) 88%, rgb(0 0 0 / 0.5) 100%);
@@ -739,7 +745,7 @@ input.app-search-box-input[type="text"] {
 
 /* Toolbar page search: single bordered field with inset icon (Cache Control pattern). */
 input.toolbar-page-search-input[type="text"] {
-  border: 1px solid rgb(226 232 240) !important;
+  border: 1px solid var(--color-slate-200) !important;
   background-color: var(--color-surface-base) !important;
   box-shadow: none !important;
   outline: none !important;
@@ -944,20 +950,20 @@ input.toolbar-page-search-input[type="text"] {
 
 /* Server Functions / Client Components toolbar identity fields (folder, name). */
 input.app-inline-identity-field[type="text"] {
-  border: 1px solid rgb(226 232 240) !important;
+  border: 1px solid var(--color-slate-200) !important;
   box-shadow: none !important;
   outline: none !important;
 }
 
 input.app-inline-identity-field--locked[type="text"] {
-  background-color: rgb(241 245 249) !important;
-  color: rgb(71 85 105) !important;
+  background-color: var(--color-slate-100) !important;
+  color: var(--color-slate-600) !important;
   cursor: pointer;
 }
 
 input.app-inline-identity-field[type="text"]:not(.app-inline-identity-field--locked) {
   background-color: var(--color-surface-base) !important;
-  color: rgb(51 65 85) !important;
+  color: var(--color-slate-700) !important;
 }
 
 /* Compound path shell segments (designer header folder / name). */
@@ -973,7 +979,7 @@ input.app-inline-identity-field--embedded.app-inline-identity-field--locked[type
 }
 
 input.app-inline-identity-field--embedded[type="text"]:focus {
-  background-color: rgb(248 250 252 / 0.9) !important;
+  background-color: color-mix(in srgb, var(--color-slate-50) 90%, transparent) !important;
 }
 
 input[type="checkbox"] {
@@ -1037,8 +1043,8 @@ input[type="reset"]:disabled,
 	justify-content: center;
 	border: 1px solid var(--color-border-control);
 	border-radius: 0.375rem;
-	background-color: #f1f5f9;
-	color: #334155;
+	background-color: var(--color-slate-100);
+	color: var(--color-slate-700);
 	padding: 0.375rem 0.75rem;
 	box-shadow: 0 1px 2px var(--color-ink-a07);
 	font-weight: 600;
@@ -1070,7 +1076,7 @@ input[type="reset"]:disabled,
 
 .designer-choice-button-group .radio [data-slot="radio-content"],
 .designer-choice-button-group .radio .radio__content {
-	color: #334155 !important;
+	color: var(--color-slate-700) !important;
 	font-weight: 600;
 }
 
@@ -1797,7 +1803,7 @@ header.admin-shell-chrome:not(:has(.admin-shell-chrome-finish)),
 /* Content panel lift — soft shadow on the start edge only; flush end/bottom/top. */
 .shadow-content-host,
 [class*='shadow-content-host'] {
-	border-color: rgb(15 23 42 / 0.055);
+	border-color: color-mix(in srgb, var(--color-slate-900) 5.5%, transparent);
 	box-shadow: var(--shadow-content-host);
 }
 
@@ -1866,8 +1872,8 @@ header.admin-shell-chrome:not(:has(.admin-shell-chrome-finish)),
 	z-index: 3;
 	background: linear-gradient(
 		to inline-start,
-		rgb(15 23 42 / 0.045),
-		rgb(15 23 42 / 0.015) 42%,
+		color-mix(in srgb, var(--color-slate-900) 4.5%, transparent),
+		color-mix(in srgb, var(--color-slate-900) 1.5%, transparent) 42%,
 		transparent 100%
 	);
 	opacity: 0.42;
@@ -1967,7 +1973,7 @@ header.admin-shell-chrome::before,
 
 .admin-sidebar-nav-search {
 	height: 1.875rem;
-	border: 1px solid color-mix(in srgb, var(--color-white) 88%, rgb(148 163 184 / 0.22));
+	border: 1px solid color-mix(in srgb, var(--color-white) 88%, color-mix(in srgb, var(--color-slate-400) 22%, transparent));
 	background-color: color-mix(in srgb, var(--color-white) 78%, transparent);
 	box-shadow: none;
 	transition:
@@ -1977,8 +1983,8 @@ header.admin-shell-chrome::before,
 }
 
 .admin-sidebar-nav-search-addon {
-	color: rgb(148 163 184 / 0.78);
-	border-inline-end: 1px solid color-mix(in srgb, var(--color-white) 78%, rgb(148 163 184 / 0.18));
+	color: color-mix(in srgb, var(--color-slate-400) 78%, transparent);
+	border-inline-end: 1px solid color-mix(in srgb, var(--color-white) 78%, color-mix(in srgb, var(--color-slate-400) 18%, transparent));
 	transition:
 		color 0.22s ease,
 		border-color 0.22s ease;
@@ -1986,18 +1992,18 @@ header.admin-shell-chrome::before,
 
 .admin-sidebar-nav-search:hover {
 	background-color: color-mix(in srgb, var(--color-white) 88%, transparent);
-	border-color: color-mix(in srgb, var(--color-white) 94%, rgb(148 163 184 / 0.16));
+	border-color: color-mix(in srgb, var(--color-white) 94%, color-mix(in srgb, var(--color-slate-400) 16%, transparent));
 }
 
 .admin-sidebar-nav-search:focus-within {
 	background-color: color-mix(in srgb, var(--color-white) 96%, transparent);
-	border-color: color-mix(in srgb, var(--color-white) 96%, rgb(226 232 240 / 0.45));
+	border-color: color-mix(in srgb, var(--color-white) 96%, color-mix(in srgb, var(--color-slate-200) 45%, transparent));
 	box-shadow: 0 1px 2px rgb(15 23 42 / 0.07), 0 1px 1px rgb(15 23 42 / 0.04);
 }
 
 .admin-sidebar-nav-search:focus-within .admin-sidebar-nav-search-addon {
-	color: rgb(100 116 139 / 0.92);
-	border-inline-end-color: color-mix(in srgb, var(--color-white) 88%, rgb(148 163 184 / 0.22));
+	color: color-mix(in srgb, var(--color-slate-500) 92%, transparent);
+	border-inline-end-color: color-mix(in srgb, var(--color-white) 88%, color-mix(in srgb, var(--color-slate-400) 22%, transparent));
 }
 
 .admin-sidebar-nav-search [data-slot="input-wrapper"] {
@@ -2086,7 +2092,7 @@ header.admin-shell-chrome::before,
 		repeating-linear-gradient(
 			-28deg,
 			transparent 0 3px,
-			rgb(15 23 42 / 0.12) 3px 3.55px
+			color-mix(in srgb, var(--color-slate-900) 12%, transparent) 3px 3.55px
 		),
 		repeating-linear-gradient(
 			62deg,
@@ -2447,7 +2453,7 @@ header.admin-shell-chrome::before,
 	/* Below docked sidebar chrome (z-30) so the rail stays sharp; above main (z-20). */
 	z-index: 25;
 	pointer-events: none;
-	background-color: rgb(15 23 42 / 0.07);
+	background-color: color-mix(in srgb, var(--color-slate-900) 7%, transparent);
 	backdrop-filter: blur(3px);
 }
 
@@ -2457,7 +2463,7 @@ header.admin-shell-chrome::before,
 	min-width: 12rem;
 	border-radius: 0.375rem;
 	border: 1px solid var(--color-shell-content-border);
-	background-color: #ffffff;
+	background-color: var(--color-white);
 	box-shadow:
 		0 16px 40px -12px rgb(var(--app-accent-rgb, 7 132 136) / 0.22),
 		0 6px 16px -4px rgb(0 0 0 / 0.1),
@@ -3524,7 +3530,7 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 }
 
 .orbit-border-layer-track {
-	stroke: var(--orbit-color-track, rgb(148 163 184 / 0.35));
+	stroke: var(--orbit-color-track, color-mix(in srgb, var(--color-slate-400) 35%, transparent));
 	stroke-width: 1px;
 }
 
@@ -3822,8 +3828,8 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 		radial-gradient(1000px 560px at 96% 6%, var(--color-indigo-glow-a35), transparent 58%),
 		radial-gradient(1100px 680px at 100% 100%, rgb(99 102 241 / 0.08), transparent 58%),
 		radial-gradient(900px 620px at 50% 118%, var(--color-cyan-glow-a18), transparent 60%),
-		radial-gradient(1400px 900px at 50% 50%, transparent 62%, rgb(15 23 42 / 0.04)),
-		linear-gradient(165deg, #ffffff 0%, var(--app-shell-bg, #f8fafc) 46%, #ffffff 100%);
+		radial-gradient(1400px 900px at 50% 50%, transparent 62%, color-mix(in srgb, var(--color-slate-900) 4%, transparent)),
+		linear-gradient(165deg, var(--color-white) 0%, var(--app-shell-bg, #f8fafc) 46%, var(--color-white) 100%);
 }
 
 /* Login split — brand + form stay in a centered cluster (equal inline margins on wide viewports) */
@@ -3895,10 +3901,10 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 .vertical-self-reg-wizard [data-step-tab-color="custom"] {
 	background: linear-gradient(
 		180deg,
-		color-mix(in srgb, #023f88 7%, #fff) 0%,
-		color-mix(in srgb, #023f88 4%, #f8fafc) 100%
+		color-mix(in srgb, #023f88 7%, var(--color-white)) 0%,
+		color-mix(in srgb, #023f88 4%, var(--color-slate-50)) 100%
 	);
-	border-bottom: 1px solid color-mix(in srgb, #023f88 14%, #e2e8f0);
+	border-bottom: 1px solid color-mix(in srgb, #023f88 14%, var(--color-slate-200));
 }
 
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > * {
@@ -3938,10 +3944,10 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 }
 
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(1)[aria-current="step"] {
-	background: color-mix(in srgb, #023f88 16%, #fff);
+	background: color-mix(in srgb, #023f88 16%, var(--color-white));
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(1)[aria-current="step"] .font-semibold {
-	color: #012f6a;
+	color: color-mix(in srgb, #012f6a var(--ink-keep), white);
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(1)[aria-current="step"] .rounded-full {
 	background: #023f88;
@@ -3949,19 +3955,19 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 	color: #fff;
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(1):not([aria-current="step"]) .rounded-full {
-	border-color: color-mix(in srgb, #023f88 40%, #fff);
-	background: color-mix(in srgb, #023f88 10%, #fff);
-	color: #023f88;
+	border-color: color-mix(in srgb, #023f88 40%, var(--color-white));
+	background: color-mix(in srgb, #023f88 10%, var(--color-white));
+	color: color-mix(in srgb, #023f88 var(--ink-keep), white);
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(1):not([aria-current="step"]) .font-semibold {
-	color: color-mix(in srgb, #023f88 72%, #334155);
+	color: color-mix(in srgb, color-mix(in srgb, #023f88 var(--ink-keep), white) 72%, var(--color-slate-700));
 }
 
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(2)[aria-current="step"] {
-	background: color-mix(in srgb, #6d28d9 14%, #fff);
+	background: color-mix(in srgb, #6d28d9 14%, var(--color-white));
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(2)[aria-current="step"] .font-semibold {
-	color: #5b21b6;
+	color: color-mix(in srgb, #5b21b6 var(--ink-keep), white);
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(2)[aria-current="step"] .rounded-full {
 	background: #6d28d9;
@@ -3969,19 +3975,19 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 	color: #fff;
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(2):not([aria-current="step"]) .rounded-full {
-	border-color: color-mix(in srgb, #6d28d9 38%, #fff);
-	background: color-mix(in srgb, #6d28d9 10%, #fff);
-	color: #6d28d9;
+	border-color: color-mix(in srgb, #6d28d9 38%, var(--color-white));
+	background: color-mix(in srgb, #6d28d9 10%, var(--color-white));
+	color: color-mix(in srgb, #6d28d9 var(--ink-keep), white);
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(2):not([aria-current="step"]) .font-semibold {
-	color: color-mix(in srgb, #6d28d9 68%, #334155);
+	color: color-mix(in srgb, color-mix(in srgb, #6d28d9 var(--ink-keep), white) 68%, var(--color-slate-700));
 }
 
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(3)[aria-current="step"] {
-	background: color-mix(in srgb, #0891b2 14%, #fff);
+	background: color-mix(in srgb, #0891b2 14%, var(--color-white));
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(3)[aria-current="step"] .font-semibold {
-	color: #0e7490;
+	color: color-mix(in srgb, #0e7490 var(--ink-keep), white);
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(3)[aria-current="step"] .rounded-full {
 	background: #0891b2;
@@ -3989,19 +3995,19 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 	color: #fff;
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(3):not([aria-current="step"]) .rounded-full {
-	border-color: color-mix(in srgb, #0891b2 38%, #fff);
-	background: color-mix(in srgb, #0891b2 10%, #fff);
-	color: #0891b2;
+	border-color: color-mix(in srgb, #0891b2 38%, var(--color-white));
+	background: color-mix(in srgb, #0891b2 10%, var(--color-white));
+	color: color-mix(in srgb, #0891b2 var(--ink-keep), white);
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(3):not([aria-current="step"]) .font-semibold {
-	color: color-mix(in srgb, #0891b2 68%, #334155);
+	color: color-mix(in srgb, color-mix(in srgb, #0891b2 var(--ink-keep), white) 68%, var(--color-slate-700));
 }
 
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(4)[aria-current="step"] {
-	background: color-mix(in srgb, #059669 14%, #fff);
+	background: color-mix(in srgb, #059669 14%, var(--color-white));
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(4)[aria-current="step"] .font-semibold {
-	color: #047857;
+	color: color-mix(in srgb, #047857 var(--ink-keep), white);
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(4)[aria-current="step"] .rounded-full {
 	background: #059669;
@@ -4009,19 +4015,19 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 	color: #fff;
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(4):not([aria-current="step"]) .rounded-full {
-	border-color: color-mix(in srgb, #059669 38%, #fff);
-	background: color-mix(in srgb, #059669 10%, #fff);
-	color: #059669;
+	border-color: color-mix(in srgb, #059669 38%, var(--color-white));
+	background: color-mix(in srgb, #059669 10%, var(--color-white));
+	color: color-mix(in srgb, #059669 var(--ink-keep), white);
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(4):not([aria-current="step"]) .font-semibold {
-	color: color-mix(in srgb, #059669 68%, #334155);
+	color: color-mix(in srgb, color-mix(in srgb, #059669 var(--ink-keep), white) 68%, var(--color-slate-700));
 }
 
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(5)[aria-current="step"] {
-	background: color-mix(in srgb, #d97706 14%, #fff);
+	background: color-mix(in srgb, #d97706 14%, var(--color-white));
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(5)[aria-current="step"] .font-semibold {
-	color: #b45309;
+	color: color-mix(in srgb, #b45309 var(--ink-keep), white);
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(5)[aria-current="step"] .rounded-full {
 	background: #d97706;
@@ -4029,19 +4035,19 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 	color: #fff;
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(5):not([aria-current="step"]) .rounded-full {
-	border-color: color-mix(in srgb, #d97706 38%, #fff);
-	background: color-mix(in srgb, #d97706 10%, #fff);
-	color: #d97706;
+	border-color: color-mix(in srgb, #d97706 38%, var(--color-white));
+	background: color-mix(in srgb, #d97706 10%, var(--color-white));
+	color: color-mix(in srgb, #d97706 var(--ink-keep), white);
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(5):not([aria-current="step"]) .font-semibold {
-	color: color-mix(in srgb, #d97706 68%, #334155);
+	color: color-mix(in srgb, color-mix(in srgb, #d97706 var(--ink-keep), white) 68%, var(--color-slate-700));
 }
 
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(6)[aria-current="step"] {
-	background: color-mix(in srgb, #e11d48 12%, #fff);
+	background: color-mix(in srgb, #e11d48 12%, var(--color-white));
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(6)[aria-current="step"] .font-semibold {
-	color: #be123c;
+	color: var(--color-rose-700);
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(6)[aria-current="step"] .rounded-full {
 	background: #e11d48;
@@ -4049,12 +4055,12 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 	color: #fff;
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(6):not([aria-current="step"]) .rounded-full {
-	border-color: color-mix(in srgb, #e11d48 36%, #fff);
-	background: color-mix(in srgb, #e11d48 10%, #fff);
-	color: #e11d48;
+	border-color: color-mix(in srgb, #e11d48 36%, var(--color-white));
+	background: color-mix(in srgb, #e11d48 10%, var(--color-white));
+	color: color-mix(in srgb, #e11d48 var(--ink-keep), white);
 }
 .vertical-self-reg-wizard .vertical-self-reg-wizard-steps > *:nth-child(6):not([aria-current="step"]) .font-semibold {
-	color: color-mix(in srgb, #e11d48 66%, #334155);
+	color: color-mix(in srgb, color-mix(in srgb, #e11d48 var(--ink-keep), white) 66%, var(--color-slate-700));
 }
 
 .vertical-self-reg-wizard .step-wizard-advance-orbit {
@@ -4336,7 +4342,7 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 	align-items: center;
 	justify-content: center;
 	border-radius: 9999px;
-	background: rgb(255 255 255 / 0.82);
+	background: color-mix(in srgb, var(--color-white) 82%, transparent);
 	box-shadow:
 		0 8px 18px rgb(15 23 42 / 0.07),
 		0 0 0 1px rgb(var(--app-accent-rgb, 7 132 136) / 0.14);
@@ -4530,13 +4536,13 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 @keyframes appendo-hue {
 	0%,
 	100% {
-		color: rgb(148 163 184);
+		color: var(--color-slate-400);
 	}
 	40% {
 		color: rgb(var(--app-accent-rgb, 7 132 136));
 	}
 	70% {
-		color: rgb(124 58 237);
+		color: var(--color-violet-600);
 	}
 }
 
@@ -4545,7 +4551,7 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 		90deg,
 		currentColor 0%,
 		rgb(var(--app-accent-rgb, 7 132 136)) 42%,
-		rgb(124 58 237) 58%,
+		var(--color-violet-600) 58%,
 		currentColor 100%
 	);
 	background-size: 220% auto;
@@ -4594,7 +4600,7 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 	background-image: linear-gradient(
 		120deg,
 		rgb(var(--app-accent-rgb, 7 132 136)),
-		rgb(124 58 237)
+		var(--color-violet-600)
 	);
 	-webkit-background-clip: text;
 	background-clip: text;
@@ -4618,8 +4624,8 @@ html[data-atmosphere-geometry='off'] .admin-shell-surface .install-wizard-backdr
 }
 
 .session-markdown-source-editor .w-md-editor-toolbar {
-	border-bottom: 1px solid rgb(226 232 240);
-	background: rgb(248 250 252 / 0.8);
+	border-bottom: 1px solid var(--color-slate-200);
+	background: color-mix(in srgb, var(--color-slate-50) 80%, transparent);
 }
 
 .session-markdown-source-editor .w-md-editor-text-input,
@@ -4670,9 +4676,9 @@ a.vertical-referrer-rail-card:active {
 	width: max-content;
 	max-width: 15rem;
 	transform: translateX(-50%);
-	border: 1px solid rgb(226 232 240 / 0.9);
+	border: 1px solid color-mix(in srgb, var(--color-slate-200) 90%, transparent);
 	border-radius: 0.375rem;
-	background-color: #fff;
+	background-color: var(--color-white);
 	padding: 0.375rem 0.625rem;
 	box-shadow:
 		0 10px 24px rgb(15 23 42 / 0.12),
@@ -4680,7 +4686,7 @@ a.vertical-referrer-rail-card:active {
 	font-size: 12px;
 	font-weight: 600;
 	line-height: 1.35;
-	color: #0f172a;
+	color: var(--color-slate-900);
 	text-align: center;
 	white-space: normal;
 	pointer-events: none;
@@ -4714,8 +4720,8 @@ a.vertical-referrer-rail-card:active {
 	font-size: 10px;
 	font-weight: 600;
 	line-height: 1;
-	color: #334155;
-	background-color: #f1f5f9;
+	color: var(--color-slate-700);
+	background-color: var(--color-slate-100);
 }
 
 .vertical-referrer-rail-card__badge--code {
@@ -4949,7 +4955,7 @@ table.personal-inbox-grid-table th[data-column-id='__selection__'] > div > span 
 	min-width: 1rem !important;
 	min-height: 1rem !important;
 	border-radius: 0.375rem !important;
-	border-color: rgb(203 213 225) !important;
+	border-color: var(--color-slate-300) !important;
 	box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65) !important;
 	transition:
 		border-color 140ms ease,
@@ -5073,12 +5079,12 @@ table td.personal-inbox-grid-actions-cell > div {
 	width: 1px;
 	height: 0.875rem;
 	transform: translateY(-50%);
-	background-color: rgb(226 232 240 / 0.95);
+	background-color: color-mix(in srgb, var(--color-slate-200) 95%, transparent);
 }
 
 .personal-inbox-grid-delete-btn--permanent {
 	border-radius: 0.375rem;
-	background-color: rgb(255 241 242 / 0.9);
+	background-color: color-mix(in srgb, var(--color-rose-50) 90%, transparent);
 }
 
 /* Personal inbox — type column (centered). */

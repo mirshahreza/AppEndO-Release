@@ -3,7 +3,7 @@
  *
  * Revalidating a LOV filter whose options did not change must keep the resolved filter list
  * as the same array. The runtime grid revalidated on every new list, and options served from
- * the 5-minute cache made that a synchronous loop that froze the page (Hawiety image-fix).
+ * the 5-minute cache made that a synchronous loop that froze the page (image-fix).
  */
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';

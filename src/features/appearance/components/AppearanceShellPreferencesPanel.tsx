@@ -58,7 +58,7 @@ const AppearanceColorModeCard: React.FC<{ label: (suffix: string, fallback: stri
         <p className={`text-xs ${TEXT_MUTED_CLASS}`}>
           {label(
             'shell.colorMode.description',
-            'Light, Dim or Dark for every page you open. Auto follows your device setting.',
+            'Light, Dim or Dark for every page you open, unless a portal has a fixed mode. Auto follows your device setting.',
           )}
         </p>
         <UiSelect

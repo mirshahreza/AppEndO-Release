@@ -91,7 +91,7 @@ export const ShellHeaderAccountEndCluster: React.FC<ShellHeaderAccountEndCluster
             <span className="max-w-[11rem] truncate text-[13px] font-semibold text-primary-700 transition-colors group-hover:text-primary-700">
               {shownName}
             </span>
-            <span className="max-w-[11rem] truncate text-[11px] leading-none font-medium text-slate-400 transition-colors group-hover:text-slate-500">
+            <span className="max-w-[11rem] truncate text-[11px] leading-none font-medium text-slate-500 transition-colors group-hover:text-slate-600">
               {accountSubtitle}
             </span>
           </div>

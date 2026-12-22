@@ -575,7 +575,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
             >
               <div className="-mx-[15px] -mt-[15px] -mb-[15px] flex flex-col">
               {modal.mode === 'edit' ? (
-                <section className="flex items-center justify-between gap-3 border-b border-[color:var(--app-accent-border)] bg-[color-mix(in_srgb,var(--app-accent-wash)_48%,white)] px-[15px] py-3">
+                <section className="flex items-center justify-between gap-3 border-b border-[color:var(--app-accent-border)] bg-[color-mix(in_srgb,var(--app-accent-wash)_48%,var(--color-white))] px-[15px] py-3">
                   <FeatureToggleField
                     id="portal-enabled"
                     className={isSystemProtected ? 'min-w-0 opacity-60' : 'min-w-0'}

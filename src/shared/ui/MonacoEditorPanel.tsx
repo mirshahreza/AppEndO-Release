@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import type { OnMount } from '@monaco-editor/react';
 import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { useMonacoTheme } from '../theme/colorMode';
 import { TEXT_MUTED_CLASS } from './neutralTones';
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { loadMonacoEditorReactModule } from './monacoEditorReactLoader';
@@ -33,6 +34,7 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
   options,
 }) => {
   const t = useOptionalCultureT();
+  const monacoTheme = useMonacoTheme(theme);
   return (
   // Code is always left-to-right; without this, an RTL page mirrors Monaco and hides its gutter.
   <div dir="ltr" className="flex-grow flex-1 w-full h-full min-h-0 relative">
@@ -53,7 +55,7 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
           height={height}
           defaultLanguage={defaultLanguage}
           language={language}
-          theme={theme}
+          theme={monacoTheme}
           loading={<span className={`text-xs ${TEXT_MUTED_CLASS}`}><bdi>{t('sharedUi.codeEditor.loading')}</bdi></span>}
           value={value}
           onMount={onMount}

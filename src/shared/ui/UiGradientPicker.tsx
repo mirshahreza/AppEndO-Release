@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, Blend, Copy, GripVertical, Plus, Search, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { SURFACE_WELL_BG_CLASS } from './neutralTones';
 import { UiInput } from './ai-field-assist/AiAssistInput';
 import { AppButton } from './AppButton';
 import { UiColorPicker } from './UiColorPicker';
@@ -887,7 +888,7 @@ export const UiGradientPicker: React.FC<UiGradientPickerProps> = ({
       className={cn(
         shellWidthClass,
         GRADIENT_PICKER_SHELL_HEIGHT_CLASS,
-        'flex flex-col overflow-hidden rounded-lg border border-slate-200/80 bg-[#f3f5f9]',
+        `flex flex-col overflow-hidden rounded-lg border border-slate-200/80 ${SURFACE_WELL_BG_CLASS}`,
         GRADIENT_PICKER_NO_SELECT_CLASS,
       )}
       style={{

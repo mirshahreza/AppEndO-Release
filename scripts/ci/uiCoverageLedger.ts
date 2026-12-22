@@ -20,8 +20,9 @@ export const UI_COVERAGE_LEDGER_RELATIVE_PATH = 'scripts/ci/ui-coverage-ledger.j
 
 /**
  * Touchstone rubric version (ui-design-system §11). Version 1: guards, rubric R1–R14, desktop,
- * phone and `ir` screenshots. Step 7 (Light/Dim/Dark) raises it to 2 and adds the theme captures;
- * rows passed under an older version count as open again.
+ * phone and `ir` screenshots. Step 7 (Light/Dim/Dark) is recorded as a sample instead of a new
+ * version: colors come from one palette, so at least one passed row of every kind carries `dim`
+ * and `dark` captures (`kindsWithoutColorModeSample`). Raising the version opens all rows again.
  */
 export const UI_RUBRIC_VERSION = 1;
 
@@ -200,6 +201,16 @@ export function compareUiCoverage(discovered: UiSurfaceRow[], ledger: UiCoverage
     invalid,
     byKind,
   };
+}
+
+/** Surface kinds with no passed row that has both a `dim` and a `dark` capture. */
+export function kindsWithoutColorModeSample(ledger: UiCoverageLedger): UiSurfaceKind[] {
+  const kinds = new Set(ledger.surfaces.map((row) => row.kind));
+  for (const row of ledger.surfaces) {
+    const shots = row.evidence?.screenshots;
+    if (row.status === 'passed' && shots?.dim?.endsWith('.png') && shots.dark?.endsWith('.png')) kinds.delete(row.kind);
+  }
+  return [...kinds].sort();
 }
 
 export function formatUiCoverageSummary(report: UiCoverageReport): string {

@@ -46,8 +46,8 @@ describe('stepWizardTabColor', () => {
 
   it('accepts any CSS color, not only hex', () => {
     const look = resolveStepWizardTabAppearance({ selected: 'var(--brand)', unselected: 'rgb(1 2 3)' }, 'selected', false);
-    expect(look.style?.['--step-tab-fill']).toBe('color-mix(in srgb, var(--brand) 22%, white)');
-    expect(look.style?.['--step-tab-ink']).toBe('color-mix(in srgb, var(--brand) 45%, black)');
+    expect(look.style?.['--step-tab-fill']).toBe('color-mix(in srgb, var(--brand) 22%, var(--color-white))');
+    expect(look.style?.['--step-tab-ink']).toBe('color-mix(in srgb, var(--brand) 45%, var(--ink-mix))');
   });
 
   it('custom pair paints mild washes from the two hexes', () => {
@@ -59,7 +59,7 @@ describe('stepWizardTabColor', () => {
     expect(selected.style?.['--step-tab-fill']).toContain('#0EA5E9');
     expect(selected.style?.['--step-tab-fill']).toContain('22%');
     expect(selected.style?.['--step-tab-ink']).toContain('64%');
-    expect(selected.style?.['--step-tab-ink']).toContain('black');
+    expect(selected.style?.['--step-tab-ink']).toContain('var(--ink-mix)');
 
     const unselected = resolveStepWizardTabAppearance(custom, 'unselected', true);
     expect(unselected.style?.['--step-tab-fill']).toContain('#64748B');

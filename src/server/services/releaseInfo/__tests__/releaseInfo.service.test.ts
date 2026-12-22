@@ -44,6 +44,21 @@ describe('ReleaseInfoService', () => {
     expect(info.commitSha).toBe('11112222');
   });
 
+  it('fills every field from a deploy-bundle file that uses version / commit / builtAt', () => {
+    const root = miniRepo();
+    fs.writeFileSync(
+      path.join(root, 'public', 'release-info.json'),
+      JSON.stringify({ version: '0.0.72', commit: 'fe3adc00005a', builtAt: '2026-12-22T10:53:14.000Z', product: 'sample' }),
+    );
+    const info = new ReleaseInfoService(root).getReleaseInfo();
+    expect(info.platformVersion).toBe('0.0.72');
+    expect(info.releaseTag).toBe('release/v0.0.72');
+    expect(info.commitSha).toBe('fe3adc00005a');
+    expect(info.buildDateUtc).toBe('2026-12-22T10:53:14.000Z');
+    expect(typeof info.standardsVersion).toBe('string');
+    expect(info.standardsVersion.length).toBeGreaterThan(0);
+  });
+
   it('parses changelog sections', () => {
     const root = miniRepo();
     const service = new ReleaseInfoService(root);

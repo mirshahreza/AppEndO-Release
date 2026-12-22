@@ -564,7 +564,7 @@ export const CANVAS_PAN_VIEWPORT_CLASS =
  * Living sample: Base Components → Canvas toolbar.
  */
 export const CANVAS_STAGE_CLASS =
-  'select-none bg-slate-100/80 bg-[radial-gradient(circle_at_1px_1px,#cbd5e1_1px,transparent_0)] [background-size:16px_16px]';
+  'select-none bg-slate-100/80 bg-[radial-gradient(circle_at_1px_1px,var(--color-slate-300)_1px,transparent_0)] [background-size:16px_16px]';
 
 /** Square segment button inside {@link CANVAS_SEGMENTED_CONTROL_CLASS}. */
 export const CANVAS_SEGMENTED_CONTROL_BUTTON_CLASS =
@@ -645,11 +645,11 @@ export const TOOLBOX_PANEL_SECTION_COLLAPSED_CLASS = 'shrink-0';
  * row reads as a tinted strip on the white tool list. Open/hover lifts one step.
  */
 export const TOOLBOX_PANEL_SECTION_HEADER_CLASS =
-  'flex h-8 w-full shrink-0 items-center justify-between !rounded-none border-0 bg-[color-mix(in_srgb,var(--app-accent-500)_14%,white)] px-2 text-[10px] font-bold uppercase tracking-[0.1em] text-[color:color-mix(in_srgb,var(--app-accent-700)_64%,black)] hover:bg-[color-mix(in_srgb,var(--app-accent-500)_20%,white)] aria-expanded:bg-[color-mix(in_srgb,var(--app-accent-500)_20%,white)] select-none';
+  'flex h-8 w-full shrink-0 items-center justify-between !rounded-none border-0 bg-[color-mix(in_srgb,var(--app-accent-500)_14%,var(--color-white))] px-2 text-[10px] font-bold uppercase tracking-[0.1em] text-[color:color-mix(in_srgb,var(--app-accent-700)_64%,var(--ink-mix))] hover:bg-[color-mix(in_srgb,var(--app-accent-500)_20%,var(--color-white))] aria-expanded:bg-[color-mix(in_srgb,var(--app-accent-500)_20%,var(--color-white))] select-none';
 
 /** Chevron on toolbox accordion headers — same darkened ink as the label. */
 export const TOOLBOX_PANEL_SECTION_CHEVRON_CLASS =
-  'h-3 w-3 shrink-0 text-[color:color-mix(in_srgb,var(--app-accent-700)_64%,black)] opacity-80';
+  'h-3 w-3 shrink-0 text-[color:color-mix(in_srgb,var(--app-accent-700)_64%,var(--ink-mix))] opacity-80';
 
 /** Scrollable accordion section body. */
 export const TOOLBOX_PANEL_SECTION_BODY_CLASS = 'min-h-0 flex-1 overflow-y-auto';
@@ -1322,7 +1322,7 @@ export const APP_TABLE_GRID_GALLERY_CARD_GRID_CLASS =
 
 /** Sticky first-column freeze for compact table-scroll. */
 export const APP_TABLE_GRID_FROZEN_START_COLUMN_CLASS =
-  'sticky start-0 z-[21] bg-[var(--app-table-grid-pin-bg,#ffffff)] shadow-[1px_0_0_0_rgb(226_232_240)]';
+  'sticky start-0 z-[21] bg-[var(--app-table-grid-pin-bg,var(--color-white))] shadow-[1px_0_0_0_var(--color-slate-200)]';
 
 /**
  * Raised list-page card shell — Server Functions catalog + AppTableGrid compact (one contract).

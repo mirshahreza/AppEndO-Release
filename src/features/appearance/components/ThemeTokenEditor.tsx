@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Redo2, RotateCcw, Undo2 } from 'lucide-react';
+import { useOptionalCulture } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import { DEFAULT_ACCENT_HEX } from '../../../shared/theme/accentColorUtils';
 import {
@@ -31,10 +32,7 @@ import {
   formatChromeOpacityToken,
   parseChromeOpacityToken,
 } from '../../../shared/theme/chromeFinish';
-import {
-  THEME_TOKEN_CATEGORIES,
-  type ThemeTokenDefinition,
-} from '../../../shared/theme/themeTokenCatalog';
+import type { ThemeTokenDefinition } from '../../../shared/theme/themeTokenCatalog';
 import { pageGuideLocalProps } from '../../../shared/ui/shell/pageGuide/pageGuideChrome';
 import {
   bakeThemeGradientCssForDesigner,
@@ -44,6 +42,7 @@ import {
   shouldUseThemeVariableColorPicker,
   shouldUseThemeShadowPicker,
 } from '../../../shared/theme/themeTokenCssResolver';
+import { appearanceLabel, localizeThemeTokenCategories } from '../lib/appearanceCulture';
 import {
   hexToRgbToken,
   rgbTokenToHex,
@@ -85,7 +84,7 @@ const THEME_TOKEN_SWATCH_INSET_CLASS = 'inset-1';
 
 const THEME_TOKEN_SWATCH_CHECKER_CLASS = [
   'bg-[length:8px_8px]',
-  'bg-[linear-gradient(45deg,#e2e8f0_25%,transparent_25%,transparent_75%,#e2e8f0_75%,#e2e8f0),linear-gradient(45deg,#e2e8f0_25%,transparent_25%,transparent_75%,#e2e8f0_75%,#e2e8f0)]',
+  'bg-[linear-gradient(45deg,var(--color-slate-200)_25%,transparent_25%,transparent_75%,var(--color-slate-200)_75%,var(--color-slate-200)),linear-gradient(45deg,var(--color-slate-200)_25%,transparent_25%,transparent_75%,var(--color-slate-200)_75%,var(--color-slate-200))]',
   'bg-[position:0_0,4px_4px]',
 ].join(' ');
 
@@ -121,7 +120,7 @@ const formatTokenHexLabel = (hex: string): string => (
 
 const TokenValueCaption: React.FC<{ value: string }> = ({ value }) => (
   <div className="truncate font-mono text-[10px] font-medium tabular-nums text-slate-500" title={value}>
-    {value}
+    <bdi dir="ltr">{value}</bdi>
   </div>
 );
 
@@ -299,7 +298,7 @@ const ColorTokenCard: React.FC<{
             value={hex}
             onChange={(event) => handleChange(event.target.value)}
             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-            aria-label={`${token.label} color picker`}
+            aria-label={token.label}
           />
         </label>
       </ThemeTokenSwatchSlot>
@@ -342,7 +341,7 @@ const VariableColorTokenCard: React.FC<{
           showSourceSelector
           showTriggerCss={false}
           className="h-full w-full"
-          ariaLabel={`${token.label} variable color picker`}
+          ariaLabel={token.label}
         />
       </ThemeTokenSwatchSlot>
     </div>
@@ -354,6 +353,7 @@ const GradientTokenCard: React.FC<{
   tokens: ThemeTokenMap;
   onChange: (value: string) => void;
 }> = ({ token, tokens, onChange }) => {
+  const t = useOptionalCulture()?.t;
   const resolvedValue = useMemo(
     () => bakeThemeGradientCssForDesigner(resolveThemeTokenCSSValue(tokens, token.key), tokens),
     [token.key, tokens],
@@ -374,7 +374,7 @@ const GradientTokenCard: React.FC<{
     >
       <div className="flex min-w-0 flex-1 flex-col justify-center px-2 py-1 pe-2">
         <div className="truncate text-[11px] font-semibold text-slate-800">{token.label}</div>
-        <TokenValueCaption value="Gradient" />
+        <TokenValueCaption value={appearanceLabel(t, 'tokens.gradientValue', 'Gradient')} />
       </div>
       <ThemeTokenSwatchSlot>
         <UiGradientPicker
@@ -390,7 +390,7 @@ const GradientTokenCard: React.FC<{
           showTriggerCss={false}
           triggerBackground={swatchBackground}
           className="h-full w-full"
-          ariaLabel={`${token.label} gradient picker`}
+          ariaLabel={token.label}
         />
       </ThemeTokenSwatchSlot>
     </div>
@@ -402,6 +402,7 @@ const ShadowTokenCard: React.FC<{
   tokens: ThemeTokenMap;
   onChange: (value: string) => void;
 }> = ({ token, tokens, onChange }) => {
+  const t = useOptionalCulture()?.t;
   const resolvedValue = useMemo(
     () => bakeThemeShadowCssForDesigner(resolveThemeTokenCSSValue(tokens, token.key), tokens),
     [token.key, tokens],
@@ -421,7 +422,7 @@ const ShadowTokenCard: React.FC<{
     >
       <div className="flex min-w-0 flex-1 flex-col justify-center px-2 py-1 pe-2">
         <div className="truncate text-[11px] font-semibold text-slate-800">{token.label}</div>
-        <TokenValueCaption value={resolvedValue.trim() || 'Shadow'} />
+        <TokenValueCaption value={resolvedValue.trim() || appearanceLabel(t, 'tokens.shadowValue', 'Shadow')} />
       </div>
       <ThemeTokenSwatchSlot>
         <UiBorderShadowPicker
@@ -435,7 +436,7 @@ const ShadowTokenCard: React.FC<{
           showReverse
           showTriggerCss={false}
           className="h-full w-full"
-          ariaLabel={`${token.label} border and shadow picker`}
+          ariaLabel={token.label}
         />
       </ThemeTokenSwatchSlot>
     </div>
@@ -452,11 +453,17 @@ export const ThemeTokenEditor: React.FC<ThemeTokenEditorProps> = ({
   canRedo = false,
 }) => {
   const { listToolbarCollapsed, handleGridScroll } = useListPageToolbarScroll();
+  const t = useOptionalCulture()?.t;
+  const label = (suffix: string, fallback: string) => appearanceLabel(t, `tokens.${suffix}`, fallback);
+  const categories = useMemo(() => localizeThemeTokenCategories(t), [t]);
 
   return (
   <div className="flex min-h-0 min-w-0 flex-1 flex-col" id="appearance-atmosphere-tokens">
     <p className="border-b border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">
-      Frost, textures, washes, and nav chrome of this portal. Every color starts from the portal accent; save the portal theme to apply your changes.
+      {label(
+        'intro',
+        'Frost, textures, washes, and nav chrome of this portal. Every color starts from the portal accent; save the portal theme to apply your changes.',
+      )}
     </p>
     <ListPageToolbarScrollHost collapsed={listToolbarCollapsed}>
     <div
@@ -466,15 +473,15 @@ export const ThemeTokenEditor: React.FC<ThemeTokenEditorProps> = ({
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <AppButton intent="utility" size="sm" onClick={onRegenerateFromBase}>
           <RotateCcw className="h-3.5 w-3.5 text-rose-600" />
-          Reset colors to the accent
+          {label('reset', 'Reset colors to the accent')}
         </AppButton>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <AppButton
           intent="utility"
           size="icon-sm"
-          aria-label="Undo"
-          title="Undo"
+          aria-label={label('undo', 'Undo')}
+          title={label('undo', 'Undo')}
           onClick={onUndo}
           disabled={!canUndo}
         >
@@ -483,8 +490,8 @@ export const ThemeTokenEditor: React.FC<ThemeTokenEditorProps> = ({
         <AppButton
           intent="utility"
           size="icon-sm"
-          aria-label="Redo"
-          title="Redo"
+          aria-label={label('redo', 'Redo')}
+          title={label('redo', 'Redo')}
           onClick={onRedo}
           disabled={!canRedo}
         >
@@ -495,7 +502,7 @@ export const ThemeTokenEditor: React.FC<ThemeTokenEditorProps> = ({
     </ListPageToolbarScrollHost>
 
     <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-3 space-y-5" onScroll={handleGridScroll}>
-      {THEME_TOKEN_CATEGORIES.map((category) => (
+      {categories.map((category) => (
         <section key={category.id} className="min-w-0 max-w-full">
           <div className="mb-2">
             <h3 className={cn(
@@ -594,7 +601,7 @@ export const ThemeTokenEditor: React.FC<ThemeTokenEditorProps> = ({
                     <div className="truncate text-[11px] font-semibold text-slate-800">{token.label}</div>
                     <div className="truncate font-mono text-[10px] text-slate-500">{token.key}</div>
                   </div>
-                  <FormField label="CSS value">
+                  <FormField label={label('cssValue', 'CSS value')}>
                     <UiInput
                       size="sm"
                       value={tokens[token.key] ?? ''}

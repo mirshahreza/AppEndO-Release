@@ -20,7 +20,7 @@ export const UiKbd: React.FC<UiKbdProps> = ({ keys, className }) => {
       {parts.map((key, index) => (
         <React.Fragment key={`${key}-${index}`}>
           {index > 0 ? <span className="px-0.5 text-[10px] text-slate-400" aria-hidden>+</span> : null}
-          <Content className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700 shadow-[0_1px_0_rgb(226_232_240)]">
+          <Content className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700 shadow-[0_1px_0_var(--color-slate-200)]">
             {key}
           </Content>
         </React.Fragment>

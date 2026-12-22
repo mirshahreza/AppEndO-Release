@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeftRight, BoxSelect, Copy, GripVertical, Plus, Search, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { SURFACE_WELL_BG_CLASS } from './neutralTones';
 import { UiInput } from './ai-field-assist/AiAssistInput';
 import { AppButton } from './AppButton';
 import { UiColorPicker } from './UiColorPicker';
@@ -492,7 +493,7 @@ const BorderShadowPresetsPanel: React.FC<{
               disabled && 'cursor-not-allowed opacity-60',
             )}
           >
-            <div className="flex h-14 w-full items-center justify-center border-b border-slate-100 bg-[#f3f5f9] p-3">
+            <div className={`flex h-14 w-full items-center justify-center border-b border-slate-100 ${SURFACE_WELL_BG_CLASS} p-3`}>
               <div
                 className="size-10 rounded-md bg-white"
                 style={buildBorderShadowPreviewStyle(preset.definition)}
@@ -638,13 +639,13 @@ export const UiBorderShadowPicker: React.FC<UiBorderShadowPickerProps> = ({
 
   const triggerPreview = showTriggerCss ? (
     <div
-      className="flex h-8 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-[#f3f5f9]"
+      className={`flex h-8 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 ${SURFACE_WELL_BG_CLASS}`}
       aria-hidden
     >
       <div className="size-5 shrink-0 rounded bg-white" style={previewStyle} />
     </div>
   ) : (
-    <div className="h-full w-full overflow-hidden rounded-[2px] bg-[#f3f5f9]" aria-hidden>
+    <div className={`h-full w-full overflow-hidden rounded-[2px] ${SURFACE_WELL_BG_CLASS}`} aria-hidden>
       <div className="h-full w-full rounded-[2px] bg-white" style={previewStyle} />
     </div>
   );
@@ -653,7 +654,7 @@ export const UiBorderShadowPicker: React.FC<UiBorderShadowPickerProps> = ({
     <div className={cn('flex flex-col', lockedTabContentHeight && 'min-h-full bg-white')}>
       <DesignerCard stacked>
         <div className={cn(
-          'flex items-center justify-center overflow-hidden rounded-md border border-slate-100 bg-[#f3f5f9]',
+          `flex items-center justify-center overflow-hidden rounded-md border border-slate-100 ${SURFACE_WELL_BG_CLASS}`,
           previewHeight,
         )}>
           <div
@@ -936,7 +937,7 @@ export const UiBorderShadowPicker: React.FC<UiBorderShadowPickerProps> = ({
       className={cn(
         shellWidthClass,
         BORDER_SHADOW_PICKER_SHELL_HEIGHT_CLASS,
-        'flex flex-col overflow-hidden rounded-lg border border-slate-200/80 bg-[#f3f5f9]',
+        `flex flex-col overflow-hidden rounded-lg border border-slate-200/80 ${SURFACE_WELL_BG_CLASS}`,
         BORDER_SHADOW_PICKER_NO_SELECT_CLASS,
       )}
       style={{
@@ -1042,7 +1043,7 @@ export const UiBorderShadowPicker: React.FC<UiBorderShadowPickerProps> = ({
               aria-label={preset.name}
               onClick={() => handlePresetSelect(preset.definition)}
               className={cn(
-                'flex h-10 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-[#f3f5f9] shadow-sm transition hover:border-indigo-300',
+                `flex h-10 items-center justify-center overflow-hidden rounded-md border border-slate-200 ${SURFACE_WELL_BG_CLASS} shadow-sm transition hover:border-indigo-300`,
                 disabled && 'cursor-not-allowed opacity-60',
               )}
               title={preset.name}

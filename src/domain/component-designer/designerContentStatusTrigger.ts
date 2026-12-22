@@ -1,3 +1,4 @@
+import { storedColorAsInk } from '../../shared/theme/colorModeTint';
 import type { CSSProperties } from 'react';
 import type { DesignerNode } from './types';
 import type { RuntimeRenderOptions } from './runtimeTypes';
@@ -56,7 +57,7 @@ export const buildContentStatusColoredAppearance = (
   if (base === CONTENT_STATUS_DISPLAY_BASE_CLASS) {
     return {
       className: base,
-      style: { color },
+      style: { color: storedColorAsInk(color) },
     };
   }
 
@@ -65,7 +66,7 @@ export const buildContentStatusColoredAppearance = (
       className: base,
       style: {
         borderColor: hexToRgba(color, CONTENT_STATUS_OPTION_SOFT_BORDER_ALPHA) ?? color,
-        color,
+        color: storedColorAsInk(color),
         backgroundColor: hexToRgba(color, CONTENT_STATUS_OPTION_SOFT_BG_ALPHA) ?? undefined,
         ['--status-option-hover-bg' as string]:
           hexToRgba(color, CONTENT_STATUS_OPTION_HOVER_BG_ALPHA) ?? undefined,
@@ -79,7 +80,7 @@ export const buildContentStatusColoredAppearance = (
     className: base,
     style: {
       borderColor: color,
-      color,
+      color: storedColorAsInk(color),
       backgroundColor: hexToRgba(color, 0.1) ?? undefined,
     },
   };

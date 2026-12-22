@@ -101,10 +101,14 @@ export const savePortalTheme = async (
     throw new PortalThemeError(parsed.error.issues[0]?.message ?? 'Invalid portal theme.', 400);
   }
 
+  const blob = await readBlob();
+  const requestedMode = parsed.data.colorMode ?? blob.portals[trimmed]?.colorMode;
+  const colorMode = requestedMode === 'personal' ? undefined : requestedMode;
   const theme: PortalTheme = {
     version: PORTAL_THEME_SCHEMA_VERSION,
     accentHex: parsed.data.accentHex.toUpperCase(),
     tokens: sanitizePortalThemeTokens(parsed.data.tokens),
+    ...(colorMode ? { colorMode } : {}),
     updatedAt: new Date().toISOString(),
   };
   const contrast = checkPortalThemeContrast(resolvePortalThemeTokens(theme));
@@ -117,7 +121,6 @@ export const savePortalTheme = async (
     );
   }
 
-  const blob = await readBlob();
   await writeBlob(actor, { ...blob, portals: { ...blob.portals, [trimmed]: theme } });
   return readPortalThemeView(trimmed);
 };

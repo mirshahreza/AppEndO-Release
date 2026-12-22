@@ -155,7 +155,7 @@ export const PwaIconField: React.FC<PwaIconFieldProps> = ({
             style={{ width: PWA_ICON_PREVIEW_SIZE, height: PWA_ICON_PREVIEW_SIZE }}
             className={cn(
               'relative flex items-center justify-center overflow-hidden rounded-md border border-slate-300',
-              'bg-[linear-gradient(45deg,#f1f5f9_25%,transparent_25%,transparent_75%,#f1f5f9_75%,#f1f5f9),linear-gradient(45deg,#f1f5f9_25%,transparent_25%,transparent_75%,#f1f5f9_75%,#f1f5f9)] bg-[length:10px_10px] bg-[position:0_0,5px_5px]',
+              'bg-[linear-gradient(45deg,var(--color-slate-100)_25%,transparent_25%,transparent_75%,var(--color-slate-100)_75%,var(--color-slate-100)),linear-gradient(45deg,var(--color-slate-100)_25%,transparent_25%,transparent_75%,var(--color-slate-100)_75%,var(--color-slate-100))] bg-[length:10px_10px] bg-[position:0_0,5px_5px]',
               'transition-colors hover:border-indigo-400',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200',
               'disabled:cursor-not-allowed',

@@ -864,7 +864,7 @@ const OrgChartPackedView: React.FC<OrgChartPackedProps> = ({
               y1={start.y}
               x2={end.x}
               y2={end.y}
-              stroke="#cbd5e1"
+              stroke="var(--color-slate-400)"
               strokeWidth={1.5}
             />
           );
@@ -1118,7 +1118,7 @@ const OrgChartFreeView: React.FC<OrgChartFreeProps> = ({
               y1={start.y}
               x2={end.x}
               y2={end.y}
-              stroke="#cbd5e1"
+              stroke="var(--color-slate-400)"
               strokeWidth={1.5}
             />
           );
@@ -2085,7 +2085,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
       <div
         ref={viewportRef}
         className={cn(
-          'min-h-0 flex-1 select-none bg-[radial-gradient(circle_at_1px_1px,#cbd5e1_1px,transparent_0)] [background-size:16px_16px] p-6',
+          'min-h-0 flex-1 select-none bg-[radial-gradient(circle_at_1px_1px,var(--color-slate-300)_1px,transparent_0)] [background-size:16px_16px] p-6',
           CANVAS_PAN_VIEWPORT_CLASS,
           isPanning ? 'cursor-grabbing' : 'cursor-grab',
         )}

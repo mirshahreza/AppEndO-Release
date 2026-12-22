@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { useMonacoTheme } from '../../../shared/theme/colorMode';
 import {
   BORDER_DEFAULT_CLASS,
   SURFACE_BG_CLASS,
@@ -20,6 +21,7 @@ export const NavigationManifestJsonEditor: React.FC<NavigationManifestJsonEditor
   onChange,
 }) => {
   const t = useOptionalCultureT();
+  const monacoTheme = useMonacoTheme();
   return (
     <div dir="ltr" className={`flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border ${BORDER_DEFAULT_CLASS} ${SURFACE_BG_CLASS}`}>
       <Suspense
@@ -33,7 +35,7 @@ export const NavigationManifestJsonEditor: React.FC<NavigationManifestJsonEditor
           height="100%"
           defaultLanguage="json"
           language="json"
-          theme="vs"
+          theme={monacoTheme}
           value={value}
           onChange={onChange}
           options={{

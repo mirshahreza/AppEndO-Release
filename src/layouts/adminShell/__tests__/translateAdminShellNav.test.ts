@@ -38,6 +38,16 @@ describe('translateAdminShellNav', () => {
     setTranslationDevWarningsEnabled(false);
     vi.restoreAllMocks();
   });
+  it('keeps the group icon and collapsed label when the heading is translated', () => {
+    const { t } = createTranslationRuntime(irBundle, usBundle);
+    const [group] = translateAdminShellNav(
+      [{ heading: 'Insights', icon: 'LineChart', collapsedLabel: 'Ins', items: [] }],
+      t,
+    );
+    expect(group).toMatchObject({ heading: irBundle['nav.group.insights'], icon: 'LineChart', collapsedLabel: 'Ins' });
+    expect(group!.heading).not.toBe('Insights');
+  });
+
   it('translates nav labels and group headings via culture keys', () => {
     const config = buildStudioConfig([
       {

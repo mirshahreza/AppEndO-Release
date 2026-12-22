@@ -10,7 +10,7 @@
   display: block;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--color-slate-700);
   margin-bottom: 0.25rem;
 }
 
@@ -23,12 +23,12 @@
 .dynamic-work-item-form select,
 .dynamic-work-item-form textarea {
   width: 100%;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-slate-300);
   border-radius: 0.375rem;
   padding: 0.375rem 0.5rem;
   font-size: 0.8125rem;
-  background: #fff;
-  color: #0f172a;
+  background: var(--color-white);
+  color: var(--color-slate-900);
 }
 
 .dynamic-work-item-form input[type='checkbox'] {
@@ -41,12 +41,12 @@
 
 .dynamic-work-item-form .field-description {
   font-size: 0.6875rem;
-  color: #94a3b8;
+  color: var(--color-slate-400);
   margin-top: 0.125rem;
 }
 
 .dynamic-work-item-form .array-item {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-slate-200);
   border-radius: 0.375rem;
   padding: 0.5rem;
   margin-bottom: 0.5rem;
@@ -54,17 +54,17 @@
 
 .dynamic-work-item-form button {
   font-size: 0.75rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-slate-300);
   border-radius: 0.25rem;
   padding: 0.125rem 0.5rem;
-  background: #f8fafc;
-  color: #334155;
+  background: var(--color-slate-50);
+  color: var(--color-slate-700);
   cursor: pointer;
 }
 
 .dynamic-work-item-form .panel.panel-danger,
 .dynamic-work-item-form .error-detail {
-  color: #be123c;
+  color: var(--color-rose-700);
   font-size: 0.6875rem;
   list-style: none;
   padding-inline-start: 0;
@@ -73,9 +73,9 @@
 .dynamic-work-item-form--readonly input,
 .dynamic-work-item-form--readonly select,
 .dynamic-work-item-form--readonly textarea {
-  background: #f8fafc;
-  color: #334155;
-  border-color: #e2e8f0;
+  background: var(--color-slate-50);
+  color: var(--color-slate-700);
+  border-color: var(--color-slate-200);
   cursor: default;
 }
 

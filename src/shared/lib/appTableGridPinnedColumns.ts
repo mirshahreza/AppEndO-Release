@@ -16,7 +16,7 @@ const PIN_Z_INDEX_BASE = 20;
  * Inset box-shadow, not a border: in `border-collapse` tables a sticky cell's border stays at its
  * static grid position. The shadow offset is physical, so `--app-table-grid-pin-edge-sign` flips it in RTL.
  */
-const PIN_EDGE_COLOR = 'var(--app-table-grid-pin-edge, rgb(226 232 240))';
+const PIN_EDGE_COLOR = 'var(--app-table-grid-pin-edge, var(--color-slate-200))';
 const PIN_EDGE_INLINE_START = `inset calc(var(--app-table-grid-pin-edge-sign, 1) * 1px) 0 0 ${PIN_EDGE_COLOR}`;
 const PIN_EDGE_INLINE_END = `inset calc(var(--app-table-grid-pin-edge-sign, 1) * -1px) 0 0 ${PIN_EDGE_COLOR}`;
 
@@ -60,7 +60,7 @@ export const resolvePinnedColumnStyles = <TRow,>(
       position: 'sticky',
       insetInlineStart: leftOffset,
       zIndex: PIN_Z_INDEX_BASE + leftPinned.length - index,
-      background: 'var(--app-table-grid-pin-bg, #ffffff)',
+      background: 'var(--app-table-grid-pin-bg, var(--color-white))',
       ...(index === leftPinned.length - 1 ? { boxShadow: PIN_EDGE_INLINE_END } : {}),
     });
     leftOffset += width;
@@ -74,7 +74,7 @@ export const resolvePinnedColumnStyles = <TRow,>(
       position: 'sticky',
       insetInlineEnd: rightOffset,
       zIndex: PIN_Z_INDEX_BASE + rightPinned.length - index,
-      background: 'var(--app-table-grid-pin-bg, #ffffff)',
+      background: 'var(--app-table-grid-pin-bg, var(--color-white))',
       ...(index === 0 ? { boxShadow: PIN_EDGE_INLINE_START } : {}),
     });
     rightOffset += width;

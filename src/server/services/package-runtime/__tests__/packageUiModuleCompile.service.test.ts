@@ -277,6 +277,28 @@ export default function Vocab() {
     expect(compiled).toContain('document.createElement("style")');
   });
 
+  it('inlines CSS @import from a dependency, which a style tag cannot resolve', async () => {
+    const React = await import('react');
+    const ReactJSXRuntime = await import('react/jsx-runtime');
+    const ReactRouterDOM = await import('react-router-dom');
+    const HeroUIReact = await import('@heroui/react');
+    globalThis.__APPENDO_PACKAGE_RUNTIME__ = { React, ReactJSXRuntime, ReactRouterDOM, HeroUIReact, AppInternalModules: {} };
+
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pkg-ui-css-import-'));
+    const depDir = path.join(tmpDir, 'node_modules', '@scope', 'editor');
+    fs.mkdirSync(depDir, { recursive: true });
+    fs.writeFileSync(path.join(depDir, 'package.json'), JSON.stringify({ name: '@scope/editor', exports: { './editor.css': './editor.css' } }));
+    fs.writeFileSync(path.join(depDir, 'editor.css'), '.dep-toolbar { display: flex; }');
+    fs.writeFileSync(path.join(tmpDir, 'widget.css'), '@import "@scope/editor/editor.css";');
+    const entryPath = path.join(tmpDir, 'widget.tsx');
+    fs.writeFileSync(entryPath, `import './widget.css';\nexport default function Widget() { return <div className="dep-toolbar" />; }\n`);
+
+    const { compilePackageUiModuleFile } = await import('../packageUiModuleCompile.service');
+    const compiled = await compilePackageUiModuleFile(entryPath, fs.statSync(entryPath).mtimeMs);
+    expect(compiled).toContain('.dep-toolbar');
+    expect(compiled).not.toContain('@import');
+  });
+
   it('shims parent-relative imports of the shared UI barrel from a host feature path', async () => {
     const React = await import('react');
     const ReactJSXRuntime = await import('react/jsx-runtime');

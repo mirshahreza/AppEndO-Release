@@ -49,7 +49,7 @@
 
 .page-guide-hotspot:hover .page-guide-hotspot-dot,
 .page-guide-hotspot:focus-visible .page-guide-hotspot-dot {
-	background: #4f46e5;
+	background: var(--color-indigo-600);
 	outline: none;
 }
 
@@ -65,7 +65,7 @@
 	width: 12px;
 	height: 12px;
 	margin: -6px 0 0 -6px;
-	background: #4f46e5;
+	background: var(--color-indigo-600);
 	box-shadow:
 		0 2px 6px rgb(15 23 42 / 0.38),
 		0 0 0 2px rgb(255 255 255 / 0.96);
@@ -80,7 +80,7 @@
 	height: 12px;
 	margin: -6px 0 0 -6px;
 	border-radius: 999px;
-	border: 2px solid rgb(79 70 229 / 0.62);
+	border: 2px solid color-mix(in srgb, var(--color-indigo-600) 62%, transparent);
 	box-sizing: border-box;
 	pointer-events: none;
 }
@@ -186,7 +186,7 @@
 }
 
 .page-guide-play-ring-track {
-	stroke: rgb(226 232 240);
+	stroke: var(--color-slate-200);
 }
 
 .page-guide-play-ring-fill {
@@ -211,9 +211,9 @@
 	width: 12px;
 	height: 12px;
 	rotate: 45deg;
-	background: #fff;
-	border-inline-end: 1px solid rgb(226 232 240);
-	border-bottom: 1px solid rgb(226 232 240);
+	background: var(--color-white);
+	border-inline-end: 1px solid var(--color-slate-200);
+	border-bottom: 1px solid var(--color-slate-200);
 }
 
 .page-guide-root.is-reduced .page-guide-companion,

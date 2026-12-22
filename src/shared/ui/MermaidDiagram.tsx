@@ -1,5 +1,6 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/utils';
+import { useResolvedColorMode } from '../theme/colorMode';
 
 export type MermaidDiagramProps = {
   chart: string;
@@ -10,26 +11,27 @@ export type MermaidDiagramProps = {
 };
 
 type MermaidModule = typeof import('mermaid').default;
+type MermaidTheme = 'base' | 'dark';
 type MermaidRenderResult = Awaited<ReturnType<MermaidModule['render']>>;
 
 let mermaidModulePromise: Promise<MermaidModule> | null = null;
-let mermaidInitialized = false;
+let mermaidTheme: MermaidTheme | null = null;
 let renderSequence = 0;
 let renderChain: Promise<unknown> = Promise.resolve();
 
 const renderedSvgCache = new Map<string, string>();
 
-const loadMermaid = async (): Promise<MermaidModule> => {
+const loadMermaid = async (theme: MermaidTheme = mermaidTheme ?? 'base'): Promise<MermaidModule> => {
   if (!mermaidModulePromise) {
     mermaidModulePromise = import('mermaid').then((module) => module.default);
   }
 
   const mermaid = await mermaidModulePromise;
-  if (!mermaidInitialized) {
+  if (mermaidTheme !== theme) {
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
-      theme: 'base',
+      theme,
       themeCSS: `
         .er.entityLabel,
         .er.entityLabel text,
@@ -42,7 +44,7 @@ const loadMermaid = async (): Promise<MermaidModule> => {
         diagramPadding: 12,
       },
     });
-    mermaidInitialized = true;
+    mermaidTheme = theme;
   }
 
   return mermaid;
@@ -80,6 +82,8 @@ const MermaidDiagramComponent: React.FC<MermaidDiagramProps> = ({
   const [isRendering, setIsRendering] = useState(true);
   const [isVisible, setIsVisible] = useState(false);
   const trimmedChart = chart.trim();
+  const theme: MermaidTheme = useResolvedColorMode() === 'light' ? 'base' : 'dark';
+  const cacheKey = `${theme}:${trimmedChart}`;
 
   const mountSvg = (svg: string, chartKey: string, bind?: (element: HTMLElement) => void) => {
     const container = containerRef.current;
@@ -118,7 +122,7 @@ const MermaidDiagramComponent: React.FC<MermaidDiagramProps> = ({
     container.innerHTML = '';
     let cancelled = false;
 
-    const cachedSvg = renderedSvgCache.get(trimmedChart);
+    const cachedSvg = renderedSvgCache.get(cacheKey);
     if (cachedSvg) {
       mountSvg(cachedSvg, trimmedChart);
       return () => {
@@ -128,7 +132,7 @@ const MermaidDiagramComponent: React.FC<MermaidDiagramProps> = ({
 
     const render = async () => {
       try {
-        const mermaid = await loadMermaid();
+        const mermaid = await loadMermaid(theme);
         if (cancelled || activeChartRef.current !== trimmedChart || !containerRef.current) {
           return;
         }
@@ -150,7 +154,7 @@ const MermaidDiagramComponent: React.FC<MermaidDiagramProps> = ({
           return;
         }
 
-        renderedSvgCache.set(trimmedChart, result.svg);
+        renderedSvgCache.set(cacheKey, result.svg);
         mountSvg(result.svg, trimmedChart, result.bindFunctions);
       } catch (cause) {
         if (!cancelled && activeChartRef.current === trimmedChart) {
@@ -169,7 +173,7 @@ const MermaidDiagramComponent: React.FC<MermaidDiagramProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [trimmedChart]);
+  }, [trimmedChart, theme, cacheKey]);
 
   return (
     <div className={cn('relative grid min-h-[16rem]', className)}>

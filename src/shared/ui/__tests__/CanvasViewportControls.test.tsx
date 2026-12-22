@@ -82,7 +82,7 @@ describe('CanvasViewportControls', () => {
   it('exposes a dotted slate stage for design canvases', () => {
     expect(CANVAS_STAGE_CLASS).toContain('select-none');
     expect(CANVAS_STAGE_CLASS).toContain('bg-slate-100/80');
-    expect(CANVAS_STAGE_CLASS).toContain('bg-[radial-gradient(circle_at_1px_1px,#cbd5e1_1px,transparent_0)]');
+    expect(CANVAS_STAGE_CLASS).toContain('bg-[radial-gradient(circle_at_1px_1px,var(--color-slate-300)_1px,transparent_0)]');
     expect(CANVAS_STAGE_CLASS).toContain('[background-size:16px_16px]');
   });
 });

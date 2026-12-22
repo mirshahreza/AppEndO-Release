@@ -3,6 +3,7 @@ import type { OnMount } from '@monaco-editor/react';
 import { Calendar, DateField, DatePicker, I18nProvider, Label, TimeField } from '@heroui/react';
 import { CalendarDays } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useMonacoTheme } from '../theme/colorMode';
 import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { TEXT_MUTED_CLASS } from './neutralTones';
 import type { EuaAssistSurface } from '../api/contracts/ai/euaFieldAssist';
@@ -212,6 +213,7 @@ const DesignerMonacoField: React.FC<DesignerMonacoFieldProps> = ({
   const t = useOptionalCultureT();
   const initialValue = value ?? defaultValue ?? '';
   const [draft, setDraft] = React.useState(initialValue);
+  const monacoTheme = useMonacoTheme(theme);
   const [monacoEditor, setMonacoEditor] = useState<MonacoEditorLike | null>(null);
   const [monacoApi, setMonacoApi] = useState<MonacoApiLike | null>(null);
   const height = resolveEditorHeightPx(editorHeight, DEFAULT_CODE_EDITOR_HEIGHT);
@@ -291,7 +293,7 @@ const DesignerMonacoField: React.FC<DesignerMonacoFieldProps> = ({
           <Editor
             height={height}
             language={language}
-            theme={theme}
+            theme={monacoTheme}
             loading={<span className={`text-xs ${TEXT_MUTED_CLASS}`}><bdi>{t('sharedUi.codeEditor.loading')}</bdi></span>}
             value={draft}
             onChange={handleChange}

@@ -26,7 +26,7 @@ export function buildAppTableGridColGroup<TRow>(
  * Pinned header cells inherit `--app-table-grid-pin-bg` so they match the band (body pins stay white).
  */
 const HEADER_BAND_CLASS =
-  'w-full shrink-0 overflow-hidden bg-slate-100 [--app-table-grid-pin-bg:theme(colors.slate.100)] [&_th]:bg-[var(--app-table-grid-pin-bg,theme(colors.slate.100))]';
+  'w-full shrink-0 overflow-hidden bg-slate-100 [--app-table-grid-pin-bg:var(--color-slate-100)] [&_th]:bg-[var(--app-table-grid-pin-bg,var(--color-slate-100))]';
 
 export function syncSplitHeaderTableWidth(
   body: HTMLElement | null,

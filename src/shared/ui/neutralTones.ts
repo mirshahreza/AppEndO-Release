@@ -20,6 +20,8 @@ export const TEXT_SUBTLE_CLASS = 'text-slate-400';
 
 /** Card / panel fill. */
 export const SURFACE_BG_CLASS = 'bg-white';
+/** Recessed preview well behind a sample (pickers). */
+export const SURFACE_WELL_BG_CLASS = 'bg-slate-100';
 /** Default border color for cards and panels. */
 export const BORDER_DEFAULT_CLASS = 'border-slate-200';
 /** Light border for nested lists inside a card. */

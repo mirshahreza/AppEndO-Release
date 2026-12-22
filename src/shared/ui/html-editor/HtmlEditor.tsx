@@ -34,6 +34,7 @@ import { useAiTipTapAssistBindings } from '../ai-field-assist/useAiTipTapAssistB
 import { useMonacoAiAutocomplete } from '../ai-field-assist/useMonacoAiAutocomplete';
 import type { MonacoApiLike, MonacoEditorLike } from '../ai-field-assist/monacoEditorAssist';
 import { shouldPreserveExternalHtmlOnVisualUpdate } from '../../lib/richTextVisualSync';
+import { useMonacoTheme } from '../../theme/colorMode';
 import { MONACO_EDITOR_LTR_SHELL_CLASS } from '../monacoEditorLtr';
 
 const MonacoEditor = lazy(() => import('@monaco-editor/react'));
@@ -199,6 +200,7 @@ export const HtmlEditor: React.FC<HtmlEditorProps> = (props) => {
   editorRef.current = editor;
   const [visualBodyNode, setVisualBodyNode] = useState<HTMLDivElement | null>(null);
   const [assistPane, setAssistPane] = useState<'visual' | 'source'>(mode === 'source' ? 'source' : 'visual');
+  const monacoTheme = useMonacoTheme();
   const [monacoEditor, setMonacoEditor] = useState<MonacoEditorLike | null>(null);
   const [monacoApi, setMonacoApi] = useState<MonacoApiLike | null>(null);
   const monacoHostRef = useRef<HTMLDivElement>(null);
@@ -460,7 +462,7 @@ export const HtmlEditor: React.FC<HtmlEditorProps> = (props) => {
           height={editorBodyHeightPx}
           width="100%"
           language="html"
-          theme="vs"
+          theme={monacoTheme}
           value={html}
           onChange={(next) => {
             if (resolvedReadOnly) {
@@ -483,7 +485,7 @@ export const HtmlEditor: React.FC<HtmlEditorProps> = (props) => {
       <MonacoEditor
         height="100%"
         language="html"
-        theme="vs"
+        theme={monacoTheme}
         value={html}
         onChange={(next) => {
           if (resolvedReadOnly) {

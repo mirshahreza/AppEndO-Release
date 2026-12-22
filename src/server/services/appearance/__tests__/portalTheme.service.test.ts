@@ -55,6 +55,14 @@ describe('portalTheme.service (#116 step 5c-2)', () => {
     await expect(savePortalTheme(admin, 'studio', { accentHex: '#038387' })).rejects.toBeInstanceOf(PortalThemeError);
   });
 
+  it('pins a color mode, keeps it when left out, and removes it with personal (#116 step 7b)', async () => {
+    const save = (extra: object) => savePortalTheme(admin, 'shop', { accentHex: '#107C10', ...extra });
+    expect((await save({ colorMode: 'dark' })).theme?.colorMode).toBe('dark');
+    expect((await save({})).theme?.colorMode).toBe('dark');
+    expect((await save({ colorMode: 'personal' })).theme).not.toHaveProperty('colorMode');
+    await expect(save({ colorMode: 'auto' })).rejects.toMatchObject({ statusCode: 400 });
+  });
+
   it('resets a portal theme back to the default', async () => {
     await savePortalTheme(admin, 'shop', { accentHex: '#107C10' });
     const view = await resetPortalTheme(admin, 'shop');

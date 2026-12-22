@@ -70,8 +70,8 @@ export const DesignerUniversalSeparator: React.FC<{ orientation?: string } & Uni
 }) => {
   const isVertical = orientation === 'vertical';
   const structuralStyle: React.CSSProperties = isVertical
-    ? { width: '1px', alignSelf: 'stretch', backgroundColor: '#e2e8f0', ...style }
-    : { width: '100%', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: '#e2e8f0', ...style };
+    ? { width: '1px', alignSelf: 'stretch', backgroundColor: 'var(--color-slate-200)', ...style }
+    : { width: '100%', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'var(--color-slate-200)', ...style };
   return isVertical
     ? <div className={className} style={structuralStyle} role="separator" aria-orientation="vertical" />
     : <hr className={className} style={structuralStyle} />;

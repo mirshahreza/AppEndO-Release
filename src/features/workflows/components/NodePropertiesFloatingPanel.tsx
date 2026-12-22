@@ -10,6 +10,7 @@ import {
   TEXT_STRONG_CLASS,
 } from '../../../shared/ui/neutralTones';
 import { cn } from '../../../lib/utils';
+import { storedColorAsInk } from '../../../shared/theme/colorModeTint';
 import { kindColor } from './GraphCanvas';
 import { NODE_KINDS_WITH_FORM } from './NodeKindForm';
 import {
@@ -161,7 +162,7 @@ export const NodePropertiesFloatingPanel: React.FC<{
         <span className="flex min-w-0 items-center gap-1.5">
           <Settings2
             className="h-4 w-4 shrink-0"
-            style={{ color: selectedNode ? kindColor(selectedNode.kind) : undefined }}
+            style={{ color: selectedNode ? storedColorAsInk(kindColor(selectedNode.kind)) : undefined }}
             aria-hidden
           />
           <span className="truncate">{title}</span>

@@ -203,7 +203,10 @@ function artifactHash(files) {
  * entries whose installScript, uninstallScript and seedScript are files the zip already ships, from migrationsDir or
  * files; the platform runs them on install and uninstall), its client boot module (clientBoot: '<file>', a UI module
  * whose default export runs once before the app renders, shipped as ui/client-boot.js), its static files (staticAssets:
- * [{ assetKey, file, public?, mime? }], shipped under assets/ and served at /api/packages/<id>/assets/<assetKey>)
+ * [{ assetKey, file, public?, mime? }], shipped under assets/ and served at /api/packages/<id>/assets/<assetKey>),
+ * the UI modules a signed-out visitor may load (capabilities.public_ui_modules: uiPages entries with
+ * surface: 'public', any pageKey in publicUiModules, and the client boot module; the page must also sit in a portal
+ * whose auth is public, because a portal that requires sign-in sends a signed-out visitor to the login page)
  * and the manifest.
  * Install it with POST /api/packages/upload.
  */
@@ -251,6 +254,19 @@ async function packPackage(packageDir) {
     add(entry, fs.readFileSync(path.join(buildDir, 'ui', `${page.pageKey}.js`)));
     return { pageKey: page.pageKey, entry, suggestedRoutePattern: `packages/${repo.id}/${page.route ?? page.pageKey}` };
   });
+  // Pages a signed-out visitor may load: uiPages marked surface 'public' (as in the platform's own package
+  // pack), plus any key listed in publicUiModules. Each must name a UI page or the client boot module.
+  const uiKeys = new Set([...uiRoutes.map((route) => route.pageKey), ...uiComponents.map((item) => item.componentKey)]);
+  const publicKeys = [
+    ...(repo.uiPages ?? []).filter((page) => page.surface === 'public').map((page) => page.pageKey),
+    ...(repo.publicUiModules ?? []),
+  ];
+  for (const key of publicKeys) {
+    if (!uiKeys.has(key)) {
+      throw new Error(`Public UI module "${key}" is not a uiPages pageKey${repo.clientBoot ? ` or "${CLIENT_BOOT_KEY}"` : ''}.`);
+    }
+    if (!publicUiModules.includes(key)) publicUiModules.push(key);
+  }
   const ownDirs = [...new Set([repo.migrationsDir, ...(repo.files ?? [])].filter(Boolean))];
   for (const dir of ownDirs) {
     const abs = path.join(packageDir, dir);

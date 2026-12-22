@@ -4707,7 +4707,7 @@ const bundle: Record<string, string> = {
   'apiCatalog.ops.core.appearance.setPortalDefaults.title': "افتراضيات تخطيط البوابة",
   'apiCatalog.ops.core.appearance.themePreset.examples': "اعرض ألوان سمة blue-core\nما الألوان التي يستخدمها لون التمييز الفيروزي عندي؟",
   'apiCatalog.ops.core.appearance.themePreset.title': "ألوان السمة",
-  'apiCatalog.ops.core.appearance.updateMine.examples': "أبقِ الشريط الجانبي مطوياً\nاستخدم كامل عرض الشاشة\nافتح الشريط الجانبي",
+  'apiCatalog.ops.core.appearance.updateMine.examples': "أبقِ الشريط الجانبي مطوياً\nاستخدم كامل عرض الشاشة\nافتح الشريط الجانبي\nفعّل الوضع الداكن",
   'apiCatalog.ops.core.appearance.updateMine.title': "تغيير تخطيطي",
   'apiCatalog.ops.core.components.addComment.examples': "علّق على لوحة المبيعات بأن عنوان المخطط خاطئ\nاترك ملاحظة على الصفحة الرئيسية بأن الشعار كبير جداً",
   'apiCatalog.ops.core.components.addComment.title': "تعليق على مكون",
@@ -11472,6 +11472,13 @@ const bundle: Record<string, string> = {
   'dashboardCanvas.toolbar.openRelated': "ذو صلة: {name}",
   'dashboardCanvas.toolbar.showHidden': "إظهار الودجات المخفية ({count})",
   'operations.scheduler.createSchedule': "إنشاء جدولة",
+  'appearance.shell.colorMode.aria': "وضع الألوان",
+  'appearance.shell.colorMode.auto': "تلقائي (إعداد الجهاز)",
+  'appearance.shell.colorMode.dark': "داكن",
+  'appearance.shell.colorMode.description': "فاتح أو خافت أو داكن لكل الصفحات التي تفتحها. «تلقائي» يتبع إعداد جهازك.",
+  'appearance.shell.colorMode.dim': "خافت",
+  'appearance.shell.colorMode.light': "فاتح",
+  'appearance.shell.colorMode.title': "وضع الألوان",
 };
 
 export default bundle;

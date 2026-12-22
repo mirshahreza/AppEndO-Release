@@ -1,6 +1,4 @@
-import fs from 'fs';
-import path from 'path';
-import AdmZip from 'adm-zip';
+import { openPackageFiles } from './packageFiles.service';
 import type { PackageManifest } from '../../../core/packages/PackageManifestValidator';
 import {
   packageDirs,
@@ -53,36 +51,12 @@ import { invalidatePlatformRuntimeConfig } from '../platform/platformRuntimeConf
 import type { DeploymentConflict } from './packageDeployment.service';
 import { installPackageDesignerPages, removePackageDesignerPages } from './packageDesignerPages.service';
 
-function normalizeZipEntryName(entryName: string): string {
-  return entryName.replace(/\\/g, '/').replace(/^\.\//, '');
-}
-
-function resolveArtifactPath(packageId: string, version: string): string | null {
-  const index = readPackageIndex();
-  const entry = index.packages.find((pkg) => pkg.packageId === packageId);
-  const versionEntry = entry?.versions.find((item) => item.version === version);
-  if (!versionEntry?.artifactPath) return null;
-  return path.join(packageDirs.root, versionEntry.artifactPath.replace(/\\/g, '/'));
-}
-
 function readJsonFromArtifact(
   packageId: string,
   version: string,
   entryPath: string,
 ): unknown | null {
-  const artifactPath = resolveArtifactPath(packageId, version);
-  if (!artifactPath || !fs.existsSync(artifactPath)) return null;
-
-  const zip = new AdmZip(artifactPath);
-  const normalized = normalizeZipEntryName(entryPath);
-  const entry = zip.getEntries().find((item) => normalizeZipEntryName(item.entryName) === normalized);
-  if (!entry || entry.isDirectory) return null;
-
-  try {
-    return JSON.parse(entry.getData().toString('utf8')) as unknown;
-  } catch {
-    return null;
-  }
+  return openPackageFiles(packageId, version)?.readJson(entryPath) ?? null;
 }
 
 function packageActor(packageId: string): PlatformRegistryActor {

@@ -78,13 +78,13 @@ with_lock() { # name, then command — one db run and one app run at a time per 
   "$@"
 }
 
-copy_tree() { # src dst — mirror, keeping persistent links
+copy_tree() { # src dst — mirror, keeping persistent links and slot-copied dirs
   if command -v rsync >/dev/null 2>&1; then
-    local ex=(); for p in ${PERSISTENT} node_modules .lock-hash .appendo-workers-disabled logs; do ex+=(--exclude "/${p}"); done
+    local ex=(); for p in ${PERSISTENT} ${SLOT_COPY} node_modules .lock-hash .appendo-workers-disabled logs; do ex+=(--exclude "/${p}"); done
     rsync -a --delete "${ex[@]}" "$1/" "$2/"
   else
     mkdir -p "$2"
-    find "$2" -mindepth 1 -maxdepth 1 $(for p in ${PERSISTENT} node_modules .lock-hash .appendo-workers-disabled logs; do printf -- "! -name %s " "${p}"; done) -exec rm -rf {} +
+    find "$2" -mindepth 1 -maxdepth 1 $(for p in ${PERSISTENT} ${SLOT_COPY} node_modules .lock-hash .appendo-workers-disabled logs; do printf -- "! -name %s " "${p}"; done) -exec rm -rf {} +
     cp -a "$1/." "$2/"
   fi
 }
@@ -233,18 +233,24 @@ sync_workspace() { # release-dir slot — additive copy into the live workspace,
   log "synced workspace files from the release into ${live}"
 }
 
-copy_slot_dirs() { # live-slot-dir next-slot-dir — per-slot copies like the old deploy-release.sh; the live slot is only read
+copy_slot_dirs() { # live-slot-dir next-slot-dir — incremental per-slot sync; the live slot is only read
   local from_root="$1" to_root="$2" p src
   for p in ${SLOT_COPY}; do
     src=""
     if [[ -n "${from_root}" && -d "${from_root}/${p}" ]]; then src="$(readlink -f "${from_root}/${p}")"
     elif [[ -d "${DEPLOY_ROOT}/persistent/${p}" ]]; then src="$(readlink -f "${DEPLOY_ROOT}/persistent/${p}")"; fi
     [[ -n "${src}" ]] || continue # nothing to copy from: keep what the slot has
-    rm -rf "${to_root:?}/${p}"; mkdir -p "${to_root}/${p}"
-    if command -v rsync >/dev/null 2>&1; then rsync -a --exclude /tmp/ --exclude /locks/ "${src}/" "${to_root}/${p}/"
-    else (cd "${src}" && tar -cf - --exclude ./tmp --exclude ./locks .) | (cd "${to_root}/${p}" && tar -xf -); fi
+    if [[ -L "${to_root}/${p}" ]]; then rm -f "${to_root}/${p}"; fi
+    mkdir -p "${to_root}/${p}"
+    if command -v rsync >/dev/null 2>&1; then
+      rsync -a --delete --exclude '/tmp/' --exclude '/locks/' "${src}/" "${to_root}/${p}/"
+      rm -rf "${to_root:?}/${p}/tmp" "${to_root:?}/${p}/locks"
+    else
+      rm -rf "${to_root:?}/${p}"; mkdir -p "${to_root}/${p}"
+      (cd "${src}" && tar -cf - --exclude ./tmp --exclude ./locks .) | (cd "${to_root}/${p}" && tar -xf -)
+    fi
     mkdir -p "${to_root}/${p}/tmp" "${to_root}/${p}/locks"
-    log "copied ${p} from ${src} into ${to_root}/${p} (without tmp/ and locks/)"
+    log "synced ${p} from ${src} into ${to_root}/${p} (incremental, without tmp/ and locks/)"
   done
 }
 
@@ -377,7 +383,7 @@ do_db() {
 
 wait_ready() { # port version [slot]
   local port="$1" want="$2" slot="${3:-}" i
-  for ((i = 0; i < HEALTH_WAIT_SECS; i += 2)); do
+  for ((i = 0; i < HEALTH_WAIT_SECS; i += 1)); do
     if [[ "${SERVICE_MANAGER}" == "process" && -n "${slot}" && -f "${STATE}/slot-${slot}.pid" ]] && ! kill -0 "$(cat "${STATE}/slot-${slot}.pid")" 2>/dev/null; then
       log "slot ${slot} process exited before it was ready (see ${STATE}/slot-${slot}.log)"; return 1
     fi
@@ -387,7 +393,7 @@ wait_ready() { # port version [slot]
       [[ "${got}" == "${want}" ]] || { log "version on :${port} is '${got}', expected '${want}'"; return 1; }
       return 0
     fi
-    sleep 2
+    sleep 1
   done
   log "/api/ready did not say ready on :${port} within ${HEALTH_WAIT_SECS}s"; return 1
 }
@@ -442,10 +448,12 @@ do_app() {
     die "slots are not ready. Run: appendo server setup ${PRODUCT} prod, or release with --maintenance"
   fi
   next="$( [[ -z "${cur}" ]] && echo a || other "${cur}")"; port="$(port_of "${next}")"
+  log "deploying ${version} (${hash:0:12}) into slot ${next} (live: ${cur:-none})"
   slot_stop "${next}"
   mkdir -p "${DEPLOY_ROOT}/slots/${next}" "${DEPLOY_ROOT}/persistent"
   copy_tree "${rel}/app" "${DEPLOY_ROOT}/slots/${next}"
   cp "${rel}/appendo-artifact.json" "${DEPLOY_ROOT}/slots/${next}/appendo-artifact.json"
+  log "copied release tree into slot ${next}"
   for p in ${PERSISTENT}; do # first release on a server set up before #200: the live slot's copy becomes the persistent one
     local from="${DEPLOY_ROOT}/slots/${cur}/${p}"
     if [[ -n "${cur}" && ! -e "${DEPLOY_ROOT}/persistent/${p}" && ! -L "${DEPLOY_ROOT}/persistent/${p}" && ( -e "${from}" || -L "${from}" ) ]]; then
@@ -467,22 +475,48 @@ do_app() {
   copy_slot_dirs "${cur:+${DEPLOY_ROOT}/slots/${cur}}" "${DEPLOY_ROOT}/slots/${next}"
   apply_package_overlay "${DEPLOY_ROOT}/slots/${next}"
   install_links "${DEPLOY_ROOT}/slots/${next}"
-  local lock_new lock_old=""
+  local lock_new lock_old="" nm_changed=0
   lock_new="$(sha256sum "${DEPLOY_ROOT}/slots/${next}/package-lock.json" 2>/dev/null | cut -c1-64 || true)"
   [[ -n "${cur}" ]] && lock_old="$(sha256sum "${DEPLOY_ROOT}/slots/${cur}/package-lock.json" 2>/dev/null | cut -c1-64 || true)"
   if [[ ! -d "${DEPLOY_ROOT}/slots/${next}/node_modules" || "${lock_new}" != "$(cat "${DEPLOY_ROOT}/slots/${next}/.lock-hash" 2>/dev/null)" ]]; then
+    nm_changed=1
     if [[ -n "${cur}" && -n "${lock_new}" && "${lock_new}" == "${lock_old}" && -d "${DEPLOY_ROOT}/slots/${cur}/node_modules" ]]; then
+      log "node_modules: copying from slot ${cur} (lock hash matched)"
       rm -rf "${DEPLOY_ROOT}/slots/${next}/node_modules"; cp -a "${DEPLOY_ROOT}/slots/${cur}/node_modules" "${DEPLOY_ROOT}/slots/${next}/node_modules"
+      log "node_modules: copied from slot ${cur}"
     elif [[ -f "${DEPLOY_ROOT}/slots/${next}/package-lock.json" ]]; then
-      (cd "${DEPLOY_ROOT}/slots/${next}" && npm ci --omit=dev --no-audit --no-fund >&2)
+      log "node_modules: running npm ci --omit=dev --prefer-offline"
+      (cd "${DEPLOY_ROOT}/slots/${next}" && npm ci --omit=dev --prefer-offline --no-audit --no-fund >&2)
+      log "node_modules: npm ci done"
     fi
     [[ -n "${lock_new}" ]] && echo "${lock_new}" > "${DEPLOY_ROOT}/slots/${next}/.lock-hash"
+  else
+    log "node_modules: up-to-date (lock hash matched; skipped npm ci)"
   fi
-  chown -R "${APP_USER}:${APP_USER}" "${DEPLOY_ROOT}/slots/${next}" 2>/dev/null || true
+  chown "${APP_USER}:${APP_USER}" "${DEPLOY_ROOT}/slots/${next}" 2>/dev/null || true
+  local entry base skip_sc
+  for entry in "${DEPLOY_ROOT}/slots/${next}"/* "${DEPLOY_ROOT}/slots/${next}"/.[!.]*; do
+    [[ -e "${entry}" || -L "${entry}" ]] || continue
+    base="$(basename "${entry}")"
+    [[ "${base}" == "node_modules" && "${nm_changed}" -eq 0 ]] && continue
+    skip_sc=0
+    for p in ${SLOT_COPY}; do [[ "${base}" == "${p}" ]] && skip_sc=1; done
+    [[ "${skip_sc}" -eq 1 ]] && continue
+    chown -hR "${APP_USER}:${APP_USER}" "${entry}" 2>/dev/null || true
+  done
+  if [[ -n "${OVERLAY_INTO}" && -d "${DEPLOY_ROOT}/slots/${next}/${OVERLAY_INTO}" ]]; then
+    chown "${APP_USER}:${APP_USER}" "${DEPLOY_ROOT}/slots/${next}/${OVERLAY_INTO}" 2>/dev/null || true
+    for sub in runtimes installed objects deployments manifests tmp locks index.json; do
+      [[ -e "${DEPLOY_ROOT}/slots/${next}/${OVERLAY_INTO}/${sub}" ]] && chown -hR "${APP_USER}:${APP_USER}" "${DEPLOY_ROOT}/slots/${next}/${OVERLAY_INTO}/${sub}" 2>/dev/null || true
+    done
+  fi
   touch "${DEPLOY_ROOT}/slots/${next}/.appendo-workers-disabled"
+  chown "${APP_USER}:${APP_USER}" "${DEPLOY_ROOT}/slots/${next}/.appendo-workers-disabled" 2>/dev/null || true
+  log "ownership synced for slot ${next}"
   if [[ -n "${maintenance}" && -n "${cur}" ]]; then
     log "maintenance: stopping slot ${cur} first"; switch_to maintenance; slot_stop "${cur}"
   fi
+  log "starting slot ${next} on :${port}"
   slot_start "${next}"
   if ! wait_ready "${port}" "${version}" "${next}"; then
     slot_stop "${next}"
@@ -490,6 +524,7 @@ do_app() {
     if [[ -n "${maintenance}" ]]; then die "new slot ${next} failed its checks; maintenance page stays up. Fix forward with a new release."; fi
     die "new slot ${next} failed its checks; slot ${cur:-none} keeps serving. Fix forward with a new release."
   fi
+  log "slot ${next} ready on :${port}; switching proxy"
   switch_to "${next}"
   echo "${next}" > "${STATE}/active-slot"
   if [[ "${SERVICE_MANAGER}" == "systemd" ]]; then # the live slot starts at boot, the idle one does not

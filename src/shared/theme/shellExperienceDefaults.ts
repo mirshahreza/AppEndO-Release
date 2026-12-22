@@ -24,6 +24,7 @@ export const EMPTY_USER_SHELL_EXPERIENCE: UserShellExperience = {
   sidebarCollapsed: null,
   layoutWidth: null,
   navExpandedGroups: null,
+  colorMode: null,
 };
 
 export const mergePortalShellAppearanceDefaults = (

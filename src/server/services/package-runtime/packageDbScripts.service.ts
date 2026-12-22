@@ -1,11 +1,9 @@
-import fs from 'fs';
-import path from 'path';
 import AdmZip from 'adm-zip';
 import { createEdgeDbQueryExecutor } from '../../../core/database/EdgeDbRouter';
 import type { PackageManifest } from '../../../core/packages/PackageManifestValidator';
 import { isVerticalAppManifest } from '../../../core/packages/PackageManifestValidator';
 import { selectDbObjectsForRecordChoice } from '../../../core/packages/packageDbObjectInstallMode';
-import { packageDirs, readPackageIndex } from '../../../core/packages/PackageFileStore';
+import { openPackageFiles, type PackageFiles } from './packageFiles.service';
 import {
   PACKAGE_DB_BLOB_FILES_PREFIX,
   dialectFamilyFromDataSourceType,
@@ -40,14 +38,6 @@ function normalizeZipEntryName(entryName: string): string {
   return entryName.replace(/\\/g, '/').replace(/^\.\//, '');
 }
 
-function resolveArtifactPath(packageId: string, version: string): string | null {
-  const index = readPackageIndex();
-  const entry = index.packages.find((pkg) => pkg.packageId === packageId);
-  const versionEntry = entry?.versions.find((item) => item.version === version);
-  if (!versionEntry?.artifactPath) return null;
-  return path.join(packageDirs.root, versionEntry.artifactPath.replace(/\\/g, '/'));
-}
-
 function resolveTargetDataSourceId(targetDataSource: string): string {
   const sources = getDataSourcesFromSettings(SETTINGS_PATH);
   if (targetDataSource && targetDataSource !== 'default') {
@@ -79,8 +69,19 @@ export function loadBlobsFromArtifact(artifactPath: string): Map<string, Buffer>
   return blobs;
 }
 
-function loadHidRewriteIndexFromArtifact(artifactPath: string): PackageHidRewriteIndex | null {
-  const raw = readSqlFromArtifact(artifactPath, PACKAGE_HID_REWRITE_ENTRY);
+/** The DB blob files of an installed package (`${PACKAGE_DB_BLOB_FILES_PREFIX}…`), from its runtime folder. */
+function loadPackageBlobs(files: PackageFiles): Map<string, Buffer> {
+  const blobs = new Map<string, Buffer>();
+  for (const name of files.list()) {
+    if (!name.startsWith(PACKAGE_DB_BLOB_FILES_PREFIX)) continue;
+    const data = files.readBuffer(name);
+    if (data) blobs.set(name, data);
+  }
+  return blobs;
+}
+
+function loadHidRewriteIndex(files: PackageFiles): PackageHidRewriteIndex | null {
+  const raw = files.readText(PACKAGE_HID_REWRITE_ENTRY);
   if (!raw?.trim()) return null;
   try {
     return parsePackageHidRewriteIndex(raw);
@@ -266,20 +267,20 @@ export async function runPackageInstallDbScripts(
     return { ok: true, executedScripts: [] };
   }
 
-  const artifactPath = resolveArtifactPath(packageId, version);
-  if (!artifactPath || !fs.existsSync(artifactPath)) {
+  const packageFiles = openPackageFiles(packageId, version);
+  if (!packageFiles) {
     return { ok: false, error: `Artifact for package "${packageId}"@${version} was not found.` };
   }
 
   const dataSourceId = resolveTargetDataSourceId(targetDataSource);
-  const blobs = loadBlobsFromArtifact(artifactPath);
-  const hidMap = await planHidMapForDestination(loadHidRewriteIndexFromArtifact(artifactPath), dataSourceId);
+  const blobs = loadPackageBlobs(packageFiles);
+  const hidMap = await planHidMapForDestination(loadHidRewriteIndex(packageFiles), dataSourceId);
   const executedScripts: string[] = [];
   const details: string[] = [];
 
   for (const obj of dbObjects) {
     const objDataSource = obj.targetDataSource?.trim() || dataSourceId;
-    const installSql = readSqlFromArtifact(artifactPath, obj.installScript);
+    const installSql = packageFiles.readText(obj.installScript);
     if (!installSql) {
       details.push(`Install script "${obj.installScript}" is missing from artifact.`);
       break;
@@ -295,7 +296,7 @@ export async function runPackageInstallDbScripts(
     }
 
     if (obj.seedScript) {
-      const seedSql = readSqlFromArtifact(artifactPath, obj.seedScript);
+      const seedSql = packageFiles.readText(obj.seedScript);
       if (!seedSql) {
         details.push(`Seed script "${obj.seedScript}" is missing from artifact.`);
         break;
@@ -338,21 +339,21 @@ export async function runPluginUninstallDbScripts(
     return { ok: true, executedScripts: [] };
   }
 
-  const artifactPath = resolveArtifactPath(packageId, version);
-  if (!artifactPath || !fs.existsSync(artifactPath)) {
+  const packageFiles = openPackageFiles(packageId, version);
+  if (!packageFiles) {
     return { ok: false, error: `Artifact for package "${packageId}"@${version} was not found.` };
   }
 
   const dataSourceId = resolveTargetDataSourceId(targetDataSource);
-  const blobs = loadBlobsFromArtifact(artifactPath);
-  const hidMap = await planHidMapForDestination(loadHidRewriteIndexFromArtifact(artifactPath), dataSourceId);
+  const blobs = loadPackageBlobs(packageFiles);
+  const hidMap = await planHidMapForDestination(loadHidRewriteIndex(packageFiles), dataSourceId);
   const executedScripts: string[] = [];
   const details: string[] = [];
 
   for (const obj of dbObjects) {
     if (!obj.uninstallScript) continue;
     const objDataSource = obj.targetDataSource?.trim() || dataSourceId;
-    const uninstallSql = readSqlFromArtifact(artifactPath, obj.uninstallScript);
+    const uninstallSql = packageFiles.readText(obj.uninstallScript);
     if (!uninstallSql) {
       details.push(`Uninstall script "${obj.uninstallScript}" is missing from artifact.`);
       continue;

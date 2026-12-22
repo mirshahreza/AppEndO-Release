@@ -16,6 +16,7 @@ import { PlatformConfigProvider } from './app/platform/PlatformConfigProvider';
 import { dismissAppBootSplash } from './components/dismissAppBootSplash';
 import { scheduleAppBootSplashDismiss } from './components/scheduleAppBootSplashDismiss';
 import { ViewportTierProvider } from './shared/lib/useViewportTier';
+import { initColorMode } from './shared/theme/colorMode';
 // Import directly from the provider's own file, not the ai-field-assist barrel — the barrel
 // re-exports ~30 things (dialogs, launchers, toolbars) from sibling files, and importing even
 // one name from it pulls all of those into whatever chunk this import lands in. Provider only
@@ -85,6 +86,10 @@ export default function App() {
     return () => {
       stop();
     };
+  }, []);
+
+  useLayoutEffect(() => {
+    initColorMode();
   }, []);
 
   return (

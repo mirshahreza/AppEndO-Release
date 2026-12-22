@@ -1,5 +1,10 @@
 import AdmZip from 'adm-zip';
 import { describe, expect, it } from 'vitest';
+
+const zipFiles = (zip: AdmZip) => ({
+  list: () => zip.getEntries().filter((e) => !e.isDirectory).map((e) => e.entryName),
+  readText: (name: string) => zip.getEntry(name)?.getData().toString('utf8') ?? null,
+});
 import {
   mergePackageCultureTranslations,
   readCultureEntries,
@@ -13,7 +18,7 @@ describe('package culture translations (#111)', () => {
     zip.addFile('culture/iq.json', Buffer.from(JSON.stringify({ 'pkg.title': 'العنوان' })));
     zip.addFile('db/culture/us.json', Buffer.from('{}'));
     zip.addFile('culture/nested/us.json', Buffer.from('{}'));
-    expect(readCultureEntries(zip, 'pkg')).toEqual({
+    expect(readCultureEntries(zipFiles(zip), 'pkg')).toEqual({
       us: { 'pkg.title': 'Title' },
       iq: { 'pkg.title': 'العنوان' },
     });
@@ -22,7 +27,7 @@ describe('package culture translations (#111)', () => {
   it('refuses a culture file that is not a key map', () => {
     const zip = new AdmZip();
     zip.addFile('culture/us.json', Buffer.from('["a"]'));
-    expect(() => readCultureEntries(zip, 'pkg')).toThrow(/culture\/us\.json in pkg/);
+    expect(() => readCultureEntries(zipFiles(zip), 'pkg')).toThrow(/culture\/us\.json in pkg/);
   });
 
   it('puts the bundle on top; the master bundle only fills missing keys elsewhere', () => {

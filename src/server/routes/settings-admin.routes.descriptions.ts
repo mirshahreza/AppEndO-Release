@@ -485,7 +485,7 @@ export const SETTINGS_ADMIN_OPERATIONS: OperationDefinition[] = [
       fields: [
         { name: 'mountId', description: 'The portal mount read.' },
         { name: 'portalDefaults', description: 'Portal defaults: sidebarDefaultCollapsed, sidebarCollapsePolicy, allowUserSidebarPreference, sidebarExpandedWidthPx, layoutWidth, layoutWidthUserControl.' },
-        { name: 'userExperience', description: 'My own choices (sidebarCollapsed, layoutWidth), or null.' },
+        { name: 'userExperience', description: 'My own choices (sidebarCollapsed, layoutWidth, colorMode), or null.' },
         { name: 'effective', description: 'What is in effect after combining both.' },
         { name: 'isAdmin', description: 'Whether I may change the portal defaults.' },
       ],
@@ -495,13 +495,14 @@ export const SETTINGS_ADMIN_OPERATIONS: OperationDefinition[] = [
   }),
   coreOperation('core.appearance.updateMine', {
     routes: [{ method: 'PUT', path: '/api/appearance/me' }],
-    summary: 'Saves my own sidebar (collapsed or open) and page width (fluid or bounded) choice.',
-    purpose: 'Answer "keep my sidebar collapsed" or "use the full screen width". Applies only where the portal lets users choose.',
+    summary: 'Saves my own sidebar (collapsed or open), page width (fluid or bounded) and color mode (light, dim, dark or auto) choice.',
+    purpose: 'Answer "keep my sidebar collapsed", "use the full screen width" or "switch to dark mode". Sidebar and width apply only where the portal lets users choose.',
     input: {
       type: 'object',
       properties: {
         sidebarCollapsed: { type: 'boolean', description: 'true to keep the sidebar collapsed, false to keep it open.' },
         layoutWidth: { type: 'string', description: 'fluid (full width) or bounded (centered, limited width).', enum: ['fluid', 'bounded'] },
+        colorMode: { type: 'string', description: 'light, dim (soft dark), dark, or auto (follow the device setting).', enum: ['light', 'dim', 'dark', 'auto'] },
       },
       additionalProperties: false,
     },
@@ -510,7 +511,7 @@ export const SETTINGS_ADMIN_OPERATIONS: OperationDefinition[] = [
   }),
   coreOperation('core.appearance.resetMine', {
     routes: [{ method: 'POST', path: '/api/appearance/me/reset' }],
-    summary: 'Clears my own sidebar and page-width choices so the portal defaults apply again.',
+    summary: 'Clears my own sidebar and page-width choices so the portal defaults apply again; my color mode stays.',
     purpose: 'Answer "reset my layout to the default".',
     input: NO_INPUT,
     risk: 'write',

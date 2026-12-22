@@ -1,8 +1,5 @@
-import fs from 'fs';
-import path from 'path';
-import AdmZip from 'adm-zip';
+import { openPackageFiles, type PackageFiles } from './packageFiles.service';
 import type { PackageManifest } from '../../../core/packages/PackageManifestValidator';
-import { packageDirs, readPackageIndex } from '../../../core/packages/PackageFileStore';
 import { saveRecordPolicy, deleteRecordPolicy } from '../record-policy/recordPolicyStore';
 import { saveRecordPolicyBinding, deleteRecordPolicyBinding } from '../record-policy/recordPolicyBindingStore';
 import {
@@ -23,24 +20,10 @@ type PackageRecordPolicyInstallResult =
     installed: { dimensions: string[]; policies: string[]; bindings: string[] };
   };
 
-function normalizeZipEntryName(entryName: string): string {
-  return entryName.replace(/\\/g, '/').replace(/^\.\//, '');
-}
-
-function resolveArtifactPath(packageId: string, version: string): string | null {
-  const index = readPackageIndex();
-  const entry = index.packages.find((pkg) => pkg.packageId === packageId);
-  const versionEntry = entry?.versions.find((item) => item.version === version);
-  if (!versionEntry?.artifactPath) return null;
-  return path.join(packageDirs.root, versionEntry.artifactPath.replace(/\\/g, '/'));
-}
-
-function readJsonFromArtifact(artifactPath: string, entryPath: string): unknown {
-  const zip = new AdmZip(artifactPath);
-  const normalized = normalizeZipEntryName(entryPath);
-  const entry = zip.getEntries().find((item) => normalizeZipEntryName(item.entryName) === normalized);
-  if (!entry || entry.isDirectory) return undefined;
-  return JSON.parse(entry.getData().toString('utf8'));
+/** Parsed JSON of a package file; undefined when the package has no such file. Throws on invalid JSON. */
+function readPackageJsonEntry(files: PackageFiles, entryPath: string): unknown {
+  const text = files.readText(entryPath);
+  return text == null ? undefined : JSON.parse(text);
 }
 
 /**
@@ -61,8 +44,8 @@ export async function installPackageRecordPolicyData(
     return { ok: true, installed: { dimensions: [], policies: [], bindings: [] } };
   }
 
-  const artifactPath = resolveArtifactPath(packageId, version);
-  if (!artifactPath || !fs.existsSync(artifactPath)) {
+  const packageFiles = openPackageFiles(packageId, version);
+  if (!packageFiles) {
     return { ok: false, error: `Artifact for package "${packageId}"@${version} was not found.`, details: [], installed: { dimensions: [], policies: [], bindings: [] } };
   }
 
@@ -78,7 +61,7 @@ export async function installPackageRecordPolicyData(
   }
 
   for (const item of bindings) {
-    const raw = readJsonFromArtifact(artifactPath, item.entry);
+    const raw = readPackageJsonEntry(packageFiles, item.entry);
     if (raw === undefined) {
       details.push(`Record policy binding entry "${item.entry}" is missing from artifact.`);
       continue;
@@ -97,7 +80,7 @@ export async function installPackageRecordPolicyData(
   }
 
   for (const item of policies) {
-    const raw = readJsonFromArtifact(artifactPath, item.entry);
+    const raw = readPackageJsonEntry(packageFiles, item.entry);
     if (raw === undefined) {
       details.push(`Record policy entry "${item.entry}" is missing from artifact.`);
       continue;

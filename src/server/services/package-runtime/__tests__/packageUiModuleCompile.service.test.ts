@@ -4,6 +4,7 @@ import path from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ensurePackageUiModuleDefaultExport,
+  hasPackageUiModuleDefaultExport,
   rewriteDefaultReExportFromNamedOnlyModule,
 } from '../../../../shared/packages/packageUiModuleExport';
 
@@ -12,6 +13,37 @@ describe('packageUiModuleExport', () => {
     const source = `import React from 'react';\nexport const GeneratedComponent = () => null;\n`;
     const prepared = ensurePackageUiModuleDefaultExport(source);
     expect(prepared).toContain('export default GeneratedComponent;');
+  });
+
+  it('leaves a bundle with export { X as default } alone, even when its text holds "export function"', () => {
+    // esbuild output of a page that shows sample code: the sample's export must not become a second default.
+    const source = [
+      'const SAMPLE = `export function verifyWebhook(body) {\\n  return true;\\n}`;',
+      'function SettingsPage() {',
+      '  return SAMPLE;',
+      '}',
+      'export {',
+      '  SettingsPage as default',
+      '};',
+      '',
+    ].join('\n');
+    expect(hasPackageUiModuleDefaultExport(source)).toBe(true);
+    expect(ensurePackageUiModuleDefaultExport(source)).toBe(source);
+  });
+
+  it('recognizes every form of default export', () => {
+    expect(hasPackageUiModuleDefaultExport('export default function Page() {}')).toBe(true);
+    expect(hasPackageUiModuleDefaultExport('function Page() {}\nexport { Page as default };')).toBe(true);
+    expect(hasPackageUiModuleDefaultExport('export { helper, Page as default, other };')).toBe(true);
+    expect(hasPackageUiModuleDefaultExport("export { default } from './Page';")).toBe(true);
+    expect(hasPackageUiModuleDefaultExport("export { default as Page } from './Page';")).toBe(false);
+    expect(hasPackageUiModuleDefaultExport('export { defaultValue, Page };')).toBe(false);
+    expect(hasPackageUiModuleDefaultExport('export const Page = () => null;')).toBe(false);
+  });
+
+  it('still adds a default export for a module with only a named export', () => {
+    const source = 'export function Page() {\n  return null;\n}\n';
+    expect(ensurePackageUiModuleDefaultExport(source)).toContain('export default Page;');
   });
 
   it('rewrites export { default } when the target module only has a named export', () => {

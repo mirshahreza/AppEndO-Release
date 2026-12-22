@@ -2,6 +2,7 @@
 @import "@heroui/react/styles";
 @import "animate.css";
 @import "./shared/ui/overlay-motion/overlayMotion.css";
+@import "./shared/theme/colorModes.css";
 
 /* The nearest `dir` decides. The built-in variants also match an element whose own area was set to the other
    direction (an English sample or a dashboard card inside a right-to-left page), which flipped its icons. */
@@ -1966,8 +1967,8 @@ header.admin-shell-chrome::before,
 
 .admin-sidebar-nav-search {
 	height: 1.875rem;
-	border: 1px solid color-mix(in srgb, #ffffff 88%, rgb(148 163 184 / 0.22));
-	background-color: color-mix(in srgb, #ffffff 78%, transparent);
+	border: 1px solid color-mix(in srgb, var(--color-white) 88%, rgb(148 163 184 / 0.22));
+	background-color: color-mix(in srgb, var(--color-white) 78%, transparent);
 	box-shadow: none;
 	transition:
 		background-color 0.22s ease,
@@ -1977,26 +1978,26 @@ header.admin-shell-chrome::before,
 
 .admin-sidebar-nav-search-addon {
 	color: rgb(148 163 184 / 0.78);
-	border-inline-end: 1px solid color-mix(in srgb, #ffffff 78%, rgb(148 163 184 / 0.18));
+	border-inline-end: 1px solid color-mix(in srgb, var(--color-white) 78%, rgb(148 163 184 / 0.18));
 	transition:
 		color 0.22s ease,
 		border-color 0.22s ease;
 }
 
 .admin-sidebar-nav-search:hover {
-	background-color: color-mix(in srgb, #ffffff 88%, transparent);
-	border-color: color-mix(in srgb, #ffffff 94%, rgb(148 163 184 / 0.16));
+	background-color: color-mix(in srgb, var(--color-white) 88%, transparent);
+	border-color: color-mix(in srgb, var(--color-white) 94%, rgb(148 163 184 / 0.16));
 }
 
 .admin-sidebar-nav-search:focus-within {
-	background-color: color-mix(in srgb, #ffffff 96%, transparent);
-	border-color: color-mix(in srgb, #ffffff 96%, rgb(226 232 240 / 0.45));
+	background-color: color-mix(in srgb, var(--color-white) 96%, transparent);
+	border-color: color-mix(in srgb, var(--color-white) 96%, rgb(226 232 240 / 0.45));
 	box-shadow: 0 1px 2px rgb(15 23 42 / 0.07), 0 1px 1px rgb(15 23 42 / 0.04);
 }
 
 .admin-sidebar-nav-search:focus-within .admin-sidebar-nav-search-addon {
 	color: rgb(100 116 139 / 0.92);
-	border-inline-end-color: color-mix(in srgb, #ffffff 88%, rgb(148 163 184 / 0.22));
+	border-inline-end-color: color-mix(in srgb, var(--color-white) 88%, rgb(148 163 184 / 0.22));
 }
 
 .admin-sidebar-nav-search [data-slot="input-wrapper"] {
@@ -2037,9 +2038,9 @@ header.admin-shell-chrome::before,
 	margin: 0;
 	padding-block: 9px;
 	padding-inline: 8px;
-	border: 1px solid color-mix(in srgb, var(--app-accent-500, #038387) 22%, white);
+	border: 1px solid color-mix(in srgb, var(--app-accent-500, #038387) 22%, var(--color-white));
 	border-radius: var(--app-radius-control, 6px);
-	background-color: color-mix(in srgb, #ffffff 82%, transparent);
+	background-color: color-mix(in srgb, var(--color-white) 82%, transparent);
 	background-image: none;
 	color: var(--color-nav-group-header);
 	font-size: 12px;
@@ -2100,12 +2101,12 @@ header.admin-shell-chrome::before,
 }
 
 .admin-nav-group-header:hover {
-	background-color: color-mix(in srgb, #ffffff 92%, transparent);
+	background-color: color-mix(in srgb, var(--color-white) 92%, transparent);
 	background-image: none;
 }
 
 .admin-nav-group-header[data-expanded="true"] {
-	background-color: color-mix(in srgb, #ffffff 97%, transparent);
+	background-color: color-mix(in srgb, var(--color-white) 97%, transparent);
 	background-image: none;
 }
 
@@ -2115,7 +2116,7 @@ header.admin-shell-chrome::before,
 
 .admin-nav-group-header:not([data-expanded="true"]):not([data-active="true"]) {
 	/* Quieter than the open group, still readable (AA) with every accent. */
-	color: color-mix(in srgb, var(--color-primary-600, var(--app-accent-600)) 45%, #475569);
+	color: color-mix(in srgb, var(--color-primary-600, var(--app-accent-600)) 45%, var(--color-slate-600));
 }
 
 .admin-nav-group-header[data-expanded="true"],

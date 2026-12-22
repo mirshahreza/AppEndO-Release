@@ -178,27 +178,3 @@ describe('requireFromPlatform', () => {
   });
 });
 
-describe('extractPackageFiles', () => {
-  it('extracts once per artifact and again when the artifact changes', async () => {
-    const fsMod = await import('node:fs');
-    const osMod = await import('node:os');
-    const pathMod = await import('node:path');
-    const AdmZipMod = (await import('adm-zip')).default;
-    const { extractPackageFiles } = await import('../packageServerModuleRuntime.service');
-    const root = fsMod.mkdtempSync(pathMod.join(osMod.tmpdir(), 'pkg-extract-'));
-    const zipA = new AdmZipMod();
-    zipA.addFile('db/install/a.sql', Buffer.from('select 1'));
-    const dir = extractPackageFiles(zipA, 'demo', '1.0.0', 'sig-a', root);
-    expect(fsMod.readFileSync(pathMod.join(dir, 'db/install/a.sql'), 'utf8')).toBe('select 1');
-
-    const zipB = new AdmZipMod();
-    zipB.addFile('db/install/b.sql', Buffer.from('select 2'));
-    expect(extractPackageFiles(zipB, 'demo', '1.0.0', 'sig-a', root)).toBe(dir);
-    expect(fsMod.existsSync(pathMod.join(dir, 'db/install/b.sql'))).toBe(false);
-
-    extractPackageFiles(zipB, 'demo', '1.0.0', 'sig-b', root);
-    expect(fsMod.existsSync(pathMod.join(dir, 'db/install/a.sql'))).toBe(false);
-    expect(fsMod.readFileSync(pathMod.join(dir, 'db/install/b.sql'), 'utf8')).toBe('select 2');
-    fsMod.rmSync(root, { recursive: true, force: true });
-  });
-});

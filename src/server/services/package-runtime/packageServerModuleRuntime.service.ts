@@ -1,9 +1,7 @@
 import { createRequire } from 'module';
-import fs from 'fs';
 import path from 'path';
-import AdmZip from 'adm-zip';
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
-import { packageDirs, readPackageIndex } from '../../../core/packages/PackageFileStore';
+import { openPackageFiles, packageFilesSignature, type PackageFiles } from './packageFiles.service';
 import type {
   CapabilityServerModule,
   CapabilitySessionContextKey,
@@ -112,43 +110,13 @@ export function requireFromPlatform(specifier: string, requires: NodeJS.Require[
   throw lastError;
 }
 
-export function resolveArtifactPath(packageId: string, version: string): string | null {
-  const entry = readPackageIndex().packages.find((pkg) => pkg.packageId === packageId);
-  const versionEntry = entry?.versions.find((item) => item.version === version);
-  if (!versionEntry?.artifactPath) return null;
-  return path.join(packageDirs.root, versionEntry.artifactPath.replace(/\\/g, '/'));
-}
-
-/**
- * Extracts the package zip once per artifact, so its server code can read its own files from disk.
- * `artifactSignature` changes when the same version is installed again from a different zip.
- */
-export function extractPackageFiles(
-  zip: AdmZip,
-  packageId: string,
-  version: string,
-  artifactSignature: string,
-  root = packageDirs.root,
-): string {
-  const dir = path.join(root, 'runtime', packageId, version);
-  const marker = path.join(dir, '.appendo-extracted');
-  const current = fs.existsSync(marker) ? fs.readFileSync(marker, 'utf8') : null;
-  if (current !== artifactSignature) {
-    fs.rmSync(dir, { recursive: true, force: true });
-    fs.mkdirSync(dir, { recursive: true });
-    zip.extractAllTo(dir, true);
-    fs.writeFileSync(marker, artifactSignature);
-  }
-  return dir;
-}
-
-function readServerModuleManifest(zip: AdmZip): {
+function readServerModuleManifest(files: PackageFiles): {
   serverModules: CapabilityServerModule[];
   sessionContextKeys: CapabilitySessionContextKey[];
 } {
-  const manifestEntry = zip.getEntry('package.json');
-  if (!manifestEntry) return { serverModules: [], sessionContextKeys: [] };
-  const manifest = JSON.parse(manifestEntry.getData().toString('utf8')) as {
+  const manifestText = files.readText('package.json');
+  if (!manifestText) return { serverModules: [], sessionContextKeys: [] };
+  const manifest = JSON.parse(manifestText) as {
     capabilities?: {
       server_modules?: CapabilityServerModule[];
       session_context?: CapabilitySessionContextKey[];
@@ -228,21 +196,23 @@ async function loadPackageModules(
   version: string,
   deps: RuntimeDeps,
 ): Promise<LoadedModule[]> {
-  const artifactPath = resolveArtifactPath(packageId, version);
-  if (!artifactPath) return [];
-  const zip = new AdmZip(artifactPath);
+  const files = openPackageFiles(packageId, version);
+  if (!files) {
+    logger.warn(
+      'PackageServerModules',
+      `${packageId}@${version} has no runtime folder and no zip; its server modules are not loaded.`,
+      { packageId, version },
+    );
+    return [];
+  }
   const loaded: LoadedModule[] = [];
-  const { serverModules, sessionContextKeys } = readServerModuleManifest(zip);
-  const artifactStat = fs.statSync(artifactPath);
-  const packageDir = serverModules.length
-    ? extractPackageFiles(zip, packageId, version, `${artifactStat.size}:${artifactStat.mtimeMs}`)
-    : '';
+  const { serverModules, sessionContextKeys } = readServerModuleManifest(files);
+  const packageDir = serverModules.length ? files.root : '';
   for (const serverModule of serverModules) {
-    const entry = zip.getEntry(serverModule.entry.replace(/\\/g, '/'));
-    if (!entry) {
+    const code = files.readText(serverModule.entry);
+    if (code == null) {
       throw new Error(`Server module entry "${serverModule.entry}" is missing from ${packageId}@${version}.`);
     }
-    const code = entry.getData().toString('utf8');
     const filename = `package-server-module/${packageId}@${version}/${serverModule.entry}`;
     const exports = evaluateServerModuleBundle(code, await preloadHostModules(code), filename);
     const sessionContext = exports.sessionContext && typeof exports.sessionContext === 'object'
@@ -274,15 +244,11 @@ async function loadPackageModules(
   return loaded;
 }
 
-/** One entry per enabled package: id, version and the artifact's size and time, so reinstalling the same version from a new zip reloads it. */
+/** One entry per enabled package: id, version and its files' signature, so reinstalling the same version reloads it. */
 export function enabledSignature(enabled: Map<string, string>): string {
   return [...enabled.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([id, v]) => {
-      const artifactPath = resolveArtifactPath(id, v);
-      const stat = artifactPath && fs.existsSync(artifactPath) ? fs.statSync(artifactPath) : null;
-      return `${id}@${v}#${stat ? `${stat.size}:${stat.mtimeMs}` : '-'}`;
-    })
+    .map(([id, v]) => `${id}@${v}#${packageFilesSignature(id, v)}`)
     .join('|');
 }
 

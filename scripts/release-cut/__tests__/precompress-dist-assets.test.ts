@@ -28,6 +28,13 @@ describe('precompress-dist-assets', () => {
     expect(br.equals(brSync)).toBe(true);
   });
 
+  it('uses brotli quality 6 and gzip level 6 by default for fast high-ratio precompression', () => {
+    const opts = brotliOptionsForSize(4096);
+    expect(opts.params?.[zlib.constants.BROTLI_PARAM_QUALITY]).toBe(6);
+    expect(opts.params?.[zlib.constants.BROTLI_PARAM_MODE]).toBe(zlib.constants.BROTLI_MODE_TEXT);
+    expect(GZIP_OPTIONS.level).toBe(6);
+  });
+
   it('writes .gz/.br siblings only for assets above the size threshold', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'precompress-'));
     tempDirs.push(root);

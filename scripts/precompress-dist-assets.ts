@@ -1,6 +1,7 @@
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { promisify } from 'util';
 import zlib from 'zlib';
 
@@ -13,13 +14,14 @@ import zlib from 'zlib';
 export const COMPRESSIBLE_EXTENSIONS = new Set(['.js', '.css', '.svg', '.json']);
 export const MIN_SIZE_BYTES = 1024; // matches the `compression` middleware's threshold
 
-export const GZIP_OPTIONS: zlib.ZlibOptions = { level: 9 };
+export const GZIP_OPTIONS: zlib.ZlibOptions = { level: 6 };
 
 export const GZIP_OPTIONS_FAST: zlib.ZlibOptions = { level: 6 };
 
 export const brotliOptionsForSize = (byteLength: number): zlib.BrotliOptions => ({
   params: {
-    [zlib.constants.BROTLI_PARAM_QUALITY]: 11,
+    [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT,
+    [zlib.constants.BROTLI_PARAM_QUALITY]: 6,
     [zlib.constants.BROTLI_PARAM_SIZE_HINT]: byteLength,
   },
 });
@@ -113,6 +115,7 @@ export async function precompressDistAssets(
     return { compressedCount: 0, totalRawBytes: 0, totalBrBytes: 0 };
   }
 
+  const startedAt = Date.now();
   const files = await walk(assetsDir);
   const stats = await mapWithConcurrency(files, concurrency, async (filePath) => {
     const raw = await fs.readFile(filePath);
@@ -142,8 +145,9 @@ export async function precompressDistAssets(
 
   const savedPct = totalRawBytes > 0 ? (100 * (1 - totalBrBytes / totalRawBytes)).toFixed(1) : '0';
   const fastNote = precompressFastRequested(env) ? ' fast mode' : '';
+  const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(2);
   console.log(
-    `[precompress]${fastNote} ${compressedCount} file(s) precompressed (.gz + .br). ${(totalRawBytes / 1e6).toFixed(2)}MB -> ${(totalBrBytes / 1e6).toFixed(2)}MB brotli (~${savedPct}% smaller).`,
+    `[precompress]${fastNote} ${compressedCount} file(s) precompressed (.gz + .br) in ${elapsedSec}s. ${(totalRawBytes / 1e6).toFixed(2)}MB -> ${(totalBrBytes / 1e6).toFixed(2)}MB brotli (~${savedPct}% smaller).`,
   );
 
   return { compressedCount, totalRawBytes, totalBrBytes };
@@ -153,7 +157,15 @@ const main = async (): Promise<void> => {
   await precompressDistAssets();
 };
 
-main().catch((error: unknown) => {
-  console.error('[precompress] Failed:', error);
-  process.exit(1);
-});
+const invokedAsCli = (): boolean => {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  return path.resolve(entry) === fileURLToPath(import.meta.url);
+};
+
+if (invokedAsCli()) {
+  main().catch((error: unknown) => {
+    console.error('[precompress] Failed:', error);
+    process.exit(1);
+  });
+}

@@ -1092,6 +1092,17 @@
     "risk": "write",
     "fields": [
       {
+        "name": "colorMode",
+        "type": "string",
+        "enum": [
+          "auto",
+          "dark",
+          "dim",
+          "light"
+        ],
+        "required": false
+      },
+      {
         "name": "layoutWidth",
         "type": "string",
         "enum": [

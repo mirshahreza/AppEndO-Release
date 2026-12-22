@@ -24,6 +24,8 @@ import {
   UiSwitch,
   TEXT_DEFAULT_CLASS,
   TEXT_MUTED_CLASS,
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
 } from '../../../shared/ui';
 import {
   ADMIN_SHELL_SIDEBAR_WIDTH_EXPANDED_DEFAULT_PX,
@@ -34,10 +36,54 @@ import {
 import { useAuth } from '../../../contexts/AuthContext';
 import { useOptionalCulture } from '../../../core/culture/CultureContext';
 import { useShellExperience } from '../../../contexts/ShellExperienceContext';
-import { fetchAppearanceSession } from '../../../shared/api/queries/appearance';
+import { fetchAppearanceSession, saveUserShellExperience } from '../../../shared/api/queries/appearance';
+import {
+  isColorModePreference,
+  setColorModePreference,
+  useColorModePreference,
+} from '../../../shared/theme/colorMode';
 import { appearanceLabel } from '../lib/appearanceCulture';
 
 const shellFieldSize = 'sm' as const;
+
+/** Personal Light / Dim / Dark / Auto (#116 step 7). Applies at once and is saved to the account. */
+const AppearanceColorModeCard: React.FC<{ label: (suffix: string, fallback: string) => string }> = ({ label }) => {
+  const colorMode = useColorModePreference();
+  return (
+    <div className={`mb-4 max-w-3xl rounded-lg border p-3 ${BORDER_DEFAULT_CLASS} ${SURFACE_BG_CLASS}`}>
+      <h3 className={`mb-2 text-xs font-semibold uppercase tracking-wider ${TEXT_DEFAULT_CLASS}`}>
+        {label('shell.colorMode.title', 'Color mode')}
+      </h3>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <p className={`text-xs ${TEXT_MUTED_CLASS}`}>
+          {label(
+            'shell.colorMode.description',
+            'Light, Dim or Dark for every page you open. Auto follows your device setting.',
+          )}
+        </p>
+        <UiSelect
+          className="w-full sm:max-w-[15rem]"
+          size={shellFieldSize}
+          value={colorMode}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (!isColorModePreference(next)) {
+              return;
+            }
+            setColorModePreference(next);
+            void saveUserShellExperience({ version: 1, colorMode: next }).catch(() => undefined);
+          }}
+          ariaLabel={label('shell.colorMode.aria', 'Color mode')}
+        >
+          <option value="light">{label('shell.colorMode.light', 'Light')}</option>
+          <option value="dim">{label('shell.colorMode.dim', 'Dim')}</option>
+          <option value="dark">{label('shell.colorMode.dark', 'Dark')}</option>
+          <option value="auto">{label('shell.colorMode.auto', 'Auto (device setting)')}</option>
+        </UiSelect>
+      </div>
+    </div>
+  );
+};
 
 const AppearanceSwitchRow: React.FC<{
   label: string;
@@ -317,6 +363,8 @@ export const AppearanceShellPreferencesPanel: React.FC<AppearanceShellPreference
           </div>
         </div>
       </div>
+
+      <AppearanceColorModeCard label={label} />
 
       {sessionQuery.isLoading ? (
         <p className="text-xs text-slate-500">{label('shell.loading', 'Loading shell preferences…')}</p>

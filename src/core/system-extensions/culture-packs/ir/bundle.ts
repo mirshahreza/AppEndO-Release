@@ -4707,7 +4707,7 @@ const bundle: Record<string, string> = {
   'apiCatalog.ops.core.appearance.setPortalDefaults.title': "پیش‌فرض چیدمان پورتال",
   'apiCatalog.ops.core.appearance.themePreset.examples': "رنگ‌های تم blue-core را نشان بده\nرنگ تأکیدی فیروزه‌ای من از چه رنگ‌هایی استفاده می‌کند؟",
   'apiCatalog.ops.core.appearance.themePreset.title': "رنگ‌های تم",
-  'apiCatalog.ops.core.appearance.updateMine.examples': "سایدبار من را جمع نگه دار\nصفحه را تمام‌عرض کن\nسایدبارم را باز کن",
+  'apiCatalog.ops.core.appearance.updateMine.examples': "سایدبار من را جمع نگه دار\nصفحه را تمام‌عرض کن\nسایدبارم را باز کن\nحالت تاریک را روشن کن",
   'apiCatalog.ops.core.appearance.updateMine.title': "تغییر چیدمان من",
   'apiCatalog.ops.core.components.addComment.examples': "روی داشبورد فروش نظر بگذار که عنوان نمودار اشتباه است\nروی صفحهٔ خانه یادداشت بگذار که لوگو خیلی بزرگ است",
   'apiCatalog.ops.core.components.addComment.title': "نظر روی کامپوننت",
@@ -11472,6 +11472,13 @@ const bundle: Record<string, string> = {
   'dashboardCanvas.toolbar.openRelated': "مرتبط: {name}",
   'dashboardCanvas.toolbar.showHidden': "نمایش ویجت‌های پنهان ({count})",
   'operations.scheduler.createSchedule': "ایجاد زمان‌بندی",
+  'appearance.shell.colorMode.aria': "حالت رنگ",
+  'appearance.shell.colorMode.auto': "خودکار (تنظیم دستگاه)",
+  'appearance.shell.colorMode.dark': "تاریک",
+  'appearance.shell.colorMode.description': "روشن، نیمه‌تاریک یا تاریک برای همهٔ صفحه‌هایی که باز می‌کنید. «خودکار» از تنظیم دستگاه شما پیروی می‌کند.",
+  'appearance.shell.colorMode.dim': "نیمه‌تاریک",
+  'appearance.shell.colorMode.light': "روشن",
+  'appearance.shell.colorMode.title': "حالت رنگ",
 };
 
 export default bundle;

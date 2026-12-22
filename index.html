@@ -310,6 +310,19 @@
           }
         } catch (e) {}
       })();
+      /* Paint the personal color mode before the splash (#116 step 7). Key: appendo-color-mode */
+      (function () {
+        try {
+          var mode = localStorage.getItem('appendo-color-mode');
+          if (mode === 'auto') {
+            mode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+          if (mode === 'dim' || mode === 'dark') {
+            document.documentElement.setAttribute('data-color-mode', mode);
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
       /* Mark portal routes before first paint so splash can skip the AppEnd flash. */
       (function () {
         try {

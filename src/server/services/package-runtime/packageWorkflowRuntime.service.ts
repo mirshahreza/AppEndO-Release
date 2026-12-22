@@ -1,8 +1,5 @@
-import fs from 'fs';
-import path from 'path';
-import AdmZip from 'adm-zip';
+import { openPackageFiles, type PackageFiles } from './packageFiles.service';
 import type { PackageManifest } from '../../../core/packages/PackageManifestValidator';
-import { packageDirs, readPackageIndex } from '../../../core/packages/PackageFileStore';
 import { importWorkflowDefinition } from '../../domain/workflow/portability/workflowDefinitionPortabilityService';
 import { findWorkflowDefinitionByScopeAndKey } from '../../domain/workflow/workflowDefinitionRepository';
 import { deleteWorkflowDefinition } from '../../domain/workflow/workflowDefinitionDeletionService';
@@ -12,24 +9,10 @@ type PackageWorkflowInstallResult =
   | { ok: true; installed: Array<{ scopeKey: string; key: string; definitionId: number }> }
   | { ok: false; error: string; details: string[] };
 
-function normalizeZipEntryName(entryName: string): string {
-  return entryName.replace(/\\/g, '/').replace(/^\.\//, '');
-}
-
-function resolveArtifactPath(packageId: string, version: string): string | null {
-  const index = readPackageIndex();
-  const entry = index.packages.find((pkg) => pkg.packageId === packageId);
-  const versionEntry = entry?.versions.find((item) => item.version === version);
-  if (!versionEntry?.artifactPath) return null;
-  return path.join(packageDirs.root, versionEntry.artifactPath.replace(/\\/g, '/'));
-}
-
-function readJsonFromArtifact(artifactPath: string, entryPath: string): unknown {
-  const zip = new AdmZip(artifactPath);
-  const normalized = normalizeZipEntryName(entryPath);
-  const entry = zip.getEntries().find((item) => normalizeZipEntryName(item.entryName) === normalized);
-  if (!entry || entry.isDirectory) return undefined;
-  return JSON.parse(entry.getData().toString('utf8'));
+/** Parsed JSON of a package file; undefined when the package has no such file. Throws on invalid JSON. */
+function readPackageJsonEntry(files: PackageFiles, entryPath: string): unknown {
+  const text = files.readText(entryPath);
+  return text == null ? undefined : JSON.parse(text);
 }
 
 /**
@@ -46,8 +29,8 @@ export async function installPackageWorkflows(
     return { ok: true, installed: [] };
   }
 
-  const artifactPath = resolveArtifactPath(packageId, version);
-  if (!artifactPath || !fs.existsSync(artifactPath)) {
+  const packageFiles = openPackageFiles(packageId, version);
+  if (!packageFiles) {
     return { ok: false, error: `Artifact for package "${packageId}"@${version} was not found.`, details: [] };
   }
 
@@ -58,7 +41,7 @@ export async function installPackageWorkflows(
     const scopeKey = (item.scopeKey || 'global').trim();
     const key = item.key.trim();
     try {
-      const raw = readJsonFromArtifact(artifactPath, item.entry);
+      const raw = readPackageJsonEntry(packageFiles, item.entry);
       if (raw === undefined) {
         details.push(`Workflow entry "${item.entry}" was not found in the artifact.`);
         continue;

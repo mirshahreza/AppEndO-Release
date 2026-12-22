@@ -8,12 +8,17 @@ export type SidebarCollapsePolicy = z.infer<typeof sidebarCollapsePolicySchema>;
 const shellLayoutWidthPreferenceSchema = z.enum(['fluid', 'bounded']);
 type ShellLayoutWidthPreference = z.infer<typeof shellLayoutWidthPreferenceSchema>;
 
+/** Personal color mode (#116 step 7). `auto` follows the operating system. */
+export const colorModePreferenceSchema = z.enum(['light', 'dim', 'dark', 'auto']);
+export type ColorModePreference = z.infer<typeof colorModePreferenceSchema>;
+
 /** Per-user override stored in USER attribute `shell_experience`. */
 export const userShellExperienceSchema = z.object({
   version: z.literal(SHELL_EXPERIENCE_SCHEMA_VERSION),
   sidebarCollapsed: z.boolean().nullable().optional(),
   layoutWidth: shellLayoutWidthPreferenceSchema.nullable().optional(),
   navExpandedGroups: z.array(z.string().min(1)).nullable().optional(),
+  colorMode: colorModePreferenceSchema.nullable().optional(),
 });
 
 export type UserShellExperience = z.infer<typeof userShellExperienceSchema>;

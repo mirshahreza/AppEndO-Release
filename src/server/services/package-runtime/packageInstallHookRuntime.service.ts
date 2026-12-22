@@ -1,8 +1,5 @@
-import fs from 'fs';
-import path from 'path';
-import AdmZip from 'adm-zip';
+import { openPackageFiles } from './packageFiles.service';
 import type { PackageManifest } from '../../../core/packages/PackageManifestValidator';
-import { packageDirs, readPackageIndex } from '../../../core/packages/PackageFileStore';
 import { invalidateBaseInfoOptionsCache } from '../baseInfoOptionsCache';
 import { createPackageInstallHookApi } from './packageInstallHookApi';
 import { transpileSandboxSource } from './sandboxTranspile';
@@ -19,26 +16,6 @@ type PackageInstallHookRunResult =
   | { ok: false; error: string; details?: string[] };
 
 const DEFAULT_HOOK_TIMEOUT_MS = 30_000;
-
-function normalizeZipEntryName(entryName: string): string {
-  return entryName.replace(/\\/g, '/').replace(/^\.\//, '');
-}
-
-function resolveArtifactPath(packageId: string, version: string): string | null {
-  const index = readPackageIndex();
-  const entry = index.packages.find((pkg) => pkg.packageId === packageId);
-  const versionEntry = entry?.versions.find((item) => item.version === version);
-  if (!versionEntry?.artifactPath) return null;
-  return path.join(packageDirs.root, versionEntry.artifactPath.replace(/\\/g, '/'));
-}
-
-function readSourceFromArtifact(artifactPath: string, entryPath: string): string | null {
-  const zip = new AdmZip(artifactPath);
-  const normalized = normalizeZipEntryName(entryPath);
-  const entry = zip.getEntries().find((item) => normalizeZipEntryName(item.entryName) === normalized);
-  if (!entry || entry.isDirectory) return null;
-  return entry.getData().toString('utf8');
-}
 
 /**
  * Install hook surface on the isolate engine. The hook gets `module` / `exports` and calls its
@@ -130,8 +107,8 @@ export async function runPackageInstallHooks(
     return { ok: true, executed: [], logs: [] };
   }
 
-  const artifactPath = resolveArtifactPath(packageId, version);
-  if (!artifactPath || !fs.existsSync(artifactPath)) {
+  const packageFiles = openPackageFiles(packageId, version);
+  if (!packageFiles) {
     return { ok: false, error: `Artifact for package "${packageId}"@${version} was not found.` };
   }
 
@@ -139,7 +116,7 @@ export async function runPackageInstallHooks(
   const logs: string[] = [];
 
   for (const hook of hooks) {
-    const source = readSourceFromArtifact(artifactPath, hook.entry);
+    const source = packageFiles.readText(hook.entry);
     if (!source) {
       return {
         ok: false,

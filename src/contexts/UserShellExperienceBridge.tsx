@@ -11,6 +11,7 @@ import {
   readStoredSidebarCollapsed,
 } from '../shared/ui/adminLayoutPreferences';
 import { isLoginPath } from '../shared/theme/accentThemePreference';
+import { setColorModePreference } from '../shared/theme/colorMode';
 import {
   ADMIN_SHELL_SIDEBAR_WIDTH_EXPANDED_DEFAULT_PX,
   applyAdminShellSidebarWidthCssVariables,
@@ -62,6 +63,10 @@ export const UserShellExperienceBridge = () => {
       appliedSessionRef.current = sessionQuery.data;
       skipNextPersistRef.current = hydratedUserIdRef.current !== currentUser.id;
       applySession(sessionQuery.data);
+      const savedColorMode = (sessionQuery.data as AppearanceSessionResponse).userExperience?.colorMode;
+      if (savedColorMode) {
+        setColorModePreference(savedColorMode);
+      }
       persistSidebarCollapsed(sessionQuery.data.effective.sidebarCollapsed);
       persistExpandedNavGroups(new Set(sessionQuery.data.effective.navExpandedGroups));
       hydratedUserIdRef.current = currentUser.id;

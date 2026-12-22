@@ -154,6 +154,40 @@ describe('appendo-platform pack dbObjects (#111)', () => {
   }, 60_000);
 });
 
+describe('appendo-platform pack public UI modules', () => {
+  it('lists uiPages with surface public and publicUiModules in public_ui_modules, and refuses an unknown key', () => {
+    const pkg = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-pack-public-'));
+    const repo = {
+      id: 'demo',
+      name: 'Demo',
+      version: '1.0.0',
+      requiredAppVersion: '>=0.0.1',
+      uiPages: [
+        { pageKey: 'demo-catalog', title: 'Catalog', entry: 'ui/CatalogPage.tsx', route: 'catalog', surface: 'public' },
+        { pageKey: 'demo-item', title: 'Item', entry: 'ui/ItemPage.tsx', route: 'items/:id' },
+        { pageKey: 'demo-admin', title: 'Admin', entry: 'ui/AdminPage.tsx', route: 'admin' },
+      ],
+      publicUiModules: ['demo-item'],
+    };
+    write(path.join(pkg, 'appendo.package.json'), JSON.stringify(repo));
+    for (const name of ['CatalogPage', 'ItemPage', 'AdminPage']) {
+      write(path.join(pkg, `ui/${name}.tsx`), `export default function ${name}() { return null; }\n`);
+    }
+
+    const ok = spawnSync(process.execPath, [bin, 'pack', '--package', pkg], { encoding: 'utf8' });
+    expect(ok.status, ok.stderr).toBe(0);
+    const manifest = JSON.parse(new AdmZip(path.join(pkg, 'dist/demo-1.0.0.zip')).readAsText('package.json'));
+    expect(validateManifest(manifest).errors).toEqual([]);
+    expect(manifest.capabilities.public_ui_modules).toEqual(['demo-catalog', 'demo-item']);
+
+    write(path.join(pkg, 'appendo.package.json'), JSON.stringify({ ...repo, publicUiModules: ['demo-missing'] }));
+    const bad = spawnSync(process.execPath, [bin, 'pack', '--package', pkg], { encoding: 'utf8' });
+    expect(bad.status).not.toBe(0);
+    expect(bad.stderr).toContain('demo-missing');
+    fs.rmSync(pkg, { recursive: true, force: true });
+  }, 120_000);
+});
+
 describe('resolvePlatformRegistryDefaultsRoot (#111)', () => {
   it('uses cwd/src/config/platform-registry, else config/platform-registry beside dist', async () => {
     const { resolvePlatformRegistryDefaultsRoot } = await import('../../../src/server/utils/clientDistPath');

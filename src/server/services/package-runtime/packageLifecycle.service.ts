@@ -38,6 +38,7 @@ import {
   removePluginUiRuntime,
   removeUnprotectedPackageRuntimeFiles,
 } from './packageUiRuntime.service';
+import { ensurePackageRuntimeFiles } from './packageFiles.service';
 import {
   extractPackageApiRuntime,
   removePluginApiRuntime,
@@ -457,6 +458,17 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
             'invalid_manifest',
             uiExtractResult.details,
             { uiRuntime: uiExtractResult.details },
+          );
+        }
+
+        // The whole package goes into its runtime folder: from here on every server runtime reads
+        // it there, and the zip is needed only to install again.
+        if (!ensurePackageRuntimeFiles(packageId, selected.version)) {
+          return await failInstall(
+            `Package "${packageId}"@${selected.version} could not be extracted into its runtime folder.`,
+            'invalid_manifest',
+            [],
+            {},
           );
         }
 

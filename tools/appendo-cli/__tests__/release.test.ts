@@ -198,3 +198,13 @@ describe('release: settings.json owner after the data source rename, fresh /api/
     expect(text).not.toContain("copy(path.join(src.root, 'public', 'release-info.json')");
   });
 });
+describe('appendo-server.sh: incremental slot dir sync preserves SLOT_COPY across deploys', () => {
+  it('excludes SLOT_COPY in copy_tree and uses incremental rsync --delete in copy_slot_dirs', async () => {
+    const fsMod = await import('node:fs');
+    const pathMod = await import('node:path');
+    const text = fsMod.readFileSync(pathMod.resolve(__dirname, '..', 'server', 'appendo-server.sh'), 'utf8');
+    expect(text).toContain('for p in ${PERSISTENT} ${SLOT_COPY} node_modules .lock-hash .appendo-workers-disabled logs; do ex+=');
+    expect(text).toContain("rsync -a --delete --exclude '/tmp/' --exclude '/locks/'");
+    expect(text).toContain('npm ci --omit=dev --prefer-offline --no-audit --no-fund');
+  });
+});

@@ -159,6 +159,8 @@ export const resetUserShellExperienceToPortalDefaults = async (
     return;
   }
 
+  // The reset is for layout only; the color mode is its own switch and stays (#116 step 7).
+  const existing = await readUserShellExperienceRow(userId);
   await upsertUserAttributeValue(
     definition.id,
     userId,
@@ -167,6 +169,7 @@ export const resetUserShellExperienceToPortalDefaults = async (
       sidebarCollapsed: null,
       layoutWidth: null,
       navExpandedGroups: null,
+      colorMode: existing?.colorMode ?? null,
     }),
     actorId(actor),
   );

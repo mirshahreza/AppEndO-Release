@@ -1,8 +1,5 @@
-import fs from 'fs';
-import path from 'path';
-import AdmZip from 'adm-zip';
+import { openPackageFiles, type PackageFiles } from './packageFiles.service';
 import type { PackageManifest } from '../../../core/packages/PackageManifestValidator';
-import { packageDirs, readPackageIndex } from '../../../core/packages/PackageFileStore';
 import { listInstalledObjectRegistriesForConflictScan, readObjectRegistry } from '../../domain/package-domain/objectRegistryRepository';
 import { getInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
 import type { PluginObjectRegistry } from '../../domain/package-domain/types';
@@ -33,24 +30,10 @@ type PackageEdgeDataInstallResult =
   | { ok: true; installed: PackageEdgeDataCreatedIds; created: PackageEdgeDataCreatedIds }
   | { ok: false; error: string; details: string[]; created: PackageEdgeDataCreatedIds };
 
-function normalizeZipEntryName(entryName: string): string {
-  return entryName.replace(/\\/g, '/').replace(/^\.\//, '');
-}
-
-function resolveArtifactPath(packageId: string, version: string): string | null {
-  const index = readPackageIndex();
-  const entry = index.packages.find((pkg) => pkg.packageId === packageId);
-  const versionEntry = entry?.versions.find((item) => item.version === version);
-  if (!versionEntry?.artifactPath) return null;
-  return path.join(packageDirs.root, versionEntry.artifactPath.replace(/\\/g, '/'));
-}
-
-function readJsonFromArtifact(artifactPath: string, entryPath: string): unknown {
-  const zip = new AdmZip(artifactPath);
-  const normalized = normalizeZipEntryName(entryPath);
-  const entry = zip.getEntries().find((item) => normalizeZipEntryName(item.entryName) === normalized);
-  if (!entry || entry.isDirectory) return undefined;
-  return JSON.parse(entry.getData().toString('utf8'));
+/** Parsed JSON of a package file; undefined when the package has no such file. Throws on invalid JSON. */
+function readPackageJsonEntry(files: PackageFiles, entryPath: string): unknown {
+  const text = files.readText(entryPath);
+  return text == null ? undefined : JSON.parse(text);
 }
 
 /** True when this package's own registry already records the object (reinstall / upgrade). */
@@ -96,8 +79,8 @@ export async function installPackageEdgeData(
     return { ok: true, installed: emptyCreated, created: emptyCreated };
   }
 
-  const artifactPath = resolveArtifactPath(packageId, version);
-  if (!artifactPath || !fs.existsSync(artifactPath)) {
+  const packageFiles = openPackageFiles(packageId, version);
+  if (!packageFiles) {
     return {
       ok: false,
       error: `Artifact for package "${packageId}"@${version} was not found.`,
@@ -118,7 +101,7 @@ export async function installPackageEdgeData(
       details.push(`Edge model "${item.id}" is already owned by package "${owner}".`);
       continue;
     }
-    const raw = readJsonFromArtifact(artifactPath, item.entry);
+    const raw = readPackageJsonEntry(packageFiles, item.entry);
     if (raw === undefined) {
       details.push(`Edge model entry "${item.entry}" is missing from artifact.`);
       continue;
@@ -148,7 +131,7 @@ export async function installPackageEdgeData(
       details.push(`Edge API "${item.id}" is already owned by package "${owner}".`);
       continue;
     }
-    const raw = readJsonFromArtifact(artifactPath, item.entry);
+    const raw = readPackageJsonEntry(packageFiles, item.entry);
     if (raw === undefined) {
       details.push(`Edge API entry "${item.entry}" is missing from artifact.`);
       continue;
@@ -181,7 +164,7 @@ export async function installPackageEdgeData(
   }
 
   for (const item of studioMetaEntries) {
-    const raw = readJsonFromArtifact(artifactPath, item.entry);
+    const raw = readPackageJsonEntry(packageFiles, item.entry);
     if (raw === undefined) {
       details.push(`Edge model studio-meta entry "${item.entry}" is missing from artifact.`);
       continue;

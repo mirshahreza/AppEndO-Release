@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Loader2, Shield } from 'lucide-react';
+import { Loader2, Save, Settings2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
 import {
   FK_REFERENTIAL_ACTIONS,
   type FkReferentialAction,
@@ -15,6 +17,15 @@ import {
   FormField,
   UiSelect,
 } from '../../../shared/ui';
+import { TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
+import {
+  ColumnMappingText,
+  DialogErrorText,
+  DialogFactList,
+  DialogHeaderTitle,
+  ignoreClose,
+} from './DialogParts';
+import { formatActionError } from '../lib/dialogMessage';
 
 type RelationsPhysicalRulesDialogProps = {
   open: boolean;
@@ -22,6 +33,8 @@ type RelationsPhysicalRulesDialogProps = {
   dataSourceId: string;
   elevated?: boolean;
   onClose: () => void;
+  /** The old constraint is gone but the new one was not created: reload the relations. */
+  onConstraintDropped?: () => void;
   onSaved: (next: {
     onDelete?: FkReferentialAction;
     onUpdate?: FkReferentialAction;
@@ -42,12 +55,17 @@ export const RelationsPhysicalRulesDialog: React.FC<RelationsPhysicalRulesDialog
   dataSourceId,
   elevated = false,
   onClose,
+  onConstraintDropped,
   onSaved,
 }) => {
+  const t = useOptionalCultureT();
   const dropMutation = useDropForeignKeyConstraintMutation();
   const addMutation = useAddForeignKeyConstraintMutation();
   const [onDelete, setOnDelete] = useState<'' | FkReferentialAction>('');
   const [onUpdate, setOnUpdate] = useState<'' | FkReferentialAction>('');
+  /** Set between the two steps, so a second save only creates the constraint again. */
+  const [constraintDropped, setConstraintDropped] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -56,6 +74,7 @@ export const RelationsPhysicalRulesDialog: React.FC<RelationsPhysicalRulesDialog
     }
     setOnDelete(toAction(relation.onDelete));
     setOnUpdate(toAction(relation.onUpdate));
+    setConstraintDropped(false);
     setError(null);
   }, [open, relation]);
 
@@ -64,22 +83,25 @@ export const RelationsPhysicalRulesDialog: React.FC<RelationsPhysicalRulesDialog
   }
 
   const constraintName = relation.constraintName?.trim() || '';
-  const isSubmitting = dropMutation.isPending || addMutation.isPending;
-  const name = constraintName || `${relation.fromColumn} → ${relation.toColumn}`;
+  const title = t('dataStudio.relation.rules.title');
 
   const handleSave = async () => {
-    setError(null);
-    if (!constraintName) {
-      setError('This physical relation has no constraint name to update.');
+    if (isSubmitting || !constraintName) {
       return;
     }
-
+    setError(null);
+    setIsSubmitting(true);
+    let dropped = constraintDropped;
     try {
-      await dropMutation.mutateAsync({
-        dataSourceId,
-        tableName: relation.fromTable,
-        constraintName,
-      });
+      if (!dropped) {
+        await dropMutation.mutateAsync({
+          dataSourceId,
+          tableName: relation.fromTable,
+          constraintName,
+        });
+        dropped = true;
+        setConstraintDropped(true);
+      }
       await addMutation.mutateAsync({
         dataSourceId,
         tableName: relation.fromTable,
@@ -96,105 +118,112 @@ export const RelationsPhysicalRulesDialog: React.FC<RelationsPhysicalRulesDialog
       });
       onClose();
     } catch (saveError) {
-      setError(
-        saveError instanceof Error
-          ? saveError.message
-          : 'Failed to update foreign-key rules.',
-      );
+      setError(formatActionError(saveError, t, 'dataStudio.relation.rules.failed'));
+      if (dropped) {
+        onConstraintDropped?.();
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
+
+  const renderRuleField = (
+    labelKey: string,
+    hintKey: string,
+    value: '' | FkReferentialAction,
+    onChange: (next: '' | FkReferentialAction) => void,
+  ) => (
+    <FormField label={t(labelKey)} hint={t(hintKey)}>
+      <UiSelect
+        size="sm"
+        value={value}
+        ariaLabel={t(labelKey)}
+        placeholder={t('dataStudio.relation.physical.defaultRule')}
+        disabled={isSubmitting}
+        className="w-full min-w-0"
+        onChange={(event) => onChange(event.target.value as '' | FkReferentialAction)}
+      >
+        {FK_REFERENTIAL_ACTIONS.map((action) => (
+          <option key={action} value={action}>{action}</option>
+        ))}
+      </UiSelect>
+    </FormField>
+  );
 
   return (
     <CreateEditModalShell
       size="md"
-      title="Edit relation rules"
-      subtitle={name}
-      subtitleTone="muted"
-      onClose={isSubmitting ? () => undefined : onClose}
-      onBackdropClick={isSubmitting ? () => undefined : onClose}
+      ariaLabel={title}
+      title={<DialogHeaderTitle icon={Settings2} title={title} />}
+      onClose={isSubmitting ? ignoreClose : onClose}
+      onBackdropClick={isSubmitting ? ignoreClose : onClose}
       closeOnEscape={!isSubmitting}
-      showCloseButton
+      showCloseButton={!isSubmitting}
       backdropClassName={elevated ? '!z-[540]' : undefined}
       footer={(
-        <AppButton
-          intent="primary"
-          size="sm"
-          disabled={isSubmitting || !constraintName}
-          onClick={() => { void handleSave(); }}
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Saving…
-            </>
-          ) : (
-            <>
-              <Check className="h-3.5 w-3.5" />
-              Save rules
-            </>
-          )}
-        </AppButton>
+        <>
+          <AppButton intent="cancel" size="sm" disabled={isSubmitting} onClick={onClose}>
+            <X className="h-3.5 w-3.5" />
+            {t('actions.cancel')}
+          </AppButton>
+          <AppButton
+            intent="primary"
+            size="sm"
+            disabled={isSubmitting || !constraintName}
+            onClick={() => { void handleSave(); }}
+          >
+            {isSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            {t(isSubmitting ? 'actions.saving' : 'dataStudio.relation.rules.save')}
+          </AppButton>
+        </>
       )}
     >
-      <div className="flex flex-col gap-3">
-        <p className="ps-[4px] text-[11px] text-slate-500">
-          Updates ON DELETE / ON UPDATE by recreating the database foreign-key constraint.
-        </p>
-
-        <div className="rounded-md border border-violet-100 bg-violet-50/60 px-3 py-2 font-mono text-[11px] text-violet-900">
-          <div className="flex items-center gap-1.5 font-sans text-xs font-semibold">
-            <Shield className="h-3.5 w-3.5" />
-            Mapping
-          </div>
-          <div className="mt-1">
-            {relation.fromTable}
-            .
-            {relation.fromColumn}
-            {' → '}
-            {relation.toTable}
-            .
-            {relation.toColumn}
-          </div>
+      <div className="flex flex-col gap-4">
+        <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.relation.rules.intro')}</p>
+        <DialogFactList
+          items={[
+            {
+              label: t('dataStudio.relation.convert.mapping'),
+              value: (
+                <ColumnMappingText
+                  fromTable={relation.fromTable}
+                  fromColumn={relation.fromColumn}
+                  toTable={relation.toTable}
+                  toColumn={relation.toColumn}
+                />
+              ),
+            },
+            {
+              label: t('dataStudio.relation.convert.constraint'),
+              value: constraintName
+                ? <bdi dir="ltr" className="break-all font-mono">{constraintName}</bdi>
+                : t('dataStudio.relation.convert.unnamed'),
+            },
+          ]}
+        />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {renderRuleField(
+            'dataStudio.relation.rules.onDelete',
+            'dataStudio.relation.rules.onDeleteHint',
+            onDelete,
+            setOnDelete,
+          )}
+          {renderRuleField(
+            'dataStudio.relation.rules.onUpdate',
+            'dataStudio.relation.rules.onUpdateHint',
+            onUpdate,
+            setOnUpdate,
+          )}
         </div>
-
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <FormField label="On delete" hint="Referential action when the parent row is deleted.">
-            <UiSelect
-              size="sm"
-              value={onDelete}
-              placeholder="Database default"
-              disabled={isSubmitting}
-              className="h-8 min-w-0 w-full text-[11px]"
-              onChange={(event) => {
-                setOnDelete(event.target.value as '' | FkReferentialAction);
-                setError(null);
-              }}
-            >
-              {FK_REFERENTIAL_ACTIONS.map((action) => (
-                <option key={action} value={action}>{action}</option>
-              ))}
-            </UiSelect>
-          </FormField>
-          <FormField label="On update" hint="Referential action when the parent key changes.">
-            <UiSelect
-              size="sm"
-              value={onUpdate}
-              placeholder="Database default"
-              disabled={isSubmitting}
-              className="h-8 min-w-0 w-full text-[11px]"
-              onChange={(event) => {
-                setOnUpdate(event.target.value as '' | FkReferentialAction);
-                setError(null);
-              }}
-            >
-              {FK_REFERENTIAL_ACTIONS.map((action) => (
-                <option key={action} value={action}>{action}</option>
-              ))}
-            </UiSelect>
-          </FormField>
-        </div>
-
-        {error ? <p className="ps-[4px] text-xs font-semibold text-rose-600">{error}</p> : null}
+        {!constraintName ? (
+          <DialogErrorText>{t('dataStudio.relation.error.noConstraintName')}</DialogErrorText>
+        ) : null}
+        {error ? (
+          <DialogErrorText>
+            {constraintDropped ? `${t('dataStudio.relation.rules.dropped')} ` : ''}
+            {error}
+          </DialogErrorText>
+        ) : null}
       </div>
     </CreateEditModalShell>
   );

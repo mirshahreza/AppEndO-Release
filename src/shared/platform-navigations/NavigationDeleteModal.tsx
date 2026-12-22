@@ -1,5 +1,6 @@
 import React from 'react';
 import { Loader2, Trash2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { AppButton, ConfirmDialogShell, DestructiveConfirmBody } from '../ui/index';
 
 type NavigationDeleteModalProps = {
@@ -27,6 +28,7 @@ export const NavigationDeleteModal: React.FC<NavigationDeleteModalProps> = ({
   isPrimaryNavigation = false,
   replacementNavigationId,
 }) => {
+  const t = useOptionalCultureT();
   if (!targetId) {
     return null;
   }
@@ -34,11 +36,12 @@ export const NavigationDeleteModal: React.FC<NavigationDeleteModalProps> = ({
   return (
     <ConfirmDialogShell
       size="md"
-      title="Delete navigation manifest"
+      title={t('confirmDelete.navigation.title')}
       icon={<Trash2 className="h-4 w-4" />}
       onClose={onCancel}
       closeOnEscape={closeOnEscape}
       backdropClassName={backdropClassName}
+      isConfirming={isDeleting}
       error={deleteError}
       footer={(
         <div
@@ -51,9 +54,9 @@ export const NavigationDeleteModal: React.FC<NavigationDeleteModalProps> = ({
             event.stopPropagation();
           }}
         >
-          <AppButton intent="cancel" size="sm" onClick={onCancel} disabled={isDeleting}>
+          <AppButton intent="cancel" size="sm" onClick={onCancel} disabled={isDeleting} autoFocus>
             <X className="h-3.5 w-3.5" />
-            Cancel
+            {t('actions.cancel')}
           </AppButton>
           <AppButton
             intent="destructive"
@@ -67,12 +70,12 @@ export const NavigationDeleteModal: React.FC<NavigationDeleteModalProps> = ({
             {isDeleting ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Deleting…
+                {t('actions.deleting')}
               </>
             ) : (
               <>
                 <Trash2 className="h-3.5 w-3.5" />
-                Delete
+                {t('confirmDelete.navigation.title')}
               </>
             )}
           </AppButton>
@@ -80,17 +83,17 @@ export const NavigationDeleteModal: React.FC<NavigationDeleteModalProps> = ({
       )}
     >
       <DestructiveConfirmBody
-        question="Are you sure you want to delete this navigation manifest?"
+        question={t('confirmDelete.navigation.question')}
         entityName={targetId}
         extra={isPrimaryNavigation ? (
           <p className="text-start text-xs leading-relaxed text-amber-800">
             {replacementNavigationId ? (
               <>
-                This is the portal primary menu. Shell references will switch to{' '}
-                <span className="font-mono font-semibold">{replacementNavigationId}</span>.
+                {t('confirmDelete.navigation.primarySwitches')}{' '}
+                <bdi className="font-mono font-semibold">{replacementNavigationId}</bdi>
               </>
             ) : (
-              'This is the portal primary menu. Shell navigation will be cleared until you create or assign another manifest.'
+              t('confirmDelete.navigation.primaryCleared')
             )}
           </p>
         ) : null}

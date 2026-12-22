@@ -115,9 +115,8 @@ function setCurrent(serverRoot: string, version: string): void {
 export type DefaultPackage = { id: string; version: string };
 
 /**
- * Packages a fresh Hawiety drop installs together. Voting and CMS stay their own
+ * Packages a fresh product drop installs together. They stay their own
  * ZIPs; this list is what a new server enables before anyone installs a package by hand.
- * Remote Hubs stays in the set with them.
  */
 export function readDefaultPackages(releaseDir: string): DefaultPackage[] {
   const file = path.join(releaseDir, 'default-packages.json');

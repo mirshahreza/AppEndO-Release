@@ -1,4 +1,6 @@
 import React, { Suspense, lazy } from 'react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { cn } from '../../lib/utils';
 import type { BaseInfoEditForm } from '../api/contracts/base-info/editForm';
 import {
   RECORD_FORM_SIDE_PANEL_WIDTH_PX,
@@ -6,7 +8,6 @@ import {
   type CrudSetGridColumn,
 } from '../../domain/component-designer/crudSetSpec';
 
-const BASE_INFO_SIDE_PANEL_TITLE = 'Status & display';
 import { UiColorField } from '../../components/ui/UiColorField';
 import { CrudSetConfigCheckbox } from './CrudSetConfigCheckbox';
 import { FormField, FormSection } from './FormSection';
@@ -27,6 +28,8 @@ export type BaseInfoFormFieldsProps = {
   isCreateMode: boolean;
   parentDisplayValue: string;
   titleFieldError?: string | null;
+  /** Save error that belongs to no single field; shows above the main fields. */
+  formError?: string | null;
 };
 
 const NOTE_TEXTAREA_ROWS = 2;
@@ -58,7 +61,9 @@ export const BaseInfoFormFields: React.FC<BaseInfoFormFieldsProps> = ({
   isCreateMode,
   parentDisplayValue,
   titleFieldError,
+  formError,
 }) => {
+  const t = useOptionalCultureT();
   const setScalar = (key: keyof BaseInfoEditForm, value: string) => {
     patchForm(onFormChange, (previous) => ({ ...previous, [key]: value }));
   };
@@ -67,7 +72,7 @@ export const BaseInfoFormFields: React.FC<BaseInfoFormFieldsProps> = ({
 
   const titleField = (
     <FormField
-      label="Title (canonical)"
+      label={t('baseInfo.fields.title')}
       required
       invalid={Boolean(titleFieldError)}
       error={titleFieldError ?? undefined}
@@ -75,128 +80,133 @@ export const BaseInfoFormFields: React.FC<BaseInfoFormFieldsProps> = ({
       <UiInput
         size="sm"
         value={form.title}
-        ariaLabel="Title (canonical)"
+        ariaLabel={t('baseInfo.fields.title')}
         onChange={(event) => setScalar('title', event.target.value)}
       />
     </FormField>
   );
 
+  // Stacks by its own width, not the viewport: the form also sits in narrow dialogs.
   return (
-    <div
-      className="flex min-h-0 min-w-0 flex-1 items-stretch overflow-hidden"
-      data-testid="record-form"
-      data-docked="true"
-    >
-      <div className={RECORD_FORM_DOCKED_MAIN_CLASS} data-testid="record-form-main">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-col gap-3">
-            {isCreateMode ? (
-              <FormField label="Child digits">
-                <UiInput
-                  size="sm"
-                  autoDir={false}
-                  value={form.childDigits}
-                  ariaLabel="Child digits"
-                  onChange={(event) => setScalar('childDigits', event.target.value)}
+    <div className="@container flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden">
+      <div
+        className="flex min-h-0 min-w-0 flex-1 flex-col items-stretch overflow-y-auto @min-[640px]:flex-row @min-[640px]:overflow-hidden"
+        data-testid="record-form"
+        data-docked="true"
+      >
+        <div className={cn(RECORD_FORM_DOCKED_MAIN_CLASS, '@max-[640px]:flex-none @max-[640px]:overflow-visible')} data-testid="record-form-main">
+          {formError ? (
+            <p role="alert" className="mb-2 text-xs font-semibold text-rose-600"><bdi>{formError}</bdi></p>
+          ) : null}
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-3">
+              {isCreateMode ? (
+                <FormField label={t('baseInfo.fields.childDigits')}>
+                  <UiInput
+                    size="sm"
+                    dir="ltr"
+                    value={form.childDigits}
+                    ariaLabel={t('baseInfo.fields.childDigits')}
+                    onChange={(event) => setScalar('childDigits', event.target.value)}
+                  />
+                </FormField>
+              ) : null}
+              {titleField}
+              <FormField label={t('baseInfo.fields.note')}>
+                <UiTextarea
+                  value={form.note}
+                  ariaLabel={t('baseInfo.fields.note')}
+                  rows={NOTE_TEXTAREA_ROWS}
+                  onChange={(event) => setScalar('note', event.target.value)}
                 />
               </FormField>
-            ) : null}
-            {titleField}
-            <FormField label="Note (canonical)">
-              <UiTextarea
-                value={form.note}
-                ariaLabel="Note (canonical)"
-                rows={NOTE_TEXTAREA_ROWS}
-                onChange={(event) => setScalar('note', event.target.value)}
+            </div>
+
+            <FormSection
+              title={t('baseInfo.fields.presentation')}
+              divided
+              hint={t('baseInfo.fields.presentationHint')}
+            >
+              <FormField label={t('baseInfo.fields.metadata')}>
+                <UiTextarea
+                  value={form.metadata}
+                  ariaLabel={t('baseInfo.fields.metadata')}
+                  rows={NOTE_TEXTAREA_ROWS}
+                  dir="ltr"
+                  className="font-mono"
+                  onChange={(event) => setScalar('metadata', event.target.value)}
+                />
+              </FormField>
+              <FormField label={t('baseInfo.fields.uiHtml')}>
+                <Suspense fallback={<div className="min-h-8 w-full" aria-hidden />}>
+                  <DesignerCodeEditorField
+                    language="html"
+                    value={form.uiHtml}
+                  onChange={(html) => setScalar('uiHtml', html)}
+                  editorHeight={UI_HTML_EDITOR_HEIGHT_PX}
+                  lineNumbers
+                  wordWrap
+                  minimap={false}
+                  aiAssist={false}
+                  ariaLabel={t('baseInfo.fields.uiHtml')}
+                  placeholder='<i data-lucide="User"></i>'
+                  className="min-w-0"
+                />
+                </Suspense>
+              </FormField>
+            </FormSection>
+          </div>
+        </div>
+
+        <aside
+          className="flex w-full shrink-0 flex-col self-stretch border-t border-[color:var(--app-inspector-rail-border)] @min-[640px]:min-h-0 @min-[640px]:w-[var(--record-form-side-width)] @min-[640px]:overflow-hidden @min-[640px]:border-s @min-[640px]:border-t-0"
+          style={{ '--record-form-side-width': `${RECORD_FORM_SIDE_PANEL_WIDTH_PX}px`, backgroundColor: sideFill } as React.CSSProperties}
+          data-testid="record-form-side"
+          data-placement="end"
+          data-docked="true"
+        >
+          <div className="flex h-9 shrink-0 items-center border-b border-slate-200 px-3">
+            <h3 className={INSPECTOR_RAIL_TITLE_CLASS}>{t('baseInfo.fields.statusAndDisplay')}</h3>
+          </div>
+          <div className="flex flex-col gap-3 p-3 @min-[640px]:min-h-0 @min-[640px]:flex-1 @min-[640px]:overflow-y-auto">
+            <FormField label={t('baseInfo.fields.parent')}>
+              <p className="text-sm text-slate-700">{parentDisplayValue}</p>
+            </FormField>
+            <CrudSetConfigCheckbox
+              label={t('baseInfo.fields.active')}
+              checked={form.isActive}
+              control="checkbox"
+              onChange={(next) => patchForm(onFormChange, (previous) => ({ ...previous, isActive: next }))}
+            />
+            <FormField label={t('baseInfo.fields.viewOrder')}>
+              <UiInput
+                size="sm"
+                dir="ltr"
+                value={form.viewOrder}
+                ariaLabel={t('baseInfo.fields.viewOrder')}
+                onChange={(event) => setScalar('viewOrder', event.target.value)}
+              />
+            </FormField>
+            <FormField label={t('baseInfo.fields.value')}>
+              <UiInput
+                size="sm"
+                dir="ltr"
+                value={form.value}
+                ariaLabel={t('baseInfo.fields.value')}
+                onChange={(event) => setScalar('value', event.target.value)}
+              />
+            </FormField>
+            <FormField label={t('baseInfo.fields.uiColor')}>
+              <UiColorField
+                value={form.uiColor}
+                ariaLabel={t('baseInfo.fields.uiColor')}
+                clearable
+                onChange={(next) => setScalar('uiColor', next)}
               />
             </FormField>
           </div>
-
-          <FormSection
-            title="Presentation"
-            ink="contrast"
-            divided
-            hint="Optional JSON metadata and HTML used on catalog cards and rich cells."
-          >
-            <FormField label="Metadata">
-              <UiTextarea
-                value={form.metadata}
-                ariaLabel="Metadata"
-                rows={NOTE_TEXTAREA_ROWS}
-                autoDir={false}
-                className="font-mono"
-                onChange={(event) => setScalar('metadata', event.target.value)}
-              />
-            </FormField>
-            <FormField label="UI Html">
-              <Suspense fallback={<div className="min-h-8 w-full" aria-hidden />}>
-                <DesignerCodeEditorField
-                  language="html"
-                  value={form.uiHtml}
-                onChange={(html) => setScalar('uiHtml', html)}
-                editorHeight={UI_HTML_EDITOR_HEIGHT_PX}
-                lineNumbers
-                wordWrap
-                minimap={false}
-                aiAssist={false}
-                ariaLabel="UI Html"
-                placeholder='<i data-lucide="User"></i>'
-                className="min-w-0"
-              />
-              </Suspense>
-            </FormField>
-          </FormSection>
-        </div>
+        </aside>
       </div>
-
-      <aside
-        className="flex min-h-0 shrink-0 flex-col self-stretch overflow-hidden border-s border-[color:var(--app-inspector-rail-border)]"
-        style={{ width: RECORD_FORM_SIDE_PANEL_WIDTH_PX, backgroundColor: sideFill }}
-        data-testid="record-form-side"
-        data-placement="end"
-        data-docked="true"
-      >
-        <div className="flex h-9 shrink-0 items-center border-b border-slate-200 px-3">
-          <h3 className={INSPECTOR_RAIL_TITLE_CLASS}>{BASE_INFO_SIDE_PANEL_TITLE}</h3>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
-          <FormField label="Parent">
-            <p className="text-sm text-slate-700">{parentDisplayValue}</p>
-          </FormField>
-          <CrudSetConfigCheckbox
-            label="Active"
-            checked={form.isActive}
-            control="checkbox"
-            onChange={(next) => patchForm(onFormChange, (previous) => ({ ...previous, isActive: next }))}
-          />
-          <FormField label="View order">
-            <UiInput
-              size="sm"
-              autoDir={false}
-              value={form.viewOrder}
-              ariaLabel="View order"
-              onChange={(event) => setScalar('viewOrder', event.target.value)}
-            />
-          </FormField>
-          <FormField label="Value">
-            <UiInput
-              size="sm"
-              autoDir={false}
-              value={form.value}
-              ariaLabel="Value"
-              onChange={(event) => setScalar('value', event.target.value)}
-            />
-          </FormField>
-          <FormField label="UI color">
-            <UiColorField
-              value={form.uiColor}
-              ariaLabel="UI color"
-              clearable
-              onChange={(next) => setScalar('uiColor', next)}
-            />
-          </FormField>
-        </div>
-      </aside>
     </div>
   );
 };

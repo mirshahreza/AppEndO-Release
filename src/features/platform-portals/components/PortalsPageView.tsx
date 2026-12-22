@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Copy, Loader2, Lock, Plus, Save, Trash2, X } from 'lucide-react';
-import { formatQueryError, formatApiErrorMessage, isApiError } from '../../../shared/api/client';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { Copy, LayoutGrid, Loader2, Lock, Plus, Save, Trash2, X } from 'lucide-react';
+import { formatQueryError } from '../../../shared/api/client';
 import { useComponentDesignerDraftsQuery } from '../../../shared/api/queries/component-designer';
 import type { DesignerVersionSummary } from '../../../shared/api/queries/component-designer';
 import type {
@@ -33,12 +34,10 @@ import {
   UrlSegmentSlugInput,
   resolveFormFieldPairGridClass,
   FORM_THEME_INK_TITLE_CLASS,
-  showAppFeedbackToast,
   ListPageToolbarFrame,
   ListPageShell,
 } from '../../../shared/ui';
 import {
-  CREATE_EDIT_MODAL_BODY_INNER_CLASS,
   PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS,
   PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
   PAGE_TOOLBAR_SINGLE_ROW_CLASS,
@@ -75,6 +74,11 @@ import {
   normalizePortalAllowedCultures,
   normalizePortalDefaultCulture,
 } from '../../../shared/api/contracts/platform/portalAllowedCultures';
+import {
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 /** Select value for "use the app default"; never a culture id (those start with a letter). */
 const APP_DEFAULT_CULTURE_OPTION = '_app-default';
@@ -98,21 +102,9 @@ type PortalsPageViewProps = {
 
 const APPLICATION_FORM_CONTROL_CLASS = 'min-w-0 w-full !h-8 !min-h-8';
 const APPLICATION_FORM_STATIC_CONTROL_CLASS =
-  'flex h-8 w-full items-center rounded-md border border-indigo-100 bg-white px-3 text-sm text-slate-700';
+  cn('flex h-8 w-full items-center rounded-md border border-indigo-100 px-3 text-sm', SURFACE_BG_CLASS, TEXT_DEFAULT_CLASS);
 
 const MODAL_MUTATION_OPTIONS = { suppressFormError: true } as const;
-
-function formatPortalMutationError(caught: unknown, fallback: string): string {
-  if (isApiError(caught)) {
-    return formatApiErrorMessage(caught);
-  }
-
-  return caught instanceof Error ? caught.message : fallback;
-}
-
-function showPortalFormError(message: string): void {
-  showAppFeedbackToast(message, { type: 'error' });
-}
 
 function suggestDuplicateDefaults(
   source: ExperienceManifestPortal,
@@ -148,6 +140,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
   const [duplicateTarget, setDuplicateTarget] = useState<ExperienceManifestPortal | null>(null);
   const [duplicateSegmentInput, setDuplicateSegmentInput] = useState('');
   const [duplicateNameInput, setDuplicateNameInput] = useState('');
+  const [portalFormError, setPortalFormError] = useState<string | null>(null);
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [accessTarget, setAccessTarget] = useState<ExperienceManifestPortal | null>(null);
   const [navigationsTarget, setNavigationsTarget] = useState<ExperienceManifestPortal | null>(null);
@@ -325,12 +318,20 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
       setDuplicateNameInput('');
       setDuplicateError(null);
     } catch (caught) {
-      setDuplicateError(formatPortalMutationError(caught, t('portals.duplicateFailed')));
+      setDuplicateError(formatDeleteErrorMessage(caught, t, 'portals.duplicateFailed'));
     }
   };
 
+  const closePortalModal = () => {
+    setModal(null);
+    setPendingLogoFile(null);
+    setPendingAssistantIconFile(null);
+    setPortalFormError(null);
+  };
+
   const submitApplication = async () => {
-    if (!modal || isSystemProtected) return;
+    if (!modal || isSystemProtected || page.isSaving) return;
+    setPortalFormError(null);
 
     const segment = modal.form.segment.trim();
     const name = modal.form.name.trim();
@@ -341,28 +342,28 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
         modal.mode === 'create' ? knownCultureIds : [],
       );
       if (segmentError) {
-        showPortalFormError(segmentError);
+        setPortalFormError(segmentError);
         return;
       }
     }
     if (!name) {
-      showPortalFormError(t('portals.nameRequired'));
+      setPortalFormError(t('portals.nameRequired'));
       return;
     }
 
     if (isRedirectActive) {
       if (!modal.form.redirectToSegment?.trim()) {
-        showPortalFormError(t('portals.redirectTargetApplicationRequired'));
+        setPortalFormError(t('portals.redirectTargetApplicationRequired'));
         return;
       }
       if (!modal.form.redirectToCulture?.trim()) {
-        showPortalFormError(t('portals.redirectTargetCultureRequired'));
+        setPortalFormError(t('portals.redirectTargetCultureRequired'));
         return;
       }
     } else {
       const layoutKey = modal.form.shellKey.trim() || segment;
       if (!layoutKey) {
-        showPortalFormError(t('portals.layoutRequired'));
+        setPortalFormError(t('portals.layoutRequired'));
         return;
       }
     }
@@ -371,7 +372,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
       (application, index) => application.segment === segment && application.segment !== modal.segment,
     );
     if (duplicate) {
-      showPortalFormError(t('portals.segmentAlreadyUsed').replace('{segment}', segment));
+      setPortalFormError(t('portals.segmentAlreadyUsed').replace('{segment}', segment));
       return;
     }
 
@@ -433,7 +434,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
             segment: nextApplication.segment,
             form: nextApplication,
           });
-          showPortalFormError(formatPortalMutationError(caught, t('portals.logoUploadFailed')));
+          setPortalFormError(formatDeleteErrorMessage(caught, t, 'portals.logoUploadFailed'));
           return;
         }
       }
@@ -451,7 +452,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
             segment: nextApplication.segment,
             form: nextApplication,
           });
-          showPortalFormError(formatPortalMutationError(caught, t('portals.assistantIconUploadFailed')));
+          setPortalFormError(formatDeleteErrorMessage(caught, t, 'portals.assistantIconUploadFailed'));
           return;
         }
       }
@@ -465,11 +466,9 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
         );
       }
 
-      setModal(null);
-      setPendingLogoFile(null);
-      setPendingAssistantIconFile(null);
+      closePortalModal();
     } catch (caught) {
-      showPortalFormError(formatPortalMutationError(caught, t('portals.saveFailed')));
+      setPortalFormError(formatDeleteErrorMessage(caught, t, 'portals.saveFailed'));
     }
   };
 
@@ -537,28 +536,39 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
 
       {modal ? (
         <CreateEditModalShell
-          title={modal.mode === 'create' ? t('portals.addPortal') : t('portals.editPortal')}
+          ariaLabel={t(modal.mode === 'create' ? 'portals.addPortal' : 'portals.editPortal')}
+          title={(
+            <span className="flex items-center gap-2">
+              <LayoutGrid className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+              {t(modal.mode === 'create' ? 'portals.addPortal' : 'portals.editPortal')}
+            </span>
+          )}
           size="3xl"
-          onClose={() => {
-            setModal(null);
-            setPendingLogoFile(null);
-            setPendingAssistantIconFile(null);
-          }}
+          onClose={page.isSaving ? () => undefined : closePortalModal}
           closeOnEscape={false}
           footerClassName="!mt-0"
           footer={isSystemProtected ? undefined : (
-            <AppButton
-              intent="primary"
-              size="sm"
-              disabled={page.isSaving}
-              onClick={() => { void submitApplication(); }}
-            >
-              {page.isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-              {page.isSaving ? t('actions.saving') : t('actions.save')}
-            </AppButton>
+            <>
+              <AppButton intent="cancel" size="sm" disabled={page.isSaving} onClick={closePortalModal}>
+                <X className="h-3.5 w-3.5" />
+                {t('actions.cancel')}
+              </AppButton>
+              <AppButton
+                intent="primary"
+                size="sm"
+                disabled={page.isSaving}
+                onClick={() => { void submitApplication(); }}
+              >
+                {page.isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                {page.isSaving ? t('actions.saving') : t('actions.save')}
+              </AppButton>
+            </>
           )}
         >
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-3">
+            {portalFormError ? (
+              <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{portalFormError}</bdi></p>
+            ) : null}
             <fieldset
               disabled={isSystemProtected}
               className="m-0 min-w-0 border-0 p-0"
@@ -587,23 +597,23 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
               ) : null}
 
               <div className={`flex flex-col gap-1 px-[15px] py-4 ${formFieldsLocked ? 'opacity-60' : ''}`}>
-                <FormSection title={t('portals.basicsSection')} ink="accent">
+                <FormSection title={t('portals.basicsSection')}>
                   <div className={resolveFormFieldPairGridClass(true)}>
                     <FormField label={t('portals.urlSegment')} className={segmentFieldLocked ? 'opacity-60' : undefined}>
                       {isHomeForm ? (
                         <div className={APPLICATION_FORM_STATIC_CONTROL_CLASS}>
                           <code className="text-xs text-indigo-700">/</code>
-                          <span className="ms-2 text-xs text-slate-500">{modal.form.name}</span>
+                          <span className={cn('ms-2 text-xs', TEXT_MUTED_CLASS)}>{modal.form.name}</span>
                         </div>
                       ) : isStudioForm && modal.mode === 'edit' ? (
                         <div className={APPLICATION_FORM_STATIC_CONTROL_CLASS}>
                           <code className="text-xs text-indigo-700">/studio</code>
-                          <span className="ms-2 text-xs text-slate-500">{t('portals.builtinStudio')}</span>
+                          <span className={cn('ms-2 text-xs', TEXT_MUTED_CLASS)}>{t('portals.builtinStudio')}</span>
                         </div>
                       ) : isComponentAloneForm && modal.mode === 'edit' ? (
                         <div className={APPLICATION_FORM_STATIC_CONTROL_CLASS}>
                           <code className="text-xs text-indigo-700">/component-alone</code>
-                          <span className="ms-2 text-xs text-slate-500">{t('portals.builtinComponentAlone')}</span>
+                          <span className={cn('ms-2 text-xs', TEXT_MUTED_CLASS)}>{t('portals.builtinComponentAlone')}</span>
                         </div>
                       ) : (
                         <UrlSegmentSlugInput
@@ -695,7 +705,6 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
                 <FormSection
                   title={t('portals.redirectSection')}
                   hint={t('portals.redirectHelper')}
-                  ink="contrast"
                   divided
                 >
                   <div className={resolveFormFieldPairGridClass(true)}>
@@ -746,7 +755,6 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
                 <FormSection
                   title={t(columnCommonKey('layout'))}
                   hint={t('portals.layoutHelper')}
-                  ink="accent"
                   divided
                   className={bodyFieldsLocked ? 'opacity-60' : undefined}
                 >
@@ -757,14 +765,14 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
                           <code className="font-mono text-xs text-indigo-700">
                             {formatPortalLayoutDisplay(modal.form)}
                           </code>
-                          <span className="ms-2 text-xs text-slate-500">{t('portals.builtinAdminLayout')}</span>
+                          <span className={cn('ms-2 text-xs', TEXT_MUTED_CLASS)}>{t('portals.builtinAdminLayout')}</span>
                         </div>
                       ) : isComponentAloneForm && modal.mode === 'edit' ? (
                         <div className={APPLICATION_FORM_STATIC_CONTROL_CLASS}>
                           <code className="font-mono text-xs text-indigo-700">
                             {formatPortalLayoutDisplay(modal.form)}
                           </code>
-                          <span className="ms-2 text-xs text-slate-500">{t('portals.builtinComponentAloneLayout')}</span>
+                          <span className={cn('ms-2 text-xs', TEXT_MUTED_CLASS)}>{t('portals.builtinComponentAloneLayout')}</span>
                         </div>
                       ) : (
                         <div className="min-w-0 w-full">
@@ -785,7 +793,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
                               </option>
                             ))}
                           </UiSelect>
-                          <p className="mt-[2px] ps-[4px] font-mono text-[10px] text-slate-400">
+                          <p className={cn('mt-[2px] ps-[4px] font-mono text-xs', TEXT_MUTED_CLASS)}>
                             {formatPortalLayoutComponentPath(resolvePortalLayoutDesignerKey(modal.form))}
                           </p>
                         </div>
@@ -831,7 +839,6 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
                 <FormSection
                   title={t('portals.allowedCulturesSection')}
                   hint={t('portals.allowedCulturesHelper')}
-                  ink="contrast"
                   divided
                   className={bodyFieldsLocked ? 'opacity-60' : undefined}
                 >
@@ -935,13 +942,18 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
 
       {duplicateTarget ? (
         <CreateEditModalShell
-          title={t('actions.duplicateApplication')}
+          ariaLabel={t('actions.duplicateApplication')}
+          title={(
+            <span className="flex items-center gap-2">
+              <Copy className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+              {t('actions.duplicateApplication')}
+            </span>
+          )}
           size="sm"
-          onClose={() => setDuplicateTarget(null)}
-          onBackdropClick={() => setDuplicateTarget(null)}
+          onClose={() => { if (!page.isSaving) setDuplicateTarget(null); }}
           footer={(
             <>
-              <AppButton intent="cancel" size="sm" onClick={() => setDuplicateTarget(null)}>
+              <AppButton intent="cancel" size="sm" disabled={page.isSaving} onClick={() => setDuplicateTarget(null)}>
                 <X className="h-3.5 w-3.5" />
                 {t('actions.cancel')}
               </AppButton>
@@ -957,13 +969,11 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
             </>
           )}
         >
-          <div className={CREATE_EDIT_MODAL_BODY_INNER_CLASS}>
+          <div>
             {duplicateError ? (
-              <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                {duplicateError}
-              </div>
+              <p role="alert" className="mb-3 text-xs font-semibold text-rose-600"><bdi>{duplicateError}</bdi></p>
             ) : null}
-            <FormSection title={t('portals.basicsSection')} ink="accent">
+            <FormSection title={t('portals.basicsSection')}>
             <div className={resolveFormFieldPairGridClass(true)}>
               <FormField label={t('portals.urlSegment')}>
                 <UrlSegmentSlugInput
@@ -1007,13 +1017,14 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
             setDeleteError(null);
           }}
           onConfirm={() => {
+            setDeleteError(null);
             void page.removePortal(deleteSegment, MODAL_MUTATION_OPTIONS)
               .then(() => {
                 setDeleteSegment(null);
                 setDeleteError(null);
               })
               .catch((caught) => {
-                setDeleteError(formatPortalMutationError(caught, t('portals.deleteFailed')));
+                setDeleteError(formatDeleteErrorMessage(caught, t));
               });
           }}
         />

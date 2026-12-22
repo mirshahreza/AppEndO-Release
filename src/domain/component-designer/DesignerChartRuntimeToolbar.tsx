@@ -2,6 +2,7 @@ import * as React from 'react';
 import { RefreshCw } from 'lucide-react';
 import type { DesignerChartToolbarConfig } from './designerChartToolbarConfig';
 import { readChartToolbarStoreValue } from './designerChartToolbarConfig';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { AppButton } from '../../shared/ui/AppButton';
 import { UiInput, UiSelect } from '../../shared/ui';
 
@@ -26,6 +27,7 @@ export const DesignerChartRuntimeToolbar: React.FC<DesignerChartRuntimeToolbarPr
   isLoading = false,
   mode = 'runtime',
 }) => {
+  const t = useOptionalCultureT();
   const [searchDraft, setSearchDraft] = React.useState('');
   const debounceRef = React.useRef<number | null>(null);
 
@@ -74,11 +76,11 @@ export const DesignerChartRuntimeToolbar: React.FC<DesignerChartRuntimeToolbarPr
     <div className="mb-2 flex flex-wrap items-end gap-2 rounded-md border border-slate-200 bg-slate-50/80 px-2 py-2">
       {config.search?.enabled === true ? (
         <div className="flex min-w-[160px] flex-1 flex-col gap-[2px]">
-          <label className="ps-[4px] text-[10px] font-medium uppercase tracking-wide text-slate-500">Search</label>
+          <label className="ps-[4px] text-xs font-medium text-slate-500">{t('grid.search')}</label>
           <UiInput
             size="sm"
             value={searchDraft}
-            placeholder={config.search.placeholder ?? 'chart data…'}
+            placeholder={config.search.placeholder || t('designer.binding.chartFilters.searchPlaceholder')}
             onChange={(event) => handleSearchChange(event.target.value)}
           />
         </div>
@@ -88,13 +90,13 @@ export const DesignerChartRuntimeToolbar: React.FC<DesignerChartRuntimeToolbarPr
         const currentValue = String(readChartToolbarStoreValue(designerStore, filter.storePath) ?? '');
         return (
           <div key={filter.id} className="flex min-w-[140px] flex-col gap-[2px]">
-            <label className="ps-[4px] text-[10px] font-medium uppercase tracking-wide text-slate-500">{filter.label}</label>
+            <label className="ps-[4px] text-xs font-medium text-slate-500">{filter.label}</label>
             <UiSelect
               size="sm"
               value={currentValue}
               onChange={(event) => commitStorePath(filter.storePath, event.target.value)}
             >
-              <option value="">{filter.placeholder ?? 'All'}</option>
+              <option value="">{filter.placeholder ?? t('grid.filter.all')}</option>
               {filter.options.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -108,8 +110,8 @@ export const DesignerChartRuntimeToolbar: React.FC<DesignerChartRuntimeToolbarPr
       {config.dateRange?.enabled === true ? (
         <>
           <div className="flex min-w-[130px] flex-col gap-[2px]">
-            <label className="ps-[4px] text-[10px] font-medium uppercase tracking-wide text-slate-500">
-              {config.dateRange.label ?? 'From'}
+            <label className="ps-[4px] text-xs font-medium text-slate-500">
+              {config.dateRange.label ?? t('grid.filter.from')}
             </label>
             <UiInput
               size="sm"
@@ -123,7 +125,7 @@ export const DesignerChartRuntimeToolbar: React.FC<DesignerChartRuntimeToolbarPr
             />
           </div>
           <div className="flex min-w-[130px] flex-col gap-[2px]">
-            <label className="ps-[4px] text-[10px] font-medium uppercase tracking-wide text-slate-500">To</label>
+            <label className="ps-[4px] text-xs font-medium text-slate-500">{t('grid.filter.to')}</label>
             <UiInput
               size="sm"
               type="date"
@@ -147,8 +149,8 @@ export const DesignerChartRuntimeToolbar: React.FC<DesignerChartRuntimeToolbarPr
           disabled={isLoading}
           onClick={onRefresh}
         >
-          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} strokeWidth={2} />
-          Refresh
+          <RefreshCw className={`me-1.5 h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} strokeWidth={2} />
+          {t('actions.refresh')}
         </AppButton>
       ) : null}
     </div>

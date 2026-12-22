@@ -172,7 +172,7 @@ describe('IdeaCreateWizardModal', () => {
     fillSpark();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByRole('radio', { name: /New package/i })).toBeTruthy();
-    expect(screen.getByText(/lucide:Lightbulb \(default\)/)).toBeTruthy();
+    expect(screen.getByText(/Lightbulb.*\(default\)/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByLabelText('Front office')).toBeTruthy();
     expect(onCreate).not.toHaveBeenCalled();
@@ -212,7 +212,7 @@ describe('IdeaCreateWizardModal', () => {
     expect((existing as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByText('Package')).toBeTruthy();
     fireEvent.click(existing);
-    expect(screen.getByText('Existing Packages')).toBeTruthy();
+    expect(screen.getByText('Existing packages')).toBeTruthy();
     expect(onCreate).not.toHaveBeenCalled();
   });
 
@@ -222,10 +222,10 @@ describe('IdeaCreateWizardModal', () => {
     fillSpark();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     fireEvent.click(await screen.findByRole('radio', { name: /Existing package/i }));
-    expect(screen.getByText('Existing Packages')).toBeTruthy();
+    expect(screen.getByText('Existing packages')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Shop' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('Existing Packages')).toBeTruthy();
+    expect(screen.getByText('Existing packages')).toBeTruthy();
     await waitFor(() => {
       expect(screen.queryByText('Ada Admin')).toBeNull();
     });
@@ -257,8 +257,8 @@ describe('IdeaCreateWizardModal', () => {
     renderWizard();
     await goToTeam();
     fireEvent.click(screen.getByRole('button', { name: 'Add model' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Backup model/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Add \(1\)/i }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Backup model/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected: 1' }));
     expect(screen.getByText('Backup model')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove Backup model' }));
     expect(screen.queryByText('Backup model')).toBeNull();
@@ -272,8 +272,8 @@ describe('IdeaCreateWizardModal', () => {
     await goToTeam();
     expect(screen.getByText('Lead model')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add model' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Backup model/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Add \(1\)/i }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Backup model/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected: 1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Make Backup model the lead model' }));
     expect(screen.getByRole('button', { name: 'Make Workshop model the lead model' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Remove Backup model' })).toBeNull();

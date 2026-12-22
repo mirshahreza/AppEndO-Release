@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import type { RecordPolicyPredicateNode } from '../../../shared/api/contracts/record-policy';
 import { MAX_PREDICATE_AST_DEPTH } from '../../../shared/api/contracts/record-policy/constants';
 import {
@@ -23,6 +24,11 @@ type RecordPolicyPredicateBuilderProps = {
   onChange: (predicate: RecordPolicyPredicateNode) => void;
 };
 
+const SCOPE_OPERATOR_LABEL_KEY: Record<string, string> = {
+  inScopeSet: 'recordPolicy.operator.inScopeSet',
+  inSubtree: 'recordPolicy.operator.inSubtree',
+};
+
 const mapFields = (fields: readonly string[]): WhereField[] => (
   fields.map((field) => ({ id: field, label: field, type: 'text' as const }))
 );
@@ -40,6 +46,12 @@ export const RecordPolicyPredicateBuilder: React.FC<RecordPolicyPredicateBuilder
   isDisabled,
   onChange,
 }) => {
+  const t = useOptionalCultureT();
+  // The builder translates the standard operators itself; the scope operators exist only here.
+  const operators = useMemo(() => RECORD_POLICY_WHERE_OPERATORS.map((operator) => {
+    const labelKey = SCOPE_OPERATOR_LABEL_KEY[operator.id];
+    return labelKey ? { ...operator, label: t(labelKey) } : operator;
+  }), [t]);
   const whereFields = useMemo(() => mapFields(fields), [fields]);
   const contextItems = useMemo(
     () => buildRecordPolicyContextItems(contextKeys, dimensionKeys),
@@ -63,11 +75,11 @@ export const RecordPolicyPredicateBuilder: React.FC<RecordPolicyPredicateBuilder
       className="min-w-0"
       value={value}
       fields={whereFields}
-      operators={RECORD_POLICY_WHERE_OPERATORS}
+      operators={operators}
       contextItems={contextItems}
       maxDepth={MAX_PREDICATE_AST_DEPTH}
       isDisabled={isDisabled}
-      ariaLabel="Record policy predicate"
+      ariaLabel={t('recordPolicy.conditions')}
       onChange={(next) => {
         setValue(next);
         const converted = whereGroupToPredicate(next);

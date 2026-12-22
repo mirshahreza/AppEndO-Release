@@ -3,7 +3,7 @@ import type { config as MssqlConfig } from 'mssql';
 import { parseSqlServerHost } from '../../shared/lib/sqlServerAddress';
 import { parseSqlServerConnectionUrl } from './sqlServerControlPlaneUrl';
 import { useWindowsIntegratedSqlForServer } from './localWindowsSqlIntegrated';
-import { resolveControlPlanePoolLimits } from './dbPoolConfig';
+import { resolveControlPlaneMssqlTimeouts, resolveControlPlanePoolLimits } from './dbPoolConfig';
 import { appendoConnectionName } from '../../shared/appendo/connectionName';
 
 /** node-mssql config from a control-plane sqlserver:// URL. */
@@ -16,6 +16,7 @@ export const buildMssqlConfigFromControlPlaneUrl = (url: string): MssqlConfig =>
 
   const windowsIntegrated = useWindowsIntegratedSqlForServer(server, parsed.password);
   const pool = resolveControlPlanePoolLimits();
+  const timeouts = resolveControlPlaneMssqlTimeouts();
 
   return {
     server,
@@ -28,14 +29,14 @@ export const buildMssqlConfigFromControlPlaneUrl = (url: string): MssqlConfig =>
           password: parsed.password,
         }),
     // SQL Server instances with DelayedAutoStart can exceed the node-mssql default 15s on cold connect.
-    connectionTimeout: 60_000,
-    requestTimeout: 60_000,
+    connectionTimeout: timeouts.connectTimeout,
+    requestTimeout: timeouts.requestTimeout,
     options: {
       appName: appendoConnectionName(),
       encrypt: parsed.encrypt,
       trustServerCertificate: parsed.trustServerCertificate,
-      connectTimeout: 60_000,
-      requestTimeout: 60_000,
+      connectTimeout: timeouts.connectTimeout,
+      requestTimeout: timeouts.requestTimeout,
       ...(windowsIntegrated ? { trustedConnection: true } : {}),
       ...(instanceName && !hasExplicitPort ? { instanceName } : {}),
     },
@@ -44,6 +45,7 @@ export const buildMssqlConfigFromControlPlaneUrl = (url: string): MssqlConfig =>
       min: pool.min,
       idleTimeoutMillis: pool.idle,
       acquireTimeoutMillis: pool.acquire,
+      evictionRunIntervalMillis: pool.evict,
     },
   };
 };

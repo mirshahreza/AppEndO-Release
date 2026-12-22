@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect } from 'react';
-import { X } from 'lucide-react';
-import { formatQueryError } from '../../shared/api/client';
+import { ListTree, Loader2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../shared/operations/operationsI18n';
 import {
   AppButton,
   CreateEditModalShell,
@@ -16,9 +18,11 @@ import {
 } from '../../features/platform-navigations/components/NavigationManifestEditorContent';
 import { usePortalNavigations } from './usePortalNavigations';
 import {
-  PortalNavigationActions,
+  usePortalNavigationActions,
   PortalNavigationIdentityControl,
 } from './PortalNavigationIdentityBar';
+import { TEXT_MUTED_CLASS } from '../../shared/ui/neutralTones';
+import { CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS } from '../../shared/ui/surfaceClasses';
 
 type PortalNavigationsModalProps = {
   portal: ExperienceManifestPortal;
@@ -54,8 +58,13 @@ export const PortalNavigationsModal: React.FC<PortalNavigationsModalProps> = ({
   onClose,
   onPortalUpdated,
 }) => {
+  const t = useOptionalCultureT();
   const model = usePortalNavigations(portal, onPortalUpdated);
   const loadError = model.listQuery.isError ? model.listQuery.error : null;
+  // Without a list there is nothing safe to edit, so the editor and its footer stay hidden.
+  const listUnavailable = Boolean(loadError) && !model.listQuery.data;
+  const menuActions = usePortalNavigationActions(model);
+  const title = interpolateOperationsTemplate(t('portalNavigations.title'), { portal: portal.name });
 
   useEffect(() => {
     const guardEnterKeyDown = (event: KeyboardEvent) => {
@@ -115,39 +124,52 @@ export const PortalNavigationsModal: React.FC<PortalNavigationsModalProps> = ({
     handleRequestClose();
   }, [handleRequestClose, model]);
 
-  const footerContent = model.isCreateMode || model.editorId ? (
+  // Leaving the form of a new menu goes back to the first menu when there is one.
+  const cancelsCreate = model.isCreateMode && model.items.length > 0;
+  const handleCancel = () => {
+    if (!cancelsCreate) {
+      handleRequestClose();
+      return;
+    }
+    model.setFormError(null);
+    model.selectNavigation(model.items[0]!.id);
+  };
+
+  const footerContent = !listUnavailable && (model.isCreateMode || model.editorId) ? (
     <div className="contents" onKeyDownCapture={swallowFooterEnter}>
-      {model.isCreateMode && model.items.length > 0 ? (
-        <AppButton
-          intent="cancel"
-          size="sm"
-          onClick={() => {
-            model.setFormError(null);
-            model.selectNavigation(model.items[0]!.id);
-          }}
-        >
-          <X className="h-3.5 w-3.5" />
-          Cancel
-        </AppButton>
-      ) : null}
       <NavigationManifestEditorFooterActions
         editor={model.editor}
         hideReset
+        onCancel={handleCancel}
+        cancelLabel={cancelsCreate ? undefined : t('actions.close')}
         onSaveClose={handleSaveClose}
         onSave={model.savePortalNavigation}
         canSave={model.canSavePortalNavigation}
         isSaving={model.isSaving || model.editor.isSaving}
       />
     </div>
-  ) : undefined;
+  ) : (
+    <AppButton intent="cancel" size="sm" onClick={handleRequestClose}>
+      <X className="h-3.5 w-3.5" aria-hidden />
+      {t('actions.close')}
+    </AppButton>
+  );
 
   return (
     <>
       <CreateEditModalShell
-        title={`Navigations — ${portal.name}`}
+        ariaLabel={title}
+        title={(
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <ListTree className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="truncate">{title}</span>
+          </span>
+        )}
         size="maximized"
         shellClassName={cn(
           PORTAL_NAVIGATIONS_MODAL_CLASS,
+          // The JSON editor fills the dialog; everything else decides the height itself.
+          model.editor.editorMode === 'json' ? undefined : CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS,
           model.deleteTargetId ? 'pointer-events-none' : undefined,
         )}
         bodyOuterClassName="flex min-h-0 flex-1 flex-col"
@@ -162,22 +184,23 @@ export const PortalNavigationsModal: React.FC<PortalNavigationsModalProps> = ({
           {loadError ? (
             <div className="mb-3 shrink-0">
               <QueryErrorPanel
-                message="Failed to load portal navigations"
-                detail={formatQueryError(loadError, 'Could not load portal navigations.')}
+                message={formatDeleteErrorMessage(loadError, t, 'portalNavigations.loadFailed')}
+                isRetrying={model.listQuery.isFetching}
                 onRetry={() => { void model.listQuery.refetch(); }}
               />
             </div>
           ) : null}
 
           {model.formError && !model.deleteTargetId ? (
-            <div className="mb-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-              {model.formError}
-            </div>
+            <p role="alert" className="mb-3 shrink-0 text-xs font-semibold text-rose-600">
+              <bdi>{model.formError}</bdi>
+            </p>
           ) : null}
 
-          {model.listQuery.isLoading ? (
-            <div className="flex flex-1 items-center justify-center text-sm text-slate-400">
-              Loading navigations…
+          {listUnavailable ? null : model.listQuery.isLoading ? (
+            <div className={`flex flex-1 items-center justify-center gap-2 text-sm ${TEXT_MUTED_CLASS}`} role="status">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              {t('portalNavigations.loading')}
             </div>
           ) : model.isCreateMode || model.editorId ? (
             <NavigationManifestEditorContent
@@ -185,11 +208,11 @@ export const PortalNavigationsModal: React.FC<PortalNavigationsModalProps> = ({
               navigationIdentity={(
                 <PortalNavigationIdentityControl model={model} portalSegment={portal.segment} />
               )}
-              toolbarTrailing={<PortalNavigationActions model={model} />}
+              toolbarActions={menuActions}
             />
           ) : (
-            <div className="flex flex-1 items-center justify-center text-sm text-slate-400">
-              Select a navigation to edit.
+            <div className={`flex flex-1 items-center justify-center text-sm ${TEXT_MUTED_CLASS}`}>
+              {t('portalNavigations.selectOne')}
             </div>
           )}
         </div>
@@ -215,7 +238,8 @@ export const PortalNavigationsModal: React.FC<PortalNavigationsModalProps> = ({
         }}
         onConfirm={() => {
           model.beginModalCloseProtection();
-          void model.removeManifest(model.deleteTargetId!);
+          // The hook already shows the failure in the dialog.
+          void model.removeManifest(model.deleteTargetId!).catch(() => undefined);
         }}
       />
     </>

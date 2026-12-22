@@ -1,5 +1,5 @@
 /**
- * FortuneSheet Workbook Settings wrappers.
+ * FortuneSheet host settings wrappers.
  * Arrays match `@fortune-sheet/core` `defaultSettings` (v1.0.4).
  */
 
@@ -163,7 +163,7 @@ export const resolveSpreadsheetDevicePixelRatio = (
   value: UiSpreadsheetPixelRatio,
 ): number | undefined => (value === 'auto' ? undefined : value);
 
-export type UiSpreadsheetWorkbookSettings = {
+export type UiSpreadsheetResolvedSettings = {
   showToolbar: boolean;
   showFormulaBar: boolean;
   showSheetTabs: boolean;
@@ -224,9 +224,9 @@ export type UiSpreadsheetSettingsInput = {
   filterContextMenu?: readonly string[];
 };
 
-export const resolveUiSpreadsheetWorkbookSettings = (
+export const resolveUiSpreadsheetSettings = (
   input: UiSpreadsheetSettingsInput,
-): UiSpreadsheetWorkbookSettings => {
+): UiSpreadsheetResolvedSettings => {
   const showToolbar = input.showToolbar ?? true;
   const toolbarPreset = input.toolbarPreset ?? 'full';
   const allowEdit = input.allowEdit ?? true;

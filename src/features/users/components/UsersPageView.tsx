@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import type { UsersPageState } from '../hooks/useUsersPage';
 import { USER_SORT_FIELDS } from '../constants';
 import {
@@ -28,6 +29,7 @@ type UsersPageViewProps = {
 };
 
 export const UsersPageView: React.FC<UsersPageViewProps> = ({ page, renderDirectMessage }) => {
+  const t = useOptionalCultureT();
   const timelineCopy = useRecordSubjectTimelineCopy();
   const [directMessageUser, setDirectMessageUser] = useState<UserRecord | null>(null);
   return (
@@ -98,7 +100,7 @@ export const UsersPageView: React.FC<UsersPageViewProps> = ({ page, renderDirect
       onCreateImageSelected={page.onCreateImageSelected}
       onClose={page.closeCreateModal}
       onSubmit={() => void page.handleCreate()}
-      onImageReadError={() => page.setFormError('Failed to read selected image.')}
+      onImageReadError={() => page.setFormError(t('users.profile.imageFailed'))}
     />
 
     {page.editingUser && page.editMode === 'profile' ? (
@@ -114,7 +116,7 @@ export const UsersPageView: React.FC<UsersPageViewProps> = ({ page, renderDirect
         onEditImageSelected={page.onEditImageSelected}
         onClose={page.cancelEdit}
         onSubmit={page.handleEditSubmit}
-        onImageReadError={() => page.setEditError('Failed to read selected image.')}
+        onImageReadError={() => page.setEditError(t('users.profile.imageFailed'))}
         onSendMessage={page.isAdmin ? () => page.openNotifyTarget(page.editingUser) : undefined}
         onDirectMessage={renderDirectMessage ? () => setDirectMessageUser(page.editingUser) : undefined}
       />
@@ -168,6 +170,7 @@ export const UsersPageView: React.FC<UsersPageViewProps> = ({ page, renderDirect
     <UserDeleteConfirmModal
       user={page.deleteUser}
       isDeleting={page.isDeletingUser}
+      error={page.deleteUserError}
       onCancel={() => page.setDeleteUser(null)}
       onConfirm={(reason) => void page.confirmDelete(reason)}
     />
@@ -175,6 +178,7 @@ export const UsersPageView: React.FC<UsersPageViewProps> = ({ page, renderDirect
     <UserLockConfirmModal
       user={page.lockConfirmUser}
       isSaving={page.setUserLockedMutation.isPending}
+      error={page.lockUserError}
       onCancel={() => page.setLockConfirmUser(null)}
       onConfirm={(reason) => void page.confirmToggleLocked(reason)}
     />

@@ -1,5 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import {
+  BORDER_DEFAULT_CLASS,
+  BORDER_SUBTLE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+} from '../../../shared/ui/neutralTones';
 import {
   AppButton,
   PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
@@ -10,75 +19,24 @@ import {
 import { cn } from '../../../lib/utils';
 import type { WorkflowDefinitionDossier, WorkflowExecutionInstanceStatusFilter, WorkflowInstanceInspectTarget } from '../types';
 import { formatWorkflowAuditDateTime } from '../lib/workflowAuditMetadata';
+import { workflowStatusLabel } from '../lib/workflowStatusLabel';
+import { workflowStatusToneClass } from '../lib/workflowStatusTone';
 import { workflowRuntimeApi } from '../api/workflowRuntimeApi';
 
-const STATUS_FILTER_OPTIONS: ReadonlyArray<ToolbarFilterRadioOption> = [
-  { value: 'CREATED', label: 'Created' },
-  { value: 'RUNNING', label: 'Running' },
-  { value: 'SUSPENDED', label: 'Suspended' },
-  { value: 'SUCCEEDED', label: 'Succeeded' },
-  { value: 'FAILED', label: 'Failed' },
-  { value: 'CANCELLED', label: 'Cancelled' },
-];
-
-const instanceStatusPillClass = (status: string): string => {
-  switch (status) {
-    case 'RUNNING':
-      return 'border-blue-200 bg-blue-50 text-blue-700';
-    case 'SUSPENDED':
-      return 'border-amber-200 bg-amber-50 text-amber-800';
-    case 'SUCCEEDED':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-    case 'FAILED':
-      return 'border-rose-200 bg-rose-50 text-rose-700';
-    case 'CANCELLED':
-      return 'border-slate-200 bg-slate-100 text-slate-600';
-    default:
-      return 'border-slate-200 bg-slate-50 text-slate-700';
-  }
-};
-
-const nodeStatusPillClass = (status: string): string => {
-  switch (status) {
-    case 'RUNNING':
-    case 'PASSED':
-    case 'SUCCEEDED':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-    case 'SUSPENDED':
-    case 'RETRYING':
-    case 'WAITING':
-    case 'WAITING_HUMAN':
-      return 'border-amber-200 bg-amber-50 text-amber-800';
-    case 'FAILED':
-    case 'REJECTED':
-      return 'border-rose-200 bg-rose-50 text-rose-700';
-    case 'CANCELLED':
-    case 'SKIPPED':
-      return 'border-slate-200 bg-slate-100 text-slate-600';
-    case 'CREATED':
-    case 'PENDING':
-    case 'READY':
-      return 'border-blue-200 bg-blue-50 text-blue-700';
-    default:
-      return 'border-slate-200 bg-slate-50 text-slate-700';
-  }
-};
+const STATUS_FILTER_VALUES = ['CREATED', 'RUNNING', 'SUSPENDED', 'SUCCEEDED', 'FAILED', 'CANCELLED'] as const;
 
 const SectionTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{children}</h3>
+  <h3 className={cn('text-xs font-semibold', TEXT_MUTED_CLASS)}>{children}</h3>
 );
 
-const InstanceStatusBadge: React.FC<{ status: string }> = ({ status }) => (
-  <span className={cn('inline-flex rounded border px-1.5 py-0.5 text-[10px] font-semibold', instanceStatusPillClass(status))}>
-    {status}
-  </span>
-);
-
-const NodeStatusBadge: React.FC<{ status: string }> = ({ status }) => (
-  <span className={cn('inline-flex rounded border px-1.5 py-0.5 text-[10px] font-semibold', nodeStatusPillClass(status))}>
-    {status}
-  </span>
-);
+const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
+  const t = useOptionalCultureT();
+  return (
+    <span className={cn('inline-flex rounded border px-1.5 py-0.5 text-xs font-semibold', workflowStatusToneClass(status))}>
+      {workflowStatusLabel(t, status)}
+    </span>
+  );
+};
 
 type DossierInstance = WorkflowDefinitionDossier['instances'][number];
 
@@ -94,6 +52,12 @@ export const DossierExecutionInstancesSection: React.FC<{
   /** Called once after a batch retry pass finishes, so the caller can reload the dossier (statuses will have changed). */
   onInstancesMutated?: () => void;
 }> = ({ instances, workflowDefinitionKey, statusFilter, onStatusFilterChange, onInspect, onInstancesMutated }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
+  const statusFilterOptions = useMemo<ReadonlyArray<ToolbarFilterRadioOption>>(
+    () => STATUS_FILTER_VALUES.map((value) => ({ value, label: workflowStatusLabel(t, value) })),
+    [t],
+  );
   const [expandedInstanceId, setExpandedInstanceId] = useState<number | null>(null);
   const [batchRetrying, setBatchRetrying] = useState(false);
   const [batchNotice, setBatchNotice] = useState<string | null>(null);
@@ -143,8 +107,16 @@ export const DossierExecutionInstancesSection: React.FC<{
       }
       setBatchNotice(
         retried === 0 && failed === 0
-          ? 'No stuck nodes found — nothing to retry.'
-          : `Retried ${retried} node${retried === 1 ? '' : 's'} across ${instancesTouched} instance${instancesTouched === 1 ? '' : 's'}${failed > 0 ? `; ${failed} attempt${failed === 1 ? '' : 's'} failed` : ''}.`,
+          ? t('workflows.dossier.retryNone')
+          : [
+            interpolateOperationsTemplate(t('workflows.dossier.retryDone'), {
+              count: retried.toLocaleString(locale),
+              runs: instancesTouched.toLocaleString(locale),
+            }),
+            failed > 0
+              ? interpolateOperationsTemplate(t('workflows.dossier.retryFailed'), { count: failed.toLocaleString(locale) })
+              : '',
+          ].filter(Boolean).join(' '),
       );
     } finally {
       setBatchRetrying(false);
@@ -154,48 +126,48 @@ export const DossierExecutionInstancesSection: React.FC<{
 
   return (
     <section>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionTitle>Execution instances</SectionTitle>
-        <div className={cn(PAGE_TOOLBAR_SINGLE_ROW_CLASS, 'w-auto shrink-0 border-0 p-0')}>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <SectionTitle>{t('workflows.dossier.runs')}</SectionTitle>
+        <div className={cn(PAGE_TOOLBAR_SINGLE_ROW_CLASS, 'w-auto min-w-0 max-w-full border-0 p-0 lg:shrink-0')}>
           <div className={PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS}>
             {retryCandidateInstances.length > 0 ? (
               <AppButton size="sm" intent="utility" disabled={batchRetrying} onClick={() => { void handleBatchRetry(); }}>
-                <RefreshCw className={cn('mr-1.5 h-3.5 w-3.5', batchRetrying && 'animate-spin')} />
-                {batchRetrying ? 'Retrying…' : `Retry stuck nodes (${retryCandidateInstances.length})`}
+                <RefreshCw className={cn('h-3.5 w-3.5', batchRetrying && 'animate-spin')} />
+                {batchRetrying ? t('errors.retrying') : interpolateOperationsTemplate(t('workflows.dossier.retryStuck'), { count: retryCandidateInstances.length.toLocaleString(locale) })}
               </AppButton>
             ) : null}
             <ToolbarFilterRadioGroup
               value={statusFilter}
-              options={STATUS_FILTER_OPTIONS}
+              options={statusFilterOptions}
               onChange={(value) => onStatusFilterChange(value as WorkflowExecutionInstanceStatusFilter)}
-              ariaLabel="Filter execution instances by status"
+              ariaLabel={t('workflows.dossier.filterAria')}
             />
           </div>
         </div>
       </div>
-      {batchNotice ? <p className="mt-1.5 text-[11px] font-medium text-slate-600">{batchNotice}</p> : null}
+      {batchNotice ? <p role="status" className={cn('mt-1.5 text-xs', TEXT_SECONDARY_CLASS)}>{batchNotice}</p> : null}
 
       {instances.length === 0 ? (
-        <p className="mt-2 text-xs text-slate-500">No instances have been started for this workflow.</p>
+        <p className={cn('mt-2 text-xs', TEXT_MUTED_CLASS)}>{t('workflows.dossier.noRuns')}</p>
       ) : filteredInstances.length === 0 ? (
-        <p className="mt-2 text-xs text-slate-500">No instances match the selected status filter.</p>
+        <p className={cn('mt-2 text-xs', TEXT_MUTED_CLASS)}>{t('workflows.dossier.noRunsMatch')}</p>
       ) : (
-        <div className="mt-2 overflow-hidden rounded-lg border border-slate-200">
+        <div className={cn('mt-2 overflow-hidden rounded-lg border', BORDER_DEFAULT_CLASS)}>
           <div className="max-h-80 overflow-auto">
-            <table className="min-w-full border-collapse text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-slate-50 text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-3 py-2">ID</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Revision</th>
-                  <th className="px-3 py-2">Start</th>
-                  <th className="px-3 py-2">Nodes</th>
-                  <th className="px-3 py-2">Waits</th>
-                  <th className="px-3 py-2">Work items</th>
-                  <th className="px-3 py-2">Traces</th>
-                  <th className="px-3 py-2">Started</th>
-                  <th className="px-3 py-2">Updated</th>
-                  <th className="px-3 py-2" />
+            <table className="min-w-full border-collapse text-start text-xs">
+              <thead className={cn('sticky top-0 z-10 bg-slate-50 text-xs font-semibold', TEXT_MUTED_CLASS)}>
+                <tr className="bg-inherit">
+                  <th className="px-2 py-2 text-start">{t('columns.common.id')}</th>
+                  <th className="px-2 py-2 text-start">{t('columns.common.status')}</th>
+                  <th className="px-2 py-2 text-start">{t('workflows.dossier.revision')}</th>
+                  <th className="px-2 py-2 text-start">{t('workflows.dossier.startType')}</th>
+                  <th className="px-2 py-2 text-start">{t('workflows.dossier.stepsColumn')}</th>
+                  <th className="px-2 py-2 text-start">{t('workflows.dossier.waits')}</th>
+                  <th className="px-2 py-2 text-start">{t('workflows.dossier.workItems')}</th>
+                  <th className="px-2 py-2 text-start">{t('workflows.dossier.traces')}</th>
+                  <th className="px-2 py-2 text-start">{t('columns.common.started')}</th>
+                  <th className="px-2 py-2 text-start">{t('columns.common.updated')}</th>
+                  <th className="sticky end-0 bg-inherit px-2 py-2" />
                 </tr>
               </thead>
               <tbody>
@@ -203,22 +175,25 @@ export const DossierExecutionInstancesSection: React.FC<{
                   const expanded = expandedInstanceId === instance.id;
                   return (
                     <React.Fragment key={instance.id}>
-                      <tr className="border-t border-slate-100 hover:bg-slate-50/80">
-                        <td className="px-3 py-2 font-mono">#{instance.id}</td>
-                        <td className="px-3 py-2"><InstanceStatusBadge status={instance.status} /></td>
-                        <td className="px-3 py-2">v{instance.revisionNumber}</td>
-                        <td className="px-3 py-2">{instance.startType ?? instance.startedByType}</td>
-                        <td className="px-3 py-2">{instance.activeNodeCount}/{instance.nodeCount}</td>
-                        <td className="px-3 py-2">{instance.activeWaitCount}</td>
-                        <td className="px-3 py-2">{instance.openWorkItemCount}</td>
-                        <td className="px-3 py-2">{instance.traceCount}</td>
-                        <td className="px-3 py-2">{formatWorkflowAuditDateTime(instance.createdAt)}</td>
-                        <td className="px-3 py-2">{formatWorkflowAuditDateTime(instance.updatedAt)}</td>
-                        <td className="px-3 py-2">
-                          <div className="flex flex-wrap gap-2">
-                            <button
+                      <tr className={cn('border-t hover:bg-slate-50/80', BORDER_SUBTLE_CLASS)}>
+                        <td className="px-2 py-2 font-mono">#{instance.id}</td>
+                        <td className="whitespace-nowrap px-2 py-2"><StatusBadge status={instance.status} /></td>
+                        <td className="px-2 py-2">{instance.revisionNumber.toLocaleString(locale)}</td>
+                        <td className="px-2 py-2">{workflowStatusLabel(t, instance.startType ?? instance.startedByType)}</td>
+                        <td className="px-2 py-2">{instance.activeNodeCount.toLocaleString(locale)}/{instance.nodeCount.toLocaleString(locale)}</td>
+                        <td className="px-2 py-2">{instance.activeWaitCount.toLocaleString(locale)}</td>
+                        <td className="px-2 py-2">{instance.openWorkItemCount.toLocaleString(locale)}</td>
+                        <td className="px-2 py-2">{instance.traceCount.toLocaleString(locale)}</td>
+                        <td className="min-w-24 px-2 py-2">{formatWorkflowAuditDateTime(instance.createdAt, locale)}</td>
+                        <td className="min-w-24 px-2 py-2">{formatWorkflowAuditDateTime(instance.updatedAt, locale)}</td>
+                        {/* Stays at the edge while the other columns scroll under it. */}
+                        <td className={cn('sticky end-0 border-s px-2 py-2', BORDER_SUBTLE_CLASS, SURFACE_BG_CLASS)}>
+                          <div className="flex items-center gap-1 whitespace-nowrap">
+                            <AppButton
                               type="button"
-                              className="text-[10px] font-semibold text-primary-700 hover:underline"
+                              intent="utility"
+                              size="sm"
+                              className="px-2"
                               onClick={() => onInspect({
                                 id: instance.id,
                                 workflowRevisionId: instance.workflowRevisionId,
@@ -226,28 +201,31 @@ export const DossierExecutionInstancesSection: React.FC<{
                                 workflowDefinitionKey,
                               })}
                             >
-                              Inspect
-                            </button>
-                            <button
+                              {t('workflows.dossier.inspect')}
+                            </AppButton>
+                            <AppButton
                               type="button"
-                              className="text-[10px] font-semibold text-slate-600 hover:underline"
+                              intent="utility"
+                              size="sm"
+                              className="px-2"
+                              aria-expanded={expanded}
                               onClick={() => setExpandedInstanceId(expanded ? null : instance.id)}
                             >
-                              {expanded ? 'Hide nodes' : 'Nodes'}
-                            </button>
+                              {t(expanded ? 'workflows.dossier.hideSteps' : 'workflows.dossier.stepsColumn')}
+                            </AppButton>
                           </div>
                         </td>
                       </tr>
                       {expanded ? (
-                        <tr className="border-t border-slate-100 bg-slate-50/60">
+                        <tr className={cn('border-t bg-slate-50/60', BORDER_SUBTLE_CLASS)}>
                           <td colSpan={11} className="px-3 py-2">
                             <div className="flex flex-wrap gap-1.5">
                               {instance.nodes.length === 0 ? (
-                                <span className="text-[11px] text-slate-500">No materialized nodes.</span>
+                                <span className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('workflows.dossier.noSteps')}</span>
                               ) : instance.nodes.map((node) => (
-                                <span key={`${instance.id}-${node.semanticNodeKey}`} className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px]">
-                                  <span className="font-mono text-slate-700">{node.semanticNodeKey}</span>
-                                  <NodeStatusBadge status={node.status} />
+                                <span key={`${instance.id}-${node.semanticNodeKey}`} className={cn('inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
+                                  <bdi className="font-mono">{node.semanticNodeKey}</bdi>
+                                  <StatusBadge status={node.status} />
                                 </span>
                               ))}
                             </div>
@@ -260,10 +238,13 @@ export const DossierExecutionInstancesSection: React.FC<{
               </tbody>
             </table>
           </div>
-          <div className="border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[10px] font-medium text-slate-600">
+          <div className={cn('border-t bg-slate-50 px-3 py-1.5 text-xs', BORDER_DEFAULT_CLASS, TEXT_SECONDARY_CLASS)}>
             {filteredInstances.length === instances.length
-              ? `${instances.length} instance${instances.length === 1 ? '' : 's'}`
-              : `${filteredInstances.length} of ${instances.length} instances`}
+              ? interpolateOperationsTemplate(t('workflows.dossier.runCount'), { count: instances.length.toLocaleString(locale) })
+              : interpolateOperationsTemplate(t('workflows.dossier.runCountFiltered'), {
+                shown: filteredInstances.length.toLocaleString(locale),
+                count: instances.length.toLocaleString(locale),
+              })}
           </div>
         </div>
       )}

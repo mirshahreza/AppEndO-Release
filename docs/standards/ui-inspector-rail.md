@@ -76,7 +76,7 @@ Do **not** `justify-between`, `ml-auto`, `pt-0.5` on the label, or park values o
 ### Section titles
 
 - Optional. Use a title only when the card needs a group name the body does not already state (e.g. **Metadata**, **Team**).
-- Sentence-case English in JSX (`Metadata`, not `METADATA`). Look is CSS: `text-[11px] font-semibold uppercase tracking-wider text-slate-400`.
+- Sentence-case English in JSX (`Metadata`, not `METADATA`). Look is CSS: `text-xs font-semibold uppercase tracking-wider text-slate-600`.
 - Hint = `FieldHintTooltip` after the title (`ICON_LABEL_ROW_CLASS` + `mb-3`). No under-heading helper paragraph.
 - **Omit** chrome titles that only restate the body: no **Identity**, no **Audit trail**. Identity that already lives in the content header (title, glyph) stays there — do not duplicate it in the rail. Audit is an untitled card.
 

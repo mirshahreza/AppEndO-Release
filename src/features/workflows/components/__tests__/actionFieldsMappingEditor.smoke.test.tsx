@@ -77,8 +77,8 @@ describe('NodeKindForm ACTION case — schema-driven fields', () => {
     // blind "type the field name yourself" box. (Config mapping still falls back to the generic
     // editor here since `communication.email-send`'s configSchema is legitimately empty — all its
     // fields live on inputSchema — proving the per-section fallback is independent, not all-or-nothing.)
-    expect(screen.getByPlaceholderText('Add an extra field not listed above…')).toBeInTheDocument();
-    expect(screen.getAllByPlaceholderText('new field name…')).toHaveLength(1);
+    expect(screen.getByPlaceholderText('Name of an extra field…')).toBeInTheDocument();
+    expect(screen.getAllByPlaceholderText('Name of a new field…')).toHaveLength(1);
   });
 
   it('falls back to the free-form key/value editor when an Action has no declared schema', () => {
@@ -92,7 +92,7 @@ describe('NodeKindForm ACTION case — schema-driven fields', () => {
       />,
     );
 
-    expect(screen.getAllByPlaceholderText('new field name…').length).toBeGreaterThan(0);
+    expect(screen.getAllByPlaceholderText('Name of a new field…').length).toBeGreaterThan(0);
   });
 });
 
@@ -118,7 +118,7 @@ describe('NodeKindForm LOOP / DECISION toolbox cases', () => {
     );
     expect(screen.getByText(/While condition/i)).toBeInTheDocument();
     expect(screen.getByText(/Max iterations/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Current Item Index/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/the previous output, empty in the first round/i).length).toBeGreaterThan(0);
   });
 
   it('lists MULTI_MATCH as an inclusive-gateway option on DECISION', () => {
@@ -132,7 +132,7 @@ describe('NodeKindForm LOOP / DECISION toolbox cases', () => {
         onChange={() => {}}
       />,
     );
-    expect(screen.getByText(/Ambiguity mode/i)).toBeInTheDocument();
-    expect(screen.getByText(/inclusive gateway/i)).toBeInTheDocument();
+    expect(screen.getByText(/How to choose the path/i)).toBeInTheDocument();
+    expect(screen.getByText(/end them in a parallel join/i)).toBeInTheDocument();
   });
 });

@@ -1,85 +1,85 @@
 import React from 'react';
-import { Key, Loader2 } from 'lucide-react';
-import { CreateEditModalShell } from '../../../shared/ui';
-import { FLOATING_ACTION_SEPARATOR_CLASS } from '../../../shared/ui/surfaceClasses';
+import { Key, Loader2, X } from 'lucide-react';
+import { AppButton, CreateEditModalShell, QueryErrorPanel } from '../../../shared/ui';
 import type { CacheEntryRecord } from '../../../shared/api/contracts/cache/types';
-import { useCultureT } from '../../../core/culture/CultureContext';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { operationsKey } from '../../../core/culture/translations/cultureKeyHelpers';
 import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { formatCacheSize } from '../utils';
+import { cn } from '../../../lib/utils';
+import { CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS } from '../../../shared/ui/surfaceClasses';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 
 type CacheViewModalProps = {
   item: CacheEntryRecord;
   viewValue: string | null;
   isViewLoading: boolean;
+  loadFailed: boolean;
+  onRetry: () => void;
   onClose: () => void;
 };
-
-const META_BADGE_CLASS =
-  'inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-[11px] font-medium';
 
 export const CacheViewModal: React.FC<CacheViewModalProps> = ({
   item,
   viewValue,
   isViewLoading,
+  loadFailed,
+  onRetry,
   onClose,
 }) => {
-  const t = useCultureT();
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
+  const fill = (key: string, values: Record<string, string>) => interpolateOperationsTemplate(t(key), values);
 
   return (
     <CreateEditModalShell
       size="maximized"
-      shellClassName="rounded-xl border border-cyan-100/80"
-      headerClassName="border-b-cyan-100/70 bg-gradient-to-r from-cyan-50/90 via-white to-indigo-50/80"
-      subtitleClassName="border-t-cyan-100/60 bg-cyan-50/30"
+      shellClassName={CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS}
+      ariaLabel={item.cacheKey}
       bodyOuterClassName="flex min-h-0 flex-1 flex-col"
-      bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden !p-0"
+      bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
       title={(
         <span className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-cyan-200 bg-cyan-50 text-cyan-600">
-            <Key className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
-          <span className="truncate font-mono text-cyan-900" title={item.cacheKey}>
-            {item.cacheKey}
-          </span>
+          <Key className="h-4 w-4 shrink-0 text-cyan-600" aria-hidden="true" />
+          <bdi className="truncate font-mono" title={item.cacheKey}>{item.cacheKey}</bdi>
         </span>
       )}
       subtitle={(
-        <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-          <span className={`${META_BADGE_CLASS} border-indigo-200 bg-indigo-50 text-indigo-700`}>
-            {item.cacheType}
-          </span>
-          <span className={`${META_BADGE_CLASS} border-cyan-200 bg-cyan-50 font-mono text-cyan-700`}>
-            {formatCacheSize(item.sizeBytes)}
-          </span>
+        <div className={cn('flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs', TEXT_MUTED_CLASS)}>
+          <span>{fill(operationsKey('cache.view.type'), { value: item.cacheType })}</span>
+          <span>{fill(operationsKey('cache.view.size'), { value: `\u2066${formatCacheSize(item.sizeBytes)}\u2069` })}</span>
+          <span>{fill(operationsKey('cache.view.hits'), { count: item.hitCount.toLocaleString(locale) })}</span>
           {!isViewLoading && viewValue != null ? (
-            <span className={`${META_BADGE_CLASS} border-violet-200 bg-violet-50 text-violet-700`}>
-              {interpolateOperationsTemplate(t(operationsKey('common.chars')), { count: viewValue.length.toLocaleString() })}
+            <span>
+              {fill(operationsKey('cache.view.characters'), { count: viewValue.length.toLocaleString(locale) })}
             </span>
           ) : null}
-          <span className={FLOATING_ACTION_SEPARATOR_CLASS} aria-hidden="true" />
-          <span className={`${META_BADGE_CLASS} border-emerald-200 bg-emerald-50 text-emerald-700`}>
-            {interpolateOperationsTemplate(t(operationsKey('common.hits')), { count: item.hitCount.toLocaleString() })}
-          </span>
         </div>
       )}
       onClose={onClose}
       onBackdropClick={onClose}
+      footer={(
+        <AppButton intent="cancel" size="sm" onClick={onClose}>
+          <X className="h-3.5 w-3.5" />
+          {t('actions.close')}
+        </AppButton>
+      )}
     >
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 overflow-hidden">
-        {isViewLoading ? (
-          <div className="flex h-full items-center justify-center gap-2 text-sm text-cyan-700">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            {t(operationsKey('cache.loadingValue'))}
-          </div>
-        ) : (
-          <pre className="m-0 h-full overflow-auto whitespace-pre-wrap p-0 font-mono text-xs leading-relaxed text-slate-700">
-            {viewValue}
-          </pre>
-        )}
+      {isViewLoading ? (
+        <div className={cn('flex h-full items-center justify-center gap-2 text-sm', TEXT_MUTED_CLASS)} role="status">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          {t(operationsKey('cache.loadingValue'))}
         </div>
-      </div>
+      ) : loadFailed ? (
+        <QueryErrorPanel message={t(operationsKey('cache.loadValueFailed'))} onRetry={onRetry} />
+      ) : (
+        <pre
+          dir="ltr"
+          className={cn('m-0 min-h-0 flex-1 overflow-auto whitespace-pre-wrap font-mono text-xs leading-relaxed', TEXT_DEFAULT_CLASS)}
+        >
+          {viewValue}
+        </pre>
+      )}
     </CreateEditModalShell>
   );
 };

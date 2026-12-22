@@ -8,6 +8,7 @@ import { operationsKey } from '../../../core/culture/translations/cultureKeyHelp
 type ScheduledTaskDeleteModalProps = {
   task: ScheduledTaskGridRow | null;
   deleteError: string | null;
+  isDeleting?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 };
@@ -15,6 +16,7 @@ type ScheduledTaskDeleteModalProps = {
 export const ScheduledTaskDeleteModal: React.FC<ScheduledTaskDeleteModalProps> = ({
   task,
   deleteError,
+  isDeleting = false,
   onCancel,
   onConfirm,
 }) => {
@@ -29,7 +31,9 @@ export const ScheduledTaskDeleteModal: React.FC<ScheduledTaskDeleteModalProps> =
       icon={<Trash2 className="h-4 w-4" />}
       onClose={onCancel}
       onConfirm={onConfirm}
-      confirmLabel={t('actions.delete')}
+      confirmLabel={t(operationsKey('scheduler.deleteTitle'))}
+      confirmingLabel={t('actions.deleting')}
+      isConfirming={isDeleting}
       error={deleteError}
     >
       <DestructiveConfirmBody

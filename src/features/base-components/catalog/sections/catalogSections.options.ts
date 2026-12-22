@@ -1060,7 +1060,6 @@ const NON_TABS_SECTION_DEFINITIONS = [
   ], 'supported'),
   section('transfer-list', 'Transfer List', 'Form fields', 'Assigns records between two lists with drag and double-click move.', [['left list', 'right list', 'move action'], ['column headers', 'empty copy', 'compact density']], ['Unbounded lists without empty states', 'Pointer-only move with no keyboard equivalent'], FORM_EVIDENCE, [
     ['transferList.compact', 'layout', 'public-prop', 'checkbox', false, bool, 'compact'],
-    ['transferList.tone', 'appearance', 'public-prop', 'select', 'slate', ['slate', 'indigo', 'emerald', 'cyan'], 'tone'],
     ['transferList.state', 'state', 'scenario', 'state-matrix', 'default', ['default', 'empty-left', 'empty-right']],
   ], 'supported', 'composite'),
   section('component-layout', 'Component Layout', 'Layout', 'Composes page regions from a closed preset with optional split asides.', [['root', 'main'], ['header', 'footer', 'start aside', 'end aside', 'split handle']], ['Fill height inside an unbounded host', 'Unregistered layout presets'], LAYOUT_EVIDENCE, [
@@ -1074,7 +1073,7 @@ const NON_TABS_SECTION_DEFINITIONS = [
     ['clientComponent.belowMin', 'behavior', 'public-prop', 'segmented', 'continue', ['continue', 'hide', 'placeholder'], 'belowMin', { enabledWhen: { optionId: 'clientComponent.minViewport', in: ['tablet', 'desktop'] } }],
     ['clientComponent.viewport', 'responsive', 'scenario', 'responsive-matrix', 'phone', viewport],
   ], 'preferred', 'primitive'),
-  section('spreadsheet', 'Spreadsheet', 'Data Display', 'Hosts an Excel-like workbook with sheets, formulas, FortuneSheet Settings, and a curated action API.', [['workbook', 'sheets', 'formula bar'], ['toolbar items', 'context menus', 'imperative actions']], ['Blocking the page when FortuneSheet is unavailable', 'Raw FortuneSheet Workbook without UiSpreadsheet'], SPREADSHEET_EVIDENCE, [
+  section('spreadsheet', 'Spreadsheet', 'Data Display', 'Hosts an Excel-like spreadsheet with sheets, formulas, FortuneSheet settings, and a curated action API.', [['spreadsheet', 'sheets', 'formula bar'], ['toolbar items', 'context menus', 'imperative actions']], ['Blocking the page when FortuneSheet is unavailable', 'Raw FortuneSheet host without UiSpreadsheet'], SPREADSHEET_EVIDENCE, [
     ['spreadsheet.showToolbar', 'content', 'public-prop', 'checkbox', true, bool, 'showToolbar'],
     ['spreadsheet.toolbarPreset', 'preset', 'public-prop', 'select', 'full', ['full', 'compact', 'format', 'none'], 'toolbarPreset', { enabledWhen: { optionId: 'spreadsheet.showToolbar', equals: true } }],
     ['spreadsheet.showFormulaBar', 'content', 'public-prop', 'checkbox', true, bool, 'showFormulaBar'],

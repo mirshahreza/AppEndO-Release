@@ -28,7 +28,6 @@ import {
 } from '../../../shared/api/queries/install';
 import { refetchPlatformBootQueries } from '../../../shared/api/queries/platform';
 import { queryClient } from '../../../shared/api/queryClient';
-import { formatQueryError } from '../../../shared/api/client';
 import {
   DEFAULT_INSTALL_CAPABILITIES,
   inferTopologyMode,
@@ -43,6 +42,7 @@ import {
   getInstallCacheModeOptions,
   getInstallTopologyModeOptions,
   getInstallWizardStepMeta,
+  installErrorDetail,
   installText,
 } from '../installWizardI18n';
 import { validateInstallWizardStep, validateEmailStep, defaultDatabasePortForProvider } from '../installWizardValidation';
@@ -113,6 +113,9 @@ const deriveSmtpHostFromEmail = (email: string): string => {
   return domainPart ? `smtp.${domainPart}` : 'smtp.';
 };
 
+/** A refused action, shown inside the step until the next attempt. `detail` is the server's own reason. */
+export type InstallStepError = { text: string; detail: string | null };
+
 export function useInstallWizard() {
   const t = useCultureT();
   const statusQuery = useInstallStatusQuery();
@@ -150,6 +153,7 @@ export function useInstallWizard() {
   const [emailConnectionTested, setEmailConnectionTested] = useState(false);
   const [installServerWarning, setInstallServerWarning] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: AppToastType; text: string } | null>(null);
+  const [stepError, setStepError] = useState<InstallStepError | null>(null);
   const [installProgress, setInstallProgress] = useState<InstallProgressState | null>(
     initialWizardState.installProgress,
   );
@@ -167,7 +171,13 @@ export function useInstallWizard() {
   const completeInstall = useInstallCompleteMutation();
 
   const showToast = useCallback((type: AppToastType, text: string) => {
+    setStepError(null);
     setToast({ type, text });
+  }, []);
+
+  const showStepError = useCallback((text: string, detail?: string | null) => {
+    const reason = detail?.trim() || null;
+    setStepError({ text, detail: reason && reason !== text ? reason : null });
   }, []);
 
   const syncAdminFieldsFromEmailStep = useCallback(() => {
@@ -344,8 +354,8 @@ export function useInstallWizard() {
   }, []);
 
   useEffect(() => {
-    const savedCapabilities = statusQuery.data?.install.capabilities;
-    const savedName = statusQuery.data?.install.nodeName;
+    const savedCapabilities = statusQuery.data?.install?.capabilities;
+    const savedName = statusQuery.data?.install?.nodeName;
     const resolvedCapabilities = savedCapabilities?.length
       ? savedCapabilities
       : DEFAULT_INSTALL_CAPABILITIES;
@@ -367,12 +377,12 @@ export function useInstallWizard() {
         nodeNameManuallyEditedRef.current = savedName.trim() !== suggestion;
       }
     }
-    const savedOverride = statusQuery.data?.install.overrideExistingObjects;
+    const savedOverride = statusQuery.data?.install?.overrideExistingObjects;
     if (savedOverride !== undefined) {
       setOverrideExistingObjects(savedOverride);
       setDatabaseForm((prev) => ({ ...prev, overrideExistingObjects: savedOverride }));
     }
-    const savedSeedSampleData = statusQuery.data?.install.seedSampleData;
+    const savedSeedSampleData = statusQuery.data?.install?.seedSampleData;
     if (savedSeedSampleData !== undefined) {
       setSeedSampleDataState(savedSeedSampleData);
       setDatabaseForm((prev) => ({ ...prev, seedSampleData: savedSeedSampleData }));
@@ -410,16 +420,20 @@ export function useInstallWizard() {
   }, [statusQuery.data, t]);
 
   useEffect(() => {
+    setStepError(null);
+  }, [stepIndex]);
+
+  useEffect(() => {
     if (!toast) return undefined;
     const timer = window.setTimeout(() => setToast(null), 2600);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
   useEffect(() => {
-    if (statusQuery.data?.install.completed) {
+    if (statusQuery.data?.install?.completed) {
       clearInstallWizardSession();
     }
-  }, [statusQuery.data?.install.completed]);
+  }, [statusQuery.data?.install?.completed]);
 
   const adminStepEnabled = isInstallAdminStepEnabled(overrideExistingObjects, databaseForm.provider);
 
@@ -487,8 +501,8 @@ export function useInstallWizard() {
     () => getEmailFieldErrors({
       form: emailForm,
       passwordSaved: emailPasswordSaved,
-    }),
-    [emailForm, emailPasswordSaved],
+    }, t),
+    [emailForm, emailPasswordSaved, t],
   );
 
   const adminFieldErrors = useMemo(
@@ -497,8 +511,8 @@ export function useInstallWizard() {
       email: adminEmail,
       password: adminPassword,
       confirmPassword: adminConfirmPassword,
-    }),
-    [adminConfirmPassword, adminEmail, adminPassword, adminUsername],
+    }, t),
+    [adminConfirmPassword, adminEmail, adminPassword, adminUsername, t],
   );
 
   const capabilitiesFieldErrors = useMemo(
@@ -527,61 +541,64 @@ export function useInstallWizard() {
   }), [databaseForm, overrideExistingObjects, seedSampleData]);
 
   const verifyDatabaseConnection = useCallback(async (options?: { showSuccessToast?: boolean }): Promise<boolean> => {
+    setStepError(null);
     try {
       const test = await testDatabase.mutateAsync(buildDatabaseTestPayload());
       if (test.status !== 'connected') {
-        showToast('error', test.message || installText('toast.databaseFailed', t));
+        showStepError(installText('toast.databaseFailed', t), test.message);
         return false;
       }
       if (options?.showSuccessToast) {
-        showToast('success', test.message || installText('toast.databaseSucceeded', t));
+        showToast('success', installText('toast.databaseSucceeded', t));
       }
       return true;
     } catch (error) {
-      showToast('error', formatQueryError(error, installText('toast.databaseFailed', t)));
+      showStepError(installText('toast.databaseFailed', t), installErrorDetail(error, t));
       return false;
     }
-  }, [buildDatabaseTestPayload, showToast, t, testDatabase]);
+  }, [buildDatabaseTestPayload, showStepError, showToast, t, testDatabase]);
 
   const testDatabaseConnection = useCallback(async () => {
     await verifyDatabaseConnection({ showSuccessToast: true });
   }, [verifyDatabaseConnection]);
 
   const testRedisConnection = useCallback(async () => {
+    setStepError(null);
     try {
       const result = await testRedis.mutateAsync(redisForm);
       if (!result.result?.success) {
-        showToast('error', result.result?.message || installText('toast.redisFailed', t));
+        showStepError(installText('toast.redisFailed', t), result.result?.message);
         return;
       }
-      showToast('success', result.result.message || installText('toast.redisConnected', t));
+      showToast('success', installText('toast.redisConnected', t));
     } catch (error) {
-      showToast('error', formatQueryError(error, installText('toast.redisFailed', t)));
+      showStepError(installText('toast.redisFailed', t), installErrorDetail(error, t));
     }
-  }, [redisForm, showToast, t, testRedis]);
+  }, [redisForm, showStepError, showToast, t, testRedis]);
 
   const testEmailConnection = useCallback(async () => {
+    setStepError(null);
     const validation = validateEmailStep({
       ...emailForm,
       passwordSaved: emailPasswordSaved,
     }, t);
     if (!validation.valid) {
-      showToast('error', validation.message || installText('toast.emailFieldsRequired', t));
+      showStepError(validation.message || installText('toast.emailFieldsRequired', t));
       return;
     }
 
     try {
       const result = await testEmail.mutateAsync(emailForm);
       if (!result.result?.success) {
-        showToast('error', result.result?.message || installText('toast.smtpFailed', t));
+        showStepError(installText('toast.smtpFailed', t), result.result?.message);
         return;
       }
       setEmailConnectionTested(true);
-      showToast('success', result.result.message || installText('toast.smtpVerified', t));
+      showToast('success', installText('toast.smtpVerified', t));
     } catch (error) {
-      showToast('error', formatQueryError(error, installText('toast.smtpFailed', t)));
+      showStepError(installText('toast.smtpFailed', t), installErrorDetail(error, t));
     }
-  }, [emailForm, emailPasswordSaved, showToast, t, testEmail]);
+  }, [emailForm, emailPasswordSaved, showStepError, showToast, t, testEmail]);
 
   const applySingleNodeTopology = useCallback(() => {
     setCapabilities([...DEFAULT_INSTALL_CAPABILITIES]);
@@ -639,7 +656,7 @@ export function useInstallWizard() {
       adminStepEnabled,
     }, t);
     if (!validation.valid) {
-      showToast('error', validation.message || installText('toast.fieldsRequired', t));
+      showStepError(validation.message || installText('toast.fieldsRequired', t));
       return false;
     }
 
@@ -671,7 +688,7 @@ export function useInstallWizard() {
     nodeName,
     prefillEmailFromAdmin,
     redisForm,
-    showToast,
+    showStepError,
     stepIndex,
     t,
     verifyDatabaseConnection,
@@ -713,14 +730,15 @@ export function useInstallWizard() {
     for (const stepId of requiredSteps) {
       const validation = validateInstallWizardStep(stepId, validationInput, t);
       if (!validation.valid) {
-        showToast('error', validation.message || installText('toast.installFieldsRequired', t));
+        showStepError(validation.message || installText('toast.installFieldsRequired', t));
         return;
       }
     }
 
+    setStepError(null);
     const statusResult = await statusQuery.refetch();
     const skip = resolveInstallExecutionSkipFlags(statusResult.data);
-    const steps = createInstallExecutionStepsWithSkips(skip);
+    const steps = createInstallExecutionStepsWithSkips(skip, t);
     setInstallProgress({
       open: true,
       steps,
@@ -786,9 +804,10 @@ export function useInstallWizard() {
           await saveEmail.mutateAsync({ ...emailForm, skipVerification: true });
           markStep('email', 'done');
         } catch (error) {
-          const message = formatQueryError(error, 'Could not save outbound email settings.');
+          const reason = installErrorDetail(error, t);
+          const message = [installText('toast.emailSaveFailed', t), reason].filter(Boolean).join(' ');
           installWarnings.push(
-            `${message} Configure outbound email later in Settings.`,
+            `${message} ${installText('toast.emailLater', t)}`,
           );
           try {
             await skipEmail.mutateAsync();
@@ -819,7 +838,7 @@ export function useInstallWizard() {
       }
 
       markStep('complete', 'running');
-      const result = await completeInstall.mutateAsync();
+      await completeInstall.mutateAsync();
       markStep('complete', 'done');
 
       setInstallProgress((prev) => (
@@ -834,10 +853,10 @@ export function useInstallWizard() {
       if (installWarnings.length > 0) {
         showToast('warning', installWarnings[0]);
       } else {
-        showToast('success', result.message || installText('toast.installComplete', t));
+        showToast('success', installText('toast.installComplete', t));
       }
     } catch (error) {
-      const message = formatQueryError(error, 'Failed to complete install.');
+      const message = installErrorDetail(error, t) || installText('toast.installFailed', t);
       setInstallProgress((prev) => {
         if (!prev) {
           return prev;
@@ -883,6 +902,7 @@ export function useInstallWizard() {
     saveEmail,
     seedSampleData,
     setInstallStepStatus,
+    showStepError,
     showToast,
     skipEmail,
     statusQuery,
@@ -891,8 +911,8 @@ export function useInstallWizard() {
   ]);
 
   const handleAdminImageReadError = useCallback(() => {
-    showToast('error', installText('toast.imageReadError', t));
-  }, [showToast, t]);
+    showStepError(installText('toast.imageReadError', t));
+  }, [showStepError, t]);
 
   const setAdminProfileImage = useCallback((patch: {
     profileImageBody: string | null;
@@ -1010,6 +1030,7 @@ export function useInstallWizard() {
     testRedisConnection,
     testEmailConnection,
     toast,
+    stepError,
     canProceedFromCurrentStep,
     canActivateStep,
     isTestingDatabase: testDatabase.isPending,

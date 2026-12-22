@@ -3,6 +3,7 @@ import { Suspense, lazy } from 'react';
 import type { DashboardFilterDeclaration } from '../../shared/api/contracts/dashboard-canvas';
 import {
   buildFilterMembersPivotSpec,
+  formatDashboardCrossFilterLabel,
   pivotResultMemberLabels,
 } from '../../shared/lib/dashboardCanvas';
 import {
@@ -13,6 +14,9 @@ import {
   UiInput,
 } from '../../shared/ui';
 import { cn } from '../../lib/utils';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../shared/operations/operationsI18n';
+import { translateDashboardCanvasText, translateDashboardCanvasValue } from './dashboardCanvasText';
 
 const DesignerDatePickerField = lazy(() => import('../../shared/ui/DesignerFormFields').then((module) => ({
   default: module.DesignerDatePickerField,
@@ -20,7 +24,7 @@ const DesignerDatePickerField = lazy(() => import('../../shared/ui/DesignerFormF
 import { requestDashboardCanvasPivot } from './DesignerRuntimeDashboardUserWidget';
 
 const TOOLBAR_DATE_RANGE_LABEL_CLASS =
-  'text-xs font-semibold text-slate-700 whitespace-nowrap';
+  'text-xs font-semibold text-slate-700 whitespace-nowrap max-sm:w-full';
 
 type DesignerRuntimeDashboardFilterBarProps = {
   pageId: string;
@@ -37,6 +41,10 @@ const FilterControl: React.FC<{
   value: string;
   onChange: (value: string) => void;
 }> = ({ pageId, filter, value, onChange }) => {
+  const t = useOptionalCultureT();
+  const label = translateDashboardCanvasText(t, filter.label);
+  const fromLabel = interpolateOperationsTemplate(t('dashboardCanvas.filter.from'), { label });
+  const toLabel = interpolateOperationsTemplate(t('dashboardCanvas.filter.to'), { label });
   const [options, setOptions] = React.useState<string[]>([]);
 
   React.useEffect(() => {
@@ -66,11 +74,11 @@ const FilterControl: React.FC<{
   if (filter.controlType === 'dateRange') {
     const [start, end] = value.split('..');
     return (
-      <div className={PAGE_TOOLBAR_FILTER_CHECKBOX_GROUP_CLASS}>
-        <span className={TOOLBAR_DATE_RANGE_LABEL_CLASS}>{filter.label}</span>
+      <div className={cn(PAGE_TOOLBAR_FILTER_CHECKBOX_GROUP_CLASS, 'max-sm:h-auto max-sm:py-1.5 sm:border-0 sm:px-0')}>
+        <span className={TOOLBAR_DATE_RANGE_LABEL_CLASS}>{label}</span>
         <Suspense fallback={<div className="min-h-8 w-[8.75rem]" aria-hidden />}>
           <DesignerDatePickerField
-            ariaLabel={`${filter.label} start`}
+            ariaLabel={fromLabel}
             className="min-w-0 w-[8.75rem] shrink-0 md:w-[9.5rem]"
             value={start ?? ''}
             onChange={(next) => onChange(`${next}..${end ?? ''}`)}
@@ -79,7 +87,7 @@ const FilterControl: React.FC<{
         <span className="text-xs text-slate-400" aria-hidden="true">–</span>
         <Suspense fallback={<div className="min-h-8 w-[8.75rem]" aria-hidden />}>
           <DesignerDatePickerField
-            ariaLabel={`${filter.label} end`}
+            ariaLabel={toLabel}
           className="min-w-0 w-[8.75rem] shrink-0 md:w-[9.5rem]"
           value={end ?? ''}
           onChange={(next) => onChange(`${start ?? ''}..${next}`)}
@@ -92,14 +100,14 @@ const FilterControl: React.FC<{
   if (filter.controlType === 'numericRange') {
     const [start, end] = value.split('..');
     return (
-      <div className={PAGE_TOOLBAR_FILTER_CHECKBOX_GROUP_CLASS}>
-        <span className={TOOLBAR_DATE_RANGE_LABEL_CLASS}>{filter.label}</span>
+      <div className={cn(PAGE_TOOLBAR_FILTER_CHECKBOX_GROUP_CLASS, 'max-sm:h-auto max-sm:py-1.5 sm:border-0 sm:px-0')}>
+        <span className={TOOLBAR_DATE_RANGE_LABEL_CLASS}>{label}</span>
         <UiInput
           size="sm"
           className="w-[5.5rem] shrink-0"
           value={start ?? ''}
           onChange={(event) => onChange(`${event.target.value}..${end ?? ''}`)}
-          ariaLabel={`${filter.label} start`}
+          ariaLabel={fromLabel}
         />
         <span className="text-xs text-slate-400" aria-hidden="true">–</span>
         <UiInput
@@ -107,7 +115,7 @@ const FilterControl: React.FC<{
           className="w-[5.5rem] shrink-0"
           value={end ?? ''}
           onChange={(event) => onChange(`${start ?? ''}..${event.target.value}`)}
-          ariaLabel={`${filter.label} end`}
+          ariaLabel={toLabel}
         />
       </div>
     );
@@ -116,19 +124,19 @@ const FilterControl: React.FC<{
   if (filter.controlType === 'select' || filter.controlType === 'multiSelect') {
     return (
       <ToolbarFilterSelect
-        ariaLabel={filter.label}
-        allLabel="All"
+        ariaLabel={label}
+        allLabel={t('dashboardCanvas.filter.all')}
         className="w-[11rem] min-w-[9rem] max-w-[12rem]"
         multiple={filter.controlType === 'multiSelect'}
         value={value}
-        options={selectOptions.map((option) => ({ value: option, label: option }))}
+        options={selectOptions.map((option) => ({ value: option, label: translateDashboardCanvasValue(t, option) }))}
         onChange={onChange}
       />
     );
   }
 
   return (
-    <UiInput size="sm" value={value} onChange={(event) => onChange(event.target.value)} ariaLabel={filter.label} />
+    <UiInput size="sm" value={value} onChange={(event) => onChange(event.target.value)} ariaLabel={label} />
   );
 };
 
@@ -140,6 +148,7 @@ export const DesignerRuntimeDashboardFilterBar: React.FC<DesignerRuntimeDashboar
   onChange,
   onClearCrossFilter,
 }) => {
+  const t = useOptionalCultureT();
   if (filters.length === 0 && !(crossFilter && Object.keys(crossFilter).length > 0)) {
     return null;
   }
@@ -156,7 +165,7 @@ export const DesignerRuntimeDashboardFilterBar: React.FC<DesignerRuntimeDashboar
       ))}
       {crossFilter && Object.keys(crossFilter).length > 0 ? (
         <AppButton intent="secondary" size="sm" onClick={onClearCrossFilter}>
-          Clear cross-filter {Object.entries(crossFilter).map(([field, item]) => `${field}=${item}`).join(', ')}
+          {interpolateOperationsTemplate(t('dashboardCanvas.filter.clearSelection'), { items: Object.entries(crossFilter).map(([field, item]) => translateDashboardCanvasValue(t, formatDashboardCrossFilterLabel(field, item))).join(', ') })}
         </AppButton>
       ) : null}
     </div>

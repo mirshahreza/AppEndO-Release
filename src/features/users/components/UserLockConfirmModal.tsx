@@ -1,13 +1,13 @@
 import React from 'react';
-import { Loader2, Lock, LockOpen } from 'lucide-react';
+import { Lock, LockOpen } from 'lucide-react';
 import type { UserRecord } from '../../../shared/api/queries/users';
 import { useOptionalCulture } from '../../../core/culture/CultureContext';
 import { CULTURE_ACTION_FALLBACK_LABELS } from '../../../core/culture/cultureShellKeys';
 import {
-  AppCultureButton,
   ChangeReasonFields,
   ConfirmDialogShell,
   DestructiveConfirmBody,
+  emptyChangeReason,
   type ChangeReasonValue,
 } from '../../../shared/ui';
 import {
@@ -22,6 +22,7 @@ import { formatProfileDisplayName } from '../utils';
 export type UserLockConfirmModalProps = {
   user: UserRecord | null;
   isSaving: boolean;
+  error?: string | null;
   onCancel: () => void;
   onConfirm: (reason: ChangeReasonValue) => void;
 };
@@ -29,6 +30,7 @@ export type UserLockConfirmModalProps = {
 export const UserLockConfirmModal: React.FC<UserLockConfirmModalProps> = ({
   user,
   isSaving,
+  error = null,
   onCancel,
   onConfirm,
 }) => {
@@ -38,10 +40,14 @@ export const UserLockConfirmModal: React.FC<UserLockConfirmModalProps> = ({
   );
   const textDir = culture?.direction ?? 'ltr';
   const policy = useNamedApiChangeReasonPolicy('PATCH', '/api/users/:id/locked', USERS_LOCK_CHANGE_REASON);
-  const [reason, setReason] = React.useState<ChangeReasonValue>({
-    code: user?.locked ? RECORD_CHANGE_REASON_UNLOCK : RECORD_CHANGE_REASON_LOCK,
-    text: '',
-  });
+  const [reason, setReason] = React.useState<ChangeReasonValue>(emptyChangeReason());
+
+  // The dialog stays mounted, so each user starts with the reason code of the action it asks about.
+  React.useEffect(() => {
+    if (!user) return;
+    setReason({ code: user.locked ? RECORD_CHANGE_REASON_UNLOCK : RECORD_CHANGE_REASON_LOCK, text: '' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only for another user or action
+  }, [user?.id, user?.locked]);
 
   const reasonRequired = policy.reasonAsk === 'required';
   const canConfirm = changeReasonValueSatisfiesPolicy(reason, policy);
@@ -52,42 +58,24 @@ export const UserLockConfirmModal: React.FC<UserLockConfirmModalProps> = ({
   const loginLabel = user.email ?? user.username;
   const displayName = formatProfileDisplayName(user);
 
+  const Icon = nextLocked ? Lock : LockOpen;
+  const title = label(nextLocked ? 'users.lockTitle' : 'users.unlockTitle');
+
   return (
     <ConfirmDialogShell
       size="md"
-      tone="default"
-      title={label(nextLocked ? 'users.lockTitle' : 'users.unlockTitle')}
-      icon={nextLocked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
+      title={title}
+      icon={<Icon className="h-4 w-4" />}
       iconToneClassName={nextLocked ? 'text-amber-600' : 'text-emerald-600'}
       onClose={onCancel}
-      closeOnEscape={!isSaving}
-      footer={(
-        <>
-          <AppCultureButton intent="cancel" size="sm" onClick={onCancel} disabled={isSaving} />
-          <AppCultureButton
-            intent={nextLocked ? 'warning' : 'confirm'}
-            size="sm"
-            onClick={() => void onConfirm(reason)}
-            disabled={isSaving || !canConfirm}
-          >
-            {isSaving ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                {label(nextLocked ? 'users.lockProcessing' : 'users.unlockProcessing')}
-              </>
-            ) : (
-              <>
-                {nextLocked ? (
-                  <Lock className="h-3.5 w-3.5" />
-                ) : (
-                  <LockOpen className="h-3.5 w-3.5" />
-                )}
-                {label(nextLocked ? 'actions.lock' : 'actions.unlock')}
-              </>
-            )}
-          </AppCultureButton>
-        </>
-      )}
+      onConfirm={() => onConfirm(reason)}
+      confirmIntent={nextLocked ? 'warning' : 'confirm'}
+      confirmLabel={title}
+      confirmIcon={<Icon className="h-3.5 w-3.5" />}
+      confirmDisabled={!canConfirm}
+      isConfirming={isSaving}
+      confirmingLabel={label(nextLocked ? 'users.lockProcessing' : 'users.unlockProcessing')}
+      error={error}
     >
       <div className="flex flex-col gap-3">
         <DestructiveConfirmBody

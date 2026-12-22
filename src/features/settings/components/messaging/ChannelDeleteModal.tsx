@@ -15,7 +15,9 @@ export const ChannelDeleteModal: React.FC<{ page: MessagingChannelsSectionModel 
       icon={<Trash2 className="h-4 w-4" />}
       onClose={() => page.setDeleteTarget(null)}
       onConfirm={() => { void page.confirmDelete(); }}
-      confirmLabel={t('settings.ui.delete')}
+      confirmLabel={t('settings.forms.messaging.channel.deleteTitle')}
+      confirmingLabel={t('actions.deleting')}
+      isConfirming={page.isDeletingChannel}
       error={page.deleteError}
     >
       <DestructiveConfirmBody

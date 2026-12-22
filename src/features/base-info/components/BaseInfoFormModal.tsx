@@ -1,6 +1,6 @@
 import React from 'react';
-import { Plus, Save, X } from 'lucide-react';
-import { AppButton, CreateEditModalShell, RECORD_FORM_DOCKED_DIALOG_CHROME } from '../../../shared/ui';
+import { ListTree, Loader2, Plus, Save, X } from 'lucide-react';
+import { AppButton, CreateEditModalShell, QueryErrorPanel, RECORD_FORM_DOCKED_DIALOG_CHROME } from '../../../shared/ui';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import type { BaseInfoPageModel } from '../hooks/useBaseInfoPage';
 import { BaseInfoFormFields } from '../../../shared/ui/BaseInfoFormFields';
@@ -20,7 +20,7 @@ export const BaseInfoFormModal: React.FC<BaseInfoFormModalProps> = ({ page }) =>
     ? page.titlePathDisplayValue.trim()
     : null;
 
-  const titleRequiredMessage = t('baseInfo.validation.titleRequired');
+  const titleRequiredMessage = t('baseInfo.validation.canonicalTitleRequired');
   const titleFieldError = page.saveError === titleRequiredMessage ? page.saveError : null;
 
   const modalTitle = page.isCreateMode
@@ -31,18 +31,27 @@ export const BaseInfoFormModal: React.FC<BaseInfoFormModalProps> = ({ page }) =>
     <CreateEditModalShell
       size="5xl"
       title={modalTitle}
+      icon={<ListTree />}
       subtitle={pathSubtitle}
       subtitleTone="muted"
-      onClose={page.closeModal}
+      onClose={page.isSaving ? () => undefined : page.closeModal}
       {...RECORD_FORM_DOCKED_DIALOG_CHROME}
+      shellClassName={page.editDetailFailed ? undefined : RECORD_FORM_DOCKED_DIALOG_CHROME.shellClassName}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={page.closeModal}>
+          <AppButton intent="cancel" size="sm" onClick={page.closeModal} disabled={page.isSaving}>
             <X className="h-3.5 w-3.5" />
             {t('actions.cancel')}
           </AppButton>
-          <AppButton intent="primary" onClick={page.isCreateMode ? page.submitCreate : page.submitEdit} disabled={page.isSaving}>
-            {page.isCreateMode ? (
+          <AppButton
+            intent="primary"
+            size="sm"
+            onClick={page.isCreateMode ? page.submitCreate : page.submitEdit}
+            disabled={page.isSaving || page.isEditDetailLoading || page.editDetailFailed}
+          >
+            {page.isSaving ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : page.isCreateMode ? (
               <Plus className="h-3.5 w-3.5" />
             ) : (
               <Save className="h-3.5 w-3.5" />
@@ -52,18 +61,22 @@ export const BaseInfoFormModal: React.FC<BaseInfoFormModalProps> = ({ page }) =>
         </>
       )}
     >
-      {page.saveError && page.saveError !== titleRequiredMessage ? (
-        <div className="border-b border-rose-200 bg-rose-50 px-[15px] py-2 text-xs text-rose-700">
-          {page.saveError}
-        </div>
-      ) : null}
-      <BaseInfoFormFields
-        form={page.editForm}
-        onFormChange={page.setEditForm}
-        isCreateMode={page.isCreateMode}
-        parentDisplayValue={page.parentDisplayValue}
-        titleFieldError={titleFieldError}
-      />
+      {page.editDetailFailed ? (
+        <QueryErrorPanel
+          message={t('baseInfo.modal.loadFailed')}
+          onRetry={page.retryEditDetail}
+          isRetrying={page.isEditDetailLoading}
+        />
+      ) : (
+        <BaseInfoFormFields
+          form={page.editForm}
+          onFormChange={page.setEditForm}
+          isCreateMode={page.isCreateMode}
+          parentDisplayValue={page.parentDisplayValue}
+          titleFieldError={titleFieldError}
+          formError={titleFieldError ? null : page.saveError}
+        />
+      )}
     </CreateEditModalShell>
   );
 };

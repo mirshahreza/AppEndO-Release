@@ -5,12 +5,18 @@ import {
     X
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
-import { useCultureT } from '../../core/culture/CultureContext';
+import { useCulture } from '../../core/culture/CultureContext';
 import { ConfirmDialogShell, CreateEditModalShell, DestructiveConfirmBody, UiOptionCardGroup } from '../../shared/ui';
 import { AppButton } from '../../shared/ui/AppButton';
 import { AI_PANEL_DIALOG_BACKDROP_CLASS, withCultureVars } from './endoPanelChrome';
 import { DEFAULT_CHAT_HANDOFF_MODE, getChatHandoffModeOption, getChatHandoffModes } from './endoPanelHandoff';
 import type { ChatEditConfirmAction, ChatHandoffMode } from './endoPanelTypes';
+import {
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../shared/ui/neutralTones';
 
 export const ChatHandoffConfirmModal: React.FC<{
   isOpen: boolean;
@@ -23,7 +29,7 @@ export const ChatHandoffConfirmModal: React.FC<{
   onCancel,
   onConfirm,
 }) => {
-  const t = useCultureT();
+  const { t, locale } = useCulture();
   const [selectedMode, setSelectedMode] = useState<ChatHandoffMode>(DEFAULT_CHAT_HANDOFF_MODE);
 
   useEffect(() => {
@@ -40,11 +46,12 @@ export const ChatHandoffConfirmModal: React.FC<{
   return (
     <CreateEditModalShell
       size="md"
+      ariaLabel={t('endo.handoff.summarizeTitle')}
       backdropClassName={AI_PANEL_DIALOG_BACKDROP_CLASS}
       title={(
         <span className="inline-flex items-center gap-2 text-cyan-600">
-          <ScrollText className="h-4 w-4" />
-          <span className="text-slate-800">{t('endo.handoff.summarizeTitle')}</span>
+          <ScrollText className="h-4 w-4" aria-hidden />
+          <span className={TEXT_STRONG_CLASS}>{t('endo.handoff.summarizeTitle')}</span>
         </span>
       )}
       onClose={onCancel}
@@ -63,10 +70,10 @@ export const ChatHandoffConfirmModal: React.FC<{
       )}
     >
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-slate-600">
+        <p className={`text-xs ${TEXT_SECONDARY_CLASS}`}>
           {messageCount === 1
             ? t('endo.handoff.replaceOneMessage')
-            : withCultureVars(t('endo.handoff.replaceManyMessages'), { count: messageCount })}
+            : withCultureVars(t('endo.handoff.replaceManyMessages'), { count: messageCount.toLocaleString(locale) })}
         </p>
 
         <UiOptionCardGroup
@@ -85,8 +92,8 @@ export const ChatHandoffConfirmModal: React.FC<{
           }))}
         />
 
-        <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
-          {t('endo.handoff.output')} <span className="font-medium text-slate-700">{selectedOption.resultTitle}</span>
+        <p className={`text-xs ${TEXT_MUTED_CLASS}`}>
+          {t('endo.handoff.output')} <bdi className={`font-semibold ${TEXT_DEFAULT_CLASS}`}>{selectedOption.resultTitle}</bdi>
         </p>
       </div>
     </CreateEditModalShell>
@@ -104,7 +111,7 @@ export const ChatEditConfirmModal: React.FC<{
   onCancel,
   onConfirm,
 }) => {
-  const t = useCultureT();
+  const { t, locale } = useCulture();
   if (!action) return null;
 
   let title = t('endo.edit.title');
@@ -118,36 +125,31 @@ export const ChatEditConfirmModal: React.FC<{
     title = t('endo.edit.rewindTitle');
     description = removedCount === 1
       ? t('endo.edit.removeOneAfter')
-      : withCultureVars(t('endo.edit.removeManyAfter'), { count: removedCount });
+      : withCultureVars(t('endo.edit.removeManyAfter'), { count: removedCount.toLocaleString(locale) });
   } else if (action.type === 'truncateFrom') {
     const removedCount = messageCount - action.messageIndex;
     title = t('endo.edit.deleteFromTitle');
     description = removedCount === 1
       ? t('endo.edit.deleteThisMessage')
       : removedCount - 1 === 1
-        ? withCultureVars(t('endo.edit.deleteThisAndAfter'), { count: removedCount - 1 })
-        : withCultureVars(t('endo.edit.deleteThisAndAfterPlural'), { count: removedCount - 1 });
+        ? withCultureVars(t('endo.edit.deleteThisAndAfter'), { count: (removedCount - 1).toLocaleString(locale) })
+        : withCultureVars(t('endo.edit.deleteThisAndAfterPlural'), { count: (removedCount - 1).toLocaleString(locale) });
   }
-
-  const isDestructive = action.type === 'deleteSingle' || action.type === 'truncateFrom';
 
   return (
     <ConfirmDialogShell
       size="md"
       title={title}
       icon={<Trash2 className="h-4 w-4" />}
-      tone={isDestructive ? 'danger' : 'default'}
-      iconToneClassName={isDestructive ? 'text-rose-600' : 'text-amber-600'}
-      confirmIntent={isDestructive ? 'destructive' : 'primary'}
+      tone="danger"
+      iconToneClassName="text-rose-600"
+      confirmIntent="destructive"
       backdropClassName={AI_PANEL_DIALOG_BACKDROP_CLASS}
       onClose={onCancel}
       onConfirm={onConfirm}
-      confirmLabel={isDestructive ? t('actions.delete') : t('actions.confirm')}
+      confirmLabel={title}
     >
-      <DestructiveConfirmBody
-        question={description}
-        warning={isDestructive ? undefined : null}
-      />
+      <DestructiveConfirmBody question={description} />
     </ConfirmDialogShell>
   );
 };

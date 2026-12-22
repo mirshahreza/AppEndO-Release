@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2, MoreHorizontal } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import { useViewportTier } from '../lib/useViewportTier';
 import { isCompactChromeTier, type ViewportTier } from '../lib/viewportTokens';
@@ -156,6 +157,8 @@ export type ToolbarActionGroupProps = {
   trailing?: React.ReactNode;
   /** Accessible name of the toolbar. */
   ariaLabel?: string;
+  /** Inside another `role="toolbar"` (batch bar), which owns the role and the arrow keys. */
+  nested?: boolean;
 };
 
 /**
@@ -172,7 +175,9 @@ export const ToolbarActionGroup: React.FC<ToolbarActionGroupProps> = ({
   overflowSecondary = 'compact',
   trailing,
   ariaLabel = 'Page actions',
+  nested = false,
 }) => {
+  const t = useOptionalCultureT();
   const tier = useViewportTier();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuPanelRef = useRef<HTMLDivElement | null>(null);
@@ -214,7 +219,7 @@ export const ToolbarActionGroup: React.FC<ToolbarActionGroupProps> = ({
     + (menuActions.length > 0 ? 1 : 0)
     + (createActions.length > 0 ? 1 : 0)
     + (trailing ? 1 : 0);
-  const isToolbar = controlCount >= 3;
+  const isToolbar = !nested && controlCount >= 3;
   const { rootRef, onKeyDown, onFocus } = useToolbarRovingFocus<HTMLDivElement>(isToolbar);
 
   if (controlCount === 0) {
@@ -240,10 +245,10 @@ export const ToolbarActionGroup: React.FC<ToolbarActionGroupProps> = ({
             intent="utility"
             size="icon-md"
             onClick={() => setMenuOpen((open) => !open)}
-            aria-label="More actions"
+            aria-label={t('actions.moreActions')}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            title="More actions"
+            title={t('actions.moreActions')}
           >
             <MoreHorizontal className="h-4 w-4" />
           </AppButton>

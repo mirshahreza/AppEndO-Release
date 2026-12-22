@@ -1,3 +1,4 @@
+import type { DialogMessage } from './dialogMessage';
 import {
   deriveConfigureDataApiKey,
 } from '../../../shared/lib/dataApiManagedFunctions';
@@ -279,16 +280,12 @@ export const validateConfigureDataApiName = (
     objectName?: string;
     republishingKey?: string | null;
   } = {},
-): string | null => {
-  const formatError = validateLatinSlug(apiName, {
-    fieldLabel: 'API name',
-    required: options.required,
-  });
-  if (formatError) {
-    return formatError;
+): DialogMessage | null => {
+  const trimmed = apiName.trim();
+  if (validateLatinSlug(apiName, { required: options.required })) {
+    return { key: trimmed ? 'dataStudio.dataApi.error.nameRule' : 'dataStudio.dataApi.error.nameRequired' };
   }
 
-  const trimmed = apiName.trim();
   if (!trimmed) {
     return null;
   }
@@ -307,7 +304,7 @@ export const validateConfigureDataApiName = (
     }
   }
 
-  return 'An API with this name already exists in this folder.';
+  return { key: 'dataStudio.dataApi.error.nameUsed' };
 };
 
 

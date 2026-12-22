@@ -22,7 +22,7 @@ const entry = (overrides: Partial<WorkflowProofEntry>): WorkflowProofEntry => ({
 describe('WorkflowNodeTraceLog (p-99/WFT-11)', () => {
   it('shows a placeholder when there is no recorded evidence', () => {
     render(<WorkflowNodeTraceLog entries={[]} />);
-    expect(screen.getByText(/No trace evidence recorded/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is recorded for this step yet/)).toBeInTheDocument();
   });
 
   it('renders entries in sequence order with a one-line summary derived from the core payload', () => {
@@ -34,10 +34,11 @@ describe('WorkflowNodeTraceLog (p-99/WFT-11)', () => {
 
     const rows = screen.getAllByRole('button');
     // Sorted by sequenceNumber ascending regardless of input order.
-    expect(rows[0]).toHaveTextContent('ACTION_ATTEMPT_SUCCEEDED');
-    expect(rows[0]).toHaveTextContent('attempt #1 — core@1');
-    expect(rows[1]).toHaveTextContent('EDGE_SELECTED');
-    expect(rows[1]).toHaveTextContent('UNCONDITIONAL → e1');
+    expect(rows[0]).toHaveTextContent('Attempt succeeded');
+    expect(rows[0]).toHaveTextContent('Attempt 1: \u2068core@1\u2069');
+    expect(rows[1]).toHaveTextContent('Path chosen');
+    expect(rows[1]).toHaveTextContent('Path: \u2068e1\u2069');
+    expect(rows[1]).not.toHaveTextContent('UNCONDITIONAL');
   });
 
   it('expands to show the raw core/diagnostic JSON on click, and collapses again', () => {

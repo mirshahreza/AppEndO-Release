@@ -5,7 +5,6 @@ import {
   FormSection,
   SideBySideTransferList,
   UiSelect,
-  type AppSurfaceBoxTone,
   type SideBySideTransferItem,
 } from '../../../shared/ui';
 import { BaseComponentsConfigAccordion } from '../components/BaseComponentsConfigAccordion';
@@ -24,13 +23,11 @@ import {
 
 type TransferListBaseComponentsConfig = {
   compact: boolean;
-  tone: Extract<AppSurfaceBoxTone, 'slate' | 'indigo' | 'emerald' | 'cyan'>;
   state: 'default' | 'empty-left' | 'empty-right';
 };
 
 const DEFAULT_CONFIG: TransferListBaseComponentsConfig = {
   compact: false,
-  tone: 'slate',
   state: 'default',
 };
 
@@ -47,10 +44,9 @@ const COLUMNS = [
 ];
 
 export const resolveTransferListOptionLiveness = (config: TransferListBaseComponentsConfig) => ({
-  visibleOptions: ['compact', 'tone', 'state'],
+  visibleOptions: ['compact', 'state'],
   listProps: {
     compact: config.compact,
-    tone: config.tone,
     leftEmpty: config.state === 'empty-left',
     rightEmpty: config.state === 'empty-right',
   },
@@ -85,11 +81,6 @@ export const TransferListBaseComponentsWorkspace: React.FC = () => {
                     <option value="yes">yes</option>
                   </UiSelect>
                 </FormField>
-                <FormField label="Tone" className={BASE_COMPONENTS_CONFIG_FIELD_CLASS} reserveHintSlot={false}>
-                  <UiSelect size="sm" className={BASE_COMPONENTS_CONFIG_SPLIT_SELECT_CLASS} value={config.tone} onChange={(event) => setConfig((current) => ({ ...current, tone: event.target.value as TransferListBaseComponentsConfig['tone'] }))} ariaLabel="Tone">
-                    {['slate', 'indigo', 'emerald', 'cyan'].map((tone) => <option key={tone} value={tone}>{tone}</option>)}
-                  </UiSelect>
-                </FormField>
                 <FormField label="State" className={BASE_COMPONENTS_CONFIG_FIELD_CLASS} reserveHintSlot={false}>
                   <UiSelect size="sm" className={BASE_COMPONENTS_CONFIG_SPLIT_SELECT_CLASS} value={config.state} onChange={(event) => setConfig((current) => ({ ...current, state: event.target.value as TransferListBaseComponentsConfig['state'] }))} ariaLabel="State">
                     <option value="default">default</option>
@@ -116,7 +107,6 @@ export const TransferListBaseComponentsWorkspace: React.FC = () => {
               onMoveToLeft={(id) => setRightIds((current) => current.filter((item) => item !== id))}
               leftEmptyMessage="Every team is assigned."
               rightEmptyMessage="Assign at least one team."
-              tone={liveness.listProps.tone}
               compact={liveness.listProps.compact}
             />
           </div>

@@ -10,6 +10,7 @@ import { buildMssqlConfigFromControlPlaneUrl } from './mssqlControlPlaneConfig';
 import { appendoSequelizeProfilerOptions } from '../domain/perf/sequelizeQueryLogger';
 import { installMssqlPlanCacheGuards } from './mssqlPlanCache';
 import { resolveControlPlanePoolLimits } from './dbPoolConfig';
+import { transientDatabaseRetryOptions } from '../databaseDisconnectGuard';
 
 const GLOBAL_KEY = '__appendControlPlaneSequelize' as const;
 
@@ -136,6 +137,7 @@ export const buildMssqlControlPlaneSequelizeOptions = (url: string): Options => 
       },
     },
     pool: resolveControlPlanePoolLimits(),
+    retry: transientDatabaseRetryOptions(),
   };
 };
 
@@ -162,7 +164,12 @@ export const createControlPlaneSequelize = (settings: ControlPlaneDatabaseSettin
     installMssqlPlanCacheGuards(sequelize);
     return sequelize;
   }
-  return new Sequelize(postgresUrl(settings.url), { dialect, ...profiler });
+  return new Sequelize(postgresUrl(settings.url), {
+    dialect,
+    ...profiler,
+    pool: resolveControlPlanePoolLimits(),
+    retry: transientDatabaseRetryOptions(),
+  });
 };
 
 export const getControlPlaneSequelize = (): Sequelize => {

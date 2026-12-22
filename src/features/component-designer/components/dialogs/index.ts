@@ -3,4 +3,3 @@ export { DesignerDraftDialog, type DesignerDraftDialogProps } from './DesignerDr
 export { DesignerTagsDialog, type DesignerTagsDialogProps } from './DesignerTagsDialog';
 export { DesignerUnsavedChangesDialog, type DesignerUnsavedChangesDialogProps } from './DesignerUnsavedChangesDialog';
 export { DesignerUnusedComponentsDialog, type DesignerUnusedComponentsDialogProps } from './DesignerUnusedComponentsDialog';
-export { NewLayoutDialog, type NewLayoutDialogProps } from './NewLayoutDialog';

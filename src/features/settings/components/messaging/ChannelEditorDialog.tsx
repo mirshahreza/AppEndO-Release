@@ -1,25 +1,34 @@
 import React from 'react';
-import { Bell, Globe, Mail, Plus, Save, Smartphone, Trash2, X } from 'lucide-react';
+import { Bell, Globe, Loader2, Mail, Pencil, Plus, Save, Smartphone, Trash2 } from 'lucide-react';
 import { DEFAULT_EMAIL_SMTP } from '../../../../shared/api/contracts/messaging/constants';
 import type { MessagingChannelKind } from '../../../../shared/api/contracts/messaging/types';
 import {
   AppButton,
   CreateEditModalShell,
   FeatureToggleField,
+  FormSection,
   StepWizardShell,
   UiOptionCardGroup,
   type UiOptionCardIcon,
 } from '../../../../shared/ui';
 import { UiInput, UiTextarea } from '../../../../shared/ui/HeroFieldControls';
 import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
+import { TEXT_SECONDARY_CLASS } from '../../../../shared/ui/neutralTones';
 import { SmtpEncryptionField } from '../../../../shared/ui/SmtpEncryptionField';
 import {
   SETTINGS_CONTROL_CLASS,
   SETTINGS_FORM_GROUP_BODY_STACK_CLASS,
   SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS,
   SettingsField,
-  SettingsFormGroup,
 } from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  isolateText,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 import { HttpChannelFields } from './HttpChannelFields';
 import {
   ADDABLE_CHANNEL_KINDS,
@@ -45,13 +54,12 @@ const EmailSmtpFields: React.FC<{ draft: ChannelDraft; onChange: (draft: Channel
   const keepsPassword = draft.smtpHasPassword && !draft.smtpClearPassword;
 
   return (
-    <SettingsFormGroup
+    <FormSection
       title={t('settings.forms.email.connection.title')}
-      sectionId="messaging"
       divided
-      titleInfo={t('settings.forms.email.connection.info')}
+      hint={t('settings.forms.email.connection.info')}
     >
-      <p className="text-xs text-slate-600">{t('settings.forms.messaging.email.noHostNote')}</p>
+      <p className={`text-xs ${TEXT_SECONDARY_CLASS}`}>{t('settings.forms.messaging.email.noHostNote')}</p>
       <div className={SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS}>
         <SettingsField label={t('settings.forms.email.fromEmail')} htmlFor="messaging-smtp-from-email">
           <UiInput id="messaging-smtp-from-email" size="sm" dir="ltr" className={SETTINGS_CONTROL_CLASS} value={smtp.fromEmail} onChange={(event) => setSmtp({ fromEmail: event.target.value })} />
@@ -105,13 +113,16 @@ const EmailSmtpFields: React.FC<{ draft: ChannelDraft; onChange: (draft: Channel
           </div>
         </SettingsField>
       </div>
-      <SmtpEncryptionField
-        value={smtp.secure}
-        onChange={({ secure, port }) => setSmtp({ secure, port })}
-        accentClassName="border-indigo-300 bg-indigo-50/50"
-        accentIconClassName="text-indigo-700"
-      />
-    </SettingsFormGroup>
+      <SettingsField label={t('settings.forms.email.encryption.label')} labelBand={false}>
+        <SmtpEncryptionField
+          showLabel={false}
+          value={smtp.secure}
+          onChange={({ secure, port }) => setSmtp({ secure, port })}
+          accentClassName="border-indigo-300 bg-indigo-50/50"
+          accentIconClassName="text-indigo-700"
+        />
+      </SettingsField>
+    </FormSection>
   );
 };
 
@@ -125,9 +136,7 @@ const ChannelDetailsFields: React.FC<{ page: MessagingChannelsSectionModel }> = 
 
   return (
     <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
-      {editor.error ? (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{editor.error}</div>
-      ) : null}
+      <SettingsDialogError message={editor.error} />
 
       <FeatureToggleField
         id="messaging-channel-enabled"
@@ -144,10 +153,13 @@ const ChannelDetailsFields: React.FC<{ page: MessagingChannelsSectionModel }> = 
       {draft.kind === 'EMAIL' ? <EmailSmtpFields draft={draft} onChange={page.setDraft} /> : null}
 
       {draft.kind === 'PUSH' ? (
-        <SettingsFormGroup title={t('settings.forms.messaging.push.groupFirebase')} sectionId="messaging" divided>
+        <FormSection title={t('settings.forms.messaging.push.groupFirebase')} divided>
           {credential?.configured ? (
-            <p className="text-xs text-slate-600">
-              {t('settings.forms.messaging.push.savedCredential', { project: credential.projectId ?? '', email: credential.clientEmail ?? '' })}
+            <p className={`text-xs ${TEXT_SECONDARY_CLASS}`}>
+              {t('settings.forms.messaging.push.savedCredential', {
+                project: isolateText(credential.projectId ?? ''),
+                email: isolateText(credential.clientEmail ?? ''),
+              })}
             </p>
           ) : null}
           <SettingsField
@@ -174,7 +186,7 @@ const ChannelDetailsFields: React.FC<{ page: MessagingChannelsSectionModel }> = 
               onChange={(event) => page.setDraft({ ...draft, topicNamespace: event.target.value })}
             />
           </SettingsField>
-        </SettingsFormGroup>
+        </FormSection>
       ) : null}
 
       {draft.kind === 'HTTP' ? <HttpChannelFields draft={draft} onChange={page.setDraft} /> : null}
@@ -189,25 +201,28 @@ export const ChannelEditorDialog: React.FC<{ page: MessagingChannelsSectionModel
   if (!editor) return null;
   const kindLabel = t(`settings.forms.messaging.kinds.${kindSlug(editor.draft.kind)}.title`);
 
+  const isSaving = page.isSavingChannel;
+
   if (editor.mode === 'edit') {
+    const title = t('settings.forms.messaging.channel.editTitle', { name: isolateText(editor.draft.name), kind: kindLabel });
     return (
       <CreateEditModalShell
         size={editor.draft.kind === 'HTTP' || editor.draft.kind === 'EMAIL' ? '3xl' : '2xl'}
         shellClassName="flex min-h-0 flex-col overflow-hidden"
-        title={t('settings.forms.messaging.channel.editTitle', { name: editor.draft.name, kind: kindLabel })}
-        onClose={page.closeEditor}
-        onBackdropClick={page.closeEditor}
+        title={<SettingsDialogTitle icon={<Pencil className="h-4 w-4 text-cyan-600" />}>{title}</SettingsDialogTitle>}
+        ariaLabel={title}
+        {...settingsDialogCloseProps(isSaving, page.closeEditor)}
+        onBackdropClick={isSaving ? undefined : page.closeEditor}
         footer={(
-          <div className="flex justify-end gap-2">
-            <AppButton intent="cancel" onClick={page.closeEditor} disabled={page.isSavingChannel}>
-              <X className="h-3.5 w-3.5" />
-              {t('settings.forms.messaging.cancel')}
-            </AppButton>
-            <AppButton intent="primary" onClick={() => { void page.saveEditor(); }} disabled={page.isSavingChannel}>
-              <Save className="h-3.5 w-3.5" />
-              {t('settings.forms.messaging.save')}
-            </AppButton>
-          </div>
+          <>
+            <SettingsDialogCancelButton onClick={page.closeEditor} disabled={isSaving} />
+            <SettingsDialogSubmitButton
+              onClick={() => { void page.saveEditor(); }}
+              isBusy={isSaving}
+              icon={<Save className="h-3.5 w-3.5" aria-hidden />}
+              label={t('actions.save')}
+            />
+          </>
         )}
       >
         <ChannelDetailsFields page={page} />
@@ -234,11 +249,15 @@ export const ChannelEditorDialog: React.FC<{ page: MessagingChannelsSectionModel
       step={editor.step}
       onStepChange={page.setEditorStep}
       onClose={page.closeEditor}
+      showCloseButton={!isSaving}
+      canMovePrev={isSaving ? false : undefined}
       finalStepAction={{
-        label: t('settings.forms.messaging.channel.add'),
-        icon: <Plus className="h-3.5 w-3.5" />,
+        label: t(isSaving ? 'actions.saving' : 'settings.forms.messaging.channel.add'),
+        icon: isSaving
+          ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          : <Plus className="h-3.5 w-3.5" aria-hidden />,
         onClick: () => page.saveEditor(),
-        disabled: page.isSavingChannel,
+        disabled: isSaving,
       }}
     >
       {editor.step === 0 ? (

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lookupEmbeddedEnglish } from '../../../core/culture/embeddedTranslationBundles';
 import type { ProductIdeaListItem } from '../../../shared/api/contracts/idea-foundry/types';
 import {
   compareIdeasForHeatmap,
@@ -117,7 +118,7 @@ describe('ideaFoundryCatalog', () => {
     const { IDEA_TARGET_KIND_OPTIONS } = await import('../ideaFoundryCatalog');
     expect(new Set(IDEA_TARGET_KIND_OPTIONS.map((option) => option.tone)).size).toBe(IDEA_TARGET_KIND_OPTIONS.length);
     for (const option of IDEA_TARGET_KIND_OPTIONS) {
-      expect(option.description).toContain('\n');
+      expect(lookupEmbeddedEnglish(option.descriptionKey ?? '')).toContain('\n');
     }
   });
 
@@ -126,7 +127,7 @@ describe('ideaFoundryCatalog', () => {
     expect(new Set(IDEA_IMPORTANCE_OPTIONS.map((option) => option.tone)).size).toBe(IDEA_IMPORTANCE_OPTIONS.length);
     expect(new Set(IDEA_SCALE_OPTIONS.map((option) => option.tone)).size).toBe(IDEA_SCALE_OPTIONS.length);
     for (const option of [...IDEA_IMPORTANCE_OPTIONS, ...IDEA_SCALE_OPTIONS]) {
-      expect(option.description).toContain('\n');
+      expect(lookupEmbeddedEnglish(option.descriptionKey ?? '')).toContain('\n');
     }
   });
 

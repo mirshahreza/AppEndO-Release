@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, ScrollText } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { AppButton } from '../../shared/ui/AppButton';
 import type { ReleaseInfoPayload } from '../../shared/api/contracts/releaseInfo/types';
 import {
@@ -9,6 +10,11 @@ import {
   shortCommitSha,
 } from '../../shared/lib/releaseInfo/releaseInfoFormat';
 import { cn } from '../../lib/utils';
+import {
+  BORDER_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../shared/ui/neutralTones';
 
 type AboutReleaseInfoPanelProps = {
   info: ReleaseInfoPayload;
@@ -26,8 +32,8 @@ type RowProps = {
 
 const InfoRow: React.FC<RowProps> = ({ label, value, mono = true }) => (
   <div className="grid grid-cols-[minmax(0,7.5rem)_1fr] gap-x-3 gap-y-0.5 items-baseline sm:grid-cols-[minmax(0,9rem)_1fr]">
-    <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-400">{label}</dt>
-    <dd className={cn('text-xs text-slate-800 break-all', mono && 'font-mono tabular-nums')}>{value}</dd>
+    <dt className={cn('text-xs font-semibold', TEXT_MUTED_CLASS)}>{label}</dt>
+    <dd className={cn('text-xs break-all', TEXT_STRONG_CLASS, mono && 'font-mono tabular-nums')}><bdi dir="ltr">{value}</bdi></dd>
   </div>
 );
 
@@ -37,6 +43,7 @@ export const AboutReleaseInfoPanel: React.FC<AboutReleaseInfoPanelProps> = ({
   onOpenChangelog,
   verticalProductReleaseContext = false,
 }) => {
+  const t = useOptionalCultureT();
   const [copied, setCopied] = useState(false);
   const copyText = useMemo(
     () => formatReleaseInfoClipboardText(info, { verticalProductContext: verticalProductReleaseContext }),
@@ -59,33 +66,29 @@ export const AboutReleaseInfoPanel: React.FC<AboutReleaseInfoPanelProps> = ({
 
   return (
     <div
-      dir="ltr"
-      lang="en"
-      className={cn(
-        'rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 space-y-3 text-left',
-        className,
-      )}
+      className={cn('space-y-3 border-t pt-4 text-start', BORDER_DEFAULT_CLASS, className)}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Build & release</p>
+        <h4 className={cn('text-xs font-semibold', TEXT_MUTED_CLASS)}>{t('about.release.title')}</h4>
         <div className="flex flex-wrap items-center gap-2">
           <AppButton intent="secondary" size="sm" onClick={onOpenChangelog}>
-            Changelog
+            <ScrollText className="h-3.5 w-3.5" aria-hidden />
+            {t('about.changelog.title')}
           </AppButton>
           <AppButton intent="secondary" size="sm" onClick={() => void handleCopy()}>
             <span className="inline-flex items-center gap-1.5">
               {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
-              {copied ? 'Copied' : 'Copy version info'}
+              {copied ? t('about.release.copied') : t('about.release.copy')}
             </span>
           </AppButton>
         </div>
       </div>
       <dl className="space-y-2.5">
-        <InfoRow label="Release" value={releaseDisplay} />
-        <InfoRow label="private-vertical package" value={verticalProductPackage ? `v${verticalProductPackage}` : '—'} />
-        <InfoRow label="AppEndO Standards" value={`v${info.standardsVersion}`} />
-        <InfoRow label="Build date" value={formatBuildDateDisplay(info.buildDateUtc)} mono={false} />
-        <InfoRow label="Commit" value={shortCommitSha(info.commitSha)} />
+        <InfoRow label={t('about.release.release')} value={releaseDisplay} />
+        <InfoRow label={t('about.release.package')} value={verticalProductPackage ? `v${verticalProductPackage}` : '—'} />
+        <InfoRow label={t('about.release.standards')} value={`v${info.standardsVersion}`} />
+        <InfoRow label={t('about.release.buildDate')} value={formatBuildDateDisplay(info.buildDateUtc)} mono={false} />
+        <InfoRow label={t('about.release.commit')} value={shortCommitSha(info.commitSha)} />
       </dl>
     </div>
   );

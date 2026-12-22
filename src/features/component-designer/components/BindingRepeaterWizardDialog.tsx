@@ -8,30 +8,27 @@ import {
 import { buildRepeaterListRequestPreview } from '../../../domain/component-designer/bindingPayloadPreview';
 import { getDataSources } from '../../../domain/component-designer/bindingRegistry';
 import { collectNodeBindingHealth } from '../../../domain/component-designer/bindingDiagnostics';
-import { AppSurfaceBox } from '../../../shared/ui/AppSurfaceBox';
-import { StepWizardShell, type StepWizardStepDef } from '../../../shared/ui/StepWizardShell';
+import { FormSection } from '../../../shared/ui';
+import { TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
+import { StepWizardShell } from '../../../shared/ui/StepWizardShell';
 import { DesignerDialogHostContext } from '../../../shared/ui/designerDialogHostContext';
 import { BindingHealthSummary } from './BindingHealthSummary';
 import { BindingRequestPreview } from './BindingRequestPreview';
 import { BindingResourceQuickConnect } from './BindingResourceQuickConnect';
+import {
+  buildWizardSteps,
+  useWizardText,
+  WizardCode,
+  WizardNotice,
+  WizardStepError,
+  useWizardOpening,
+} from './bindingWizardParts';
 
-const WIZARD_STEPS: readonly StepWizardStepDef[] = [
-  {
-    title: 'Connect',
-    icon: Repeat,
-    description: 'Connect this repeater to a list API endpoint.',
-  },
-  {
-    title: 'Preview',
-    icon: List,
-    description: 'Review the array fields that will drive each repeated item.',
-  },
-  {
-    title: 'Done',
-    icon: ClipboardCheck,
-    description: 'Confirm and apply the repeater binding.',
-  },
-];
+const WIZARD_STEPS = [
+  ['connect', Repeat],
+  ['preview', List],
+  ['done', ClipboardCheck],
+] as const;
 
 type BindingRepeaterWizardDialogProps = {
   open: boolean;
@@ -50,6 +47,7 @@ export const BindingRepeaterWizardDialog: React.FC<BindingRepeaterWizardDialogPr
   bindingDefinitions,
   dispatch,
 }) => {
+  const { t } = useWizardText();
   const dataSourceOptions = React.useMemo(
     () => Object.values(getDataSources(bindingDefinitions)),
     [bindingDefinitions],
@@ -59,12 +57,14 @@ export const BindingRepeaterWizardDialog: React.FC<BindingRepeaterWizardDialogPr
   const [dataSourceId, setDataSourceId] = React.useState(() => getNodeRepeaterListResourceRef(repeaterNode) ?? dataSourceOptions[0]?.id ?? '');
   const [quickEndpoint, setQuickEndpoint] = React.useState('');
   const [validationError, setValidationError] = React.useState<string | null>(null);
+  const [isConnecting, setIsConnecting] = React.useState(false);
   const [quickConnectSession, setQuickConnectSession] = React.useState(0);
 
   const selectedDataSource = dataSourceId ? bindingDefinitions.dataSources[dataSourceId] : undefined;
 
+  const isOpening = useWizardOpening(open, repeaterNode.id);
   React.useEffect(() => {
-    if (!open) {
+    if (!isOpening()) {
       return;
     }
 
@@ -77,7 +77,7 @@ export const BindingRepeaterWizardDialog: React.FC<BindingRepeaterWizardDialogPr
     setQuickEndpoint(existingSource?.endpoint ?? '');
     setValidationError(null);
     setQuickConnectSession((current) => current + 1);
-  }, [open, repeaterNode, bindingDefinitions, dataSourceOptions]);
+  }, [isOpening, repeaterNode, bindingDefinitions, dataSourceOptions]);
 
   const requestPreview = dataSourceId ? buildRepeaterListRequestPreview(dataSourceId, bindingDefinitions) : null;
   const health = React.useMemo(
@@ -87,7 +87,7 @@ export const BindingRepeaterWizardDialog: React.FC<BindingRepeaterWizardDialogPr
 
   const validateStep = (stepIndex: number): boolean => {
     if (stepIndex === 0 && !dataSourceId.trim()) {
-      setValidationError('Connect an API path or select a list resource.');
+      setValidationError(t('designer.binding.formWizard.validation.connectFirst'));
       return false;
     }
 
@@ -106,14 +106,14 @@ export const BindingRepeaterWizardDialog: React.FC<BindingRepeaterWizardDialogPr
 
   const handleApply = () => {
     if (!dataSourceId.trim()) {
-      setValidationError('Resource is required.');
+      setValidationError(t('designer.binding.formWizard.validation.connectFirst'));
       setStep(0);
       return;
     }
 
     const resolvedSource = bindingDefinitions.dataSources[dataSourceId];
     if (!resolvedSource) {
-      setValidationError('Connect an API path or select a resource first.');
+      setValidationError(t('designer.binding.formWizard.validation.connectFirst'));
       setStep(0);
       return;
     }
@@ -135,10 +135,11 @@ export const BindingRepeaterWizardDialog: React.FC<BindingRepeaterWizardDialogPr
     <DesignerDialogHostContext.Provider value>
       <StepWizardShell
         size="3xl"
-        title="Connect Repeater to API"
+        title={t('designer.bindingRepeater.title')}
         titleIcon={Repeat}
-        subtitle="Paste a list endpoint — one repeated block per row"
-        steps={WIZARD_STEPS}
+        subtitle={t('designer.bindingRepeater.subtitle')}
+        steps={buildWizardSteps(t, 'designer.bindingRepeater', WIZARD_STEPS)}
+        isBusy={isConnecting}
         step={step}
         onStepChange={(next) => {
           setValidationError(null);
@@ -146,19 +147,15 @@ export const BindingRepeaterWizardDialog: React.FC<BindingRepeaterWizardDialogPr
         }}
         onClose={onClose}
         onBackdropClick={onClose}
-        onNext={validateStep}
+        onNext={() => validateStep(step)}
         finalStepAction={{
-          label: 'Apply & connect',
-          icon: <Link2 className="h-3.5 w-3.5" strokeWidth={2} />,
+          label: t('designer.binding.formWizard.finalAction'),
+          icon: <Link2 className="h-3.5 w-3.5" aria-hidden />,
           onClick: handleApply,
           disabled: !dataSourceId.trim(),
         }}
       >
-        {validationError ? (
-          <div className="mb-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            {validationError}
-          </div>
-        ) : null}
+        <WizardStepError message={validationError} />
 
         {step === 0 ? (
           <BindingResourceQuickConnect
@@ -170,6 +167,7 @@ export const BindingRepeaterWizardDialog: React.FC<BindingRepeaterWizardDialogPr
             defaultMethod="GET"
             methodFilter={['GET']}
             fieldSource="response"
+            onBusyChange={setIsConnecting}
             onDataSourceIdChange={setDataSourceId}
             onQuickEndpointChange={setQuickEndpoint}
             onCreateResource={upsertDataSource}
@@ -179,28 +177,18 @@ export const BindingRepeaterWizardDialog: React.FC<BindingRepeaterWizardDialogPr
         {step === 1 ? (
           <div className="flex flex-col gap-3">
             {previewFields.length > 0 ? (
-              <AppSurfaceBox tone="cyan" title="Array item fields">
-                <p className="mb-2 ps-[4px] text-xs text-slate-600">
-                  Each API row becomes one repeated block. Child nodes can bind to
-                  {' '}
-                  <span className="font-mono">item.&lt;field&gt;</span>
-                  {' '}
-                  inside the repeater.
+              <FormSection title={t('designer.bindingRepeater.arrayItemFields')}>
+                <p className={`ps-[4px] text-sm ${TEXT_SECONDARY_CLASS}`}>
+                  {t('designer.bindingRepeater.arrayItemFieldsHint')}
                 </p>
-                <ul className="space-y-0.5 font-mono text-[11px] text-slate-600">
+                <ul className="space-y-1 ps-[4px]">
                   {previewFields.map((field) => (
-                    <li key={field} className="rounded-md border border-slate-100 bg-white px-2 py-1">
-                      item.{field}
-                    </li>
+                    <li key={field}><WizardCode>item.{field}</WizardCode></li>
                   ))}
                 </ul>
-              </AppSurfaceBox>
+              </FormSection>
             ) : (
-              <AppSurfaceBox tone="amber" title="No fields detected">
-                <p className="text-xs text-slate-600">
-                  Connect a list endpoint in the previous step so we can preview row fields.
-                </p>
-              </AppSurfaceBox>
+              <WizardNotice tone="warning">{t('designer.bindingRepeater.noFieldsHint')}</WizardNotice>
             )}
 
             {requestPreview ? (
@@ -209,7 +197,7 @@ export const BindingRepeaterWizardDialog: React.FC<BindingRepeaterWizardDialogPr
                   method: requestPreview.method,
                   endpoint: requestPreview.endpoint,
                   bodyEntries: [],
-                  onSuccess: 'One repeated block per list row',
+                  onSuccess: t('designer.bindingRepeater.onSuccessOnePerRow'),
                 }}
               />
             ) : null}
@@ -218,16 +206,11 @@ export const BindingRepeaterWizardDialog: React.FC<BindingRepeaterWizardDialogPr
 
         {step === 2 ? (
           <div className="flex flex-col gap-3">
-            <AppSurfaceBox tone="cyan" title="Repeater data path">
-              <p className="ps-[4px] text-xs text-slate-600">
-                After apply, the repeater reads rows from the connected list resource automatically.
-                Use
-                {' '}
-                <span className="font-mono">item.&lt;field&gt;</span>
-                {' '}
-                on child bindings for per-row values.
+            <FormSection title={t('designer.bindingRepeater.dataPathTitle')}>
+              <p className={`ps-[4px] text-sm ${TEXT_SECONDARY_CLASS}`}>
+                {t('designer.bindingRepeater.dataPathHint')}
               </p>
-            </AppSurfaceBox>
+            </FormSection>
 
             {requestPreview ? (
               <BindingRequestPreview
@@ -235,7 +218,7 @@ export const BindingRepeaterWizardDialog: React.FC<BindingRepeaterWizardDialogPr
                   method: requestPreview.method,
                   endpoint: requestPreview.endpoint,
                   bodyEntries: [],
-                  onSuccess: 'Rows load from list response',
+                  onSuccess: t('designer.bindingRepeater.onSuccessRowsFromList'),
                 }}
               />
             ) : null}

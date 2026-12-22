@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Network, Plus, TableProperties, Trash2, Waypoints, X } from 'lucide-react';
+import { Network, Plus, TableProperties, Trash2, Waypoints } from 'lucide-react';
 import type { EdgeModelAssociation } from '../../../shared/api/contracts/data-api';
 import type {
   SchemaRelationEdge,
@@ -20,12 +20,21 @@ import type { LogicalRelationPeerTable } from '../../../shared/lib/buildEdgeSche
 import { canMutatePhysicalForeignKeys } from '../../../shared/lib/schemaObjectForeignKey';
 import {
   AppButton,
+  DestructiveConfirmBody,
   AppToast,
   ConfirmDialogShell,
   FloatingPanelShell,
   QueryErrorPanel,
 } from '../../../shared/ui';
+import { BORDER_DEFAULT_CLASS, BORDER_SUBTLE_CLASS, SURFACE_BG_CLASS, TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
+import {
+  MODELER_FLOATING_PANEL_HEADER_CLASS,
+  MODELER_FLOATING_PANEL_TITLE_CLASS,
+  MODELER_PANEL_BORDER_RELATION_CLASS,
+} from '../../../shared/data-studio/modelerChipStyles';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { cn } from '../../../lib/utils';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import {
   resolveForeignKeyColumnOptions,
   suggestAssociationAlias,
@@ -59,6 +68,7 @@ import {
   findPhysicalRelationForAssociation,
   physicalMatchesAssociation,
 } from '../lib/relationNatureConversion';
+import { formatActionError } from '../lib/dialogMessage';
 
 const PANEL_BOUNDS = {
   minWidth: 560,
@@ -66,6 +76,12 @@ const PANEL_BOUNDS = {
   minHeight: 360,
   maximizeInset: 16,
 };
+
+const RELATION_DELETE_TEXT = {
+  logical: { title: 'confirmDelete.relation.logicalTitle', warning: 'confirmDelete.relation.logicalWarning' },
+  physical: { title: 'confirmDelete.relation.physicalTitle', warning: 'confirmDelete.relation.physicalWarning' },
+  both: { title: 'confirmDelete.relation.title', warning: 'confirmDelete.relation.bothWarning' },
+} as const;
 
 type RelationsViewMode = 'diagram' | 'datasheet';
 
@@ -85,21 +101,25 @@ type AssociationDialogState =
   }
   | { mode: 'edit'; association: EdgeModelAssociation };
 
-const formatPeerModelLabel = (model: { objectName: string; labels?: { title?: string } }): string => {
+const formatPeerModelLabel = (
+  model: { objectName: string; labels?: { title?: string } },
+  t: (key: string) => string,
+): string => {
   const objectName = model.objectName.trim();
   const title = model.labels?.title?.trim() || '';
   if (title && title !== objectName) {
     return `${title} (${objectName})`;
   }
-  return objectName || title || 'Unknown model';
+  return objectName || title || t('dataStudio.relation.unknownModel');
 };
 
 const resolveAssociationTargetDisplayName = (
   targetModelId: string,
   peers: ReadonlyArray<{ id: string; objectName: string; labels?: { title?: string } }>,
+  t: (key: string) => string,
 ): string | null => {
   const target = peers.find((model) => model.id === targetModelId);
-  return target ? formatPeerModelLabel(target) : null;
+  return target ? formatPeerModelLabel(target, t) : null;
 };
 
 type PendingRelationDelete =
@@ -158,7 +178,10 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
   const [convertRequest, setConvertRequest] = useState<RelationsConvertNatureRequest | null>(null);
   const [physicalDialogRelation, setPhysicalDialogRelation] = useState<SchemaRelationEdge | null>(null);
   const [rulesDialogRelation, setRulesDialogRelation] = useState<SchemaRelationEdge | null>(null);
+  const t = useOptionalCultureT();
   const [pendingDelete, setPendingDelete] = useState<PendingRelationDelete | null>(null);
+  const [pendingDeleteError, setPendingDeleteError] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const objectType = resolveEdgeModelImportType(panel.context.row.objectKind);
@@ -304,31 +327,26 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
 
   const persistAssociations = useCallback(async (
     next: EdgeModelAssociation[],
-    successText = 'Logical relation saved.',
+    successText: string | null = t('dataStudio.relation.notice.saved'),
   ) => {
     if (!edgeModelId) {
-      throw new Error('Open or create an Edge model for this table first.');
+      throw new Error(t('dataStudio.relation.notice.openModelFirst'));
     }
-    try {
-      await patchModelMutation.mutateAsync({
-        modelId: edgeModelId,
-        patch: { associations: next },
-      });
+    // A failure is shown by the dialog that asked for the change.
+    await patchModelMutation.mutateAsync({
+      modelId: edgeModelId,
+      patch: { associations: next },
+    });
+    if (successText) {
       setNotice({ type: 'success', text: successText });
-    } catch (error) {
-      setNotice({
-        type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to save logical relation.',
-      });
-      throw error;
     }
-  }, [edgeModelId, patchModelMutation]);
+  }, [edgeModelId, patchModelMutation, t]);
 
   const handleConnectTables = useCallback((request: RelationsConnectRequest) => {
     if (!focusModel) {
       setNotice({
         type: 'error',
-        text: 'Open or create an Edge model for this table to add logical relations.',
+        text: t('dataStudio.relation.notice.openModelFirst'),
       });
       return;
     }
@@ -341,14 +359,14 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
     if (!peer) {
       setNotice({
         type: 'error',
-        text: `No Edge model found for "${peerTable}". Import or sync that table first.`,
+        text: interpolateOperationsTemplate(t('dataStudio.relation.error.noPeerModel'), { name: peerTable }),
       });
       return;
     }
     if (!peer.id?.trim()) {
       setNotice({
         type: 'error',
-        text: `Edge model for "${peerTable}" has no id. Re-import or refresh that model.`,
+        text: interpolateOperationsTemplate(t('dataStudio.relation.error.noPeerModel'), { name: peerTable }),
       });
       return;
     }
@@ -365,7 +383,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
     setAssociationDialog({
       mode: 'create',
       lockTarget: true,
-      targetDisplayName: formatPeerModelLabel(peer),
+      targetDisplayName: formatPeerModelLabel(peer, t),
       initialDraft: {
         kind,
         targetModelId: peer.id,
@@ -373,7 +391,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
         as: suggestAssociationAlias(kind, peer.objectName, usedAliases, foreignKey),
       },
     });
-  }, [associations, focusModel, focusObjectName, modelByObjectName]);
+  }, [associations, focusModel, focusObjectName, modelByObjectName, t]);
 
   const handleEdgeSelect = useCallback((payload: RelationsEdgeClickPayload) => {
     if (payload.data.relationNature === 'physical') {
@@ -394,7 +412,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
     setAssociationDialog({ mode: 'edit', association });
   }, [associations, focusModel, relations]);
 
-  const handleSaveAssociation = useCallback((association: EdgeModelAssociation) => {
+  const handleSaveAssociation = useCallback(async (association: EdgeModelAssociation) => {
     if (!focusModel) {
       return;
     }
@@ -402,8 +420,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
     const next = exists
       ? associations.map((item) => (item.id === association.id ? association : item))
       : [...associations, association];
-    void persistAssociations(next).catch(() => undefined);
-    setAssociationDialog(null);
+    await persistAssociations(next);
   }, [associations, focusModel, persistAssociations]);
 
   const canConvertAssociationToPhysical = useCallback((association: EdgeModelAssociation) => {
@@ -502,13 +519,17 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
   const dismissPendingDelete = useCallback((ok: boolean) => {
     pendingDelete?.resolve?.(ok);
     setPendingDelete(null);
+    setPendingDeleteError(null);
   }, [pendingDelete]);
 
   const handleConfirmDelete = useCallback(async () => {
-    if (!pendingDelete) {
+    if (!pendingDelete || isDeleting) {
       return;
     }
 
+    let logicalRemoved = false;
+    setPendingDeleteError(null);
+    setIsDeleting(true);
     try {
       if (pendingDelete.kind === 'logical' || pendingDelete.kind === 'both') {
         if (!focusModel) {
@@ -516,20 +537,25 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
           return;
         }
         if (isAssociationLocked(pendingDelete.association.id)) {
-          setNotice({ type: 'error', text: 'Platform relations cannot be removed.' });
+          setNotice({ type: 'error', text: t('dataStudio.relation.locked') });
           dismissPendingDelete(false);
           return;
         }
         const next = associations.filter((item) => item.id !== pendingDelete.association.id);
         await persistAssociations(
           next,
-          `Removed logical relation ${pendingDelete.association.as}.`,
+          // With a foreign key still to drop, the one message comes after both steps.
+          pendingDelete.kind === 'both' ? null : t('dataStudio.relation.notice.logicalDeleted'),
         );
+        logicalRemoved = true;
       }
 
       if (pendingDelete.kind === 'physical' || pendingDelete.kind === 'both') {
         const constraintName = pendingDelete.relation.constraintName;
         if (!constraintName) {
+          if (logicalRemoved) {
+            setNotice({ type: 'error', text: t('dataStudio.relation.error.onlyLogicalDeleted') });
+          }
           dismissPendingDelete(false);
           return;
         }
@@ -540,9 +566,9 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
         });
         setNotice({
           type: 'success',
-          text: pendingDelete.kind === 'both'
-            ? `Removed logical relation ${pendingDelete.association.as} and physical constraint ${constraintName}.`
-            : `Removed physical relation ${constraintName}.`,
+          text: t(pendingDelete.kind === 'both'
+            ? 'dataStudio.relation.notice.bothDeleted'
+            : 'dataStudio.relation.notice.physicalDeleted'),
         });
         void relationsQuery.refetch();
       }
@@ -551,11 +577,22 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
       setPendingDelete(null);
       setAssociationDialog(null);
     } catch (error) {
-      setNotice({
-        type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to remove relation.',
-      });
-      dismissPendingDelete(false);
+      if (logicalRemoved && pendingDelete.kind === 'both') {
+        // Only the foreign key is left: the dialog now asks about that part, and a retry drops only it.
+        const partial = t('dataStudio.relation.error.foreignKeyKept');
+        const reason = formatActionError(error, t, 'dataStudio.relation.error.foreignKeyKept');
+        setPendingDelete({ kind: 'physical', relation: pendingDelete.relation, resolve: pendingDelete.resolve });
+        setPendingDeleteError(reason === partial
+          ? partial
+          : interpolateOperationsTemplate(
+            t('dataStudio.relation.error.foreignKeyKeptReason'),
+            { reason: `\u2068${reason}\u2069` },
+          ));
+      } else {
+        setPendingDeleteError(formatActionError(error, t));
+      }
+    } finally {
+      setIsDeleting(false);
     }
   }, [
     associations,
@@ -563,10 +600,12 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
     dropFkMutation,
     focusModel,
     isAssociationLocked,
+    isDeleting,
     panel.context.dataSourceId,
     pendingDelete,
     persistAssociations,
     relationsQuery,
+    t,
   ]);
 
   const handleAddTables = useCallback((objectNames: string[]) => {
@@ -638,7 +677,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
         open
         onClose={onClose}
         onPointerDown={onFocus}
-        title={`Relations · ${panel.context.dataSourceName} / ${focusObjectName}`}
+        title={`${t('dataStudio.relation.panel.title')} · \u2068${panel.context.dataSourceName}\u2069 / \u2068${focusObjectName}\u2069`}
         titleIcon={<Waypoints className="h-3.5 w-3.5 text-violet-600" />}
         bounds={PANEL_BOUNDS}
         defaultWidth={760}
@@ -655,19 +694,20 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
         initialMaximized
         enterScale={false}
         zIndex={panel.zOrder}
-        borderClassName="border-2 border-violet-200/70"
-        headerClassName="h-9 border-b border-slate-200 bg-white px-3"
-        titleClassName="text-xs font-semibold tracking-tight text-slate-800"
+        borderClassName={MODELER_PANEL_BORDER_RELATION_CLASS}
+        headerClassName={MODELER_FLOATING_PANEL_HEADER_CLASS}
+        titleClassName={MODELER_FLOATING_PANEL_TITLE_CLASS}
       >
-        <div className="relative h-full min-h-0 overflow-hidden bg-white">
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2">
+        <div className={cn('flex h-full min-h-0 flex-col overflow-hidden', SURFACE_BG_CLASS)}>
+          <div className={cn('flex shrink-0 flex-wrap items-center justify-between gap-2 border-b p-2', BORDER_SUBTLE_CLASS)}>
             <div
               className={cn(
-                'pointer-events-auto inline-flex h-8 overflow-hidden rounded-md border border-slate-300/90',
-                'bg-white/90 shadow-md shadow-slate-900/10 backdrop-blur-sm',
+                'inline-flex overflow-hidden rounded-md border',
+                BORDER_DEFAULT_CLASS,
+                SURFACE_BG_CLASS,
               )}
               role="group"
-              aria-label="Relations view"
+              aria-label={t('dataStudio.relation.panel.view')}
             >
               <AppButton
                 type="button"
@@ -675,13 +715,12 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
                 intent={viewMode === 'diagram' ? 'secondary' : 'cancel'}
                 aria-pressed={viewMode === 'diagram'}
                 className={cn(
-                  'min-w-0 !h-full !rounded-none !border-y-0 !border-s-0 !border-e border-e-slate-200',
-                  viewMode !== 'diagram' && '!bg-transparent !text-slate-400 hover:!bg-slate-50 hover:!text-slate-600',
+                  'min-w-0 !rounded-none !border-y-0 !border-s-0 !border-e',
                 )}
                 onClick={() => setViewMode('diagram')}
               >
                 <Network className="h-3.5 w-3.5" />
-                Diagram
+                {t('dataStudio.relation.panel.diagram')}
               </AppButton>
               <AppButton
                 type="button"
@@ -689,20 +728,18 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
                 intent={viewMode === 'datasheet' ? 'secondary' : 'cancel'}
                 aria-pressed={viewMode === 'datasheet'}
                 className={cn(
-                  'min-w-0 !h-full !rounded-none !border-0',
-                  viewMode !== 'datasheet' && '!bg-transparent !text-slate-400 hover:!bg-slate-50 hover:!text-slate-600',
+                  'min-w-0 !rounded-none !border-0',
                 )}
                 onClick={() => setViewMode('datasheet')}
               >
                 <TableProperties className="h-3.5 w-3.5" />
-                Datasheet
+                {t('dataStudio.relation.panel.list')}
               </AppButton>
             </div>
 
             <AppButton
               intent="secondary"
               size="sm"
-              className="pointer-events-auto !bg-white/90 shadow-md shadow-slate-900/10 backdrop-blur-sm"
               disabled={viewMode === 'datasheet' && !allowLogicalEdit}
               onClick={() => {
                 if (viewMode === 'diagram') {
@@ -712,7 +749,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
                 if (!allowLogicalEdit) {
                   setNotice({
                     type: 'error',
-                    text: 'Open or create an Edge model for this table to add logical relations.',
+                    text: t('dataStudio.relation.notice.openModelFirst'),
                   });
                   return;
                 }
@@ -720,74 +757,75 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
               }}
             >
               <Plus className="h-3.5 w-3.5" />
-              {viewMode === 'diagram' ? 'Add table' : 'Add relation'}
+              {t(viewMode === 'diagram' ? 'dataStudio.relation.addTable' : 'dataStudio.relation.add')}
             </AppButton>
           </div>
 
-          {!allowLogicalEdit && viewMode === 'diagram' ? (
-            <p className="pointer-events-none absolute inset-x-2 top-12 z-20 rounded-md border border-amber-200/80 bg-amber-50/90 px-2.5 py-1.5 text-[11px] text-amber-800 shadow-sm backdrop-blur-sm">
-              Physical relations from the database are shown. Create an Edge model to add logical
-              relations by connecting tables.
+          {!edgeModelId && viewMode === 'diagram' ? (
+            <p className="shrink-0 border-b border-amber-200/80 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
+              {t('dataStudio.relation.panel.physicalOnly')}
             </p>
           ) : null}
 
-          {relationsQuery.isLoading || layoutPersistence.isLayoutHydrating || (
-            Boolean(edgeModelId) && edgeModelQuery.isLoading
-          ) ? (
-            <p className="p-3 pt-14 text-xs text-violet-600/80">Loading relations…</p>
-          ) : relationsQuery.isError ? (
-            <div className="h-full pt-12">
-              <QueryErrorPanel
-                className="!h-auto min-h-[12rem]"
-                message="Could not load relations."
-                detail={relationsQuery.error instanceof Error ? relationsQuery.error.message : 'Request failed.'}
-                onRetry={() => { void relationsQuery.refetch(); }}
-                isRetrying={relationsQuery.isFetching}
-              />
-            </div>
-          ) : (
-            <>
-              <div
-                className={cn(
-                  'absolute inset-0 transition-[opacity,transform] duration-300 ease-out',
-                  viewMode === 'diagram'
-                    ? 'z-[1] translate-y-0 opacity-100'
-                    : 'pointer-events-none z-0 translate-y-1.5 opacity-0',
-                )}
-                aria-hidden={viewMode !== 'diagram'}
-              >
-                {!relationsSnapshot ? (
-                  <p className="p-3 pt-14 text-xs text-slate-500">No diagram data available.</p>
-                ) : (
-                  <EdgeSchemaRelationsDiagram
-                    key={`${panel.context.dataSourceId}:${relationsSnapshot.focusObject}`}
-                    snapshot={relationsSnapshot}
-                    dataSourceId={panel.context.dataSourceId}
-                    savedLayout={layoutPersistence.savedLayout}
-                    onLayoutCommit={layoutPersistence.persistLayout}
-                    onSnapshotChange={setLiveSnapshot}
-                    logicalRelations={logicalRelations}
-                    extraTables={extraTables}
-                    hiddenTableNames={hiddenTableNames}
-                    allowLogicalEdit={allowLogicalEdit}
-                    onConnectTables={handleConnectTables}
-                    onEdgeSelect={handleEdgeSelect}
-                    onRemoveTable={handleRemoveTable}
-                    onLogicalEditBlocked={(reason) => setNotice({ type: 'error', text: reason })}
-                  />
-                )}
+          <div className="relative min-h-0 flex-1">
+            {relationsQuery.isLoading || layoutPersistence.isLayoutHydrating || (
+              Boolean(edgeModelId) && edgeModelQuery.isLoading
+            ) ? (
+              <p role="status" className={cn('p-3 text-xs', TEXT_MUTED_CLASS)}>{t('dataStudio.relation.panel.loading')}</p>
+            ) : relationsQuery.isError || (edgeModelQuery.isError && !focusModel) ? (
+              <div className="h-full overflow-y-auto">
+                <QueryErrorPanel
+                  className="!h-auto min-h-[12rem]"
+                  message={formatActionError(relationsQuery.error ?? edgeModelQuery.error, t, 'dataStudio.relation.panel.loadFailed')}
+                  onRetry={() => {
+                    if (relationsQuery.isError) void relationsQuery.refetch();
+                    if (edgeModelQuery.isError) void edgeModelQuery.refetch();
+                  }}
+                  isRetrying={relationsQuery.isFetching || edgeModelQuery.isFetching}
+                />
               </div>
+            ) : (
+              <>
+                <div
+                  className={cn(
+                    'absolute inset-0 transition-[opacity,transform] duration-300 ease-out',
+                    viewMode === 'diagram'
+                      ? 'z-[1] translate-y-0 opacity-100'
+                      : 'pointer-events-none z-0 translate-y-1.5 opacity-0',
+                  )}
+                  aria-hidden={viewMode !== 'diagram'}
+                >
+                  {!relationsSnapshot ? (
+                    <p className={cn('p-3 text-xs', TEXT_MUTED_CLASS)}>{t('dataStudio.relation.panel.empty')}</p>
+                  ) : (
+                    <EdgeSchemaRelationsDiagram
+                      key={`${panel.context.dataSourceId}:${relationsSnapshot.focusObject}`}
+                      snapshot={relationsSnapshot}
+                      dataSourceId={panel.context.dataSourceId}
+                      savedLayout={layoutPersistence.savedLayout}
+                      onLayoutCommit={layoutPersistence.persistLayout}
+                      onSnapshotChange={setLiveSnapshot}
+                      logicalRelations={logicalRelations}
+                      extraTables={extraTables}
+                      hiddenTableNames={hiddenTableNames}
+                      allowLogicalEdit={allowLogicalEdit}
+                      onConnectTables={handleConnectTables}
+                      onEdgeSelect={handleEdgeSelect}
+                      onRemoveTable={handleRemoveTable}
+                      onLogicalEditBlocked={(reason) => setNotice({ type: 'error', text: reason })}
+                    />
+                  )}
+                </div>
 
-              <div
-                className={cn(
-                  'absolute inset-0 transition-[opacity,transform] duration-300 ease-out',
-                  viewMode === 'datasheet'
-                    ? 'z-[1] translate-y-0 opacity-100'
-                    : 'pointer-events-none z-0 -translate-y-1.5 opacity-0',
-                )}
-                aria-hidden={viewMode !== 'datasheet'}
-              >
-                <div className="h-full pt-11">
+                <div
+                  className={cn(
+                    'absolute inset-0 transition-[opacity,transform] duration-300 ease-out',
+                    viewMode === 'datasheet'
+                      ? 'z-[1] translate-y-0 opacity-100'
+                      : 'pointer-events-none z-0 -translate-y-1.5 opacity-0',
+                  )}
+                  aria-hidden={viewMode !== 'datasheet'}
+                >
                   <EdgeModelRelationsDatasheet
                     dataSourceId={panel.context.dataSourceId}
                     dataSourceName={panel.context.dataSourceName}
@@ -811,9 +849,9 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
                     onPhysicalChanged={() => { void relationsQuery.refetch(); }}
                   />
                 </div>
-              </div>
-            </>
-          )}
+              </>
+            )}
+          </div>
         </div>
       </FloatingPanelShell>
 
@@ -822,6 +860,12 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
         onClose={() => setAddTableOpen(false)}
         peerModels={peerModelsForAdd}
         presentObjectNames={presentObjectNames}
+        loadError={modelsQuery.isError && !modelsQuery.data
+          ? formatActionError(modelsQuery.error, t, 'dataStudio.relation.addTable.loadFailed')
+          : null}
+        onRetry={() => { void modelsQuery.refetch(); }}
+        isRetrying={modelsQuery.isFetching}
+        isLoading={modelsQuery.isLoading}
         zIndex={panel.zOrder + 20}
         onAdd={handleAddTables}
       />
@@ -839,7 +883,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
           onLogicalAdded={async (association) => {
             await persistAssociations(
               [...associations, association],
-              `Converted to logical relation ${association.as}.`,
+              t('dataStudio.relation.notice.saved'),
             );
           }}
           onPhysicalChanged={() => {
@@ -847,8 +891,8 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
             setNotice({
               type: 'success',
               text: convertRequest.direction === 'logical-to-physical'
-                ? 'Converted to physical foreign-key constraint.'
-                : 'Converted to logical relation (database constraint removed).',
+                ? t('dataStudio.relation.notice.convertedToPhysical')
+                : t('dataStudio.relation.notice.convertedToLogical'),
             });
           }}
         />
@@ -876,6 +920,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
               : resolveAssociationTargetDisplayName(
                 associationDialog.association.targetModelId,
                 sameSourceModels,
+                t,
               )
           }
           locked={
@@ -931,7 +976,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
                   (model) => model.id === associationDialog.association.targetModelId,
                 );
                 if (!target) {
-                  setNotice({ type: 'error', text: 'Target Edge model was not found for this relation.' });
+                  setNotice({ type: 'error', text: t('dataStudio.relation.error.targetNotFound') });
                   return;
                 }
                 const relation = findPhysicalRelationForAssociation({
@@ -941,7 +986,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
                   relations,
                 });
                 if (!relation) {
-                  setNotice({ type: 'error', text: 'No matching physical foreign-key was found.' });
+                  setNotice({ type: 'error', text: t('dataStudio.relation.error.noMatchingKey') });
                   return;
                 }
                 setConvertRequest({
@@ -973,7 +1018,10 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
             });
             setNotice({
               type: 'success',
-              text: `Through table ${result.throughObjectName} created. Confirm the logical relation to finish.`,
+              text: interpolateOperationsTemplate(
+                t('dataStudio.relation.throughCreated'),
+                { name: `\u2068${result.throughObjectName}\u2069` },
+              ),
             });
           }}
         />
@@ -1000,7 +1048,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
             if (!focusModel) {
               setNotice({
                 type: 'error',
-                text: 'Open or create an Edge model for this table to convert to a logical relation.',
+                text: t('dataStudio.relation.notice.openModelFirst'),
               });
               return;
             }
@@ -1020,9 +1068,10 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
           dataSourceId={panel.context.dataSourceId}
           elevated
           onClose={() => setRulesDialogRelation(null)}
+          onConstraintDropped={() => { void relationsQuery.refetch(); }}
           onSaved={(next) => {
             void relationsQuery.refetch();
-            setNotice({ type: 'success', text: 'Foreign-key rules updated.' });
+            setNotice({ type: 'success', text: t('dataStudio.relation.notice.rulesUpdated') });
             setPhysicalDialogRelation((current) => (
               current
               && current.fromTable === rulesDialogRelation.fromTable
@@ -1043,57 +1092,28 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
       {pendingDelete ? (
         <ConfirmDialogShell
           size="sm"
-          title={
-            pendingDelete.kind === 'physical'
-              ? 'Remove physical relation'
-              : pendingDelete.kind === 'both'
-                ? 'Delete relation'
-                : 'Delete logical relation'
-          }
+          title={t(RELATION_DELETE_TEXT[pendingDelete.kind].title)}
           icon={<Trash2 className="h-4 w-4" />}
-          confirmIntent="destructive"
-          closeOnEscape={!dropFkMutation.isPending && !patchModelMutation.isPending}
-          onClose={
-            dropFkMutation.isPending || patchModelMutation.isPending
-              ? () => undefined
-              : () => dismissPendingDelete(false)
-          }
-          onBackdropClick={
-            dropFkMutation.isPending || patchModelMutation.isPending
-              ? () => undefined
-              : () => dismissPendingDelete(false)
-          }
           backdropClassName="!z-[520]"
-          footer={(
-            <>
-              <AppButton
-                intent="cancel"
-                size="sm"
-                disabled={dropFkMutation.isPending || patchModelMutation.isPending}
-                onClick={() => dismissPendingDelete(false)}
-              >
-                <X className="h-3.5 w-3.5" />
-                Cancel
-              </AppButton>
-              <AppButton
-                intent="destructive"
-                size="sm"
-                disabled={dropFkMutation.isPending || patchModelMutation.isPending}
-                onClick={() => { void handleConfirmDelete(); }}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                {pendingDelete.kind === 'physical' ? 'Remove relation' : 'Delete relation'}
-              </AppButton>
-            </>
-          )}
+          onClose={() => dismissPendingDelete(false)}
+          onConfirm={() => { void handleConfirmDelete(); }}
+          confirmLabel={t(RELATION_DELETE_TEXT[pendingDelete.kind].title)}
+          isConfirming={isDeleting}
+          confirmingLabel={t('actions.deleting')}
+          error={pendingDeleteError}
         >
-          <p className="text-sm text-slate-700">
-            {pendingDelete.kind === 'logical'
-              ? `Remove logical relation ${pendingDelete.association.as}? This only updates Edge model metadata and does not change the database.`
+          <DestructiveConfirmBody
+            question={t('confirmDelete.relation.question')}
+            warning={t(RELATION_DELETE_TEXT[pendingDelete.kind].warning)}
+            entityName={pendingDelete.kind === 'physical'
+              ? pendingDelete.relation.constraintName ?? pendingDelete.relation.fromTable
+              : pendingDelete.association.as}
+            entityDetail={pendingDelete.kind === 'logical'
+              ? undefined
               : pendingDelete.kind === 'physical'
-                ? `Remove database constraint ${pendingDelete.relation.constraintName ?? ''} from ${pendingDelete.relation.fromTable}? This changes the physical database schema.`
-                : `Remove logical relation ${pendingDelete.association.as} and database constraint ${pendingDelete.relation.constraintName ?? ''}? Metadata and the physical schema will both change.`}
-          </p>
+                ? pendingDelete.relation.fromTable
+                : pendingDelete.relation.constraintName ?? undefined}
+          />
         </ConfirmDialogShell>
       ) : null}
     </>

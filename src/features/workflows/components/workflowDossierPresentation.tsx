@@ -2,7 +2,7 @@ import React from 'react';
 import { Orbit } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 
-export const WORKFLOW_DOSSIER_VIEW_TITLE = '360° workflow view';
+export const WORKFLOW_DOSSIER_VIEW_TITLE_KEY = 'workflows.dossier.title';
 
 const WORKFLOW_DOSSIER_ICON_CLASS = 'h-3.5 w-3.5';
 

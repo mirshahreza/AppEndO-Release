@@ -1,11 +1,26 @@
 import React from 'react';
-import { Save, X } from 'lucide-react';
+import { Globe, Save } from 'lucide-react';
 import { FeatureToggleField, UiInput, UiSelect } from '../../../../shared/ui';
 import { AI_WEB_SEARCH_PROVIDER_OPTIONS } from '../../../../shared/api/contracts/ai/constants';
 import type { AiWebSearchProvider } from '../../../../shared/api/contracts/ai/types';
-import { AppButton } from '../../../../shared/ui/AppButton';
 import { CreateEditModalShell } from '../../../../shared/ui/CreateEditModalShell';
-import { SETTINGS_FORM_GROUP_BODY_STACK_CLASS, SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS } from '../form/SettingsFormPrimitives';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
+import { TEXT_SECONDARY_CLASS } from '../../../../shared/ui/neutralTones';
+import { cn } from '../../../../lib/utils';
+import {
+  SETTINGS_CONTROL_CLASS,
+  SETTINGS_FORM_GROUP_BODY_STACK_CLASS,
+  SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS,
+  SettingsField,
+} from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  isolateText,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 
 type McpWebSearchDraft = {
   provider: AiWebSearchProvider;
@@ -24,8 +39,6 @@ type McpWebSearchModalProps = {
   onDraftChange: (next: McpWebSearchDraft) => void;
 };
 
-const fieldLabelClass = 'block text-sm font-semibold text-slate-700 ps-[4px]';
-
 export const McpWebSearchModal: React.FC<McpWebSearchModalProps> = ({
   open,
   draft,
@@ -36,87 +49,102 @@ export const McpWebSearchModal: React.FC<McpWebSearchModalProps> = ({
   onSubmit,
   onDraftChange,
 }) => {
+  const t = useSettingsFormT();
   if (!open) return null;
+
+  const title = t('settings.mcp.webSearch.title');
+  const isOff = draft.provider === 'disabled';
 
   return (
     <CreateEditModalShell
-      size="3xl"
-      title="Web / Search — appendo-web"
-      onClose={onClose}
+      size="2xl"
+      title={<SettingsDialogTitle icon={<Globe className="h-4 w-4 text-sky-600" />}>{title}</SettingsDialogTitle>}
+      ariaLabel={title}
+      {...settingsDialogCloseProps(isSaving, onClose)}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose} disabled={isSaving}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
-          </AppButton>
-          <AppButton intent="primary" onClick={onSubmit} disabled={isSaving}>
-            <Save className="h-3.5 w-3.5" />
-            {isSaving ? 'Saving...' : 'Save'}
-          </AppButton>
+          <SettingsDialogCancelButton onClick={onClose} disabled={isSaving} />
+          <SettingsDialogSubmitButton
+            onClick={onSubmit}
+            isBusy={isSaving}
+            icon={<Save className="h-3.5 w-3.5" aria-hidden />}
+            label={t('actions.save')}
+          />
         </>
       )}
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
-        <p className="text-xs text-slate-500">
-          Configure the search provider for the <code className="text-[11px]">web_search</code> agent tool.
-          <code className="text-[11px]">fetch_url</code> and <code className="text-[11px]">screenshot_url</code> use SSRF protection and do not require a provider.
+        <p className={cn('text-xs leading-relaxed', TEXT_SECONDARY_CLASS)}>
+          {t('settings.mcp.webSearch.description', {
+            search: isolateText('web_search'),
+            fetch: isolateText('fetch_url'),
+            screenshot: isolateText('screenshot_url'),
+          })}
         </p>
 
-        {formError ? <p className="text-xs font-semibold text-rose-600">{formError}</p> : null}
+        <SettingsDialogError message={formError} />
+
+        <FeatureToggleField
+          id="mcp-web-search-enabled"
+          checked={!isOff}
+          onChange={(enabled) => onDraftChange({
+            ...draft,
+            provider: enabled ? (isOff ? 'brave' : draft.provider) : 'disabled',
+          })}
+          title={t('settings.ui.enabled')}
+          description={t('settings.mcp.webSearch.enabledHint')}
+        />
 
         <section className={SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS}>
-          <div className="flex flex-col gap-[2px]">
-            <label className={fieldLabelClass}>Provider</label>
+          <SettingsField label={t('settings.mcp.webSearch.provider')}>
             <UiSelect
               size="sm"
+              className={SETTINGS_CONTROL_CLASS}
               value={draft.provider}
+              ariaLabel={t('settings.mcp.webSearch.provider')}
               onChange={(event) => onDraftChange({
                 ...draft,
                 provider: event.target.value as AiWebSearchProvider,
               })}
             >
               {AI_WEB_SEARCH_PROVIDER_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
+                <option key={option.value} value={option.value}>
+                  {option.value === 'disabled' ? t('settings.ui.disabled') : option.label}
+                </option>
               ))}
             </UiSelect>
-          </div>
+          </SettingsField>
 
-          <div className="flex flex-col gap-[2px]">
-            <label className={fieldLabelClass}>Max results</label>
+          <SettingsField label={t('settings.mcp.webSearch.maxResults')}>
             <UiInput
               size="sm"
               type="number"
+              className={SETTINGS_CONTROL_CLASS}
               value={draft.maxResults}
+              ariaLabel={t('settings.mcp.webSearch.maxResults')}
               onChange={(event) => onDraftChange({
                 ...draft,
                 maxResults: Number(event.target.value) || 1,
               })}
-              disabled={draft.provider === 'disabled'}
+              disabled={isOff}
             />
-          </div>
+          </SettingsField>
 
-          <div className="flex flex-col gap-[2px] md:col-span-2">
-            <label className={fieldLabelClass}>API key</label>
+          <SettingsField label={t('settings.mcp.apiKey.label')} className="sm:col-span-2">
             <UiInput
+              dir={draft.apiKey ? 'ltr' : undefined}
               size="sm"
               type="password"
+              autoComplete="off"
+              className={SETTINGS_CONTROL_CLASS}
               value={draft.apiKey}
+              ariaLabel={t('settings.mcp.apiKey.label')}
               onChange={(event) => onDraftChange({ ...draft, apiKey: event.target.value })}
-              placeholder={hasStoredApiKey ? 'Stored key — leave blank to keep' : 'Provider API key'}
-              disabled={draft.provider === 'disabled'}
+              placeholder={t(hasStoredApiKey ? 'settings.mcp.apiKey.stored' : 'settings.mcp.webSearch.apiKeyPlaceholder')}
+              disabled={isOff}
             />
-          </div>
+          </SettingsField>
         </section>
-
-        <FeatureToggleField
-          checked={draft.provider !== 'disabled'}
-          onChange={(enabled) => onDraftChange({
-            ...draft,
-            provider: enabled ? (draft.provider === 'disabled' ? 'brave' : draft.provider) : 'disabled',
-          })}
-          title="Enabled"
-          description="When off, web search is unavailable in Agent capabilities."
-        />
       </div>
     </CreateEditModalShell>
   );

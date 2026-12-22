@@ -99,7 +99,7 @@ export const AppShellHeader: React.FC<AppShellHeaderProps> = ({
 
   return (
   <>
-    <div className="relative flex min-w-0 flex-1 items-center gap-2 overflow-x-hidden overflow-y-visible lg:gap-4">
+    <div className="relative flex min-w-0 flex-1 items-center gap-2 overflow-x-clip overflow-y-visible lg:gap-4">
       {showLogo ? (
         <div className="hidden shrink-0 items-center me-2 lg:flex">
           <PortalBrandLogo variant="sidebar" className="h-6 w-auto" />

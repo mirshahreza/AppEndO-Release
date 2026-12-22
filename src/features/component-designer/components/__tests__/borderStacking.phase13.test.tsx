@@ -193,9 +193,9 @@ describe('Phase 13 — border-stacking nested layers', () => {
     expect(sectionShell).toBeTruthy();
     expect(sectionShell!.className.split(/\s+/)).toContain('border');
 
-    const fieldRow = container.querySelector('.nested-layer-divider') as HTMLElement | null;
+    const fieldRow = container.querySelector('[data-grid-column-row]') as HTMLElement | null;
     expect(fieldRow).toBeTruthy();
-    expect(fieldRow!.className).toContain('ring-1');
+    expect(fieldRow!.className).not.toContain('ring-1');
     expect(fieldRow!.className.split(/\s+/)).not.toContain('border');
 
     // Full subtree count, HeroUI field controls included — the row's own `UiInput` (Header

@@ -151,13 +151,13 @@ export const AgentActivityFeed = ({
         ) : null}
       </div>
       {copyFeedbackVisible ? (
-        <p className="mt-0.5 text-[9px] text-slate-400">Steps copied</p>
+        <p className="mt-0.5 text-[9px] text-slate-500">Steps copied</p>
       ) : null}
 
       {showLivePreview ? (
         <ol className="mt-1 space-y-0.5 border-s border-slate-200 ps-2.5">
           {previewSteps.map((step) => (
-            <li key={step.id} className="flex items-center gap-1.5 text-[9px] leading-relaxed text-slate-400">
+            <li key={step.id} className="flex items-center gap-1.5 text-[9px] leading-relaxed text-slate-500">
               {step.status === 'running' ? (
                 <Loader2 className="h-2.5 w-2.5 shrink-0 animate-spin text-cyan-600" />
               ) : step.status === 'error' || step.result?.ok === false ? (
@@ -193,10 +193,10 @@ export const AgentActivityFeed = ({
                     <p className="mt-0.5 text-slate-500">{step.intention}</p>
                   ) : null}
                   {step.argsOneLiner ? (
-                    <p className="mt-0.5 font-mono text-[9px] text-slate-400">{step.argsOneLiner}</p>
+                    <p className="mt-0.5 font-mono text-[9px] text-slate-500">{step.argsOneLiner}</p>
                   ) : null}
                   {step.result?.summary ? (
-                    <p className="mt-0.5 text-slate-400">{step.result.summary}</p>
+                    <p className="mt-0.5 text-slate-500">{step.result.summary}</p>
                   ) : null}
                 </div>
               </li>

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiGet, isAbortError } from '../client';
+import { assertMutationAccepted } from '../mutationErrorMessage';
 import {
   mergeEndpointFieldNames,
   resolveEndpointFormFieldsFromOpenApi,
@@ -43,10 +44,12 @@ async function fetchApiEndpointOpenApi(
   }
 
   const suffix = query.size > 0 ? `?${query.toString()}` : '';
-  const { data } = await apiGet<ApiEndpointOpenApiSpec>(
+  const { data, response } = await apiGet<ApiEndpointOpenApiSpec>(
     `/api/docs/routes/${encodeURIComponent(functionId)}/openapi.json${suffix}`,
     { signal: options?.signal },
   );
+  // An error reply must not pass for a schema without fields.
+  assertMutationAccepted(data, response, 'Failed to load the API schema.');
   return data;
 }
 

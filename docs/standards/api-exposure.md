@@ -112,4 +112,4 @@ proxy_set_header X-Real-IP $remote_addr;
   `limit_req` is the cross-slot cap.
 - Route-level limiters that duplicated these groups (auth mutation/refresh, private-vertical public
   mutation, member QR) were removed. Limiters on internal routes (login-as, per-user inbox and
-  workflow limits, workbook / dashboard open, webhook token) stay where they are.
+  workflow limits, package-owned public open routes, dashboard open, webhook token) stay where they are.

@@ -8,8 +8,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, type UIEvent 
 import type { CrudSetOpenRequest } from '../lib/endo/endoFormHandoff';
 import { useCrudSetOverlayDeepLink } from './crudSet/useCrudSetOverlayDeepLink';
 import type { CrudSetDialogOverlayState } from './crudSet/crudSetWorkspaceOverlay';
-import { Check, Eye, FileSpreadsheet, KeyRound, Loader2, Lock, LockOpen, Pencil, Plus, Shield, Trash2, X } from 'lucide-react';
+import { Check, Eye, FileSpreadsheet, KeyRound, Loader2, Lock, LockOpen, Pencil, Plus, Shield, ToggleLeft, ToggleRight, Trash2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
+import { formatDeleteErrorMessage } from '../api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 import {
   applyCrudSetFilterBar,
   CRUD_SET_EXPORT_FORMAT_LABELS,
@@ -166,6 +169,8 @@ import { AppGridRowActions, type GridRowActionItem } from './AppGridRowActions';
 import { ToolbarCreateControl } from './ToolbarCreateControl';
 import { AppTableGrid } from './AppTableGrid';
 import { ConfirmDialogShell } from './ConfirmDialogShell';
+import { DestructiveConfirmBody } from './DestructiveConfirmBody';
+import { TEXT_DEFAULT_CLASS } from './neutralTones';
 import {
   ChangeReasonFields,
   attachChangeReason,
@@ -282,7 +287,7 @@ const EXPORT_DIALOG_HEADER_BAND_CLASS =
   '!overflow-visible !py-2 !border-border-subtle !bg-white';
 
 const EXPORT_DIALOG_SHELL_CLASS =
-  'flex h-[500px] min-h-[500px] max-h-[500px] flex-col overflow-hidden';
+  'flex max-h-[500px] flex-col overflow-hidden';
 
 const EXPORT_DIALOG_BODY_OUTER_CLASS = 'flex min-h-0 flex-1 flex-col overflow-hidden';
 
@@ -590,6 +595,7 @@ export const CrudSet: React.FC<CrudSetProps> = ({
   openRequest = null,
   className,
 }) => {
+  const t = useOptionalCultureT();
   const recordTimelineCopy = useRecordSubjectTimelineCopy();
   const omitted = crudSetOmittedUi(spec);
   const paginationOn = crudSetPaginationEnabled(spec);
@@ -643,6 +649,17 @@ export const CrudSet: React.FC<CrudSetProps> = ({
     | { kind: 'kanban'; rowKey: string; nextStatus: string }
   >(null);
   const [kanbanRevertSignal, setKanbanRevertSignal] = useState(0);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const anyDialogOpenRef = useRef(false);
+  anyDialogOpenRef.current = dialog.kind !== 'none' || reasonOverlay !== null;
+  /** A failure is shown in the open dialog; actions that run without a dialog use a toast. */
+  const reportFailure = useCallback((message: string) => {
+    if (anyDialogOpenRef.current) {
+      setDialogError(message);
+      return;
+    }
+    showAppFeedbackToast(message, { type: 'error' });
+  }, []);
   const effectiveChangeReasonPolicy = changeReasonPolicy ?? {
     reasonAsk: 'off' as const,
     reasonCapture: 'both' as const,
@@ -908,6 +925,7 @@ export const CrudSet: React.FC<CrudSetProps> = ({
     setChangeReason(emptyChangeReason());
     setReasonOverlay(null);
     setBusy(false);
+    setDialogError(null);
     setHistoryPeekKey(null);
   };
 
@@ -991,20 +1009,21 @@ export const CrudSet: React.FC<CrudSetProps> = ({
       return;
     }
     if (reasonRequired && !reasonReady) {
-      showAppFeedbackToast('A change reason is required.', { type: 'error' });
+      reportFailure(t('crudSet.reasonRequired'));
       return;
     }
     setBusy(true);
+    setDialogError(null);
     try {
       await onPatch?.(patch, row, attachChangeReason({ [field]: nextValue }, changeReason));
-      showAppFeedbackToast(`${patch.label} saved.`, { type: 'success' });
+      showAppFeedbackToast(interpolateOperationsTemplate(t('crudSet.toast.saved'), { name: patch.label }), { type: 'success' });
       closeDialog();
       onRefresh?.();
     } catch (error) {
-      showAppFeedbackToast(error instanceof Error ? error.message : 'Update failed.', { type: 'error' });
+      reportFailure(formatDeleteErrorMessage(error, t, 'crudSet.updateFailed'));
       setBusy(false);
     }
-  }, [changeReason, onPatch, onRefresh, reasonReady, reasonRequired]);
+  }, [changeReason, onPatch, onRefresh, reasonReady, reasonRequired, reportFailure, t]);
 
   const applyKanbanStatus = useCallback(async (row: CrudSetRow, nextStatus: string) => {
     const patch = spec.patches.find((item) => (
@@ -1014,23 +1033,24 @@ export const CrudSet: React.FC<CrudSetProps> = ({
       return;
     }
     if (reasonRequired && !reasonReady) {
-      showAppFeedbackToast('A change reason is required.', { type: 'error' });
+      reportFailure(t('crudSet.reasonRequired'));
       return;
     }
     setBusy(true);
+    setDialogError(null);
     try {
       await onPatch?.(patch, row, attachChangeReason({ [kanbanStatusField]: nextStatus }, changeReason));
-      showAppFeedbackToast(`${patch.label} saved.`, { type: 'success' });
+      showAppFeedbackToast(interpolateOperationsTemplate(t('crudSet.toast.saved'), { name: patch.label }), { type: 'success' });
       setChangeReason(emptyChangeReason());
       setReasonOverlay(null);
       onRefresh?.();
     } catch (error) {
-      showAppFeedbackToast(error instanceof Error ? error.message : 'Update failed.', { type: 'error' });
+      reportFailure(formatDeleteErrorMessage(error, t, 'crudSet.updateFailed'));
       setKanbanRevertSignal((current) => current + 1);
     } finally {
       setBusy(false);
     }
-  }, [changeReason, kanbanStatusField, onPatch, onRefresh, reasonReady, reasonRequired, spec.patches]);
+  }, [changeReason, kanbanStatusField, onPatch, onRefresh, reasonReady, reasonRequired, reportFailure, spec.patches, t]);
 
   const handleToggleClick = useCallback((patch: CrudSetPatchApi, row: CrudSetRow) => {
     const field = patch.acceptedFields[0];
@@ -1112,16 +1132,17 @@ export const CrudSet: React.FC<CrudSetProps> = ({
 
   const runHostAction = useCallback(async (action: CrudSetRowAction, row: CrudSetRow) => {
     setBusy(true);
+    setDialogError(null);
     try {
       await onHostAction?.(action, row);
-      showAppFeedbackToast(`${action.label} done.`, { type: 'success' });
+      showAppFeedbackToast(interpolateOperationsTemplate(t('crudSet.toast.done'), { name: action.label }), { type: 'success' });
       closeDialog();
       onRefresh?.();
     } catch (error) {
-      showAppFeedbackToast(error instanceof Error ? error.message : 'Action failed.', { type: 'error' });
+      reportFailure(formatDeleteErrorMessage(error, t, 'crudSet.actionFailed'));
       setBusy(false);
     }
-  }, [onHostAction, onRefresh]);
+  }, [onHostAction, onRefresh, reportFailure, t]);
 
   const handleRowActionClick = useCallback((action: CrudSetRowAction, row: CrudSetRow) => {
     if (action.interaction === 'view') {
@@ -1351,13 +1372,14 @@ export const CrudSet: React.FC<CrudSetProps> = ({
       return;
     }
     setBusy(true);
+    setDialogError(null);
     try {
       await onCreate?.(activeCreate, formValues);
-      showAppFeedbackToast(`${activeCreate.label} saved.`, { type: 'success' });
+      showAppFeedbackToast(interpolateOperationsTemplate(t('crudSet.toast.saved'), { name: activeCreate.label }), { type: 'success' });
       closeDialog();
       onRefresh?.();
     } catch (error) {
-      showAppFeedbackToast(error instanceof Error ? error.message : 'Create failed.', { type: 'error' });
+      reportFailure(formatDeleteErrorMessage(error, t, 'crudSet.createFailed'));
       setBusy(false);
     }
   };
@@ -1367,17 +1389,18 @@ export const CrudSet: React.FC<CrudSetProps> = ({
       return;
     }
     if (!reasonReady) {
-      showAppFeedbackToast('A change reason is required.', { type: 'error' });
+      reportFailure(t('crudSet.reasonRequired'));
       return;
     }
     setBusy(true);
+    setDialogError(null);
     try {
       await onPatch?.(activePatch, activeRow, attachChangeReason(formValues, changeReason));
-      showAppFeedbackToast(`${activePatch.label} saved.`, { type: 'success' });
+      showAppFeedbackToast(interpolateOperationsTemplate(t('crudSet.toast.saved'), { name: activePatch.label }), { type: 'success' });
       closeDialog();
       onRefresh?.();
     } catch (error) {
-      showAppFeedbackToast(error instanceof Error ? error.message : 'Update failed.', { type: 'error' });
+      reportFailure(formatDeleteErrorMessage(error, t, 'crudSet.updateFailed'));
       setBusy(false);
     }
   };
@@ -1389,22 +1412,19 @@ export const CrudSet: React.FC<CrudSetProps> = ({
     if (!contentPatch) return;
     const formField = Object.entries(historySpec?.fieldMap ?? {}).find(([, mapped]) => mapped === event.field)?.[0]
       ?? event.field;
-    try {
-      await onPatch(contentPatch, historyRow, attachChangeReason({
-        [formField]: value,
-        __revertedFromSeq: event.subjectSeq,
-        __revertedFromEventId: event.id,
-      }, {
-        code: RECORD_CHANGE_REASON_REVERTED,
-        text: 'Restored previous value',
-      }));
-      if (history.dialogOpen) {
-        history.openHistory(history.dialogField ?? undefined);
-      }
-      onRefresh?.();
-    } catch (error) {
-      showAppFeedbackToast(error instanceof Error ? error.message : 'Restore failed.', { type: 'error' });
+    // A failure goes back to the history dialog, which stays open and shows it.
+    await onPatch(contentPatch, historyRow, attachChangeReason({
+      [formField]: value,
+      __revertedFromSeq: event.subjectSeq,
+      __revertedFromEventId: event.id,
+    }, {
+      code: RECORD_CHANGE_REASON_REVERTED,
+      text: 'Restored previous value',
+    }));
+    if (history.dialogOpen) {
+      history.openHistory(history.dialogField ?? undefined);
     }
+    onRefresh?.();
   };
 
   const submitDelete = async () => {
@@ -1412,13 +1432,14 @@ export const CrudSet: React.FC<CrudSetProps> = ({
       return;
     }
     setBusy(true);
+    setDialogError(null);
     try {
       await onDelete?.(activeRow, attachChangeReason({}, changeReason));
-      showAppFeedbackToast('Record deleted.', { type: 'success' });
+      showAppFeedbackToast(t('crudSet.toast.deleted'), { type: 'success' });
       closeDialog();
       onRefresh?.();
     } catch (error) {
-      showAppFeedbackToast(error instanceof Error ? error.message : 'Delete failed.', { type: 'error' });
+      reportFailure(formatDeleteErrorMessage(error, t));
       setBusy(false);
     }
   };
@@ -1439,6 +1460,7 @@ export const CrudSet: React.FC<CrudSetProps> = ({
       sortDirection,
     };
     setBusy(true);
+    setDialogError(null);
     try {
       const sourceRows = onFetchExportRows
         ? await onFetchExportRows(exportQuery)
@@ -1458,10 +1480,10 @@ export const CrudSet: React.FC<CrudSetProps> = ({
         includeHeader: exportIncludeHeader,
         apiPath: PLATFORM_DATA_EXPORT_API_PATH,
       });
-      showAppFeedbackToast('Export downloaded.', { type: 'success' });
+      showAppFeedbackToast(t('crudSet.toast.exported'), { type: 'success' });
       closeDialog();
     } catch (error) {
-      showAppFeedbackToast(error instanceof Error ? error.message : 'Export failed.', { type: 'error' });
+      reportFailure(formatDeleteErrorMessage(error, t, 'crudSet.exportFailed'));
       setBusy(false);
     }
   };
@@ -1583,6 +1605,10 @@ export const CrudSet: React.FC<CrudSetProps> = ({
     backdropBlur: crudSetDialogBackdropBlur(spec),
     backdropTransparency: crudSetDialogBackdropTransparency(spec),
   };
+
+  const dialogErrorNote = dialogError && !reasonOverlay ? (
+    <p role="alert" className="mt-3 text-xs font-semibold text-rose-600"><bdi>{dialogError}</bdi></p>
+  ) : null;
 
   const reasonFields = reasonAskOn ? (
     <div className="mt-4">
@@ -1712,11 +1738,11 @@ export const CrudSet: React.FC<CrudSetProps> = ({
                   setBusy(true);
                   try {
                     await onCollectionAction?.(action);
-                    showAppFeedbackToast(`${action.label} done.`, { type: 'success' });
+                    showAppFeedbackToast(interpolateOperationsTemplate(t('crudSet.toast.done'), { name: action.label }), { type: 'success' });
                     setBusy(false);
                     onRefresh?.();
                   } catch (error) {
-                    showAppFeedbackToast(error instanceof Error ? error.message : 'Action failed.', { type: 'error' });
+                    reportFailure(formatDeleteErrorMessage(error, t, 'crudSet.actionFailed'));
                     setBusy(false);
                   }
                 })();
@@ -1891,15 +1917,17 @@ export const CrudSet: React.FC<CrudSetProps> = ({
           step={createStep}
           onStepChange={setCreateStep}
           onClose={closeDialog}
+          isBusy={busy}
           size={crudSetDialogFormSizeForFieldCount(spec, activeCreate.acceptedFields.length)}
           finalStepAction={{
-            label: busy ? 'Saving...' : activeCreate.label,
+            label: busy ? t('actions.saving') : activeCreate.label,
             icon: <Plus className="h-3.5 w-3.5" />,
             disabled: busy,
             onClick: () => void submitCreate(),
           }}
         >
           {renderRecordForm('create', activeCreateSteps[createStep]?.acceptedFields ?? activeCreate.acceptedFields)}
+          {dialogErrorNote}
         </StepWizardShell>
       ) : null}
 
@@ -1909,16 +1937,25 @@ export const CrudSet: React.FC<CrudSetProps> = ({
           title={activeCreate.label}
           onClose={closeDialog}
           {...formDialogChrome(activeCreate.acceptedFields)}
+          icon={<Plus />}
+          closeDisabled={busy}
           footer={crudSetDialogShowFooter(spec) ? (
             <>
-              <AppButton type="button" intent="cancel" onClick={closeDialog}>Cancel</AppButton>
+              <AppButton type="button" intent="cancel" onClick={closeDialog} disabled={busy}>
+                <X className="h-3.5 w-3.5" aria-hidden />
+                {t('actions.cancel')}
+              </AppButton>
               <AppButton type="button" intent="create" onClick={() => void submitCreate()} disabled={busy}>
-                {busy ? 'Saving...' : activeCreate.label}
+                {busy
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  : <Plus className="h-3.5 w-3.5" aria-hidden />}
+                {busy ? t('actions.saving') : activeCreate.label}
               </AppButton>
             </>
           ) : undefined}
         >
           {renderRecordForm('create', activeCreate.acceptedFields)}
+          {dialogErrorNote}
         </CreateEditModalShell>
       ) : null}
 
@@ -1928,10 +1965,15 @@ export const CrudSet: React.FC<CrudSetProps> = ({
           title={activePatch.label}
           onClose={closeDialog}
           {...formDialogChrome(activePatch.acceptedFields)}
+          icon={<Pencil />}
+          closeDisabled={busy}
           headerExtra={recordEventHistoryFieldChromeToggle(history)}
           footer={crudSetDialogShowFooter(spec) ? (
             <>
-              <AppButton type="button" intent="cancel" onClick={closeDialog}>Cancel</AppButton>
+              <AppButton type="button" intent="cancel" onClick={closeDialog} disabled={busy}>
+                <X className="h-3.5 w-3.5" aria-hidden />
+                {t('actions.cancel')}
+              </AppButton>
               <AppButton
                 type="button"
                 intent="primary"
@@ -1944,12 +1986,16 @@ export const CrudSet: React.FC<CrudSetProps> = ({
                 }}
                 disabled={busy}
               >
-                {busy ? 'Saving...' : 'Save'}
+                {busy
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  : <Check className="h-3.5 w-3.5" aria-hidden />}
+                {busy ? t('actions.saving') : t('actions.save')}
               </AppButton>
             </>
           ) : undefined}
         >
           {renderRecordForm('edit', activePatch.acceptedFields)}
+          {dialogErrorNote}
         </CreateEditModalShell>
       ) : null}
 
@@ -1957,21 +2003,21 @@ export const CrudSet: React.FC<CrudSetProps> = ({
         <ConfirmDialogShell
           contained={contained}
           title={activePatch.label}
+          icon={dialog.nextValue ? <ToggleRight className="h-4 w-4" /> : <ToggleLeft className="h-4 w-4" />}
+          iconToneClassName={TEXT_DEFAULT_CLASS}
           onClose={closeDialog}
           {...confirmDialogChrome}
           confirmIntent="primary"
           confirmLabel={activePatch.label}
           onConfirm={() => void applyToggle(activePatch, activeRow, dialog.nextValue)}
           isConfirming={busy}
+          error={dialogError}
           confirmDisabled={!reasonReady}
         >
           <p className="text-sm text-slate-600">
-            {crudSetRowIdentity(spec, activeRow)}
-            {' '}
-            will become
-            {' '}
-            {dialog.nextValue ? 'on' : 'off'}
-            .
+            <bdi className="font-semibold">{crudSetRowIdentity(spec, activeRow)}</bdi>
+            <br />
+            {t(dialog.nextValue ? 'crudSet.toggle.turnOn' : 'crudSet.toggle.turnOff')}
           </p>
           {reasonFields}
         </ConfirmDialogShell>
@@ -1982,15 +2028,22 @@ export const CrudSet: React.FC<CrudSetProps> = ({
           contained={contained}
           tone="danger"
           confirmIntent="destructive"
-          title="Delete record"
-          confirmLabel="Delete"
+          title={t('crudSet.deleteTitle')}
+          icon={<Trash2 className="h-4 w-4" />}
+          confirmLabel={t('actions.delete')}
           onClose={closeDialog}
           {...confirmDialogChrome}
-          size={spec.columns.length > CRUD_SET_FORM_WIDE_FIELD_COUNT ? 'lg' : confirmDialogChrome.size}
+          size={spec.columns.length > CRUD_SET_FORM_WIDE_FIELD_COUNT ? 'lg' : (confirmDialogChrome.size === 'sm' ? 'md' : confirmDialogChrome.size)}
           onConfirm={() => void submitDelete()}
           isConfirming={busy}
+          error={dialogError}
           confirmDisabled={!reasonReady}
         >
+          <DestructiveConfirmBody
+            className="mb-4"
+            question={t('crudSet.deleteQuestion')}
+            entityName={crudSetRowIdentity(spec, activeRow)}
+          />
           <RecordForm
             mode="view"
             columns={spec.columns}
@@ -2008,6 +2061,7 @@ export const CrudSet: React.FC<CrudSetProps> = ({
         <CreateEditModalShell
           contained={contained}
           title={activeRowAction.label}
+          icon={<Eye />}
           onClose={closeDialog}
           {...formDialogChrome(
             activeRowAction.acceptedFields?.length
@@ -2019,7 +2073,10 @@ export const CrudSet: React.FC<CrudSetProps> = ({
           )}
           headerExtra={recordEventHistoryFieldChromeToggle(history)}
           footer={crudSetDialogShowFooter(spec) ? (
-            <AppButton type="button" intent="cancel" onClick={closeDialog}>Close</AppButton>
+            <AppButton type="button" intent="cancel" onClick={closeDialog}>
+              <X className="h-3.5 w-3.5" aria-hidden />
+              {t('actions.close')}
+            </AppButton>
           ) : undefined}
         >
           {crudSetViewKind(spec) === 'json' ? (
@@ -2040,7 +2097,7 @@ export const CrudSet: React.FC<CrudSetProps> = ({
                         : 'border-slate-200 bg-slate-50 text-slate-800',
                   )}
                 >
-                  <p className="mb-1 text-[10px] font-bold uppercase tracking-wide opacity-70">{message.role}</p>
+                  <p className="mb-1 text-xs font-semibold opacity-70">{message.role}</p>
                   {message.body}
                 </div>
               ))}
@@ -2057,14 +2114,17 @@ export const CrudSet: React.FC<CrudSetProps> = ({
         <ConfirmDialogShell
           contained={contained}
           title={activeRowAction.label}
+          icon={<Check className="h-4 w-4" />}
+          iconToneClassName={TEXT_DEFAULT_CLASS}
           onClose={closeDialog}
           {...confirmDialogChrome}
           confirmLabel={activeRowAction.label}
           onConfirm={() => void runHostAction(activeRowAction, activeRow)}
           isConfirming={busy}
+          error={dialogError}
         >
           <p className="text-sm text-slate-600">
-            {crudSetRowIdentity(spec, activeRow)}
+            <bdi>{crudSetRowIdentity(spec, activeRow)}</bdi>
           </p>
         </ConfirmDialogShell>
       ) : null}
@@ -2077,6 +2137,10 @@ export const CrudSet: React.FC<CrudSetProps> = ({
             : {})}
           confirmIntent={crudSetCollectionActionIntent(activeCollectionAction) === 'destructive-soft' ? 'destructive' : 'primary'}
           title={activeCollectionAction.label}
+          icon={crudSetCollectionActionIntent(activeCollectionAction) === 'destructive-soft'
+            ? <Trash2 className="h-4 w-4" />
+            : <Check className="h-4 w-4" />}
+          iconToneClassName={TEXT_DEFAULT_CLASS}
           confirmLabel={activeCollectionAction.label}
           onClose={closeDialog}
           {...confirmDialogChrome}
@@ -2085,19 +2149,20 @@ export const CrudSet: React.FC<CrudSetProps> = ({
               setBusy(true);
               try {
                 await onCollectionAction?.(activeCollectionAction);
-                showAppFeedbackToast(`${activeCollectionAction.label} done.`, { type: 'success' });
+                showAppFeedbackToast(interpolateOperationsTemplate(t('crudSet.toast.done'), { name: activeCollectionAction.label }), { type: 'success' });
                 closeDialog();
                 onRefresh?.();
               } catch (error) {
-                showAppFeedbackToast(error instanceof Error ? error.message : 'Action failed.', { type: 'error' });
+                reportFailure(formatDeleteErrorMessage(error, t, 'crudSet.actionFailed'));
                 setBusy(false);
               }
             })();
           }}
           isConfirming={busy}
+          error={dialogError}
         >
           <p className="text-sm text-slate-600">
-            Apply {activeCollectionAction.label.toLowerCase()} to the queried set.
+            {t('crudSet.collectionScope')}
           </p>
         </ConfirmDialogShell>
       ) : null}
@@ -2105,9 +2170,11 @@ export const CrudSet: React.FC<CrudSetProps> = ({
       {dialog.kind === 'export' ? (
         <CreateEditModalShell
           contained={false}
-          title="Export"
+          title={t('platformTransfer.export')}
+          icon={<FileSpreadsheet />}
           onClose={closeDialog}
           {...dialogBackdropChrome}
+          closeDisabled={busy}
           size="2xl"
           shellClassName={EXPORT_DIALOG_SHELL_CLASS}
           bodyOuterClassName={EXPORT_DIALOG_BODY_OUTER_CLASS}
@@ -2116,23 +2183,23 @@ export const CrudSet: React.FC<CrudSetProps> = ({
           subtitleClassName={EXPORT_DIALOG_HEADER_BAND_CLASS}
           subtitle={(
             <div className="flex w-full min-w-0 flex-wrap items-center gap-3">
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
-                  File name
+              <div className="flex min-w-0 grow basis-full items-center gap-2 sm:basis-0">
+                <span className="shrink-0 text-xs text-slate-600">
+                  {t('crudSet.export.fileName')}
                 </span>
                 <UiInput
                   value={exportFilename}
-                  ariaLabel="Export file name"
+                  ariaLabel={t('crudSet.export.fileNameLabel')}
                   aiAssist={false}
                   className="min-w-0 flex-1"
-                  endContent={crudSetLockedExportExtension(exportFormat)}
+                  endContent={<bdi dir="ltr">{crudSetLockedExportExtension(exportFormat)}</bdi>}
                   endContentClassName="bg-slate-50 px-2.5 text-xs font-semibold text-slate-600"
                   onChange={(event) => setExportFilename(stripExportExtension(event.target.value))}
                 />
               </div>
-              <span className={GRID_PAGING_FOOTER_SEPARATOR_CLASS} aria-hidden />
+              <span className={cn(GRID_PAGING_FOOTER_SEPARATOR_CLASS, 'max-sm:hidden')} aria-hidden />
               <UiSegmentedControl
-                ariaLabel="Export format"
+                ariaLabel={t('crudSet.export.format')}
                 items={crudSetExportFormats(spec).map((format) => ({
                   id: format,
                   label: CRUD_SET_EXPORT_FORMAT_LABELS[format],
@@ -2153,20 +2220,20 @@ export const CrudSet: React.FC<CrudSetProps> = ({
               checked={exportIncludeHeader}
               onChange={(event) => setExportIncludeHeader(event.target.checked)}
             >
-              Include header
+              {t('crudSet.export.includeHeader')}
             </UiCheckbox>
           )}
           footer={(
             <>
-              <AppButton type="button" intent="cancel" onClick={closeDialog}>
-                <X className="h-3.5 w-3.5" />
-                Cancel
+              <AppButton type="button" intent="cancel" onClick={closeDialog} disabled={busy}>
+                <X className="h-3.5 w-3.5" aria-hidden />
+                {t('actions.cancel')}
               </AppButton>
               <AppButton type="button" intent="primary" onClick={() => void submitExport()} disabled={busy}>
                 {busy
                   ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   : <FileSpreadsheet className="h-3.5 w-3.5" />}
-                {busy ? 'Exporting...' : 'Export'}
+                {t(busy ? 'platformTransfer.exporting' : 'platformTransfer.export')}
               </AppButton>
             </>
           )}
@@ -2195,22 +2262,27 @@ export const CrudSet: React.FC<CrudSetProps> = ({
               );
             })}
           </div>
+          {dialogErrorNote}
         </CreateEditModalShell>
       ) : null}
       {reasonOverlay && reasonAskOn ? (
         <ConfirmDialogShell
           contained={contained}
-          title={reasonOverlay.kind === 'kanban' ? 'Confirm status change' : 'Confirm save'}
+          title={t(reasonOverlay.kind === 'kanban' ? 'crudSet.confirmStatusChange' : 'crudSet.confirmSave')}
+          icon={<Pencil className="h-4 w-4" />}
+          iconToneClassName={TEXT_DEFAULT_CLASS}
           onClose={() => {
             if (reasonOverlay.kind === 'kanban') {
               setChangeReason(emptyChangeReason());
               setKanbanRevertSignal((current) => current + 1);
             }
             setReasonOverlay(null);
+            setDialogError(null);
           }}
           {...confirmDialogChrome}
           confirmIntent="primary"
-          confirmLabel="Save"
+          confirmLabel={t('actions.save')}
+          error={dialogError}
           onConfirm={() => {
             const pending = reasonOverlay;
             if (pending.kind === 'patch') {
@@ -2241,7 +2313,7 @@ export const CrudSet: React.FC<CrudSetProps> = ({
           history.closeHistory();
           setHistoryPeekKey(null);
         }}
-        onRestore={historySpec?.restore === false ? undefined : (item) => void restoreHistoryField(item)}
+        onRestore={historySpec?.restore === false ? undefined : restoreHistoryField}
       />
       {listWhereOn ? <ListFilterDialog {...listFilter.filterDialogProps} /> : null}
     </ListPageShell>

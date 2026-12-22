@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { assertMutationAccepted, MutationRefusedError } from '../mutationErrorMessage';
 import { dataSourcesQueryKeys } from './dataSourcesQueryKeys';
 import type {
   ConnectivityTestResult,
@@ -826,7 +827,7 @@ export function useTruncateSchemaObjectMutation() {
         '/api/data-sources/objects/truncate',
       ];
 
-      let lastError = 'Truncate API is unavailable. Restart the dev server and reload the page.';
+      const unavailable = 'Truncate API is unavailable. Restart the dev server and reload the page.';
 
       for (const endpoint of endpoints) {
         const { data, response } = await apiPost<ApiMutationResponse & {
@@ -838,14 +839,12 @@ export function useTruncateSchemaObjectMutation() {
           continue;
         }
 
-        if (!response.ok || !data.success) {
-          throw new Error(data.error || `Failed to truncate table (HTTP ${response.status}).`);
-        }
+        assertMutationAccepted(data, response, 'Failed to truncate table.');
 
         return data;
       }
 
-      throw new Error(lastError);
+      throw new MutationRefusedError(null, unavailable);
     },
     onSuccess: () => {
       invalidateDataSourceQueries(queryClient);

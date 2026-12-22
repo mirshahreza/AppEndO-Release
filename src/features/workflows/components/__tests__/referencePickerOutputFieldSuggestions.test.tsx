@@ -77,7 +77,7 @@ describe('Reference picker — output field suggestions', () => {
     );
 
     // "To" is the first declared inputSchema property, so it's the first rendered ExpressionField.
-    const toField = screen.getAllByPlaceholderText('type @ for references…')[0] as HTMLInputElement;
+    const toField = screen.getAllByPlaceholderText('Type a value, or @ to pick one')[0] as HTMLInputElement;
     fireEvent.keyDown(toField, { key: '@' });
 
     // Wait for the mocked async getReferenceCatalog to resolve and the descriptor row to render.

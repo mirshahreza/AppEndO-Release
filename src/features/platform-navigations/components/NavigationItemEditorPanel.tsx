@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Search, Trash2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import type { TranslationFn } from '../../../core/culture/TranslationRuntime';
 import { cn } from '../../../lib/utils';
 import {
   NAVIGATION_ITEM_REGIONS,
@@ -10,14 +12,17 @@ import {
   parsePlatformRouteBindingAuth,
   platformAuthFromAccessControl,
 } from '../../../shared/api/contracts/platform/platformAccessControl';
-import { formatAccessControlLabel } from '../../../shared/api/contracts/server-functions/accessControl';
-import type { FunctionAccessControl } from '../../../shared/api/contracts/server-functions/accessControl';
+import {
+  normalizeFunctionAccessControl,
+  resolveFunctionAccessMode,
+  type FunctionAccessControl,
+} from '../../../shared/api/contracts/server-functions/accessControl';
 import { resolveNavigationRoutePatternForPageKey } from '../../../shared/lib/navigationItemTargets';
 import {
-  ACCESS_CONTROL_ACTION_ARIA_LABEL,
   AccessControlActionIcon,
   AccessControlModal,
   AppButton,
+  FormField,
   UiInput,
   UiSelect,
 } from '../../../shared/ui';
@@ -27,7 +32,6 @@ import { formatNavigationIconRefLabel } from '../../../shared/lib/navigationIcon
 import {
   findNavigationComponentOption,
   isNavigationRedirectPortal,
-  NAVIGATION_DEFAULT_OPTION_LABEL,
   NAVIGATION_DEFAULT_OPTION_VALUE,
   navigationSelectValueToNullable,
   useNavigationEditorOptions,
@@ -47,14 +51,26 @@ import {
   NAVIGATION_GROUPED_FIELD_INPUT_CLASS,
 } from '../../../shared/platform-navigations/NavigationGroupedField';
 import { NavigationTailwindColorPicker } from '../../../shared/platform-navigations/NavigationTailwindColorPicker';
+import { TEXT_DEFAULT_CLASS, TEXT_SECONDARY_CLASS, TEXT_SUBTLE_CLASS } from '../../../shared/ui/neutralTones';
 
-const FIELD_CLASS = 'flex flex-col gap-[2px]';
-const LABEL_CLASS = 'ps-[4px] text-xs font-semibold text-slate-600';
+const NAVIGATION_ITEM_REGION_LABEL_KEYS: Record<NavigationItemRegion, string> = {
+  side: 'navigations.item.region.side',
+  'sidebar-footer': 'navigations.item.region.sidebarFooter',
+  header: 'navigations.item.region.header',
+};
 
-const NAVIGATION_ITEM_REGION_LABELS: Record<NavigationItemRegion, string> = {
-  side: 'Side (main sidebar)',
-  'sidebar-footer': 'Sidebar footer',
-  header: 'Header utilities',
+const ACCESS_LIST_FIELDS = ['allowRoles', 'allowUsers', 'denyRoles', 'denyUsers'] as const;
+
+/** Who may open the item: the mode, or the filled role and user lists. */
+const accessText = (auth: NavigationManifestItem['auth'], t: TranslationFn): string => {
+  const access = parsePlatformRouteBindingAuth(auth);
+  const mode = resolveFunctionAccessMode(access);
+  if (mode === 'public' || mode === 'authenticated') return t(`accessControl.mode.${mode}`);
+  const lists = normalizeFunctionAccessControl(access);
+  const filled = ACCESS_LIST_FIELDS
+    .filter((field) => lists[field].length > 0)
+    .map((field) => `${t(`accessControl.column.${field}`)}: ${lists[field].join(', ')}`);
+  return filled.length > 0 ? filled.join(' · ') : t('accessControl.mode.specific');
 };
 
 type NavigationItemEditorPanelProps = {
@@ -70,6 +86,7 @@ export const NavigationItemEditorPanel: React.FC<NavigationItemEditorPanelProps>
   itemPath,
   item,
 }) => {
+  const t = useOptionalCultureT();
   const editorOptions = useNavigationEditorOptions(Boolean(page.editorId));
   const [componentPickerOpen, setComponentPickerOpen] = useState(false);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
@@ -154,14 +171,13 @@ export const NavigationItemEditorPanel: React.FC<NavigationItemEditorPanelProps>
 
   return (
     <>
-      <div className={FIELD_CLASS}>
-        <label className={LABEL_CLASS}>Label</label>
+      <FormField label={t('navigations.item.label')}>
         <NavigationGroupedField
           leading={(
             <NavigationTailwindColorPicker
               value={labelColor}
               defaultColor={NAV_DEFAULT_LABEL_COLOR}
-              ariaLabel="Label color"
+              ariaLabel={t('navigations.item.labelColor')}
               onChange={(nextValue) => updateItem({ labelColor: nextValue })}
             />
           )}
@@ -174,82 +190,77 @@ export const NavigationItemEditorPanel: React.FC<NavigationItemEditorPanelProps>
               '!rounded-none !border-0 !bg-transparent !shadow-none',
             )}
             value={item.label ?? ''}
-            placeholder="Navigation label"
-            ariaLabel="Navigation label"
+            placeholder={t('navigations.item.labelPlaceholder')}
+            ariaLabel={t('navigations.item.label')}
             onChange={(event) => updateItem({ label: event.target.value })}
           />
         </NavigationGroupedField>
-      </div>
+      </FormField>
 
-      <div className={FIELD_CLASS}>
-        <label className={LABEL_CLASS}>Collapsed label</label>
+      <FormField label={t('navigations.collapsedLabel')}>
         <UiInput
           size="sm"
           aiAssist={false}
           value={item.collapsedLabel ?? ''}
-          placeholder="Optional rail label (max 6 visible)"
-          ariaLabel="Collapsed sidebar label"
+          placeholder={t('navigations.collapsedLabelPlaceholder')}
+          ariaLabel={t('navigations.collapsedLabel')}
           onChange={(event) => updateItem({ collapsedLabel: event.target.value.trim() || undefined })}
         />
-      </div>
+      </FormField>
 
-      <div className={FIELD_CLASS}>
-        <label className={LABEL_CLASS}>Culture</label>
+      <FormField label={t('navigations.item.culture')}>
         <UiSelect
           size="sm"
           value={item.cultureId?.trim() || NAVIGATION_DEFAULT_OPTION_VALUE}
           onChange={(event) => handleCultureChange(event.target.value)}
         >
-          <option value={NAVIGATION_DEFAULT_OPTION_VALUE}>{NAVIGATION_DEFAULT_OPTION_LABEL}</option>
+          <option value={NAVIGATION_DEFAULT_OPTION_VALUE}>{t('navigations.default')}</option>
           {editorOptions.cultureOptions.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </UiSelect>
-      </div>
+      </FormField>
 
-      <div className={FIELD_CLASS}>
-        <label className={LABEL_CLASS}>Portal</label>
+      <FormField label={t('navigations.item.portal')}>
         <UiSelect
           size="sm"
           value={item.portalSegment?.trim() || NAVIGATION_DEFAULT_OPTION_VALUE}
           onChange={(event) => handlePortalChange(event.target.value)}
         >
-          <option value={NAVIGATION_DEFAULT_OPTION_VALUE}>{NAVIGATION_DEFAULT_OPTION_LABEL}</option>
+          <option value={NAVIGATION_DEFAULT_OPTION_VALUE}>{t('navigations.default')}</option>
           {editorOptions.portalOptions.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </UiSelect>
-      </div>
+      </FormField>
 
-      <div className={FIELD_CLASS}>
-        <label className={LABEL_CLASS}>Location</label>
+      <FormField label={t('navigations.item.location')}>
         <UiSelect
           size="sm"
           value={item.region ?? 'side'}
           onChange={(event) => handleRegionChange(event.target.value)}
         >
           {NAVIGATION_ITEM_REGIONS.map((region) => (
-            <option key={region} value={region}>{NAVIGATION_ITEM_REGION_LABELS[region]}</option>
+            <option key={region} value={region}>{t(NAVIGATION_ITEM_REGION_LABEL_KEYS[region])}</option>
           ))}
         </UiSelect>
-      </div>
+      </FormField>
 
-      <div className={FIELD_CLASS}>
-        <label className={LABEL_CLASS}>Component</label>
+      <FormField label={t('navigations.item.component')}>
         <NavigationGroupedField
           disabled={isRedirectPortal}
           trailing={!isRedirectPortal ? (
             <div className="flex items-stretch">
               {(selectedComponent || item.pageKey?.trim()) ? (
                 <NavigationGroupedPickerButton
-                  ariaLabel="Clear component"
+                  ariaLabel={t('navigations.item.clearComponent')}
                   onClick={handleComponentClear}
                 >
                   <X className="h-3.5 w-3.5" />
                 </NavigationGroupedPickerButton>
               ) : null}
               <NavigationGroupedPickerButton
-                ariaLabel="Select component"
+                ariaLabel={t('navigations.componentPicker.title')}
                 onClick={() => setComponentPickerOpen(true)}
               >
                 <Search className="h-3.5 w-3.5" />
@@ -260,34 +271,33 @@ export const NavigationItemEditorPanel: React.FC<NavigationItemEditorPanelProps>
           <div
             className={cn(
               NAVIGATION_GROUPED_FIELD_DISPLAY_CLASS,
-              isRedirectPortal && 'text-slate-400',
+              isRedirectPortal && TEXT_SUBTLE_CLASS,
             )}
           >
             <span className="truncate">
               {isRedirectPortal
-                ? 'Not applicable for redirect portals'
+                ? t('navigations.redirectNoComponent')
                 : selectedComponent
                   ? `${selectedComponent.title} (${selectedComponent.loaderRef})`
-                  : item.pageKey?.trim() || 'Not selected'}
+                  : item.pageKey?.trim() || t('navigations.notSelected')}
             </span>
           </div>
         </NavigationGroupedField>
-      </div>
+      </FormField>
 
-      <div className={FIELD_CLASS}>
-        <label className={LABEL_CLASS}>Icon</label>
+      <FormField label={t('navigations.item.icon')}>
         <NavigationGroupedField
           leading={(
             <NavigationTailwindColorPicker
               value={iconColor}
               defaultColor={NAV_DEFAULT_ICON_COLOR}
-              ariaLabel="Icon color"
+              ariaLabel={t('navigations.item.iconColor')}
               onChange={(nextValue) => updateItem({ iconColor: nextValue })}
             />
           )}
           trailing={(
             <NavigationGroupedPickerButton
-              ariaLabel="Select icon"
+              ariaLabel={t('navigations.item.pickIcon')}
               onClick={() => setIconPickerOpen(true)}
             >
               <Search className="h-3.5 w-3.5" />
@@ -295,20 +305,19 @@ export const NavigationItemEditorPanel: React.FC<NavigationItemEditorPanelProps>
           )}
         >
           <div className={NAVIGATION_GROUPED_FIELD_DISPLAY_CLASS}>
-            <NavigationIcon iconRef={item.icon} className="h-4 w-4 shrink-0 text-slate-600" />
-            <span className="truncate font-mono text-[11px]">
+            <NavigationIcon iconRef={item.icon} className={`h-4 w-4 shrink-0 ${TEXT_SECONDARY_CLASS}`} />
+            <span className="truncate font-mono text-xs">
               {iconLabel}
             </span>
           </div>
         </NavigationGroupedField>
-      </div>
+      </FormField>
 
-      <div className={FIELD_CLASS}>
-        <label className={LABEL_CLASS}>Access</label>
+      <FormField label={t('navigations.item.access')}>
         <NavigationGroupedField
           trailing={(
             <NavigationGroupedPickerButton
-              ariaLabel={ACCESS_CONTROL_ACTION_ARIA_LABEL}
+              ariaLabel={t('navigations.item.editAccess')}
               className={GRID_ACTION_ACCESS_CLASS}
               onClick={() => setAccessModalOpen(true)}
             >
@@ -317,30 +326,30 @@ export const NavigationItemEditorPanel: React.FC<NavigationItemEditorPanelProps>
           )}
         >
           <div className={NAVIGATION_GROUPED_FIELD_DISPLAY_CLASS}>
-            <span className="truncate text-xs text-slate-700">
+            <span className={`truncate text-xs ${TEXT_DEFAULT_CLASS}`}>
               {item.auth
-                ? formatAccessControlLabel(parsePlatformRouteBindingAuth(item.auth))
-                : 'Route default'}
+                ? accessText(item.auth, t)
+                : t('navigations.item.accessDefault')}
             </span>
           </div>
         </NavigationGroupedField>
-      </div>
+      </FormField>
 
       <div className="mt-2 pt-4">
         <AppButton
-          intent="destructive"
+          intent="destructive-soft"
           size="sm"
           className="self-start"
           onClick={() => page.editorActions.removeItem(groupIndex, itemPath)}
         >
           <Trash2 className="h-3.5 w-3.5" />
-          Remove item
+          {t('navigations.item.remove')}
         </AppButton>
       </div>
 
       <AccessControlModal
         open={accessModalOpen}
-        titlePath={item.label?.trim() || 'Navigation item'}
+        titlePath={item.label?.trim() || t('navigations.nodeItem')}
         accessControl={draftAccess}
         onChange={setDraftAccess}
         onClose={() => setAccessModalOpen(false)}

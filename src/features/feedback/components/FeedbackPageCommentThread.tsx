@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Send } from 'lucide-react';
+import { Loader2, Send } from 'lucide-react';
 import type { FeedbackMessageDto, FeedbackTicketDetailDto } from '../../../shared/api/contracts/feedback/types';
 import type { TranslationFn } from '../../../core/culture/TranslationRuntime';
 import { AppButton, DirectionalText, MarkdownPreview, UiTextarea } from '../../../shared/ui';
@@ -8,6 +8,14 @@ import { cn } from '../../../lib/utils';
 import { feedbackStatusLabel, formatFeedbackDateTime } from '../feedbackDisplayLabels';
 import { FeedbackAttachmentBadge } from './FeedbackAttachmentBadge';
 import { FeedbackPageVoteButton } from './FeedbackPageVoteButton';
+import {
+  BORDER_DEFAULT_CLASS,
+  BORDER_SUBTLE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type FeedbackPageCommentThreadProps = {
   ticket: FeedbackTicketDetailDto;
@@ -55,10 +63,10 @@ export const FeedbackPageCommentThread: React.FC<FeedbackPageCommentThreadProps>
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <header className="flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-start sm:justify-between">
+      <header className={`flex flex-col gap-2 border-b pb-3 sm:flex-row sm:items-start sm:justify-between ${BORDER_SUBTLE_CLASS}`}>
         <div className="min-w-0 flex-1 space-y-1">
-          <DirectionalText as="h3" text={ticket.title} className="text-base font-semibold text-slate-900" />
-          <p className="text-xs text-slate-500">
+          <DirectionalText as="h3" text={ticket.title} className={`text-base font-semibold ${TEXT_STRONG_CLASS}`} />
+          <p className={`text-xs ${TEXT_MUTED_CLASS}`}>
             {t('feedback.pageComments.author').replace(
               '{name}',
               ticket.submitterDisplayName?.trim() || t('feedback.pageComments.anonymous'),
@@ -84,14 +92,14 @@ export const FeedbackPageCommentThread: React.FC<FeedbackPageCommentThreadProps>
               'rounded-lg border px-3 py-2 text-sm',
               message.kind === 'INTERNAL' && 'border-amber-200 bg-amber-50',
               message.kind === 'STAFF' && 'border-indigo-200 bg-indigo-50/60',
-              (message.kind === 'SUBMITTER' || message.kind === 'COMMENT') && 'border-slate-200 bg-white',
+              (message.kind === 'SUBMITTER' || message.kind === 'COMMENT') && cn(BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS),
             )}
           >
-            <header className="mb-1 flex items-center justify-between gap-2 text-xs text-slate-500">
-              <span className="flex items-center gap-1.5 font-semibold text-slate-700">
-                {messageAuthor(message, t)}
+            <header className={`mb-1 flex items-center justify-between gap-2 text-xs ${TEXT_MUTED_CLASS}`}>
+              <span className={`flex items-center gap-1.5 font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                <bdi>{messageAuthor(message, t)}</bdi>
                 {message.kind === 'STAFF' ? (
-                  <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
+                  <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-xs font-semibold text-indigo-800">
                     {t('feedback.pageComments.staffBadge')}
                   </span>
                 ) : null}
@@ -99,10 +107,10 @@ export const FeedbackPageCommentThread: React.FC<FeedbackPageCommentThreadProps>
               <time dateTime={message.createdAt}>{formatFeedbackDateTime(message.createdAt, locale)}</time>
             </header>
             {message.body.trim() ? (
-              <MarkdownPreview content={message.body} dir="auto" tone="user" contentClassName="text-sm text-slate-800" />
+              <MarkdownPreview content={message.body} dir="auto" tone="user" contentClassName={`text-sm ${TEXT_STRONG_CLASS}`} />
             ) : null}
             {message.attachments.length > 0 ? (
-              <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-200/80 pt-2">
+              <div className={`mt-2 flex flex-wrap gap-1.5 border-t pt-2 ${BORDER_DEFAULT_CLASS}`}>
                 {message.attachments.map((file) => (
                   <FeedbackAttachmentBadge
                     key={file.id}
@@ -118,13 +126,14 @@ export const FeedbackPageCommentThread: React.FC<FeedbackPageCommentThreadProps>
       </ol>
 
       {closed ? (
-        <p className="text-xs text-slate-500">{t('feedback.pageComments.closed')}</p>
+        <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{t('feedback.pageComments.closed')}</p>
       ) : canParticipate ? (
-        <div className="border-t border-slate-200 pt-3">
+        <div className={`border-t pt-3 ${BORDER_DEFAULT_CLASS}`}>
           <UiTextarea
             size="sm"
             rows={3}
             value={reply}
+            disabled={sending}
             onChange={(event) => setReply(event.target.value)}
             placeholder={t('feedback.pageComments.replyPlaceholder')}
             ariaLabel={t('feedback.pageComments.replyPlaceholder')}
@@ -137,7 +146,9 @@ export const FeedbackPageCommentThread: React.FC<FeedbackPageCommentThreadProps>
               disabled={sending || !reply.trim()}
               onClick={() => void send()}
             >
-              <Send className="h-3.5 w-3.5" aria-hidden />
+              {sending
+                ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                : <Send className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden />}
               {sending ? t('feedback.pageComments.sending') : t('feedback.pageComments.send')}
             </AppButton>
           </div>

@@ -1,7 +1,7 @@
 import type { EdgeModelAssociation, EdgeModelDefinition } from '../../../shared/api/contracts/data-api';
 import type { SchemaRelationEdge } from '../../../shared/api/contracts/data-sources/schemaRelations';
 import {
-  associationKindLabel,
+  type AssociationKind,
   isBelongsToManyAssociation,
   isPhysicalFkCoveredByBelongsToMany,
 } from './edgeModelAssociations';
@@ -15,30 +15,39 @@ export type RelationsDatasheetRow =
     key: string;
     nature: 'physical';
     name: string;
-    kindLabel: string;
+    kind: AssociationKind;
     cascadeLabel: string | null;
     fromLabel: string;
     toLabel: string;
+    /** Through-table columns of a many-to-many relation. */
+    fromVia?: string;
+    toVia?: string;
     relation: SchemaRelationEdge;
   }
   | {
     key: string;
     nature: 'logical';
     name: string;
-    kindLabel: string;
+    kind: AssociationKind;
     cascadeLabel: string | null;
     fromLabel: string;
     toLabel: string;
+    /** Through-table columns of a many-to-many relation. */
+    fromVia?: string;
+    toVia?: string;
     association: EdgeModelAssociation;
   }
   | {
     key: string;
     nature: 'both';
     name: string;
-    kindLabel: string;
+    kind: AssociationKind;
     cascadeLabel: string | null;
     fromLabel: string;
     toLabel: string;
+    /** Through-table columns of a many-to-many relation. */
+    fromVia?: string;
+    toVia?: string;
     relation: SchemaRelationEdge;
     association: EdgeModelAssociation;
   };
@@ -85,7 +94,7 @@ export const buildRelationsDatasheetRows = (args: {
         key: `both:${association.id}:${physicalKey}`,
         nature: 'both',
         name: association.as,
-        kindLabel: associationKindLabel(association.kind),
+        kind: association.kind,
         cascadeLabel,
         fromLabel,
         toLabel,
@@ -101,7 +110,7 @@ export const buildRelationsDatasheetRows = (args: {
       key: physicalKey,
       nature: 'physical',
       name: relation.constraintName?.trim() || `${relation.fromColumn} → ${relation.toColumn}`,
-      kindLabel: associationKindLabel(physicalKind),
+      kind: physicalKind,
       cascadeLabel,
       fromLabel,
       toLabel,
@@ -122,10 +131,12 @@ export const buildRelationsDatasheetRows = (args: {
         key: `logical:${association.id}`,
         nature: 'logical',
         name: association.as,
-        kindLabel: associationKindLabel(association.kind),
+        kind: association.kind,
         cascadeLabel: null,
-        fromLabel: `${args.objectName} · via ${throughLabel}.${association.foreignKey}`,
-        toLabel: `${targetLabel} · via ${throughLabel}.${association.otherKey}`,
+        fromLabel: args.objectName,
+        toLabel: targetLabel,
+        fromVia: `${throughLabel}.${association.foreignKey}`,
+        toVia: `${throughLabel}.${association.otherKey}`,
         association,
       });
       continue;
@@ -134,7 +145,7 @@ export const buildRelationsDatasheetRows = (args: {
       key: `logical:${association.id}`,
       nature: 'logical',
       name: association.as,
-      kindLabel: associationKindLabel(association.kind),
+      kind: association.kind,
       cascadeLabel: null,
       fromLabel: args.objectName,
       toLabel: `${targetLabel} · ${association.foreignKey}`,

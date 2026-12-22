@@ -358,6 +358,8 @@ export function useUsersPage() {
     submitResetPassword: mutations.submitResetPassword,
     resetPasswordMutation: mutations.resetPasswordMutation,
     deleteUser: modals.deleteUser,
+    deleteUserError: mutations.deleteUserError,
+    lockUserError: mutations.lockUserError,
     setDeleteUser: modals.setDeleteUser,
     confirmDelete: mutations.confirmDelete,
     isDeletingUser: mutations.deleteUserMutation.isPending,

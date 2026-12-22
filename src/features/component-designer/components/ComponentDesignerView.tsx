@@ -127,9 +127,10 @@ export const ComponentDesignerView: React.FC<ComponentDesignerViewProps> = (prop
         open={isCreateWizardOpen}
         initialKind={createWizardKind}
         onClose={() => setIsCreateWizardOpen(false)}
-        onComplete={(result) => {
+        onComplete={async (result) => {
+          // A rejected create keeps the wizard open with its input and the error.
+          await handleCreateWizardComplete(result);
           setIsCreateWizardOpen(false);
-          handleCreateWizardComplete(result);
         }}
         tagSuggestions={tagSuggestions}
       />
@@ -176,6 +177,7 @@ export const ComponentDesignerView: React.FC<ComponentDesignerViewProps> = (prop
       <DesignerUnsavedChangesDialog
         open={isUnsavedChangesDialogOpen}
         busy={draftDialogBusy}
+        error={draftDialogError}
         onCancel={handleCancelUnsavedChangesDialog}
         onDiscard={handleDiscardUnsavedChanges}
         onSave={() => { void handleSaveUnsavedChanges(); }}

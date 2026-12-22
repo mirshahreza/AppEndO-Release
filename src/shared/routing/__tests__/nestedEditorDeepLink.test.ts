@@ -18,6 +18,6 @@ describe('nestedEditorDeepLink', () => {
   it('builds list/edit/item relative paths', () => {
     expect(buildNestedEditorEditRelativePath('workflows', 'order-approval')).toBe('workflows/edit/order-approval');
     expect(buildNestedEditorEditRelativePath('server-functions', 'auth/login')).toBe('server-functions/edit/auth/login');
-    expect(buildNestedEditorEditRelativePath('workbooks', 'wb-1')).toBe('workbooks/edit/wb-1');
+    expect(buildNestedEditorEditRelativePath('idea-foundry', 'idea-1')).toBe('idea-foundry/edit/idea-1');
   });
 });

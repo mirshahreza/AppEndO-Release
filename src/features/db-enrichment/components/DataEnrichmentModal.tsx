@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { HelpCircle, PlayCircle, Sparkles } from 'lucide-react';
+import { HelpCircle, PlayCircle, Sparkles, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { DataSourceRecord } from '../../../shared/api/contracts/data-sources/types';
 import {
@@ -8,6 +8,11 @@ import {
   FormField,
   UiSelect,
   showAppFeedbackToast,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+  TYPE_CAPTION_CLASS,
+  TYPE_EYEBROW_CLASS,
+  TYPE_IDENTIFIER_CLASS,
 } from '../../../shared/ui';
 import { useAiSettingsQuery, useAvailableAiModelsQuery } from '../../../shared/api/queries/aiModels';
 import { isAiGloballyEnabled } from '../../../shared/lib/aiAccess';
@@ -210,23 +215,41 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
       bodyOuterClassName="flex min-h-0 flex-1 flex-col"
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
       metaBandClassName="py-2.5"
+      footer={!sessionActive ? (
+        <>
+          <span className="flex-1" />
+          <AppButton intent="cancel" size="sm" onClick={onClose}>
+            <X className="h-3.5 w-3.5" />
+            {t('dbEnrichment.questions.cancel')}
+          </AppButton>
+          <AppButton
+            intent="primary"
+            size="sm"
+            disabled={triggerMutation.isPending || (!structureOnly && selectedModelId === null)}
+            onClick={handleRun}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {structureOnly ? t('dbEnrichment.enrich.startStructureOnly') : t('dbEnrichment.enrich.start')}
+          </AppButton>
+        </>
+      ) : undefined}
       metaBand={(
         <div className="grid w-full min-w-0 flex-1 grid-cols-3 gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-500">{t('dbEnrichment.enrich.coverage')}</p>
-            <p className="truncate text-sm font-semibold text-slate-800">
+            <p className={`${TYPE_EYEBROW_CLASS} text-violet-700`}>{t('dbEnrichment.enrich.coverage')}</p>
+            <p className={`truncate text-sm font-semibold ${TEXT_STRONG_CLASS}`}>
               {hasStats ? formatPercent(stats.coverage) : '—'}
             </p>
-            <p className="truncate text-[10px] text-slate-500">
+            <p className={`truncate ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>
               {hasStats ? t('dbEnrichment.enrich.items').replace('{described}', String(stats.itemsDescribed)).replace('{total}', String(stats.itemsTotal)) : ''}
             </p>
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-600">{t('dbEnrichment.enrich.confidence')}</p>
-            <p className="truncate text-sm font-semibold text-slate-800">
+            <p className={`${TYPE_EYEBROW_CLASS} text-emerald-700`}>{t('dbEnrichment.enrich.confidence')}</p>
+            <p className={`truncate text-sm font-semibold ${TEXT_STRONG_CLASS}`}>
               {stats.confidence !== null ? formatPercent(stats.confidence) : '—'}
             </p>
-            <p className="truncate text-[10px] text-slate-500">
+            <p className={`truncate ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>
               {stats.verified > 0 ? t('dbEnrichment.enrich.humanVerified').replace('{value}', formatPercent(stats.verified)) : ''}
             </p>
           </div>
@@ -236,11 +259,11 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
             onClick={onOpenQuestions}
             aria-label={t('dbEnrichment.openQuestions')}
           >
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-600">{t('dbEnrichment.openQuestions')}</p>
-            <p className="truncate text-sm font-semibold text-slate-800">
+            <p className={`${TYPE_EYEBROW_CLASS} text-amber-700`}>{t('dbEnrichment.openQuestions')}</p>
+            <p className={`truncate text-sm font-semibold ${TEXT_STRONG_CLASS}`}>
               {stats.isReady ? stats.openQuestionCount : '—'}
             </p>
-            <p className="truncate text-[10px] text-slate-500">
+            <p className={`truncate ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>
               {hasStats
                 ? t('dbEnrichment.enrich.resolvedAmbiguous').replace('{resolved}', String(stats.columnsResolved)).replace('{ambiguous}', String(stats.columnsAmbiguous))
                 : ''}
@@ -251,7 +274,7 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
     >
       {sessionActive ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3">
-          <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[11px] leading-relaxed text-slate-700">
+          <div className={`min-h-0 flex-1 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 ${TYPE_IDENTIFIER_CLASS} leading-relaxed`}>
             {progressLog.length === 0 ? (
               <p className="text-slate-400">{t('dbEnrichment.enrich.starting')}</p>
             ) : (
@@ -362,7 +385,7 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
               />
               <div className="w-full max-w-sm text-start">
                 <p className="text-xs font-semibold text-slate-700">{t('dbEnrichment.limits.title')}</p>
-                <p className="mb-2 text-[11px] text-slate-500">{t('dbEnrichment.limits.hint')}</p>
+                <p className={`mb-2 ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{t('dbEnrichment.limits.hint')}</p>
                 <DbEnrichmentLimitFields
                   limits={runLimits}
                   onChange={setLimits}
@@ -372,15 +395,6 @@ export const DataEnrichmentModal: React.FC<DataEnrichmentModalProps> = ({
               </div>
             </>
           ) : null}
-          <AppButton
-            intent="primary"
-            size="sm"
-            disabled={triggerMutation.isPending || (!structureOnly && selectedModelId === null)}
-            onClick={handleRun}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {structureOnly ? t('dbEnrichment.enrich.startStructureOnly') : t('dbEnrichment.enrich.start')}
-          </AppButton>
         </div>
       )}
     </CreateEditModalShell>

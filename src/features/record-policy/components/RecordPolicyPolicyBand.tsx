@@ -1,8 +1,14 @@
 import React from 'react';
-import { Check, Plus, Trash2 } from 'lucide-react';
+import { Check, Loader2, Plus, Trash2 } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import type { RecordPolicyDocument } from '../../../shared/api/contracts/record-policy';
 import { AppButton, NativeButton } from '../../../shared/ui';
+import {
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_SECONDARY_CLASS,
+} from '../../../shared/ui/neutralTones';
 import {
   ICON_ACTION_BUTTON_SM_CLASS,
   ICON_ACTION_DELETE_CLASS,
@@ -13,6 +19,9 @@ type RecordPolicyPolicyBandProps = {
   policies: readonly RecordPolicyDocument[];
   activePolicyId: string | null;
   isActivating?: boolean;
+  /** Add and delete stay off until the saved policies are known. */
+  isLoaded: boolean;
+  isDeleting?: boolean;
   onSelectPolicy: (policyId: string) => void;
   onActivatePolicy: (policyId: string) => void;
   onAddPolicy: () => void;
@@ -24,15 +33,18 @@ export const RecordPolicyPolicyBand: React.FC<RecordPolicyPolicyBandProps> = ({
   policies,
   activePolicyId,
   isActivating = false,
+  isLoaded,
+  isDeleting = false,
   onSelectPolicy,
   onActivatePolicy,
   onAddPolicy,
   onDeleteActivePolicy,
 }) => {
+  const t = useOptionalCultureT();
   const activePolicy = policies.find((policy) => policy.id === activePolicyId) ?? null;
 
   return (
-    <div dir="ltr" className="flex w-full min-w-0 items-center gap-2">
+    <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           {policyIds.map((policyId) => {
             const policy = policies.find((item) => item.id === policyId);
@@ -46,16 +58,17 @@ export const RecordPolicyPolicyBand: React.FC<RecordPolicyPolicyBandProps> = ({
                   'inline-flex max-w-[14rem] items-center gap-1.5 truncate rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors',
                   selected
                     ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50',
+                    : cn('hover:border-indigo-200', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS, TEXT_SECONDARY_CLASS),
                 )}
-                title={policy?.name ?? 'Policy'}
+                title={policy?.name ?? t('recordPolicy.unnamed')}
+                aria-pressed={selected}
                 onClick={() => onSelectPolicy(policyId)}
               >
-                <span className="truncate">{policy?.name ?? 'Policy'}</span>
+                <bdi className="truncate">{policy?.name ?? t('recordPolicy.unnamed')}</bdi>
                 {isRuntimeActive ? (
-                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-emerald-100 px-1 py-px text-[9px] font-bold uppercase tracking-wide text-emerald-700">
-                    <Check className="h-2.5 w-2.5" aria-hidden />
-                    Active
+                  <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-normal text-emerald-700">
+                    <Check className="h-3 w-3" aria-hidden />
+                    {t('recordPolicy.active')}
                   </span>
                 ) : null}
               </NativeButton>
@@ -70,22 +83,22 @@ export const RecordPolicyPolicyBand: React.FC<RecordPolicyPolicyBandProps> = ({
               disabled={isActivating}
               onClick={() => onActivatePolicy(activePolicyId)}
             >
-              Set active
+              {t('recordPolicy.setActive')}
             </AppButton>
           ) : null}
-          <AppButton intent="secondary" size="sm" onClick={onAddPolicy}>
+          <AppButton intent="secondary" size="sm" disabled={!isLoaded} onClick={onAddPolicy}>
             <Plus className="h-3.5 w-3.5" />
-            Add policy
+            {t('recordPolicy.add')}
           </AppButton>
           <NativeButton
             type="button"
             className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_DELETE_CLASS)}
-            aria-label="Delete policy"
-            title="Delete selected policy"
-            disabled={!activePolicyId}
+            aria-label={t('recordPolicy.delete')}
+            title={t('recordPolicy.delete')}
+            disabled={!activePolicyId || !isLoaded || isDeleting}
             onClick={onDeleteActivePolicy}
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            {isDeleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
           </NativeButton>
         </div>
     </div>

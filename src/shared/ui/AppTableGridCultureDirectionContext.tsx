@@ -19,6 +19,9 @@ export function resolveFallbackGridCultureDirection(): 'ltr' | 'rtl' {
 export function resolveAppTableGridCultureDirection(culture: ReturnType<typeof useOptionalCulture>): 'ltr' | 'rtl' {
   const htmlDirection = resolveFallbackGridCultureDirection();
   const cultureDirection = culture?.direction;
+  if (cultureDirection && culture?.directionScoped) {
+    return cultureDirection;
+  }
   if (cultureDirection && cultureDirection !== htmlDirection) {
     return htmlDirection;
   }

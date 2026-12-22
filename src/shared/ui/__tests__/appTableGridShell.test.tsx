@@ -219,6 +219,21 @@ describe('AppTableGrid Hero-parity shell', () => {
     expect(document.querySelector('[data-table-grid-border-width="5"]')).toBeTruthy();
   });
 
+  it('drops the default hero frame when rows show as cards', () => {
+    withCulture(
+      <AppTableGrid
+        chrome="hero"
+        presentation="cards"
+        columns={[{ id: 'name', label: 'Name', isRowHeader: true, renderCell: (row: { name: string }) => row.name }]}
+        rows={[{ name: 'Alpha' }]}
+        getRowKey={(row) => row.name}
+      />,
+    );
+
+    expect(screen.getByText('Alpha')).toBeInTheDocument();
+    expect(document.querySelector('[data-table-grid-border-width="0"]')).toBeTruthy();
+  });
+
   it('aligns header label flex with headerClassName', () => {
     withCulture(
       <AppTableGrid

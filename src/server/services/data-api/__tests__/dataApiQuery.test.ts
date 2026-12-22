@@ -1,5 +1,7 @@
+import { Op } from 'sequelize';
 import { describe, expect, it } from 'vitest';
 import {
+  buildWhereFromFilter,
   buildComputedAttributeIncludes,
   buildIncludeOptionsFromOperation,
   interpolateComputedExpression,
@@ -80,6 +82,22 @@ describe('parseFilterQuery', () => {
       title: { like: 'news' },
       statusCode: { eq: '101.002.001' },
     });
+  });
+});
+
+describe('buildWhereFromFilter', () => {
+  const where = (operators: Record<string, string>) => (
+    buildWhereFromFilter({ id: operators }, new Set(['id']), sampleModel.columns)
+  );
+
+  it('keeps both ends of a range on one field', () => {
+    expect(where({ gte: '2026-12-01', lt: '2027-01-01' }))
+      .toEqual({ id: { [Op.and]: [{ [Op.gte]: '2026-12-01' }, { [Op.lt]: '2027-01-01' }] } });
+  });
+
+  it('keeps a single operator plain', () => {
+    expect(where({ eq: '5' })).toEqual({ id: '5' });
+    expect(where({ in: '1, 2' })).toEqual({ id: { [Op.in]: ['1', '2'] } });
   });
 });
 

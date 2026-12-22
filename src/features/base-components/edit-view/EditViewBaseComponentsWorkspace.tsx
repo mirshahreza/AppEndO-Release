@@ -400,6 +400,8 @@ export const EditViewBaseComponentsWorkspace: React.FC = () => {
               showHeader={config.showHeader}
               onClose={() => setOpen(false)}
               {...(dockedSide ? RECORD_FORM_DOCKED_DIALOG_CHROME : {})}
+              // The stacked preview pane is shorter than the docked form's minimum height.
+              shellClassName={dockedSide ? cn(RECORD_FORM_DOCKED_DIALOG_CHROME.shellClassName, 'max-lg:min-h-0') : undefined}
               subtitle={config.subHeaderCount >= 1 ? SUB_HEADER_BANDS[0] : undefined}
               metaBand={config.subHeaderCount >= 2 ? SUB_HEADER_BANDS[1] : undefined}
               secondaryMetaBand={config.subHeaderCount >= 3 ? SUB_HEADER_BANDS[2] : undefined}
@@ -407,7 +409,7 @@ export const EditViewBaseComponentsWorkspace: React.FC = () => {
                 <p className="text-xs text-slate-600">Review flags before save.</p>
               ) : undefined}
               intermediateFooter={config.subFooterCount >= 2 ? (
-                <p className="text-xs font-medium text-amber-800">Locked records stay read-only.</p>
+                <p className="text-xs font-semibold text-amber-800">Locked records stay read-only.</p>
               ) : undefined}
               footer={config.showFooter ? (
                 readOnly ? (

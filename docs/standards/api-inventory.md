@@ -13,7 +13,7 @@ Every Express route found under `src/server/routes` (issue #290). Rules: [`api-e
   server functions and Data API (edge API) routes whose access control is public. They are
   public only through those labels; their rate-limit group is inferred from the path.
 
-Totals: 822 routes, 49 public, 773 internal.
+Totals: 814 routes, 52 public, 762 internal.
 
 | Method | Path | Route check | Exposure | Rule | Group | File |
 |---|---|---|---|---|---|---|
@@ -506,7 +506,7 @@ Totals: 822 routes, 49 public, 773 internal.
 | GET | `/api/packages` | session | internal |  |  | packages.routes.ts |
 | DELETE | `/api/packages/:id` | session | internal |  |  | packages.routes.ts |
 | GET | `/api/packages/:id` | session | internal |  |  | packages.routes.ts |
-| GET | `/api/packages/:id/assets/:assetKey` | none | internal |  |  | packages.routes.ts |
+| GET | `/api/packages/:id/assets/:assetKey` | none | public | package.static-assets | public-read | packages.routes.ts |
 | POST | `/api/packages/:id/deployment/apply` | session | internal |  |  | packages.routes.ts |
 | GET | `/api/packages/:id/deployment/preview` | session | internal |  |  | packages.routes.ts |
 | POST | `/api/packages/:id/disable` | session | internal |  |  | packages.routes.ts |
@@ -535,6 +535,7 @@ Totals: 822 routes, 49 public, 773 internal.
 | GET | `/api/packages/builder/workspace-assets` | session | internal |  |  | packages.routes.ts |
 | GET | `/api/packages/builder/workspace-assets/content` | session | internal |  |  | packages.routes.ts |
 | POST | `/api/packages/builder/workspace-assets/upload` | session | internal |  |  | packages.routes.ts |
+| GET | `/api/packages/client-boot-modules` | none | public | package.client-boot-modules | public-read | packages.routes.ts |
 | GET | `/api/packages/dependency-graph` | session | internal |  |  | packages.routes.ts |
 | GET | `/api/packages/feature-flags` | session | internal |  |  | packages.routes.ts |
 | POST | `/api/packages/upload` | session | internal |  |  | packages.routes.ts |
@@ -625,6 +626,7 @@ Totals: 822 routes, 49 public, 773 internal.
 | DELETE | `/api/pwa/icons/:slot` | session | internal |  |  | pwa.routes.ts |
 | GET | `/api/pwa/icons/:slot/file` | none | public | core.pwa-icon | media | pwa.routes.ts |
 | POST | `/api/pwa/icons/:slot/upload` | session | internal |  |  | pwa.routes.ts |
+| GET | `/api/pwa/portal-name/:segment` | none | public | core.pwa-portal-name | panel-bootstrap | pwa.routes.ts |
 | GET | `/api/ready` | none | public | core.ready | infra | ready.routes.ts |
 | DELETE | `/api/record-events` | none | internal |  |  | record-events.routes.ts |
 | GET | `/api/record-events` | session | internal |  |  | record-events.routes.ts |
@@ -760,16 +762,6 @@ Totals: 822 routes, 49 public, 773 internal.
 | GET | `/api/work-item-saved-filters` | none | internal |  |  | work-item-saved-filters.routes.ts |
 | POST | `/api/work-item-saved-filters` | none | internal |  |  | work-item-saved-filters.routes.ts |
 | DELETE | `/api/work-item-saved-filters/:filterId` | none | internal |  |  | work-item-saved-filters.routes.ts |
-| GET | `/api/workbooks` | session | internal |  |  | workbooks.routes.ts |
-| POST | `/api/workbooks` | session | internal |  |  | workbooks.routes.ts |
-| DELETE | `/api/workbooks/:id` | session | internal |  |  | workbooks.routes.ts |
-| GET | `/api/workbooks/:id` | session | internal |  |  | workbooks.routes.ts |
-| PATCH | `/api/workbooks/:id` | session | internal |  |  | workbooks.routes.ts |
-| PATCH | `/api/workbooks/:id/access` | session | internal |  |  | workbooks.routes.ts |
-| GET | `/api/workbooks/:id/open` | optional | internal |  |  | workbooks.routes.ts |
-| PATCH | `/api/workbooks/:id/open` | optional | internal |  |  | workbooks.routes.ts |
-| GET | `/api/workbooks/resolve-username` | session | internal |  |  | workbooks.routes.ts |
-| GET | `/api/workbooks/shared` | session | internal |  |  | workbooks.routes.ts |
 | GET | `/api/workflow-business-hours-calendar` | session | internal |  |  | workflow-business-hours-calendar.routes.ts |
 | PUT | `/api/workflow-business-hours-calendar` | session | internal |  |  | workflow-business-hours-calendar.routes.ts |
 | POST | `/api/workflow-hooks/:token` | none | public | core.workflow-hooks | webhook | workflow-hooks.routes.ts |

@@ -201,6 +201,7 @@ export const McpServersSection: React.FC<McpServersSectionProps> = ({ page }) =>
       <McpServerDeleteModal
         server={page.deleteTarget}
         deleteError={page.deleteError}
+        isDeleting={page.isDeleting}
         onCancel={() => page.setDeleteTarget(null)}
         onConfirm={() => { void page.handleDelete(); }}
       />

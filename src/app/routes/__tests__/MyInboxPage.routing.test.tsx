@@ -9,6 +9,7 @@ afterEach(cleanup);
 
 vi.mock('../../../core/culture/CultureContext', () => ({
   useCultureT: () => (key: string) => key,
+  useOptionalCultureT: () => (key: string) => key,
 }));
 
 vi.mock('../../platform/PlatformConfigProvider', () => ({

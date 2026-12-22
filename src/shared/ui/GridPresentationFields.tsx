@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import type { GridCardBelowTier, GridPresentationMode } from '../lib/appTableGridPresentation';
 import { gridTabletTierUsesCardGrid } from '../lib/appTableGridPresentation';
 import type { GridCompactCardsPerRow } from '../lib/gridCompactViewport';
@@ -39,18 +40,18 @@ const DEFAULT_FIELD_CLASS = 'min-w-0';
 const DEFAULT_SELECT_CLASS = 'w-full';
 const DEFAULT_STACK_CLASS = 'flex flex-col gap-2';
 
-const PRESENTATION_OPTIONS: ReadonlyArray<{ value: GridPresentationMode; label: string }> = [
-  { value: 'table', label: 'table (keep grid)' },
-  { value: 'auto', label: 'auto' },
-  { value: 'cards', label: 'cards' },
-  { value: 'table-scroll', label: 'table scroll' },
+const PRESENTATION_OPTIONS: ReadonlyArray<{ value: GridPresentationMode }> = [
+  { value: 'table' },
+  { value: 'auto' },
+  { value: 'cards' },
+  { value: 'table-scroll' },
 ];
 
-const COMPACT_LAYOUT_OPTIONS: ReadonlyArray<{ value: GridPresentationInheritLayout; label: string }> = [
-  { value: 'inherit', label: 'inherit' },
-  { value: 'keep-table', label: 'keep table' },
-  { value: 'table-scroll', label: 'table scroll' },
-  { value: 'cards', label: 'cards' },
+const COMPACT_LAYOUT_OPTIONS: ReadonlyArray<{ value: GridPresentationInheritLayout }> = [
+  { value: 'inherit' },
+  { value: 'keep-table' },
+  { value: 'table-scroll' },
+  { value: 'cards' },
 ];
 
 function FieldStack({
@@ -74,6 +75,7 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
   showCompact = true,
   chrome = {},
 }) => {
+  const t = useOptionalCultureT();
   const fieldClassName = chrome.fieldClassName ?? DEFAULT_FIELD_CLASS;
   const selectClassName = chrome.selectClassName ?? DEFAULT_SELECT_CLASS;
   const sectionTone = chrome.sectionTone ?? 'default';
@@ -96,20 +98,20 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
 
   const presentationFields = (
     <FieldStack chrome={chrome}>
-      <FormField label="Presentation" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('gridPresentation.presentation')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
           value={presentationValue}
           onChange={(event) => onChange({ presentation: event.target.value as GridPresentationMode })}
-          ariaLabel="Presentation"
+          ariaLabel={t('gridPresentation.presentation')}
         >
           {presentationOptions.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
+            <option key={option.value} value={option.value}>{t(`gridPresentation.option.mode.${option.value}`)}</option>
           ))}
         </UiSelect>
       </FormField>
-      <FormField label="Card view from" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('gridPresentation.cardFrom')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -117,11 +119,11 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
           onChange={(event) => onChange({
             cardBelow: event.target.value as GridCardBelowTier,
           })}
-          ariaLabel="Card view from viewport"
+          ariaLabel={t('gridPresentation.cardFrom')}
         >
-          <option value="phone">phone</option>
-          <option value="tablet">tablet</option>
-          <option value="desktop">desktop (all sizes)</option>
+          <option value="phone">{t('gridPresentation.option.from.phone')}</option>
+          <option value="tablet">{t('gridPresentation.option.from.tablet')}</option>
+          <option value="desktop">{t('gridPresentation.option.from.desktop')}</option>
         </UiSelect>
       </FormField>
     </FieldStack>
@@ -129,7 +131,7 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
 
   const compactFields = (
     <FieldStack chrome={chrome}>
-      <FormField label="Phone layout" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('gridPresentation.phoneLayout')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -137,14 +139,14 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
           onChange={(event) => onChange({
             compactPhoneLayout: event.target.value as GridPresentationInheritLayout,
           })}
-          ariaLabel="Phone compact layout"
+          ariaLabel={t('gridPresentation.phoneLayout')}
         >
           {layoutOptions.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
+            <option key={option.value} value={option.value}>{t(`gridPresentation.option.layout.${option.value}`)}</option>
           ))}
         </UiSelect>
       </FormField>
-      <FormField label="Tablet layout" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('gridPresentation.tabletLayout')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -152,19 +154,19 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
           onChange={(event) => onChange({
             compactTabletLayout: event.target.value as GridPresentationInheritLayout,
           })}
-          ariaLabel="Tablet compact layout"
+          ariaLabel={t('gridPresentation.tabletLayout')}
         >
           {layoutOptions.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
+            <option key={option.value} value={option.value}>{t(`gridPresentation.option.layout.${option.value}`)}</option>
           ))}
         </UiSelect>
       </FormField>
       {showTabletCardsPerRow ? (
         <FormField
-          label="Tablet cards per row"
+          label={t('gridPresentation.tabletPerRow')}
           className={fieldClassName}
           reserveHintSlot={false}
-          hint="Applies when tablet uses card layout (auto + card from tablet, presentation cards, or tablet layout cards). Phone stays 1 per row."
+          hint={t('gridPresentation.tabletPerRowHint')}
         >
           <UiSelect
             size="sm"
@@ -173,7 +175,7 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
             onChange={(event) => onChange({
               compactTabletCardsPerRow: Number(event.target.value) as GridCompactCardsPerRow,
             })}
-            ariaLabel="Tablet cards per row"
+            ariaLabel={t('gridPresentation.tabletPerRow')}
           >
             <option value="1">1</option>
             <option value="2">2</option>
@@ -182,7 +184,7 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
         </FormField>
       ) : null}
       {variant === 'grid' ? (
-        <FormField label="Freeze first column" className={fieldClassName} reserveHintSlot={false}>
+        <FormField label={t('gridPresentation.freezeFirst')} className={fieldClassName} reserveHintSlot={false}>
           <UiSelect
             size="sm"
             className={selectClassName}
@@ -190,15 +192,15 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
             onChange={(event) => onChange({
               compactFreezeFirstColumn: event.target.value as GridPresentationTriState,
             })}
-            ariaLabel="Freeze first column"
+            ariaLabel={t('gridPresentation.freezeFirst')}
           >
-            <option value="inherit">auto</option>
-            <option value="on">on</option>
-            <option value="off">off</option>
+            <option value="inherit">{t('gridPresentation.option.auto')}</option>
+            <option value="on">{t('gridPresentation.option.on')}</option>
+            <option value="off">{t('gridPresentation.option.off')}</option>
           </UiSelect>
         </FormField>
       ) : null}
-      <FormField label="Collapse extra fields" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('gridPresentation.collapseExtra')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -206,14 +208,14 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
           onChange={(event) => onChange({
             compactCollapseExtraFields: event.target.value === 'yes',
           })}
-          ariaLabel="Collapse extra card fields"
+          ariaLabel={t('gridPresentation.collapseExtra')}
         >
-          <option value="no">show all</option>
-          <option value="yes">more control</option>
+          <option value="no">{t('gridPresentation.option.showAll')}</option>
+          <option value="yes">{t('gridPresentation.option.behindMore')}</option>
         </UiSelect>
       </FormField>
       {config.compactCollapseExtraFields ? (
-        <FormField label="Visible fields" className={fieldClassName} reserveHintSlot={false}>
+        <FormField label={t('gridPresentation.visibleFields')} className={fieldClassName} reserveHintSlot={false}>
           <UiSelect
             size="sm"
             className={selectClassName}
@@ -221,7 +223,7 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
             onChange={(event) => onChange({
               compactVisibleFieldCount: Number(event.target.value),
             })}
-            ariaLabel="Visible card field count"
+            ariaLabel={t('gridPresentation.visibleFields')}
           >
             {[1, 2, 3, 4, 5, 6].map((count) => (
               <option key={count} value={String(count)}>{count}</option>
@@ -229,7 +231,7 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
           </UiSelect>
         </FormField>
       ) : null}
-      <FormField label="Card actions" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('gridPresentation.cardActions')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -237,14 +239,14 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
           onChange={(event) => onChange({
             compactShowActions: event.target.value === 'yes',
           })}
-          ariaLabel="Card actions"
+          ariaLabel={t('gridPresentation.cardActions')}
         >
-          <option value="yes">show (footer)</option>
-          <option value="no">hide</option>
+          <option value="yes">{t('gridPresentation.option.show')}</option>
+          <option value="no">{t('gridPresentation.option.hide')}</option>
         </UiSelect>
       </FormField>
       {variant === 'grid' ? (
-        <FormField label="Card meta" className={fieldClassName} reserveHintSlot={false}>
+        <FormField label={t('gridPresentation.cardMeta')} className={fieldClassName} reserveHintSlot={false}>
           <UiSelect
             size="sm"
             className={selectClassName}
@@ -252,10 +254,10 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
             onChange={(event) => onChange({
               compactShowMeta: event.target.value === 'yes',
             })}
-            ariaLabel="Show card meta"
+            ariaLabel={t('gridPresentation.cardMeta')}
           >
-            <option value="yes">show</option>
-            <option value="no">hide</option>
+            <option value="yes">{t('gridPresentation.option.show')}</option>
+            <option value="no">{t('gridPresentation.option.hide')}</option>
           </UiSelect>
         </FormField>
       ) : null}
@@ -266,14 +268,14 @@ export const GridPresentationFields: React.FC<GridPresentationFieldsProps> = ({
     <>
       {showPresentation ? (
         chrome.useSections === false ? presentationFields : (
-          <FormSection title="Presentation" tone={sectionTone}>
+          <FormSection title={t('gridPresentation.presentation')} tone={sectionTone}>
             {presentationFields}
           </FormSection>
         )
       ) : null}
       {showCompact ? (
         chrome.useSections === false ? compactFields : (
-          <FormSection title="Compact viewport" tone={sectionTone}>
+          <FormSection title={t('gridPresentation.compact')} tone={sectionTone}>
             {compactFields}
           </FormSection>
         )
@@ -293,31 +295,32 @@ export const GridRowActionsFields: React.FC<GridRowActionsFieldsProps> = ({
   onChange,
   chrome = {},
 }) => {
+  const t = useOptionalCultureT();
   const fieldClassName = chrome.fieldClassName ?? DEFAULT_FIELD_CLASS;
   const selectClassName = chrome.selectClassName ?? DEFAULT_SELECT_CLASS;
 
   return (
     <>
-      <FormField label="Row actions" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('gridPresentation.rowActions')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
           value={config.rowActions ? 'yes' : 'no'}
           onChange={(event) => onChange({ rowActions: event.target.value === 'yes' })}
-          ariaLabel="Row actions"
+          ariaLabel={t('gridPresentation.rowActions')}
         >
-          <option value="yes">show</option>
-          <option value="no">hide</option>
+          <option value="yes">{t('gridPresentation.option.show')}</option>
+          <option value="no">{t('gridPresentation.option.hide')}</option>
         </UiSelect>
       </FormField>
       {config.rowActions ? (
-        <FormField label="Visible action icons" className={fieldClassName} reserveHintSlot={false}>
+        <FormField label={t('gridPresentation.visibleActions')} className={fieldClassName} reserveHintSlot={false}>
           <UiSelect
             size="sm"
             className={selectClassName}
             value={String(config.maxVisibleActions)}
             onChange={(event) => onChange({ maxVisibleActions: Number(event.target.value) })}
-            ariaLabel="Visible action icon count"
+            ariaLabel={t('gridPresentation.visibleActions')}
           >
             {[1, 2, 3, 4, 5].map((count) => (
               <option key={count} value={String(count)}>{count}</option>
@@ -332,7 +335,7 @@ export const GridRowActionsFields: React.FC<GridRowActionsFieldsProps> = ({
 export function GridHeightField({
   fillHeight,
   onChange,
-  ariaLabel = 'Height',
+  ariaLabel,
   fieldClassName = DEFAULT_FIELD_CLASS,
   selectClassName = DEFAULT_SELECT_CLASS,
 }: {
@@ -342,17 +345,18 @@ export function GridHeightField({
   fieldClassName?: string;
   selectClassName?: string;
 }) {
+  const t = useOptionalCultureT();
   return (
-    <FormField label="Height" className={fieldClassName} reserveHintSlot={false}>
+    <FormField label={t('gridPresentation.height')} className={fieldClassName} reserveHintSlot={false}>
       <UiSelect
         size="sm"
         className={selectClassName}
         value={fillHeight ? 'fill' : 'content'}
         onChange={(event) => onChange(event.target.value === 'fill')}
-        ariaLabel={ariaLabel}
+        ariaLabel={ariaLabel ?? t('gridPresentation.height')}
       >
-        <option value="fill">100%</option>
-        <option value="content">content</option>
+        <option value="fill">{t('gridPresentation.option.fill')}</option>
+        <option value="content">{t('gridPresentation.option.content')}</option>
       </UiSelect>
     </FormField>
   );

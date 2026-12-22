@@ -1,4 +1,5 @@
 import { apiFetch } from './authSession';
+import { refusedError } from './mutationErrorMessage';
 import type {
   PersonalInboxItem,
   PersonalInboxKindFilter,
@@ -51,7 +52,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success) {
-      throw new Error(payload.error ?? 'Failed to load inbox.');
+      throw refusedError(payload, 'Failed to load inbox.');
     }
     const items = payload.items ?? [];
     const unreadFromPayload = payload.unreadTotal;
@@ -76,7 +77,7 @@ export const personalInboxApi = {
       const response = await apiFetch('/api/personal-inbox/summary');
       const payload = await response.json() as { success?: boolean; summary?: PersonalInboxSummary; error?: string };
       if (!response.ok || !payload.success || !payload.summary) {
-        throw new Error(payload.error ?? 'Failed to load inbox summary.');
+        throw refusedError(payload, 'Failed to load inbox summary.');
       }
       personalInboxSummaryCached = {
         value: payload.summary,
@@ -97,7 +98,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success) {
-      throw new Error(payload.error ?? 'Failed to load inbox folders.');
+      throw refusedError(payload, 'Failed to load inbox folders.');
     }
     return payload.userFolders ?? [];
   },
@@ -114,7 +115,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success || !payload.folder) {
-      throw new Error(payload.error ?? 'Failed to create inbox folder.');
+      throw refusedError(payload, 'Failed to create inbox folder.');
     }
     return payload.folder;
   },
@@ -131,7 +132,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success || !payload.folder) {
-      throw new Error(payload.error ?? 'Failed to rename inbox folder.');
+      throw refusedError(payload, 'Failed to rename inbox folder.');
     }
     return payload.folder;
   },
@@ -146,7 +147,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success) {
-      throw new Error(payload.error ?? 'Failed to delete inbox folder.');
+      throw refusedError(payload, 'Failed to delete inbox folder.');
     }
     return { deleted: Boolean(payload.deleted) };
   },
@@ -167,7 +168,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success) {
-      throw new Error(payload.error ?? 'Failed to update item folders.');
+      throw refusedError(payload, 'Failed to update item folders.');
     }
     return { folderRefs: payload.folderRefs ?? [], summary: payload.summary };
   },
@@ -185,7 +186,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success) {
-      throw new Error(payload.error ?? 'Failed to mark inbox item unread.');
+      throw refusedError(payload, 'Failed to mark inbox item unread.');
     }
     return { updated: Boolean(payload.updated), summary: payload.summary };
   },
@@ -203,7 +204,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success) {
-      throw new Error(payload.error ?? 'Failed to permanently delete inbox item.');
+      throw refusedError(payload, 'Failed to permanently delete inbox item.');
     }
     return { deleted: Boolean(payload.deleted), summary: payload.summary };
   },
@@ -221,7 +222,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success) {
-      throw new Error(payload.error ?? 'Failed to dismiss inbox attention.');
+      throw refusedError(payload, 'Failed to dismiss inbox attention.');
     }
     return { dismissed: Boolean(payload.dismissed), summary: payload.summary };
   },
@@ -235,7 +236,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success || !payload.detail) {
-      throw new Error(payload.error ?? 'Failed to load inbox item detail.');
+      throw refusedError(payload, 'Failed to load inbox item detail.');
     }
     return payload.detail;
   },
@@ -249,7 +250,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success) {
-      throw new Error(payload.error ?? 'Failed to load inbox presets.');
+      throw refusedError(payload, 'Failed to load inbox presets.');
     }
     return {
       presetTitles: payload.presetTitles ?? [],
@@ -276,7 +277,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success) {
-      throw new Error(payload.error ?? 'Failed to send reply.');
+      throw refusedError(payload, 'Failed to send reply.');
     }
     return { itemKey: payload.itemKey ?? itemKey, summary: payload.summary };
   },
@@ -308,7 +309,7 @@ export const personalInboxApi = {
       error?: string;
     };
     if (!response.ok || !payload.success) {
-      throw new Error(payload.error ?? 'Failed to forward inbox item.');
+      throw refusedError(payload, 'Failed to forward inbox item.');
     }
     return {
       itemKey: payload.itemKey ?? itemKey,

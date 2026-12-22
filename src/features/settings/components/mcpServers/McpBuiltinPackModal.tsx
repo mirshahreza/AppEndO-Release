@@ -1,10 +1,19 @@
 import React from 'react';
-import { Save, X } from 'lucide-react';
+import { Blocks, Save } from 'lucide-react';
 import type { AiCapabilityPack } from '../../../../shared/api/contracts/ai/capabilityPacks';
-import { FeatureToggleField } from '../../../../shared/ui';
-import { AppButton } from '../../../../shared/ui/AppButton';
+import { FeatureToggleField, FormSection } from '../../../../shared/ui';
 import { CreateEditModalShell } from '../../../../shared/ui/CreateEditModalShell';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
+import { TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS } from '../../../../shared/ui/neutralTones';
+import { cn } from '../../../../lib/utils';
 import { SETTINGS_FORM_GROUP_BODY_STACK_CLASS } from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 
 type McpBuiltinPackModalProps = {
   open: boolean;
@@ -27,53 +36,58 @@ export const McpBuiltinPackModal: React.FC<McpBuiltinPackModalProps> = ({
   onSubmit,
   onDefaultEnabledChange,
 }) => {
+  const t = useSettingsFormT();
   if (!open || !pack) return null;
+
+  const title = t(`settings.mcp.pack.${pack.id}.label`);
 
   return (
     <CreateEditModalShell
-      size="3xl"
-      title={`${pack.label} — ${pack.id}`}
-      onClose={onClose}
+      size="xl"
+      title={<SettingsDialogTitle icon={<Blocks className="h-4 w-4 text-violet-600" />}>{title}</SettingsDialogTitle>}
+      ariaLabel={title}
+      {...settingsDialogCloseProps(isSaving, onClose)}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose} disabled={isSaving}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
-          </AppButton>
-          <AppButton intent="primary" onClick={onSubmit} disabled={isSaving}>
-            <Save className="h-3.5 w-3.5" />
-            {isSaving ? 'Saving...' : 'Save'}
-          </AppButton>
+          <SettingsDialogCancelButton onClick={onClose} disabled={isSaving} />
+          <SettingsDialogSubmitButton
+            onClick={onSubmit}
+            isBusy={isSaving}
+            icon={<Save className="h-3.5 w-3.5" aria-hidden />}
+            label={t('actions.save')}
+          />
         </>
       )}
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
-        <p className="text-xs text-slate-500">{pack.description}</p>
-
-        {formError ? <p className="text-xs font-semibold text-rose-600">{formError}</p> : null}
-
-        <FeatureToggleField
-          checked={defaultEnabled}
-          onChange={onDefaultEnabledChange}
-          title="Enabled by default for new Agent sessions"
-          description="Users can still toggle this pack per chat in AI Models capabilities."
-        />
-
-        <div className="flex flex-col gap-[2px]">
-          <span className="text-sm font-semibold text-slate-700 ps-[4px]">Tools</span>
-          <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3">
-            <ul className="flex flex-col gap-1">
-              {pack.toolNames.map((toolName) => (
-                <li key={toolName} className="font-mono text-xs text-slate-600">{toolName}</li>
-              ))}
-            </ul>
-          </div>
+        <div className="flex flex-col gap-1">
+          <p className={cn('text-xs leading-relaxed', TEXT_SECONDARY_CLASS)}>
+            {t(`settings.mcp.pack.${pack.id}.description`)}
+          </p>
+          <p className={cn('font-mono text-xs', TEXT_MUTED_CLASS)}><bdi>{pack.id}</bdi></p>
         </div>
 
+        <SettingsDialogError message={formError} />
+
+        <FeatureToggleField
+          id="mcp-pack-default-enabled"
+          checked={defaultEnabled}
+          disabled={isSaving}
+          onChange={onDefaultEnabledChange}
+          title={t('settings.mcp.pack.defaultEnabled.label')}
+          description={t('settings.mcp.pack.defaultEnabled.hint')}
+        />
+
+        <FormSection title={t('settings.mcp.pack.tools')} count={pack.toolNames.length}>
+          <ul className="flex flex-col gap-1 ps-[4px]">
+            {pack.toolNames.map((toolName) => (
+              <li key={toolName} className={cn('font-mono text-xs', TEXT_SECONDARY_CLASS)}><bdi>{toolName}</bdi></li>
+            ))}
+          </ul>
+        </FormSection>
+
         {pack.hasWriteTools ? (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            This pack includes write tools that require user confirmation before apply.
-          </p>
+          <p className="text-xs text-amber-800">{t('settings.mcp.pack.writeTools')}</p>
         ) : null}
       </div>
     </CreateEditModalShell>

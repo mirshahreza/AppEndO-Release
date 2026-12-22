@@ -2,6 +2,7 @@ import React from 'react';
 import { Calculator } from 'lucide-react';
 import type { DbEnrichmentEstimate, DbEnrichmentModelUsage } from '../../../shared/api/contracts/db-enrichment';
 import { useCultureT } from '../../../core/culture/CultureContext';
+import { TEXT_MUTED_CLASS, TEXT_STRONG_CLASS, TYPE_CAPTION_CLASS, TYPE_EYEBROW_CLASS, TYPE_IDENTIFIER_CLASS } from '../../../shared/ui';
 import { formatCost, formatSeconds, formatTokens, sumUsageCost } from '../utils/dbEnrichmentLabels';
 
 type DbEnrichmentEstimatePanelProps = {
@@ -12,9 +13,9 @@ type DbEnrichmentEstimatePanelProps = {
 
 const Figure: React.FC<{ label: string; value: string; hint?: string; testId?: string }> = ({ label, value, hint, testId }) => (
   <div className="min-w-0" data-testid={testId}>
-    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-    <p className="truncate text-sm font-semibold tabular-nums text-slate-800">{value}</p>
-    {hint ? <p className="text-[10px] leading-snug text-slate-500">{hint}</p> : null}
+    <p className={`${TYPE_EYEBROW_CLASS} ${TEXT_MUTED_CLASS}`}>{label}</p>
+    <p className={`truncate text-sm font-semibold tabular-nums ${TEXT_STRONG_CLASS}`}>{value}</p>
+    {hint ? <p className={`${TYPE_CAPTION_CLASS} leading-snug ${TEXT_MUTED_CLASS}`}>{hint}</p> : null}
   </div>
 );
 
@@ -56,7 +57,7 @@ export const DbEnrichmentEstimatePanel: React.FC<DbEnrichmentEstimatePanelProps>
             />
             <Figure label={t('dbEnrichment.estimate.time')} value={formatSeconds(estimate.seconds)} />
           </div>
-          <p className="mt-2 text-[10px] text-slate-500">
+          <p className={`mt-2 ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>
             {estimate.modelId
               ? (estimate.upgradeModelId
                 ? t('dbEnrichment.estimate.models').replace('{first}', estimate.modelId).replace('{last}', estimate.upgradeModelId)
@@ -84,10 +85,10 @@ export const DbEnrichmentRunUsageList: React.FC<{ usage: DbEnrichmentModelUsage[
     <ul className="mt-1 space-y-1.5" data-testid="db-enrichment-run-usage">
       {usage.map((row) => (
         <li key={row.modelId} className="flex items-start justify-between gap-2 text-xs">
-          <span className="min-w-0 truncate font-mono text-[11px] text-slate-700">{row.modelId}</span>
+          <span className={`min-w-0 truncate ${TYPE_IDENTIFIER_CLASS} ${TEXT_STRONG_CLASS}`}>{row.modelId}</span>
           <span className="shrink-0 text-end tabular-nums text-slate-600">
             {t('dbEnrichment.usage.calls').replace('{count}', String(row.calls))}
-            <span className="block text-[10px] text-slate-500">
+            <span className={`block ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>
               {`${formatTokens(row.inputTokens)} ↑ · ${formatTokens(row.outputTokens)} ↓ · ${row.cost === null ? t('dbEnrichment.estimate.noPrice') : formatCost(row.cost, row.currency)}`}
             </span>
           </span>

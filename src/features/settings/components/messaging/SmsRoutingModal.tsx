@@ -1,14 +1,22 @@
 import React from 'react';
-import { Plus, Save, Trash2, X } from 'lucide-react';
-import { AppButton, CreateEditModalShell } from '../../../../shared/ui';
+import { Info, Plus, Route, Save, Trash2 } from 'lucide-react';
+import { AppButton, CreateEditModalShell, FormSection } from '../../../../shared/ui';
 import { UiInput, UiSelect } from '../../../../shared/ui/HeroFieldControls';
 import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import {
   SETTINGS_CONTROL_CLASS,
   SETTINGS_FORM_GROUP_BODY_STACK_CLASS,
   SettingsField,
-  SettingsFormGroup,
 } from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogNotLoaded,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  rowActionLabel,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 import type { MessagingChannelsSectionModel } from './useMessagingChannelsSection';
 
 /** SMS routing rules: the default SMS channel and number-prefix routes to other HTTP channels. */
@@ -16,6 +24,8 @@ export const SmsRoutingModal: React.FC<{ page: MessagingChannelsSectionModel }> 
   const t = useSettingsFormT();
   if (!page.smsOpen) return null;
   const draft = page.smsDraft;
+  const isSaving = page.isSavingDefaults;
+  const title = t('settings.forms.messaging.sms.rulesTitle');
   const channels = page.smsCapableChannels;
   const channelOptions = channels.map((channel) => (
     <option key={channel.key} value={channel.key}>{channel.name}</option>
@@ -25,30 +35,31 @@ export const SmsRoutingModal: React.FC<{ page: MessagingChannelsSectionModel }> 
     <CreateEditModalShell
       size="2xl"
       shellClassName="flex min-h-0 flex-col overflow-hidden"
-      title={t('settings.forms.messaging.sms.rulesTitle')}
-      onClose={page.closeSms}
-      onBackdropClick={page.closeSms}
+      title={<SettingsDialogTitle icon={<Route className="h-4 w-4 text-cyan-600" />}>{title}</SettingsDialogTitle>}
+      ariaLabel={title}
+      {...settingsDialogCloseProps(isSaving, page.closeSms)}
+      onBackdropClick={isSaving ? undefined : page.closeSms}
       footer={(
-        <div className="flex justify-end gap-2">
-          <AppButton intent="cancel" onClick={page.closeSms} disabled={page.isSavingDefaults}>
-            <X className="h-3.5 w-3.5" />
-            {t('settings.forms.messaging.cancel')}
-          </AppButton>
-          <AppButton intent="primary" onClick={() => { void page.saveSms(); }} disabled={page.isSavingDefaults}>
-            <Save className="h-3.5 w-3.5" />
-            {t('settings.forms.messaging.save')}
-          </AppButton>
-        </div>
+        <>
+          <SettingsDialogCancelButton onClick={page.closeSms} disabled={isSaving} />
+          <SettingsDialogSubmitButton
+            onClick={() => { void page.saveSms(); }}
+            isBusy={isSaving}
+            // Before the saved routes arrive the form is empty; saving it would clear them.
+            disabled={!page.settings}
+            icon={<Save className="h-3.5 w-3.5" aria-hidden />}
+            label={t('actions.save')}
+          />
+        </>
       )}
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
-        {page.smsError ? (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{page.smsError}</div>
-        ) : null}
-        {channels.length === 0 ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        {page.settings ? <SettingsDialogError message={page.smsError} /> : <SettingsDialogNotLoaded />}
+        {page.settings && channels.length === 0 ? (
+          <p className="flex items-start gap-1.5 text-xs text-amber-700">
+            <Info className="h-4 w-4 shrink-0" aria-hidden />
             {t('settings.forms.messaging.sms.noChannels')}
-          </div>
+          </p>
         ) : null}
 
         <SettingsField label={t('settings.forms.messaging.sms.defaultChannel')} labelInfo={t('settings.forms.messaging.sms.defaultChannelHint')}>
@@ -63,19 +74,18 @@ export const SmsRoutingModal: React.FC<{ page: MessagingChannelsSectionModel }> 
           </UiSelect>
         </SettingsField>
 
-        <SettingsFormGroup
+        <FormSection
           title={t('settings.forms.messaging.sms.prefixRoutes')}
-          sectionId="messaging"
           divided
-          titleInfo={t('settings.forms.messaging.sms.prefixRoutesHint')}
+          hint={t('settings.forms.messaging.sms.prefixRoutesHint')}
         >
           {draft.prefixRoutes.map((route, index) => (
             <div key={index} className="flex items-center gap-2">
               <UiInput
                 size="sm"
                 dir="ltr"
-                className="w-36"
-                aria-label={t('settings.forms.messaging.sms.prefix')}
+                className="w-2/5 sm:w-36"
+                ariaLabel={t('settings.forms.messaging.sms.prefix')}
                 placeholder={t('settings.forms.messaging.sms.prefixPlaceholder')}
                 value={route.prefix}
                 onChange={(event) => page.setSmsDraft({
@@ -85,8 +95,8 @@ export const SmsRoutingModal: React.FC<{ page: MessagingChannelsSectionModel }> 
               />
               <UiSelect
                 size="sm"
-                className="flex-1"
-                aria-label={t('settings.forms.messaging.sms.routeChannel')}
+                className="min-w-0 flex-1"
+                ariaLabel={t('settings.forms.messaging.sms.routeChannel')}
                 value={route.channelKey}
                 onChange={(event) => page.setSmsDraft({
                   ...draft,
@@ -99,7 +109,7 @@ export const SmsRoutingModal: React.FC<{ page: MessagingChannelsSectionModel }> 
               <AppButton
                 size="icon-sm"
                 className="text-rose-600 hover:bg-rose-50"
-                aria-label={t('settings.forms.messaging.http.remove')}
+                aria-label={rowActionLabel(t('settings.forms.messaging.sms.removePrefix'), route.prefix)}
                 onClick={() => page.setSmsDraft({ ...draft, prefixRoutes: draft.prefixRoutes.filter((_, i) => i !== index) })}
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -115,7 +125,7 @@ export const SmsRoutingModal: React.FC<{ page: MessagingChannelsSectionModel }> 
             <Plus className="h-3.5 w-3.5" />
             {t('settings.forms.messaging.sms.addPrefix')}
           </AppButton>
-        </SettingsFormGroup>
+        </FormSection>
       </div>
     </CreateEditModalShell>
   );

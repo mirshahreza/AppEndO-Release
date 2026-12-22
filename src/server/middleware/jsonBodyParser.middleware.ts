@@ -20,6 +20,7 @@ const MEDIUM_JSON_BODY_PATH_PREFIXES = [
   '/api/ai',
   '/api/vertical',
   '/api/core/server-functions',
+  '/api/documents',
 ];
 
 const defaultJsonParser = express.json({ limit: DEFAULT_JSON_BODY_LIMIT });

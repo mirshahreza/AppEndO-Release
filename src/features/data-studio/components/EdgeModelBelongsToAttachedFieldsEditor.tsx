@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Languages, Plus, Trash2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
 import type { EdgeModelColumn, EdgeModelDefinition } from '../../../shared/api/contracts/data-api';
 import {
   AppButton,
@@ -8,6 +10,7 @@ import {
   FieldHintTooltip,
   FormField,
   FormSection,
+  NativeButton,
   UiCombobox,
   UiInput,
   type AppTableGridColumnDef,
@@ -30,8 +33,10 @@ import {
   type LocalizedFieldFamily,
   type RelationAttachedField,
 } from '../lib/belongsToAttachedFields';
-
-const META_MONO_CLASS = 'font-mono text-[10px] text-emerald-800';
+import { formatDialogMessage } from '../lib/dialogMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS, TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
+import { DialogErrorText, DialogHeaderTitle, useDialogTableChrome } from './DialogParts';
 
 type EdgeModelBelongsToAttachedFieldsEditorProps = {
   foreignKey: string;
@@ -60,7 +65,7 @@ const formatTargetLabel = (
   if (title && title !== objectName) {
     return `${title} (${objectName})`;
   }
-  return objectName || title || 'Target model';
+  return objectName || title;
 };
 
 const isPrimaryKeyColumn = (
@@ -90,7 +95,7 @@ const buildAttachCatalog = (
           dataType: column.dataType,
           group: family.label,
           variant: 'culture',
-          variantLabel: 'By culture',
+          variantLabel: '',
         });
       }
     }
@@ -105,7 +110,7 @@ const buildAttachCatalog = (
         dataType: column.dataType,
         group: family.label,
         variant: 'locale',
-        variantLabel: parsed ? localeCodeLabel(parsed.locale) : 'Locale',
+        variantLabel: parsed ? localeCodeLabel(parsed.locale) : '',
       });
     }
   }
@@ -117,18 +122,18 @@ const buildAttachCatalog = (
     rows.push({
       sourceColumn: column.name,
       dataType: column.dataType,
-      group: 'Other',
+      group: '',
       variant: 'plain',
-      variantLabel: '—',
+      variantLabel: '',
     });
   }
 
   return rows;
 };
 
-const formatOptionLabel = (row: AttachCatalogRow): string => {
+const formatOptionLabel = (row: AttachCatalogRow, byCultureLabel: string): string => {
   if (row.variant === 'culture') {
-    return `${row.sourceColumn} · ${row.group} (by culture)`;
+    return `${row.sourceColumn} · ${row.group} · ${byCultureLabel}`;
   }
   if (row.variant === 'locale') {
     return `${row.sourceColumn} · ${row.group} · ${row.variantLabel}`;
@@ -136,23 +141,21 @@ const formatOptionLabel = (row: AttachCatalogRow): string => {
   return `${row.sourceColumn} · ${row.dataType}`;
 };
 
-const VariantCell: React.FC<{ row: AttachCatalogRow }> = ({ row }) => {
+const VariantCell: React.FC<{ row: AttachCatalogRow; byCultureLabel: string }> = ({ row, byCultureLabel }) => {
   if (row.variant === 'culture') {
     return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-700">
-        <Languages className="h-3 w-3 shrink-0" aria-hidden="true" />
-        By culture
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-700">
+        <Languages className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        {byCultureLabel}
       </span>
     );
   }
   if (row.variant === 'locale') {
     return (
-      <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">
-        {row.variantLabel}
-      </span>
+      <bdi className={cn('text-xs font-semibold', TEXT_SECONDARY_CLASS)}>{row.variantLabel}</bdi>
     );
   }
-  return <span className="text-[11px] text-slate-400">—</span>;
+  return <span className={cn('text-xs', TEXT_MUTED_CLASS)} aria-hidden="true">—</span>;
 };
 
 export const EdgeModelBelongsToAttachedFieldsEditor: React.FC<
@@ -166,6 +169,9 @@ export const EdgeModelBelongsToAttachedFieldsEditor: React.FC<
   error = null,
   divided = false,
 }) => {
+  const t = useOptionalCultureT();
+  const byCultureLabel = t('dataStudio.attachedFields.byCulture');
+  const tableChrome = useDialogTableChrome();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [draftSource, setDraftSource] = useState('');
   const [draftAs, setDraftAs] = useState('');
@@ -213,9 +219,9 @@ export const EdgeModelBelongsToAttachedFieldsEditor: React.FC<
   const remainingItems = useMemo(
     () => remainingRows.map((row) => ({
       id: row.sourceColumn,
-      textValue: formatOptionLabel(row),
+      textValue: formatOptionLabel(row, byCultureLabel),
     })),
-    [remainingRows],
+    [byCultureLabel, remainingRows],
   );
 
   const asBySource = useMemo(
@@ -256,7 +262,7 @@ export const EdgeModelBelongsToAttachedFieldsEditor: React.FC<
   const commitDraft = () => {
     const source = draftSource.trim();
     if (!source || !catalogByName.has(source)) {
-      setDraftError('Choose a source column.');
+      setDraftError(t('dataStudio.attachedFields.error.sourceRequired'));
       return;
     }
     const asName = draftAs.trim() || suggestAttachedFieldAsName(foreignKey, source);
@@ -277,7 +283,7 @@ export const EdgeModelBelongsToAttachedFieldsEditor: React.FC<
     ));
     const validationError = validateRelationAttachedFields(nextFields, foreignKey);
     if (validationError) {
-      setDraftError(validationError);
+      setDraftError(formatDialogMessage(t, validationError));
       return;
     }
     onChange(nextFields);
@@ -289,28 +295,28 @@ export const EdgeModelBelongsToAttachedFieldsEditor: React.FC<
   const columns = useMemo((): AppTableGridColumnDef<AttachCatalogRow>[] => [
     {
       id: 'sourceColumn',
-      label: 'Source column',
+      label: t('dataStudio.attachedFields.source'),
       isRowHeader: true,
       sort: false,
       renderCell: (row) => (
-        <span className="font-mono text-[12px] font-medium text-slate-800">{row.sourceColumn}</span>
+        <bdi className={cn('font-mono text-xs font-semibold', TEXT_STRONG_CLASS)}>{row.sourceColumn}</bdi>
       ),
     },
     {
       id: 'variant',
-      label: 'Variant',
+      label: t('dataStudio.attachedFields.language'),
       width: 120,
       sort: false,
-      renderCell: (row) => <VariantCell row={row} />,
+      renderCell: (row) => <VariantCell row={row} byCultureLabel={byCultureLabel} />,
     },
     {
       id: 'as',
       label: (
         <span className="inline-flex items-center gap-0.5">
-          As name
+          {t('dataStudio.attachedFields.outputName')}
           <FieldHintTooltip
-            label="As name"
-            hint="Output field name used in generated interfaces and enrichment. Default is foreignKey_selectedField."
+            label={t('dataStudio.attachedFields.outputName')}
+            hint={t('dataStudio.attachedFields.outputNameHint')}
           />
         </span>
       ),
@@ -319,10 +325,11 @@ export const EdgeModelBelongsToAttachedFieldsEditor: React.FC<
         <UiInput
           size="sm"
           autoDir={false}
+          dir="ltr"
           value={asBySource.get(row.sourceColumn) ?? ''}
           className="w-full min-w-0 font-mono"
           placeholder={suggestAttachedFieldAsName(foreignKey, row.sourceColumn)}
-          ariaLabel={`As name for ${row.sourceColumn}`}
+          ariaLabel={interpolateOperationsTemplate(t('dataStudio.attachedFields.outputNameFor'), { name: row.sourceColumn })}
           onChange={(event) => updateAsName(row.sourceColumn, event.target.value)}
         />
       ),
@@ -336,88 +343,90 @@ export const EdgeModelBelongsToAttachedFieldsEditor: React.FC<
       sort: false,
       filter: false,
       renderCell: (row) => (
-        <button
+        <NativeButton
           type="button"
-          className={`${ICON_ACTION_BUTTON_SM_CLASS} ${ICON_ACTION_DELETE_CLASS}`}
-          aria-label={`Remove ${row.sourceColumn}`}
+          className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_DELETE_CLASS)}
+          aria-label={interpolateOperationsTemplate(t('dataStudio.attachedFields.removeNamed'), { name: row.sourceColumn })}
           onClick={() => removeColumn(row.sourceColumn)}
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        </NativeButton>
       ),
     },
-  ], [asBySource, foreignKey]);
+  ], [asBySource, byCultureLabel, foreignKey, t]);
 
   return (
     <FormSection
-      title="Fields"
-      ink="complement"
+      title={t('dataStudio.attachedFields.title')}
       divided={divided}
       headerExtra={(
         <AppButton
           type="button"
           intent="secondary"
           size="sm"
-          className="translate-y-[11px]"
           disabled={!canAdd}
           onClick={openAddDialog}
         >
           <Plus className="h-3.5 w-3.5" />
-          Add field
+          {t('dataStudio.attachedFields.add')}
         </AppButton>
       )}
     >
       <div className="flex flex-col gap-2">
-        <p className="ps-[4px] text-[11px] text-slate-500">
-          Extra columns from
-          {' '}
-          <span className={META_MONO_CLASS}>{formatTargetLabel(targetModel)}</span>
-          {' '}
-          (
-          <span className={META_MONO_CLASS}>{foreignKey}</span>
-          {' → '}
-          <span className={META_MONO_CLASS}>{associationAs}</span>
-          ).
-          Add only what you need; culture and fixed locale columns in the same group stay mutually exclusive.
+        <p className={cn('ps-1 text-xs', TEXT_SECONDARY_CLASS)}>
+          {formatDialogMessage(t, {
+            key: 'dataStudio.attachedFields.intro',
+            params: { name: formatTargetLabel(targetModel) },
+          })}
         </p>
 
         {selectedRows.length > 0 ? (
           <AppTableGrid
             chrome="hero"
             size="xs"
-            ariaLabel="Attached fields"
+            ariaLabel={t('dataStudio.attachedFields.title')}
             scrollOwner="panel"
             stickyHeader={false}
             columns={columns}
             rows={selectedRows}
             getRowKey={(row) => row.sourceColumn}
+            {...tableChrome}
+            getCardRowActions={(row) => [{
+              id: 'remove',
+              label: interpolateOperationsTemplate(t('dataStudio.attachedFields.removeNamed'), { name: (row as AttachCatalogRow).sourceColumn }),
+              icon: <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />,
+              intent: 'delete',
+              cardLabeled: true,
+              onClick: () => removeColumn((row as AttachCatalogRow).sourceColumn),
+            }]}
           />
         ) : (
-          <p className="ps-[4px] text-xs text-slate-500">
+          <p className={cn('ps-1 text-xs', TEXT_SECONDARY_CLASS)}>
             {catalog.length === 0
-              ? 'No attachable columns were found on the related model.'
-              : 'No attached fields yet. Use Add field to attach one.'}
+              ? t('dataStudio.attachedFields.noColumns')
+              : t('dataStudio.attachedFields.empty')}
           </p>
         )}
 
         {error ? (
-          <p className="ps-[4px] text-xs font-semibold text-rose-600">{error}</p>
+          <DialogErrorText className="ps-1">{error}</DialogErrorText>
         ) : null}
       </div>
 
       {addDialogOpen ? (
         <CreateEditModalShell
           size="sm"
-          title="Add attached field"
-          subtitle={`${foreignKey} → ${associationAs}`}
+          ariaLabel={t('dataStudio.attachedFields.addTitle')}
+          title={<DialogHeaderTitle icon={Plus} title={t('dataStudio.attachedFields.addTitle')} />}
+          subtitle={<bdi dir="ltr" className="font-mono">{`${foreignKey} → ${associationAs}`}</bdi>}
           onClose={closeAddDialog}
           onBackdropClick={closeAddDialog}
           backdropClassName={DIALOG_NESTED_BACKDROP_Z_CLASS}
           footer={(
-            <div className="flex w-full items-center justify-end gap-2">
-              <AppButton intent="secondary" size="sm" onClick={closeAddDialog}>
+            <>
+              <AppButton intent="cancel" size="sm" onClick={closeAddDialog}>
                 <X className="h-3.5 w-3.5" />
-                Cancel
+                {t('actions.cancel')}
               </AppButton>
               <AppButton
                 intent="primary"
@@ -426,24 +435,25 @@ export const EdgeModelBelongsToAttachedFieldsEditor: React.FC<
                 onClick={commitDraft}
               >
                 <Plus className="h-3.5 w-3.5" />
-                Add field
+                {t('dataStudio.attachedFields.add')}
               </AppButton>
-            </div>
+            </>
           )}
         >
           <div className="flex flex-col gap-3">
             <FormField
-              label="Source column"
-              hint="Column from the related table to attach."
+              label={t('dataStudio.attachedFields.source')}
+              hint={t('dataStudio.attachedFields.sourceHint')}
               error={draftError && !draftSource.trim() ? draftError : null}
             >
               <UiCombobox
                 size="sm"
                 autoDir={false}
+                dir={draftSource ? 'ltr' : undefined}
                 value={draftSource}
                 items={remainingItems}
-                ariaLabel="Choose source column to attach"
-                placeholder="Choose a column…"
+                ariaLabel={t('dataStudio.attachedFields.source')}
+                placeholder={t('dataStudio.attachedFields.sourcePlaceholder')}
                 onChange={(event) => {
                   const next = event.target.value;
                   setDraftSource(next);
@@ -455,19 +465,20 @@ export const EdgeModelBelongsToAttachedFieldsEditor: React.FC<
               />
             </FormField>
             <FormField
-              label="As name"
-              hint="Output field name used in generated interfaces and enrichment."
+              label={t('dataStudio.attachedFields.outputName')}
+              hint={t('dataStudio.attachedFields.outputNameHint')}
               error={draftError && draftSource.trim() ? draftError : null}
             >
               <UiInput
                 size="sm"
                 autoDir={false}
+                dir="ltr"
                 value={draftAs}
                 className="w-full min-w-0 font-mono"
                 placeholder={draftSource
                   ? suggestAttachedFieldAsName(foreignKey, draftSource)
                   : 'output_name'}
-                ariaLabel="As name for new attached field"
+                ariaLabel={t('dataStudio.attachedFields.outputName')}
                 onChange={(event) => {
                   setDraftAs(event.target.value);
                   setDraftError(null);

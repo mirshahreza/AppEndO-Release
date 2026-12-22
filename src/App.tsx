@@ -38,17 +38,33 @@ export default function App() {
       return;
     }
 
-    const safety = window.setTimeout(() => {
+    let stopped = false;
+    let safety = 0;
+    const observer = new MutationObserver(() => {
+      tryDismissNonShell();
+    });
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      observer.disconnect();
+      window.clearTimeout(safety);
+    };
+
+    safety = window.setTimeout(() => {
       dismissAppBootSplash();
+      stop();
     }, BOOT_SPLASH_SAFETY_MS);
 
     const tryDismissNonShell = () => {
+      if (stopped) return;
       if (document.querySelector('[data-shell-chrome-enter="true"]')) {
+        // ShellChromeEnter owns splash dismiss. Stop watching every later mutation.
+        stop();
         return;
       }
       if (root.querySelector('.login-split, [data-forced-password-change="true"]')) {
         scheduleAppBootSplashDismiss();
-        window.clearTimeout(safety);
+        stop();
         return;
       }
       if (root.querySelector('[data-testid="app-route-loading"][data-variant="fullscreen"]')) {
@@ -60,18 +76,14 @@ export default function App() {
         return;
       }
       scheduleAppBootSplashDismiss();
-      window.clearTimeout(safety);
+      stop();
     };
 
-    const observer = new MutationObserver(() => {
-      tryDismissNonShell();
-    });
     observer.observe(root, { childList: true, subtree: true });
     tryDismissNonShell();
 
     return () => {
-      observer.disconnect();
-      window.clearTimeout(safety);
+      stop();
     };
   }, []);
 

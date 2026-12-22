@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, Loader2, Save, Shield, X } from 'lucide-react';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import type { UserRecord } from '../../../shared/api/queries/users';
 import { mergeRolePickerOptions } from '../../../shared/api/contracts/roles/roleNames';
@@ -21,6 +21,7 @@ import {
   emptyChangeReason,
   type ChangeReasonValue,
 } from '../../../shared/ui';
+import { TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
 import { useRecordSubjectHistory } from '../../../shared/lib/useRecordSubjectHistory';
 import type { EditUserForm } from '../types';
 import { normalizeRoleSelection, roleSelectionIncludes } from '../utils';
@@ -77,6 +78,7 @@ export const UserRolesModal: React.FC<UserRolesModalProps> = ({
 
   if (!open || !editingUser) return null;
 
+  const title = t('users.modal.editRoles');
   const rolesChanged = !roleSetsEqual(editForm.roles, baselineRoles);
   const reasonRequired = policy.reasonAsk === 'required';
   const canConfirm = changeReasonValueSatisfiesPolicy(reason, policy);
@@ -99,13 +101,26 @@ export const UserRolesModal: React.FC<UserRolesModalProps> = ({
       <CreateEditModalShell
         size="lg"
         bodyClassName="min-h-[200px]"
-        title={t('users.modal.editRoles', { id: String(editingUser.id) })}
+        title={(
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <Shield className="h-4 w-4 shrink-0 text-violet-600" aria-hidden />
+            {title}
+          </span>
+        )}
+        ariaLabel={title}
+        subtitle={(
+          <bdi className={`text-xs font-semibold ${TEXT_STRONG_CLASS}`}>
+            {`${editingUser.email ?? editingUser.username} · #${editingUser.id}`}
+          </bdi>
+        )}
         onClose={onClose}
+        closeOnEscape={!isSaving && !reasonOpen && !history.dialogOpen}
+        showCloseButton={!isSaving}
         headerExtra={(
           <div className="flex items-center gap-1">
             <FieldHintTooltip
               hint={t('users.modal.rolesDescription')}
-              label={t('users.modal.editRoles', { id: String(editingUser.id) })}
+              label={title}
               ink="contrast"
             />
             {recordEventHistoryFieldChromeToggle(history)}
@@ -113,21 +128,19 @@ export const UserRolesModal: React.FC<UserRolesModalProps> = ({
         )}
         footer={(
           <>
-            <AppButton intent="cancel" onClick={onClose}>
+            <AppButton intent="cancel" size="sm" onClick={onClose} disabled={isSaving}>
               <X className="h-3.5 w-3.5" />
               {t('actions.cancel')}
             </AppButton>
-            <AppButton intent="primary" onClick={submitOrAskReason} disabled={isSaving || !rolesChanged}>
-              <Check className="w-3.5 h-3.5" />
+            <AppButton intent="primary" size="sm" onClick={submitOrAskReason} disabled={isSaving || !rolesChanged}>
+              {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {isSaving ? t('actions.saving') : t('actions.save')}
             </AppButton>
           </>
         )}
       >
         {editError ? (
-          <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            {editError}
-          </div>
+          <p role="alert" className="mb-3 text-xs font-semibold text-rose-600"><bdi>{editError}</bdi></p>
         ) : null}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
@@ -154,7 +167,9 @@ export const UserRolesModal: React.FC<UserRolesModalProps> = ({
 
       <ConfirmDialogShell
         open={reasonOpen}
-        title="Confirm role change"
+        title={t('users.modal.confirmRoleChange')}
+        icon={<Check className="h-4 w-4" />}
+        iconToneClassName="text-indigo-600"
         onClose={() => setReasonOpen(false)}
         confirmIntent="primary"
         confirmLabel={t('actions.save')}

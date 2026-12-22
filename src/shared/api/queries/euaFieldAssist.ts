@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPatch, apiPost, apiPut } from '../client';
+import { refusedError } from '../mutationErrorMessage';
 import type { EuaAssistSettings } from '../contracts/ai/euaAssistSettings';
 import type {
   EuaFieldAssistAutocompleteRequest,
@@ -33,23 +34,15 @@ const euaQueryKeys = {
   settings: () => [...euaQueryKeys.all, 'settings'] as const,
 };
 
-const getErrorMessage = (data: unknown, fallback: string): string => {
-  if (!data || typeof data !== 'object') {
-    return fallback;
-  }
-  const payload = data as { error?: string };
-  return typeof payload.error === 'string' && payload.error.trim() ? payload.error : fallback;
-};
-
 export async function fetchEuaStatus(signal?: AbortSignal): Promise<EuaStatusResponse> {
   const { data, response } = await apiGet<EuaStatusResponse>('/api/eua/status', { signal });
 
   if (!response.ok) {
-    throw new Error(getErrorMessage(data, `Failed to load EUA status (HTTP ${response.status}).`));
+    throw refusedError(data, `Failed to load EUA status (HTTP ${response.status}).`);
   }
 
   if (!data.success) {
-    throw new Error(getErrorMessage(data, 'Failed to load EUA status.'));
+    throw refusedError(data, 'Failed to load EUA status.');
   }
 
   return data;
@@ -75,7 +68,7 @@ export async function transformFieldText(
   );
 
   if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, `Transform failed (HTTP ${response.status}).`));
+    throw refusedError(data, `Transform failed (HTTP ${response.status}).`);
   }
 
   return data;
@@ -98,7 +91,7 @@ export async function autocompleteFieldText(
   );
 
   if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, `Autocomplete failed (HTTP ${response.status}).`));
+    throw refusedError(data, `Autocomplete failed (HTTP ${response.status}).`);
   }
 
   return data;
@@ -115,7 +108,7 @@ export async function suggestFieldContext(
   );
 
   if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, `Context suggest failed (HTTP ${response.status}).`));
+    throw refusedError(data, `Context suggest failed (HTTP ${response.status}).`);
   }
 
   return data;
@@ -132,7 +125,7 @@ async function extractFieldValues(
   );
 
   if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, `Structured extract failed (HTTP ${response.status}).`));
+    throw refusedError(data, `Structured extract failed (HTTP ${response.status}).`);
   }
 
   return data;
@@ -149,7 +142,7 @@ export async function fillFormFromText(
   );
 
   if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, `Form fill failed (HTTP ${response.status}).`));
+    throw refusedError(data, `Form fill failed (HTTP ${response.status}).`);
   }
 
   return data;
@@ -166,7 +159,7 @@ export async function ocrImageText(
   );
 
   if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, `OCR failed (HTTP ${response.status}).`));
+    throw refusedError(data, `OCR failed (HTTP ${response.status}).`);
   }
 
   return data;
@@ -183,7 +176,7 @@ export async function generateImageAltText(
   );
 
   if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, `Alt text failed (HTTP ${response.status}).`));
+    throw refusedError(data, `Alt text failed (HTTP ${response.status}).`);
   }
 
   return data;
@@ -200,7 +193,7 @@ export async function semanticValidateFieldText(
   );
 
   if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, `Semantic validation failed (HTTP ${response.status}).`));
+    throw refusedError(data, `Semantic validation failed (HTTP ${response.status}).`);
   }
 
   return data;
@@ -216,7 +209,7 @@ export async function fetchVocabSemanticContext(
   );
 
   if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, `Failed to load vocabulary context (HTTP ${response.status}).`));
+    throw refusedError(data, `Failed to load vocabulary context (HTTP ${response.status}).`);
   }
 
   return data.record;
@@ -234,7 +227,7 @@ export async function patchVocabSemanticContext(
   );
 
   if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, `Failed to save vocabulary context (HTTP ${response.status}).`));
+    throw refusedError(data, `Failed to save vocabulary context (HTTP ${response.status}).`);
   }
 
   return data.record;
@@ -247,7 +240,7 @@ async function fetchEuaSettings(signal?: AbortSignal): Promise<EuaAssistSettings
   );
 
   if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, `Failed to load EUA settings (HTTP ${response.status}).`));
+    throw refusedError(data, `Failed to load EUA settings (HTTP ${response.status}).`);
   }
 
   return data.settings;
@@ -260,7 +253,7 @@ async function updateEuaSettings(settings: EuaAssistSettings): Promise<EuaAssist
   );
 
   if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, `Failed to save EUA settings (HTTP ${response.status}).`));
+    throw refusedError(data, `Failed to save EUA settings (HTTP ${response.status}).`);
   }
 
   return data.settings;

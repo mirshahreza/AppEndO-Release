@@ -1,5 +1,7 @@
 import * as React from 'react';
-import { Trash2, Unplug, X } from 'lucide-react';
+import { Loader2, Trash2, Unplug, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../../shared/operations/operationsI18n';
 import {
   AppButton,
   DevelopmentCatalogCard,
@@ -8,19 +10,22 @@ import {
   DevelopmentCatalogCardHeader,
   DevelopmentCatalogCardBadge,
   DevelopmentCatalogIconAction,
+  QueryErrorPanel,
 } from '../../../../shared/ui';
+import { NEUTRAL_BADGE_TONE_CLASS, SURFACE_BG_CLASS, TEXT_MUTED_CLASS } from '../../../../shared/ui/neutralTones';
 import { useUnusedDesignerComponentsQuery } from '../../../../shared/api/queries/component-designer';
-import { DesignerDialog, DESIGNER_DIALOG_BODY_FULL_HEIGHT_CLASS } from './DesignerDialog';
+import { DesignerDialog, DESIGNER_DIALOG_BODY_CLASS } from './DesignerDialog';
 
-const MAXIMIZED_SURFACE_CLASS = 'w-[calc(100vw-24px)] h-[calc(100vh-24px)] max-w-none rounded-lg flex flex-col overflow-hidden';
+/** Height follows the list; a long list scrolls in the body, so the footer stays in view. */
+const SURFACE_CLASS = 'flex max-w-5xl flex-col overflow-hidden';
 
-const formatLastHitAt = (value: string | null): string => {
+const formatLastHitAt = (value: string | null): string | null => {
   if (!value) {
-    return '—';
+    return null;
   }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return '—';
+    return null;
   }
   return date.toISOString().slice(0, 10);
 };
@@ -38,39 +43,47 @@ export const DesignerUnusedComponentsDialog: React.FC<DesignerUnusedComponentsDi
   onDeleteComponent,
   isDeleteBusy = false,
 }) => {
+  const t = useOptionalCultureT();
   const unusedQuery = useUnusedDesignerComponentsQuery({ enabled: open });
   const components = unusedQuery.data ?? [];
 
   return (
     <DesignerDialog
-      title="Unused components"
-      titleIcon={<Unplug className="h-4 w-4 text-slate-600" />}
+      title={t('designer.unused.title')}
+      titleIcon={<Unplug className="h-4 w-4 text-amber-600" />}
       open={open}
       onClose={onClose}
-      surfaceClassName={MAXIMIZED_SURFACE_CLASS}
-      bodyClassName={DESIGNER_DIALOG_BODY_FULL_HEIGHT_CLASS}
+      surfaceClassName={SURFACE_CLASS}
+      bodyClassName={`${DESIGNER_DIALOG_BODY_CLASS} min-h-0 overflow-y-auto`}
       footer={(
         <div className="flex justify-end">
-          <AppButton size="sm" intent="secondary" onClick={onClose}>
+          <AppButton size="sm" intent="cancel" onClick={onClose}>
             <X className="h-3.5 w-3.5" aria-hidden />
-            Close
+            {t('actions.close')}
           </AppButton>
         </div>
       )}
     >
-      <div className="flex h-full min-h-0 flex-col bg-white p-[15px]">
+      <div className={`p-[15px] ${SURFACE_BG_CLASS}`}>
         {unusedQuery.isLoading ? (
-          <p className="text-sm font-medium text-slate-400">Loading…</p>
-        ) : unusedQuery.isError ? (
-          <p className="text-sm font-medium text-rose-600">
-            {unusedQuery.error instanceof Error ? unusedQuery.error.message : 'Failed to load unused components.'}
+          <p role="status" className={`flex items-center gap-2 text-sm ${TEXT_MUTED_CLASS}`}>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            {t('designer.catalog.loading')}
           </p>
+        ) : unusedQuery.isError ? (
+          <QueryErrorPanel
+            message={t('designer.unused.loadFailed')}
+            onRetry={() => { void unusedQuery.refetch(); }}
+            isRetrying={unusedQuery.isFetching}
+          />
         ) : components.length === 0 ? (
-          <p className="text-sm font-medium text-slate-500">No unused components.</p>
+          <p className={`text-sm ${TEXT_MUTED_CLASS}`}>{t('designer.unused.empty')}</p>
         ) : (
-          <div className="min-h-0 flex-1 overflow-auto">
+          <div>
             <DevelopmentCatalogCardGrid>
-              {components.map((entry) => (
+              {components.map((entry) => {
+                const lastUsed = formatLastHitAt(entry.lastHitAt);
+                return (
                 <DevelopmentCatalogCard
                   key={entry.draftId}
                   data-testid={`unused-component-${entry.draftId}`}
@@ -81,8 +94,8 @@ export const DesignerUnusedComponentsDialog: React.FC<DesignerUnusedComponentsDi
                     titleAction={(
                       <DevelopmentCatalogIconAction
                         intent="delete"
-                        aria-label={`Delete ${entry.name}`}
-                        title="Delete"
+                        aria-label={interpolateOperationsTemplate(t('designer.catalog.action.deleteNamed'), { name: entry.name })}
+                        title={t('actions.delete')}
                         disabled={isDeleteBusy}
                         onClick={(event) => {
                           event.stopPropagation();
@@ -95,16 +108,19 @@ export const DesignerUnusedComponentsDialog: React.FC<DesignerUnusedComponentsDi
                   />
                   <div className="mt-auto">
                     <DevelopmentCatalogCardFooter
-                      date={`Last used ${formatLastHitAt(entry.lastHitAt)}`}
+                      date={lastUsed
+                        ? interpolateOperationsTemplate(t('designer.catalog.lastUsed'), { date: `\u2066${lastUsed}\u2069` })
+                        : t('designer.catalog.neverUsed')}
                       badge={(
-                        <DevelopmentCatalogCardBadge className="border-slate-200 bg-slate-50 text-slate-600">
-                          Unused
+                        <DevelopmentCatalogCardBadge className={NEUTRAL_BADGE_TONE_CLASS}>
+                          {t('designer.unused.badge')}
                         </DevelopmentCatalogCardBadge>
                       )}
                     />
                   </div>
                 </DevelopmentCatalogCard>
-              ))}
+                );
+              })}
             </DevelopmentCatalogCardGrid>
           </div>
         )}

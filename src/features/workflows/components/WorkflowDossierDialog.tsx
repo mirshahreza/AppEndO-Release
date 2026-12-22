@@ -1,200 +1,196 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2, RefreshCw } from 'lucide-react';
-import { AppButton, CreateEditModalShell, TOOLBAR_FILTER_RADIO_ALL_VALUE } from '../../../shared/ui';
-import { useOptionalCulture } from '../../../core/culture/CultureContext';
-import { CULTURE_ACTION_FALLBACK_LABELS } from '../../../core/culture/cultureShellKeys';
+import { Check, Loader2, RefreshCw } from 'lucide-react';
+import { AppButton, CreateEditModalShell, QueryErrorPanel, TOOLBAR_FILTER_RADIO_ALL_VALUE } from '../../../shared/ui';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import {
+  BORDER_DEFAULT_CLASS,
+  BORDER_SUBTLE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
+import { CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS } from '../../../shared/ui/surfaceClasses';
 import { cn } from '../../../lib/utils';
-import { workflowsApi, WorkflowsApiError } from '../api/workflowsApi';
+import { workflowsApi } from '../api/workflowsApi';
 import type { WorkflowDefinitionDossier, WorkflowExecutionInstanceStatus, WorkflowExecutionInstanceStatusFilter, WorkflowInstanceInspectTarget } from '../types';
 import { formatWorkflowAuditActor, formatWorkflowAuditDateTime } from '../lib/workflowAuditMetadata';
-import { workflowPublishedLabel } from './workflowPublishedBadge';
-import { WORKFLOW_DOSSIER_VIEW_TITLE, WorkflowDossierIcon } from './workflowDossierPresentation';
+import { workflowStatusLabel } from '../lib/workflowStatusLabel';
+import { workflowStatusToneClass } from '../lib/workflowStatusTone';
+import { WORKFLOW_DOSSIER_VIEW_TITLE_KEY, WorkflowDossierIcon } from './workflowDossierPresentation';
 import { DossierExecutionInstancesSection } from './DossierExecutionInstancesSection';
 import { WorkflowInstanceInspectPanel } from './WorkflowInstanceInspectPanel';
 
 const EXECUTION_INSTANCE_STATUSES = new Set<WorkflowExecutionInstanceStatus>(['CREATED', 'RUNNING', 'SUSPENDED', 'SUCCEEDED', 'FAILED', 'CANCELLED']);
 
-const statusPillClass = (status: string): string => {
-  switch (status) {
-    case 'RUNNING':
-    case 'PASSED':
-    case 'SUCCEEDED':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-    case 'SUSPENDED':
-    case 'RETRYING':
-    case 'WAITING':
-    case 'WAITING_HUMAN':
-      return 'border-amber-200 bg-amber-50 text-amber-800';
-    case 'FAILED':
-    case 'REJECTED':
-      return 'border-rose-200 bg-rose-50 text-rose-700';
-    case 'CANCELLED':
-    case 'SKIPPED':
-      return 'border-slate-200 bg-slate-100 text-slate-600';
-    case 'CREATED':
-    case 'PENDING':
-    case 'READY':
-      return 'border-blue-200 bg-blue-50 text-blue-700';
-    default:
-      return 'border-slate-200 bg-slate-50 text-slate-700';
-  }
+const SectionTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <h3 className={cn('text-xs font-semibold', TEXT_MUTED_CLASS)}>{children}</h3>
+);
+
+const StatCard: React.FC<{ label: string; value: React.ReactNode; hint?: string; children?: React.ReactNode }> = ({ label, value, hint, children }) => (
+  <div className={cn('rounded-lg border px-3 py-2', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
+    <div className={cn('text-xs font-semibold', TEXT_MUTED_CLASS)}>{label}</div>
+    <div className={cn('mt-0.5 text-sm font-semibold', TEXT_STRONG_CLASS)}>{value}</div>
+    {hint ? <div className={cn('mt-0.5 text-xs', TEXT_MUTED_CLASS)}>{hint}</div> : null}
+    {children}
+  </div>
+);
+
+const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
+  const t = useOptionalCultureT();
+  return (
+    <span className={cn('inline-flex rounded border px-1.5 py-0.5 text-xs font-semibold', workflowStatusToneClass(status))}>
+      {workflowStatusLabel(t, status)}
+    </span>
+  );
 };
 
-const SectionTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{children}</h3>
-);
-
-const StatCard: React.FC<{ label: string; value: React.ReactNode; hint?: string }> = ({ label, value, hint }) => (
-  <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-    <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{label}</div>
-    <div className="mt-0.5 text-sm font-bold text-slate-900">{value}</div>
-    {hint ? <div className="mt-0.5 text-[10px] font-medium text-slate-500">{hint}</div> : null}
+const AuditLine: React.FC<{ label: string; actor: string | null; at: string | null }> = ({ label, actor, at }) => {
+  const locale = useOptionalCulture()?.locale;
+  return (
+  <div className={cn('rounded-lg border px-3 py-2', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
+    <div className={cn('text-xs font-semibold', TEXT_MUTED_CLASS)}>{label}</div>
+    <div className={cn('mt-0.5 text-sm font-semibold', TEXT_STRONG_CLASS)}><bdi>{formatWorkflowAuditActor(actor)}</bdi></div>
+    <div className={cn('mt-0.5 text-xs', TEXT_MUTED_CLASS)}>{formatWorkflowAuditDateTime(at, locale)}</div>
   </div>
-);
-
-const StatusBadge: React.FC<{ status: string }> = ({ status }) => (
-  <span className={cn('inline-flex rounded border px-1.5 py-0.5 text-[10px] font-semibold', statusPillClass(status))}>
-    {status}
-  </span>
-);
-
-const AuditLine: React.FC<{ label: string; actor: string | null; at: string | null }> = ({ label, actor, at }) => (
-  <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-    <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{label}</div>
-    <div className="mt-0.5 text-sm font-bold text-slate-900">{formatWorkflowAuditActor(actor)}</div>
-    <div className="mt-0.5 text-[10px] font-medium text-slate-500">{formatWorkflowAuditDateTime(at)}</div>
-  </div>
-);
+  );
+};
 
 const DossierBody: React.FC<{
   dossier: WorkflowDefinitionDossier;
   onInspectInstance: (target: WorkflowInstanceInspectTarget) => void;
   onInstancesMutated?: () => void;
 }> = ({ dossier, onInspectInstance, onInstancesMutated }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   const [instanceStatusFilter, setInstanceStatusFilter] = useState<WorkflowExecutionInstanceStatusFilter>(TOOLBAR_FILTER_RADIO_ALL_VALUE);
   const { definition, publication, publicationStatus, instanceSummary, revisions, instances, simulations, validationReports } = dossier;
+  const statusCounts = Object.entries(instanceSummary.byStatus).filter(([, count]) => count > 0);
   const showLastPublished = Boolean(publicationStatus.lastPublishedAt || publicationStatus.lastPublishedBy);
   const showLastUnpublished = Boolean(publicationStatus.lastUnpublishedAt || publicationStatus.lastUnpublishedBy);
 
   return (
     <div className="space-y-5 p-4 text-sm">
       <section>
-        <SectionTitle>Record</SectionTitle>
+        <SectionTitle>{t('workflows.dossier.record')}</SectionTitle>
         <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          <AuditLine label="Created" actor={definition.createdBy} at={definition.createdAt} />
-          <AuditLine label="Last edited" actor={definition.updatedBy} at={definition.updatedAt} />
+          <AuditLine label={t('columns.common.created')} actor={definition.createdBy} at={definition.createdAt} />
+          <AuditLine label={t('workflows.dossier.lastEdited')} actor={definition.updatedBy} at={definition.updatedAt} />
           {showLastPublished ? (
             <AuditLine
-              label={publicationStatus.isPublished ? 'Published' : 'Last published'}
+              label={t(publicationStatus.isPublished ? 'workflows.editor.published' : 'workflows.dossier.lastPublished')}
               actor={publicationStatus.lastPublishedBy}
               at={publicationStatus.lastPublishedAt}
             />
           ) : (
-            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Published</div>
-              <div className="mt-0.5 text-sm font-bold text-slate-500">Never published</div>
-              <div className="mt-0.5 text-[10px] font-medium text-slate-500">No live revision has been released yet.</div>
+            <div className={cn('rounded-lg border px-3 py-2', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
+              <div className={cn('text-xs font-semibold', TEXT_MUTED_CLASS)}>{t('workflows.editor.published')}</div>
+              <div className={cn('mt-0.5 text-sm font-semibold', TEXT_MUTED_CLASS)}>{t('workflows.publish.notPublished')}</div>
+              <div className={cn('mt-0.5 text-xs', TEXT_MUTED_CLASS)}>{t('workflows.dossier.noLiveRevision')}</div>
             </div>
           )}
           {showLastUnpublished ? (
-            <AuditLine label="Unpublished" actor={publicationStatus.lastUnpublishedBy} at={publicationStatus.lastUnpublishedAt} />
+            <AuditLine label={t('workflows.list.filter.unpublished')} actor={publicationStatus.lastUnpublishedBy} at={publicationStatus.lastUnpublishedAt} />
           ) : publicationStatus.isPublished && publication ? (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 px-3 py-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Live revision</div>
-              <div className="mt-0.5 text-sm font-bold text-slate-900">Revision #{publication.revisionNumber}</div>
-              <div className="mt-0.5 text-[10px] font-medium text-emerald-700">Draft v{publication.sourceDraftVersion}</div>
+            <div className={cn('rounded-lg border px-3 py-2', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
+              <div className={cn('flex items-center gap-1 text-xs font-semibold', TEXT_MUTED_CLASS)}>
+                <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden />
+                {t('workflows.dossier.liveRevision')}
+              </div>
+              <div className={cn('mt-0.5 text-sm font-semibold', TEXT_STRONG_CLASS)}>{interpolateOperationsTemplate(t('workflows.dossier.revisionNumber'), { number: publication.revisionNumber.toLocaleString(locale) })}</div>
+              <div className={cn('mt-0.5 text-xs', TEXT_MUTED_CLASS)}>{interpolateOperationsTemplate(t('workflows.publish.draftVersion'), { version: publication.sourceDraftVersion.toLocaleString(locale) })}</div>
             </div>
           ) : (
-            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Unpublished</div>
-              <div className="mt-0.5 text-sm font-bold text-slate-500">—</div>
-              <div className="mt-0.5 text-[10px] font-medium text-slate-500">No unpublish event recorded.</div>
+            <div className={cn('rounded-lg border px-3 py-2', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
+              <div className={cn('text-xs font-semibold', TEXT_MUTED_CLASS)}>{t('workflows.list.filter.unpublished')}</div>
+              <div className={cn('mt-0.5 text-sm font-semibold', TEXT_MUTED_CLASS)}>—</div>
+              <div className={cn('mt-0.5 text-xs', TEXT_MUTED_CLASS)}>{t('workflows.dossier.neverUnpublished')}</div>
             </div>
           )}
         </div>
       </section>
 
       <section className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Published" value={workflowPublishedLabel(definition.isPublished)} />
-        <StatCard label="Draft version" value={`v${definition.draftVersion}`} hint={`${definition.nodeCount} nodes · ${definition.edgeCount} edges`} />
-        <StatCard label="Revisions" value={revisions.length} hint={definition.currentPublishedRevisionId ? `current #${revisions.find((r) => r.isCurrent)?.revisionNumber ?? '—'}` : 'none published'} />
-        <StatCard label="Instances" value={instanceSummary.total} hint={`${instanceSummary.nonTerminal} active now`} />
-      </section>
-
-      <section className="grid gap-2 sm:grid-cols-2">
-        <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
-          <SectionTitle>Identity</SectionTitle>
-          <dl className="mt-2 space-y-1 text-xs text-slate-700">
-            <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-slate-500">Scope</dt><dd className="font-mono">{definition.scopeKey}</dd></div>
-            <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-slate-500">Key</dt><dd className="font-mono">{definition.key}</dd></div>
-            <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-slate-500">Lifecycle</dt><dd><StatusBadge status={definition.lifecycleStatus} /></dd></div>
-          </dl>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
-          <SectionTitle>Lineage</SectionTitle>
-          <dl className="mt-2 space-y-1 text-xs text-slate-700">
-            <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-slate-500">Mode</dt><dd>{definition.creationMode}</dd></div>
-            <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-slate-500">From def</dt><dd>{definition.createdFromDefinitionId ?? '—'}</dd></div>
-            <div className="flex gap-2"><dt className="w-24 shrink-0 font-semibold text-slate-500">From rev</dt><dd>{definition.createdFromRevisionId ?? '—'}</dd></div>
-          </dl>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {Object.entries(instanceSummary.byStatus).map(([status, count]) => (
-              count > 0 ? (
-                EXECUTION_INSTANCE_STATUSES.has(status as WorkflowExecutionInstanceStatus) ? (
+        <StatCard label={t('columns.common.status')} value={t(definition.isPublished ? 'workflows.list.filter.published' : 'workflows.list.filter.unpublished')} />
+        <StatCard label={t('workflows.list.sort.draftVersion')} value={definition.draftVersion.toLocaleString(locale)} hint={`${interpolateOperationsTemplate(t('workflows.dossier.steps'), { count: definition.nodeCount.toLocaleString(locale) })} · ${interpolateOperationsTemplate(t('workflows.dossier.connections'), { count: definition.edgeCount.toLocaleString(locale) })}`} />
+        <StatCard label={t('workflows.dossier.revisions')} value={revisions.length.toLocaleString(locale)} hint={definition.currentPublishedRevisionId ? interpolateOperationsTemplate(t('workflows.dossier.currentRevision'), { number: revisions.find((r) => r.isCurrent)?.revisionNumber.toLocaleString(locale) ?? '—' }) : t('workflows.publish.notPublished')} />
+        <StatCard
+          label={t('workflows.dossier.runs')}
+          value={instanceSummary.total.toLocaleString(locale)}
+          hint={interpolateOperationsTemplate(t('workflows.dossier.activeNow'), { count: instanceSummary.nonTerminal.toLocaleString(locale) })}
+        >
+          {statusCounts.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {statusCounts.map(([status, count]) => {
+                const chipClass = cn('inline-flex min-h-6 items-center gap-1.5 rounded border px-1.5 text-xs font-semibold', workflowStatusToneClass(status));
+                const content = <>{workflowStatusLabel(t, status)} <span>{count.toLocaleString(locale)}</span></>;
+                return EXECUTION_INSTANCE_STATUSES.has(status as WorkflowExecutionInstanceStatus) ? (
                   <button
                     key={status}
                     type="button"
+                    aria-pressed={instanceStatusFilter === status}
                     onClick={() => setInstanceStatusFilter((current) => (current === status ? TOOLBAR_FILTER_RADIO_ALL_VALUE : status as WorkflowExecutionInstanceStatus))}
-                    className={cn(
-                      'inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] hover:bg-slate-50',
-                      instanceStatusFilter === status && 'ring-2 ring-slate-400 ring-offset-1',
-                    )}
+                    className={cn(chipClass, instanceStatusFilter === status && 'ring-2 ring-slate-400 ring-offset-1')}
                   >
-                    <StatusBadge status={status} />
-                    <span className="font-bold text-slate-800">{count}</span>
+                    {content}
                   </button>
-                ) : (
-                  <span key={status} className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px]">
-                    <StatusBadge status={status} />
-                    <span className="font-bold text-slate-800">{count}</span>
-                  </span>
-                )
-              ) : null
-            ))}
-          </div>
+                ) : <span key={status} className={chipClass}>{content}</span>;
+              })}
+            </div>
+          ) : null}
+        </StatCard>
+      </section>
+
+      <section className="grid gap-2 sm:grid-cols-2">
+        <div className={cn('rounded-lg border px-3 py-2', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
+          <SectionTitle>{t('workflows.dossier.identity')}</SectionTitle>
+          <dl className={cn('mt-2 space-y-1 text-xs', TEXT_DEFAULT_CLASS)}>
+            <div className="flex gap-2"><dt className={cn('w-24 shrink-0 font-semibold', TEXT_MUTED_CLASS)}>{t('workflows.dossier.scope')}</dt><dd className="font-mono"><bdi>{definition.scopeKey}</bdi></dd></div>
+            <div className="flex gap-2"><dt className={cn('w-24 shrink-0 font-semibold', TEXT_MUTED_CLASS)}>{t('columns.common.key')}</dt><dd className="font-mono"><bdi>{definition.key}</bdi></dd></div>
+            <div className="flex gap-2"><dt className={cn('w-24 shrink-0 font-semibold', TEXT_MUTED_CLASS)}>{t('columns.common.lifecycle')}</dt><dd><StatusBadge status={definition.lifecycleStatus} /></dd></div>
+          </dl>
+        </div>
+        <div className={cn('rounded-lg border px-3 py-2', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
+          <SectionTitle>{t('workflows.dossier.lineage')}</SectionTitle>
+          <dl className={cn('mt-2 space-y-1 text-xs', TEXT_DEFAULT_CLASS)}>
+            <div className="flex gap-2"><dt className={cn('w-24 shrink-0 font-semibold', TEXT_MUTED_CLASS)}>{t('workflows.dossier.mode')}</dt><dd>{workflowStatusLabel(t, definition.creationMode)}</dd></div>
+            <div className="flex gap-2"><dt className={cn('w-24 shrink-0 font-semibold', TEXT_MUTED_CLASS)}>{t('workflows.dossier.fromDefinition')}</dt><dd>{definition.createdFromDefinitionId ?? '—'}</dd></div>
+            <div className="flex gap-2"><dt className={cn('w-24 shrink-0 font-semibold', TEXT_MUTED_CLASS)}>{t('workflows.dossier.fromRevision')}</dt><dd>{definition.createdFromRevisionId ?? '—'}</dd></div>
+          </dl>
         </div>
       </section>
 
       <section>
-        <SectionTitle>Published revisions</SectionTitle>
+        <SectionTitle>{t('workflows.dossier.publishedRevisions')}</SectionTitle>
         {revisions.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500">No revisions yet.</p>
+          <p className={cn('mt-2 text-xs', TEXT_MUTED_CLASS)}>{t('workflows.publish.notPublished')}</p>
         ) : (
-          <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
-            <table className="min-w-full text-left text-xs">
-              <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+          <div className={cn('mt-2 overflow-x-auto rounded-lg border', BORDER_DEFAULT_CLASS)}>
+            <table className="min-w-full text-start text-xs">
+              <thead className={cn('bg-slate-50 text-xs font-semibold', TEXT_MUTED_CLASS)}>
                 <tr>
-                  <th className="px-3 py-2">#</th>
-                  <th className="px-3 py-2">Publication</th>
-                  <th className="px-3 py-2">Binding</th>
-                  <th className="px-3 py-2">Draft</th>
-                  <th className="px-3 py-2">Published at</th>
-                  <th className="px-3 py-2">Published by</th>
-                  <th className="px-3 py-2">Instances</th>
-                  <th className="px-3 py-2">Current</th>
+                  <th className="px-3 py-2 text-start">#</th>
+                  <th className="px-3 py-2 text-start">{t('workflows.dossier.publication')}</th>
+                  <th className="px-3 py-2 text-start">{t('workflows.dossier.binding')}</th>
+                  <th className="px-3 py-2 text-start">{t('workflows.dossier.draft')}</th>
+                  <th className="px-3 py-2 text-start">{t('workflows.footer.publishedAt')}</th>
+                  <th className="px-3 py-2 text-start">{t('workflows.footer.publishedBy')}</th>
+                  <th className="px-3 py-2 text-start">{t('workflows.dossier.runs')}</th>
+                  <th className="px-3 py-2 text-start">{t('workflows.dossier.current')}</th>
                 </tr>
               </thead>
               <tbody>
                 {revisions.map((revision) => (
-                  <tr key={revision.id} className="border-t border-slate-100">
-                    <td className="px-3 py-2 font-mono font-semibold">{revision.revisionNumber}</td>
+                  <tr key={revision.id} className={cn('border-t', BORDER_SUBTLE_CLASS)}>
+                    <td className="px-3 py-2 font-semibold">{revision.revisionNumber.toLocaleString(locale)}</td>
                     <td className="px-3 py-2"><StatusBadge status={revision.publicationStatus} /></td>
                     <td className="px-3 py-2"><StatusBadge status={revision.bindingStatus} /></td>
-                    <td className="px-3 py-2">v{revision.sourceDraftVersion}</td>
-                    <td className="px-3 py-2">{formatWorkflowAuditDateTime(revision.publishedAt)}</td>
-                    <td className="px-3 py-2">{formatWorkflowAuditActor(revision.publishedBy)}</td>
-                    <td className="px-3 py-2 font-semibold">{revision.instanceCount}</td>
-                    <td className="px-3 py-2">{revision.isCurrent ? 'yes' : '—'}</td>
+                    <td className="px-3 py-2">{revision.sourceDraftVersion.toLocaleString(locale)}</td>
+                    <td className="whitespace-nowrap px-3 py-2">{formatWorkflowAuditDateTime(revision.publishedAt, locale)}</td>
+                    <td className="px-3 py-2"><bdi>{formatWorkflowAuditActor(revision.publishedBy)}</bdi></td>
+                    <td className="px-3 py-2 font-semibold">{revision.instanceCount.toLocaleString(locale)}</td>
+                    <td className="px-3 py-2">{revision.isCurrent ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-label={t('workflows.dossier.current')} /> : '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -214,23 +210,23 @@ const DossierBody: React.FC<{
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section>
-          <SectionTitle>Designer simulations</SectionTitle>
+          <SectionTitle>{t('workflows.dossier.simulations')}</SectionTitle>
           {simulations.length === 0 ? (
-            <p className="mt-2 text-xs text-slate-500">No simulation runs recorded.</p>
+            <p className={cn('mt-2 text-xs', TEXT_MUTED_CLASS)}>{t('workflows.dossier.noSimulations')}</p>
           ) : (
             <ul className="mt-2 space-y-1.5">
               {simulations.map((run) => (
-                <li key={run.id} className="rounded border border-slate-200 px-2 py-1.5 text-xs">
+                <li key={run.id} className={cn('rounded border px-2 py-1.5 text-xs', BORDER_DEFAULT_CLASS)}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono font-semibold">#{run.id}</span>
                     <StatusBadge status={run.status} />
                   </div>
-                  <div className="mt-0.5 text-[10px] text-slate-500">
-                    {run.mode}
-                    {run.sourceDraftVersion ? ` · draft v${run.sourceDraftVersion}` : ''}
-                    {run.sourceRevisionId ? ` · revision #${run.sourceRevisionId}` : ''}
+                  <div className={cn('mt-0.5 text-xs', TEXT_MUTED_CLASS)}>
+                    {workflowStatusLabel(t, run.mode)}
+                    {run.sourceDraftVersion ? ` · ${interpolateOperationsTemplate(t('workflows.publish.draftVersion'), { version: run.sourceDraftVersion.toLocaleString(locale) })}` : ''}
+                    {run.sourceRevisionId ? ` · ${interpolateOperationsTemplate(t('workflows.dossier.revisionId'), { id: run.sourceRevisionId })}` : ''}
                   </div>
-                  <div className="text-[10px] text-slate-500">{formatWorkflowAuditDateTime(run.createdAt)}</div>
+                  <div className={cn('text-xs', TEXT_MUTED_CLASS)}>{formatWorkflowAuditDateTime(run.createdAt, locale)}</div>
                 </li>
               ))}
             </ul>
@@ -238,23 +234,23 @@ const DossierBody: React.FC<{
         </section>
 
         <section>
-          <SectionTitle>Validation history</SectionTitle>
+          <SectionTitle>{t('workflows.dossier.validations')}</SectionTitle>
           {validationReports.length === 0 ? (
-            <p className="mt-2 text-xs text-slate-500">No validation reports yet.</p>
+            <p className={cn('mt-2 text-xs', TEXT_MUTED_CLASS)}>{t('workflows.dossier.noValidations')}</p>
           ) : (
             <ul className="mt-2 space-y-1.5">
               {validationReports.map((report) => (
-                <li key={report.id} className="rounded border border-slate-200 px-2 py-1.5 text-xs">
+                <li key={report.id} className={cn('rounded border px-2 py-1.5 text-xs', BORDER_DEFAULT_CLASS)}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">draft v{report.draftVersion}</span>
+                    <span className="font-semibold">{interpolateOperationsTemplate(t('workflows.publish.draftVersion'), { version: report.draftVersion.toLocaleString(locale) })}</span>
                     <StatusBadge status={report.status} />
                   </div>
-                  <div className="mt-0.5 text-[10px] text-slate-500">
+                  <div className={cn('mt-0.5 text-xs', TEXT_MUTED_CLASS)}>
                     {report.validatorVersion}
-                    {report.revisionId ? ` · revision #${report.revisionId}` : ''}
-                    {report.issueCount > 0 ? ` · ${report.issueCount} issue(s)` : ''}
+                    {report.revisionId ? ` · ${interpolateOperationsTemplate(t('workflows.dossier.revisionId'), { id: report.revisionId })}` : ''}
+                    {report.issueCount > 0 ? ` · ${interpolateOperationsTemplate(t('workflows.dossier.issues'), { count: report.issueCount.toLocaleString(locale) })}` : ''}
                   </div>
-                  <div className="text-[10px] text-slate-500">{formatWorkflowAuditDateTime(report.createdAt)}</div>
+                  <div className={cn('text-xs', TEXT_MUTED_CLASS)}>{formatWorkflowAuditDateTime(report.createdAt, locale)}</div>
                 </li>
               ))}
             </ul>
@@ -271,24 +267,23 @@ export const WorkflowDossierDialog: React.FC<{
   open: boolean;
   onClose: () => void;
 }> = ({ definitionId, workflowKey, open, onClose }) => {
-  const culture = useOptionalCulture();
-  const refreshLabel = culture?.ready
-    ? culture.t('actions.refresh')
-    : CULTURE_ACTION_FALLBACK_LABELS['actions.refresh'];
+  const t = useOptionalCultureT();
+  const refreshLabel = t('actions.refresh');
+  const title = t(WORKFLOW_DOSSIER_VIEW_TITLE_KEY);
   const [dossier, setDossier] = useState<WorkflowDefinitionDossier | null>(null);
   const [inspectTarget, setInspectTarget] = useState<WorkflowInstanceInspectTarget | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setLoadFailed(false);
     try {
       const result = await workflowsApi.getDossier(definitionId);
       setDossier(result.dossier);
-    } catch (loadError) {
+    } catch {
       setDossier(null);
-      setError(loadError instanceof WorkflowsApiError ? `${loadError.code}: ${loadError.message}` : 'Failed to load workflow dossier.');
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -309,15 +304,17 @@ export const WorkflowDossierDialog: React.FC<{
   return (
     <CreateEditModalShell
       size="maximized"
+      shellClassName={loadFailed ? CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS : undefined}
       title={(
         <span className="inline-flex items-center gap-2">
           <WorkflowDossierIcon className="text-violet-600" />
-          {WORKFLOW_DOSSIER_VIEW_TITLE}
+          {title}
         </span>
       )}
+      ariaLabel={title}
       subtitle={inspectTarget
-        ? <span className="font-mono text-xs font-semibold text-slate-700">instance #{inspectTarget.id}</span>
-        : <span className="font-mono text-xs font-semibold text-slate-700">{workflowKey}</span>}
+        ? <span className={cn('text-xs font-semibold', TEXT_DEFAULT_CLASS)}>{interpolateOperationsTemplate(t('workflows.dossier.runNumber'), { id: inspectTarget.id })}</span>
+        : <bdi className={cn('font-mono text-xs font-semibold', TEXT_DEFAULT_CLASS)}>{workflowKey}</bdi>}
       onClose={onClose}
       onBackdropClick={onClose}
       gradient={!inspectTarget}
@@ -337,12 +334,12 @@ export const WorkflowDossierDialog: React.FC<{
       )}
     >
       {loading && !dossier ? (
-        <div className="flex h-48 items-center justify-center text-sm text-slate-500">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          Loading workflow dossier…
-        </div>
-      ) : error ? (
-        <div className="p-4 text-sm text-rose-700">{error}</div>
+        <p role="status" className={cn('flex h-48 items-center justify-center gap-2 text-sm', TEXT_MUTED_CLASS)}>
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          {t('workflows.dossier.loading')}
+        </p>
+      ) : loadFailed ? (
+        <QueryErrorPanel message={t('workflows.dossier.loadFailed')} onRetry={() => { void load(); }} isRetrying={loading} />
       ) : inspectTarget ? (
         <WorkflowInstanceInspectPanel
           instance={inspectTarget}

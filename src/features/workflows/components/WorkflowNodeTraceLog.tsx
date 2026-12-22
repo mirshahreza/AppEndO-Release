@@ -1,7 +1,19 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import type { TranslationFn } from '../../../core/culture/TranslationRuntime';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { isolateValue } from '../lib/isolateCode';
+import { formatWorkflowClock } from '../lib/workflowClock';
+import { workflowStatusLabel } from '../lib/workflowStatusLabel';
 import { cn } from '../../../lib/utils';
 import type { WorkflowProofEntry } from '../types';
+import {
+  BORDER_SUBTLE_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 /**
  * p-99/WFT-11 (scoped down per explicit decision: enrich the existing timeline/inspector with the
@@ -33,125 +45,146 @@ const safeParse = (json: string | null): Record<string, unknown> | null => {
 
 const truncate = (value: string, max = 80): string => (value.length > max ? `${value.slice(0, max - 1)}…` : value);
 
-/** One short, human-readable line per trace type — falls back to the raw type name for anything not
+/** Engine codes (selection mode, binding mode, wait and actor types) stay out of it: the expanded row has them.
+ * One short, human-readable line per trace type — falls back to the raw type name for anything not
  * explicitly handled here (a closed but growing registry — see `traceTypes.ts`). */
-function summarize(traceType: string, core: Record<string, unknown> | null, diagnostic: Record<string, unknown> | null): string {
-  const s = (v: unknown): string => (v === undefined || v === null ? '?' : typeof v === 'string' ? v : JSON.stringify(v));
+function summarize(
+  traceType: string,
+  core: Record<string, unknown> | null,
+  diagnostic: Record<string, unknown> | null,
+  t: TranslationFn,
+  locale?: string,
+): string {
+  const raw = (v: unknown): string => {
+    if (v === undefined || v === null) return '?';
+    if (typeof v === 'number') return v.toLocaleString(locale);
+    return typeof v === 'string' ? v : JSON.stringify(v);
+  };
+  /** Isolated, so a name such as `text.template@1` keeps its order inside a right-to-left line. */
+  const s = (v: unknown): string => (typeof v === 'number' ? raw(v) : isolateValue(raw(v)));
+  const when = (v: unknown): string => {
+    const ms = typeof v === 'string' ? Date.parse(v) : NaN;
+    return Number.isNaN(ms) ? s(v) : new Date(ms).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'medium' });
+  };
+  const versioned = (name: unknown, version: unknown): string => isolateValue(`${raw(name)}@${typeof version === 'number' ? String(version) : raw(version)}`);
+  const text = (key: string, params: Record<string, string>) => interpolateOperationsTemplate(t(`workflows.trace.s.${key}`), params);
+  const parts = (...items: Array<string | false>) => items.filter(Boolean).join(' · ');
   switch (traceType) {
     case 'EXPRESSION_EVALUATED': {
       const result = core?.result as { kind?: string; typedResult?: unknown; failureCode?: string } | undefined;
-      return result?.kind === 'FAILURE' ? `evaluation failed — ${s(result.failureCode)}` : `= ${truncate(s(result?.typedResult))}`;
+      return result?.kind === 'FAILURE' ? text('evalFailed', { code: s(result.failureCode) }) : `= ${isolateValue(truncate(raw(result?.typedResult)))}`;
     }
     case 'EDGE_SELECTED':
-      return `${s(core?.selectionMode)} → ${s(core?.selectedEdgeKey ?? core?.edgeKey)} (${truncate(s(core?.selectionReason), 60)})`;
+      return text('edge', { edge: s(core?.selectedEdgeKey ?? core?.edgeKey) });
     case 'WAIT_CREATED':
-      return `${s(core?.waitType)}${core?.eventName ? ` on "${s(core.eventName)}"` : ''}${core?.dueAt ? ` due ${s(core.dueAt)}` : ''}${core?.timeoutAt ? ` timeout ${s(core.timeoutAt)}` : ''}`;
-    case 'WAIT_SATISFIED':
-    case 'WAIT_EXPIRED':
-    case 'WAIT_CANCELLED':
-      return `${s(core?.waitType)} — ${s(core?.winnerReason)}`;
+      return parts(
+        Boolean(core?.eventName) && text('wait', { what: s(core?.eventName) }),
+        Boolean(core?.dueAt) && text('due', { time: when(core?.dueAt) }),
+        Boolean(core?.timeoutAt) && text('timeout', { time: when(core?.timeoutAt) }),
+      );
     case 'EVENT_CORRELATED':
-      return `"${s(core?.eventName)}" matched (candidate #${s(core?.candidateOrderPosition)})`;
+      return text('matched', { event: s(core?.eventName), position: s(core?.candidateOrderPosition) });
     case 'EVENT_FINAL_UNMATCHED':
-      return `"${s(core?.eventName)}" never matched — recheck window ended ${s(core?.recheckUntil)}`;
+      return text('unmatched', { event: s(core?.eventName), time: when(core?.recheckUntil) });
     case 'ACTION_RESOLVED':
-      return `${s(core?.actionKey)}@${s(core?.actionVersion)} via ${s(core?.selectedProviderId)}@${s(core?.selectedProviderVersion)} (${s(core?.bindingMode)})`;
+      return text('resolved', {
+        action: versioned(core?.actionKey, core?.actionVersion),
+        provider: versioned(core?.selectedProviderId, core?.selectedProviderVersion),
+      });
     case 'ACTION_ATTEMPT_STARTED':
     case 'ACTION_ATTEMPT_SUCCEEDED':
     case 'ACTION_ATTEMPT_CANCELLED':
-      return `attempt #${s(core?.attemptNumber)} — ${s(core?.providerIdentity)}`;
+      return text('attempt', { number: s(core?.attemptNumber), detail: s(core?.providerIdentity) });
     case 'ACTION_ATTEMPT_FAILED':
     case 'ACTION_ATTEMPT_UNKNOWN':
-      return `attempt #${s(core?.attemptNumber)} — ${s(core?.machineErrorCode)}`;
+      return text('attempt', { number: s(core?.attemptNumber), detail: s(core?.machineErrorCode) });
     case 'ACTION_RETRY_SCHEDULED':
-      return `attempt #${s(core?.attemptNumber)} next eligible ${s(core?.nextEligibleAt)} (${s(core?.matchedRetrySelectorIdentity)})`;
+      return text('retry', { number: s(core?.attemptNumber), time: when(core?.nextEligibleAt) });
     case 'PARALLEL_SPLIT_CREATED':
     case 'PARALLEL_JOIN_ARRIVAL':
     case 'PARALLEL_JOIN_WON':
     case 'PARALLEL_SIBLINGS_CANCELLED':
-      return `split "${s(core?.splitNodeKey)}" → join "${s(core?.joinNodeKey)}"`;
-    case 'WORK_ITEM_CREATED':
-    case 'WORK_ITEM_CLAIMED':
-    case 'WORK_ITEM_REASSIGNED':
-    case 'WORK_ITEM_CANCELLED':
-    case 'WORK_ITEM_FAILED':
-      return `${s(core?.workItemType)} — ${s(core?.transitionType)} (${s(core?.actorType)})`;
+      return text('branches', { from: s(core?.splitNodeKey), to: s(core?.joinNodeKey) });
     case 'WORK_ITEM_COMPLETED':
-      return `${s(core?.workItemType)} — outcome "${s(core?.outcomeKey)}"`;
-    case 'WORK_ITEM_ESCALATION_STARTED':
-    case 'WORK_ITEM_ESCALATION_SUCCEEDED':
-    case 'WORK_ITEM_ESCALATION_FAILED':
-      return `${s(core?.workItemType)} escalation`;
+      return text('outcome', { outcome: s(core?.outcomeKey) });
     case 'RECOVERY_CLAIMED':
-      return `${s(core?.recoveryPathClassification)} — prior lease expiry ${s(core?.priorLeaseExpiry)}`;
-    case 'SUBFLOW_STARTED':
-      return 'child instance started';
+      return text('lease', { time: when(core?.priorLeaseExpiry) });
     case 'SUBFLOW_COMPLETED':
-      return diagnostic?.childInstanceStatus ? `child instance ${s(diagnostic.childInstanceStatus)}` : 'child instance completed';
+      return diagnostic?.childInstanceStatus ? text('child', { status: workflowStatusLabel(t, raw(diagnostic.childInstanceStatus)) }) : '';
     case 'LATE_ACTION_RESULT_IGNORED':
-      return `ignored — ${s(core?.ignoredSettlementClassification)} (attempt persisted ${s(core?.persistedTerminalAttemptStatus)})`;
+      return text('ignored', { reason: s(core?.ignoredSettlementClassification), status: s(core?.persistedTerminalAttemptStatus) });
     case 'INSTANCE_FAILED':
     case 'ENGINE_INVARIANT':
-      return `${s(core?.machineErrorCode)} — caused by ${s(core?.causalIdentity)}`;
+      return text('cause', { code: s(core?.machineErrorCode), cause: s(core?.causalIdentity) });
     case 'COMPENSATION_STARTED':
     case 'COMPENSATION_SUCCEEDED':
-      return `${s(core?.compensatedNodeKey)} — ${s(core?.actionKey)}@${s(core?.actionVersion)}`;
+      return parts(s(core?.compensatedNodeKey), versioned(core?.actionKey, core?.actionVersion));
     case 'COMPENSATION_FAILED':
-      return `${s(core?.compensatedNodeKey)} — ${s(core?.errorCode)}`;
+      return parts(s(core?.compensatedNodeKey), s(core?.errorCode));
     case 'SAGA_COMPENSATION_COMPLETED':
-      return `${s(core?.compensatedCount)} compensated, ${s(core?.failedCount)} failed`;
+      return text('compensated', { done: s(core?.compensatedCount), failed: s(core?.failedCount) });
     default:
       return '';
   }
 }
 
-const formatClock = (iso: string | null): string => {
+/** Translated name of a log entry. A type without a text keeps its technical name. */
+const traceTypeLabel = (t: TranslationFn, traceType: string): string => {
+  const key = `workflows.trace.type.${traceType}`;
+  const label = t(key);
+  return label === key ? traceType : label;
+};
+
+const formatClock = (iso: string | null, locale?: string): string => {
   if (!iso) return '';
   const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? '' : new Date(ms).toISOString().slice(11, 23);
+  return Number.isNaN(ms) ? '' : formatWorkflowClock(ms, locale);
 };
 
 const TraceRow: React.FC<{ entry: WorkflowProofEntry }> = ({ entry }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   const [expanded, setExpanded] = useState(false);
   const core = safeParse(entry.corePayloadJson);
   const diagnostic = safeParse(entry.diagnosticPayloadJson);
-  const summary = summarize(entry.traceType, core, diagnostic);
+  const summary = summarize(entry.traceType, core, diagnostic, t, locale);
   const hasDetail = core !== null || diagnostic !== null;
 
   return (
-    <li className="border-b border-slate-100 last:border-b-0">
+    <li className={`border-b last:border-b-0 ${BORDER_SUBTLE_CLASS}`}>
       <button
         type="button"
         onClick={() => hasDetail && setExpanded((v) => !v)}
-        className={cn('flex w-full items-start gap-1.5 px-2 py-1.5 text-left', hasDetail && 'hover:bg-slate-50')}
+        className={cn('flex w-full items-start gap-1.5 px-2 py-1.5 text-start', hasDetail && 'hover:bg-slate-50')}
+        aria-expanded={hasDetail ? expanded : undefined}
         disabled={!hasDetail}
       >
         {hasDetail ? (
-          expanded ? <ChevronDown className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" /> : <ChevronRight className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" />
+          expanded ? <ChevronDown className={`mt-0.5 h-3 w-3 shrink-0 ${TEXT_MUTED_CLASS}`} /> : <ChevronRight className={`mt-0.5 h-3 w-3 shrink-0 rtl:-scale-x-100 ${TEXT_MUTED_CLASS}`} />
         ) : (
           <span className="mt-0.5 h-3 w-3 shrink-0" />
         )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className={cn('rounded border px-1 py-0 text-[9px] font-semibold uppercase tracking-wide', traceTypeToneClass(entry.traceType))}>{entry.traceType}</span>
-            <span className="font-mono text-[9px] text-slate-400">#{entry.sequenceNumber}</span>
-            {entry.createdAt ? <span className="font-mono text-[9px] text-slate-400">{formatClock(entry.createdAt)}</span> : null}
+            <span className={cn('rounded border px-1 py-0 text-xs font-semibold', traceTypeToneClass(entry.traceType))} title={entry.traceType}>{traceTypeLabel(t, entry.traceType)}</span>
+            <span className={`text-xs tabular-nums ${TEXT_MUTED_CLASS}`}>#{entry.sequenceNumber.toLocaleString(locale)}</span>
+            {entry.createdAt ? <span className={`text-xs tabular-nums ${TEXT_MUTED_CLASS}`}>{formatClock(entry.createdAt, locale)}</span> : null}
           </div>
-          {summary ? <p className="mt-0.5 truncate text-[11px] text-slate-600">{summary}</p> : null}
+          {summary ? <p className={`mt-0.5 break-words text-xs ${TEXT_SECONDARY_CLASS}`}><bdi>{summary}</bdi></p> : null}
         </div>
       </button>
       {expanded ? (
         <div className="space-y-1 px-2 pb-2 ps-6">
           {core ? (
             <div>
-              <div className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">Core evidence</div>
-              <pre className="overflow-x-auto rounded bg-slate-50 p-1.5 font-mono text-[10px] text-slate-700">{JSON.stringify(core, null, 2)}</pre>
+              <div className={`text-xs font-semibold ${TEXT_MUTED_CLASS}`}>{t('workflows.form.traceCore')}</div>
+              <pre dir="ltr" className={`overflow-x-auto rounded bg-slate-50 p-1.5 font-mono text-xs ${TEXT_DEFAULT_CLASS}`}>{JSON.stringify(core, null, 2)}</pre>
             </div>
           ) : null}
           {diagnostic ? (
             <div>
-              <div className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">Diagnostic</div>
-              <pre className="overflow-x-auto rounded bg-slate-50 p-1.5 font-mono text-[10px] text-slate-700">{JSON.stringify(diagnostic, null, 2)}</pre>
+              <div className={`text-xs font-semibold ${TEXT_MUTED_CLASS}`}>{t('workflows.form.traceDiagnostic')}</div>
+              <pre dir="ltr" className={`overflow-x-auto rounded bg-slate-50 p-1.5 font-mono text-xs ${TEXT_DEFAULT_CLASS}`}>{JSON.stringify(diagnostic, null, 2)}</pre>
             </div>
           ) : null}
         </div>
@@ -163,14 +196,15 @@ const TraceRow: React.FC<{ entry: WorkflowProofEntry }> = ({ entry }) => {
 /** Chronological (by `sequenceNumber`) trace log for one node instance — every durable evidence row
  * AppEndO recorded for it, with a one-line human summary and an expandable raw-JSON view per row. */
 export const WorkflowNodeTraceLog: React.FC<{ entries: WorkflowProofEntry[] }> = ({ entries }) => {
+  const t = useOptionalCultureT();
   const sorted = [...entries].sort((a, b) => a.sequenceNumber - b.sequenceNumber);
 
   if (sorted.length === 0) {
-    return <p className="px-2 py-1.5 text-[11px] text-slate-400">No trace evidence recorded for this node yet.</p>;
+    return <p className={`px-2 py-1.5 text-xs ${TEXT_MUTED_CLASS}`}>{t('workflows.trace.empty')}</p>;
   }
 
   return (
-    <ul className="rounded border border-slate-100">
+    <ul className={`rounded border ${BORDER_SUBTLE_CLASS}`}>
       {sorted.map((entry) => (
         <TraceRow key={`${entry.sequenceNumber}`} entry={entry} />
       ))}

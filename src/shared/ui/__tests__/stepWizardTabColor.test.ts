@@ -5,6 +5,8 @@ import {
   resolveStepWizardTabColorMode,
 } from '../stepWizardTabColor';
 
+import { TEXT_SECONDARY_CLASS } from '../neutralTones';
+
 describe('stepWizardTabColor', () => {
   it('defaults omitted and theme to the accent wash recipe', () => {
     expect(resolveStepWizardTabColorMode(undefined)).toBe('theme');
@@ -32,6 +34,20 @@ describe('stepWizardTabColor', () => {
     const unselected = resolveStepWizardTabAppearance('gray', 'unselected', true);
     expect(unselected.className).toContain('text-text-nav');
     expect(unselected.className).toContain('hover:bg-slate-50/80');
+  });
+
+  it('keeps steps ahead neutral, unlike the steps already passed', () => {
+    const passed = resolveStepWizardTabAppearance('theme', 'unselected', true);
+    const upcoming = resolveStepWizardTabAppearance('theme', 'upcoming', true);
+    expect(upcoming.className).toContain(TEXT_SECONDARY_CLASS);
+    expect(upcoming.className).not.toContain('--app-nav-group-header-text');
+    expect(passed.className).not.toContain(TEXT_SECONDARY_CLASS);
+  });
+
+  it('accepts any CSS color, not only hex', () => {
+    const look = resolveStepWizardTabAppearance({ selected: 'var(--brand)', unselected: 'rgb(1 2 3)' }, 'selected', false);
+    expect(look.style?.['--step-tab-fill']).toBe('color-mix(in srgb, var(--brand) 22%, white)');
+    expect(look.style?.['--step-tab-ink']).toBe('color-mix(in srgb, var(--brand) 45%, black)');
   });
 
   it('custom pair paints mild washes from the two hexes', () => {

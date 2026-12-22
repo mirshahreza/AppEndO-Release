@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import type { NavigationManifest } from '../../../shared/api/contracts/platform/navigation';
 import { isBuiltInNavigationId } from '../../../shared/api/contracts/platform/navigation';
 import { useComponentDesignerDraftsQuery } from '../../../shared/api/queries/component-designer';
@@ -24,6 +26,7 @@ import {
 import {
   parseNavigationManifestJson,
   serializeNavigationManifest,
+  type NavigationManifestJsonFailure,
 } from '../lib/navigationManifestJson';
 import { normalizeNavigationManifestPageKeys } from '../lib/navigationManifestPageKeys';
 import {
@@ -40,6 +43,7 @@ export type NavigationEditorMode = 'tree' | 'json';
 export type NavigationManifestEditorModel = ReturnType<typeof useNavigationManifestEditor>;
 
 export function useNavigationManifestEditor(editorId: string | null) {
+  const t = useOptionalCultureT();
   const queryClient = useQueryClient();
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -95,6 +99,11 @@ export function useNavigationManifestEditor(editorId: string | null) {
     );
   }, [detailQuery.data, designerDraftsQuery.data, draft]);
 
+  const jsonErrorText = useCallback((failure: NavigationManifestJsonFailure) => {
+    const text = interpolateOperationsTemplate(t(`navigations.json.${failure.code}`), { id: editorId ?? '' });
+    return failure.code === 'invalid' ? `${text}\n${failure.error}` : text;
+  }, [editorId, t]);
+
   const setWorkingManifest = useCallback((next: NavigationManifest) => {
     setDraft(next);
   }, []);
@@ -132,7 +141,7 @@ export function useNavigationManifestEditor(editorId: string | null) {
 
       const result = parseNavigationManifestJson(jsonText, editorId);
       if (!result.ok) {
-        setJsonError(result.error);
+        setJsonError(jsonErrorText(result));
         return;
       }
 
@@ -140,7 +149,7 @@ export function useNavigationManifestEditor(editorId: string | null) {
       setJsonError(null);
       setEditorModeState('tree');
     },
-    [editorId, editorMode, jsonText, setWorkingManifest, workingManifest],
+    [editorId, editorMode, jsonErrorText, jsonText, setWorkingManifest, workingManifest],
   );
 
   const handleJsonTextChange = useCallback(
@@ -150,14 +159,14 @@ export function useNavigationManifestEditor(editorId: string | null) {
 
       const result = parseNavigationManifestJson(next, editorId);
       if (!result.ok) {
-        setJsonError(result.error);
+        setJsonError(jsonErrorText(result));
         return;
       }
 
       setJsonError(null);
       setWorkingManifest(result.manifest);
     },
-    [editorId, setWorkingManifest],
+    [editorId, jsonErrorText, setWorkingManifest],
   );
 
   const saveEditor = useCallback(async () => {
@@ -170,7 +179,7 @@ export function useNavigationManifestEditor(editorId: string | null) {
     if (editorMode === 'json') {
       const result = parseNavigationManifestJson(jsonText, editorId);
       if (!result.ok) {
-        setFormError(result.error);
+        setFormError(jsonErrorText(result));
         return;
       }
       manifestToSave = result.manifest;
@@ -185,11 +194,7 @@ export function useNavigationManifestEditor(editorId: string | null) {
       setDraft(null);
       await invalidateAfterMutation();
     } catch (caught) {
-      setFormError(
-        isApiError(caught)
-          ? formatApiErrorMessage(caught)
-          : 'Failed to save navigation manifest.',
-      );
+      setFormError(formatDeleteErrorMessage(caught, t, 'navigations.saveFailed'));
       throw caught;
     } finally {
       setIsSaving(false);
@@ -199,8 +204,10 @@ export function useNavigationManifestEditor(editorId: string | null) {
     editorMode,
     invalidateAfterMutation,
     isEditorReadOnly,
+    jsonErrorText,
     jsonText,
     setWorkingManifest,
+    t,
     workingManifest,
   ]);
 
@@ -311,19 +318,19 @@ export function useNavigationManifestEditor(editorId: string | null) {
     () => ({
       addGroup: () => {
         if (!workingManifest || isEditorReadOnly) return;
-        setWorkingManifest(addNavigationGroup(workingManifest, 'New group'));
+        setWorkingManifest(addNavigationGroup(workingManifest, t('navigations.newGroup')));
       },
 
       addItem: (groupIndex: number, parentItemPath: number[] = []) => {
         if (!workingManifest || isEditorReadOnly) return;
         setWorkingManifest(
-          addNavigationItem(workingManifest, groupIndex, parentItemPath),
+          addNavigationItem(workingManifest, groupIndex, parentItemPath, t('navigations.newItem')),
         );
       },
 
       addItemAtSelection: () => {
         if (!workingManifest || isEditorReadOnly) return;
-        setWorkingManifest(addNavigationItemAtSelection(workingManifest, selection));
+        setWorkingManifest(addNavigationItemAtSelection(workingManifest, selection, t('navigations.newItem')));
       },
 
       removeGroup: (groupIndex: number) => {
@@ -368,7 +375,7 @@ export function useNavigationManifestEditor(editorId: string | null) {
         }
       },
     }),
-    [detailQuery.data, editorMode, isEditorReadOnly, selection, setWorkingManifest, workingManifest],
+    [detailQuery.data, editorMode, isEditorReadOnly, selection, setWorkingManifest, t, workingManifest],
   );
 
   const isEditorDirty = draft != null;

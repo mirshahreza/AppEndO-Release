@@ -22,37 +22,74 @@ import { getDataSources } from '../../../domain/component-designer/bindingRegist
 import { collectRegionBindingHealth } from '../../../domain/component-designer/bindingDiagnostics';
 import { getNodeRegionDataSourceRef } from '../../../domain/component-designer/bindingRegionEngine';
 import { AppSurfaceBox } from '../../../shared/ui/AppSurfaceBox';
-import { StepWizardShell, type StepWizardStepDef } from '../../../shared/ui/StepWizardShell';
+import { StepWizardShell } from '../../../shared/ui/StepWizardShell';
 import { DesignerDialogHostContext } from '../../../shared/ui/designerDialogHostContext';
-import { UiCheckbox, UiSelect } from '../../../shared/ui';
+import { FormSection, UiCheckbox, UiCheckboxChoiceGroup, UiSelect } from '../../../shared/ui';
+import { NativeButton } from '../../../shared/ui/NativeButton';
+import {
+  BORDER_DEFAULT_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
+import { cn } from '../../../lib/utils';
 import { BindingHealthSummary } from './BindingHealthSummary';
 import { BindingResourceQuickConnect } from './BindingResourceQuickConnect';
-import { NESTED_LAYER_DIVIDER_CLASS } from '../../../shared/ui/surfaceClasses';
+import {
+  buildWizardSteps,
+  SubmitTarget,
+  useWizardText,
+  WizardCode,
+  WizardFacts,
+  WizardNotice,
+  WizardStepError,
+  useWizardOpening,
+} from './bindingWizardParts';
 
-const WIZARD_STEPS: readonly StepWizardStepDef[] = [
-  {
-    title: 'Connect',
-    icon: Wand2,
-    description: 'Choose what this form does and connect it to an API resource.',
-  },
-  {
-    title: 'Map fields',
-    icon: Link2,
-    description: 'We auto-match inputs to resource fields — adjust anything that looks wrong.',
-  },
-  {
-    title: 'Done',
-    icon: ClipboardCheck,
-    description: 'Review the request preview and apply.',
-  },
-];
+const WIZARD_STEPS = [
+  ['connect', Wand2],
+  ['mapFields', Link2],
+  ['done', ClipboardCheck],
+] as const;
 
-const SUCCESS_OPTIONS: Array<{ value: Exclude<FormBindingSuccessBehavior, 'none'>; label: string }> = [
-  { value: 'refresh', label: 'Refresh data after save (recommended)' },
-  { value: 'toast', label: 'Show success toast' },
-  { value: 'reset', label: 'Reset form fields' },
-  { value: 'close', label: 'Close dialog' },
-];
+const MAPPING_ROW_CLASS = 'grid grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 px-3 py-2';
+
+const SUCCESS_OPTIONS: ReadonlyArray<Exclude<FormBindingSuccessBehavior, 'none'>> = ['refresh', 'toast', 'reset', 'close'];
+
+const ScenarioCards: React.FC<{
+  scenarios: readonly FormBindingScenario[];
+  value: FormBindingScenario;
+  onChange: (scenario: FormBindingScenario) => void;
+}> = ({ scenarios, value, onChange }) => {
+  const { t } = useWizardText();
+  return (
+    <div className="grid gap-2 sm:grid-cols-3">
+      {scenarios.map((scenario) => (
+        <NativeButton
+          key={scenario}
+          aria-pressed={value === scenario}
+          className={cn(
+            'rounded-lg border p-3 text-start transition-colors',
+            value === scenario
+              ? 'border-primary-500 bg-primary-subtle ring-1 ring-primary-500'
+              : cn(BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS, 'hover:border-primary-500'),
+          )}
+          onClick={() => onChange(scenario)}
+        >
+          <span className={cn('block text-sm font-semibold', TEXT_STRONG_CLASS)}>
+            {t(`designer.binding.formWizard.scenario.${scenario}.title`)}
+          </span>
+          <span className={cn('mt-1 block text-xs', TEXT_SECONDARY_CLASS)}>
+            {t(`designer.binding.formWizard.scenario.${scenario}.hint`)}
+          </span>
+        </NativeButton>
+      ))}
+    </div>
+  );
+};
 
 type BindingFormWizardDialogProps = {
   open: boolean;
@@ -71,6 +108,7 @@ export const BindingFormWizardDialog: React.FC<BindingFormWizardDialogProps> = (
   bindingDefinitions,
   dispatch,
 }) => {
+  const { t, text } = useWizardText();
   const dataSourceOptions = React.useMemo(
     () => Object.values(getDataSources(bindingDefinitions)),
     [bindingDefinitions],
@@ -86,6 +124,7 @@ export const BindingFormWizardDialog: React.FC<BindingFormWizardDialogProps> = (
   );
   const [successBehaviors, setSuccessBehaviors] = React.useState<Array<Exclude<FormBindingSuccessBehavior, 'none'>>>(['refresh']);
   const [validationError, setValidationError] = React.useState<string | null>(null);
+  const [isConnecting, setIsConnecting] = React.useState(false);
   const [quickConnectSession, setQuickConnectSession] = React.useState(0);
 
   const bindableFieldNodes = React.useMemo(
@@ -102,8 +141,9 @@ export const BindingFormWizardDialog: React.FC<BindingFormWizardDialogProps> = (
     [bindableFieldNodes, bindingDefinitions.dataSources, dataSourceId, fieldMappings],
   );
 
+  const isOpening = useWizardOpening(open, regionNode.id);
   React.useEffect(() => {
-    if (!open) {
+    if (!isOpening()) {
       return;
     }
 
@@ -122,7 +162,7 @@ export const BindingFormWizardDialog: React.FC<BindingFormWizardDialogProps> = (
     setSuccessBehaviors(['refresh']);
     setValidationError(null);
     setQuickConnectSession((current) => current + 1);
-  }, [open, regionNode.id, document, bindingDefinitions, dataSourceOptions]);
+  }, [isOpening, regionNode.id, document, bindingDefinitions, dataSourceOptions]);
 
   React.useEffect(() => {
     if (!open || !dataSourceId) {
@@ -167,12 +207,12 @@ export const BindingFormWizardDialog: React.FC<BindingFormWizardDialogProps> = (
 
   const validateStep = (stepIndex: number): boolean => {
     if (stepIndex === 0 && !dataSourceId.trim()) {
-      setValidationError('Connect an API path or select a resource before continuing.');
+      setValidationError(t('designer.binding.formWizard.validation.connectFirst'));
       return false;
     }
 
     if (stepIndex === 1 && fieldMappings.filter((mapping) => mapping.enabled && mapping.column.trim()).length === 0) {
-      setValidationError('Enable at least one field mapping.');
+      setValidationError(t('designer.binding.formWizard.validation.enableMapping'));
       return false;
     }
 
@@ -200,7 +240,7 @@ export const BindingFormWizardDialog: React.FC<BindingFormWizardDialogProps> = (
 
   const handleApply = () => {
     if (!dataSourceId.trim()) {
-      setValidationError('Resource is required.');
+      setValidationError(t('designer.binding.formWizard.validation.connectFirst'));
       setStep(0);
       return;
     }
@@ -259,10 +299,11 @@ export const BindingFormWizardDialog: React.FC<BindingFormWizardDialogProps> = (
     <DesignerDialogHostContext.Provider value>
       <StepWizardShell
       size="5xl"
-      title="Connect Form to API"
+      title={t('designer.binding.formWizard.title')}
       titleIcon={Wand2}
-      subtitle="3 quick steps — resource, field mapping, and save behavior"
-      steps={WIZARD_STEPS}
+      subtitle={t('designer.binding.formWizard.subtitle')}
+      steps={buildWizardSteps(t, 'designer.binding.formWizard', WIZARD_STEPS)}
+      isBusy={isConnecting}
       step={step}
       onStepChange={(next) => {
         setValidationError(null);
@@ -273,71 +314,39 @@ export const BindingFormWizardDialog: React.FC<BindingFormWizardDialogProps> = (
       onNext={handleNext}
       bodyInnerClassName={step === 1 ? '!overflow-hidden flex flex-col min-h-0' : undefined}
       finalStepAction={{
-        label: 'Apply & connect',
-        icon: <Link2 className="h-3.5 w-3.5" strokeWidth={2} />,
+        label: t('designer.binding.formWizard.finalAction'),
+        icon: <Link2 className="h-3.5 w-3.5" aria-hidden />,
         onClick: handleApply,
         disabled: !dataSourceId.trim() || mappedFieldCount === 0,
       }}
     >
-      {validationError ? (
-        <div className="mb-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-          {validationError}
-        </div>
-      ) : null}
+      <WizardStepError message={validationError} />
 
       {step === 0 ? (
         <div className="flex flex-col gap-4">
-          <AppSurfaceBox tone="violet" title="What should this form do?">
-            <div className="grid gap-2 sm:grid-cols-3">
-              {FORM_BINDING_PRIMARY_SCENARIOS.map((option) => {
-                const isSelected = scenario === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className={`rounded-lg border p-3 text-left transition-colors ${isSelected
-                      ? 'border-indigo-300 bg-indigo-50/70 ring-1 ring-indigo-200'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80'
-                    }`}
-                    onClick={() => setScenario(option.value)}
-                  >
-                    <span className="block text-sm font-semibold text-slate-800">{option.label}</span>
-                    <span className="mt-1 block text-xs leading-snug text-slate-500">{option.hint}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              className="mt-2 ps-[4px] text-[11px] font-medium text-indigo-600 hover:text-indigo-700"
+          <FormSection title={t('designer.binding.formWizard.whatShouldFormDo')}>
+            <ScenarioCards
+              scenarios={FORM_BINDING_PRIMARY_SCENARIOS.map((option) => option.value)}
+              value={scenario}
+              onChange={setScenario}
+            />
+            <NativeButton
+              className="py-1 ps-[4px] text-xs font-semibold text-primary-700 hover:underline"
+              aria-expanded={showAdvancedScenarios}
               onClick={() => setShowAdvancedScenarios((current) => !current)}
             >
-              {showAdvancedScenarios ? 'Hide advanced scenarios' : 'More scenarios…'}
-            </button>
-
+              {t(showAdvancedScenarios
+                ? 'designer.binding.formWizard.hideAdvancedScenarios'
+                : 'designer.binding.formWizard.moreScenarios')}
+            </NativeButton>
             {showAdvancedScenarios ? (
-              <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                {FORM_BINDING_ADVANCED_SCENARIOS.map((option) => {
-                  const isSelected = scenario === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={`rounded-lg border p-2.5 text-left transition-colors ${isSelected
-                        ? 'border-indigo-300 bg-indigo-50/70 ring-1 ring-indigo-200'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                      }`}
-                      onClick={() => setScenario(option.value)}
-                    >
-                      <span className="block text-xs font-semibold text-slate-800">{option.label}</span>
-                      <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">{option.hint}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <ScenarioCards
+                scenarios={FORM_BINDING_ADVANCED_SCENARIOS.map((option) => option.value)}
+                value={scenario}
+                onChange={setScenario}
+              />
             ) : null}
-          </AppSurfaceBox>
+          </FormSection>
 
           <BindingResourceQuickConnect
             key={quickConnectSession}
@@ -348,152 +357,119 @@ export const BindingFormWizardDialog: React.FC<BindingFormWizardDialogProps> = (
             onDataSourceIdChange={setDataSourceId}
             onQuickEndpointChange={setQuickEndpoint}
             onCreateResource={upsertDataSource}
+            onBusyChange={setIsConnecting}
           />
         </div>
       ) : null}
 
       {step === 1 ? (
-        <AppSurfaceBox
-          tone="cyan"
-          title="Input → record field"
-          headerExtra={(
-            <span className="text-[10px] font-medium text-slate-500">
-              {mappedFieldCount} mapped automatically
-            </span>
-          )}
-          fill
-          bodyClassName="!p-0"
-        >
-          {fieldMappings.length === 0 ? (
-            <div className="space-y-2 p-4 text-center text-xs text-slate-600">
-              <p className="font-semibold text-slate-800">No form inputs on the canvas yet.</p>
-              <p>
-                For an empty form, use toolbar <span className="font-semibold">Build form from API</span> (wand icon)
-                instead of this wizard — it creates inputs and bindings together.
-              </p>
-              <p className="text-slate-500">
-                Use <span className="font-semibold">Connect to API</span> only when the form already has input controls.
-              </p>
-            </div>
-          ) : (
+        fieldMappings.length === 0 ? (
+          <WizardNotice tone="info">
+            <p className={cn('font-semibold', TEXT_STRONG_CLASS)}>{t('designer.binding.formWizard.noInputsTitle')}</p>
+            <p className="mt-1">{t('designer.binding.formWizard.noInputsHint')}</p>
+          </WizardNotice>
+        ) : (
+          <AppSurfaceBox
+            title={t('designer.binding.formWizard.mapFieldsTitle')}
+            headerExtra={(
+              <span className={cn('text-xs', TEXT_MUTED_CLASS)}>
+                {text('designer.binding.formWizard.mappedCount', { count: mappedFieldCount })}
+              </span>
+            )}
+            fill
+            bodyClassName="!p-0"
+          >
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              <div className="grid shrink-0 grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-2 border-b border-slate-200 bg-slate-50/90 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-600">
-                <span>Map</span>
-                <span>Input</span>
-                <span>Record field</span>
+              <div className={cn(MAPPING_ROW_CLASS, 'shrink-0 border-b text-xs font-semibold', BORDER_DEFAULT_CLASS, TEXT_MUTED_CLASS)}>
+                <span>{t('designer.binding.formWizard.columnMap')}</span>
+                <span>{t('designer.binding.formWizard.columnInput')}</span>
+                <span>{t('designer.binding.formWizard.columnRecordField')}</span>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-2">
-                <div className="space-y-2">
-                  {fieldMappings.map((mapping) => {
-                    const bindable = document.nodes[mapping.nodeId];
-                    const label = typeof bindable?.props.label === 'string'
-                      ? bindable.props.label
-                      : mapping.nodeId;
+              <div className={cn('min-h-0 flex-1 divide-y overflow-y-auto', DIVIDE_SUBTLE_CLASS)}>
+                {fieldMappings.map((mapping) => {
+                  const bindable = document.nodes[mapping.nodeId];
+                  const label = typeof bindable?.props.label === 'string'
+                    ? bindable.props.label
+                    : mapping.nodeId;
 
-                    return (
-                      <div
-                        key={mapping.nodeId}
-                        className={`grid grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 rounded-lg ${NESTED_LAYER_DIVIDER_CLASS} bg-white px-2 py-2`}
+                  return (
+                    <div key={mapping.nodeId} className={MAPPING_ROW_CLASS}>
+                      <UiCheckbox
+                        checked={mapping.enabled}
+                        onChange={(event) => updateFieldMapping(mapping.nodeId, { enabled: event.target.checked })}
+                        ariaLabel={text('designer.binding.formWizard.mapFieldAria', { label })}
+                      />
+                      <span className={cn('truncate text-sm', TEXT_DEFAULT_CLASS)}><bdi>{label}</bdi></span>
+                      <UiSelect
+                        size="sm"
+                        nested
+                        className="w-full"
+                        placeholder={t('designer.binding.formWizard.selectField')}
+                        value={mapping.column}
+                        disabled={!mapping.enabled}
+                        onChange={(event) => updateFieldMapping(mapping.nodeId, { column: event.target.value })}
+                        ariaLabel={text('designer.binding.formWizard.recordFieldFor', { label })}
                       >
-                        <UiCheckbox
-                          checked={mapping.enabled}
-                          onChange={(event) => updateFieldMapping(mapping.nodeId, { enabled: event.target.checked })}
-                          aria-label={`Map ${label}`}
-                        />
-                        <span className="truncate text-sm text-slate-700">{label}</span>
-                        <UiSelect
-                          size="sm"
-                          nested
-                          className="w-full"
-                          placeholder="Select field…"
-                          value={mapping.column}
-                          disabled={!mapping.enabled}
-                          onChange={(event) => updateFieldMapping(mapping.nodeId, { column: event.target.value })}
-                        >
-                          {availableColumns.length === 0 ? (
-                            <option value={mapping.column}>{mapping.column || mapping.fieldKey}</option>
-                          ) : (
-                            availableColumns.map((column) => (
-                              <option key={`${mapping.nodeId}:${column}`} value={column}>{column}</option>
-                            ))
-                          )}
-                        </UiSelect>
-                      </div>
-                    );
-                  })}
-                </div>
+                        {availableColumns.length === 0 ? (
+                          <option value={mapping.column}>{mapping.column || mapping.fieldKey}</option>
+                        ) : (
+                          availableColumns.map((column) => (
+                            <option key={`${mapping.nodeId}:${column}`} value={column}>{column}</option>
+                          ))
+                        )}
+                      </UiSelect>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          )}
-        </AppSurfaceBox>
+          </AppSurfaceBox>
+        )
       ) : null}
 
       {step === 2 ? (
         <div className="flex flex-col gap-3">
           {!skipsSubmitStep ? (
-            <AppSurfaceBox tone="emerald" title="After save">
-              <p className="text-xs leading-relaxed text-slate-600">
-                Submit uses the mapped fields automatically — no manual payload wiring needed.
-              </p>
-              <div className="mt-3">
-                <div className="flex flex-col gap-[2px]">
-                  <span className="ps-[4px] text-xs text-slate-500">After save (combine any)</span>
-                  <div className={`mt-[2px] flex flex-col gap-1.5 rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-white px-2.5 py-2`}>
-                    {SUCCESS_OPTIONS.map((option) => {
-                      const checked = successBehaviors.includes(option.value);
-                      return (
-                        <label key={option.value} className="flex items-center gap-2 text-xs text-slate-700">
-                          <UiCheckbox
-                            size="sm"
-                            checked={checked}
-                            onChange={() => {
-                              setSuccessBehaviors((current) => (
-                                checked
-                                  ? current.filter((entry) => entry !== option.value)
-                                  : [...current, option.value]
-                              ));
-                            }}
-                          />
-                          <span>{option.label}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                  <span className="ps-[4px] text-[11px] text-slate-500">
-                    Leave all unchecked for no extra action. Close only works when the form is inside a Modal/Drawer.
-                  </span>
-                </div>
-              </div>
-            </AppSurfaceBox>
+            <FormSection title={t('designer.binding.formWizard.afterSave')}>
+              <p className={cn('ps-[4px] text-sm', TEXT_SECONDARY_CLASS)}>{t('designer.binding.formWizard.afterSaveHint')}</p>
+              <UiCheckboxChoiceGroup
+                idPrefix="form-wizard-success"
+                options={SUCCESS_OPTIONS.map((value) => ({
+                  id: value,
+                  label: t(`designer.binding.formWizard.success.${value}`),
+                  checked: successBehaviors.includes(value),
+                  onChange: (checked: boolean) => setSuccessBehaviors((current) => (
+                    checked
+                      ? [...current.filter((entry) => entry !== value), value]
+                      : current.filter((entry) => entry !== value)
+                  )),
+                }))}
+              />
+            </FormSection>
           ) : (
-            <AppSurfaceBox tone="slate" title="No submit action">
-              <p className="text-xs leading-relaxed text-slate-600">
-                This scenario loads data only. Add search or navigation actions under Interactions if needed.
-              </p>
-            </AppSurfaceBox>
+            <WizardNotice tone="info">{t('designer.binding.formWizard.noSubmitHint')}</WizardNotice>
           )}
 
           <BindingHealthSummary summary={health} />
 
-          <AppSurfaceBox tone="violet" title="Request preview">
-            {preview.loadEndpoint ? (
-              <p className="text-xs text-slate-700">
-                <span className="font-semibold text-slate-800">Load:</span>{' '}
-                <span className="font-mono text-[11px]">GET {preview.loadEndpoint}</span>
-              </p>
-            ) : null}
-            {!skipsSubmitStep ? (
-              <p className="mt-2 text-xs text-slate-700">
-                <span className="font-semibold text-slate-800">Submit:</span>{' '}
-                <span className="font-mono text-[11px]">{preview.submitMethod} {preview.submitEndpoint}</span>
-              </p>
-            ) : null}
-            <p className="mt-2 text-xs text-slate-700">
-              <span className="font-semibold text-slate-800">Body:</span>
-              {' '}
-              mapped from {preview.mappedFieldCount} field{preview.mappedFieldCount === 1 ? '' : 's'}
-            </p>
-          </AppSurfaceBox>
+          <FormSection title={t('designer.binding.formWizard.requestPreview')} divided>
+            <WizardFacts
+              facts={[
+                ...(preview.loadEndpoint ? [{
+                  label: t('designer.binding.formWizard.factLoad'),
+                  value: <WizardCode>GET {preview.loadEndpoint}</WizardCode>,
+                }] : []),
+                ...(!skipsSubmitStep ? [{
+                  label: t('designer.binding.formWizard.factSubmit'),
+                  value: <SubmitTarget method={preview.submitMethod} endpoint={preview.submitEndpoint} createEndpoint={preview.submitCreateEndpoint} />,
+                }] : []),
+                {
+                  label: t('designer.binding.formWizard.factBody'),
+                  value: text('designer.binding.formWizard.mappedCount', { count: preview.mappedFieldCount }),
+                },
+              ]}
+            />
+          </FormSection>
         </div>
       ) : null}
       </StepWizardShell>

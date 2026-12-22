@@ -33,10 +33,6 @@ vi.mock('../../../pages/ResetPassword', () => ({
 vi.mock('../../../pages/VerifyEmail', () => ({
   VerifyEmail: () => <div data-testid="verify-email-page" />,
 }));
-vi.mock('../../../features/workbooks/SharedWorkbookPage', () => ({
-  SharedWorkbookPage: () => <div data-testid="shared-workbook-page" />,
-}));
-
 const authState = vi.hoisted(() => ({ isAuthenticated: false, mustChangePassword: false }));
 
 vi.mock('../../../contexts/AuthContext', () => ({
@@ -49,6 +45,26 @@ vi.mock('../../../features/auth/ForcedPasswordChangePage', () => ({
 
 vi.mock('../../../features/dashboard-canvas/DashboardSnapshotPage', () => ({
   DashboardSnapshotPage: () => <div data-testid="dashboard-snapshot-page" />,
+}));
+
+vi.mock('../../../shared/api/queries/boot', () => ({
+  useAppBootQuery: () => ({
+    data: {
+      runtimeConfig: { version: 'er12-v1' },
+      cultures: { defaultCultureId: 'us', enabledCultureIds: ['us'] },
+      packagePublicPages: [
+        { packageId: 'my-office', pageKey: 'shared-workbook', routePattern: 'shared/workbooks/:workbookId' },
+      ],
+      packagePersonalShortcuts: [],
+    },
+    isLoading: false,
+  }),
+}));
+
+vi.mock('../PackagePublicPage', () => ({
+  PackagePublicPage: ({ packageId, pageKey }: { packageId: string; pageKey: string }) => (
+    <div data-testid="package-public-page">{packageId}:{pageKey}</div>
+  ),
 }));
 
 import { useOptionalPlatformConfig, usePlatformConfig } from '../PlatformConfigProvider';
@@ -134,18 +150,6 @@ describe('PlatformAppRoutes culture-aware top router', () => {
     expect(screen.queryByTestId('experience-host-studio')).not.toBeInTheDocument();
   });
 
-  it('serves shared workbook links outside the studio shell', async () => {
-    renderAt('/shared/workbooks/wb-1');
-    expect(await screen.findByTestId('shared-workbook-page')).toBeInTheDocument();
-    expect(screen.queryByTestId('experience-host-us')).not.toBeInTheDocument();
-  });
-
-  it('serves culture-prefixed shared workbook links outside ExperienceHost', async () => {
-    renderAt('/us/shared/workbooks/wb-1');
-    expect(await screen.findByTestId('shared-workbook-page')).toBeInTheDocument();
-    expect(screen.queryByTestId('experience-host-us')).not.toBeInTheDocument();
-  });
-
   it('serves dashboard snapshot links outside the studio shell', async () => {
     renderAt('/shared/dashboard-snapshots/snap-1');
     expect(await screen.findByTestId('dashboard-snapshot-page')).toBeInTheDocument();
@@ -155,6 +159,12 @@ describe('PlatformAppRoutes culture-aware top router', () => {
   it('serves culture-prefixed dashboard snapshot links outside ExperienceHost', async () => {
     renderAt('/us/shared/dashboard-snapshots/snap-1');
     expect(await screen.findByTestId('dashboard-snapshot-page')).toBeInTheDocument();
+    expect(screen.queryByTestId('experience-host-us')).not.toBeInTheDocument();
+  });
+
+  it('serves package public pages outside the studio shell', async () => {
+    renderAt('/shared/workbooks/wb-1');
+    expect(await screen.findByTestId('package-public-page')).toHaveTextContent('my-office:shared-workbook');
     expect(screen.queryByTestId('experience-host-us')).not.toBeInTheDocument();
   });
 

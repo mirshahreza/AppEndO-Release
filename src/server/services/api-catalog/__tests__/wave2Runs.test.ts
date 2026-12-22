@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FEEDBACK_OPERATIONS } from '../../../routes/feedback.routes.descriptions';
-import { WORKBOOK_OPERATIONS } from '../../../routes/workbooks.routes.descriptions';
 import { PROFILE_OPERATIONS } from '../../../routes/profile.routes.descriptions';
 import { WORKFLOW_DEFINITION_OPERATIONS } from '../../../routes/workflows.routes.descriptions';
 import { DATA_INTEGRATION_OPERATIONS } from '../../../routes/data-integration.routes.descriptions';
@@ -10,7 +9,7 @@ import { normalizeRouteShape } from '../../../../shared/api/contracts/api-catalo
 /** #321 Phase 2 wave 2 — the composite operations send what the real routes expect. */
 
 const ALL: OperationDefinition[] = [
-  ...FEEDBACK_OPERATIONS, ...WORKBOOK_OPERATIONS, ...PROFILE_OPERATIONS, ...WORKFLOW_DEFINITION_OPERATIONS, ...DATA_INTEGRATION_OPERATIONS,
+  ...FEEDBACK_OPERATIONS, ...PROFILE_OPERATIONS, ...WORKFLOW_DEFINITION_OPERATIONS, ...DATA_INTEGRATION_OPERATIONS,
 ];
 const op = (id: string) => {
   const found = ALL.find((operation) => operation.id === id);
@@ -48,30 +47,6 @@ describe('wave 2 composite operations', () => {
     const remove = fakeDispatch({});
     await runOperation(op('core.feedback.vote'), { id: 51, vote: false }, { dispatch: remove.dispatch });
     expect(remove.calls[0]).toMatchObject({ method: 'DELETE', path: '/api/feedback/page-comments/51/vote' });
-  });
-
-  it('shares a workbook by resolving usernames to access keys and keeps the rest of the list', async () => {
-    const reads = {
-      '/api/workbooks/w1': { item: { accessControl: { accessMode: 'specific', allowRoles: [], allowUsers: ['old@x.io', 'gone@x.io'], denyRoles: [], denyUsers: [] }, accessPermission: 'view' } },
-      '/api/workbooks/resolve-username?sara': { exists: true, accessKey: 'sara@x.io' },
-      '/api/workbooks/resolve-username?gone': { exists: true, accessKey: 'gone@x.io' },
-      '/api/workbooks/resolve-username?nobody': { exists: false },
-    };
-    const share = fakeDispatch(reads);
-    await runOperation(op('core.workbooks.share'), { id: 'w1', addUsernames: ['sara'], removeUsernames: ['gone'], permission: 'edit' }, { dispatch: share.dispatch });
-    expect(share.calls.at(-1)).toEqual({
-      method: 'PATCH',
-      path: '/api/workbooks/w1/access',
-      body: {
-        accessControl: { accessMode: 'specific', allowRoles: [], allowUsers: ['old@x.io', 'sara@x.io'], denyRoles: [], denyUsers: [] },
-        permission: 'edit',
-      },
-    });
-
-    const unknown = fakeDispatch(reads);
-    const result = await runOperation(op('core.workbooks.share'), { id: 'w1', addUsernames: ['nobody'] }, { dispatch: unknown.dispatch });
-    expect(result.statusCode).toBe(404);
-    expect(unknown.calls.some((call) => call.method === 'PATCH')).toBe(false);
   });
 
   it('changes one editable profile field', async () => {

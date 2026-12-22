@@ -1,18 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Check, Search, X } from 'lucide-react';
-import { UiCheckboxChoice, UiInput, UiTextarea } from '../../../shared/ui';
+import { CalendarClock, Check, Loader2, Search, X } from 'lucide-react';
+import { FormField, UiCheckboxChoice, UiInput, UiTextarea } from '../../../shared/ui';
 import { AppButton } from '../../../shared/ui/AppButton';
 import { CreateEditModalShell } from '../../../shared/ui/CreateEditModalShell';
-import {
-  ICON_ACTION_BUTTON_SM_CLASS,
-  ICON_ACTION_VIEW_CLASS,
-} from '../../../shared/ui/surfaceClasses';
 import type { ScheduledTaskEntry } from '../../../shared/api/contracts/scheduler/types';
 import { useCronPreviewQuery } from '../../../shared/api/queries/scheduler';
-import { useCultureT } from '../../../core/culture/CultureContext';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { operationsKey } from '../../../core/culture/translations/cultureKeyHelpers';
 import { CronDesignerDialog } from './CronDesignerDialog';
 import { ServerFunctionPickerDialog, type ServerFunctionPickerItem } from '../../../shared/server-functions/ServerFunctionPickerDialog';
+import { cn } from '../../../lib/utils';
+import { CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS } from '../../../shared/ui/surfaceClasses';
+import {
+  TEXT_SECONDARY_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type ScheduledTaskFormModalProps = {
   open: boolean;
@@ -39,11 +40,12 @@ export const ScheduledTaskFormModal: React.FC<ScheduledTaskFormModalProps> = ({
   onSubmit,
   onFormChange,
 }) => {
-  const t = useCultureT();
+  const t = useOptionalCultureT();
   const [payloadText, setPayloadText] = useState('{}');
   const [payloadError, setPayloadError] = useState<string | null>(null);
   const [functionPickerOpen, setFunctionPickerOpen] = useState(false);
   const [cronDesignerOpen, setCronDesignerOpen] = useState(false);
+  const [saveAttempted, setSaveAttempted] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -52,6 +54,10 @@ export const ScheduledTaskFormModal: React.FC<ScheduledTaskFormModalProps> = ({
     setFunctionPickerOpen(false);
     setCronDesignerOpen(false);
   }, [open, form.payload]);
+
+  useEffect(() => {
+    if (open) setSaveAttempted(false);
+  }, [open]);
 
   const cronPreview = useCronPreviewQuery(form.cron, schedulerTimezone, open);
 
@@ -73,6 +79,21 @@ export const ScheduledTaskFormModal: React.FC<ScheduledTaskFormModalProps> = ({
     onFormChange({ ...form, [key]: value });
   };
 
+  const requiredError = (value: string, messageKey: string) => (
+    saveAttempted && !value.trim() ? t(operationsKey(messageKey)) : undefined
+  );
+  const taskIdError = mode === 'create' ? requiredError(form.id, 'scheduler.validation.taskIdRequired') : undefined;
+  const nameError = requiredError(form.name, 'scheduler.validation.nameRequired');
+  const functionError = requiredError(form.functionId, 'jobs.validation.functionRequired');
+  const cronError = requiredError(form.cron, 'scheduler.validation.cronRequired');
+
+  const handleSubmit = () => {
+    setSaveAttempted(true);
+    const isIncomplete = !form.name.trim() || !form.functionId.trim() || !form.cron.trim()
+      || (mode === 'create' && !form.id.trim());
+    if (!isIncomplete) onSubmit();
+  };
+
   const handlePayloadBlur = (raw = payloadText) => {
     try {
       const parsed = JSON.parse(raw || '{}');
@@ -91,33 +112,41 @@ export const ScheduledTaskFormModal: React.FC<ScheduledTaskFormModalProps> = ({
     <>
       <CreateEditModalShell
         size="maximized"
-        title={mode === 'create' ? t(operationsKey('scheduler.createTitle')) : t(operationsKey('scheduler.editTitle'))}
-        onClose={onClose}
+        shellClassName={CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS}
+        ariaLabel={t(operationsKey(mode === 'create' ? 'scheduler.createTitle' : 'scheduler.editTitle'))}
+        title={(
+          <span className="flex items-center gap-2">
+            <CalendarClock className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+            {t(operationsKey(mode === 'create' ? 'scheduler.createTitle' : 'scheduler.editTitle'))}
+          </span>
+        )}
+        onClose={isSaving ? () => undefined : onClose}
         footer={(
           <>
-            <AppButton intent="cancel" onClick={onClose}>
+            <AppButton intent="cancel" size="sm" disabled={isSaving} onClick={onClose}>
               <X className="h-3.5 w-3.5" />
               {t('actions.cancel')}
             </AppButton>
-            <AppButton intent="primary" disabled={isSaving} onClick={onSubmit}>
-              <Check className="h-3.5 w-3.5" />
+            <AppButton intent="primary" size="sm" disabled={isSaving || Boolean(payloadError)} onClick={handleSubmit}>
+              {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               {isSaving ? t('actions.saving') : t('actions.save')}
             </AppButton>
           </>
         )}
       >
         <div className="flex flex-col gap-4">
-          {formError ? <p className="text-sm text-rose-600">{formError}</p> : null}
+          {formError ? <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{formError}</bdi></p> : null}
 
           {mode === 'create' ? (
-            <div className="flex flex-col gap-[2px]">
-              <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('scheduler.taskId'))}</label>
+            <FormField label={t(operationsKey('scheduler.taskId'))} required error={taskIdError}>
               <UiInput
                 value={form.id}
+              ariaLabel={t(operationsKey('scheduler.taskId'))}
+              dir={form.id ? 'ltr' : undefined}
                 onChange={(event) => updateField('id', event.target.value)}
                 placeholder={t(operationsKey('scheduler.taskIdPlaceholder'))}
               />
-            </div>
+            </FormField>
           ) : (
             <UiCheckboxChoice
               id="scheduled-task-enabled"
@@ -128,64 +157,68 @@ export const ScheduledTaskFormModal: React.FC<ScheduledTaskFormModalProps> = ({
             </UiCheckboxChoice>
           )}
 
-          <div className="flex flex-col gap-[2px]">
-            <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('common.name'))}</label>
+          <FormField label={t(operationsKey('common.name'))} required error={nameError}>
             <UiInput
               value={form.name}
+              ariaLabel={t(operationsKey('common.name'))}
               onChange={(event) => updateField('name', event.target.value)}
             />
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-[2px]">
-            <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('common.serverFunction'))}</label>
-            <div className="relative w-full">
+          <FormField label={t(operationsKey('common.serverFunction'))} required>
+            <div className="flex w-full items-center gap-2">
               <UiInput
                 readOnly
+                dir={selectedFunctionLabel ? 'ltr' : undefined}
                 value={selectedFunctionLabel}
                 placeholder={t(operationsKey('common.selectFunction'))}
-                className="!pr-9"
                 ariaLabel={t(operationsKey('common.selectedServerFunction'))}
+                isInvalid={Boolean(functionError)}
+                errorMessage={functionError}
               />
-              <button
-                type="button"
+              <AppButton
+                intent="secondary"
+                size="icon-sm"
                 title={t(operationsKey('common.pickServerFunction'))}
                 aria-label={t(operationsKey('common.pickServerFunctionAria'))}
                 onClick={() => setFunctionPickerOpen(true)}
-                className={`absolute right-2 top-1/2 -translate-y-1/2 ${ICON_ACTION_BUTTON_SM_CLASS} ${ICON_ACTION_VIEW_CLASS}`}
               >
                 <Search className="h-4 w-4" />
-              </button>
+              </AppButton>
             </div>
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-[2px]">
-            <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('scheduler.cronLabel'))}</label>
-            <div className="relative w-full">
+          <FormField label={t(operationsKey('scheduler.cronLabel'))} required hint={t(operationsKey('scheduler.cronHint'))}>
+            <div>
+            <div className="flex w-full items-center gap-2">
               <UiInput
-                className="font-mono !pr-9"
+                className="font-mono"
+                dir="ltr"
                 value={form.cron}
                 onChange={(event) => updateField('cron', event.target.value)}
                 placeholder="* * * * *"
                 ariaLabel={t(operationsKey('scheduler.cronAria'))}
+                isInvalid={Boolean(cronError)}
+                errorMessage={cronError}
               />
-              <button
-                type="button"
+              <AppButton
+                intent="secondary"
+                size="icon-sm"
                 title={t(operationsKey('scheduler.openCronDesigner'))}
                 aria-label={t(operationsKey('scheduler.openCronDesignerAria'))}
                 onClick={() => setCronDesignerOpen(true)}
-                className={`absolute right-2 top-1/2 -translate-y-1/2 ${ICON_ACTION_BUTTON_SM_CLASS} ${ICON_ACTION_VIEW_CLASS}`}
               >
                 <CalendarClock className="h-4 w-4" />
-              </button>
+              </AppButton>
             </div>
-            <p className="ps-[4px] text-xs text-slate-500">{t(operationsKey('scheduler.cronHint'))}</p>
             {previewLines.length > 0 ? (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-                <p className="mb-1 font-medium text-slate-700">{t(operationsKey('common.nextRuns'))}</p>
-                {previewLines.map((line) => <p key={line}>{line}</p>)}
+              <div className={cn('mt-1 ps-[4px] text-xs', TEXT_SECONDARY_CLASS)}>
+                <p className="mb-1 font-semibold">{t(operationsKey('common.nextRuns'))}</p>
+                {previewLines.map((line) => <p key={line} className="font-mono"><bdi dir="ltr">{line}</bdi></p>)}
               </div>
             ) : null}
-          </div>
+            </div>
+          </FormField>
 
           {mode === 'create' ? (
             <UiCheckboxChoice
@@ -197,8 +230,7 @@ export const ScheduledTaskFormModal: React.FC<ScheduledTaskFormModalProps> = ({
             </UiCheckboxChoice>
           ) : null}
 
-          <div className="flex flex-col gap-[2px]">
-            <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('common.payloadJson'))}</label>
+          <FormField label={t(operationsKey('common.payloadJson'))}>
             <UiTextarea
               value={payloadText}
               onChange={(event) => {
@@ -207,21 +239,21 @@ export const ScheduledTaskFormModal: React.FC<ScheduledTaskFormModalProps> = ({
               }}
               className="font-mono text-xs"
               rows={4}
-              autoDir={false}
+              dir="ltr"
               isInvalid={Boolean(payloadError)}
               errorMessage={payloadError ?? undefined}
               ariaLabel={t(operationsKey('common.payloadJson'))}
             />
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-[2px]">
-            <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('common.note'))}</label>
+          <FormField label={t(operationsKey('common.note'))}>
             <UiTextarea
               value={form.note || ''}
+              ariaLabel={t(operationsKey('common.note'))}
               onChange={(event) => updateField('note', event.target.value)}
               rows={2}
             />
-          </div>
+          </FormField>
         </div>
       </CreateEditModalShell>
 

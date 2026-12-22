@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Lock, Plus, Save, Trash2, X } from 'lucide-react';
 import { FloatingPanelShell } from '../../../shared/ui/FloatingPanelShell';
-import { AppButton, ConfirmDialogShell, UiCheckbox, UiInput, UiTextarea } from '../../../shared/ui';
+import { AppButton, ConfirmDialogShell, DestructiveConfirmBody, UiCheckbox, UiInput, UiTextarea } from '../../../shared/ui';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { workflowsApi, WorkflowsApiError } from '../api/workflowsApi';
 import type { WorkflowSecretReference } from '../types';
 
@@ -30,6 +32,8 @@ export const WorkflowSecretReferencesPanel: React.FC<{
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState(emptyEditForm);
+  const t = useOptionalCultureT();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -101,14 +105,14 @@ export const WorkflowSecretReferencesPanel: React.FC<{
   const confirmDelete = async () => {
     if (pendingDeleteId === null) return;
     setBusy(true);
-    setError(null);
+    setDeleteError(null);
     try {
       await workflowsApi.deleteSecretReference(pendingDeleteId);
       setPendingDeleteId(null);
       await load();
       onChanged();
     } catch (e) {
-      setError(e instanceof WorkflowsApiError ? e.message : 'Failed to delete secret reference.');
+      setDeleteError(formatDeleteErrorMessage(e, t));
     } finally {
       setBusy(false);
     }
@@ -239,7 +243,7 @@ export const WorkflowSecretReferencesPanel: React.FC<{
                       <button type="button" onClick={() => startEdit(ref)} className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600 hover:bg-slate-100">
                         Edit
                       </button>
-                      <button type="button" onClick={() => setPendingDeleteId(ref.id)} className="rounded border border-red-200 p-1 text-red-500 hover:bg-red-50" title="Delete">
+                      <button type="button" onClick={() => { setDeleteError(null); setPendingDeleteId(ref.id); }} className="rounded border border-red-200 p-1 text-red-500 hover:bg-red-50" title="Delete">
                         <Trash2 className="h-3 w-3" />
                       </button>
                     </div>
@@ -253,15 +257,21 @@ export const WorkflowSecretReferencesPanel: React.FC<{
 
       <ConfirmDialogShell
         open={pendingDeleteId !== null}
-        title="Delete secret reference"
+        size="md"
+        title={t('confirmDelete.secretReference.title')}
+        icon={<Trash2 className="h-4 w-4" />}
         onClose={() => setPendingDeleteId(null)}
         onConfirm={() => void confirmDelete()}
-        confirmLabel="Delete"
-        confirmIntent="destructive-soft"
+        confirmLabel={t('confirmDelete.secretReference.title')}
+        isConfirming={busy}
+        confirmingLabel={t('actions.deleting')}
+        error={deleteError}
       >
-        <p className="text-sm text-slate-700">
-          This removes the reference (and its stored value, if any) — any node already referencing it by literal value keeps working only if a same-named environment variable still exists on the server. Continue?
-        </p>
+        <DestructiveConfirmBody
+          question={t('confirmDelete.secretReference.question')}
+          warning={t('confirmDelete.secretReference.warning')}
+          entityName={references.find((reference) => reference.id === pendingDeleteId)?.name}
+        />
       </ConfirmDialogShell>
     </FloatingPanelShell>
   );

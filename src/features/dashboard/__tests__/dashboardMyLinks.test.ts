@@ -39,7 +39,25 @@ describe('dashboardMyLinks', () => {
     expect(listDashboardMyLinkDefs(false).map((link) => link.id)).toEqual([
       'my-inbox',
       'my-apis',
-      'my-workbooks',
+      'active-sessions',
+      'change-password',
+      'logout',
+    ]);
+  });
+
+  it('inserts package personal shortcuts after the platform My pages', () => {
+    expect(listDashboardMyLinkDefs(false, [{
+      id: 'my-office:my-workbooks',
+      packageId: 'my-office',
+      pageKey: 'my-workbooks',
+      labelKey: 'nav.my-workbooks',
+      descriptionKey: 'nav.my-workbooks.description',
+      icon: 'table-2',
+      order: 10,
+    }]).map((link) => link.id)).toEqual([
+      'my-inbox',
+      'my-apis',
+      'my-office:my-workbooks',
       'active-sessions',
       'change-password',
       'logout',
@@ -50,7 +68,6 @@ describe('dashboardMyLinks', () => {
     expect(listDashboardMyLinkDefs(true).map((link) => link.id)).toEqual([
       'my-inbox',
       'my-apis',
-      'my-workbooks',
       'active-sessions',
       'change-password',
       'delete-account',
@@ -68,7 +85,6 @@ describe('dashboardMyLinks', () => {
     });
 
     expect(links.find((link) => link.id === 'my-apis')?.path).toBe('/us/studio/my-apis');
-    expect(links.find((link) => link.id === 'my-workbooks')?.path).toBe('/us/studio/my-workbooks');
     expect(links.find((link) => link.id === 'my-inbox')?.path).toBe('/us/studio/my-inbox');
   });
 

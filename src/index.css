@@ -2,6 +2,11 @@
 @import "@heroui/react/styles";
 @import "animate.css";
 @import "./shared/ui/overlay-motion/overlayMotion.css";
+
+/* The nearest `dir` decides. The built-in variants also match an element whose own area was set to the other
+   direction (an English sample or a dashboard card inside a right-to-left page), which flipped its icons. */
+@custom-variant rtl (&:where(:dir(rtl)));
+@custom-variant ltr (&:where(:dir(ltr)));
 /*
  * Tailwind v4's automatic content detection walks the whole project root looking for
  * class-name literals. Left on, it also crawls `workspace/` (~9.7k files — nearly 3x
@@ -55,9 +60,16 @@
 
 @theme {
 	/* Primary brand — runtime overrides via --app-accent-* on :root */
+	--color-primary-50: color-mix(in oklab, var(--app-accent-500, #038387) 6%, white);
+	--color-primary-100: color-mix(in oklab, var(--app-accent-500, #038387) 14%, white);
+	--color-primary-200: color-mix(in oklab, var(--app-accent-500, #038387) 28%, white);
+	--color-primary-300: color-mix(in oklab, var(--app-accent-500, #038387) 48%, white);
+	--color-primary-400: color-mix(in oklab, var(--app-accent-500, #038387) 72%, white);
 	--color-primary-500: var(--app-accent-500, #038387);
 	--color-primary-600: var(--app-accent-600, #008f79);
 	--color-primary-700: var(--app-accent-700, #0f8f7a);
+	--color-primary-800: color-mix(in oklab, var(--app-accent-700, #0f8f7a) 82%, black);
+	--color-primary-900: color-mix(in oklab, var(--app-accent-700, #0f8f7a) 66%, black);
 	--color-primary-subtle: var(--app-accent-subtle, #eaf7f5);
 
 	/* Surfaces — Tailwind slate; never follow the operator accent. */
@@ -113,8 +125,9 @@
 	--color-border-subtle: var(--app-shell-content-border, #e2e8f0);
 	--color-border-divider: #e2e8f0;
 	--color-shell-content-border: var(--app-shell-content-border, #e2e8f0);
-	--color-border-field: #e2e8f0;
-	--color-border-control: #94a3b8;
+	--color-border-field: #cbd5e1;
+	/* Edge of a control that has no other sign (checkbox, radio): at least 3:1 on white. */
+	--color-border-control: #7c8ba2;
 
 	/* Navigation + body text — slate, WCAG AA on white / slate-50 */
 	--color-text-nav: #334155;
@@ -251,6 +264,16 @@ body,
 #admin-shell-sidebar [data-ui-scroll-nudge-slot][data-nudge-band] {
 	background-color: rgb(248 250 252 / 0.72);
 	border-color: rgb(15 23 42 / 0.06);
+}
+
+/*
+ * Beside `truncate` on a tight line: the text still ends with an ellipsis, but letters may reach past the line box.
+ * Arabic and Persian letters are taller than the line, so the dots of a final yeh were cut. Takes no extra space.
+ * Needs `min-w-0` in a flex row, because the element is no longer a scroll container.
+ */
+.text-ink-room {
+	overflow-x: clip;
+	overflow-y: visible;
 }
 
 /* Row-hover reveal for inline grid actions (e.g. Set as default beside status badges). */
@@ -740,6 +763,11 @@ input.toolbar-page-search-input[type="text"] {
   transition-timing-function: var(--list-toolbar-motion-ease-collapse);
 }
 
+/* The clip is for the hide/show motion only; it must not cut a menu opened from the toolbar. */
+.list-page-toolbar-scroll-host[data-collapsed='false'] > .list-page-toolbar-scroll-host-clip:has([aria-expanded='true']) {
+  overflow: visible;
+}
+
 .list-page-toolbar-scroll-host .page-toolbar {
   transition:
     opacity var(--list-toolbar-motion-duration) var(--list-toolbar-motion-ease),
@@ -879,6 +907,40 @@ input.toolbar-page-search-input[type="text"] {
   }
 }
 
+/* A dialog header separator with nothing on one side (the studio tools beside it are hidden for this user). */
+.dialog-header-separator:first-child,
+.dialog-header-separator:has(+ .dialog-header-separator),
+.dialog-header-separator:first-child + .dialog-header-separator {
+  display: none;
+}
+
+/* A sample toolbar in a narrow catalog pane: filters wrap above the actions instead of being cut off. */
+@container bc-preview (max-width: 44rem) {
+  [data-bc-preview-root] .page-toolbar:not(.page-toolbar-multi-row) {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 0.5rem;
+    height: auto !important;
+    max-height: none !important;
+    padding-block: 0.75rem !important;
+  }
+
+  [data-bc-preview-root] .page-toolbar:not(.page-toolbar-multi-row) > .page-toolbar-filters-cluster {
+    flex: none;
+    flex-wrap: wrap;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  [data-bc-preview-root] .page-toolbar:not(.page-toolbar-multi-row) > .page-toolbar-actions-cluster {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
 /* Server Functions / Client Components toolbar identity fields (folder, name). */
 input.app-inline-identity-field[type="text"] {
   border: 1px solid rgb(226 232 240) !important;
@@ -940,7 +1002,7 @@ input[type="reset"]:disabled,
 [data-slot="radio-control"],
 .checkbox__control,
 .radio__control {
-	border: 1px solid var(--color-border-field) !important;
+	border: 1px solid var(--color-border-control) !important;
 	box-shadow: inset 0 1px 1px var(--color-ink-a03) !important;
 	background-color: var(--color-surface-base) !important;
 }
@@ -1747,6 +1809,8 @@ header.admin-shell-chrome:not(:has(.admin-shell-chrome-finish)),
 @media (min-width: 1024px) {
 	[data-admin-shell-content-host='true'] {
 		border-inline-start-width: 1px;
+		/* As visible as the bounded column seam on the opposite edge, so the panel line never looks reversed. */
+		border-inline-start-color: var(--color-border-divider);
 		border-start-start-radius: var(--admin-shell-content-radius, 8px) !important;
 		border-start-end-radius: 0 !important;
 		border-end-start-radius: 0 !important;
@@ -1845,6 +1909,31 @@ header.admin-shell-chrome::before,
 	background-image: none;
 	backdrop-filter: blur(16px);
 	-webkit-backdrop-filter: blur(16px);
+}
+
+/*
+ * Published portal shells keep their sidebar in the page row. Below the size where the shell docks it, the menu lies
+ * over the page: a closed menu takes no width and an open one has its own surface. Older shells dock at md, newer at lg.
+ * `[class]` lifts the rule over the transparent chrome rule.
+ */
+@media (width < 48rem) {
+	.designer-shell-sidebar.admin-shell-chrome[class] {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		z-index: 60;
+		background-color: var(--app-shell-bg, #f8fafc);
+	}
+}
+
+@media (width < 64rem) {
+	.designer-shell-sidebar.admin-shell-chrome:not(.md\:translate-x-0) {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-start: 0;
+		z-index: 60;
+		background-color: var(--app-shell-bg, #f8fafc);
+	}
 }
 
 .admin-shell-atmosphere-main {
@@ -2025,7 +2114,8 @@ header.admin-shell-chrome::before,
 }
 
 .admin-nav-group-header:not([data-expanded="true"]):not([data-active="true"]) {
-	color: color-mix(in srgb, var(--color-primary-600, var(--app-accent-600)) 46%, white);
+	/* Quieter than the open group, still readable (AA) with every accent. */
+	color: color-mix(in srgb, var(--color-primary-600, var(--app-accent-600)) 45%, #475569);
 }
 
 .admin-nav-group-header[data-expanded="true"],
@@ -2246,6 +2336,14 @@ header.admin-shell-chrome::before,
 	inset-inline-start: 0;
 	top: 0;
 	font-weight: 400;
+}
+
+.admin-nav-item.admin-nav-item-expanded:not(.admin-nav-item-collapsed) .admin-nav-item-label-text {
+	max-width: 100%;
+	overflow-x: clip;
+	overflow-y: visible;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .admin-nav-item-active .admin-nav-item-label-text {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Trash2, X } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import {
   AppButton,
   ConfirmDialogShell,
@@ -10,10 +10,12 @@ import {
   notifyPersonalInboxChangedWithFallback,
   personalInboxApi,
 } from '../../../shared/api/personalInboxApi';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { showAppFeedbackToast } from '../../../shared/ui/appFeedbackToast';
-import { useCultureT, useOptionalCulture } from '../../../core/culture/CultureContext';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import { resolveCultureLabel } from '../../../core/culture/cultureShellKeys';
 import { cn } from '../../../lib/utils';
+import { TEXT_MUTED_CLASS, TEXT_SUBTLE_CLASS } from '../../../shared/ui/neutralTones';
 import {
   itemHasInboxSoftDeletedFolderTag,
   itemMatchesPersonalInboxFolderFilter,
@@ -41,10 +43,9 @@ export const PersonalInboxItemDeleteButton: React.FC<PersonalInboxItemDeleteButt
   onAutoActivateDone,
 }) => {
   const t = useCultureT();
-  const culture = useOptionalCulture();
-  const textDir = culture?.direction ?? 'ltr';
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const moveToDeletedLabel = resolveCultureLabel(
     t,
@@ -61,23 +62,6 @@ export const PersonalInboxItemDeleteButton: React.FC<PersonalInboxItemDeleteButt
     'shell.inbox.delete.workItemPermanentBlocked',
     'Work items cannot be permanently deleted.',
   );
-  const confirmTitle = resolveCultureLabel(
-    t,
-    'shell.inbox.delete.permanentConfirmTitle',
-    'Delete permanently?',
-  );
-  const confirmQuestion = resolveCultureLabel(
-    t,
-    'shell.inbox.delete.permanentConfirmQuestion',
-    'This cannot be undone. The item will be removed from your inbox for good.',
-  );
-  const saveFailedLabel = resolveCultureLabel(t, 'shell.inbox.folder.saveFailed', 'Could not update folders.');
-  const permanentFailedLabel = resolveCultureLabel(
-    t,
-    'shell.inbox.delete.permanentFailed',
-    'Could not delete this item permanently.',
-  );
-
   const softDeleted = itemHasInboxSoftDeletedFolderTag(item.folderRefs ?? []);
   const isWorkItem = item.kind === 'work_item';
   const permanentAllowed = softDeleted && !isWorkItem;
@@ -101,17 +85,18 @@ export const PersonalInboxItemDeleteButton: React.FC<PersonalInboxItemDeleteButt
       await notifyPersonalInboxChangedWithFallback(summary);
       removeFromListIfNeeded(updated);
     } catch (err) {
-      showAppFeedbackToast(err instanceof Error ? err.message : saveFailedLabel, { type: 'error' });
+      showAppFeedbackToast(formatDeleteErrorMessage(err, t, 'shell.inbox.folder.saveFailed'), { type: 'error' });
     } finally {
       setBusy(false);
     }
-  }, [busy, item, onItemUpdated, removeFromListIfNeeded, saveFailedLabel, softDeleted]);
+  }, [busy, item, onItemUpdated, removeFromListIfNeeded, softDeleted, t]);
 
   const submitPermanentDelete = useCallback(async () => {
     if (!permanentAllowed || busy) {
       return;
     }
     setBusy(true);
+    setDeleteError(null);
     try {
       const { summary } = await personalInboxApi.permanentDeleteItem(item.id);
       setConfirmOpen(false);
@@ -119,11 +104,11 @@ export const PersonalInboxItemDeleteButton: React.FC<PersonalInboxItemDeleteButt
       await notifyPersonalInboxChangedWithFallback(summary);
       onAutoActivateDone?.();
     } catch (err) {
-      showAppFeedbackToast(err instanceof Error ? err.message : permanentFailedLabel, { type: 'error' });
+      setDeleteError(formatDeleteErrorMessage(err, t, 'shell.inbox.delete.permanentFailed'));
     } finally {
       setBusy(false);
     }
-  }, [busy, item.id, onItemRemovedFromList, permanentAllowed, permanentFailedLabel]);
+  }, [busy, item.id, onAutoActivateDone, onItemRemovedFromList, permanentAllowed, t]);
 
   const handleClick = useCallback(() => {
     if (busy) {
@@ -133,6 +118,7 @@ export const PersonalInboxItemDeleteButton: React.FC<PersonalInboxItemDeleteButt
       if (isWorkItem) {
         return;
       }
+      setDeleteError(null);
       setConfirmOpen(true);
       return;
     }
@@ -161,8 +147,8 @@ export const PersonalInboxItemDeleteButton: React.FC<PersonalInboxItemDeleteButt
     : moveToDeletedLabel;
 
   const iconClass = softDeleted
-    ? (isWorkItem ? 'text-slate-300' : 'text-rose-600')
-    : 'text-slate-500 group-hover:text-rose-600';
+    ? (isWorkItem ? TEXT_SUBTLE_CLASS : 'text-rose-600')
+    : `${TEXT_MUTED_CLASS} group-hover:text-rose-600`;
 
   return (
     <>
@@ -197,36 +183,21 @@ export const PersonalInboxItemDeleteButton: React.FC<PersonalInboxItemDeleteButt
       {confirmOpen ? (
         <ConfirmDialogShell
           size="md"
-          title={confirmTitle}
-          icon={<Trash2 className="h-4 w-4 text-rose-600" aria-hidden />}
+          title={permanentDeleteLabel}
+          icon={<Trash2 className="h-4 w-4" />}
           onClose={() => {
             setConfirmOpen(false);
             onAutoActivateDone?.();
           }}
-          footer={(
-            <>
-              <AppButton intent="cancel" size="sm" onClick={() => setConfirmOpen(false)} disabled={busy}>
-                <X className="h-3.5 w-3.5" aria-hidden />
-                {resolveCultureLabel(t, 'actions.cancel', 'Cancel')}
-              </AppButton>
-              <AppButton
-                intent="destructive"
-                size="sm"
-                onClick={() => void submitPermanentDelete()}
-                disabled={busy}
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                {permanentDeleteLabel}
-              </AppButton>
-            </>
-          )}
+          confirmLabel={permanentDeleteLabel}
+          confirmingLabel={t('actions.deleting')}
+          onConfirm={() => void submitPermanentDelete()}
+          isConfirming={busy}
+          error={deleteError}
         >
           <DestructiveConfirmBody
-            dir={textDir}
-            question={confirmQuestion}
-            warning={null}
+            question={t('shell.inbox.delete.permanentConfirmQuestion')}
             entityName={item.title}
-            entityDetail={item.id}
           />
         </ConfirmDialogShell>
       ) : null}

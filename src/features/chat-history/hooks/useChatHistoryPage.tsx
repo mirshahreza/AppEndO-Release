@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import {
   useAdminChatSessionQuery,
   useAdminChatSessionsQuery,
   useDeleteAdminChatSessionMutation,
 } from '../../../shared/api/queries/adminChatHistory';
-import { formatApiErrorMessage, formatQueryError, isApiError } from '../../../shared/api/client';
+import { formatQueryError } from '../../../shared/api/client';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys';
 import {
   usePersistedListFilters,
@@ -146,7 +147,7 @@ export function useChatHistoryPage() {
     setDeleteError(null);
     try {
       const { data } = await deleteSessionMutation.mutateAsync(deleteId);
-      const mutationError = getMutationError(data, 'Could not delete chat session.');
+      const mutationError = getMutationError(data, t('confirmDelete.failed'));
       if (mutationError) {
         setDeleteError(mutationError);
         return;
@@ -157,7 +158,7 @@ export function useChatHistoryPage() {
       setDeleteId(null);
       showToast('success', 'Chat session deleted successfully.');
     } catch (caught) {
-      setDeleteError(isApiError(caught) ? formatApiErrorMessage(caught) : 'Network error.');
+      setDeleteError(formatDeleteErrorMessage(caught, t));
     }
   };
 
@@ -244,9 +245,9 @@ export function useChatHistoryPage() {
     viewSessionId,
     viewSession: viewSessionQuery.data ?? null,
     isViewLoading: viewSessionQuery.isLoading,
-    viewError: viewSessionQuery.isError
-      ? formatQueryError(viewSessionQuery.error, 'Failed to load chat session.')
-      : null,
+    viewError: viewSessionQuery.isError ? t('chatHistory.view.loadFailed') : null,
+    retryView: () => { void viewSessionQuery.refetch(); },
+    isRetryingView: viewSessionQuery.isFetching,
     closeView,
     deleteId,
     deleteError,

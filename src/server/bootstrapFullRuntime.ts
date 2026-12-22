@@ -62,7 +62,6 @@ import { mountScopeMembershipsRoutes } from './routes/scope-memberships.routes';
 import { mountRecordPolicyAdminRoutes } from './routes/record-policy-admin.routes';
 import { mountCacheRoutes } from './routes/cache.routes';
 import { mountSqlConsoleRoutes } from './routes/sql-console.routes';
-import { mountWorkbooksRoutes } from './routes/workbooks.routes';
 import { mountIdeaFoundryRoutes } from './routes/idea-foundry.routes';
 import { mountDevToolbarRoutes } from './routes/dev-toolbar.routes';
 import { mountHttpConnectionRoutes } from './routes/http-connections.routes';
@@ -306,7 +305,7 @@ export async function mountFullServerRoutes(
 
   routeHost.use('/api', createNodeCapabilityMiddleware(capabilities));
 
-  routeHost.use(createPackageApiProxyMiddleware({ activeCapabilities: capabilities }));
+  routeHost.use('/api', createPackageApiProxyMiddleware({ activeCapabilities: capabilities }));
 
   registerFullRuntimePublicApiResolvers();
 
@@ -387,7 +386,6 @@ export async function mountFullServerRoutes(
   mountWorkflowBusinessHoursCalendarRoutes(routeHost);
   mountCacheRoutes(routeHost);
   mountSqlConsoleRoutes(routeHost);
-  mountWorkbooksRoutes(routeHost);
   mountIdeaFoundryRoutes(routeHost);
   mountDevToolbarRoutes(routeHost);
   mountApiTalkRoutes(routeHost);

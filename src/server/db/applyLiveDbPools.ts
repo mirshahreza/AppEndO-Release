@@ -7,6 +7,8 @@ type LivePool = {
   max?: number;
   min?: number;
   idle?: number;
+  acquire?: number;
+  evict?: number;
   acquireTimeoutMillis?: number;
 };
 
@@ -17,7 +19,7 @@ const poolOf = (sequelize: Sequelize): LivePool | null => {
 
 const tune = (
   sequelize: Sequelize,
-  limits: { max: number; min: number; idle: number; acquire?: number },
+  limits: { max: number; min: number; idle: number; acquire?: number; evict?: number },
 ): boolean => {
   const pool = poolOf(sequelize);
   if (!pool) {
@@ -32,8 +34,14 @@ const tune = (
   if (typeof pool.idle === 'number') {
     pool.idle = limits.idle;
   }
+  if (limits.acquire != null && typeof pool.acquire === 'number') {
+    pool.acquire = limits.acquire;
+  }
   if (limits.acquire != null && typeof pool.acquireTimeoutMillis === 'number') {
     pool.acquireTimeoutMillis = limits.acquire;
+  }
+  if (limits.evict != null && typeof pool.evict === 'number') {
+    pool.evict = limits.evict;
   }
   return typeof pool.max === 'number';
 };

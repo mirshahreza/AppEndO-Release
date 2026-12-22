@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatDeleteErrorMessage } from '../../../../shared/api/mutationErrorMessage';
 import { useSettingsAttributesOverlayDeepLink } from '../../hooks/useSettingsAttributesOverlayDeepLink';
 import { useCultureT } from '../../../../core/culture/CultureContext';
 import {
@@ -173,7 +174,7 @@ export function useSettingsAttributesSection(scope: AttributeScope) {
     setFormError(null);
     try {
       const { data } = await createMutation.mutateAsync(buildPayload(form, { viewOrder: nextViewOrder }));
-      const mutationError = getMutationError(data, attributeText('createFailed', t));
+      const mutationError = getMutationError(data, t('settings.dialog.saveFailed'));
       if (mutationError) {
         setFormError(mutationError);
         return;
@@ -182,7 +183,7 @@ export function useSettingsAttributesSection(scope: AttributeScope) {
       setForm({ ...EMPTY_SETTINGS_ATTRIBUTE_FORM });
       showToast('success', attributeText('created', t));
     } catch (caught) {
-      setFormError(isApiError(caught) ? formatApiErrorMessage(caught) : attributeText('networkError', t));
+      setFormError(formatDeleteErrorMessage(caught, t, 'settings.dialog.saveFailed'));
     }
   };
 
@@ -213,7 +214,7 @@ export function useSettingsAttributesSection(scope: AttributeScope) {
         id: editingRecord.id,
         payload: { ...payload, key },
       });
-      const mutationError = getMutationError(data, attributeText('updateFailed', t));
+      const mutationError = getMutationError(data, t('settings.dialog.saveFailed'));
       if (mutationError) {
         setEditError(mutationError);
         return;
@@ -221,7 +222,7 @@ export function useSettingsAttributesSection(scope: AttributeScope) {
       cancelEdit();
       showToast('success', attributeText('updated', t));
     } catch (caught) {
-      setEditError(isApiError(caught) ? formatApiErrorMessage(caught) : attributeText('networkError', t));
+      setEditError(formatDeleteErrorMessage(caught, t, 'settings.dialog.saveFailed'));
     }
   };
 
@@ -246,7 +247,7 @@ export function useSettingsAttributesSection(scope: AttributeScope) {
     setDeleteError(null);
     try {
       const { data } = await deleteMutation.mutateAsync(deleteId);
-      const mutationError = getMutationError(data, attributeText('deleteFailed', t));
+      const mutationError = getMutationError(data, t('confirmDelete.failed'));
       if (mutationError) {
         setDeleteError(mutationError);
         return;
@@ -254,7 +255,7 @@ export function useSettingsAttributesSection(scope: AttributeScope) {
       setDeleteId(null);
       showToast('success', attributeText('deleted', t));
     } catch (caught) {
-      setDeleteError(isApiError(caught) ? formatApiErrorMessage(caught) : attributeText('networkError', t));
+      setDeleteError(formatDeleteErrorMessage(caught, t));
     }
   };
 
@@ -360,6 +361,7 @@ export function useSettingsAttributesSection(scope: AttributeScope) {
     cancelEdit,
     saveEdit,
     isUpdating: updateMutation.isPending,
+    isDeleting: deleteMutation.isPending,
     deleteId,
     deleteError,
     cancelDelete,

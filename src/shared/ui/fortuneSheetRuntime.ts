@@ -1,4 +1,4 @@
 import '@fortune-sheet/react/dist/index.css';
-import { Workbook } from '@fortune-sheet/react';
+import { Workbook as FortuneSheetHost } from '@fortune-sheet/react';
 
-export { Workbook };
+export { FortuneSheetHost };

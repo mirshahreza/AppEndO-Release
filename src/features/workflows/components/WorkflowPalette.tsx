@@ -7,11 +7,12 @@ import {
   ToolboxPanelSection,
   ToolboxPanelShell,
 } from '../../../shared/ui';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { actionName } from '../lib/actionCatalogText';
 import { kindColor } from './GraphCanvas';
 import { NODE_KINDS, NODE_KIND_LABELS, NODE_KIND_DESCRIPTIONS, buildDefaultNode, generateNodeKey, type NodeKind } from './nodeTemplates';
 import {
   groupActionsForPalette,
-  friendlyActionLabel,
   paletteActionDescription,
   type ActionCatalogEntry,
   type ActionCatalogGroup,
@@ -72,7 +73,11 @@ export const WorkflowPalette: React.FC<{
   };
 
   const structureKinds = useMemo(() => filterStructureKinds(query), [query]);
-  const actionGroups = useMemo(() => groupActionsForPalette(actionCatalog, query), [actionCatalog, query]);
+  const t = useOptionalCultureT();
+  const actionGroups = useMemo(
+    () => groupActionsForPalette(actionCatalog, query, (actionKey) => actionName(t, actionKey)),
+    [actionCatalog, query, t],
+  );
   const accordionActionGroups = useMemo(() => groupActionsForPalette(actionCatalog, ''), [actionCatalog]);
 
   const toggleSection = useCallback((sectionId: string) => {
@@ -135,7 +140,7 @@ export const WorkflowPalette: React.FC<{
         return (
           <ToolboxPanelItem
             key={action.key}
-            label={friendlyActionLabel(action.key)}
+            label={actionName(t, action.key)}
             description={paletteActionDescription(action.key)}
             showDescriptionInline={false}
             accentColor={kindColor('ACTION')}
@@ -175,7 +180,7 @@ export const WorkflowPalette: React.FC<{
                   return (
                     <ToolboxPanelItem
                       key={item.key}
-                      label={friendlyActionLabel(item.actionKey)}
+                      label={actionName(t, item.actionKey)}
                       description={paletteActionDescription(item.actionKey)}
                       showDescriptionInline={false}
                       accentColor={kindColor('ACTION')}

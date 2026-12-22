@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useOptionalPortal } from '../../../app/platform/PortalContext';
 import { usePlatformMount } from '../../../app/platform/PlatformMountContext';
-import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { showAppFeedbackToast } from '../../../shared/ui';
+import { SURFACE_BG_CLASS, TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
+import { cn } from '../../../lib/utils';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys';
 import { usePersistedListFilters } from '../../../shared/lib/usePersistedListPreferences';
 import { useListPageToolbarScroll } from '../../../shared/lib/useListPageToolbarScroll';
@@ -48,12 +51,17 @@ import { IdeaFoundryBoard } from './IdeaFoundryBoard';
 import { IdeaFoundryToolbar, type IdeaFoundryFilters } from './IdeaFoundryToolbar';
 import { IdeaFoundryView, type IdeaMarkdownField } from './IdeaFoundryView';
 
-const errorMessage = (error: unknown, fallback: string): string => {
-  if (isApiError(error)) {
-    return formatApiErrorMessage(error);
-  }
-  return error instanceof Error ? error.message : fallback;
-};
+/** Developer-facing texts of the shared API helpers; screens show their own translated sentence. */
+const NO_SERVER_REASON = new Set([
+  'Failed to register idea.',
+  'Failed to reconfigure idea.',
+]);
+
+const errorMessage = (error: unknown, t: (key: string) => string, fallbackKey: string): string => (
+  error instanceof Error && NO_SERVER_REASON.has(error.message)
+    ? t(fallbackKey)
+    : formatDeleteErrorMessage(error, t, fallbackKey)
+);
 
 const DEFAULT_FILTERS: IdeaFoundryFilters = {
   searchQuery: '',
@@ -85,6 +93,7 @@ const IdeaFoundryViewHost: React.FC<{
   onMissing: () => void;
   onReconfigure: (idea: ProductIdeaRecord) => void;
 }> = ({ ideaId, onBack, onMissing, onReconfigure }) => {
+  const t = useOptionalCultureT();
   const query = useProductIdeaQuery(ideaId);
   const updateMutation = useUpdateProductIdeaMutation();
   const idea = query.data ?? null;
@@ -100,35 +109,35 @@ const IdeaFoundryViewHost: React.FC<{
     if (!idea) return;
     const trimmed = value.trim();
     if (!trimmed) {
-      showAppFeedbackToast('That field cannot be empty.', { type: 'error' });
+      showAppFeedbackToast(t('ideaFoundry.edit.fieldRequired'), { type: 'error' });
       return;
     }
     if (field === 'title' && trimmed.length > 255) {
-      showAppFeedbackToast('Title must be 255 characters or fewer.', { type: 'error' });
+      showAppFeedbackToast(t('ideaFoundry.edit.titleTooLong'), { type: 'error' });
       return;
     }
     const input = toIdeaWriteInput(idea);
     if (!input) {
-      showAppFeedbackToast('Add a decision maker and a model before editing this idea.', { type: 'error' });
+      showAppFeedbackToast(t('ideaFoundry.edit.teamRequired'), { type: 'error' });
       return;
     }
     updateMutation.mutate(
       { id: idea.id, input: { ...input, [field]: trimmed } },
       {
         onSuccess: () => {
-          showAppFeedbackToast('Idea updated.', { type: 'success' });
+          showAppFeedbackToast(t('ideaFoundry.edit.updated'), { type: 'success' });
         },
         onError: (error) => {
-          showAppFeedbackToast(errorMessage(error, 'Failed to update idea.'), { type: 'error' });
+          showAppFeedbackToast(errorMessage(error, t, 'ideaFoundry.edit.updateFailed'), { type: 'error' });
         },
       },
     );
-  }, [idea, updateMutation]);
+  }, [idea, t, updateMutation]);
 
   if (!idea) {
     return (
-      <div className="flex h-full items-center justify-center text-sm font-normal text-slate-500">
-        Loading idea…
+      <div role="status" className={cn('flex h-full items-center justify-center text-sm font-normal', TEXT_MUTED_CLASS)}>
+        {t('ideaFoundry.view.loading')}
       </div>
     );
   }
@@ -145,6 +154,7 @@ const IdeaFoundryViewHost: React.FC<{
 };
 
 export const IdeaFoundryWorkspace: React.FC = () => {
+  const t = useOptionalCultureT();
   const { listToolbarCollapsed, handleGridScroll } = useListPageToolbarScroll();
   const navigate = useNavigate();
   const location = useLocation();
@@ -287,10 +297,10 @@ export const IdeaFoundryWorkspace: React.FC = () => {
       updateMutation.mutate({ id: reconfigureIdea.id, input }, {
         onSuccess: () => {
           closeWizard();
-          showAppFeedbackToast('Idea updated.', { type: 'success' });
+          showAppFeedbackToast(t('ideaFoundry.edit.updated'), { type: 'success' });
         },
         onError: (error) => {
-          setCreateError(errorMessage(error, 'Failed to reconfigure idea.'));
+          setCreateError(errorMessage(error, t, 'ideaFoundry.edit.updateFailed'));
         },
       });
       return;
@@ -298,18 +308,19 @@ export const IdeaFoundryWorkspace: React.FC = () => {
     createMutation.mutate(input, {
       onSuccess: () => {
         closeWizard();
-        showAppFeedbackToast('Idea registered.', { type: 'success' });
+        showAppFeedbackToast(t('ideaFoundry.wizard.registered'), { type: 'success' });
       },
       onError: (error) => {
-        setCreateError(errorMessage(error, 'Failed to register idea.'));
+        setCreateError(errorMessage(error, t, 'ideaFoundry.wizard.registerFailed'));
       },
     });
-  }, [closeWizard, createMutation, reconfigureIdea, updateMutation, wizardMode]);
+  }, [closeWizard, createMutation, reconfigureIdea, t, updateMutation, wizardMode]);
 
-  const listError = listQuery.error ? errorMessage(listQuery.error, 'Failed to load ideas.') : null;
+  const homesError = homesQuery.error ?? packagesQuery.error;
+  const listError = listQuery.error ? errorMessage(listQuery.error, t, 'ideaFoundry.board.loadFailed') : null;
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-white font-sans" data-testid="idea-foundry">
+    <div className={cn('flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden font-sans', SURFACE_BG_CLASS)} data-testid="idea-foundry">
       {ideaIdFromUrl ? (
         <IdeaFoundryViewHost
           ideaId={ideaIdFromUrl}
@@ -345,10 +356,19 @@ export const IdeaFoundryWorkspace: React.FC = () => {
         isSaving={createMutation.isPending || updateMutation.isPending}
         error={createError}
         homes={homes}
-        homesLoading={homesQuery.isLoading && packagesQuery.isLoading}
+        homesLoading={homesQuery.isLoading || packagesQuery.isLoading}
+        homesLoadError={homesError ? errorMessage(homesError, t, 'ideaFoundry.wizard.package.loadFailed') : null}
+        onRetryHomes={() => {
+          void homesQuery.refetch();
+          void packagesQuery.refetch();
+        }}
+        homesRetrying={homesQuery.isFetching || packagesQuery.isFetching}
         actor={actor}
         availableModels={availableModels}
         modelsLoading={modelsQuery.isLoading}
+        modelsLoadError={modelsQuery.error ? errorMessage(modelsQuery.error, t, 'ideaFoundry.team.modelsLoadFailed') : null}
+        onRetryModels={() => { void modelsQuery.refetch(); }}
+        modelsRetrying={modelsQuery.isFetching}
         mode={wizardMode}
         initialIdea={reconfigureIdea}
         onClose={closeWizard}

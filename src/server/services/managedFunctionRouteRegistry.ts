@@ -59,7 +59,6 @@ const RESERVED_API_PREFIXES = [
   '/api/mcp',
   '/api/platform/web-fonts',
   '/api/idea-foundry',
-  '/api/workbooks',
 ];
 
 const normalizeRequestPath = (path: string): string => {

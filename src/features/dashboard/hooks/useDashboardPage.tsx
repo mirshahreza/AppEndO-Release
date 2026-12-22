@@ -7,6 +7,7 @@ import { usePlatformConfig } from '../../../app/platform/PlatformConfigProvider'
 import { usePlatformMount } from '../../../app/platform/PlatformMountContext';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { useAuth } from '../../../contexts/AuthContext';
+import { useAppBootQuery } from '../../../shared/api/queries/boot';
 import { useCurrentUserDisplay } from '../../../hooks/useCurrentUserDisplay';
 import {
   dashboardQueryKeys,
@@ -41,6 +42,8 @@ export function useDashboardPage() {
   const t = useCultureT();
   const queryClient = useQueryClient();
   const { currentUser } = useAuth();
+  const bootQuery = useAppBootQuery();
+  const packageShortcuts = bootQuery.data?.packagePersonalShortcuts ?? [];
   const { config } = usePlatformConfig();
   const { mountId, pathPrefix } = usePlatformMount();
   const { pathname } = useLocation();
@@ -262,8 +265,9 @@ export function useDashboardPage() {
       mountId,
       currentUser,
       canDeleteAccount: canSelfDeleteAccount(currentUser),
+      packageShortcuts,
     }),
-    [config, currentUser, mountId, pathname],
+    [config, currentUser, mountId, packageShortcuts, pathname],
   );
 
   const isLoadingAdminData = isAdmin && summaryQuery.isLoading;

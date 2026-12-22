@@ -8,6 +8,7 @@ import type {
 } from '../../../shared/api/contracts/data-sources/foreignKeyConstraint';
 import type { SchemaRelationEdge } from '../../../shared/api/contracts/data-sources/schemaRelations';
 import { suggestForeignKeyConstraintName } from '../../../shared/lib/schemaObjectForeignKey';
+import type { DialogMessage } from './dialogMessage';
 import {
   associationsFromSuggestions,
   foreignKeyOwnerForKind,
@@ -51,24 +52,29 @@ export const planLogicalToPhysical = (args: {
   association: EdgeModelAssociation;
   focusModel: EdgeModelDefinition;
   targetModel: EdgeModelDefinition;
-}): LogicalToPhysicalPlan | { error: string } => {
+}): LogicalToPhysicalPlan | { error: DialogMessage } => {
   if (!supportsPhysicalNatureConversion(args.association.kind)) {
-    return { error: 'Belongs-to-many relations stay logical in this version (junction foreign keys are managed on the through model).' };
+    return { error: { key: 'dataStudio.relation.error.manyStaysLogical' } };
   }
 
   const foreignKey = args.association.foreignKey.trim();
   if (!foreignKey) {
-    return { error: 'Logical relation has no foreign-key column.' };
+    return { error: { key: 'dataStudio.relation.error.noForeignKey' } };
   }
 
   const owner = foreignKeyOwnerForKind(args.association.kind);
   if (owner === 'through') {
-    return { error: 'Belongs-to-many relations cannot be converted to a single physical foreign-key.' };
+    return { error: { key: 'dataStudio.relation.error.manyStaysLogical' } };
   }
   if (owner === 'source') {
     const referencedColumn = resolvePrimaryKeyColumn(args.targetModel);
     if (!referencedColumn) {
-      return { error: `Target model ${args.targetModel.objectName} has no primary key.` };
+      return {
+        error: {
+          key: 'dataStudio.relation.error.noPrimaryKey',
+          params: { name: args.targetModel.objectName },
+        },
+      };
     }
     return {
       tableName: args.focusModel.objectName,
@@ -85,7 +91,12 @@ export const planLogicalToPhysical = (args: {
 
   const referencedColumn = resolvePrimaryKeyColumn(args.focusModel);
   if (!referencedColumn) {
-    return { error: `Source model ${args.focusModel.objectName} has no primary key.` };
+    return {
+      error: {
+        key: 'dataStudio.relation.error.noPrimaryKey',
+        params: { name: args.focusModel.objectName },
+      },
+    };
   }
   return {
     tableName: args.targetModel.objectName,
@@ -123,7 +134,7 @@ export const planPhysicalToLogical = (args: {
   models: ReadonlyArray<EdgeModelDefinition>;
   dataSourceId: string;
   existing: ReadonlyArray<Pick<EdgeModelAssociation, 'as' | 'kind' | 'targetModelId' | 'foreignKey'>>;
-}): PhysicalToLogicalPlan | { error: string } => {
+}): PhysicalToLogicalPlan | { error: DialogMessage } => {
   const suggestions = suggestAssociationsFromPhysicalRelations({
     focusObjectName: args.focusObjectName,
     relations: [args.relation],
@@ -140,11 +151,11 @@ export const planPhysicalToLogical = (args: {
     );
     if (!hasPeer) {
       return {
-        error: `No Edge model found for "${peer}". Import or sync that table first.`,
+        error: { key: 'dataStudio.relation.error.noPeerModel', params: { name: peer } },
       };
     }
     return {
-      error: 'A matching logical relation already exists for this physical constraint.',
+      error: { key: 'dataStudio.relation.error.duplicate' },
     };
   }
 

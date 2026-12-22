@@ -44,7 +44,15 @@ const BaseComponentsConfigDialog: React.FC<BaseComponentsConfigDialogProps> = ({
 
   return (
     <CreateEditModalShell
-      title="Preview config"
+      ariaLabel="Preview config"
+      title={(
+        <span className="inline-flex items-center gap-2">
+          <Braces className="h-4 w-4 shrink-0" aria-hidden />
+          Preview config
+        </span>
+      )}
+      // The catalog is English-only; the dialog portals out of its LTR scope.
+      shellDirection="ltr"
       onClose={onClose}
       onBackdropClick={onClose}
       size="2xl"

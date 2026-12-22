@@ -60,6 +60,7 @@ Machine index of the same constraints: [`src/config/projectStandards.ts`](../../
 | `base_` tables, audit, slugs, `note`, control-plane DB (SQL Server default, locked after setup) | [`data-model.md`](./data-model.md) | `data-model` |
 | Individual vs Company profile | [`identity-profile.md`](./identity-profile.md) | `identity-profile` |
 | Record Policy (Capability ≠ Scope) | [`record-policy.md`](./record-policy.md) | `record-policy` |
+| "My" ownership: ask before building, levels, owner contract | [`my-ownership.md`](./my-ownership.md) | `my-ownership` |
 | Record event log (append-only history, timeline, client metadata) | [`record-event-log.md`](./record-event-log.md) | `record-event-log` |
 | User message inbox (MSGI dispatch ledger, Messages vs work items) | [`user-message-inbox.md`](./user-message-inbox.md) | `user-message-inbox` |
 | Messaging channels (in-app, email, push, HTTP webhooks/APIs incl. SMS; Settings → Messaging channels) | [`messaging-channels.md`](./messaging-channels.md) | `messaging-channels` |

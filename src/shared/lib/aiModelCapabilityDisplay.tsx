@@ -65,7 +65,7 @@ const resolveCapabilityLabel = (key: DisplayCapabilityKey, t?: TranslationFn) =>
 const AI_MODEL_FORM_CAPABILITY_BADGE_ACTIVE_CLASS =
   'border-emerald-200 bg-emerald-50 text-emerald-700';
 const AI_MODEL_FORM_CAPABILITY_BADGE_INACTIVE_CLASS =
-  'border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:text-slate-500';
+  'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-700';
 
 type AiModelCapabilityToggleBadgesProps = {
   capabilities: AiModelCapabilities;
@@ -107,7 +107,7 @@ export const AiModelCapabilityToggleBadges: React.FC<AiModelCapabilityToggleBadg
                 title={label}
                 onClick={() => onToggle(key, !enabled)}
                 className={cn(
-                  'inline-flex h-5 items-center gap-0.5 rounded-md border px-1.5 text-[10px] font-semibold transition-colors',
+                  'inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-xs font-semibold transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-100',
                   'disabled:pointer-events-none disabled:opacity-60',
                   enabled

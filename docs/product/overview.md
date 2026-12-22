@@ -42,7 +42,7 @@ The in-app **AppEndO Agent** supports **Ask**, **Plan**, and **Agent** modes wit
 ## Platform areas (mental map)
 
 1. **Identity & access** — Users, roles, function access, record policy, OAuth/OIDC packs, sessions in HttpOnly cookies.
-2. **Data** — Data sources, Base Info, org/geo, attributes, Data Studio, SQL Console, workbooks.
+2. **Data** — Data sources, Base Info, org/geo, attributes, Data Studio, SQL Console, UiSpreadsheet (packages may ship personal spreadsheet apps).
 3. **Development** — Component Designer, Base Components, CRUD Set, Server Functions, Auto-CRUD wizard, Git workspace, Idea Foundry.
 4. **Delivery** — Platform portals, navigations, page modules, culture packs, vertical apps.
 5. **Operations** — Cache, logs, jobs, scheduled tasks, health/readiness, platform transfer.

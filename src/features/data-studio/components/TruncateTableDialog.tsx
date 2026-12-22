@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Eraser, Loader2, X } from 'lucide-react';
+import { Eraser } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import {
-  AppButton,
   ConfirmDialogShell,
   DestructiveConfirmBody,
   UiInput,
@@ -23,6 +23,7 @@ export const TruncateTableDialog: React.FC<TruncateTableDialogProps> = ({
   onCancel,
   onConfirm,
 }) => {
+  const t = useOptionalCultureT();
   const [confirmName, setConfirmName] = useState('');
 
   useEffect(() => {
@@ -39,50 +40,30 @@ export const TruncateTableDialog: React.FC<TruncateTableDialogProps> = ({
   return (
     <ConfirmDialogShell
       size="md"
-      title="Truncate table"
+      title={t('confirmDelete.truncate.title')}
       icon={<Eraser className="h-4 w-4" />}
       confirmIntent="destructive"
       closeOnEscape={!isSubmitting}
       onClose={isSubmitting ? () => undefined : onCancel}
       onBackdropClick={isSubmitting ? () => undefined : onCancel}
       error={error}
-      footer={(
-        <>
-          <AppButton intent="cancel" size="sm" disabled={isSubmitting} onClick={onCancel}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
-          </AppButton>
-          <AppButton
-            intent="destructive"
-            size="sm"
-            disabled={!canConfirm}
-            onClick={() => { void onConfirm(); }}
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Truncating…
-              </>
-            ) : (
-              <>
-                <Eraser className="h-3.5 w-3.5" />
-                Truncate table
-              </>
-            )}
-          </AppButton>
-        </>
-      )}
+      onConfirm={onConfirm}
+      confirmLabel={t('confirmDelete.truncate.title')}
+      confirmIcon={<Eraser className="h-3.5 w-3.5" />}
+      confirmDisabled={!canConfirm}
+      isConfirming={isSubmitting}
+      confirmingLabel={t('confirmDelete.truncate.busy')}
     >
       <div className="flex flex-col gap-4">
         <DestructiveConfirmBody
-          question="Remove all rows from this table?"
-          warning="This clears every row and keeps the table structure. Linked models are kept. This action cannot be undone."
+          question={t('confirmDelete.truncate.question')}
+          warning={t('confirmDelete.truncate.warning')}
           entityName={target.name}
         />
 
         <div className="space-y-[2px]">
-          <label className="block ps-[4px] text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Type the object name to confirm
+          <label className="block ps-[4px] text-xs font-semibold text-slate-600">
+            {t('confirmDelete.typeTableName')}
           </label>
           <UiInput
             size="sm"
@@ -91,14 +72,11 @@ export const TruncateTableDialog: React.FC<TruncateTableDialogProps> = ({
             value={confirmName}
             onChange={(event) => setConfirmName(event.target.value)}
             placeholder={target.name}
-            ariaLabel="Type object name to confirm truncate"
+            ariaLabel={t('confirmDelete.typeTableName')}
             className="font-mono"
-            autoFocus
             disabled={isSubmitting}
           />
-          <p className="ps-[4px] text-[10px] font-medium text-slate-500">
-            Enter <span className="font-mono font-semibold text-slate-700">{target.name}</span> exactly to continue.
-          </p>
+          <p className="ps-[4px] text-xs text-slate-600">{t('confirmDelete.nameMustMatch')}</p>
         </div>
       </div>
     </ConfirmDialogShell>

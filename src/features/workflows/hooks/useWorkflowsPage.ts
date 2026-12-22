@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useOptionalPortal } from '../../../app/platform/PortalContext';
 import { usePlatformMount } from '../../../app/platform/PlatformMountContext';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { workflowsApi, WorkflowsApiError } from '../api/workflowsApi';
 import type { WorkflowDefinitionSummary } from '../types';
 import type { WorkflowDuplicateSource } from '../components/DuplicateDialog';
@@ -15,7 +17,6 @@ import {
 } from '../workflowRoute';
 import {
   buildWorkflowDeletePreviewFromImpact,
-  formatWorkflowsApiError,
   type WorkflowDeletePreview,
 } from '../lib/workflowDeletePreview';
 import { TOOLBAR_FILTER_RADIO_ALL_VALUE } from '../../../shared/ui';
@@ -81,6 +82,7 @@ const compareDefinitions = (
 };
 
 export function useWorkflowsPage() {
+  const t = useOptionalCultureT();
   const navigate = useNavigate();
   const location = useLocation();
   const { mountId, toMountPath } = usePlatformMount();
@@ -277,7 +279,7 @@ export function useWorkflowsPage() {
       setNewWorkflowKey('');
       await loadDefinitions('refresh');
       setOpenDefinitionId(newId);    } catch (error) {
-      setCreateError(error instanceof WorkflowsApiError ? `${error.code}: ${error.message}` : 'Failed to create workflow.');
+      setCreateError(formatDeleteErrorMessage(error, t, 'workflows.list.createFailed'));
     } finally {
       setIsCreating(false);
     }
@@ -331,7 +333,7 @@ export function useWorkflowsPage() {
       })
       .catch((loadError) => {
         setDeletePreview(null);
-        setDeleteError(formatWorkflowsApiError(loadError, 'Failed to load workflow details.'));
+        setDeleteError(formatDeleteErrorMessage(loadError, t, 'confirmDelete.workflow.loadFailed'));
       })
       .finally(() => setIsDeletePreviewLoading(false));
   };
@@ -358,7 +360,7 @@ export function useWorkflowsPage() {
       await loadDefinitions('refresh');
       setToast({ type: 'success', text: 'Workflow deleted.' });
     } catch (error) {
-      setDeleteError(formatWorkflowsApiError(error, 'Failed to delete workflow.'));
+      setDeleteError(formatDeleteErrorMessage(error, t));
     } finally {
       setIsDeleting(false);
     }

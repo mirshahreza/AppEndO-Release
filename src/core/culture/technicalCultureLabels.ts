@@ -3,7 +3,6 @@ import { EXPLICIT_LTR_TEXT_CHROME_CLASS } from '../../shared/lib/appTableGridCol
 
 /** Translation keys that must always resolve to English (technical identifiers). */
 export const ALWAYS_ENGLISH_TRANSLATION_KEYS = new Set([
-  'settings.cultures.nativeColumn',
   'settings.cultures.locale',
 ]);
 

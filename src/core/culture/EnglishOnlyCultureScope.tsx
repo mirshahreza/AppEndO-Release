@@ -32,6 +32,7 @@ export const EnglishOnlyCultureScope: React.FC<EnglishOnlyCultureScopeProps> = (
       language: 'en',
       calendar: 'gregorian',
       direction: 'ltr',
+      directionScoped: true,
       timezone: parent?.timezone,
       typography: parent?.typography,
       fontFamily: parent?.fontFamily,

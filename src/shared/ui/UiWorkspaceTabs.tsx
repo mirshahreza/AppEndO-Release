@@ -193,7 +193,7 @@ export const UiWorkspaceTabs = React.forwardRef<HTMLDivElement, UiWorkspaceTabsP
             ref={stripFallbackRef}
             tabIndex={-1}
             onKeyDown={handleStripKeyDown}
-            className="min-w-0 flex-1 overflow-hidden !rounded-none !bg-transparent [&>.tabs__list-container__scroller]:w-full [&>.tabs__list-container__scroller]:[scrollbar-width:none] [&>.tabs__list-container__scroller::-webkit-scrollbar]:hidden"
+            className="min-w-0 flex-1 overflow-hidden !rounded-none !bg-transparent [&>div]:w-full [&>div]:![scrollbar-width:none] [&>div::-webkit-scrollbar]:!hidden"
           >
             <Tabs.List
               aria-label={ariaLabel}

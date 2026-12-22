@@ -71,6 +71,28 @@ describe('capabilities.session_context (#30)', () => {
 });
 
 describe('validated manifest', () => {
+  it('keeps personal shortcuts and a public ui route surface', () => {
+    const manifest = scaffoldManifest();
+    manifest.capabilities.ui_routes = [
+      { pageKey: 'my-workbooks', entry: 'ui/my-workbooks.js', suggestedRoutePattern: 'my-workbooks', surface: 'personal' },
+      { pageKey: 'shared-workbook', entry: 'ui/shared-workbook.js', suggestedRoutePattern: 'shared/workbooks/:workbookId', surface: 'public' },
+    ];
+    manifest.capabilities.public_ui_modules = ['shared-workbook'];
+    manifest.capabilities.personal_shortcuts = [{
+      id: 'my-workbooks',
+      pageKey: 'my-workbooks',
+      labelKey: 'nav.my-workbooks',
+      descriptionKey: 'nav.my-workbooks.description',
+      icon: 'table-2',
+      order: 10,
+    }];
+    const result = validateManifest(manifest);
+    expect(result.errors).toEqual([]);
+    const capabilities = (result.manifest as { capabilities: Record<string, unknown> }).capabilities;
+    expect(capabilities.personal_shortcuts).toEqual(manifest.capabilities.personal_shortcuts);
+    expect((capabilities.ui_routes as Array<{ surface?: string }>)[1]?.surface).toBe('public');
+  });
+
   it('keeps server_modules, api_catalog and per-bundle culture_keys', () => {
     const manifest = scaffoldManifest();
     manifest.capabilities.server_modules = [{ id: 'main', entry: 'server/main.cjs' }];

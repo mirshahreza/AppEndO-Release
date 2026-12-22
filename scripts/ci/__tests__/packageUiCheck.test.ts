@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   HARDCODED_TEXT_RULE_ID,
+  UNDEFINED_NAME_RULE_ID,
   checkPackageUiPages,
   checkPackageUiSource,
   findHardcodedUiText,
@@ -113,6 +114,41 @@ describe('package UI check on a package repo', () => {
     const report = formatPackageUiFindings('demo', result);
     expect(report).toContain('UI check of demo failed: 1 P0 finding(s) in 2 file(s)');
     expect(report).toContain('ui/src/Panel.tsx:1  [shadow-adhoc]');
+  });
+
+  it('resolves files through platform-mirror like the package build and accepts image imports', async () => {
+    write('mirror/ui/src/pages/Page.tsx', [
+      "import { useStatus } from '../shared/hooks/useStatus';",
+      "import { apiRequest } from '../shared/api/client';",
+      "import mark from '../../../../../public/assets/mark.png';",
+      'export default function Page() { return <img src={mark} data-status={useStatus(apiRequest)} />; }',
+    ].join('\n'));
+    write('mirror/platform-mirror/src/shared/hooks/useStatus.ts', "export const useStatus = (_request: unknown) => 'text-[#14161a]';");
+    const mirrorRepo = path.join(repoDir, 'mirror');
+
+    const result = await checkPackageUiPages(mirrorRepo, [{ pageKey: 'page', entry: 'ui/src/pages/Page.tsx' }]);
+    expect(result.files).toEqual(['platform-mirror/src/shared/hooks/useStatus.ts', 'ui/src/pages/Page.tsx']);
+    expect(result.findings.map((f) => f.rule)).toEqual(['raw-hex']);
+  });
+
+  it('still fails on a missing file when the repo has no platform-mirror', async () => {
+    write('nomirror/ui/src/Page.tsx', "import { gone } from './gone';\nexport default () => gone;");
+    await expect(checkPackageUiPages(path.join(repoDir, 'nomirror'), [{ pageKey: 'page', entry: 'ui/src/Page.tsx' }])).rejects.toThrow('./gone');
+  });
+
+  it('reports a name that is neither imported nor declared', async () => {
+    write('names/ui/src/types.d.ts', 'declare const APP_BUILD: string;');
+    write('names/ui/src/Page.tsx', [
+      "import { AppButton } from 'appendo-ui-host:@/shared/ui';",
+      'export default function Page() {',
+      '  const label = window.location.href + APP_BUILD;',
+      '  return <AppButton title={formatName(label)} />;',
+      '}',
+    ].join('\n'));
+
+    const result = await checkPackageUiPages(path.join(repoDir, 'names'), [{ pageKey: 'page', entry: 'ui/src/Page.tsx' }]);
+    expect(result.findings.map((f) => `${f.line}:${f.rule}`)).toEqual([`4:${UNDEFINED_NAME_RULE_ID}`]);
+    expect(result.findings[0].excerpt).toContain('formatName');
   });
 
   it('passes a package with no ui pages', async () => {

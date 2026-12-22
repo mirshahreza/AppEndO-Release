@@ -528,15 +528,15 @@ export const parseDesignerDataGridColumns = (value: unknown): DesignerDataGridCo
           ...(cellClickBehavior ? { cellClickBehavior } : {}),
           ...(cellClickActionId ? { cellClickActionId } : {}),
           ...(cellDisabledWhen ? { cellDisabledWhen } : {}),
-          ...(cardRole === 'title' || cardRole === 'subtitle' || cardRole === 'meta'
+          ...(cardRole === 'media' || cardRole === 'title' || cardRole === 'subtitle' || cardRole === 'meta'
             || cardRole === 'field' || cardRole === 'actions' || cardRole === 'hidden'
             ? { cardRole }
             : {}),
-          ...(cardPhoneRole === 'title' || cardPhoneRole === 'subtitle' || cardPhoneRole === 'meta'
+          ...(cardPhoneRole === 'media' || cardPhoneRole === 'title' || cardPhoneRole === 'subtitle' || cardPhoneRole === 'meta'
             || cardPhoneRole === 'field' || cardPhoneRole === 'actions' || cardPhoneRole === 'hidden'
             ? { cardPhoneRole }
             : {}),
-          ...(cardTabletRole === 'title' || cardTabletRole === 'subtitle' || cardTabletRole === 'meta'
+          ...(cardTabletRole === 'media' || cardTabletRole === 'title' || cardTabletRole === 'subtitle' || cardTabletRole === 'meta'
             || cardTabletRole === 'field' || cardTabletRole === 'actions' || cardTabletRole === 'hidden'
             ? { cardTabletRole }
             : {}),

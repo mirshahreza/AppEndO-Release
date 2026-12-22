@@ -6,6 +6,7 @@ import {
   DEFAULT_DESIGNER_DATA_GRID_COLUMN_KEYS,
   isDefaultDesignerDataGridColumnsValue,
   isDefaultGridTemplateFieldList,
+  parseDesignerDataGridColumns,
   shouldAutoGenerateGridColumns,
   wizardRowsToGridColumns,
 } from '../designerDataGridColumns';
@@ -69,5 +70,14 @@ describe('designerDataGridColumns auto columns', () => {
     expect(columns.map((column) => column.key)).toEqual(['id', 'title']);
     expect(columns.find((column) => column.key === 'id')?.sort).toBe(true);
     expect(columns.find((column) => column.key === 'title')?.filter).toBeUndefined();
+  });
+});
+
+describe('parseDesignerDataGridColumns card roles', () => {
+  it('keeps the picture role, so a list can show a photo beside the title on cards', () => {
+    const [column] = parseDesignerDataGridColumns(JSON.stringify([
+      { key: 'photo', label: 'Photo', cardRole: 'media', cardPhoneRole: 'media', cardTabletRole: 'media' },
+    ]));
+    expect(column).toMatchObject({ cardRole: 'media', cardPhoneRole: 'media', cardTabletRole: 'media' });
   });
 });

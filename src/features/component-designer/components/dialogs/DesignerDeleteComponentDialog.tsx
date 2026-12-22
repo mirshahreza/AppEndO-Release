@@ -1,6 +1,14 @@
 import * as React from 'react';
-import { AlertTriangle, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Loader2, RefreshCw, Trash2, X } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../../shared/operations/operationsI18n';
 import { AppButton, DestructiveConfirmBody } from '../../../../shared/ui';
+import {
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+} from '../../../../shared/ui/neutralTones';
 import { useDesignerComponentUsageQuery } from '../../../../shared/api/queries/component-designer';
 import type { DesignerComponentUsageReport } from '../../../../shared/api/contracts/component-designer/usage';
 import { DesignerDialog, DESIGNER_DIALOG_BODY_CLASS } from './DesignerDialog';
@@ -17,31 +25,29 @@ export type DesignerDeleteComponentDialogProps = {
   onConfirm: () => void;
 };
 
-/** PDK-9 — static registry-only usage warning, shown before the operator confirms delete. Never blocks. */
-const DesignerDeleteUsageWarning: React.FC<{ draftId: string | null; open: boolean }> = ({ draftId, open }) => {
-  const usageQuery = useDesignerComponentUsageQuery(draftId, { enabled: open });
-  const usage = usageQuery.data as DesignerComponentUsageReport | undefined;
+/** Pages the component is registered on. Known usage never blocks the delete; an unfinished check does. */
+const DesignerDeleteUsageWarning: React.FC<{ usage: DesignerComponentUsageReport | undefined }> = ({ usage }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   const pages = usage?.pages ?? [];
 
-  if (usageQuery.isLoading || pages.length === 0) {
+  if (pages.length === 0) {
     return null;
   }
 
   return (
-    <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-start">
-      <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-800">
-        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-        Used on {pages.length} page{pages.length === 1 ? '' : 's'} — deleting will break {pages.length === 1 ? 'it' : 'them'}
+    <div className="mt-3 text-start">
+      <p className={`flex items-start gap-1.5 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+        {interpolateOperationsTemplate(t('designer.delete.usedOn'), { count: pages.length.toLocaleString(locale) })}
       </p>
-      <ul className="mt-1.5 space-y-1">
+      <ul className="mt-1.5 max-h-40 space-y-1 overflow-y-auto ps-5">
         {pages.map((page) => (
-          <li key={page.pageKey} className="text-xs text-amber-700">
-            <span className="font-mono">{page.pageKey}</span>
-            {page.mounts.length > 0 ? ` — ${page.mounts.join(', ')}` : ''}
+          <li key={page.pageKey} className={`text-xs ${TEXT_SECONDARY_CLASS}`}>
+            <bdi className="font-mono">{page.pageKey}</bdi>
+            {page.mounts.length > 0 ? <bdi>{` · ${page.mounts.join(', ')}`}</bdi> : null}
             {page.loaderKindInvariantWarning ? (
-              <span className="ms-1 rounded bg-amber-200 px-1 py-0.5 text-[10px] font-bold text-amber-900">
-                owned by package but loaderKind=core
-              </span>
+              <span className="ms-1.5 font-semibold text-amber-700">{t('designer.delete.loaderMismatch')}</span>
             ) : null}
           </li>
         ))}
@@ -60,40 +66,72 @@ export const DesignerDeleteComponentDialog: React.FC<DesignerDeleteComponentDial
   onClose,
   onCancel,
   onConfirm,
-}) => (
-  <DesignerDialog
-    title="Delete Component"
-    titleIcon={<Trash2 className="h-4 w-4 text-rose-600" />}
-    open={open}
-    onClose={onClose}
-    tone="danger"
-    surfaceClassName="max-w-md"
-    bodyClassName={DESIGNER_DIALOG_BODY_CLASS}
-    footer={(
-      <div className="flex items-center justify-end gap-2">
-        <AppButton type="button" intent="cancel" size="sm" onClick={onCancel} disabled={busy}>
-          <X className="h-3.5 w-3.5" />
-          Cancel
-        </AppButton>
-        <AppButton type="button" intent="destructive" size="sm" onClick={onConfirm} disabled={busy}>
-          <Trash2 className="h-3.5 w-3.5" />
-          {busy ? 'Deleting...' : 'Delete'}
-        </AppButton>
-      </div>
-    )}
-  >
-    <div className="bg-white p-[15px]" dir="ltr">
-      <DestructiveConfirmBody
-        question="Are you sure you want to delete this component?"
-        entityName={componentName}
-        extra={hasUnsavedChanges ? (
-          <p className="text-start text-xs text-slate-600">
-            Unsaved changes in the current workspace will also be lost.
+}) => {
+  const culture = useOptionalCulture();
+  const t = useOptionalCultureT();
+  const usageQuery = useDesignerComponentUsageQuery(draftId, { enabled: open });
+  const usageUnknown = usageQuery.isLoading || usageQuery.isError;
+
+  return (
+    <DesignerDialog
+      title={t('designer.delete.title')}
+      titleIcon={<Trash2 className="h-4 w-4 text-rose-600" />}
+      open={open}
+      busy={busy}
+      onClose={onClose}
+      tone="danger"
+      surfaceClassName="max-w-md"
+      bodyClassName={DESIGNER_DIALOG_BODY_CLASS}
+      footer={(
+        <div className="flex items-center justify-end gap-2">
+          <span className="contents" data-dialog-initial-focus="">
+            <AppButton type="button" intent="cancel" size="sm" onClick={onCancel} disabled={busy}>
+              <X className="h-3.5 w-3.5" />
+              {t('actions.cancel')}
+            </AppButton>
+          </span>
+          <AppButton type="button" intent="destructive" size="sm" onClick={onConfirm} disabled={busy || usageUnknown}>
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            {busy ? t('actions.processing') : t('designer.delete.title')}
+          </AppButton>
+        </div>
+      )}
+    >
+      <div className={`p-[15px] ${SURFACE_BG_CLASS}`}>
+        <DestructiveConfirmBody
+          dir={culture?.direction ?? 'ltr'}
+          question={t('designer.delete.question')}
+          entityName={componentName}
+          extra={hasUnsavedChanges ? (
+            <p className={`text-start text-xs ${TEXT_SECONDARY_CLASS}`}>{t('designer.delete.unsavedLost')}</p>
+          ) : null}
+        />
+        {usageQuery.isLoading ? (
+          <p role="status" className={`mt-3 flex items-center gap-2 text-xs ${TEXT_MUTED_CLASS}`}>
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            {t('designer.delete.usageLoading')}
           </p>
+        ) : usageQuery.isError ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <p role="alert" className="text-start text-xs font-semibold text-rose-600">{t('designer.delete.usageFailed')}</p>
+            <AppButton
+              type="button"
+              intent="utility"
+              size="sm"
+              onClick={() => { void usageQuery.refetch(); }}
+              disabled={usageQuery.isFetching}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${usageQuery.isFetching ? 'animate-spin' : ''}`} aria-hidden />
+              {usageQuery.isFetching ? t('errors.retrying') : t('errors.retry')}
+            </AppButton>
+          </div>
+        ) : (
+          <DesignerDeleteUsageWarning usage={usageQuery.data as DesignerComponentUsageReport | undefined} />
+        )}
+        {error ? (
+          <p role="alert" className="mt-2 text-start text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p>
         ) : null}
-      />
-      <DesignerDeleteUsageWarning draftId={draftId} open={open} />
-      {error ? <p className="mt-2 text-start text-xs font-semibold text-rose-600">{error}</p> : null}
-    </div>
-  </DesignerDialog>
-);
+      </div>
+    </DesignerDialog>
+  );
+};

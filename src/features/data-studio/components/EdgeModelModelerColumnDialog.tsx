@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Columns3, ImageIcon, KeyRound, RotateCcw, Save, X } from 'lucide-react';
+import { Columns3, KeyRound, RotateCcw } from 'lucide-react';
 import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import type {
@@ -17,15 +17,12 @@ import {
   COLUMN_FORM_WIDGET_OPTIONS,
   COLUMN_FILTER_ROLE_OPTIONS,
   COLUMN_SEARCH_ROLE_OPTIONS,
-  DEFAULT_COLUMN_FILTER_ROLE,
-  DEFAULT_COLUMN_SEARCH_ROLE,
   applyColumnFormWidgetPropDefaults,
   createEmptyColumnFormWidgetProps,
   relationFormWidgetOptionsForKind,
   resolveBelongsToFormWidget,
 } from '../../../shared/api/contracts/data-api';
 import { NavigationIcon } from '../../../shared/lib/navigationIcons/NavigationIcon';
-import { formatNavigationIconRefLabel } from '../../../shared/lib/navigationIcons/navigationIconRef';
 import {
   AppButton,
   FloatingPanelShell,
@@ -38,13 +35,14 @@ import {
   FormHelpEndUserEditor,
 } from '../../../shared/ui';
 import { dataHelpColumnKey } from '../../../shared/lib/dataHelpTranslations';
-import type { AppSurfaceBoxTone } from '../../../shared/ui/surfaceClasses';
+import { TEXT_MUTED_CLASS, TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
 import { NavigationIconPickerDialog } from '../../../shared/ui/NavigationIconPickerDialog';
 import {
   normalizeRelationAttachedFields,
   validateRelationAttachedFields,
   type RelationAttachedField,
 } from '../lib/belongsToAttachedFields';
+import { formatDialogMessage } from '../lib/dialogMessage';
 import {
   formatColumnDisplayNameFormula,
   isColumnDisplayNameFormula,
@@ -63,6 +61,14 @@ import {
   ColumnHistoryFields,
   type ColumnHistoryForm,
 } from './EdgeModelHistoryFields';
+import {
+  PROPERTIES_FIELD_GRID_CLASS,
+  PROPERTIES_PANEL_SHELL_CLASS,
+  PropertiesIconField,
+  PropertiesPanelBody,
+  PropertiesPanelFooter,
+  PropertiesSummaryItem,
+} from './ModelerPropertiesParts';
 
 const PANEL_BOUNDS = {
   minWidth: 720,
@@ -113,60 +119,8 @@ type EdgeModelModelerColumnDialogProps = {
   onClose: () => void;
 };
 
-const SUMMARY_VALUE_TONE_CLASS: Record<AppSurfaceBoxTone, string> = {
-  slate: 'border-slate-200 bg-slate-50/80 text-slate-800',
-  violet: 'border-violet-200 bg-violet-50/70 text-violet-900',
-  cyan: 'border-cyan-200 bg-cyan-50/70 text-cyan-900',
-  indigo: 'border-indigo-200 bg-indigo-50/70 text-indigo-900',
-  emerald: 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
-  amber: 'border-amber-200 bg-amber-50/70 text-amber-900',
-  rose: 'border-rose-200 bg-rose-50/70 text-rose-900',
-};
-
-const SUMMARY_LABEL_TONE_CLASS: Record<AppSurfaceBoxTone, string> = {
-  slate: 'text-slate-500',
-  violet: 'text-violet-600',
-  cyan: 'text-cyan-600',
-  indigo: 'text-indigo-600',
-  emerald: 'text-emerald-600',
-  amber: 'text-amber-600',
-  rose: 'text-rose-600',
-};
-
-type SummaryRowProps = {
-  label: string;
-  value: string;
-  mono?: boolean;
-  /** Small-area accent for the value chip — meaning-matched, not decorative. */
-  tone?: AppSurfaceBoxTone;
-};
-
-const SummaryRow: React.FC<SummaryRowProps> = ({
-  label,
-  value,
-  mono = false,
-  tone = 'slate',
-}) => (
-  <div className="flex w-full min-w-0 flex-col gap-[2px]">
-    <span
-      className={cn(
-        'ps-[4px] text-[10px] font-semibold uppercase tracking-wide',
-        SUMMARY_LABEL_TONE_CLASS[tone],
-      )}
-    >
-      {label}
-    </span>
-    <p
-      className={cn(
-        'w-full min-w-0 break-words rounded-md border px-2 py-1.5 text-sm font-medium',
-        SUMMARY_VALUE_TONE_CLASS[tone],
-        mono && 'font-mono text-[13px]',
-      )}
-    >
-      {value || '—'}
-    </p>
-  </div>
-);
+const AGGREGATIONS = ['sum', 'count', 'avg', 'min', 'max', 'countDistinct', 'lastNonEmpty'] as const;
+const ADDITIVITIES = ['additive', 'semi-additive'] as const;
 
 export const EdgeModelModelerColumnDialog: React.FC<EdgeModelModelerColumnDialogProps> = ({
   open,
@@ -181,7 +135,7 @@ export const EdgeModelModelerColumnDialog: React.FC<EdgeModelModelerColumnDialog
   const [form, setForm] = useState<EdgeModelModelerColumnStudioForm | null>(null);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const [attachedFieldsError, setAttachedFieldsError] = useState<string | null>(null);
-  const translate = useOptionalCultureT();
+  const t = useOptionalCultureT();
   const columnName = column?.name ?? null;
 
   useEffect(() => {
@@ -215,18 +169,17 @@ export const EdgeModelModelerColumnDialog: React.FC<EdgeModelModelerColumnDialog
     return null;
   }
 
-  const nullLabel = column.allowNull ? 'Nullable' : 'Not null';
-  const iconLabel = form.icon.trim()
-    ? formatNavigationIconRefLabel(form.icon)
-    : 'No icon';
   const fieldName = column.name;
   const displayNameFormula = formatColumnDisplayNameFormula(fieldName);
   const displayNameUntouched = isColumnDisplayNameFormula(form.displayLabel, fieldName);
   const displayNameInputValue = displayNameUntouched ? displayNameFormula : form.displayLabel;
-  const resolvedDisplayName = resolveColumnDisplayName(fieldName, translate, form.displayLabel);
+  const resolvedDisplayName = resolveColumnDisplayName(fieldName, t, form.displayLabel);
 
   const requiredLocked = !column.allowNull;
   const requiredChecked = requiredLocked || form.required;
+  const patch = (partial: Partial<EdgeModelModelerColumnStudioForm>) => {
+    setForm((current) => (current ? { ...current, ...partial } : current));
+  };
 
   const handleSave = () => {
     const attachedFields = belongsToAttach
@@ -238,7 +191,7 @@ export const EdgeModelModelerColumnDialog: React.FC<EdgeModelModelerColumnDialog
         belongsToAttach.foreignKey,
       );
       if (attachError) {
-        setAttachedFieldsError(attachError);
+        setAttachedFieldsError(formatDialogMessage(t, attachError));
         return;
       }
     }
@@ -267,22 +220,15 @@ export const EdgeModelModelerColumnDialog: React.FC<EdgeModelModelerColumnDialog
     onClose();
   };
 
-  const searchRoleLabel = COLUMN_SEARCH_ROLE_OPTIONS.find(
-    (option) => option.value === form.searchRole,
-  )?.label ?? COLUMN_SEARCH_ROLE_OPTIONS.find(
-    (option) => option.value === DEFAULT_COLUMN_SEARCH_ROLE,
-  )?.label ?? 'Not in search';
-
-  const filterRoleLabel = COLUMN_FILTER_ROLE_OPTIONS.find(
-    (option) => option.value === form.filterRole,
-  )?.label ?? 'Public list filter';
+  const searchRoleLabel = (role: ColumnSearchRole) => t(`dataStudio.columnProps.search.${role}`);
+  const filterRoleLabel = (role: ColumnFilterRole) => t(`dataStudio.listAccess.filterRole.${role}`);
 
   return (
     <>
       <FloatingPanelShell
         open={open}
         onClose={onClose}
-        title="Column Properties"
+        title={t('dataStudio.columnProps.title')}
         titleIcon={<Columns3 className="h-3.5 w-3.5 text-indigo-600" />}
         bounds={PANEL_BOUNDS}
         defaultWidth={960}
@@ -293,6 +239,7 @@ export const EdgeModelModelerColumnDialog: React.FC<EdgeModelModelerColumnDialog
         enableDrag
         enableResize
         enableMaximize
+        shellClassName={PROPERTIES_PANEL_SHELL_CLASS}
         borderClassName={MODELER_PANEL_BORDER_COLUMN_CLASS}
         headerClassName={MODELER_FLOATING_PANEL_HEADER_CLASS}
         titleClassName={MODELER_FLOATING_PANEL_TITLE_CLASS}
@@ -301,453 +248,363 @@ export const EdgeModelModelerColumnDialog: React.FC<EdgeModelModelerColumnDialog
             {form.icon.trim() ? (
               <NavigationIcon iconRef={form.icon} className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
             ) : (
-              <Columns3 className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+              <Columns3 className={cn('h-3.5 w-3.5 shrink-0', TEXT_MUTED_CLASS)} aria-hidden="true" />
             )}
-            <span className="truncate font-mono text-sm font-semibold text-slate-800">
+            <bdi dir="ltr" className={cn('min-w-0 truncate font-mono text-sm font-semibold', TEXT_STRONG_CLASS)}>
               {column.name}
-            </span>
+            </bdi>
             {column.isPrimaryKey ? (
-              <span className="inline-flex items-center gap-0.5 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-amber-700">
                 <KeyRound className="h-3 w-3" aria-hidden="true" />
-                PK
+                {t('dataStudio.identity.primaryKey')}
               </span>
             ) : null}
             {belongsToAttach ? (
-              <span className="inline-flex items-center gap-0.5 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-                FK
+              <span className="shrink-0 text-xs font-semibold text-emerald-700">
+                {t('dataStudio.columnProps.foreignKey')}
               </span>
             ) : null}
           </div>
         )}
-        footer={(
-          <div className="flex w-full items-center justify-end gap-2 px-3 py-2">
-            <AppButton intent="secondary" size="sm" onClick={onClose}>
-              <X className="h-3.5 w-3.5" />
-              Close
-            </AppButton>
-            <AppButton intent="primary" size="sm" onClick={handleSave}>
-              <Save className="h-3.5 w-3.5" />
-              Save
-            </AppButton>
-          </div>
-        )}
+        footer={<PropertiesPanelFooter onCancel={onClose} onSave={handleSave} />}
       >
-        <div className="flex h-full min-h-0 overflow-hidden !bg-white">
-          <div
-            className="flex min-h-0 min-w-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto px-4 py-3"
-            data-floating-panel-drag-exclude
+        <PropertiesPanelBody
+          summary={(
+            <>
+              <PropertiesSummaryItem label={t('dataStudio.columnProps.column')} value={column.name} code />
+              <PropertiesSummaryItem label={t('dataStudio.columnProps.field')} value={column.field} code />
+              <PropertiesSummaryItem label={t('dataStudio.props.resolvedLabel')} value={resolvedDisplayName} />
+              <PropertiesSummaryItem label={t('dataStudio.columnProps.nativeType')} value={column.dataType} code />
+              <PropertiesSummaryItem label={t('dataStudio.columnProps.runtimeType')} value={column.sequelizeType} code />
+              <PropertiesSummaryItem
+                label={t('dataStudio.columnProps.empty')}
+                value={t(column.allowNull
+                  ? 'dataStudio.columnProps.empty.allowed'
+                  : 'dataStudio.columnProps.empty.notAllowed')}
+              />
+              <PropertiesSummaryItem
+                label={t('dataStudio.columnProps.search')}
+                value={searchRoleLabel(form.searchRole)}
+              />
+              <PropertiesSummaryItem
+                label={t('dataStudio.columnProps.filter')}
+                value={filterRoleLabel(form.filterRole)}
+              />
+            </>
+          )}
+        >
+          <FormSection
+            title={t('dataStudio.columnProps.labels')}
+            hint={t('dataStudio.columnProps.labelsHint')}
           >
-            <FormSection title="Labels" ink="accent" hint="How this column appears in lists and forms — display name and icon.">
-              <div className="grid w-full min-w-0 grid-cols-2 gap-3">
-                <FormField
-                  label="Display Name"
-                  hint={`Fixed default is ${displayNameFormula}. Untouched uses the culture translation for this field; if missing, underscores are removed and each word is capitalized (e.g. Order Date).`}
-                  className="col-span-1 min-w-0 w-full"
-                >
-                  <div className="flex w-full min-w-0 items-center gap-2">
-                    <UiInput
-                      size="sm"
-                      aiAssist={false}
-                      className="block min-w-0 flex-1 font-mono"
-                      value={displayNameInputValue}
-                      onChange={(event) => {
-                        const next = normalizeColumnDisplayLabelForStorage(fieldName, event.target.value);
-                        setForm((current) => (current ? { ...current, displayLabel: next } : current));
-                      }}
-                      placeholder={displayNameFormula}
-                      ariaLabel="Column display name"
-                    />
-                    {!displayNameUntouched ? (
-                      <AppButton
-                        type="button"
-                        size="sm"
-                        intent="secondary"
-                        aria-label="Reset display name to translate formula"
-                        onClick={() => setForm((current) => (
-                          current ? { ...current, displayLabel: '' } : current
-                        ))}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        Reset
-                      </AppButton>
-                    ) : null}
-                  </div>
-                </FormField>
-
-                <div className="col-span-1 flex w-full min-w-0 items-start gap-3">
-                  <FormField
-                    label="Placeholder"
-                    hint="Hint text shown inside the control when empty."
-                    className="min-w-0 flex-1"
-                  >
-                    <UiInput
-                      size="sm"
-                      aiAssist={false}
-                      className="block w-full min-w-0"
-                      value={form.formWidgetProps.placeholder ?? ''}
-                      onChange={(event) => setForm((current) => (
-                        current
-                          ? {
-                            ...current,
-                            formWidgetProps: {
-                              ...current.formWidgetProps,
-                              placeholder: event.target.value,
-                            },
-                          }
-                          : current
-                      ))}
-                      ariaLabel="Column placeholder"
-                    />
-                  </FormField>
-
-                  <FormField
-                    label="Icon"
-                    hint="Optional glyph shown on column chips and in this properties header."
-                    className="w-auto shrink-0"
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <AppButton
-                        type="button"
-                        size="sm"
-                        intent="secondary"
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center !px-0"
-                        aria-label={form.icon.trim() ? `Column icon: ${iconLabel}` : 'Choose column icon'}
-                        onClick={() => setIconPickerOpen(true)}
-                      >
-                        {form.icon.trim() ? (
-                          <NavigationIcon iconRef={form.icon} className="h-4 w-4 text-indigo-600" />
-                        ) : (
-                          <ImageIcon className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
-                        )}
-                      </AppButton>
-                      {form.icon.trim() ? (
-                        <AppButton
-                          type="button"
-                          size="sm"
-                          intent="secondary"
-                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center !px-0"
-                          aria-label="Clear column icon"
-                          onClick={() => setForm((current) => (
-                            current ? { ...current, icon: '' } : current
-                          ))}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </AppButton>
-                      ) : null}
-                    </div>
-                  </FormField>
-                </div>
-              </div>
-            </FormSection>
-
-            <FormSection title="Forms" ink="complement" divided hint="Widget, required flag, and search role when this column is used in generated forms and grids.">
-              <div className="grid w-full min-w-0 grid-cols-2 gap-3">
-                <FormField
-                  label="List Search"
-                  hint="Whether this column appears in the initial list search, only in advanced/more search, or not at all."
-                  className="col-span-1 min-w-0 w-full"
-                >
-                  <UiSelect
-                    size="sm"
-                    className="block w-full min-w-0"
-                    value={form.searchRole}
-                    onChange={(event) => {
-                      const next = event.target.value as ColumnSearchRole;
-                      setForm((current) => (current ? { ...current, searchRole: next } : current));
-                    }}
-                    ariaLabel="Column list search participation"
-                  >
-                    {COLUMN_SEARCH_ROLE_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </UiSelect>
-                </FormField>
-                <FormField
-                  label="List filter"
-                  hint="Whether this column appears in List Where (advanced list filter)."
-                  className="col-span-1 min-w-0 w-full"
-                >
-                  <UiSelect
-                    size="sm"
-                    className="block w-full min-w-0"
-                    value={form.filterRole}
-                    onChange={(event) => {
-                      const next = event.target.value as ColumnFilterRole;
-                      setForm((current) => (current ? { ...current, filterRole: next } : current));
-                    }}
-                    ariaLabel="Column list filter participation"
-                  >
-                    {COLUMN_FILTER_ROLE_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </UiSelect>
-                </FormField>
-
-                <FormField
-                  label="Form Widget"
-                  hint={
-                    belongsToAttach
-                      ? 'Picker control for the related record. Same catalog as Sandbox → Relations (Belongs to). Defaults to Select.'
-                      : 'Display control for generated forms. Leave as Auto to infer from column type.'
-                  }
-                  className="col-span-1 min-w-0 w-full"
-                >
-                  {belongsToAttach ? (
-                    <UiSelect
-                      size="sm"
-                      className="block w-full min-w-0"
-                      value={resolveBelongsToFormWidget(form.relationFormWidget)}
-                      onChange={(event) => {
-                        const next = event.target.value as RelationFormWidget;
-                        setForm((current) => (
-                          current ? { ...current, relationFormWidget: next } : current
-                        ));
-                      }}
-                      ariaLabel="Relation form widget"
-                    >
-                      {relationFormWidgetOptionsForKind('belongsTo').map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </UiSelect>
-                  ) : (
-                    <UiSelect
-                      size="sm"
-                      className="block w-full min-w-0"
-                      value={form.formWidget || COLUMN_FORM_WIDGET_AUTO_SELECT_VALUE}
-                      onChange={(event) => {
-                        const raw = event.target.value;
-                        const next = (
-                          raw === COLUMN_FORM_WIDGET_AUTO_SELECT_VALUE
-                            ? ''
-                            : raw
-                        ) as ColumnFormWidget | '';
-                        setForm((current) => (
-                          current
-                            ? {
-                              ...current,
-                              formWidget: next,
-                              formWidgetProps: applyColumnFormWidgetPropDefaults(
-                                next,
-                                current.formWidgetProps,
-                              ),
-                            }
-                            : current
-                        ));
-                      }}
-                      ariaLabel="Column form widget"
-                    >
-                      <option value={COLUMN_FORM_WIDGET_AUTO_SELECT_VALUE}>Auto (by type)</option>
-                      {COLUMN_FORM_WIDGET_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </UiSelect>
-                  )}
-                </FormField>
-
-                <FormField
-                  label="Required"
-                  hint={
-                    requiredLocked
-                      ? 'This column is not nullable, so it is always required in forms.'
-                      : 'Whether this column must be filled in generated forms.'
-                  }
-                  className="col-span-1 min-w-0 w-full"
-                >
-                  <div
-                    className={cn(
-                      'flex w-full min-w-0 items-center px-2',
-                      '!h-8 !min-h-8 rounded-[6px] border bg-white',
-                      requiredChecked ? 'border-amber-300' : 'border-slate-300',
-                      requiredLocked && 'opacity-60',
-                    )}
-                  >
-                    <UiCheckbox
-                      size="sm"
-                      checked={requiredChecked}
-                      disabled={requiredLocked}
-                      onChange={(event) => {
-                        if (requiredLocked) {
-                          return;
-                        }
-                        const next = event.target.checked;
-                        setForm((current) => (current ? { ...current, required: next } : current));
-                      }}
-                    >
-                      Required in forms
-                    </UiCheckbox>
-                  </div>
-                </FormField>
-
-                {!belongsToAttach ? (
-                  <div className="col-span-2 min-w-0 w-full">
-                    <ColumnFormWidgetPropsFields
-                      widget={form.formWidget}
-                      value={form.formWidgetProps}
-                      onChange={(formWidgetProps) => setForm((current) => (
-                        current ? { ...current, formWidgetProps } : current
-                      ))}
-                    />
-                  </div>
-                ) : null}
-              </div>
-            </FormSection>
-
-            <FormSection title="Notes" ink="contrast" divided hint="Developer notes stay on studio metadata; end-user help is stored in Cultures translations.">
-              <div className="grid w-full min-w-0 grid-cols-1 gap-3">
-                <FormField
-                  label="Developer Notes"
-                  hint="Internal notes for builders — not shown to end users."
-                  className="min-w-0 w-full"
-                >
-                  <UiTextarea
+            <div className={PROPERTIES_FIELD_GRID_CLASS}>
+              <FormField
+                label={t('dataStudio.props.displayName')}
+                hint={t('dataStudio.columnProps.displayNameHint')}
+                className="min-w-0"
+              >
+                <div className="flex w-full min-w-0 items-center gap-2">
+                  <UiInput
                     size="sm"
                     aiAssist={false}
-                    className="block w-full min-w-0 resize-none !overflow-y-auto"
-                    value={form.developerNotes}
-                    onChange={(event) => setForm((current) => (
-                      current ? { ...current, developerNotes: event.target.value } : current
-                    ))}
-                    ariaLabel="Column developer notes"
-                    rows={2}
+                    className={cn('block min-w-0 flex-1', displayNameUntouched && 'font-mono')}
+                    dir={displayNameUntouched ? 'ltr' : undefined}
+                    value={displayNameInputValue}
+                    onChange={(event) => patch({
+                      displayLabel: normalizeColumnDisplayLabelForStorage(fieldName, event.target.value),
+                    })}
+                    placeholder={displayNameFormula}
+                    ariaLabel={t('dataStudio.props.displayName')}
+                  />
+                  {!displayNameUntouched ? (
+                    <AppButton
+                      type="button"
+                      size="sm"
+                      intent="secondary"
+                      className="shrink-0"
+                      onClick={() => patch({ displayLabel: '' })}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      {t('dataStudio.columnProps.resetName')}
+                    </AppButton>
+                  ) : null}
+                </div>
+              </FormField>
+
+              <div className="flex min-w-0 items-start gap-3">
+                <FormField
+                  label={t('dataStudio.columnProps.placeholder')}
+                  hint={t('dataStudio.columnProps.placeholderHint')}
+                  className="min-w-0 flex-1"
+                >
+                  <UiInput
+                    size="sm"
+                    aiAssist={false}
+                    className="block w-full min-w-0"
+                    value={form.formWidgetProps.placeholder ?? ''}
+                    onChange={(event) => patch({
+                      formWidgetProps: { ...form.formWidgetProps, placeholder: event.target.value },
+                    })}
+                    ariaLabel={t('dataStudio.columnProps.placeholder')}
                   />
                 </FormField>
-                {columnName ? (
-                  <FormHelpEndUserEditor
-                    helpKey={dataHelpColumnKey(objectName, columnName)}
-                    subjectLabel={columnName}
-                  />
-                ) : null}
+                <PropertiesIconField
+                  icon={form.icon}
+                  hint={t('dataStudio.columnProps.iconHint')}
+                  iconClassName="text-indigo-600"
+                  onChoose={() => setIconPickerOpen(true)}
+                  onClear={() => patch({ icon: '' })}
+                />
               </div>
-            </FormSection>
+            </div>
+          </FormSection>
 
-            <FormSection title="Cube measure" ink="accent" divided hint="Marks this column as a ROLAP stored measure for star-schema pivot.">
-              <div className="grid w-full min-w-0 grid-cols-2 gap-3">
-                <FormField label="Measure" className="col-span-2 min-w-0 w-full">
+          <FormSection
+            title={t('dataStudio.columnProps.forms')}
+            divided
+            hint={t('dataStudio.columnProps.formsHint')}
+          >
+            <div className={PROPERTIES_FIELD_GRID_CLASS}>
+              <FormField
+                label={t('dataStudio.columnProps.search')}
+                hint={t('dataStudio.columnProps.searchHint')}
+                className="min-w-0"
+              >
+                <UiSelect
+                  size="sm"
+                  className="block w-full min-w-0"
+                  value={form.searchRole}
+                  onChange={(event) => patch({ searchRole: event.target.value as ColumnSearchRole })}
+                  ariaLabel={t('dataStudio.columnProps.search')}
+                >
+                  {COLUMN_SEARCH_ROLE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{searchRoleLabel(option.value)}</option>
+                  ))}
+                </UiSelect>
+              </FormField>
+              <FormField
+                label={t('dataStudio.columnProps.filter')}
+                hint={t('dataStudio.columnProps.filterHint')}
+                className="min-w-0"
+              >
+                <UiSelect
+                  size="sm"
+                  className="block w-full min-w-0"
+                  value={form.filterRole}
+                  onChange={(event) => patch({ filterRole: event.target.value as ColumnFilterRole })}
+                  ariaLabel={t('dataStudio.columnProps.filter')}
+                >
+                  {COLUMN_FILTER_ROLE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{filterRoleLabel(option.value)}</option>
+                  ))}
+                </UiSelect>
+              </FormField>
+
+              <FormField
+                label={t('dataStudio.props.formWidget')}
+                hint={t(belongsToAttach
+                  ? 'dataStudio.columnProps.widgetRelationHint'
+                  : 'dataStudio.columnProps.widgetHint')}
+                className="min-w-0"
+              >
+                {belongsToAttach ? (
+                  <UiSelect
+                    size="sm"
+                    className="block w-full min-w-0"
+                    value={resolveBelongsToFormWidget(form.relationFormWidget)}
+                    onChange={(event) => patch({
+                      relationFormWidget: event.target.value as RelationFormWidget,
+                    })}
+                    ariaLabel={t('dataStudio.props.formWidget')}
+                  >
+                    {relationFormWidgetOptionsForKind('belongsTo').map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {t(`dataStudio.formWidget.relation.${option.value}`)}
+                      </option>
+                    ))}
+                  </UiSelect>
+                ) : (
+                  <UiSelect
+                    size="sm"
+                    className="block w-full min-w-0"
+                    value={form.formWidget || COLUMN_FORM_WIDGET_AUTO_SELECT_VALUE}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      const next = (
+                        raw === COLUMN_FORM_WIDGET_AUTO_SELECT_VALUE ? '' : raw
+                      ) as ColumnFormWidget | '';
+                      patch({
+                        formWidget: next,
+                        formWidgetProps: applyColumnFormWidgetPropDefaults(next, form.formWidgetProps),
+                      });
+                    }}
+                    ariaLabel={t('dataStudio.props.formWidget')}
+                  >
+                    <option value={COLUMN_FORM_WIDGET_AUTO_SELECT_VALUE}>
+                      {t('dataStudio.props.widgetAutoByType')}
+                    </option>
+                    {COLUMN_FORM_WIDGET_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {t(`dataStudio.formWidget.column.${option.value}`)}
+                      </option>
+                    ))}
+                  </UiSelect>
+                )}
+              </FormField>
+
+              <FormField
+                label={t('dataStudio.columnProps.required')}
+                hint={t(requiredLocked
+                  ? 'dataStudio.columnProps.requiredLocked'
+                  : 'dataStudio.columnProps.requiredHint')}
+                className="min-w-0"
+              >
+                <div className="flex min-h-8 items-center">
                   <UiCheckbox
                     size="sm"
-                    checked={form.cubeMeasureEnabled}
-                    onChange={(event) => setForm((current) => (
-                      current ? { ...current, cubeMeasureEnabled: event.target.checked } : current
-                    ))}
+                    checked={requiredChecked}
+                    disabled={requiredLocked}
+                    onChange={(event) => patch({ required: event.target.checked })}
                   >
-                    Use as cube measure
+                    {t('dataStudio.columnProps.requiredCheck')}
                   </UiCheckbox>
-                </FormField>
-                <FormField label="Aggregation" className="min-w-0 w-full">
-                  <UiSelect
-                    size="sm"
-                    value={form.cubeAggregation}
-                    onChange={(event) => setForm((current) => (
-                      current
-                        ? {
-                          ...current,
-                          cubeAggregation: event.target.value as EdgeModelModelerColumnStudioForm['cubeAggregation'],
-                        }
-                        : current
-                    ))}
-                    disabled={!form.cubeMeasureEnabled}
-                    ariaLabel="Cube measure aggregation"
-                  >
-                    {['sum', 'count', 'avg', 'min', 'max', 'countDistinct', 'lastNonEmpty'].map((item) => (
-                      <option key={item} value={item}>{item}</option>
-                    ))}
-                  </UiSelect>
-                </FormField>
-                <FormField label="Additivity" className="min-w-0 w-full">
-                  <UiSelect
-                    size="sm"
-                    value={form.cubeAdditivity}
-                    onChange={(event) => setForm((current) => {
-                      if (!current) return current;
-                      const cubeAdditivity = event.target.value as EdgeModelModelerColumnStudioForm['cubeAdditivity'];
-                      return {
-                        ...current,
-                        cubeAdditivity,
-                        cubeAggregation: cubeAdditivity === 'semi-additive' ? 'lastNonEmpty' : current.cubeAggregation,
-                      };
-                    })}
-                    disabled={!form.cubeMeasureEnabled}
-                    ariaLabel="Cube measure additivity"
-                  >
-                    <option value="additive">additive</option>
-                    <option value="semi-additive">semi-additive</option>
-                  </UiSelect>
-                </FormField>
-                {form.cubeAdditivity === 'semi-additive' ? (
-                  <FormField
-                    label="Semi-additive over"
-                    hint="Association alias of the time dimension."
-                    className="col-span-2 min-w-0 w-full"
-                  >
-                    <UiInput
-                      size="sm"
-                      aiAssist={false}
-                      className="block w-full min-w-0"
-                      value={form.cubeSemiAdditiveOver}
-                      disabled={!form.cubeMeasureEnabled}
-                      onChange={(event) => setForm((current) => (
-                        current ? { ...current, cubeSemiAdditiveOver: event.target.value } : current
-                      ))}
-                      ariaLabel="Semi-additive time dimension association"
-                      placeholder="period"
-                    />
-                  </FormField>
-                ) : null}
-              </div>
-            </FormSection>
+                </div>
+              </FormField>
 
-            <ColumnHistoryFields
-              value={form.history}
-              onChange={(history) => setForm((current) => (
-                current ? { ...current, history } : current
-              ))}
-              isLifecycle={Boolean(lifecycleField && column.name === lifecycleField)}
-            />
+              {!belongsToAttach && form.formWidget ? (
+                <div className="min-w-0 sm:col-span-2">
+                  <ColumnFormWidgetPropsFields
+                    widget={form.formWidget}
+                    value={form.formWidgetProps}
+                    onChange={(formWidgetProps) => patch({ formWidgetProps })}
+                  />
+                </div>
+              ) : null}
+            </div>
+          </FormSection>
 
-            {belongsToAttach ? (
-              <EdgeModelBelongsToAttachedFieldsEditor
-                foreignKey={belongsToAttach.foreignKey}
-                associationAs={belongsToAttach.associationAs}
-                targetModel={belongsToAttach.targetModel}
-                value={form.attachedFields}
-                error={attachedFieldsError}
-                divided
-                onChange={(attachedFields) => {
-                  setAttachedFieldsError(null);
-                  setForm((current) => (
-                    current ? { ...current, attachedFields } : current
-                  ));
-                }}
+          <FormSection
+            title={t('dataStudio.columnProps.notes')}
+            divided
+            hint={t('dataStudio.columnProps.notesHint')}
+          >
+            <div className="grid w-full min-w-0 grid-cols-1 gap-3">
+              <FormField
+                label={t('dataStudio.props.devNotes')}
+                hint={t('dataStudio.props.devNotesHint')}
+                className="min-w-0"
+              >
+                <UiTextarea
+                  size="sm"
+                  aiAssist={false}
+                  className="block w-full min-w-0 resize-none !overflow-y-auto"
+                  value={form.developerNotes}
+                  onChange={(event) => patch({ developerNotes: event.target.value })}
+                  ariaLabel={t('dataStudio.props.devNotes')}
+                  rows={2}
+                />
+              </FormField>
+              <FormHelpEndUserEditor
+                helpKey={dataHelpColumnKey(objectName, column.name)}
+                subjectLabel={column.name}
               />
-            ) : null}
-          </div>
+            </div>
+          </FormSection>
 
-          <aside className="flex w-1/4 min-w-0 max-w-[25%] shrink-0 flex-col gap-3 overflow-x-hidden overflow-y-auto border-s border-slate-200 bg-slate-50/50 px-3 py-3 [&_>_*]:w-full">
-            <p className="ps-[4px] text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              Schema summary
-            </p>
-            <SummaryRow label="Column" value={column.name} mono tone="indigo" />
-            <SummaryRow label="Field" value={column.field} mono tone="slate" />
-            <SummaryRow label="Resolved label" value={resolvedDisplayName} tone="violet" />
-            <SummaryRow label="Native type" value={column.dataType} mono tone="cyan" />
-            <SummaryRow label="Runtime type" value={column.sequelizeType} mono tone="cyan" />
-            <SummaryRow
-              label="Null"
-              value={nullLabel}
-              tone={column.allowNull ? 'emerald' : 'amber'}
+          <FormSection
+            title={t('dataStudio.columnProps.measure')}
+            divided
+            hint={t('dataStudio.columnProps.measureHint')}
+          >
+            <div className={PROPERTIES_FIELD_GRID_CLASS}>
+              <UiCheckbox
+                size="sm"
+                className="sm:col-span-2"
+                checked={form.cubeMeasureEnabled}
+                onChange={(event) => patch({ cubeMeasureEnabled: event.target.checked })}
+              >
+                {t('dataStudio.columnProps.measureCheck')}
+              </UiCheckbox>
+              <FormField label={t('dataStudio.columnProps.aggregation')} className="min-w-0">
+                <UiSelect
+                  size="sm"
+                  className="block w-full min-w-0"
+                  value={form.cubeAggregation}
+                  onChange={(event) => patch({
+                    cubeAggregation: event.target.value as EdgeModelModelerColumnStudioForm['cubeAggregation'],
+                  })}
+                  disabled={!form.cubeMeasureEnabled}
+                  ariaLabel={t('dataStudio.columnProps.aggregation')}
+                >
+                  {AGGREGATIONS.map((item) => (
+                    <option key={item} value={item}>{t(`dataStudio.columnProps.aggregation.${item}`)}</option>
+                  ))}
+                </UiSelect>
+              </FormField>
+              <FormField label={t('dataStudio.columnProps.additivity')} className="min-w-0">
+                <UiSelect
+                  size="sm"
+                  className="block w-full min-w-0"
+                  value={form.cubeAdditivity}
+                  onChange={(event) => {
+                    const cubeAdditivity = event.target.value as EdgeModelModelerColumnStudioForm['cubeAdditivity'];
+                    patch({
+                      cubeAdditivity,
+                      ...(cubeAdditivity === 'semi-additive' ? { cubeAggregation: 'lastNonEmpty' as const } : {}),
+                    });
+                  }}
+                  disabled={!form.cubeMeasureEnabled}
+                  ariaLabel={t('dataStudio.columnProps.additivity')}
+                >
+                  {ADDITIVITIES.map((item) => (
+                    <option key={item} value={item}>{t(`dataStudio.columnProps.additivity.${item}`)}</option>
+                  ))}
+                </UiSelect>
+              </FormField>
+              {form.cubeAdditivity === 'semi-additive' ? (
+                <FormField
+                  label={t('dataStudio.columnProps.timeRelation')}
+                  hint={t('dataStudio.columnProps.timeRelationHint')}
+                  className="min-w-0 sm:col-span-2"
+                >
+                  <UiInput
+                    size="sm"
+                    aiAssist={false}
+                    autoDir={false}
+                    dir="ltr"
+                    className="block w-full min-w-0 font-mono"
+                    value={form.cubeSemiAdditiveOver}
+                    disabled={!form.cubeMeasureEnabled}
+                    onChange={(event) => patch({ cubeSemiAdditiveOver: event.target.value })}
+                    ariaLabel={t('dataStudio.columnProps.timeRelation')}
+                    placeholder="period"
+                  />
+                </FormField>
+              ) : null}
+            </div>
+          </FormSection>
+
+          <ColumnHistoryFields
+            value={form.history}
+            onChange={(history) => patch({ history })}
+            isLifecycle={Boolean(lifecycleField && column.name === lifecycleField)}
+          />
+
+          {belongsToAttach ? (
+            <EdgeModelBelongsToAttachedFieldsEditor
+              foreignKey={belongsToAttach.foreignKey}
+              associationAs={belongsToAttach.associationAs}
+              targetModel={belongsToAttach.targetModel}
+              value={form.attachedFields}
+              error={attachedFieldsError}
+              divided
+              onChange={(attachedFields) => {
+                setAttachedFieldsError(null);
+                patch({ attachedFields });
+              }}
             />
-            <SummaryRow label="List search" value={searchRoleLabel} tone="slate" />
-            <SummaryRow label="List filter" value={filterRoleLabel} tone="slate" />
-          </aside>
-        </div>
+          ) : null}
+        </PropertiesPanelBody>
       </FloatingPanelShell>
 
       <NavigationIconPickerDialog
@@ -755,7 +612,7 @@ export const EdgeModelModelerColumnDialog: React.FC<EdgeModelModelerColumnDialog
         selectedIcon={form.icon.trim() || undefined}
         onClose={() => setIconPickerOpen(false)}
         onSelect={(iconRef) => {
-          setForm((current) => (current ? { ...current, icon: iconRef } : current));
+          patch({ icon: iconRef });
           setIconPickerOpen(false);
         }}
       />

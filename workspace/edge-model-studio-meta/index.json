@@ -324,11 +324,6 @@
       "fileName": "em_bb101c506f502589.json"
     },
     {
-      "schemaKey": "ds_default_local::TABLE::base_workbooks",
-      "edgeModelId": "em_75e3b6b5457704cc",
-      "fileName": "em_75e3b6b5457704cc.json"
-    },
-    {
       "schemaKey": "ds_default_local::TABLE::base_workflow_branch_tokens",
       "edgeModelId": "em_e7872d2c91430387",
       "fileName": "em_e7872d2c91430387.json"

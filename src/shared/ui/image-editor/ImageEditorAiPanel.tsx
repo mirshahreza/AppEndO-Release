@@ -1,4 +1,6 @@
 import React, { useMemo, useRef } from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../operations/operationsI18n';
 import { postUiContextAssist } from '../useUiContextAssistSend';
 import { ensureDataUrlForAiEdit } from '../../lib/imageEditor';
 import { tryLocalImageEditPrompt } from '../../lib/imageEditorLocalPrompt';
@@ -12,12 +14,11 @@ type ImageEditorAiPanelProps = {
   onApplyImage: (dataUrl: string, label: string) => void;
 };
 
-const NO_IMAGE_RESPONSE_TEXT = 'No edited image was returned. Use GPT-5.5, gpt-image-1, or rotate/brighten/upscale phrasing for instant canvas edits.';
-
 export const ImageEditorAiPanel: React.FC<ImageEditorAiPanelProps> = ({
   currentDataUrl,
   onApplyImage,
 }) => {
+  const t = useOptionalCultureT();
   const modelsQuery = useAvailableAiModelsQuery();
   const currentDataUrlRef = useRef(currentDataUrl);
   currentDataUrlRef.current = currentDataUrl;
@@ -33,7 +34,7 @@ export const ImageEditorAiPanel: React.FC<ImageEditorAiPanelProps> = ({
     const localEdit = await tryLocalImageEditPrompt(prompt, currentDataUrlRef.current);
     if (localEdit) {
       onApplyImageRef.current(localEdit.dataUrl, localEdit.label);
-      return { text: `Applied to canvas: ${localEdit.label}.` };
+      return { text: interpolateOperationsTemplate(t('imageEditor.ai.applied'), { label: localEdit.label }) };
     }
 
     const imageDataUrl = await ensureDataUrlForAiEdit(currentDataUrlRef.current);
@@ -45,7 +46,7 @@ export const ImageEditorAiPanel: React.FC<ImageEditorAiPanelProps> = ({
         modelId,
         history,
       },
-      'AI edit request failed.',
+      t('imageEditor.ai.failed'),
     );
 
     const edit = data as {
@@ -54,29 +55,28 @@ export const ImageEditorAiPanel: React.FC<ImageEditorAiPanelProps> = ({
     };
 
     if (edit.imageDataUrl) {
-      onApplyImageRef.current(edit.imageDataUrl, 'AI edit');
-      return { text: 'Applied to canvas: AI edit.' };
+      onApplyImageRef.current(edit.imageDataUrl, t('imageEditor.history.aiEdit'));
+      return {
+        text: interpolateOperationsTemplate(t('imageEditor.ai.applied'), { label: t('imageEditor.history.aiEdit') }),
+      };
     }
 
+    const noImageText = t('imageEditor.ai.noImage');
     const fallbackText = edit.text?.trim();
-    return {
-      text: fallbackText && fallbackText !== NO_IMAGE_RESPONSE_TEXT
-        ? `${NO_IMAGE_RESPONSE_TEXT}\n\n${fallbackText}`
-        : NO_IMAGE_RESPONSE_TEXT,
-    };
+    return { text: fallbackText ? `${noImageText}\n\n${fallbackText}` : noImageText };
   };
 
   return (
     <UiContextChatPanel
-      welcomeText="Describe a creative edit (remove background, professional headshot, etc.). The canvas image is sent to an image-generation model and the result is applied automatically. For rotate/brighten/upscale, just describe it."
-      placeholder="Describe the edit you want..."
-      sendingLabel="Generating edit..."
-      promptAriaLabel="AI edit prompt"
+      welcomeText={t('imageEditor.ai.welcome')}
+      placeholder={t('imageEditor.ai.placeholder')}
+      sendingLabel={t('imageEditor.ai.sending')}
+      promptAriaLabel={t('imageEditor.ai.prompt')}
       models={outputModels.map((model) => ({ id: model.id, name: model.name }))}
       defaultModelId={modelsQuery.data?.defaultModelId}
       modelsLoading={modelsQuery.isLoading}
       aiEnabled={modelsQuery.data?.enabled ?? false}
-      emptyModelsBanner="Enable an image-editing model (for example GPT-5.5, gpt-image-1, or dall-e-2) in AI settings."
+      emptyModelsBanner={t('imageEditor.ai.noModels')}
       panelKey={WORKSPACE_SPLIT_PANEL_KEYS.imageEditorAiPanel}
       sessionHistory={false}
       onSend={handleSend}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { UiInputCore } from '../../shared/ui/HeroFieldControls';
 import { COLOR_PICKER_DEFAULT_HEX } from '../../shared/ui/surfaceClasses';
 import { normalizeHexColor } from '../../shared/lib/uiColorUtils';
@@ -26,11 +27,12 @@ export const UiColorField: React.FC<UiColorFieldProps> = ({
   onChange,
   className,
   placeholder = '#RRGGBB',
-  ariaLabel = 'Color value',
+  ariaLabel,
   disabled = false,
   isInvalid = false,
   clearable = false,
 }) => {
+  const t = useOptionalCultureT();
   const normalized = normalizeHexColor(value);
   const hasValue = Boolean(normalized);
   const pickerColor = toPickerColor(value);
@@ -39,23 +41,23 @@ export const UiColorField: React.FC<UiColorFieldProps> = ({
     <button
       type="button"
       tabIndex={-1}
-      aria-label="Remove color"
-      title="Remove color"
-      className="absolute -end-1 -top-1 z-[1] inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm transition-colors hover:border-rose-200 hover:text-rose-600"
+      aria-label={t('sharedUi.colorField.remove')}
+      title={t('sharedUi.colorField.remove')}
+      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-500 transition-colors hover:text-rose-600"
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
         onChange('');
       }}
     >
-      <X className="h-2 w-2" strokeWidth={2.5} aria-hidden="true" />
+      <X className="h-3 w-3" aria-hidden="true" />
     </button>
   ) : null;
 
   return (
     <div className={cn('relative', className)}>
       <UiInputCore
-        autoDir={false}
+        dir="ltr"
         type="text"
         size="sm"
         value={value}
@@ -63,14 +65,14 @@ export const UiColorField: React.FC<UiColorFieldProps> = ({
         disabled={disabled}
         isInvalid={isInvalid}
         onChange={(e) => onChange(e.target.value)}
-        ariaLabel={ariaLabel}
+        ariaLabel={ariaLabel ?? t('sharedUi.colorField.value')}
         startContent={(
           <label
             className={cn(
               'relative flex size-5 items-center justify-center',
               disabled ? 'cursor-not-allowed' : 'cursor-pointer',
             )}
-            title={hasValue ? 'Pick color' : 'No color — pick to set'}
+            title={t(hasValue ? 'sharedUi.colorField.pick' : 'sharedUi.colorField.none')}
           >
             <span
               className={cn(
@@ -86,14 +88,15 @@ export const UiColorField: React.FC<UiColorFieldProps> = ({
               disabled={disabled}
               onChange={(e) => onChange(e.target.value.toUpperCase())}
               className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-not-allowed"
-              aria-label="Pick color"
+              aria-label={t('sharedUi.colorField.pick')}
             />
           </label>
         )}
         startContentClassName="border-e-0 px-1.5"
+        endContent={clearControl}
+        endContentClassName="border-s-0 px-0.5"
         className="font-semibold text-slate-800"
       />
-      {clearControl}
     </div>
   );
 };

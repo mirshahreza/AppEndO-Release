@@ -1,6 +1,6 @@
 import React from 'react';
-import { Pencil, Plus, Save, Settings, X } from 'lucide-react';
-import { AccessControlModal, AppButton, AppToast, CatalogTagsField, ChatDescriptionSection, CreateEditModalShell, ServerFunctionHooksModal, ServerFunctionSettingsForm, UiInput, UiSelect } from '../../../shared/ui';
+import { Copy, Loader2, Pencil, Plus, Save, Settings, X } from 'lucide-react';
+import { AccessControlModal, AppButton, AppToast, CatalogTagsField, ChatDescriptionSection, CreateEditModalShell, DIALOG_PRIMARY_HEADER_SEPARATOR_CLASS, FormField, ServerFunctionHooksModal, ServerFunctionSettingsForm, UiInput, UiSegmentedControl } from '../../../shared/ui';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import type { ServerFunctionsPageState } from '../hooks/useServerFunctionsPage';
@@ -14,6 +14,11 @@ import { resolvePackageBadgeLabel } from '../../../shared/packages/packageBadgeL
 import { ServerFunctionDeleteModal } from './ServerFunctionDeleteModal';
 import { ServerFunctionUnusedDialog } from './ServerFunctionUnusedDialog';
 import { useServerFunctionEditorShellHeader } from '../hooks/useServerFunctionEditorShellHeader';
+import {
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 function renderServerFunctionWorkspace(page: ServerFunctionsPageState) {
   return <SandboxEditorPanel page={page} />;
@@ -26,12 +31,12 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
     activeId, setActiveId, activeFn, draftFn, setDraftFn,
     persistEdgeState, updateActiveFunction,
     isCreateOpen, setIsCreateOpen, isSettingsOpen, settingsTarget, closeSettingsDialog, updateSettingsTarget, saveSettingsFromList, isSavingSettings,
-    isAccessOpen, accessTarget, closeAccessDialog, updateAccessTargetControl, saveAccessFromList, isSavingAccess,
+    isAccessOpen, accessTarget, closeAccessDialog, updateAccessTargetControl, saveAccessFromList, isSavingAccess, accessError, setAccessError,
     isHooksOpen, setIsHooksOpen,
     newFuncName, setNewFuncName, newFuncTags, setNewFuncTags, newFuncMethod, setNewFuncMethod, handleCreateFunction,
     newFuncChatDescription, setNewFuncChatDescription, buildNewFunctionDraftItem,
     globalDefaultVMMode, globalDefaultRAM, globalDefaultTimeout,
-    idToDelete, setIdToDelete, confirmDelete,
+    idToDelete, setIdToDelete, confirmDelete, deleteError, isDeleting,
     toast,
     isDuplicateOpen, duplicateSource,
     duplicateName, setDuplicateName, duplicateTags, setDuplicateTags, duplicateError,
@@ -39,14 +44,17 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
     isRenameOpen, renameSource, renameName, setRenameName, renameTags, setRenameTags, renameError,
     closeRenameDialog, confirmRenameFromList, isRenaming,
     editSlugFromUrl, isNewDraftRoute,
+    createError, isCreating, settingsError, setSettingsError,
   } = page;
+  const [isSavingEditorSettings, setIsSavingEditorSettings] = React.useState(false);
+  const [isSavingEditorAccess, setIsSavingEditorAccess] = React.useState(false);
 
   useServerFunctionEditorShellHeader({
     enabled: Boolean(editSlugFromUrl),
   });
 
   return (
-    <div className="w-full h-full flex flex-col bg-white" id="server-functions-page-wrapper">
+    <div className={cn('flex h-full w-full flex-col', SURFACE_BG_CLASS)} id="server-functions-page-wrapper">
       {toast ? <AppToast type={toast.type} text={toast.text} /> : null}
 
       <ServerFunctionsLayout
@@ -65,71 +73,64 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
       {isCreateOpen ? (
         <CreateEditModalShell
           size="md"
-          title={t('serverFunctions.create.title')}
-          onClose={() => setIsCreateOpen(false)}
-          onBackdropClick={() => setIsCreateOpen(false)}
+          ariaLabel={t('serverFunctions.create.title')}
+          title={(
+            <span className="flex items-center gap-2">
+              <Plus className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+              {t('serverFunctions.create.title')}
+            </span>
+          )}
+          onClose={() => { if (!isCreating) setIsCreateOpen(false); }}
           footer={(
             <>
-              <AppButton intent="cancel" onClick={() => setIsCreateOpen(false)}>
+              <AppButton intent="cancel" size="sm" disabled={isCreating} onClick={() => setIsCreateOpen(false)}>
                 <X className="h-3.5 w-3.5" />
                 {t('actions.cancel')}
               </AppButton>
-              <AppButton intent="primary" onClick={handleCreateFunction} disabled={!newFuncName.trim()}>
-                <Plus className="h-3.5 w-3.5" />
-                {t('serverFunctions.create.submit')}
+              <AppButton intent="primary" size="sm" onClick={handleCreateFunction} disabled={!newFuncName.trim() || isCreating}>
+                {isCreating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                {t(isCreating ? 'serverFunctions.dialog.creating' : 'serverFunctions.create.submit')}
               </AppButton>
             </>
           )}
         >
           <div className="space-y-4">
-              <div className="space-y-[2px]">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block ps-[4px]">{t('serverFunctions.httpMethod')}</label>
-                <div className="grid grid-cols-4 gap-2">
-                  {(['GET', 'POST', 'PUT', 'DELETE'] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setNewFuncMethod(m)}
-                      className={cn(
-                        "py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer",
-                        newFuncMethod === m 
-                          ? m === 'GET' ? "bg-emerald-50 border-emerald-300 text-emerald-700"
-                            : m === 'POST' ? "bg-amber-50 border-amber-300 text-amber-700"
-                            : m === 'PUT' ? "bg-blue-50 border-blue-300 text-blue-700"
-                            : "bg-red-50 border-red-300 text-red-700"
-                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                      )}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {createError ? (
+                <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{createError}</bdi></p>
+              ) : null}
+              <FormField label={t('serverFunctions.httpMethod')}>
+                <UiSegmentedControl
+                  ariaLabel={t('serverFunctions.httpMethod')}
+                  width="fit"
+                  selectedKey={newFuncMethod}
+                  onSelectionChange={(key) => setNewFuncMethod(key as typeof newFuncMethod)}
+                  items={(['GET', 'POST', 'PUT', 'DELETE'] as const).map((method) => ({ id: method, label: method }))}
+                />
+              </FormField>
 
-              <div className="space-y-[2px]">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block ps-[4px]">{t('serverFunctions.routeName.label')}</label>
+              <FormField label={t('serverFunctions.routeName.label')} required>
                 <UiInput
                   size="sm"
                   aiAssist={false}
-                  autoDir={false}
+                  dir={newFuncName ? 'ltr' : undefined}
                   placeholder={t('serverFunctions.routeName.placeholder')}
                   value={newFuncName}
                   onChange={(e) => setNewFuncName(sanitizeLatinSlugInput(e.target.value))}
                   ariaLabel={t('serverFunctions.routeName.label')}
-                  className="font-mono font-medium"
+                  className={cn('font-normal', newFuncName && 'font-mono')}
                 />
-              </div>
+              </FormField>
 
               <CatalogTagsField
                 value={newFuncTags}
                 onChange={setNewFuncTags}
-                placeholder="Type a tag and press Enter"
+                placeholder={t('serverFunctions.dialog.tagsPlaceholder')}
               />
 
-              <div className="p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 block">{t('serverFunctions.previewEndpoint')}</span>
-                <span className="text-xs font-mono font-semibold text-slate-700">
-                  {newFuncMethod} {buildServerFunctionCatalogPath(newFuncName || t('serverFunctions.actionName'))}
+              <div className="ps-[4px]">
+                <span className={cn('text-xs font-semibold block', TEXT_MUTED_CLASS)}>{t('serverFunctions.previewEndpoint')}</span>
+                <span className={cn('text-xs font-mono font-semibold', TEXT_DEFAULT_CLASS)}>
+                  <bdi dir="ltr">{newFuncMethod} {buildServerFunctionCatalogPath(newFuncName)}</bdi>
                 </span>
               </div>
 
@@ -149,20 +150,28 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
       {isDuplicateOpen && duplicateSource ? (
         <CreateEditModalShell
           size="md"
-          title={t('serverFunctions.duplicate.title')}
-          onClose={closeDuplicateDialog}
+          ariaLabel={t('serverFunctions.duplicate.title')}
+          title={(
+            <span className="flex items-center gap-2">
+              <Copy className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+              {t('serverFunctions.duplicate.title')}
+            </span>
+          )}
+          onClose={isDuplicating ? () => undefined : closeDuplicateDialog}
           closeOnEscape={false}
           footer={(
             <>
-              <AppButton intent="cancel" onClick={closeDuplicateDialog}>
+              <AppButton intent="cancel" size="sm" disabled={isDuplicating} onClick={closeDuplicateDialog}>
                 <X className="h-3.5 w-3.5" />
                 {t('actions.cancel')}
               </AppButton>
               <AppButton
                 intent="primary"
+                size="sm"
                 onClick={confirmDuplicateToDraft}
                 disabled={!duplicateName.trim() || isDuplicating}
               >
+                {isDuplicating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />}
                 {isDuplicating ? t('serverFunctions.duplicate.duplicating') : t('serverFunctions.duplicate.submit')}
               </AppButton>
             </>
@@ -170,41 +179,39 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
         >
           <div className="space-y-4">
             {duplicateError ? (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                {duplicateError}
-              </div>
+              <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{duplicateError}</bdi></p>
             ) : null}
 
-            <div className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
-              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 block">{t('serverFunctions.source')}</span>
-              <span className="text-xs font-mono font-semibold text-slate-700">
-                {duplicateSource.method} {duplicateSource.path}
+            <div className="ps-[4px]">
+              <span className={cn('text-xs font-semibold block', TEXT_MUTED_CLASS)}>{t('serverFunctions.source')}</span>
+              <span className={cn('text-xs font-mono font-semibold', TEXT_DEFAULT_CLASS)}>
+                <bdi dir="ltr">{duplicateSource.method} {duplicateSource.path}</bdi>
               </span>
             </div>
 
-            <div className="space-y-[2px]">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block ps-[4px]">Name</label>
+            <FormField label={t('columns.common.name')} required>
               <UiInput
                 size="sm"
                 aiAssist={false}
-                autoDir={false}
-                placeholder="e.g. get-by-id, process-refund"
+                dir={duplicateName ? 'ltr' : undefined}
+                placeholder={t('serverFunctions.routeName.placeholder')}
                 value={duplicateName}
                 onChange={(e) => setDuplicateName(sanitizeLatinSlugInput(e.target.value))}
-                ariaLabel="Name"
-                className="font-mono font-medium"
+                ariaLabel={t('columns.common.name')}
+                className={cn('font-normal', duplicateName && 'font-mono')}
               />
-            </div>
+            </FormField>
 
             <CatalogTagsField
               value={duplicateTags}
               onChange={setDuplicateTags}
+              placeholder={t('serverFunctions.dialog.tagsPlaceholder')}
             />
 
-            <div className="p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
-              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 block">{t('serverFunctions.previewEndpoint')}</span>
-              <span className="text-xs font-mono font-semibold text-slate-700">
-                {duplicateSource.method} {buildServerFunctionCatalogPath(duplicateName)}
+            <div className="ps-[4px]">
+              <span className={cn('text-xs font-semibold block', TEXT_MUTED_CLASS)}>{t('serverFunctions.previewEndpoint')}</span>
+              <span className={cn('text-xs font-mono font-semibold', TEXT_DEFAULT_CLASS)}>
+                <bdi dir="ltr">{duplicateSource.method} {buildServerFunctionCatalogPath(duplicateName)}</bdi>
               </span>
             </div>
           </div>
@@ -214,55 +221,60 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
       {isRenameOpen && renameSource ? (
         <CreateEditModalShell
           size="md"
-          title="Rename API"
-          onClose={closeRenameDialog}
+          ariaLabel={t('serverFunctions.dialog.renameTitle')}
+          title={(
+            <span className="flex items-center gap-2">
+              <Pencil className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+              {t('serverFunctions.dialog.renameTitle')}
+            </span>
+          )}
+          onClose={isRenaming ? () => undefined : closeRenameDialog}
           closeOnEscape={false}
           footer={(
             <>
-              <AppButton intent="cancel" onClick={closeRenameDialog}>
+              <AppButton intent="cancel" size="sm" disabled={isRenaming} onClick={closeRenameDialog}>
                 <X className="h-3.5 w-3.5" />
                 {t('actions.cancel')}
               </AppButton>
               <AppButton
                 intent="primary"
+                size="sm"
                 onClick={confirmRenameFromList}
                 disabled={!renameName.trim() || isRenaming}
               >
-                <Pencil className="h-3.5 w-3.5" />
-                {isRenaming ? 'Saving…' : 'Save'}
+                {isRenaming ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                {t(isRenaming ? 'actions.saving' : 'actions.save')}
               </AppButton>
             </>
           )}
         >
           <div className="space-y-4">
             {renameError ? (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                {renameError}
-              </div>
+              <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{renameError}</bdi></p>
             ) : null}
 
-            <div className="space-y-[2px]">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block ps-[4px]">Name</label>
+            <FormField label={t('columns.common.name')} required>
               <UiInput
                 size="sm"
                 aiAssist={false}
-                autoDir={false}
+                dir="ltr"
                 value={renameName}
                 onChange={(e) => setRenameName(sanitizeLatinSlugInput(e.target.value))}
-                ariaLabel="Name"
-                className="font-mono font-medium"
+                ariaLabel={t('columns.common.name')}
+                className="font-mono font-normal"
               />
-            </div>
+            </FormField>
 
             <CatalogTagsField
               value={renameTags}
               onChange={setRenameTags}
+              placeholder={t('serverFunctions.dialog.tagsPlaceholder')}
             />
 
-            <div className="p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
-              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 block">{t('serverFunctions.previewEndpoint')}</span>
-              <span className="text-xs font-mono font-semibold text-slate-700">
-                {renameSource.method} {buildServerFunctionCatalogPath(renameName)}
+            <div className="ps-[4px]">
+              <span className={cn('text-xs font-semibold block', TEXT_MUTED_CLASS)}>{t('serverFunctions.previewEndpoint')}</span>
+              <span className={cn('text-xs font-mono font-semibold', TEXT_DEFAULT_CLASS)}>
+                <bdi dir="ltr">{renameSource.method} {buildServerFunctionCatalogPath(renameName)}</bdi>
               </span>
             </div>
           </div>
@@ -297,6 +309,7 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
             setDraftFn((prev) => ({ ...prev, ...updates }));
           }
         };
+        const isSettingsBusy = isListSettingsTarget ? isSavingSettings : isSavingEditorSettings;
         const titlePath = settingsTarget?.path
           ?? (activeId
             ? (activeFn?.path ?? '')
@@ -306,24 +319,29 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
         <CreateEditModalShell
           size="3xl"
           shellClassName="min-h-[600px]"
+          ariaLabel={`${t('dataStudio.functionApi.settingsTitle')} ${titlePath}`}
           title={(
-            <span className="inline-flex items-center gap-2">
-              <Settings className="h-4 w-4 text-primary-500" />
-              <span>{t('serverFunctions.settings.title').replace('{path}', titlePath)}</span>
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 sm:flex-nowrap">
+              <span className="flex min-w-0 max-w-full items-center gap-2">
+                <Settings className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+                <span className="min-w-0 truncate">{t('dataStudio.functionApi.settingsTitle')}</span>
+              </span>
+              <span className={cn(DIALOG_PRIMARY_HEADER_SEPARATOR_CLASS, 'hidden shrink-0 sm:block')} aria-hidden="true" />
+              <bdi dir="ltr" title={titlePath} className="min-w-0 max-w-full truncate font-mono font-semibold text-indigo-600">{titlePath}</bdi>
             </span>
           )}
-          onClose={closeSettingsDialog}
-          onBackdropClick={closeSettingsDialog}
-          bodyClassName="space-y-6 overflow-y-auto max-h-[70vh]"
+          onClose={isSettingsBusy ? () => undefined : closeSettingsDialog}
+          bodyClassName="space-y-6"
           footer={(
             <>
-              <AppButton intent="cancel" onClick={closeSettingsDialog} disabled={isListSettingsTarget && isSavingSettings}>
+              <AppButton intent="cancel" size="sm" onClick={closeSettingsDialog} disabled={isSettingsBusy}>
                 <X className="h-3.5 w-3.5" />
                 {t('actions.cancel')}
               </AppButton>
               <AppButton
                 intent="primary"
-                disabled={isListSettingsTarget && isSavingSettings}
+                size="sm"
+                disabled={isSettingsBusy}
                 onClick={async () => {
                   if (isListSettingsTarget) {
                     const saved = await saveSettingsFromList();
@@ -332,19 +350,27 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
                     }
                     return;
                   }
+                  setSettingsError(null);
+                  setIsSavingEditorSettings(true);
                   const saved = await persistEdgeState();
+                  setIsSavingEditorSettings(false);
                   if (saved) {
                     closeSettingsDialog();
+                  } else {
+                    setSettingsError(t('serverFunctions.dialog.settingsFailed'));
                   }
                 }}
               >
-                <Save className="h-3.5 w-3.5" />
-                {t('serverFunctions.settings.save')}
+                {isSettingsBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                {t(isSettingsBusy ? 'actions.saving' : 'serverFunctions.settings.save')}
               </AppButton>
             </>
           )}
         >
 
+              {settingsError ? (
+                <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{settingsError}</bdi></p>
+              ) : null}
               <ServerFunctionSettingsForm
                 targetFn={targetFn}
                 updateTarget={(updates) => updateTarget(updates)}
@@ -377,6 +403,7 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
         const targetFn = accessTarget || activeFn || draftFn;
         const isListAccessTarget = Boolean(accessTarget)
           && (!editSlugFromUrl || !activeId || accessTarget?.id !== activeId);
+        const isAccessBusy = isListAccessTarget ? isSavingAccess : isSavingEditorAccess;
         const updateTarget = (updates: Partial<typeof targetFn>) => {
           if (accessTarget && updates.accessControl) {
             updateAccessTargetControl(updates.accessControl);
@@ -399,7 +426,9 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
             open
             titlePath={titlePath}
             accessControl={targetFn.accessControl}
-            disabled={isListAccessTarget ? isSavingAccess : false}
+            disabled={isAccessBusy}
+            isSaving={isAccessBusy}
+            error={accessError}
             onClose={closeAccessDialog}
             onChange={(accessControl) => updateTarget({ accessControl })}
             onSave={async () => {
@@ -410,9 +439,14 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
                 }
                 return;
               }
+              setAccessError(null);
+              setIsSavingEditorAccess(true);
               const saved = await persistEdgeState();
+              setIsSavingEditorAccess(false);
               if (saved) {
                 closeAccessDialog();
+              } else {
+                setAccessError(t('serverFunctions.dialog.accessFailed'));
               }
             }}
           />
@@ -452,6 +486,8 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
 
       <ServerFunctionDeleteModal
         target={functions.find((f) => f.id === idToDelete) ?? null}
+        deleteError={deleteError}
+        isDeleting={isDeleting}
         onCancel={() => setIdToDelete(null)}
         onConfirm={() => void confirmDelete()}
       />

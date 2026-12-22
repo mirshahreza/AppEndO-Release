@@ -80,8 +80,42 @@ function makeEmptyIndex(): ManagedFunctionIndex {
  * script, another server instance) bumps this on every index write; the consumer compares
  * against the value it last saw and reloads if it changed, without needing a restart.
  */
+const INDEX_STAMP_TTL_MS = 3_000;
+
+type IndexStampCache = {
+  updatedAt: string;
+  mtimeMs: number;
+  checkedAt: number;
+};
+
+let indexStampCache: IndexStampCache | null = null;
+
+/** Same-process index writes call this so the next request does not wait out the TTL. */
+export function invalidateManagedFunctionIndexStampCache(): void {
+  indexStampCache = null;
+}
+
+const indexFileMtimeMs = (): number => {
+  try {
+    return fs.statSync(functionStoreDirs.index).mtimeMs;
+  } catch {
+    return -1;
+  }
+};
+
 export function getManagedFunctionIndexUpdatedAt(): string {
-  return readIndex().updatedAt;
+  const now = Date.now();
+  if (indexStampCache && now - indexStampCache.checkedAt < INDEX_STAMP_TTL_MS) {
+    return indexStampCache.updatedAt;
+  }
+  const mtimeMs = indexFileMtimeMs();
+  if (indexStampCache && indexStampCache.mtimeMs === mtimeMs) {
+    indexStampCache = { ...indexStampCache, checkedAt: now };
+    return indexStampCache.updatedAt;
+  }
+  const updatedAt = readIndex().updatedAt;
+  indexStampCache = { updatedAt, mtimeMs: indexFileMtimeMs(), checkedAt: now };
+  return updatedAt;
 }
 
 function readIndex(): ManagedFunctionIndex {
@@ -102,6 +136,7 @@ function writeIndex(index: ManagedFunctionIndex): void {
   index.updatedAt = new Date().toISOString();
   index.schemaVersion = '2.0.0';
   atomicWriteText(functionStoreDirs.index, JSON.stringify(index, null, 2), functionStoreDirs.tmp);
+  invalidateManagedFunctionIndexStampCache();
 }
 
 function indexEntriesEqual(

@@ -12,7 +12,7 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 | Path | Count |
 | --- | --- |
 | Numbered changes (`changes/*.sql`) | 22 |
-| App files with Sequelize `sync` (alter at boot) | 20 |
+| App files with Sequelize `sync` (alter at boot) | 19 |
 | App files with `CREATE TABLE` | 7 |
 | App files with `ALTER TABLE` | 9 |
 | App files with index DDL | 4 |
@@ -57,7 +57,6 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 | `src/server/domain/record-events/recordEventSequelizeModels.ts` | sequelize-sync | `base_record_event_holds`, `base_record_events` |
 | `src/server/domain/security/credentialVault/credentialVaultSequelizeModel.ts` | sequelize-sync | `base_credential_vault_secrets` |
 | `src/server/domain/user-message-dispatches/userMessageDispatchSequelizeModels.ts` | sequelize-sync | `base_user_message_dispatches` |
-| `src/server/domain/workbooks/workbookSequelizeModel.ts` | sequelize-sync | `base_workbooks` |
 | `src/server/services/data-sources/readOnlyConnection.ts` | create-table | — |
 | `src/shared/lib/endo/changeGraphCheckpointSqliteBacking.ts` | create-table, index | `change_graph_checkpoints` |
 

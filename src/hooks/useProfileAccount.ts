@@ -5,9 +5,10 @@ import {
   useChangeMyPasswordMutation,
   useDeleteMyAccountMutation,
 } from '../shared/api/queries/profile';
+import { formatDeleteErrorMessage } from '../shared/api/mutationErrorMessage';
 import { isPasswordStrong } from '../shared/lib/passwordStrength';
 import { useOptionalCultureT } from '../core/culture/CultureContext';
-import { authPublicKey } from '../core/culture/translations/cultureKeyHelpers';
+import { authPublicKey, profileKey } from '../core/culture/translations/cultureKeyHelpers';
 
 export function useProfileAccount() {
   const t = useOptionalCultureT();
@@ -80,21 +81,21 @@ export function useProfileAccount() {
         return { success: true as const, requiresLogout: true as const };
       }
 
-      setChangePasswordError(typeof data.error === 'string' ? data.error : 'Failed to change password.');
+      setChangePasswordError(typeof data.error === 'string' ? data.error : t(profileKey('errors.changePassword')));
       return { success: false as const, requiresLogout: false as const };
-    } catch {
-      setChangePasswordError('Network error.');
+    } catch (error) {
+      setChangePasswordError(formatDeleteErrorMessage(error, t, profileKey('errors.changePassword')));
       return { success: false as const, requiresLogout: false as const };
     }
   };
 
   const submitDeleteAccount = async () => {
     if (!deleteAcknowledged) {
-      setDeleteError('Please confirm that you understand the consequences.');
+      setDeleteError(t(profileKey('errors.deleteAccountAck')));
       return { success: false as const, requiresLogout: false as const };
     }
     if (!deletePassword) {
-      setDeleteError('Password is required to delete your account.');
+      setDeleteError(t(authPublicKey('passwordRequired')));
       return { success: false as const, requiresLogout: false as const };
     }
 
@@ -113,10 +114,10 @@ export function useProfileAccount() {
         setDeleteError(t(errorKey));
         return { success: false as const, requiresLogout: false as const };
       }
-      setDeleteError(typeof data.error === 'string' ? data.error : 'Failed to delete account.');
+      setDeleteError(typeof data.error === 'string' ? data.error : t(profileKey('errors.deleteAccount')));
       return { success: false as const, requiresLogout: false as const };
-    } catch {
-      setDeleteError('Network error.');
+    } catch (error) {
+      setDeleteError(formatDeleteErrorMessage(error, t, profileKey('errors.deleteAccount')));
       return { success: false as const, requiresLogout: false as const };
     }
   };

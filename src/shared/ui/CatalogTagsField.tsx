@@ -1,8 +1,10 @@
 import React from 'react';
 import { X } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { FormField } from './FormSection';
 import { UiChip } from './UiChip';
 import { UiCombobox, type UiComboboxItem } from './UiCombobox';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 import { normalizeCatalogTags, parseCatalogTagInput } from '../lib/catalogTags';
 
 export type CatalogTagsFieldProps = {
@@ -33,14 +35,17 @@ export const CatalogTagsField = React.forwardRef<CatalogTagsFieldHandle, Catalog
   value,
   onChange,
   suggestions = [],
-  label = 'Tags',
-  placeholder = 'Type a tag and press Enter',
+  label: labelProp,
+  placeholder: placeholderProp,
   disabled = false,
   ariaLabel,
   hint,
   labelExtra,
   className,
 }, ref) => {
+  const t = useOptionalCultureT();
+  const label = labelProp ?? t('designer.tags.title');
+  const placeholder = placeholderProp ?? t('sharedUi.tags.placeholder');
   const [draft, setDraft] = React.useState('');
   const tags = React.useMemo(() => normalizeCatalogTags(value), [value]);
   const selectedKeys = React.useMemo(
@@ -82,7 +87,7 @@ export const CatalogTagsField = React.forwardRef<CatalogTagsFieldHandle, Catalog
       .map((tag) => ({ id: tag, textValue: tag }))
   ), [selectedKeys, suggestions]);
 
-  const fieldAriaLabel = ariaLabel || label || 'Tags';
+  const fieldAriaLabel = ariaLabel || label || t('designer.tags.title');
   const showLabel = Boolean(label);
 
   const control = (
@@ -94,13 +99,13 @@ export const CatalogTagsField = React.forwardRef<CatalogTagsFieldHandle, Catalog
       {tags.map((tag) => (
         <UiChip key={tag.toLowerCase()} size="sm" variant="soft" color="default">
           <span className="inline-flex items-center gap-1">
-            {tag}
+            <bdi>{tag}</bdi>
             {disabled ? null : (
               <button
                 type="button"
                 tabIndex={-1}
-                className="inline-flex rounded p-0.5 text-slate-500 hover:bg-slate-200/80 hover:text-slate-700"
-                aria-label={`Remove tag ${tag}`}
+                className="-me-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-200/80 hover:text-slate-700"
+                aria-label={interpolateOperationsTemplate(t('sharedUi.tags.remove'), { tag })}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => removeTag(tag)}
               >

@@ -1,17 +1,27 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Loader2, Search, UserPlus, Users, X } from 'lucide-react';
+import { Loader2, UserPlus, Users, X } from 'lucide-react';
 import { resolveListUserAvatarSrc } from '../../../shared/api/contracts/users/avatar';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import type { IdeaTeamPerson } from '../../../shared/api/contracts/idea-foundry/types';
 import { fetchUsersList, type UserRecord } from '../../../shared/api/queries/users';
 import { formatProfileDisplayName } from '../../../shared/profile/profileDisplayName';
 import {
   AppButton,
+  AppSearchBox,
   CreateEditModalShell,
   DIALOG_NESTED_BACKDROP_Z_CLASS,
+  QueryErrorPanel,
   UiAvatar,
-  UiInput,
 } from '../../../shared/ui';
 import { cn } from '../../../lib/utils';
+import { PickerSelectRow } from '../../../shared/ui/PickerSelectRow';
+import {
+  BORDER_DEFAULT_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type IdeaPersonPickerDialogProps = {
   open: boolean;
@@ -40,9 +50,13 @@ export const IdeaPersonPickerDialog: React.FC<IdeaPersonPickerDialogProps> = ({
   onClose,
   onPick,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   const [search, setSearch] = useState('');
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
   useEffect(() => {
@@ -56,13 +70,16 @@ export const IdeaPersonPickerDialog: React.FC<IdeaPersonPickerDialogProps> = ({
     let cancelled = false;
     const timer = window.setTimeout(() => {
       setIsLoading(true);
+      setLoadFailed(false);
       void fetchUsersList({ search: search.trim() || undefined, pageSize: 80, page: 1 })
         .then((result) => {
           if (cancelled) return;
           setUsers(result.items.filter((user) => !excludedUserIds.has(user.id)));
         })
         .catch(() => {
-          if (!cancelled) setUsers([]);
+          if (cancelled) return;
+          setUsers([]);
+          setLoadFailed(true);
         })
         .finally(() => {
           if (!cancelled) setIsLoading(false);
@@ -72,7 +89,7 @@ export const IdeaPersonPickerDialog: React.FC<IdeaPersonPickerDialogProps> = ({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [excludedUserIds, open, search]);
+  }, [excludedUserIds, open, reloadCount, search]);
 
   const sortedUsers = useMemo(
     () => [...users].sort((left, right) => (
@@ -107,9 +124,10 @@ export const IdeaPersonPickerDialog: React.FC<IdeaPersonPickerDialogProps> = ({
     <CreateEditModalShell
       size="lg"
       backdropClassName={DIALOG_NESTED_BACKDROP_Z_CLASS}
+      ariaLabel={title}
       title={(
         <span className="flex min-w-0 items-center gap-2">
-          <Users className="h-3.5 w-3.5 text-slate-500" aria-hidden />
+          <Users className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden />
           <span className="truncate">{title}</span>
         </span>
       )}
@@ -119,68 +137,54 @@ export const IdeaPersonPickerDialog: React.FC<IdeaPersonPickerDialogProps> = ({
         <>
           <AppButton intent="cancel" size="sm" onClick={onClose}>
             <X className="h-3.5 w-3.5" />
-            Cancel
+            {t('actions.cancel')}
           </AppButton>
           {multiple ? (
             <AppButton intent="primary" size="sm" disabled={selectedIds.size === 0} onClick={handleAdd}>
               <UserPlus className="h-3.5 w-3.5" />
-              Add{selectedIds.size > 0 ? ` (${selectedIds.size})` : ''}
+              {selectedIds.size > 0
+                ? interpolateOperationsTemplate(t('ideaFoundry.picker.addCount'), { count: selectedIds.size.toLocaleString(locale) })
+                : t('ideaFoundry.picker.add')}
             </AppButton>
           ) : null}
         </>
       )}
     >
       <div className="flex flex-col gap-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-          <UiInput
-            size="sm"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by name or username…"
-            ariaLabel="Search people"
-            className="!ps-8"
-            autoFocus
-            aiAssist={false}
-          />
-        </div>
+        <AppSearchBox
+          value={search}
+          onChange={setSearch}
+          placeholder={t('ideaFoundry.picker.searchPlaceholder')}
+          ariaLabel={t('ideaFoundry.picker.searchPeople')}
+        />
         {isLoading ? (
-          <div className="flex h-40 items-center justify-center gap-2 text-sm text-slate-500">
+          <div className={cn('flex h-40 items-center justify-center gap-2 text-sm', TEXT_MUTED_CLASS)}>
             <Loader2 className="h-4 w-4 animate-spin" />
-            Searching…
+            {t('ideaFoundry.picker.searching')}
           </div>
+        ) : loadFailed ? (
+          <QueryErrorPanel
+            message={t('ideaFoundry.picker.loadPeopleFailed')}
+            onRetry={() => setReloadCount((count) => count + 1)}
+          />
         ) : sortedUsers.length === 0 ? (
-          <div className="flex h-40 items-center justify-center text-sm text-slate-500">
-            {search.trim() ? 'No matching people.' : 'No people available to add.'}
+          <div className={cn('flex h-40 items-center justify-center text-sm', TEXT_MUTED_CLASS)}>
+            {t(search.trim() ? 'ideaFoundry.picker.noMatches' : 'ideaFoundry.picker.noPeople')}
           </div>
         ) : (
-          <ul className="max-h-[22rem] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+          <ul className={cn('max-h-[22rem] divide-y overflow-y-auto rounded-md border', DIVIDE_SUBTLE_CLASS, BORDER_DEFAULT_CLASS)}>
             {sortedUsers.map((user) => {
               const selected = selectedIds.has(user.id);
               const person = toTeamPerson(user);
               return (
                 <li key={user.id}>
-                  <button
-                    type="button"
-                    onClick={() => toggle(user.id)}
-                    className={cn(
-                      'flex w-full items-center gap-3 px-3 py-2.5 text-start transition-colors',
-                      selected ? 'bg-indigo-50/80' : 'hover:bg-slate-50',
-                    )}
+                  <PickerSelectRow
+                    multiple={multiple}
+                    selected={selected}
+                    label={person.displayName}
+                    onToggle={() => toggle(user.id)}
+                    className="px-3"
                   >
-                    {multiple ? (
-                      <span
-                        className={cn(
-                          'flex h-5 w-5 shrink-0 items-center justify-center rounded border',
-                          selected
-                            ? 'border-indigo-500 bg-indigo-500 text-white'
-                            : 'border-slate-300 bg-white text-transparent',
-                        )}
-                        aria-hidden
-                      >
-                        <Check className="h-3 w-3" />
-                      </span>
-                    ) : null}
                     <UiAvatar
                       size="sm"
                       src={person.avatarUrl ?? undefined}
@@ -188,10 +192,10 @@ export const IdeaPersonPickerDialog: React.FC<IdeaPersonPickerDialogProps> = ({
                       fallback={(person.displayName || '?').slice(0, 1).toUpperCase()}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-slate-800">{person.displayName}</span>
-                      <span className="mt-0.5 block truncate text-xs text-slate-500">@{person.username}</span>
+                      <span className={cn('block truncate text-sm font-semibold', TEXT_STRONG_CLASS)}><bdi>{person.displayName}</bdi></span>
+                      <span className={cn('mt-0.5 block truncate text-xs', TEXT_MUTED_CLASS)}><bdi>@{person.username}</bdi></span>
                     </span>
-                  </button>
+                  </PickerSelectRow>
                 </li>
               );
             })}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Input as HeroInput } from '@heroui/react';
-import { LATIN_SLUG_HELPER_TEXT, sanitizeLatinSlugInput } from '../lib/latinSlug';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { sanitizeLatinSlugInput } from '../lib/latinSlug';
 import {
   DEFAULT_FIELD_FEEDBACK_PLACEMENT,
   FieldFeedbackShell,
@@ -40,22 +41,24 @@ export const UrlSegmentSlugInput: React.FC<UrlSegmentSlugInputProps> = ({
   errorMessage,
   feedbackPlacement = DEFAULT_FIELD_FEEDBACK_PLACEMENT,
   ariaLabel = 'URL segment slug',
-  helperText = LATIN_SLUG_HELPER_TEXT,
+  helperText,
   className = '',
 }) => {
+  const t = useOptionalCultureT();
   const sizeTokens = resolveHeroUiFieldSizeTokens(size);
   const inputClass = `${sizeTokens.controlHeightClass} ${sizeTokens.textClass}`;
   const compositeClass = `${sizeTokens.controlRowHeightClass} items-stretch`;
 
   return (
     <FieldFeedbackShell
-      description={helperText}
+      description={helperText ?? t('sharedUi.slug.hint')}
       errorMessage={errorMessage}
       isInvalid={isInvalid}
       placement={feedbackPlacement}
       className={className}
     >
       <div
+        dir="ltr"
         className={`flex w-full overflow-hidden ${compositeClass} ${resolveHeroUiFieldBorderClass(isInvalid)} ${HEROUI_RADIUS_CLASS} !bg-white`}
       >
         <span

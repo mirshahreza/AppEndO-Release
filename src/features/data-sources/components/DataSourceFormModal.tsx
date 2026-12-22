@@ -1,12 +1,9 @@
 import React from 'react';
-import { createPortal } from 'react-dom';
-import { Loader2, Plus, Save, Wifi, X } from 'lucide-react';
+import { Database, Loader2, Plus, Save, Wifi, X } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import {
   AppButton,
-  AppToast,
   CreateEditModalShell,
-  DIALOG_TOAST_Z_CLASS,
   FormField,
   FormSection,
   UiCheckboxChoice,
@@ -52,6 +49,8 @@ type DataSourceFormModalProps = {
 
 const FORM_FIELD_CLASS = 'min-w-0 w-full';
 
+const ignoreClose = () => undefined;
+
 export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }) => {
   const t = useCultureT();
 
@@ -86,9 +85,9 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
     if (page.isSqlite) {
       return (
         <>
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-900">
+          <p className="text-xs leading-snug text-amber-800">
             {t('dataSources.form.sqliteNotice')}
-          </div>
+          </p>
           <FormField
             label={t('dataSources.form.databaseFilePath')}
             required
@@ -110,8 +109,8 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
     }
 
     const connectionGridClass = isSqlServerNamedInstance
-      ? 'grid-cols-2'
-      : 'grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)]';
+      ? 'grid-cols-1 sm:grid-cols-2'
+      : 'grid-cols-1 sm:grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)]';
 
     return (
       <>
@@ -170,7 +169,7 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
               hint={t('dataSources.form.passwordHint')}
               className={cn(
                 FORM_FIELD_CLASS,
-                !isSqlServerNamedInstance && page.showUsername ? 'col-span-2' : undefined,
+                !isSqlServerNamedInstance && page.showUsername ? 'sm:col-span-2' : undefined,
               )}
             >
               <UiPasswordInput
@@ -204,130 +203,120 @@ export const DataSourceFormModal: React.FC<DataSourceFormModalProps> = ({ page }
     );
   };
 
+  const title = page.editingId
+    ? t('dataSources.form.editTitle')
+    : t('dataSources.form.createTitle').replace('{type}', page.form.type);
+  const SaveIcon = page.editingId ? Save : Plus;
+
   return (
-    <>
-      {page.formFeedback
-        ? createPortal(
-          <AppToast
-            type={page.formFeedback.type}
-            text={page.formFeedback.message}
-            className={DIALOG_TOAST_Z_CLASS}
-          />,
-          document.body,
-        )
-        : null}
-      <CreateEditModalShell
-        size="lg"
-        title={page.editingId ? t('dataSources.form.editTitle') : t('dataSources.form.createTitle').replace('{type}', page.form.type)}
-        onClose={page.closeDialog}
-        onBackdropClick={page.closeDialog}
-        bodyClassName="min-h-0 w-full"
-        footer={(
-          <div className="flex w-full min-w-0 items-center justify-between gap-2">
-            <AppButton
-              type="button"
-              intent="secondary"
-              onClick={() => void page.testDraftConnectivity()}
-              disabled={page.testingDraft || page.submitting}
-              {...pageGuideLocalProps(t('actions.testConnection'), t('dataSources.form.testConnectionHint'), 16)}
-            >
-              {page.testingDraft ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  {t('dataSources.form.testing')}
-                </>
-              ) : (
-                <>
-                  <Wifi className="h-3.5 w-3.5" />
-                  {t('actions.testConnection')}
-                </>
-              )}
-            </AppButton>
-            <div className="flex shrink-0 items-center gap-2">
-              <AppButton type="button" intent="cancel" onClick={page.closeDialog}>
-                <X className="h-3.5 w-3.5" />
-                {t('actions.cancel')}
-              </AppButton>
-              <AppButton type="button" intent="primary" disabled={page.submitting} onClick={() => void page.saveDataSource()}>
-                {page.editingId ? (
-                  <>
-                    <Save className="h-3.5 w-3.5" />
-                    {t('actions.saveChanges')}
-                  </>
-                ) : (
-                  <>
-                    <Plus className="h-3.5 w-3.5" />
-                    {t('actions.create')}
-                  </>
-                )}
-              </AppButton>
-            </div>
-          </div>
-        )}
-      >
-        <div className="flex w-full flex-col gap-1">
-          <FormSection
-            title={t('dataSources.form.sourceSection')}
-            hint={t('dataSources.form.sourceSectionHint')}
-            ink="accent"
+    <CreateEditModalShell
+      size="lg"
+      ariaLabel={title}
+      title={(
+        <span className="inline-flex items-center gap-2">
+          <Database className="h-4 w-4 text-indigo-600" />
+          {title}
+        </span>
+      )}
+      onClose={page.submitting ? ignoreClose : page.closeDialog}
+      onBackdropClick={page.submitting ? ignoreClose : page.closeDialog}
+      closeOnEscape={!page.submitting}
+      showCloseButton={!page.submitting}
+      bodyClassName="min-h-0 w-full"
+      footer={(
+        <>
+          <AppButton
+            type="button"
+            intent="secondary"
+            size="sm"
+            className="me-auto"
+            onClick={() => void page.testDraftConnectivity()}
+            disabled={page.testingDraft || page.submitting}
+            {...pageGuideLocalProps(t('actions.testConnection'), t('dataSources.form.testConnectionHint'), 16)}
           >
-            <FormField label={t('dataSources.form.name')} className={FORM_FIELD_CLASS} hint={t('dataSources.form.nameHint')}>
+            {page.testingDraft ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wifi className="h-3.5 w-3.5" />}
+            {page.testingDraft ? t('dataSources.form.testing') : t('actions.testConnection')}
+          </AppButton>
+          <AppButton type="button" intent="cancel" size="sm" disabled={page.submitting} onClick={page.closeDialog}>
+            <X className="h-3.5 w-3.5" />
+            {t('actions.cancel')}
+          </AppButton>
+          <AppButton type="button" intent="primary" size="sm" disabled={page.submitting} onClick={() => void page.saveDataSource()}>
+            {page.submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <SaveIcon className="h-3.5 w-3.5" />}
+            {page.submitting
+              ? t('actions.saving')
+              : t(page.editingId ? 'actions.saveChanges' : 'actions.create')}
+          </AppButton>
+        </>
+      )}
+    >
+      <div className="flex w-full flex-col gap-1">
+        <FormSection
+          title={t('dataSources.form.sourceSection')}
+          hint={t('dataSources.form.sourceSectionHint')}
+        >
+          <FormField label={t('dataSources.form.name')} className={FORM_FIELD_CLASS} hint={t('dataSources.form.nameHint')}>
+            <UiInput
+              size="sm"
+              autoDir
+              value={page.form.name}
+              onChange={(e) => page.setForm((prev: DataSourceFormState) => ({ ...prev, name: e.target.value }))}
+              placeholder={t('dataSources.form.namePlaceholder')}
+              ariaLabel={t('dataSources.form.nameAria')}
+            />
+          </FormField>
+        </FormSection>
+
+        <FormSection
+          title={t('dataSources.form.connectionSection')}
+          hint={t('dataSources.form.connectionSectionHint')}
+          divided
+        >
+          <div className="flex w-full flex-col gap-3">
+            {renderConnectionFields()}
+          </div>
+        </FormSection>
+
+        {page.supportsReadOnlyAccess ? <DataSourceReadOnlyAccessSection page={page} /> : null}
+
+        {isAnalyticsDataSourceType(page.form.type) ? (
+          <FormSection
+            title={t('dataSources.form.analyticsSection')}
+            hint={t('dataSources.form.analyticsSectionHint')}
+            divided
+          >
+            <FormField
+              label={t('dataSources.form.optionsJson')}
+              className={FORM_FIELD_CLASS}
+              hint={
+                page.form.type === DataSourceType.OLAP_BRIDGE
+                  ? t('dataSources.form.optionsJsonHintOlap')
+                  : page.form.type === DataSourceType.MONGODB_ANALYTICS
+                    ? t('dataSources.form.optionsJsonHintMongo')
+                    : t('dataSources.form.optionsJsonHintElastic')
+              }
+            >
               <UiInput
                 size="sm"
-                autoDir
-                value={page.form.name}
-                onChange={(e) => page.setForm((prev: DataSourceFormState) => ({ ...prev, name: e.target.value }))}
-                placeholder={t('dataSources.form.namePlaceholder')}
-                ariaLabel={t('dataSources.form.nameAria')}
+                autoDir={false}
+                dir="ltr"
+                value={page.form.optionsJson}
+                onChange={(e) => page.setForm((prev: DataSourceFormState) => ({ ...prev, optionsJson: e.target.value }))}
+                placeholder='{"catalog":"Adventure Works","cube":"Sales"}'
+                ariaLabel={t('dataSources.form.optionsJsonAria')}
               />
             </FormField>
           </FormSection>
-
-          <FormSection
-            title={t('dataSources.form.connectionSection')}
-            hint={t('dataSources.form.connectionSectionHint')}
-            ink="contrast"
-            divided
+        ) : null}
+        {page.formFeedback ? (
+          <p
+            role={page.formFeedback.type === 'error' ? 'alert' : 'status'}
+            className={cn('pt-2 text-xs', page.formFeedback.type === 'error' ? 'text-rose-700' : 'text-emerald-700')}
           >
-            <div className="flex w-full flex-col gap-3">
-              {renderConnectionFields()}
-            </div>
-          </FormSection>
-
-          {page.supportsReadOnlyAccess ? <DataSourceReadOnlyAccessSection page={page} /> : null}
-
-          {isAnalyticsDataSourceType(page.form.type) ? (
-            <FormSection
-              title={t('dataSources.form.analyticsSection')}
-              hint={t('dataSources.form.analyticsSectionHint')}
-              ink="accent"
-              divided
-            >
-              <FormField
-                label={t('dataSources.form.optionsJson')}
-                className={FORM_FIELD_CLASS}
-                hint={
-                  page.form.type === DataSourceType.OLAP_BRIDGE
-                    ? t('dataSources.form.optionsJsonHintOlap')
-                    : page.form.type === DataSourceType.MONGODB_ANALYTICS
-                      ? t('dataSources.form.optionsJsonHintMongo')
-                      : t('dataSources.form.optionsJsonHintElastic')
-                }
-              >
-                <UiInput
-                  size="sm"
-                  autoDir={false}
-                  dir="ltr"
-                  value={page.form.optionsJson}
-                  onChange={(e) => page.setForm((prev: DataSourceFormState) => ({ ...prev, optionsJson: e.target.value }))}
-                  placeholder='{"catalog":"Adventure Works","cube":"Sales"}'
-                  ariaLabel={t('dataSources.form.optionsJsonAria')}
-                />
-              </FormField>
-            </FormSection>
-          ) : null}
-        </div>
-      </CreateEditModalShell>
-    </>
+            {page.formFeedback.message}
+          </p>
+        ) : null}
+      </div>
+    </CreateEditModalShell>
   );
 };

@@ -1,8 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useState, type UIEvent } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, type UIEvent } from 'react';
+import { History } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { cn } from '../../lib/utils';
 import { recordEventKindSchema, type RecordEventPublicRow } from '../api/contracts/record-events';
 import { fetchRecordEvents } from '../api/queries/recordEvents';
 import { isAbortError } from '../api/client';
-import { recordEventDateBound } from '../lib/formatRecordEventValue';
+import { formatDeleteErrorMessage } from '../api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
+import { recordEventDateBound, recordEventKindLabel } from '../lib/formatRecordEventValue';
 import { resolveRecordEventFieldQuery } from '../lib/recordEventHistoryFields';
 import { APP_LIST_PREFERENCE_KEYS } from '../lib/listPreferenceKeys';
 import { DEFAULT_GRID_PAGE_SIZE } from '../lib/gridPagingConstants';
@@ -15,10 +20,11 @@ import {
   PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS,
   PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
   PAGE_TOOLBAR_SINGLE_ROW_CLASS,
+  CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS,
 } from './surfaceClasses';
 import { ToolbarRefreshButton } from './ToolbarRefreshButton';
 import { ToolbarSearchInput } from './ToolbarSearchInput';
-import { UiInput } from './ai-field-assist/AiAssistInput';
+import { ToolbarFilterDateInput } from './ToolbarFilterDateInput';
 import { UiSelect } from './HeroFieldControls';
 import {
   RecordSubjectTimelineEventDetailDialog,
@@ -43,6 +49,7 @@ export type RecordEventHistoryDialogProps = {
   fieldMap?: Record<string, string>;
   contained?: boolean;
   onClose: () => void;
+  /** Return the promise and let it reject on failure: the dialog then stays open and shows why. */
   onRestore?: (item: RecordEventPublicRow) => void | Promise<void>;
 };
 
@@ -57,6 +64,10 @@ export const RecordEventHistoryDialog: React.FC<RecordEventHistoryDialogProps> =
   onClose,
   onRestore,
 }) => {
+  const t = useOptionalCultureT();
+  // Kept in a ref: a new translation function must not load again.
+  const tRef = useRef(t);
+  tRef.current = t;
   const copy = useRecordSubjectTimelineCopy();
   const dialogTitle = title ?? copy.title;
   const subjectKey = subjectId == null || subjectId === '' ? '' : String(subjectId);
@@ -71,6 +82,8 @@ export const RecordEventHistoryDialog: React.FC<RecordEventHistoryDialogProps> =
   const [timelineDirection, setTimelineDirection] = useState<RecordSubjectTimelineDirection>('newestFirst');
   const [selected, setSelected] = useState<RecordEventPublicRow | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
   const { pageSize } = usePersistedListPaging({
     listKey: APP_LIST_PREFERENCE_KEYS.recordEventHistory,
     defaultPageSize: DEFAULT_GRID_PAGE_SIZE,
@@ -121,7 +134,7 @@ export const RecordEventHistoryDialog: React.FC<RecordEventHistoryDialogProps> =
       if (!response.ok) {
         setItems([]);
         setTotalCount(0);
-        setLoadError(`${copy.loadFailedDetail} (HTTP ${response.status}).`);
+        setLoadError(interpolateOperationsTemplate(tRef.current('recordEvents.history.loadFailedStatus'), { status: response.status }));
         return;
       }
       setItems(Array.isArray(data.items) ? data.items : []);
@@ -132,14 +145,13 @@ export const RecordEventHistoryDialog: React.FC<RecordEventHistoryDialogProps> =
       }
       setItems([]);
       setTotalCount(0);
-      setLoadError(copy.loadFailedDetail);
+      setLoadError(formatDeleteErrorMessage(error, tRef.current, 'recordEvents.history.loadFailed'));
     } finally {
       if (!signal?.aborted) {
         setIsLoading(false);
       }
     }
   }, [
-    copy.loadFailedDetail,
     eventKind,
     fieldFilter,
     fieldMap,
@@ -158,10 +170,19 @@ export const RecordEventHistoryDialog: React.FC<RecordEventHistoryDialogProps> =
   }, [load]);
 
   const restoreRow = useCallback(async (item: RecordEventPublicRow) => {
-    await onRestore?.(item);
-    await load();
+    setIsRestoring(true);
+    setRestoreError(null);
+    try {
+      await onRestore?.(item);
+    } catch (error) {
+      setRestoreError(formatDeleteErrorMessage(error, t, 'recordEvents.history.restoreFailed'));
+      return;
+    } finally {
+      setIsRestoring(false);
+    }
     setDetailOpen(false);
-  }, [load, onRestore]);
+    await load();
+  }, [load, onRestore, t]);
 
   const hasMore = visibleCount < totalCount;
   const handleScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
@@ -187,6 +208,7 @@ export const RecordEventHistoryDialog: React.FC<RecordEventHistoryDialogProps> =
 
   const onEventSelect = useCallback((item: RecordEventPublicRow) => {
     setSelected(item);
+    setRestoreError(null);
     setDetailOpen(true);
   }, []);
 
@@ -201,9 +223,10 @@ export const RecordEventHistoryDialog: React.FC<RecordEventHistoryDialogProps> =
       <CreateEditModalShell
         size="maximized"
         title={dialogTitle}
+        icon={<History />}
         contained={contained}
         gradient={false}
-        shellClassName="flex min-h-0 flex-col overflow-hidden"
+        shellClassName={cn('flex min-h-0 flex-col overflow-hidden', !contained && CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS)}
         bodyOuterClassName="flex min-h-0 flex-1 flex-col overflow-hidden -mb-[15px]"
         bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden !min-h-0 !p-0"
         onClose={onClose}
@@ -215,42 +238,32 @@ export const RecordEventHistoryDialog: React.FC<RecordEventHistoryDialogProps> =
                 <UiSelect
                   size="sm"
                   className="w-full"
-                  ariaLabel="Event kind"
+                  ariaLabel={t('recordEvents.history.eventKind')}
                   value={eventKind}
                   onChange={(event) => setEventKind(String(event.target.value))}
                 >
-                  <option value={HISTORY_KIND_ALL}>All kinds</option>
+                  <option value={HISTORY_KIND_ALL}>{t('recordEvents.history.allKinds')}</option>
                   {HISTORY_EVENT_KINDS.map((kind) => (
-                    <option key={kind} value={kind}>{kind}</option>
+                    <option key={kind} value={kind}>{recordEventKindLabel(kind, t)}</option>
                   ))}
                 </UiSelect>
               </div>
               <ToolbarSearchInput
                 value={fieldFilter}
                 onChange={setFieldFilter}
-                placeholder="Field"
-                ariaLabel="Filter by field"
+                placeholder={t('recordEvents.list.field')}
+                ariaLabel={t('recordEvents.history.filterByField')}
               />
-              <div className="w-[9.75rem] shrink-0">
-                <UiInput
-                  size="sm"
-                  type="date"
-                  aiAssist={false}
-                  ariaLabel="From date"
-                  value={fromDate}
-                  onChange={(event) => setFromDate(event.target.value)}
-                />
-              </div>
-              <div className="w-[9.75rem] shrink-0">
-                <UiInput
-                  size="sm"
-                  type="date"
-                  aiAssist={false}
-                  ariaLabel="To date"
-                  value={toDate}
-                  onChange={(event) => setToDate(event.target.value)}
-                />
-              </div>
+              <ToolbarFilterDateInput
+                ariaLabel={t('recordEvents.history.fromDate')}
+                value={fromDate}
+                onChange={setFromDate}
+              />
+              <ToolbarFilterDateInput
+                ariaLabel={t('recordEvents.history.toDate')}
+                value={toDate}
+                onChange={setToDate}
+              />
             </div>
             <div className={PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS}>
               <RecordSubjectTimelineSortToggle
@@ -308,6 +321,8 @@ export const RecordEventHistoryDialog: React.FC<RecordEventHistoryDialogProps> =
         item={selected}
         onClose={() => setDetailOpen(false)}
         onRestore={onRestore ? restoreRow : undefined}
+        isRestoring={isRestoring}
+        error={restoreError}
       />
     </>
   );

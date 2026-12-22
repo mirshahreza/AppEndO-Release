@@ -1,5 +1,6 @@
-import React from 'react';
-import { Save, X } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { Loader2, Pencil, Save, X } from 'lucide-react';
 import { RECORD_CHANGE_REASON_REVERTED, type RecordEventPublicRow } from '../../../shared/api/contracts/record-events';
 import { apiPut } from '../../../shared/api/client';
 import {
@@ -10,6 +11,7 @@ import {
   RecordForm,
   useRecordSubjectTimelineCopy,
 } from '../../../shared/ui';
+import { TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
 import {
   restoreRecordEventValue,
   useRecordSubjectHistory,
@@ -28,11 +30,6 @@ type RoleEditModalProps = {
   onSubmit: () => void;
 };
 
-const ROLE_FORM_COLUMNS: CrudSetGridColumn[] = [
-  { field: 'name', label: 'Name', formPlacement: 'main' },
-  { field: 'note', label: 'Note', formPlacement: 'main' },
-];
-
 const ROLE_TRACKED_FIELDS = ['name', 'note'] as const;
 
 export const RoleEditModal: React.FC<RoleEditModalProps> = ({
@@ -44,6 +41,11 @@ export const RoleEditModal: React.FC<RoleEditModalProps> = ({
   onClose,
   onSubmit,
 }) => {
+  const t = useOptionalCultureT();
+  const formColumns = useMemo<CrudSetGridColumn[]>(() => [
+    { field: 'name', label: t('columns.common.name'), formPlacement: 'main' },
+    { field: 'note', label: t('columns.common.note'), formPlacement: 'main' },
+  ], [t]);
   const timelineCopy = useRecordSubjectTimelineCopy();
   const history = useRecordSubjectHistory({
     subjectKind: 'base_roles',
@@ -53,6 +55,10 @@ export const RoleEditModal: React.FC<RoleEditModalProps> = ({
   });
 
   if (!role) return null;
+
+  const title = t('roles.form.editTitle');
+  const historyFieldLabel = formColumns.find((column) => column.field === history.dialogField)?.label
+    ?? history.dialogField;
 
   const restoreHistoryField = async (event: RecordEventPublicRow) => {
     if (event.field !== 'note') return;
@@ -75,33 +81,40 @@ export const RoleEditModal: React.FC<RoleEditModalProps> = ({
     <>
       <CreateEditModalShell
         size="lg"
-        title={`Edit Role ${role.name}`}
+        title={(
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <Pencil className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden />
+            {title}
+          </span>
+        )}
+        ariaLabel={title}
+        subtitle={<bdi className={`text-xs font-semibold ${TEXT_STRONG_CLASS}`}>{role.name}</bdi>}
         onClose={onClose}
+        closeOnEscape={!isUpdating && !history.dialogOpen}
+        showCloseButton={!isUpdating}
         headerExtra={recordEventHistoryFieldChromeToggle(history)}
         auxiliaryFooter={<RoleEditAuditFooter role={role} />}
-        auxiliaryFooterClassName="!mt-0 border-t border-slate-200 bg-slate-50/90 px-3"
+        auxiliaryFooterClassName="!mt-0 px-3"
         footer={(
           <>
-            <AppButton intent="cancel" onClick={onClose}>
+            <AppButton intent="cancel" size="sm" onClick={onClose} disabled={isUpdating}>
               <X className="h-3.5 w-3.5" />
-              Cancel
+              {t('actions.cancel')}
             </AppButton>
-            <AppButton intent="primary" onClick={onSubmit} disabled={isUpdating}>
-              <Save className="h-3.5 w-3.5" />
-              {isUpdating ? 'Saving...' : 'Save'}
+            <AppButton intent="primary" size="sm" onClick={onSubmit} disabled={isUpdating}>
+              {isUpdating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {isUpdating ? t('actions.saving') : t('actions.save')}
             </AppButton>
           </>
         )}
       >
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-3">
           {editError ? (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-              {editError}
-            </div>
+            <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{editError}</bdi></p>
           ) : null}
           <RecordForm
             mode="edit"
-            columns={ROLE_FORM_COLUMNS}
+            columns={formColumns}
             fields={['name', 'note']}
             values={form}
             onChange={(next) => onFormChange({
@@ -116,7 +129,7 @@ export const RoleEditModal: React.FC<RoleEditModalProps> = ({
       </CreateEditModalShell>
       <RecordEventHistoryDialog
         open={history.dialogOpen}
-        title={history.dialogField ? `${timelineCopy.title} · ${history.dialogField}` : timelineCopy.title}
+        title={history.dialogField ? `${timelineCopy.title} · ${historyFieldLabel}` : timelineCopy.title}
         subjectKind="base_roles"
         subjectId={role.id}
         field={history.dialogField}

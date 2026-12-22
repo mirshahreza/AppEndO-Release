@@ -1190,6 +1190,8 @@ export const summarizeFormBindingPreview = (
   loadEndpoint?: string;
   submitMethod: string;
   submitEndpoint: string;
+  /** Set when the method is chosen at submit time: POST goes here, PUT to `submitEndpoint`. */
+  submitCreateEndpoint?: string;
   mappedFieldCount: number;
   totalFieldCount: number;
 } => {
@@ -1201,12 +1203,19 @@ export const summarizeFormBindingPreview = (
   let submitMethod = 'POST';
   let submitEndpoint = resource?.baseEndpoint ?? '';
 
+  let submitCreateEndpoint: string | undefined;
+  const createEndpoint = resource?.operations.create?.endpoint ?? submitEndpoint;
+
   if (config.scenario === 'edit' || config.scenario === 'createEdit') {
-    submitMethod = resource?.primaryKey ? 'PUT (when id present) / POST (when missing)' : 'POST';
-    submitEndpoint = resource?.operations.update?.endpoint ?? submitEndpoint;
+    if (resource?.primaryKey) {
+      submitMethod = 'PUT (when id present) / POST (when missing)';
+      submitEndpoint = resource.operations.update?.endpoint ?? submitEndpoint;
+      submitCreateEndpoint = createEndpoint;
+    } else {
+      submitEndpoint = createEndpoint;
+    }
   } else if (config.scenario === 'create') {
-    submitMethod = 'POST';
-    submitEndpoint = resource?.operations.create?.endpoint ?? submitEndpoint;
+    submitEndpoint = createEndpoint;
   }
 
   const loadEndpoint = config.scenario === 'edit' || config.scenario === 'detail' || config.scenario === 'createEdit'
@@ -1219,6 +1228,7 @@ export const summarizeFormBindingPreview = (
       loadEndpoint,
       submitMethod,
       submitEndpoint,
+      submitCreateEndpoint,
       mappedFieldCount: existingMappings.length,
       totalFieldCount: Math.max(totalFieldCount, existingMappings.length),
     };
@@ -1228,6 +1238,7 @@ export const summarizeFormBindingPreview = (
     loadEndpoint,
     submitMethod,
     submitEndpoint,
+    submitCreateEndpoint,
     mappedFieldCount,
     totalFieldCount,
   };

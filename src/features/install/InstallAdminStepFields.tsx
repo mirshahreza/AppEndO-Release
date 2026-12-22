@@ -9,6 +9,7 @@ import {
   UiPasswordInput,
 } from '../../shared/ui';
 import { FORM_FIELD_LABEL_CLASS } from '../../shared/ui/FormSection';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS } from '../../shared/ui/neutralTones';
 import { encodeProfileImageFieldFromFile, PROFILE_IMAGE_ACCEPT } from '../../shared/lib/profileImageField';
 import { generateRandomPassword } from '../../shared/lib/generateRandomPassword';
 import { InstallAdminPasswordHints } from './InstallAdminPasswordHints';
@@ -117,7 +118,7 @@ export const InstallAdminStepFields: React.FC<InstallAdminStepFieldsProps> = ({
   const generatePasswordButton = (
     <button
       type="button"
-      className="inline-flex h-full items-center justify-center text-slate-500 transition-colors hover:text-violet-600"
+      className={cn('inline-flex h-full items-center justify-center transition-colors hover:text-violet-600', TEXT_MUTED_CLASS)}
       onClick={handleGeneratePassword}
       title={t(installKey('admin.generatePassword'))}
       aria-label={t(installKey('admin.generatePassword'))}
@@ -128,8 +129,8 @@ export const InstallAdminStepFields: React.FC<InstallAdminStepFieldsProps> = ({
 
   if (fieldsDisabled) {
     return (
-      <div className="flex min-h-[14rem] items-center justify-center overflow-x-auto px-2">
-        <p className="whitespace-nowrap text-lg font-bold text-blue-700">
+      <div className="flex min-h-[14rem] items-center justify-center px-2">
+        <p className={cn('max-w-md text-center text-sm leading-relaxed', TEXT_DEFAULT_CLASS)}>
           {getInstallAdminExistingAccountMessage(t)}
         </p>
       </div>
@@ -140,7 +141,6 @@ export const InstallAdminStepFields: React.FC<InstallAdminStepFieldsProps> = ({
     <div className="flex flex-col gap-1">
       <FormSection
         title={t(installKey('admin.section.account'))}
-        ink="accent"
         hint={t(installKey('admin.section.accountDescription'))}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -149,6 +149,7 @@ export const InstallAdminStepFields: React.FC<InstallAdminStepFieldsProps> = ({
               value={values.username}
               onChange={(e) => onUsernameChange(e.target.value)}
               ariaLabel={t(installKey('admin.usernameAria'))}
+              dir="ltr"
             />
           </FormField>
           <FormField label={t(installKey('admin.email'))} required {...installWizardFieldProps(fieldErrors.email)}>
@@ -157,6 +158,7 @@ export const InstallAdminStepFields: React.FC<InstallAdminStepFieldsProps> = ({
               value={values.email}
               onChange={(e) => onEmailChange(e.target.value)}
               ariaLabel={t(installKey('admin.emailAria'))}
+              dir="ltr"
             />
           </FormField>
           <FormField label={t(installKey('admin.password'))} required {...installWizardFieldProps(fieldErrors.password)}>
@@ -181,13 +183,12 @@ export const InstallAdminStepFields: React.FC<InstallAdminStepFieldsProps> = ({
 
       <FormSection
         title={t(installKey('admin.section.profile'))}
-        ink="complement"
         divided
         hint={t(installKey('admin.section.profileDescription'))}
       >
         <div className="overflow-hidden">
-          <div className="grid grid-cols-[8.75rem_minmax(0,1fr)]">
-            <div className="row-span-3 flex items-center justify-center p-0">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[8.75rem_minmax(0,1fr)] sm:gap-0">
+            <div className="flex items-center justify-center p-0 sm:row-span-3">
               <UiImageField
                 accept={PROFILE_IMAGE_ACCEPT}
                 previewSrc={profilePreviewSrc}
@@ -224,6 +225,7 @@ export const InstallAdminStepFields: React.FC<InstallAdminStepFieldsProps> = ({
                 value={values.phone}
                 onChange={(e) => onPhoneChange(e.target.value)}
                 ariaLabel={t(installKey('admin.phoneAria'))}
+                dir="ltr"
                 placeholder={t(installKey('admin.optional'))}
                 inputMode="tel"
                 autoComplete="tel"

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, KeyRound, Pencil, Trash2, X } from 'lucide-react';
+import { Check, KeyRound, Loader2, Pencil, RefreshCw, Trash2, UserRound, X } from 'lucide-react';
 import type { ProfileFieldValueItem } from '../../shared/api/contracts/profile/profileFieldSettings';
 import { getProfileImageSrc } from '../../features/users/utils';
 import type { UserProfileRecord } from '../../shared/api/queries/profile';
@@ -35,11 +35,21 @@ import {
   PROFILE_GENDER_BASE_INFO_ROOT,
   PROFILE_PERSON_TYPE_BASE_INFO_ROOT,
 } from '../../shared/profile/profileBaseInfoRoots';
-import { profileKey } from '../../core/culture/translations/cultureKeyHelpers';
+import { authPublicKey, profileKey } from '../../core/culture/translations/cultureKeyHelpers';
+import { formatDeleteErrorMessage } from '../../shared/api/mutationErrorMessage';
 import { resolvePhoneContactLinks } from '../../shared/lib/phoneContactLinks';
+import {
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+  TEXT_SUBTLE_CLASS,
+} from '../../shared/ui/neutralTones';
 
 const FieldLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <label className="text-[10px] font-normal uppercase text-slate-500 tracking-wider ps-[4px]">{children}</label>
+  <label className={`text-xs font-normal ps-[4px] ${TEXT_MUTED_CLASS}`}>{children}</label>
 );
 
 const formatReadOnlyValue = (value: string | null | undefined, emptyValue: string) => {
@@ -68,11 +78,11 @@ const ReadOnlyDetail: React.FC<{
       <PhoneNumberDisplay
         phone={phoneText}
         className="max-w-full"
-        textClassName="text-xs font-semibold text-slate-900 tabular-nums"
+        textClassName={`text-xs font-semibold tabular-nums ${TEXT_STRONG_CLASS}`}
       />
     ) : (
-      <div className="flex h-8 min-h-8 items-center rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900">
-        {display}
+      <div className={`flex h-8 min-h-8 items-center rounded-md border px-2.5 text-xs font-semibold ${BORDER_DEFAULT_CLASS} ${SURFACE_BG_CLASS} ${TEXT_STRONG_CLASS}`}>
+        <bdi className="min-w-0 truncate" title={display}>{display}</bdi>
       </div>
     )}
   </div>
@@ -82,23 +92,32 @@ const ReadOnlyDetail: React.FC<{
 const ProfileImageReadOnlySection: React.FC<{ previewSrc: string | null }> = ({ previewSrc }) => {
   const t = useCultureT();
   return (
-  <section className="rounded-lg border border-slate-200 p-3">
+  <section>
     <div className="flex flex-col items-center gap-[2px]">
       <FieldLabel>{t(profileKey('sections.profileImage'))}</FieldLabel>
       <div
-        className="w-[112px] h-[112px] rounded-md border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden"
+        className={`w-[112px] h-[112px] rounded-md border bg-slate-50 flex items-center justify-center overflow-hidden ${BORDER_DEFAULT_CLASS}`}
+        role="img"
         aria-label={t(profileKey('image.previewAria'))}
       >
         {previewSrc ? (
           <img src={previewSrc} alt={t(profileKey('image.alt'))} className="h-full w-full object-cover" />
         ) : (
-          <span className="text-xs text-slate-400">{t(profileKey('image.noImage'))}</span>
+          <span className={`text-xs ${TEXT_SUBTLE_CLASS}`}>{t(profileKey('image.noImage'))}</span>
         )}
       </div>
     </div>
   </section>
   );
 };
+
+/** Icon + text for a dialog header; pass the plain text as `ariaLabel` too. */
+const DialogIconTitle: React.FC<{ icon: React.ReactNode; children: React.ReactNode }> = ({ icon, children }) => (
+  <span className="inline-flex items-center gap-2">
+    <span className="inline-flex shrink-0" aria-hidden>{icon}</span>
+    {children}
+  </span>
+);
 
 const resolveOptionLabel = (options: BaseInfoOption[], code: string | null | undefined) => {
   if (!code?.trim()) return null;
@@ -151,8 +170,12 @@ export const ProfileMoreModal: React.FC<ProfileMoreModalProps> = ({
       <CreateEditModalShell
         size="xl"
         backdropClassName="z-[170]"
-        title={t(profileKey('modals.accountDetails'))}
+        ariaLabel={t(profileKey('modals.accountDetails'))}
+        title={(
+          <DialogIconTitle icon={<UserRound className="h-4 w-4" />}>{t(profileKey('modals.accountDetails'))}</DialogIconTitle>
+        )}
         onClose={onClose}
+        closeOnEscape={!isEditOpen}
         footer={(
           <>
             <AppButton intent="cancel" onClick={onClose}>
@@ -169,9 +192,23 @@ export const ProfileMoreModal: React.FC<ProfileMoreModalProps> = ({
         )}
       >
         <div className="flex flex-col gap-1">
+          {editableQuery.isError ? (
+            <div className="flex flex-wrap items-center gap-2" role="alert">
+              <p className="text-xs font-semibold text-rose-600">{t(profileKey('errors.loadEditableFields'))}</p>
+              <AppButton
+                intent="utility"
+                size="sm"
+                disabled={editableQuery.isFetching}
+                onClick={() => { void editableQuery.refetch(); }}
+              >
+                {editableQuery.isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+                {t('errors.retry')}
+              </AppButton>
+            </div>
+          ) : null}
           <ProfileImageReadOnlySection previewSrc={profilePreviewSrc} />
 
-          <FormSection title={t(profileKey('sections.accountAccess'))} ink="accent">
+          <FormSection title={t(profileKey('sections.accountAccess'))}>
             <div className={resolveFormFieldPairGridClass(true)}>
               <ReadOnlyDetail label={t(profileKey('fields.username'))} value={profile.username} />
               <ReadOnlyDetail label={t(profileKey('fields.phone'))} value={profile.phone} phoneContactActions />
@@ -179,7 +216,7 @@ export const ProfileMoreModal: React.FC<ProfileMoreModalProps> = ({
             <ReadOnlyDetail label={t(profileKey('fields.email'))} value={profile.email} />
           </FormSection>
 
-          <FormSection title={t(profileKey('sections.personalInformation'))} ink="complement" divided>
+          <FormSection title={t(profileKey('sections.personalInformation'))} divided>
             <div className={resolveFormFieldPairGridClass(true)}>
               <ReadOnlyDetail label={t(profileKey('fields.firstName'))} value={profile.firstname} />
               <ReadOnlyDetail label={t(profileKey('fields.lastName'))} value={profile.lastname} />
@@ -189,7 +226,7 @@ export const ProfileMoreModal: React.FC<ProfileMoreModalProps> = ({
             <ReadOnlyDetail label={t(profileKey('fields.nickname'))} value={profile.nickname} />
           </FormSection>
 
-          <FormSection title={t(profileKey('sections.identity'))} ink="contrast" divided>
+          <FormSection title={t(profileKey('sections.identity'))} divided>
             <div className={resolveFormFieldPairGridClass(true)}>
               <ReadOnlyDetail label={t(profileKey('fields.nationalCode'))} value={profile.national_code} />
               <ReadOnlyDetail label={t(profileKey('fields.gender'))} value={genderLabel} />
@@ -197,7 +234,7 @@ export const ProfileMoreModal: React.FC<ProfileMoreModalProps> = ({
             <ReadOnlyDetail label={t(profileKey('fields.personType'))} value={personTypeLabel} />
           </FormSection>
 
-          <FormSection title={t(profileKey('sections.birthDate'))} ink="accent" divided>
+          <FormSection title={t(profileKey('sections.birthDate'))} divided>
             <div className="grid grid-cols-3 gap-2">
               <ReadOnlyDetail label={t(profileKey('fields.year'))} value={profile.birth_year} />
               <ReadOnlyDetail label={t(profileKey('fields.month'))} value={profile.birth_month} />
@@ -233,7 +270,8 @@ export const ProfileFieldsEditModal: React.FC<ProfileFieldsEditModalProps> = ({
   const updateMutation = useUpdateMyEditableProfileFieldsMutation();
   const [valuesByProfileField, setValuesByProfileField] = useState<Record<string, unknown>>({});
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [toast, setToast] = useState<{ type: 'success'; text: string } | null>(null);
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
@@ -260,47 +298,65 @@ export const ProfileFieldsEditModal: React.FC<ProfileFieldsEditModalProps> = ({
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  if (!open) return null;
+  // The success toast outlives the dialog, which closes as soon as the save lands.
+  const toastElement = toast ? <AppToast type={toast.type} text={toast.text} /> : null;
+
+  if (!open) return toastElement;
 
   const handleSave = async () => {
+    if (isSaving) return;
     setSaveError(null);
-    const payload = buildProfileFieldValuesPayload(items, valuesByProfileField);
-    const { data, response } = await updateMutation.mutateAsync(payload);
+    setIsSaving(true);
+    try {
+      const payload = buildProfileFieldValuesPayload(items, valuesByProfileField);
+      const { data, response } = await updateMutation.mutateAsync(payload);
 
-    if (!response.ok || !data.success) {
-      const message = typeof data.error === 'string' && data.error.trim()
-        ? data.error
-        : t(profileKey('errors.saveProfileFields'));
-      setSaveError(message);
-      setToast({ type: 'error', text: message });
+      if (!response.ok || !data.success) {
+        setSaveError(typeof data.error === 'string' && data.error.trim()
+          ? data.error
+          : t(profileKey('errors.saveProfileFields')));
+        return;
+      }
+    } catch (error) {
+      setSaveError(formatDeleteErrorMessage(error, t, profileKey('errors.saveProfileFields')));
       return;
+    } finally {
+      setIsSaving(false);
     }
 
+    setToast({ type: 'success', text: t(profileKey('success.profileFieldsSaved')) });
+    onClose();
     await Promise.all([
       refreshSession(),
       queryClient.refetchQueries({ queryKey: profileQueryKeys.all }),
-    ]);
-    setToast({ type: 'success', text: t(profileKey('success.profileFieldsSaved')) });
-    onClose();
+    ]).catch(() => undefined);
+  };
+
+  const requestClose = () => {
+    if (!isSaving) onClose();
   };
 
   return (
     <>
-      {toast ? <AppToast type={toast.type} text={toast.text} /> : null}
+      {toastElement}
       <CreateEditModalShell
         size="lg"
         backdropClassName="z-[180]"
-        title={t(profileKey('modals.editProfile'))}
-        onClose={onClose}
+        ariaLabel={t(profileKey('modals.editProfile'))}
+        title={(
+          <DialogIconTitle icon={<Pencil className="h-4 w-4" />}>{t(profileKey('modals.editProfile'))}</DialogIconTitle>
+        )}
+        onClose={requestClose}
+        closeOnEscape={!isSaving}
         footer={(
           <>
-            <AppButton intent="cancel" onClick={onClose}>
+            <AppButton intent="cancel" onClick={requestClose} disabled={isSaving}>
               <X className="h-3.5 w-3.5" />
               {t(profileKey('actions.cancel'))}
             </AppButton>
-            <AppButton intent="primary" onClick={() => void handleSave()} disabled={updateMutation.isPending}>
-              <Check className="w-3.5 h-3.5" />
-              {updateMutation.isPending ? t(profileKey('actions.saving')) : t(profileKey('actions.saveChanges'))}
+            <AppButton intent="primary" onClick={() => void handleSave()} disabled={isSaving}>
+              {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Check className="h-3.5 w-3.5" aria-hidden />}
+              {isSaving ? t(profileKey('actions.saving')) : t(profileKey('actions.saveChanges'))}
             </AppButton>
           </>
         )}
@@ -311,9 +367,9 @@ export const ProfileFieldsEditModal: React.FC<ProfileFieldsEditModalProps> = ({
           onValueChange={(profileField, value) => {
             setValuesByProfileField((current) => ({ ...current, [profileField]: value }));
           }}
-          disabled={updateMutation.isPending}
+          disabled={isSaving}
         />
-        {saveError ? <p className="mt-3 text-xs text-rose-600 font-semibold">{saveError}</p> : null}
+        {saveError ? <p role="alert" className="mt-3 text-xs font-semibold text-rose-600"><bdi>{saveError}</bdi></p> : null}
       </CreateEditModalShell>
     </>
   );
@@ -356,34 +412,44 @@ export const ProfileChangePasswordModal: React.FC<ProfileChangePasswordModalProp
 
   if (!open) return null;
 
+  const requestClose = () => {
+    if (!isSaving) onClose();
+  };
+  const passwordsDiffer = confirmPassword.length > 0 && newPassword !== confirmPassword;
+
   return (
     <CreateEditModalShell
       size="md"
       backdropClassName="z-[170]"
-      title={t(profileKey('modals.changePassword'))}
-      onClose={onClose}
+      ariaLabel={t(profileKey('modals.changePassword'))}
+      title={(
+        <DialogIconTitle icon={<KeyRound className="h-4 w-4" />}>{t(profileKey('modals.changePassword'))}</DialogIconTitle>
+      )}
+      onClose={requestClose}
+      closeOnEscape={!isSaving}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose}>
-            <X className="w-3.5 h-3.5" />
+          <AppButton intent="cancel" onClick={requestClose} disabled={isSaving}>
+            <X className="h-3.5 w-3.5" />
             {t(profileKey('actions.cancel'))}
           </AppButton>
           <AppButton intent="primary" onClick={onSubmit} disabled={isSaving || !canSubmit}>
-            <KeyRound className="w-3.5 h-3.5" />
+            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <KeyRound className="h-3.5 w-3.5" aria-hidden />}
             {isSaving ? t(profileKey('actions.saving')) : t(profileKey('actions.changePassword'))}
           </AppButton>
         </>
       )}
     >
       <div>
-        <h2 className="text-sm font-bold text-slate-800">
+        <p className={`text-xs ${TEXT_SECONDARY_CLASS}`}>
           {t(profileKey('modals.changePasswordIntro'))}
-        </h2>
+        </p>
 
         <div className="mt-3 flex flex-col gap-[2px]">
           <FieldLabel>{t(profileKey('fields.currentPassword'))}</FieldLabel>
           <UiPasswordInput
             size="md"
+            autoFocus
             value={currentPassword}
             onChange={(e) => onCurrentPasswordChange(e.target.value)}
             ariaLabel={t(profileKey('fields.currentPassword'))}
@@ -409,12 +475,15 @@ export const ProfileChangePasswordModal: React.FC<ProfileChangePasswordModalProp
               onChange={(e) => onConfirmPasswordChange(e.target.value)}
               ariaLabel={t(profileKey('fields.confirmNewPassword'))}
             />
+            {passwordsDiffer ? (
+              <p className="ps-[4px] text-xs text-rose-600">{t(authPublicKey('passwordsDoNotMatch'))}</p>
+            ) : null}
           </div>
 
           <PasswordStrengthHints password={newPassword} />
         </div>
 
-        {error ? <p className="mt-3 text-xs text-red-600 font-semibold">{error}</p> : null}
+        {error ? <p role="alert" className="mt-3 text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p> : null}
       </div>
     </CreateEditModalShell>
   );
@@ -453,30 +522,18 @@ export const ProfileDeleteAccountModal: React.FC<ProfileDeleteAccountModalProps>
       title={t(profileKey('modals.deleteAccount'))}
       icon={<Trash2 className="h-4 w-4" />}
       onClose={onClose}
-      closeOnEscape={!isSaving}
-      footer={(
-        <>
-          <AppButton intent="cancel" size="sm" onClick={onClose} disabled={isSaving}>
-            <X className="h-3.5 w-3.5" />
-            {t(profileKey('actions.cancel'))}
-          </AppButton>
-          <AppButton
-            intent="destructive"
-            size="sm"
-            onClick={onSubmit}
-            disabled={isSaving || !acknowledged || !password}
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            {isSaving ? t(profileKey('actions.deleting')) : t(profileKey('actions.deleteMyAccount'))}
-          </AppButton>
-        </>
-      )}
+      onConfirm={onSubmit}
+      confirmLabel={t(profileKey('actions.deleteMyAccount'))}
+      confirmDisabled={!acknowledged || !password}
+      isConfirming={isSaving}
+      confirmingLabel={t(profileKey('actions.deleting'))}
+      error={error}
     >
       <div className="flex flex-col gap-4">
         <DestructiveConfirmBody
           question={t(profileKey('modals.deleteAccountQuestion'))}
           extra={(
-            <div className="flex flex-col gap-2 text-xs text-slate-600">
+            <div className={`flex flex-col gap-2 text-xs ${TEXT_SECONDARY_CLASS}`}>
               <p className="text-start">
                 {t(profileKey('modals.deleteAccountBody1'))}
               </p>
@@ -490,7 +547,7 @@ export const ProfileDeleteAccountModal: React.FC<ProfileDeleteAccountModalProps>
         <UiCheckboxChoice
           checked={acknowledged}
           onChange={onAcknowledgedChange}
-          className="text-xs text-slate-700"
+          className={`text-xs ${TEXT_DEFAULT_CLASS}`}
         >
           {t(profileKey('modals.deleteAccountAck'))}
         </UiCheckboxChoice>
@@ -505,8 +562,6 @@ export const ProfileDeleteAccountModal: React.FC<ProfileDeleteAccountModalProps>
             ariaLabel={t(profileKey('fields.confirmWithPassword'))}
           />
         </div>
-
-        {error ? <p className="text-xs text-red-600 font-semibold">{error}</p> : null}
       </div>
     </ConfirmDialogShell>
   );

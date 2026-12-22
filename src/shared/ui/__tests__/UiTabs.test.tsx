@@ -24,7 +24,9 @@ vi.mock('@heroui/react', async () => {
       </div>
     </Context.Provider>
   );
-  Root.ListContainer = ({ children, ...props }: any) => <div {...props}>{children}</div>;
+  Root.ListContainer = ({ children, ...props }: any) => (
+    <div {...props}><div className="tabs__list-container__scroller">{children}</div></div>
+  );
   Root.List = ReactModule.forwardRef<HTMLDivElement, any>(({ children, ...props }, ref) => (
     <div ref={ref} role="tablist" {...props}>{children}</div>
   ));
@@ -72,6 +74,51 @@ describe('UiTabs', () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       value: vi.fn(),
+    });
+  });
+
+  describe('scroll cue', () => {
+    const sizes = { scrollWidth: 600, clientWidth: 300 };
+    let scrollBy: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      scrollBy = vi.fn();
+      for (const key of ['scrollWidth', 'clientWidth'] as const) {
+        Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get: () => sizes[key] });
+      }
+      Object.defineProperty(HTMLElement.prototype, 'scrollBy', { configurable: true, value: scrollBy });
+    });
+
+    afterEach(() => {
+      for (const key of ['scrollWidth', 'clientWidth', 'scrollBy']) {
+        Reflect.deleteProperty(HTMLElement.prototype, key);
+      }
+    });
+
+    const cue = (side: 'start' | 'end') => (
+      document.querySelector<HTMLButtonElement>(`[data-tab-scroll="${side}"]`)
+    );
+
+    it.each([['rtl', -1], ['ltr', 1]] as const)('points to the hidden tabs in %s', (dir, sign) => {
+      render(<div dir={dir} style={{ direction: dir }}><UiTabs items={items} ariaLabel="Record sections" /></div>);
+      expect(cue('start')).toBeDisabled();
+      expect(cue('end')).toBeEnabled();
+
+      fireEvent.click(cue('end')!);
+      expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: sign * 240 }));
+
+      const scroller = document.querySelector<HTMLElement>('.tabs__list-container__scroller')!;
+      scroller.scrollLeft = sign * 300;
+      fireEvent.scroll(scroller);
+      expect(cue('start')).toBeEnabled();
+      expect(cue('end')).toBeDisabled();
+    });
+
+    it('is absent when every tab fits', () => {
+      sizes.scrollWidth = 300;
+      render(<UiTabs items={items} ariaLabel="Record sections" />);
+      expect(cue('start')).toBeNull();
+      sizes.scrollWidth = 600;
     });
   });
 
@@ -170,7 +217,7 @@ describe('UiTabs', () => {
 
     expect(screen.getByTestId('hero-tabs')).toHaveAttribute('data-variant', 'primary');
     expect(screen.getByRole('tablist')).toHaveAttribute('data-width', 'fit');
-    expect(screen.getByRole('tablist').parentElement).toHaveClass(
+    expect(screen.getByRole('tablist').parentElement?.parentElement).toHaveClass(
       '!rounded-t-md',
       '!rounded-b-none',
     );
@@ -192,10 +239,10 @@ describe('UiTabs', () => {
     );
 
     const tabList = screen.getByRole('tablist');
-    expect(tabList.parentElement).toHaveClass(
-      '[&>.tabs__list-container__scroller]:w-full',
-      '[&>.tabs__list-container__scroller]:[scrollbar-width:none]',
-      '[&>.tabs__list-container__scroller::-webkit-scrollbar]:hidden',
+    expect(tabList.parentElement?.parentElement).toHaveClass(
+      '[&>div]:w-full',
+      '[&>div]:![scrollbar-width:none]',
+      '[&>div::-webkit-scrollbar]:!hidden',
     );
     expect(tabList).toHaveClass('justify-center');
 

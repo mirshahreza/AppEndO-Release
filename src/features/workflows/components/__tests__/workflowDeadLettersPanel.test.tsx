@@ -57,10 +57,7 @@ describe('WorkflowDeadLettersPanel', () => {
     expect(listDeadLetters).toHaveBeenCalledWith('OPEN');
 
     fireEvent.click(screen.getByRole('button', { name: /Mark resolved/ }));
-    // Row trigger and dialog confirm both render the text "Mark resolved" — the confirm button is
-    // the one that appears after the dialog opens (same ambiguity as the Secrets panel's Delete test).
-    const confirmButtons = screen.getAllByRole('button', { name: /Mark resolved/ });
-    fireEvent.click(confirmButtons[confirmButtons.length - 1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as resolved' }));
 
     await waitFor(() => expect(resolveDeadLetter).toHaveBeenCalledWith(5, { expectedStateVersion: 1, resolution: 'RESOLVED', resolutionNote: null }));
     await waitFor(() => expect(screen.getByText('No open dead letters.')).toBeInTheDocument());

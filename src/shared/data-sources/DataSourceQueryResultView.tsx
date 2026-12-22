@@ -1,7 +1,12 @@
 import React, { useMemo, type UIEventHandler } from 'react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { cn } from '../../lib/utils';
 import type { ExecuteDataSourceQueryResult } from '../api/contracts/data-sources/executeQuery';
 import { formatDataSourceExplainPlan } from '../lib/formatDataSourceExplainPlan';
 import { AppTableGrid } from '../ui/index';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS, TEXT_STRONG_CLASS } from '../ui/neutralTones';
+import { tierUsesCardLayout } from '../lib/appTableGridPresentation';
+import { useViewportTier } from '../lib/useViewportTier';
 import type { AppTableGridColumnDef } from '../lib/appTableGridQuery';
 import { DataSourceExplainPlanView } from './DataSourceExplainPlanView';
 
@@ -12,6 +17,7 @@ const isRecordRow = (value: unknown): value is Record<string, unknown> => (
 /** Derives grid columns from the first 20 result rows — column set is unknown ahead of time. */
 const buildDataSourceQueryResultColumns = (
   rows: Record<string, unknown>[],
+  asCards: boolean,
 ): AppTableGridColumnDef<Record<string, unknown>>[] => {
   const keys = new Set<string>();
   for (const row of rows.slice(0, 20)) {
@@ -20,9 +26,16 @@ const buildDataSourceQueryResultColumns = (
     }
   }
 
-  return Array.from(keys).sort((left, right) => left.localeCompare(right)).map((key) => ({
+  return Array.from(keys).sort((left, right) => left.localeCompare(right)).map((key, index) => ({
     id: key,
-    label: key,
+    label: <bdi>{key}</bdi>,
+    // Every result column stays on the card with its exact name, `id` included.
+    card: {
+      role: 'meta',
+      label: <bdi className="text-xs normal-case tracking-normal">{key}</bdi>,
+      priority: index,
+    },
+    cellClassName: asCards ? 'whitespace-normal break-words' : undefined,
     sort: false,
     filter: false,
     getSortValue: (row) => {
@@ -38,16 +51,20 @@ const buildDataSourceQueryResultColumns = (
     renderCell: (row) => {
       const value = row[key];
       if (value === null || value === undefined) {
-        return <span className="text-slate-400">—</span>;
+        return <span className={TEXT_MUTED_CLASS}>—</span>;
       }
       if (typeof value === 'object') {
         return (
-          <span className="block max-w-full truncate font-mono text-[11px] text-slate-700">
-            {JSON.stringify(value)}
+          <span className={cn('block max-w-full font-mono text-xs', asCards ? 'break-words' : 'truncate', TEXT_DEFAULT_CLASS)}>
+            <bdi>{JSON.stringify(value)}</bdi>
           </span>
         );
       }
-      return <span className="block max-w-full truncate text-[11px] text-slate-800">{String(value)}</span>;
+      return (
+        <span className={cn('block max-w-full text-xs', asCards ? 'break-words' : 'truncate', TEXT_STRONG_CLASS)}>
+          <bdi>{String(value)}</bdi>
+        </span>
+      );
     },
   }));
 };
@@ -64,9 +81,12 @@ export const DataSourceQueryResultView: React.FC<DataSourceQueryResultViewProps>
   result,
   error,
   isSubmitting,
-  idleMessage = 'Run a query to see results here.',
+  idleMessage,
   onScroll,
 }) => {
+  const t = useOptionalCultureT();
+  const asCards = tierUsesCardLayout(useViewportTier(), 'tablet');
+  const resolvedIdleMessage = idleMessage ?? t('dataStudio.sqlPanel.runIdle');
   const gridRows = useMemo(() => {
     if (!result?.data?.length) {
       return [];
@@ -78,8 +98,8 @@ export const DataSourceQueryResultView: React.FC<DataSourceQueryResultViewProps>
   }, [result]);
 
   const gridColumns = useMemo(
-    () => buildDataSourceQueryResultColumns(gridRows),
-    [gridRows],
+    () => buildDataSourceQueryResultColumns(gridRows, asCards),
+    [asCards, gridRows],
   );
 
   const explainPlan = useMemo(
@@ -88,22 +108,22 @@ export const DataSourceQueryResultView: React.FC<DataSourceQueryResultViewProps>
   );
 
   if (isSubmitting) {
-    return <p className="p-3 text-[11px] text-slate-500">Running…</p>;
+    return <p role="status" className={cn('p-3 text-xs', TEXT_MUTED_CLASS)}>{t('dataSources.queryResult.running')}</p>;
   }
 
   if (error) {
     return (
-      <pre className="m-3 whitespace-pre-wrap break-words rounded border border-rose-200 bg-rose-50 p-2 font-mono text-[11px] text-rose-700">
-        {error}
-      </pre>
+      <p role="alert" className="m-3 whitespace-pre-wrap break-words rounded border border-rose-200 bg-rose-50 p-2 text-xs text-rose-700">
+        <bdi>{error}</bdi>
+      </p>
     );
   }
 
   if (!result) {
-    if (!idleMessage) {
+    if (!resolvedIdleMessage) {
       return null;
     }
-    return <p className="p-3 text-[11px] text-slate-400">{idleMessage}</p>;
+    return <p className={cn('p-3 text-xs', TEXT_MUTED_CLASS)}>{resolvedIdleMessage}</p>;
   }
 
   if (explainPlan && explainPlan.length > 0) {
@@ -114,7 +134,7 @@ export const DataSourceQueryResultView: React.FC<DataSourceQueryResultViewProps>
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {result.truncated ? (
-          <p className="shrink-0 px-3 py-1.5 text-[10px] text-amber-600">Results were truncated to the platform row/size limit.</p>
+          <p className="shrink-0 px-3 py-1.5 text-xs text-amber-700">{t('dataSources.queryResult.truncated')}</p>
         ) : null}
         <AppTableGrid
           presentation="auto"
@@ -122,7 +142,7 @@ export const DataSourceQueryResultView: React.FC<DataSourceQueryResultViewProps>
           rows={gridRows}
           getRowKey={(row) => JSON.stringify(row)}
           isEmpty={false}
-          emptyMessage="No rows returned."
+          emptyMessage={t('dataSources.queryResult.empty')}
           onScroll={onScroll}
         />
       </div>
@@ -132,14 +152,19 @@ export const DataSourceQueryResultView: React.FC<DataSourceQueryResultViewProps>
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {result.truncated ? (
-        <p className="shrink-0 px-3 py-1.5 text-[10px] text-amber-600">Results were truncated to the platform row/size limit.</p>
+        <p className="shrink-0 px-3 py-1.5 text-xs text-amber-700">{t('dataSources.queryResult.truncated')}</p>
       ) : null}
-      <pre
-        className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-slate-800"
-        onScroll={onScroll}
-      >
-        {result.data.length === 0 ? 'No rows returned.' : JSON.stringify(result.data, null, 2)}
-      </pre>
+      {result.data.length === 0 ? (
+        <p className={cn('p-3 text-xs', TEXT_MUTED_CLASS)}>{t('dataSources.queryResult.empty')}</p>
+      ) : (
+        <pre
+          dir="ltr"
+          className={cn('min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words font-mono text-xs', TEXT_STRONG_CLASS)}
+          onScroll={onScroll}
+        >
+          {JSON.stringify(result.data, null, 2)}
+        </pre>
+      )}
     </div>
   );
 };

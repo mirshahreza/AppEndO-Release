@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { List } from 'lucide-react';
 import { cn } from '../../../lib/utils';
@@ -10,6 +10,7 @@ import { NativeButton } from '../../../shared/ui/NativeButton';
 import { PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS } from '../../../shared/ui/surfaceClasses';
 import { PAGE_GUIDE_EN } from '../../../core/culture/translations/pageGuideEn';
 import { useFeedbackAccess } from '../hooks/useFeedbackAccess';
+import { useReportFeedbackToolbarEntry } from '../hooks/feedbackFabVisibility';
 import { MessageSquarePlusIcon } from './feedbackEntryIcon';
 import { FeedbackPageCommentsDialog } from './FeedbackPageCommentsDialog';
 import type { FeedbackSubmitDialogProps } from './FeedbackSubmitDialogForm';
@@ -53,6 +54,8 @@ export const PageToolbarFeedbackActions: React.FC<PageToolbarFeedbackActionsProp
     || PAGE_GUIDE_EN['pageGuide.chrome.feedback.hint'];
   const access = useFeedbackAccess(pageKey);
   const surface = useOptionalFeedbackSurface();
+  const twinRef = useRef<HTMLDivElement>(null);
+  useReportFeedbackToolbarEntry(twinRef, access.showPageToolbar);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
@@ -72,7 +75,7 @@ export const PageToolbarFeedbackActions: React.FC<PageToolbarFeedbackActionsProp
       {separatorBefore ? (
         <span className={PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS} aria-hidden />
       ) : null}
-      <div className={FEEDBACK_TOOLBAR_TWIN_SHELL} role="group" aria-label={twinGroupAria}>
+      <div ref={twinRef} className={FEEDBACK_TOOLBAR_TWIN_SHELL} role="group" aria-label={twinGroupAria}>
         <NativeButton
           type="button"
           className={cn(FEEDBACK_TOOLBAR_TWIN_HIT, 'text-cyan-800 hover:bg-cyan-50/90')}

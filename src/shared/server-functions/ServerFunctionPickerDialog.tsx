@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Check, SquareFunction, X } from 'lucide-react';
 import { AppButton } from '../ui/AppButton';
 import { CreateEditModalShell } from '../ui/CreateEditModalShell';
-import { UiInput } from '../ui/index';
+import { FormField, UiInput } from '../ui/index';
 import { cn } from '../../lib/utils';
-import { useCultureT } from '../../core/culture/CultureContext';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { operationsKey } from '../../core/culture/translations/cultureKeyHelpers';
 
 export type ServerFunctionPickerItem = {
@@ -29,7 +29,7 @@ export const ServerFunctionPickerDialog: React.FC<ServerFunctionPickerDialogProp
   onClose,
   onSelect,
 }) => {
-  const t = useCultureT();
+  const t = useOptionalCultureT();
   const [search, setSearch] = useState('');
 
   const filteredFunctions = useMemo(() => {
@@ -54,6 +54,7 @@ export const ServerFunctionPickerDialog: React.FC<ServerFunctionPickerDialogProp
     <CreateEditModalShell
       size="2xl"
       title={t(operationsKey('scheduler.functionPickerTitle'))}
+      icon={<SquareFunction />}
       onClose={onClose}
       onBackdropClick={onClose}
       footer={(
@@ -64,8 +65,7 @@ export const ServerFunctionPickerDialog: React.FC<ServerFunctionPickerDialogProp
       )}
     >
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-[2px]">
-          <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('common.search'))}</label>
+        <FormField label={t(operationsKey('common.search'))}>
           <UiInput
             size="sm"
             value={search}
@@ -73,12 +73,12 @@ export const ServerFunctionPickerDialog: React.FC<ServerFunctionPickerDialogProp
             placeholder={t(operationsKey('scheduler.functionPickerSearch'))}
             ariaLabel={t(operationsKey('scheduler.functionPickerSearchAria'))}
           />
-        </div>
+        </FormField>
 
         <div className="max-h-[min(52vh,420px)] overflow-auto rounded-lg border border-slate-200">
           {filteredFunctions.length === 0 ? (
             <div className="px-4 py-8 text-center text-sm text-slate-500">
-              {t(operationsKey('common.noMatchingFunctions'))}
+              {t(functions.length === 0 ? 'sharedUi.functionPicker.empty' : operationsKey('common.noMatchingFunctions'))}
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
@@ -88,22 +88,22 @@ export const ServerFunctionPickerDialog: React.FC<ServerFunctionPickerDialogProp
                   <li key={item.id}>
                     <button
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => handleSelect(item.id)}
                       className={cn(
-                        'flex w-full items-start gap-3 px-3 py-2.5 text-left transition-colors',
+                        'flex w-full items-start gap-3 px-3 py-2.5 text-start transition-colors',
                         isSelected ? 'bg-indigo-50/80' : 'hover:bg-slate-50',
                       )}
                     >
-                      <Search className={cn(
-                        'mt-0.5 h-4 w-4 shrink-0',
-                        isSelected ? 'text-indigo-600' : 'text-slate-400',
-                      )}
+                      <Check
+                        className={cn('mt-0.5 h-4 w-4 shrink-0 text-indigo-600', !isSelected && 'invisible')}
+                        aria-hidden
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-slate-800">{item.id}</span>
-                        <span className="block truncate text-xs text-slate-500">{item.name}</span>
+                        <span className="block truncate text-sm font-semibold text-slate-800"><bdi>{item.id}</bdi></span>
+                        <span className="block truncate text-xs text-slate-500"><bdi>{item.name}</bdi></span>
                         <span className="mt-0.5 block truncate font-mono text-xs text-slate-600">
-                          {item.method} {item.path}
+                          <bdi>{item.method} {item.path}</bdi>
                         </span>
                       </span>
                     </button>

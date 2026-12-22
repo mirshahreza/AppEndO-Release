@@ -1,16 +1,32 @@
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, Loader2, Play, X } from 'lucide-react';
-import { AppButton, UiTextarea } from '../../../shared/ui';
+import { AlertCircle, CheckCircle2, FlaskConical, Loader2, Play, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { operationsKey } from '../../../core/culture/translations/cultureKeyHelpers';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { AppButton, FormField, UiTextarea } from '../../../shared/ui';
 import { CreateEditModalShell } from '../../../shared/ui/CreateEditModalShell';
 import { invokeAuthenticatedApiRoute } from '../../../shared/api/queries/server-functions';
 import type { AccessibleApiRouteItem } from '../../../shared/api/contracts/my-apis/types';
+import { cn } from '../../../lib/utils';
+import { CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS } from '../../../shared/ui/surfaceClasses';
+import {
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type MyApiTestModalProps = {
   route: AccessibleApiRouteItem;
   onClose: () => void;
 };
 
+/** Follows the text, so a short body leaves no gap and a long one scrolls inside its field. */
+const rowsFor = (text: string, min: number, max: number): number => (
+  Math.min(max, Math.max(min, text.split('\n').length + 1))
+);
+
 export const MyApiTestModal: React.FC<MyApiTestModalProps> = ({ route, onClose }) => {
+  const t = useOptionalCultureT();
+  const [requestError, setRequestError] = useState(false);
   const [payloadText, setPayloadText] = useState(route.testPayload);
   const [formError, setFormError] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
@@ -22,13 +38,14 @@ export const MyApiTestModal: React.FC<MyApiTestModalProps> = ({ route, onClose }
 
   const handleRun = async () => {
     setFormError(null);
+    setRequestError(false);
     setOutput(null);
 
     let parsedPayload: Record<string, unknown>;
     try {
       parsedPayload = JSON.parse(payloadText) as Record<string, unknown>;
     } catch {
-      setFormError('Payload must be valid JSON.');
+      setFormError(t(operationsKey('common.payloadJsonInvalid')));
       return;
     }
 
@@ -40,11 +57,8 @@ export const MyApiTestModal: React.FC<MyApiTestModalProps> = ({ route, onClose }
         payload: parsedPayload,
       });
       setOutput(data);
-    } catch (error) {
-      setOutput({
-        success: false,
-        error: error instanceof Error ? error.message : 'Request failed.',
-      });
+    } catch {
+      setRequestError(true);
     } finally {
       setIsRunning(false);
     }
@@ -58,70 +72,85 @@ export const MyApiTestModal: React.FC<MyApiTestModalProps> = ({ route, onClose }
   return (
     <CreateEditModalShell
       size="maximized"
-      bodyClassName="flex flex-col min-h-0 flex-1 overflow-hidden"
-      title="Test API Route"
+      shellClassName={CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS}
+      ariaLabel={t('myApis.test.title')}
+      title={(
+        <span className="flex items-center gap-2">
+          <FlaskConical className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+          {t('myApis.test.title')}
+        </span>
+      )}
       onClose={onClose}
-      onBackdropClick={onClose}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose}>
+          <AppButton intent="cancel" size="sm" onClick={onClose}>
             <X className="h-3.5 w-3.5" />
-            Close
+            {t('actions.close')}
           </AppButton>
-          <AppButton intent="confirm" onClick={() => void handleRun()} disabled={isRunning}>
+          <AppButton intent="confirm" size="sm" onClick={() => void handleRun()} disabled={isRunning}>
             {isRunning ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Running…
+                {t('myApis.test.running')}
               </>
             ) : (
               <>
                 <Play className="h-3.5 w-3.5" />
-                Run
+                {t('myApis.test.run')}
               </>
             )}
           </AppButton>
         </>
       )}
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
-        <div className="shrink-0 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2">
-          <p className="text-sm font-semibold text-slate-800">{route.name}</p>
-          <p className="mt-1 font-mono text-xs text-slate-600">
-            {route.method} {route.path}
+      <div className="flex flex-col gap-4">
+        <div className="shrink-0">
+          <p className={cn('text-sm font-semibold', TEXT_STRONG_CLASS)}><bdi>{route.name}</bdi></p>
+          <p className={cn('mt-1 font-mono text-xs', TEXT_SECONDARY_CLASS)}>
+            <bdi dir="ltr">{route.method} {route.path}</bdi>
           </p>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-[2px]">
-          <label className="ps-[4px] text-xs font-semibold text-slate-600">Request payload (JSON)</label>
+        <FormField label={t('myApis.test.payload')}>
           <UiTextarea
             size="sm"
             value={payloadText}
             onChange={(event) => setPayloadText(event.target.value)}
-            className="min-h-[160px] flex-1 font-mono text-xs"
+            rows={rowsFor(payloadText, 6, 16)}
+            className="font-mono text-xs"
+            ariaLabel={t('myApis.test.payload')}
+            dir="ltr"
           />
-        </div>
+        </FormField>
 
-        {formError ? <p className="shrink-0 text-xs font-semibold text-rose-600">{formError}</p> : null}
+        {formError ? <p role="alert" className="shrink-0 text-xs font-semibold text-rose-600">{formError}</p> : null}
+
+        {requestError ? (
+          <p role="alert" className="shrink-0 text-xs font-semibold text-rose-600">{t('myApis.test.requestFailed')}</p>
+        ) : null}
 
         {output ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-[2px]">
+          <div className="flex flex-col gap-[2px]">
             <div className="flex shrink-0 items-center gap-2 ps-[4px]">
               {requestFailed ? (
                 <AlertCircle className="h-4 w-4 text-rose-600" />
               ) : (
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
               )}
-              <label className="text-xs font-semibold text-slate-600">
-                Response
-                {httpStatus !== null ? ` (HTTP ${httpStatus})` : ''}
-              </label>
+              <span className={cn('text-xs font-semibold', TEXT_SECONDARY_CLASS)}>
+                {httpStatus !== null
+                  ? interpolateOperationsTemplate(t('myApis.test.responseStatus'), { status: String(httpStatus) })
+                  : t('myApis.test.response')}
+              </span>
             </div>
             <UiTextarea
               size="sm"
               readOnly
+              ariaLabel={t('myApis.test.response')}
+              dir="ltr"
               value={outputText}
-              className="min-h-[180px] flex-1 font-mono text-xs"
+              rows={rowsFor(outputText, 6, 24)}
+              className="font-mono text-xs"
             />
           </div>
         ) : null}

@@ -81,7 +81,6 @@ export const UserProfileFields: React.FC<UserProfileFieldsProps> = ({
       {(isIndividual || isCompany) && personTypeLabel ? (
         <UserFormSection
           title={t(profileKey('sections.identity'))}
-          tone="indigo"
           divided={false}
         >
           <UserFormField
@@ -96,7 +95,6 @@ export const UserProfileFields: React.FC<UserProfileFieldsProps> = ({
       {profileImage ? (
         <UserFormSection
           title={t(profileKey('sections.profileImage'))}
-          tone="sky"
           description={t('users.profile.imageDescription')}
         >
           <div className="flex flex-col items-center gap-[2px] pb-1">
@@ -125,7 +123,6 @@ export const UserProfileFields: React.FC<UserProfileFieldsProps> = ({
       {isCompany ? (
         <UserFormSection
           title={t(profileKey('sections.companyInformation'))}
-          tone="sky"
           divided
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -194,7 +191,6 @@ export const UserProfileFields: React.FC<UserProfileFieldsProps> = ({
         <>
           <UserFormSection
             title={t(profileKey('sections.personalInformation'))}
-            tone="sky"
             divided
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -268,7 +264,12 @@ export const UserProfileFields: React.FC<UserProfileFieldsProps> = ({
                 label={t(profileKey('fields.gender'))}
                 labelExtra={historyExtra('genderCode')}
               >
-                <UiSelect size="sm" value={values.genderCode} onChange={(e) => onChange({ genderCode: e.target.value })}>
+                <UiSelect
+                  size="sm"
+                  value={values.genderCode}
+                  placeholder={t('users.common.select')}
+                  onChange={(e) => onChange({ genderCode: e.target.value })}
+                >
                   <option value="">{t('users.common.select')}</option>
                   {genderOptions.map((opt) => (
                     <option key={opt.id} value={opt.id}>{opt.label}</option>
@@ -278,7 +279,7 @@ export const UserProfileFields: React.FC<UserProfileFieldsProps> = ({
             </div>
           </UserFormSection>
 
-          <UserFormSection title={t(profileKey('sections.birthDate'))} tone="sky" divided>
+          <UserFormSection title={t(profileKey('sections.birthDate'))} divided>
             <div className="grid grid-cols-3 gap-3">
               <UserFormField
                 label={t(profileKey('fields.year'))}

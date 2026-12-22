@@ -1,7 +1,7 @@
 # Codebase Index (AI Navigation)
 
 > **Generated** — do not edit tables by hand. Regenerate: `npm run codegen:ai-index`
-> **Source:** `src/config/platform-registry/navigation/studio.json` · 2026-12-19T02:04:34.788Z
+> **Source:** `src/config/platform-registry/navigation/studio.json` · 2026-12-21T13:25:40.546Z
 
 This map answers **where things live**. Constraints: `AGENTS.md` + one `docs/standards/` shard (`docs/standards/INDEX.md`). Human-only bulk docs: `docs/archive/` (AI-index excluded).
 
@@ -68,7 +68,6 @@ See [`docs/architecture/experience-routing.md`](../architecture/experience-routi
 | `record-events` | Record events | `src/features/record-events/` | — | `RecordEventsWorkspace` |
 | `roles` | Roles | `src/features/roles/` | /api/roles | `RolesWorkspace` |
 | `users` | Users | `src/features/users/` | /api/users, /api/profile | `UsersWorkspace` |
-| `workbooks` | Workbooks | `src/features/workbooks/` | /api/workbooks | `WorkbooksWorkspace` |
 
 ## Registry-only (not in studio menu)
 
@@ -82,7 +81,6 @@ See [`docs/architecture/experience-routing.md`](../architecture/experience-routi
 | `my-apis` | my-apis | `src/features/my-apis/` | Hidden from studio menu — opened from Profile drawer |
 | `my-feedback` | my-feedback | `—` | — |
 | `my-inbox` | my-inbox | `—` | — |
-| `my-workbooks` | my-workbooks | `src/features/workbooks/` | — |
 | `organization-chart` | organization-chart | `src/features/org-geo/` | Scoped Organization tree UI over base_info root 100.4 (under Base) |
 | `platform-navigations` | platform-navigations | `src/features/platform-navigations/` | — |
 | `platform-transfer` | platform-transfer | `src/features/platform-transfer/` | — |

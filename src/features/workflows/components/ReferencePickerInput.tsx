@@ -1,7 +1,16 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { UiInput } from '../../../shared/ui';
 import { workflowsApi } from '../api/workflowsApi';
 import type { ReferenceDescriptor } from '../types';
+import {
+  BORDER_DEFAULT_CLASS,
+  BORDER_SUBTLE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 /**
  * Doc 08 section 7 / doc 11 section 5 — the Semantic `@` Reference Picker. Typing `@` opens
@@ -12,6 +21,9 @@ import type { ReferenceDescriptor } from '../types';
  * colliding) display label.
  */
 export const ReferencePickerInput: React.FC<{
+  id?: string;
+  /** The field's own name; without it the input is only announced by its placeholder. */
+  ariaLabel?: string;
   definitionId: number;
   value: string;
   onChange?: (value: string) => void;
@@ -27,18 +39,23 @@ export const ReferencePickerInput: React.FC<{
   getOutputFieldNames?: (nodeKey: string) => string[];
   /** WFV2-22 — full dotted field paths (e.g. `[['body','status']]`) when the output schema is known. */
   getOutputFieldPaths?: (nodeKey: string) => string[][];
-}> = ({ definitionId, value, onChange, onSelectDescriptor, readOnly, context, getOutputFieldNames, getOutputFieldPaths }) => {
+}> = ({ id, ariaLabel, definitionId, value, onChange, onSelectDescriptor, readOnly, context, getOutputFieldNames, getOutputFieldPaths }) => {
+  const t = useOptionalCultureT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [descriptors, setDescriptors] = useState<ReferenceDescriptor[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const openPicker = useCallback(async () => {
     setOpen(true);
     setLoading(true);
+    setFailed(false);
     try {
       const result = await workflowsApi.getReferenceCatalog(definitionId, context);
       setDescriptors(result.descriptors as ReferenceDescriptor[]);
+    } catch {
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -76,10 +93,10 @@ export const ReferencePickerInput: React.FC<{
 
     for (const distance of Array.from(byDistance.keys()).sort((a, b) => a - b)) {
       const label = distance === 0
-        ? 'Current node output'
+        ? t('workflows.form.refCurrent')
         : distance === 1
-          ? 'Immediate upstream'
-          : `${distance} steps upstream`;
+          ? t('workflows.form.refPrevious')
+          : interpolateOperationsTemplate(t('workflows.form.refUpstream'), { count: distance });
       rows.push({ kind: 'header', label });
       for (const descriptor of byDistance.get(distance) ?? []) {
         rows.push({ kind: 'descriptor', descriptor });
@@ -87,7 +104,7 @@ export const ReferencePickerInput: React.FC<{
     }
 
     return rows;
-  }, [filtered]);
+  }, [filtered, t]);
 
   const insert = (descriptor: ReferenceDescriptor, segments: Array<string | number> = []) => {
     const suffix = segments.length > 0 ? `.${segments.join('.')}` : '';
@@ -107,6 +124,8 @@ export const ReferencePickerInput: React.FC<{
   return (
     <div className="relative">
       <UiInput
+        id={id}
+        ariaLabel={ariaLabel}
         size="sm"
         aiAssist={false}
         readOnly={readOnly}
@@ -114,26 +133,28 @@ export const ReferencePickerInput: React.FC<{
         value={value}
         onChange={(e) => onChange?.(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder="type @ for references…"
+        placeholder={t('workflows.form.refPlaceholder')}
       />
       {open ? (
-        <div className="absolute z-10 mt-1 w-72 rounded border border-slate-300 bg-white shadow-lg">
+        <div className={`absolute z-10 mt-1 w-72 rounded border border-slate-300 shadow-lg ${SURFACE_BG_CLASS}`}>
           <UiInput
             autoFocus
             size="sm"
             aiAssist={false}
-            placeholder="…"
-            className="w-full border-0 border-b border-slate-200 text-xs !rounded-none !shadow-none"
+            placeholder={t('workflows.form.refSearch')}
+            ariaLabel={t('workflows.form.refSearch')}
+            className={`w-full border-0 border-b text-xs !rounded-none !shadow-none ${BORDER_DEFAULT_CLASS}`}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           <div className="max-h-56 overflow-y-auto">
-            {loading ? <div className="p-2 text-xs text-slate-500">Loading…</div> : null}
-            {!loading && filtered.length === 0 ? <div className="p-2 text-xs text-slate-500">No authorized references match.</div> : null}
+            {loading ? <div className={`p-2 text-xs ${TEXT_MUTED_CLASS}`}>{t('workflows.form.refLoading')}</div> : null}
+            {failed ? <div role="alert" className="p-2 text-xs text-rose-600">{t('workflows.form.refFailed')}</div> : null}
+            {!loading && !failed && filtered.length === 0 ? <div className={`p-2 text-xs ${TEXT_MUTED_CLASS}`}>{t('workflows.form.refNone')}</div> : null}
             {groupedRows.map((row, index) => {
               if (row.kind === 'header') {
                 return (
-                  <div key={`header-${row.label}-${index}`} className="border-t border-slate-100 bg-slate-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500 first:border-t-0">
+                  <div key={`header-${row.label}-${index}`} className={`border-t bg-slate-50 px-2 py-1 text-xs font-semibold first:border-t-0 ${BORDER_SUBTLE_CLASS} ${TEXT_MUTED_CLASS}`}>
                     {row.label}
                   </div>
                 );
@@ -148,13 +169,13 @@ export const ReferencePickerInput: React.FC<{
                   <button
                     type="button"
                     onClick={() => insert(d)}
-                    className="block w-full py-1.5 text-left text-xs hover:bg-slate-100"
-                    style={{ paddingLeft: `${8 + indent}px`, paddingRight: '8px' }}
+                    className="block w-full py-1.5 text-start text-xs hover:bg-slate-100"
+                    style={{ paddingInlineStart: `${8 + indent}px`, paddingInlineEnd: '8px' }}
                   >
-                    <span className="font-mono text-slate-500">{d.type}</span> {d.label}
+                    <bdi className={`font-mono ${TEXT_MUTED_CLASS}`}>{d.type}</bdi> <bdi>{d.label}</bdi>
                   </button>
                   {outputFieldPaths.length > 0 ? (
-                    <div className="flex flex-wrap gap-1 px-2 pb-1.5" style={{ paddingLeft: `${8 + indent}px` }}>
+                    <div className="flex flex-wrap gap-1 px-2 pb-1.5" style={{ paddingInlineStart: `${8 + indent}px` }}>
                       {outputFieldPaths.map((segments) => {
                         const dotted = segments.join('.');
                         return (
@@ -162,10 +183,10 @@ export const ReferencePickerInput: React.FC<{
                             key={dotted}
                             type="button"
                             onClick={() => insert(d, segments)}
-                            title={`Insert ${d.label}.${dotted}`}
-                            className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600 hover:border-primary-400 hover:text-primary-700"
+                            title={interpolateOperationsTemplate(t('workflows.form.refInsert'), { name: `${d.label}.${dotted}` })}
+                            className={`rounded border px-1.5 py-0.5 text-xs hover:border-primary-400 hover:text-primary-700 ${BORDER_DEFAULT_CLASS} ${TEXT_SECONDARY_CLASS}`}
                           >
-                            .{dotted}
+                            <bdi>.{dotted}</bdi>
                           </button>
                         );
                       })}
@@ -175,8 +196,8 @@ export const ReferencePickerInput: React.FC<{
               );
             })}
           </div>
-          <button type="button" onClick={() => setOpen(false)} className="w-full border-t border-slate-200 px-2 py-1 text-xs text-slate-500">
-            close
+          <button type="button" onClick={() => setOpen(false)} className={`w-full border-t px-2 py-1 text-xs ${BORDER_DEFAULT_CLASS} ${TEXT_MUTED_CLASS}`}>
+            {t('actions.close')}
           </button>
         </div>
       ) : null}

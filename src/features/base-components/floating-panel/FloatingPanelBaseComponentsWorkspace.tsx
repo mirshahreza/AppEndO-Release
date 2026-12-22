@@ -280,7 +280,7 @@ const FloatingPanelBaseComponentsPreview: React.FC<{
               <UiTextarea
                 size="sm"
                 rows={2}
-                defaultValue="Type a baseComponents message…"
+                placeholder="Type a message…"
                 ariaLabel="Composer"
               />
               <div className="mt-2 flex items-center justify-end">

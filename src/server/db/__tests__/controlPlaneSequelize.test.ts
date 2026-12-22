@@ -3,6 +3,7 @@ import { Sequelize } from 'sequelize';
 import {
   buildMssqlControlPlaneSequelizeOptions,
   controlPlaneSequelizeSyncOptions,
+  createControlPlaneSequelize,
   dialectForProvider,
   patchMssqlAlterColumnDefaults,
   rewriteMssqlChangeColumnQuery,
@@ -28,8 +29,13 @@ describe('controlPlaneSequelize', () => {
     expect(options.database).toBe('AppEnd');
     expect(options.username).toBe('sa');
     expect(
-      (options.dialectOptions as { options?: { instanceName?: string } }).options?.instanceName,
+      (options.dialectOptions as { options?: { instanceName?: string; requestTimeout?: number } }).options?.instanceName,
     ).toBe('SQL2025');
+    expect(
+      (options.dialectOptions as { options?: { requestTimeout?: number; connectTimeout?: number } }).options?.requestTimeout,
+    ).toBe(20_000);
+    expect(options.pool).toMatchObject({ min: 0, idle: 30_000, acquire: 20_000, evict: 5_000 });
+    expect(options.retry?.max).toBe(2);
 
     const sequelize = new Sequelize(options);
     expect(sequelize.getDialect()).toBe('mssql');
@@ -100,6 +106,26 @@ describe('controlPlaneSequelize', () => {
     expect(controlPlaneSequelizeSyncOptions(mssql)).toEqual({ alter: true });
     void sqlite.close();
     void mssql.close();
+  });
+
+  it('passes pool limits and dead-socket retry for postgres and mysql', () => {
+    const postgres = createControlPlaneSequelize({
+      provider: 'postgresql',
+      url: 'postgresql://user:secret@127.0.0.1:5432/append', // appendo-secret-scan: allow
+    });
+    const mysql = createControlPlaneSequelize({
+      provider: 'mysql',
+      url: 'mysql://user:secret@127.0.0.1:3306/append', // appendo-secret-scan: allow
+    });
+    try {
+      expect(postgres.options.pool).toMatchObject({ min: 0, idle: 30_000, acquire: 20_000, evict: 5_000 });
+      expect(postgres.options.retry?.max).toBe(2);
+      expect(mysql.options.pool).toMatchObject({ min: 0, evict: 5_000 });
+      expect(mysql.options.retry?.max).toBe(2);
+    } finally {
+      void postgres.close();
+      void mysql.close();
+    }
   });
 
   it('never alters tables in production unless APPENDO_SEQUELIZE_ALTER=1', () => {

@@ -9,7 +9,7 @@ import {
   applySpreadsheetGridLines,
   createDemoSpreadsheetSheets,
   isSpreadsheetFillHeight,
-  resolveUiSpreadsheetWorkbookSettings,
+  resolveUiSpreadsheetSettings,
   type UiSpreadsheetCurrency,
   type UiSpreadsheetDirection,
   type UiSpreadsheetHandle,
@@ -101,14 +101,14 @@ const ALWAYS_VISIBLE = [
 ] as const;
 
 export const resolveSpreadsheetOptionLiveness = (config: SpreadsheetBaseComponentsConfig) => {
-  const workbook = resolveUiSpreadsheetWorkbookSettings(config);
+  const resolvedSettings = resolveUiSpreadsheetSettings(config);
   return {
     visibleOptions: [
       ...ALWAYS_VISIBLE,
       ...(config.showToolbar ? ['toolbarPreset'] : []),
     ],
     spreadsheetProps: {
-      ...workbook,
+      ...resolvedSettings,
       height: config.height,
       direction: config.direction,
       showGridLines: config.showGridLines,
@@ -127,7 +127,7 @@ export const SpreadsheetBaseComponentsWorkspace: React.FC = () => {
   const sheetRef = useRef<UiSpreadsheetHandle>(null);
   const [config, setConfig] = useState<SpreadsheetBaseComponentsConfig>(DEFAULT_CONFIG);
   const [sheets, setSheets] = useState<UiSpreadsheetSheet[]>(createDemoSpreadsheetSheets);
-  const [status, setStatus] = useState('Ready. Use the actions to drive the workbook.');
+  const [status, setStatus] = useState('Ready. Use the actions to drive the spreadsheet.');
   const [hostGeneration, setHostGeneration] = useState(0);
   const liveness = resolveSpreadsheetOptionLiveness(config);
   const configJson = useMemo(() => JSON.stringify(liveness.spreadsheetProps, null, 2), [liveness.spreadsheetProps]);
@@ -161,7 +161,7 @@ export const SpreadsheetBaseComponentsWorkspace: React.FC = () => {
               setConfig(DEFAULT_CONFIG);
               setSheets(createDemoSpreadsheetSheets());
               setHostGeneration((current) => current + 1);
-              setStatus('Reset to the demo workbook.');
+              setStatus('Reset to the demo spreadsheet.');
             }}
           />
         </BaseComponentsConfigToolbarControls>

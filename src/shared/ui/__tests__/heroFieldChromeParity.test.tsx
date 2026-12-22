@@ -19,7 +19,7 @@ const sharedChromeTokens = [
   '!px-2',
   '!py-0',
   '!border',
-  '!border-[#e2e8f0]',
+  '!border-[color:var(--color-border-field)]',
 ];
 
 describe('hero field chrome parity', () => {

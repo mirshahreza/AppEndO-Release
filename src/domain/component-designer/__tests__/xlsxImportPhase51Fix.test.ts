@@ -9,7 +9,7 @@ import { guessTabularColumnSchema } from '../csvExcelImport';
 import { parseXlsxBufferToRows } from '../../../server/domain/component-designer/import/xlsxImport';
 
 describe('Phase 51.2 — Excel OOXML parser (node)', () => {
-  it('parses a minimal OOXML workbook with inlineStr cells into row objects + schema', () => {
+  it('parses a minimal OOXML xlsx with inlineStr cells into row objects + schema', () => {
     const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
       + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
       + `<sheetData>`

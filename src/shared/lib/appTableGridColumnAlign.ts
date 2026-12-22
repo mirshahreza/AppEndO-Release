@@ -17,15 +17,15 @@ export function resolveAppTableGridHeaderFlexJustify(headerClassName?: string): 
 /** Header label span — avoid flex-1 on centered columns so text-align center is visible in RTL grids. */
 export function resolveAppTableGridHeaderLabelClassName(headerClassName?: string): string {
   if (headerClassName?.includes('text-center')) {
-    return 'min-w-0 w-full truncate text-center';
+    return 'min-w-0 w-full truncate text-ink-room text-center';
   }
   if (headerClassName?.includes('text-end') || headerClassName?.includes('text-right')) {
-    return 'min-w-0 flex-1 truncate text-end';
+    return 'min-w-0 flex-1 truncate text-ink-room text-end';
   }
   if (headerClassName?.includes('text-start') || headerClassName?.includes('text-left')) {
-    return 'min-w-0 w-full truncate text-start';
+    return 'min-w-0 w-full truncate text-ink-room text-start';
   }
-  return 'min-w-0 flex-1 truncate';
+  return 'min-w-0 flex-1 truncate text-ink-room';
 }
 
 export function resolveAppTableGridCellClipAlign(cellClassName?: string): string {

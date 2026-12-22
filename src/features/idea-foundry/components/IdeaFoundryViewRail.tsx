@@ -21,6 +21,12 @@ import {
   UiAvatar,
 } from '../../../shared/ui';
 import {
+  BORDER_SUBTLE_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
+import {
   formatIdeaHomeLabel,
   IDEA_IMPORTANCE_LABEL_KEYS,
   IDEA_SCALE_LABEL_KEYS,
@@ -34,9 +40,9 @@ type IdeaFoundryViewRailProps = {
 };
 
 const RAIL_BADGE_CLASS =
-  'inline-flex max-w-full truncate rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700';
+  `inline-flex max-w-full truncate rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`;
 const RAIL_CHIP_CLASS =
-  'flex h-8 w-full min-w-0 items-center gap-1.5 rounded-md bg-slate-100 px-2 text-start text-xs font-semibold text-slate-700';
+  `flex h-8 w-full min-w-0 items-center gap-1.5 rounded-md bg-slate-100 px-2 text-start text-xs font-semibold ${TEXT_DEFAULT_CLASS}`;
 
 const personInitial = (person: IdeaTeamPerson): string => (
   (person.displayName.trim() || person.username || '?').slice(0, 1).toUpperCase()
@@ -81,7 +87,7 @@ const KvRow: React.FC<{
 );
 
 const EmptyValue: React.FC<{ label: string }> = ({ label }) => (
-  <span className="text-xs text-slate-500">{label}</span>
+  <span className={cn('text-xs', TEXT_MUTED_CLASS)}>{label}</span>
 );
 
 const PersonBadge: React.FC<{
@@ -90,8 +96,8 @@ const PersonBadge: React.FC<{
 }> = ({ person, decisionMaker = false }) => (
   <span className={RAIL_CHIP_CLASS}>
     <UiAvatar size="sm" src={person.avatarUrl ?? undefined} alt="" fallback={personInitial(person)} />
-    <span dir="auto" className="min-w-0 truncate text-start text-sm font-semibold text-slate-800">{person.displayName}</span>
-    {decisionMaker ? <Crown className="h-3 w-3 shrink-0 text-slate-500" aria-hidden /> : null}
+    <span dir="auto" className={cn('min-w-0 truncate text-start text-sm font-semibold', TEXT_STRONG_CLASS)}>{person.displayName}</span>
+    {decisionMaker ? <Crown className={cn('h-3 w-3 shrink-0', TEXT_MUTED_CLASS)} aria-hidden /> : null}
   </span>
 );
 
@@ -101,8 +107,8 @@ const ModelBadge: React.FC<{
 }> = ({ model, lead = false }) => (
   <span className={RAIL_CHIP_CLASS}>
     {lead
-      ? <Crown className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden />
-      : <Bot className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden />}
+      ? <Crown className={cn('h-3.5 w-3.5 shrink-0', TEXT_MUTED_CLASS)} aria-hidden />
+      : <Bot className={cn('h-3.5 w-3.5 shrink-0', TEXT_MUTED_CLASS)} aria-hidden />}
     <span dir="auto" className="min-w-0 truncate text-start">{model.name}</span>
   </span>
 );
@@ -194,7 +200,7 @@ export const IdeaFoundryViewRail: React.FC<IdeaFoundryViewRailProps> = ({ idea, 
               </ChipStack>
             ) : <EmptyValue label={none} />}
           />
-          <div className="col-span-3 my-1 border-t border-slate-100" role="separator" />
+          <div className={cn('col-span-3 my-1 border-t', BORDER_SUBTLE_CLASS)} role="separator" />
           <KvRow
             label={t('ideaFoundry.rail.leadModel')}
             value={leadModel ? <ModelBadge model={leadModel} lead /> : <EmptyValue label={none} />}
@@ -216,13 +222,13 @@ export const IdeaFoundryViewRail: React.FC<IdeaFoundryViewRailProps> = ({ idea, 
             {createdDetail ? (
               <KvRow
                 label={t('ideaFoundry.sort.created')}
-                value={<span className="text-xs text-slate-500">{createdDetail}</span>}
+                value={<span className={cn('text-xs', TEXT_MUTED_CLASS)}>{createdDetail}</span>}
               />
             ) : null}
             {editedDetail ? (
               <KvRow
                 label={t('ideaFoundry.rail.edited')}
-                value={<span className="text-xs text-slate-500">{editedDetail}</span>}
+                value={<span className={cn('text-xs', TEXT_MUTED_CLASS)}>{editedDetail}</span>}
               />
             ) : null}
           </RailSection>

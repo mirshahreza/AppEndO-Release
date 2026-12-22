@@ -9,11 +9,13 @@ import {
   Minimize2,
   Minus,
   RotateCw,
+  Scaling,
   Square,
   Type,
   Upload,
   X,
 } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import {
   clampCropRect,
@@ -199,6 +201,9 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
   onDrawEllipse,
   onDrawText,
 }) => {
+  const t = useOptionalCultureT();
+  // Image coordinates are physical, so the canvas stays LTR; its toolbars follow the culture.
+  const chromeDir = useOptionalCulture()?.direction ?? 'ltr';
   const containerRef = useRef<HTMLDivElement>(null);
   const [metrics, setMetrics] = useState<DisplayMetrics | null>(null);
   const drawDragRef = useRef<{
@@ -555,6 +560,8 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
       })()
     : undefined;
 
+  // Without a resize in progress the browser centres and fits the picture itself, so it can never
+  // sit under a side panel while the measured size is still catching up.
   const previewImageStyle = activeTool === 'resize' && displayResizeRect
     ? {
         left: displayResizeRect.x,
@@ -562,14 +569,7 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
         width: displayResizeRect.width,
         height: displayResizeRect.height,
       }
-    : metrics
-      ? {
-          left: metrics.offsetX,
-          top: metrics.offsetY,
-          width: metrics.displayWidth,
-          height: metrics.displayHeight,
-        }
-      : undefined;
+    : undefined;
 
   const resizeHandles: Array<{ mode: ResizeDragMode; className: string }> = displayResizeRect
     ? [
@@ -600,8 +600,9 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
   return (
     <div
       ref={containerRef}
+      dir="ltr"
       className={cn(
-        'relative flex-1 min-h-0 bg-slate-100 overflow-hidden',
+        'relative min-h-0 min-w-0 flex-1 overflow-hidden bg-slate-100',
         showDrawOptions && 'cursor-crosshair',
       )}
       onPointerDown={handleContainerPointerDown}
@@ -609,15 +610,16 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
     >
-      {metrics && previewImageStyle ? (
-        <img
-          src={dataUrl}
-          alt="Editor canvas"
-          draggable={false}
-          className="absolute select-none pointer-events-none"
-          style={previewImageStyle}
-        />
-      ) : null}
+      <img
+        src={dataUrl}
+        alt={t('imageEditor.canvas')}
+        draggable={false}
+        className={cn(
+          'pointer-events-none absolute select-none',
+          previewImageStyle ? 'max-w-none' : 'inset-0 m-auto max-h-full max-w-full',
+        )}
+        style={previewImageStyle}
+      />
 
       {drawPreview && showDrawOptions && activeTool !== 'text' ? (
         <svg
@@ -668,7 +670,8 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
       {showDrawOptions ? (
         <div
           data-image-editor-chrome
-          className="pointer-events-auto absolute top-3 left-1/2 z-10 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 shadow-md backdrop-blur-sm"
+          dir={chromeDir}
+          className="pointer-events-auto absolute inset-x-3 top-3 z-10 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 shadow-md backdrop-blur-sm"
           onPointerDown={(event) => event.stopPropagation()}
         >
           {showStrokeOptions ? (
@@ -691,7 +694,7 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
             size="sm"
             value={strokeColor}
             onChange={onStrokeColorChange}
-            ariaLabel="Stroke color"
+            ariaLabel={t('imageEditor.strokeColor')}
             showInput={false}
             showPresets
           />
@@ -703,7 +706,7 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
               min={8}
               max={120}
               value={textFontSize}
-              ariaLabel="Text size"
+              ariaLabel={t('imageEditor.textSize')}
               className="w-16"
               onChange={(event) => onTextFontSizeChange(event.target.value)}
             />
@@ -714,6 +717,7 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
       {textDraft ? (
         <div
           className="pointer-events-auto absolute z-20 flex max-w-[min(20rem,calc(100%-1rem))] items-center gap-2 rounded-lg border border-slate-200 bg-white/95 p-2 shadow-md backdrop-blur-sm"
+          dir={chromeDir}
           style={{ left: textDraft.displayX, top: textDraft.displayY }}
           onPointerDown={(event) => event.stopPropagation()}
         >
@@ -723,8 +727,8 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
             size="sm"
             autoFocus
             value={textDraft.value}
-            ariaLabel="Text to add"
-            placeholder="Type here"
+            ariaLabel={t('imageEditor.textToAdd')}
+            placeholder={t('imageEditor.textPlaceholder')}
             onChange={(event) => setTextDraft((prev) => (
               prev ? { ...prev, value: event.target.value } : prev
             ))}
@@ -740,9 +744,16 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
             }}
           />
           <AppButton intent="secondary" size="sm" onClick={handleCommitTextDraft}>
-            Add
+            <Check className="h-3.5 w-3.5" aria-hidden />
+            {t('imageEditor.addText')}
           </AppButton>
-          <AppButton intent="cancel" size="sm" onClick={() => setTextDraft(null)}>
+          <AppButton
+            intent="cancel"
+            size="sm"
+            aria-label={t('actions.cancel')}
+            title={t('actions.cancel')}
+            onClick={() => setTextDraft(null)}
+          >
             <X className="h-3.5 w-3.5" />
           </AppButton>
         </div>
@@ -776,7 +787,7 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
                 <button
                   key={mode}
                   type="button"
-                  aria-label={`Resize ${mode}`}
+                  aria-label={t('imageEditor.resizeHandle')}
                   className={cn(
                     'absolute h-3 w-3 rounded-full border border-white bg-indigo-500',
                     className,
@@ -790,24 +801,24 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
             </div>
           ) : null}
 
-          <div className="pointer-events-auto absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-end gap-3 rounded-lg border border-slate-200 bg-white/95 px-4 py-3 shadow-md backdrop-blur-sm">
+          <div dir={chromeDir} className="pointer-events-auto absolute inset-x-3 top-3 z-10 mx-auto flex w-fit max-w-full flex-wrap items-end justify-center gap-3 rounded-lg border border-slate-200 bg-white/95 px-4 py-3 shadow-md backdrop-blur-sm">
             <div className="flex w-20 shrink-0 flex-col gap-[2px]">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 ps-[4px]">Width</label>
+              <span className="ps-[4px] text-xs text-slate-600">{t('imageEditor.width')}</span>
               <UiInput
                 size="sm"
                 type="number"
                 value={resizeWidth}
-                ariaLabel="Resize width"
+                ariaLabel={t('imageEditor.width')}
                 onChange={(event) => onResizeWidthChange(event.target.value)}
               />
             </div>
             <div className="flex w-20 shrink-0 flex-col gap-[2px]">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 ps-[4px]">Height</label>
+              <span className="ps-[4px] text-xs text-slate-600">{t('imageEditor.height')}</span>
               <UiInput
                 size="sm"
                 type="number"
                 value={resizeHeight}
-                ariaLabel="Resize height"
+                ariaLabel={t('imageEditor.height')}
                 onChange={(event) => onResizeHeightChange(event.target.value)}
               />
             </div>
@@ -817,21 +828,23 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
                 checked={lockAspectRatio}
                 onChange={onLockAspectRatioChange}
               >
-                Lock ratio
+                {t('imageEditor.lockRatio')}
               </UiCheckboxChoice>
             </div>
             <AppButton intent="cancel" onClick={onCancelResize}>
-              Cancel
+              <X className="h-3.5 w-3.5" aria-hidden />
+              {t('actions.cancel')}
             </AppButton>
             <AppButton intent="secondary" onClick={onApplyResize}>
-              Apply
+              <Check className="h-3.5 w-3.5" aria-hidden />
+              {t('actions.apply')}
             </AppButton>
           </div>
 
           <button
             type="button"
-            title="Apply"
-            aria-label="Apply"
+            title={t('actions.apply')}
+            aria-label={t('actions.apply')}
             className={cn(ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_CONFIRM_CLASS, 'absolute bottom-4 right-4 z-10 bg-white shadow-sm')}
             onClick={onApplyResize}
           >
@@ -890,7 +903,7 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
               <button
                 key={corner}
                 type="button"
-                aria-label={`Resize ${corner}`}
+                aria-label={t('imageEditor.resizeHandle')}
                 className="absolute h-3 w-3 rounded-full border border-white bg-indigo-500"
                 style={{
                   left: corner.includes('w') ? -6 : undefined,
@@ -910,15 +923,16 @@ export const ImageEditorCanvas: React.FC<ImageEditorCanvasProps> = ({
           {cropActionBarStyle ? (
             <div
               className="pointer-events-auto absolute z-10 flex items-center gap-2 rounded-lg border border-slate-200 bg-white/95 px-2 py-1.5 shadow-md backdrop-blur-sm"
+              dir={chromeDir}
               style={cropActionBarStyle}
             >
               <AppButton intent="cancel" size="sm" onClick={onCancelCrop}>
                 <X className="h-3.5 w-3.5" />
-                Cancel
+                {t('actions.cancel')}
               </AppButton>
               <AppButton intent="secondary" size="sm" onClick={handleApplyCrop}>
                 <Check className="h-3.5 w-3.5" />
-                Apply crop
+                {t('imageEditor.applyCrop')}
               </AppButton>
             </div>
           ) : null}
@@ -951,6 +965,7 @@ export const ImageEditorToolsRail: React.FC<ImageEditorToolsRailProps> = ({
   onToggleExpanded,
   previewSrc,
 }) => {
+  const t = useOptionalCultureT();
   const toolButtonClass = (tool: ImageEditorTool) => cn(
     ICON_ACTION_BUTTON_MD_CLASS,
     activeTool === tool
@@ -959,45 +974,45 @@ export const ImageEditorToolsRail: React.FC<ImageEditorToolsRailProps> = ({
   );
 
   return (
-    <aside className="flex w-16 shrink-0 flex-col items-center gap-2 overflow-y-auto border-r border-slate-200 bg-white py-3">
+    <aside className="flex w-16 shrink-0 flex-col items-center gap-2 overflow-y-auto border-e border-slate-200 bg-white py-3">
       <div className="h-12 w-12 overflow-hidden rounded-md border border-slate-200">
-        <img src={previewSrc} alt="Source thumbnail" className="h-full w-full object-cover" />
+        <img src={previewSrc} alt={t('imageEditor.sourceThumbnail')} className="h-full w-full object-cover" />
       </div>
 
-      <button type="button" title="Upload" aria-label="Upload image" className={cn(ICON_ACTION_BUTTON_MD_CLASS, 'text-slate-500 hover:bg-indigo-50 hover:text-indigo-600')} onClick={onUpload}>
+      <button type="button" title={t('imageEditor.tool.upload')} aria-label={t('imageEditor.tool.upload')} className={cn(ICON_ACTION_BUTTON_MD_CLASS, 'text-slate-500 hover:bg-indigo-50 hover:text-indigo-600')} onClick={onUpload}>
         <Upload className="h-4 w-4" />
       </button>
-      <button type="button" title="Crop" aria-label="Crop" className={toolButtonClass('crop')} onClick={() => onSelectTool('crop')}>
+      <button type="button" title={t('imageEditor.tool.crop')} aria-label={t('imageEditor.tool.crop')} className={toolButtonClass('crop')} onClick={() => onSelectTool('crop')}>
         <Crop className="h-4 w-4" />
       </button>
-      <button type="button" title="Resize" aria-label="Resize" className={toolButtonClass('resize')} onClick={() => onSelectTool('resize')}>
-        <Maximize2 className="h-4 w-4" />
+      <button type="button" title={t('imageEditor.tool.resize')} aria-label={t('imageEditor.tool.resize')} className={toolButtonClass('resize')} onClick={() => onSelectTool('resize')}>
+        <Scaling className="h-4 w-4" />
       </button>
-      <button type="button" title="Line" aria-label="Draw line" className={toolButtonClass('line')} onClick={() => onSelectTool('line')}>
+      <button type="button" title={t('imageEditor.tool.line')} aria-label={t('imageEditor.tool.line')} className={toolButtonClass('line')} onClick={() => onSelectTool('line')}>
         <Minus className="h-4 w-4 rotate-45" />
       </button>
-      <button type="button" title="Rectangle" aria-label="Draw rectangle" className={toolButtonClass('rectangle')} onClick={() => onSelectTool('rectangle')}>
+      <button type="button" title={t('imageEditor.tool.rectangle')} aria-label={t('imageEditor.tool.rectangle')} className={toolButtonClass('rectangle')} onClick={() => onSelectTool('rectangle')}>
         <Square className="h-4 w-4" />
       </button>
-      <button type="button" title="Circle" aria-label="Draw circle" className={toolButtonClass('ellipse')} onClick={() => onSelectTool('ellipse')}>
+      <button type="button" title={t('imageEditor.tool.circle')} aria-label={t('imageEditor.tool.circle')} className={toolButtonClass('ellipse')} onClick={() => onSelectTool('ellipse')}>
         <Circle className="h-4 w-4" />
       </button>
-      <button type="button" title="Text" aria-label="Add text" className={toolButtonClass('text')} onClick={() => onSelectTool('text')}>
+      <button type="button" title={t('imageEditor.tool.text')} aria-label={t('imageEditor.tool.text')} className={toolButtonClass('text')} onClick={() => onSelectTool('text')}>
         <Type className="h-4 w-4" />
       </button>
-      <button type="button" title="Rotate 90°" aria-label="Rotate 90 degrees" className={cn(ICON_ACTION_BUTTON_MD_CLASS, 'text-slate-500 hover:bg-indigo-50 hover:text-indigo-600')} onClick={onRotate}>
+      <button type="button" title={t('imageEditor.tool.rotate')} aria-label={t('imageEditor.tool.rotate')} className={cn(ICON_ACTION_BUTTON_MD_CLASS, 'text-slate-500 hover:bg-indigo-50 hover:text-indigo-600')} onClick={onRotate}>
         <RotateCw className="h-4 w-4" />
       </button>
-      <button type="button" title="Flip horizontal" aria-label="Flip horizontal" className={cn(ICON_ACTION_BUTTON_MD_CLASS, 'text-slate-500 hover:bg-indigo-50 hover:text-indigo-600')} onClick={onFlipHorizontal}>
+      <button type="button" title={t('imageEditor.tool.flipHorizontal')} aria-label={t('imageEditor.tool.flipHorizontal')} className={cn(ICON_ACTION_BUTTON_MD_CLASS, 'text-slate-500 hover:bg-indigo-50 hover:text-indigo-600')} onClick={onFlipHorizontal}>
         <FlipHorizontal2 className="h-4 w-4" />
       </button>
-      <button type="button" title="Flip vertical" aria-label="Flip vertical" className={cn(ICON_ACTION_BUTTON_MD_CLASS, 'text-slate-500 hover:bg-indigo-50 hover:text-indigo-600')} onClick={onFlipVertical}>
+      <button type="button" title={t('imageEditor.tool.flipVertical')} aria-label={t('imageEditor.tool.flipVertical')} className={cn(ICON_ACTION_BUTTON_MD_CLASS, 'text-slate-500 hover:bg-indigo-50 hover:text-indigo-600')} onClick={onFlipVertical}>
         <FlipVertical2 className="h-4 w-4" />
       </button>
       <button
         type="button"
-        title={expanded ? 'Restore panels' : 'Expand canvas'}
-        aria-label={expanded ? 'Restore panels' : 'Expand canvas'}
+        title={t(expanded ? 'imageEditor.restorePanels' : 'imageEditor.expandCanvas')}
+        aria-label={t(expanded ? 'imageEditor.restorePanels' : 'imageEditor.expandCanvas')}
         className={cn(ICON_ACTION_BUTTON_MD_CLASS, 'text-slate-500 hover:bg-cyan-50 hover:text-cyan-600')}
         onClick={onToggleExpanded}
       >
@@ -1017,14 +1032,17 @@ export const ImageEditorHistoryRail: React.FC<ImageEditorHistoryRailProps> = ({
   items,
   activeIndex,
   onSelect,
-}) => (
-  <aside aria-label="Edit history" className="flex w-24 shrink-0 flex-col gap-2 overflow-y-auto border-r border-slate-200 bg-white p-2">
+}) => {
+  const t = useOptionalCultureT();
+  return (
+  <aside aria-label={t('imageEditor.editHistory')} className="flex w-24 shrink-0 flex-col gap-2 overflow-y-auto border-e border-slate-200 bg-white p-2">
     {items.map((item) => (
       <button
         key={item.id}
         type="button"
         title={item.label}
         aria-label={item.label}
+        aria-pressed={item.entryIndex === activeIndex}
         onClick={() => onSelect(item.entryIndex)}
         className={cn(
           'overflow-hidden rounded-md border transition-colors',
@@ -1037,4 +1055,5 @@ export const ImageEditorHistoryRail: React.FC<ImageEditorHistoryRailProps> = ({
       </button>
     ))}
   </aside>
-);
+  );
+};

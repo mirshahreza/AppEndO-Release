@@ -89,7 +89,7 @@ const contentTypeForFormat = (format: DesignerExportFormat): string => {
   }
 };
 
-/** Real OOXML workbook via ExcelJS (single sheet). */
+/** Real OOXML spreadsheet (.xlsx) via ExcelJS (single sheet). */
 export const buildDesignerXlsxBuffer = async (
   rows: ReadonlyArray<Record<string, unknown>>,
   columns?: ReadonlyArray<DesignerExportColumn>,

@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { LogOut, MonitorSmartphone, Trash2, X } from 'lucide-react';
+import { Loader2, LogOut, MonitorSmartphone, Trash2, X } from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS } from '../../shared/ui/surfaceClasses';
 import {
   useMyAuthSessionsQuery,
   useRevokeAllAuthSessionsMutation,
@@ -7,24 +9,22 @@ import {
   type AuthSessionRecord,
 } from '../../shared/api/queries/profile';
 import { AppButton, ConfirmDialogShell, CreateEditModalShell } from '../../shared/ui';
-import { useCultureT } from '../../core/culture/CultureContext';
+import { useCulture, useCultureT } from '../../core/culture/CultureContext';
+import { assertMutationAccepted, formatDeleteErrorMessage } from '../../shared/api/mutationErrorMessage';
+import { formatGridDateForCalendar } from '../../shared/lib/gridDateFormat';
+import { QueryErrorPanel } from '../../shared/ui/QueryErrorPanel';
 import { profileKey } from '../../core/culture/translations/cultureKeyHelpers';
+import {
+  SURFACE_BG_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../shared/ui/neutralTones';
 
 type ProfileActiveSessionsProps = {
   userId?: number | null;
   enabled?: boolean;
   confirmBackdropClassName?: string;
-};
-
-const formatSessionDate = (value: string | null | undefined): string => {
-  if (!value) {
-    return '—';
-  }
-  const trimmed = value.trim();
-  if (trimmed.length >= 10) {
-    return trimmed.slice(0, 10);
-  }
-  return trimmed || '—';
 };
 
 const summarizeUserAgent = (userAgent: string | null, unknownDeviceLabel: string): string => {
@@ -41,6 +41,7 @@ const isActiveSession = (session: AuthSessionRecord): boolean =>
 type RevokeAllConfirmModalProps = {
   open: boolean;
   isSaving: boolean;
+  error: string | null;
   onCancel: () => void;
   onConfirm: () => void;
   backdropClassName?: string;
@@ -50,6 +51,7 @@ type RevokeAllConfirmModalProps = {
 const RevokeAllConfirmModal: React.FC<RevokeAllConfirmModalProps> = ({
   open,
   isSaving,
+  error,
   onCancel,
   onConfirm,
   backdropClassName,
@@ -65,8 +67,8 @@ const RevokeAllConfirmModal: React.FC<RevokeAllConfirmModalProps> = ({
     confirmLabel={t(profileKey('actions.revokeAll'))}
     isConfirming={isSaving}
     confirmingLabel={t(profileKey('actions.revoking'))}
-    cancelDisabled={isSaving}
-    confirmDisabled={isSaving}
+    confirmIcon={<LogOut className="h-3.5 w-3.5" />}
+    error={error}
   >
     {t(profileKey('modals.signOutOtherDevicesBody'))}
   </ConfirmDialogShell>
@@ -77,12 +79,14 @@ const ProfileActiveSessionsContent: React.FC<ProfileActiveSessionsProps> = ({
   enabled = true,
   confirmBackdropClassName,
 }) => {
-  const t = useCultureT();
+  const { t, calendar } = useCulture();
   const sessionsQuery = useMyAuthSessionsQuery(userId, enabled);
   const revokeSessionMutation = useRevokeAuthSessionMutation();
   const revokeAllMutation = useRevokeAllAuthSessionsMutation();
   const [confirmRevokeAllOpen, setConfirmRevokeAllOpen] = useState(false);
+  const [revokeAllError, setRevokeAllError] = useState<string | null>(null);
   const [revokingJti, setRevokingJti] = useState<string | null>(null);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
 
   const activeSessions = useMemo(
     () => (sessionsQuery.data ?? []).filter(isActiveSession),
@@ -93,19 +97,25 @@ const ProfileActiveSessionsContent: React.FC<ProfileActiveSessionsProps> = ({
 
   const handleRevokeSession = async (jti: string) => {
     setRevokingJti(jti);
+    setRevokeError(null);
     try {
-      await revokeSessionMutation.mutateAsync(jti);
+      const { data, response } = await revokeSessionMutation.mutateAsync(jti);
+      assertMutationAccepted(data, response, 'Failed to revoke session.');
+    } catch (error) {
+      setRevokeError(formatDeleteErrorMessage(error, t, profileKey('errors.revokeSession')));
     } finally {
       setRevokingJti(null);
     }
   };
 
   const handleRevokeAll = async () => {
+    setRevokeAllError(null);
     try {
-      await revokeAllMutation.mutateAsync();
+      const { data, response } = await revokeAllMutation.mutateAsync();
+      assertMutationAccepted(data, response, 'Failed to revoke sessions.');
       setConfirmRevokeAllOpen(false);
-    } catch {
-      // Error surfaced via mutation state if needed.
+    } catch (error) {
+      setRevokeAllError(formatDeleteErrorMessage(error, t, profileKey('errors.revokeSessions')));
     }
   };
 
@@ -116,49 +126,60 @@ const ProfileActiveSessionsContent: React.FC<ProfileActiveSessionsProps> = ({
           <AppButton
             intent="destructive-soft"
             size="sm"
-            onClick={() => setConfirmRevokeAllOpen(true)}
+            onClick={() => {
+              setRevokeAllError(null);
+              setConfirmRevokeAllOpen(true);
+            }}
           >
+            <LogOut className="h-3.5 w-3.5" aria-hidden />
             {t(profileKey('actions.signOutOthers'))}
           </AppButton>
         </div>
       ) : null}
 
+      {revokeError ? (
+        <p role="alert" className="mb-3 text-xs font-semibold text-rose-600"><bdi>{revokeError}</bdi></p>
+      ) : null}
+
       <div className="space-y-2">
         {sessionsQuery.isLoading ? (
-          <p className="text-xs text-slate-500">{t(profileKey('loading.sessions'))}</p>
+          <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{t(profileKey('loading.sessions'))}</p>
         ) : sessionsQuery.isError ? (
-          <p className="text-xs text-rose-600">{t(profileKey('errors.loadSessions'))}</p>
+          <QueryErrorPanel
+            message={t(profileKey('errors.loadSessions'))}
+            isRetrying={sessionsQuery.isFetching}
+            onRetry={() => { void sessionsQuery.refetch(); }}
+          />
         ) : activeSessions.length === 0 ? (
-          <p className="text-xs text-slate-500">{t(profileKey('sessions.none'))}</p>
+          <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{t(profileKey('sessions.none'))}</p>
         ) : (
           activeSessions.map((session) => (
             <div
               key={session.jti}
-              className="flex items-start justify-between gap-3 rounded-lg border border-slate-200/80 bg-white px-3 py-2.5"
+              className={`flex items-start justify-between gap-3 rounded-lg border border-slate-200/80 px-3 py-2.5 ${SURFACE_BG_CLASS}`}
             >
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-xs font-semibold text-slate-800 truncate" title={session.userAgent ?? undefined}>
-                    {summarizeUserAgent(session.userAgent, t(profileKey('sessions.unknownDevice')))}
+                  <p className={`text-xs font-semibold truncate ${TEXT_STRONG_CLASS}`} title={session.userAgent ?? undefined}>
+                    <bdi>{summarizeUserAgent(session.userAgent, t(profileKey('sessions.unknownDevice')))}</bdi>
                   </p>
                   {session.isCurrent ? (
-                    <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                    <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                       {t(profileKey('sessions.currentBadge'))}
                     </span>
                   ) : null}
                 </div>
-                <p className="text-[11px] text-slate-500">
-                  {t(profileKey('sessions.ipPrefix'))} {session.ipAddress?.trim() || t(profileKey('emptyValue'))}
+                <p className={`text-xs ${TEXT_MUTED_CLASS}`}>
+                  {t(profileKey('sessions.ipPrefix'))} <bdi>{session.ipAddress?.trim() || t(profileKey('emptyValue'))}</bdi>
                 </p>
-                <p className="text-[11px] text-slate-500">
-                  {t(profileKey('sessions.startedPrefix'))} {formatSessionDate(session.createdAt)}
+                <p className={`text-xs ${TEXT_MUTED_CLASS}`}>
+                  {t(profileKey('sessions.startedPrefix'))} <bdi>{session.createdAt ? formatGridDateForCalendar(session.createdAt, calendar) : t(profileKey('emptyValue'))}</bdi>
                 </p>
               </div>
 
               {!session.isCurrent ? (
-                <AppButton
-                  intent="destructive-soft"
-                  size="icon-sm"
+                <button type="button"
+                  className={cn(ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS)}
                   aria-label={t(profileKey('actions.revokeSession'))}
                   title={t(profileKey('actions.revokeSession'))}
                   disabled={revokingJti === session.jti || revokeSessionMutation.isPending}
@@ -166,8 +187,10 @@ const ProfileActiveSessionsContent: React.FC<ProfileActiveSessionsProps> = ({
                     void handleRevokeSession(session.jti);
                   }}
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </AppButton>
+                  {revokingJti === session.jti
+                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                    : <Trash2 className="h-3.5 w-3.5" aria-hidden />}
+                </button>
               ) : null}
             </div>
           ))
@@ -177,6 +200,7 @@ const ProfileActiveSessionsContent: React.FC<ProfileActiveSessionsProps> = ({
       <RevokeAllConfirmModal
         open={confirmRevokeAllOpen}
         isSaving={revokeAllMutation.isPending}
+        error={revokeAllError}
         onCancel={() => setConfirmRevokeAllOpen(false)}
         onConfirm={() => {
           void handleRevokeAll();
@@ -207,10 +231,11 @@ export const ProfileActiveSessionsModal: React.FC<ProfileActiveSessionsModalProp
   return (
     <CreateEditModalShell
       size="md"
+      ariaLabel={t(profileKey('sections.activeSessions'))}
       backdropClassName="z-[170]"
       title={(
         <span className="inline-flex items-center gap-2">
-          <MonitorSmartphone className="w-4 h-4 text-primary-700" />
+          <MonitorSmartphone className="h-4 w-4 text-primary-700" aria-hidden />
           {t(profileKey('sections.activeSessions'))}
         </span>
       )}
@@ -222,7 +247,7 @@ export const ProfileActiveSessionsModal: React.FC<ProfileActiveSessionsModalProp
         </AppButton>
       )}
     >
-      <p className="text-xs text-slate-600 mb-4">
+      <p className={`text-xs mb-4 ${TEXT_SECONDARY_CLASS}`}>
         {t(profileKey('modals.activeSessionsIntro'))}
       </p>
       <ProfileActiveSessionsContent

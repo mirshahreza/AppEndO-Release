@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronsLeft, ChevronsRight, EyeOff, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import {
   DEFAULT_GRID_PAGE_SIZE,
@@ -20,6 +21,7 @@ import {
   UiCheckboxChoiceList,
   UiRadioChoiceList,
 } from '../FormChoiceFields';
+import { FormField } from '../FormSection';
 import { GridPagingFooter } from '../GridPagingFooter';
 import {
   UiInput,
@@ -289,57 +291,53 @@ const RelationChildEditDialog: React.FC<{
   onSave: () => void;
   onDraftChange: (patch: Partial<RelationFormWidgetRow>) => void;
 }> = ({ open, draft, size = 'sm', canMutate, onClose, onSave, onDraftChange }) => {
+  const t = useOptionalCultureT();
   if (!open || !draft) return null;
   return (
     <CreateEditModalShell
       size="md"
       backdropClassName={DIALOG_NESTED_BACKDROP_Z_CLASS}
-      title="Edit related item"
+      title={t('relationWidget.editItem')}
+      icon={<Pencil />}
       onClose={onClose}
       onBackdropClick={onClose}
       footer={(
-        <div className="flex w-full items-center justify-end gap-2">
-          <AppButton intent="secondary" size="sm" onClick={onClose}>
+        <>
+          <AppButton intent="cancel" size="sm" onClick={onClose}>
             <X className="h-3.5 w-3.5" aria-hidden />
-            Cancel
+            {t('actions.cancel')}
           </AppButton>
           <AppButton intent="primary" size="sm" disabled={!canMutate} onClick={onSave}>
             <Check className="h-3.5 w-3.5" aria-hidden />
-            Save
+            {t('actions.save')}
           </AppButton>
-        </div>
+        </>
       )}
     >
       <div className="grid grid-cols-1 gap-3">
-        <div className="flex flex-col gap-[2px]">
-          <span className="ps-[4px] text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-            Title
-          </span>
+        <FormField label={t('columns.common.title')}>
           <UiInput
             size={size}
             value={draft.title}
             isDisabled={!canMutate}
             autoDir
-            ariaLabel="Related item title"
+            ariaLabel={t('columns.common.title')}
             onChange={(event) => onDraftChange({ title: event.target.value })}
           />
-        </div>
-        <div className="flex flex-col gap-[2px]">
-          <span className="ps-[4px] text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-            Status
-          </span>
+        </FormField>
+        <FormField label={t('columns.common.status')}>
           <UiSelect
             size={size}
             value={draft.status}
             isDisabled={!canMutate}
-            ariaLabel="Related item status"
+            ariaLabel={t('columns.common.status')}
             onChange={(event) => onDraftChange({ status: event.target.value })}
           >
             {RELATION_CHILD_STATUS_OPTIONS.map((status) => (
               <option key={status} value={status}>{status}</option>
             ))}
           </UiSelect>
-        </div>
+        </FormField>
       </div>
     </CreateEditModalShell>
   );
@@ -398,10 +396,6 @@ const RelationItemEditDeleteActions: React.FC<{
 
 const RELATION_CHILD_STATUS_OPTIONS = ['Draft', 'Published', 'Archived'] as const;
 
-const DEFAULT_LOOKUP_COLUMNS: readonly RelationLookupColumn[] = [
-  { id: 'title', label: 'Title', isRowHeader: true },
-];
-
 const toLookupRecords = (
   records: readonly RelationLookupRecord[] | undefined,
   options: readonly { id: string; label: string }[] | undefined,
@@ -437,9 +431,9 @@ export const RelationLookupControl: React.FC<RelationLookupControlProps> = ({
   size = 'sm',
   disabled,
   className,
-  placeholder = 'No record selected',
-  ariaLabel = 'Lookup related record',
-  dialogTitle = 'Look up related record',
+  placeholder: placeholderProp,
+  ariaLabel: ariaLabelProp,
+  dialogTitle: dialogTitleProp,
   dialogSize = '2xl',
   resultsLayout = 'grid',
   showClear = true,
@@ -447,12 +441,18 @@ export const RelationLookupControl: React.FC<RelationLookupControlProps> = ({
   pageSize: initialPageSize = DEFAULT_GRID_PAGE_SIZE,
   pageSizes = GRID_PAGE_SIZES,
 }) => {
+  const t = useOptionalCultureT();
+  const placeholder = placeholderProp ?? t('relationWidget.lookup.none');
+  const ariaLabel = ariaLabelProp ?? t('relationWidget.lookup.label');
+  const dialogTitle = dialogTitleProp ?? t('relationWidget.lookup.title');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [pageSize, setPageSize] = useState(initialPageSize);
   const sizeTokens = resolveHeroUiFieldSizeTokens(size);
   const resolvedRecords = useMemo(() => toLookupRecords(records, options), [options, records]);
-  const resolvedColumns = columns && columns.length > 0 ? columns : DEFAULT_LOOKUP_COLUMNS;
+  const resolvedColumns: readonly RelationLookupColumn[] = columns && columns.length > 0
+    ? columns
+    : [{ id: 'title', label: t('columns.common.title'), isRowHeader: true }];
   const selected = resolvedRecords.find((record) => record.id === value);
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -512,7 +512,7 @@ export const RelationLookupControl: React.FC<RelationLookupControlProps> = ({
             size="icon-sm"
             className="h-full shrink-0 rounded-none border-0 border-s border-slate-200"
             disabled={disabled}
-            aria-label="Search related records"
+            aria-label={t('relationWidget.lookup.search')}
             aria-haspopup="dialog"
             aria-expanded={open}
             onClick={() => {
@@ -531,7 +531,7 @@ export const RelationLookupControl: React.FC<RelationLookupControlProps> = ({
             tabStop="skip"
             className="h-full shrink-0 rounded-none border-0 border-s border-slate-200"
             disabled={disabled || !value}
-            aria-label="Clear related record"
+            aria-label={t('relationWidget.lookup.clear')}
             onClick={() => onChange('')}
           >
             <X className="h-3.5 w-3.5" aria-hidden />
@@ -544,10 +544,11 @@ export const RelationLookupControl: React.FC<RelationLookupControlProps> = ({
           size={dialogSize}
           backdropClassName={DIALOG_NESTED_BACKDROP_Z_CLASS}
           shellClassName={cn(
-            useGrid && !isFullscreenDialog && 'h-[min(92vh,48rem)]',
+            useGrid && !isFullscreenDialog && 'lg:max-h-[min(92vh,48rem)]',
             !useGrid && '!overflow-visible',
           )}
           title={dialogTitle}
+          icon={<Search />}
           onClose={closeDialog}
           onBackdropClick={closeDialog}
           bodyOuterClassName={cn(
@@ -568,7 +569,7 @@ export const RelationLookupControl: React.FC<RelationLookupControlProps> = ({
           )}
           >
             <label className="ps-[4px] text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Search
+              {t('picker.search')}
             </label>
             <UiInput
               size="sm"
@@ -576,18 +577,18 @@ export const RelationLookupControl: React.FC<RelationLookupControlProps> = ({
               onChange={(event) => setQuery(event.target.value)}
               autoDir={false}
               autoFocus
-              placeholder="Type to filter records…"
-              ariaLabel="Filter related records"
+              placeholder={t('relationWidget.lookup.filterPlaceholder')}
+              ariaLabel={t('relationWidget.lookup.filter')}
             />
             {!useGrid ? (
               <div
                 className="absolute inset-x-0 top-full z-[80] mt-1 max-h-56 overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg"
                 role="listbox"
-                aria-label="Matching related records"
+                aria-label={t('relationWidget.lookup.results')}
               >
                 {filtered.length === 0 ? (
                   <div className="px-3 py-3 text-center text-xs text-slate-500">
-                    No matching records.
+                    {t('relationWidget.lookup.noMatch')}
                   </div>
                 ) : (
                   <ul className="divide-y divide-slate-100 py-0.5">
@@ -605,13 +606,16 @@ export const RelationLookupControl: React.FC<RelationLookupControlProps> = ({
                             )}
                             onClick={() => pickRecord(record.id)}
                           >
-                            <Search className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                            <Check
+                              className={cn('mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-600', !selectedRow && 'invisible')}
+                              aria-hidden
+                            />
                             <span className={cn(
                               'min-w-0 flex-1 truncate text-sm',
-                              selectedRow ? 'font-semibold text-indigo-800' : 'font-medium text-slate-800',
+                              selectedRow ? 'font-semibold text-indigo-800' : 'text-slate-800',
                             )}
                             >
-                              {record.label}
+                              <bdi>{record.label}</bdi>
                             </span>
                           </button>
                         </li>
@@ -625,10 +629,10 @@ export const RelationLookupControl: React.FC<RelationLookupControlProps> = ({
 
           {useGrid ? (
             <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
-              <div className="mx-[15px] flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-slate-200">
+              <div className="mx-[11px] flex min-h-48 flex-1 flex-col overflow-hidden">
                 <AppTableGrid
                   chrome="hero"
-                  ariaLabel="Lookup related records"
+                  ariaLabel={t('relationWidget.lookup.results')}
                   size="sm"
                   className="h-full min-h-0"
                   scrollOwner="self"
@@ -639,7 +643,7 @@ export const RelationLookupControl: React.FC<RelationLookupControlProps> = ({
                   getRowClassName={(row) => (
                     row.id === value ? 'bg-indigo-50/80' : undefined
                   )}
-                  emptyMessage="No matching records."
+                  emptyMessage={t('relationWidget.lookup.noMatch')}
                   columns={resolvedColumns.map((column) => ({
                     id: column.id,
                     label: column.label,
@@ -674,7 +678,7 @@ export const RelationLookupControl: React.FC<RelationLookupControlProps> = ({
                   presentation.setPage(1);
                 }}
                 sortBy="title"
-                sortOptions={[{ value: 'title', label: 'Title' }]}
+                sortOptions={[{ value: 'title', label: t('columns.common.title') }]}
                 onSortByChange={() => undefined}
                 sortDirection="asc"
                 onToggleSortDirection={() => undefined}

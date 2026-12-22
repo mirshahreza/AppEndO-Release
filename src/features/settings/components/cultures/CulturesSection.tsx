@@ -104,7 +104,7 @@ export const CulturesSection: React.FC<CulturesSectionProps> = ({ page }) => {
                             intent="destructive-soft"
                             size="icon-md"
                             disabled={isDefault}
-                            onClick={() => page.setDeleteTarget(pack)}
+                            onClick={() => page.requestDelete(pack)}
                             title={isDefault
                               ? t('settings.cultures.cannotDeleteDefault')
                               : tf('settings.cultures.deleteNamed', { name: displayLabel })}
@@ -171,6 +171,8 @@ export const CulturesSection: React.FC<CulturesSectionProps> = ({ page }) => {
         mode={page.formMode}
         form={page.form}
         formError={page.formModalError}
+        isSaving={page.isSaving}
+        settingsReady={Boolean(page.culturesQuery.data)}
         existingPackIds={page.draft.packs.map((pack) => pack.id)}
         onClose={page.closeFormModal}
         onChange={page.setForm}
@@ -179,7 +181,9 @@ export const CulturesSection: React.FC<CulturesSectionProps> = ({ page }) => {
 
       <CultureDeleteModal
         target={page.deleteTarget}
-        onClose={() => page.setDeleteTarget(null)}
+        deleteError={page.deleteError}
+        isDeleting={page.isSaving}
+        onClose={page.cancelDelete}
         onConfirm={() => { void page.confirmDelete(); }}
       />
 

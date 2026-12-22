@@ -2,6 +2,7 @@ import React from 'react';
 import { Ban, Eye, MessageSquareReply } from 'lucide-react';
 import type { DbEnrichmentQuestion, DbEnrichmentQuestionKind } from '../../../shared/api/contracts/db-enrichment';
 import { AppButton } from '../../../shared/ui/AppButton';
+import { TEXT_STRONG_CLASS } from '../../../shared/ui';
 import { AppGridRowActions, type GridRowActionItem } from '../../../shared/ui/AppGridRowActions';
 import type { AppTableGridColumnDef } from '../../../shared/lib/appTableGridQuery';
 import { gridActionsColumnWidth } from '../../../shared/lib/gridRowActions';
@@ -82,7 +83,7 @@ export function createEnrichmentQuestionGridColumns(
       card: { role: 'title' },
       sort: false,
       renderCell: (row) => (
-        <span className="text-xs font-medium leading-5 text-slate-800">{row.question}</span>
+        <span className={`text-xs font-semibold leading-5 ${TEXT_STRONG_CLASS}`}>{row.question}</span>
       ),
     },
     {
@@ -127,7 +128,7 @@ export function createEnrichmentQuestionGridColumns(
       card: { role: 'field', label: t('dbEnrichment.questions.column.status') },
       sort: false,
       renderCell: (row) => (
-        <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${STATUS_BADGE_CLASS[row.status]}`}>
+        <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold capitalize ${STATUS_BADGE_CLASS[row.status]}`}>
           {t(STATUS_LABEL_KEY[row.status])}
         </span>
       ),

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import {
   IMAGE_EDITOR_STROKE_WIDTH_PRESETS,
@@ -57,6 +58,7 @@ export const ImageEditorStrokeWidthPicker: React.FC<ImageEditorStrokeWidthPicker
   color,
   onChange,
 }) => {
+  const t = useOptionalCultureT();
   const [open, setOpen] = useState(false);
   const previewColor = color ?? PREVIEW_COLOR;
 
@@ -67,13 +69,13 @@ export const ImageEditorStrokeWidthPicker: React.FC<ImageEditorStrokeWidthPicker
       portal
       portalZIndex={IMAGE_EDITOR_POPOVER_Z_INDEX}
       placement="bottom-start"
-      ariaLabel="Stroke width"
+      ariaLabel={t('imageEditor.strokeWidth')}
       className="w-[12.5rem] rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg"
       trigger={(
         <button
           type="button"
-          title="Stroke width"
-          aria-label="Stroke width"
+          title={t('imageEditor.strokeWidth')}
+          aria-label={t('imageEditor.strokeWidth')}
           className={pickerTriggerClass}
         >
           <StrokePreviewLine width={value} lineStyle="solid" color={previewColor} />
@@ -84,7 +86,7 @@ export const ImageEditorStrokeWidthPicker: React.FC<ImageEditorStrokeWidthPicker
       <ul
         className="flex flex-col gap-0.5"
         role="listbox"
-        aria-label="Stroke width options"
+        aria-label={t('imageEditor.strokeWidth')}
         onPointerDown={(event) => event.stopPropagation()}
       >
         {IMAGE_EDITOR_STROKE_WIDTH_PRESETS.map((width) => {
@@ -105,7 +107,7 @@ export const ImageEditorStrokeWidthPicker: React.FC<ImageEditorStrokeWidthPicker
                 }}
               >
                 <StrokePreviewLine width={width} lineStyle="solid" color={previewColor} />
-                <span className="ms-auto text-xs tabular-nums text-slate-500">{width}px</span>
+                <span className="ms-auto text-xs tabular-nums text-slate-500"><bdi>{width}px</bdi></span>
               </button>
             </li>
           );
@@ -115,10 +117,10 @@ export const ImageEditorStrokeWidthPicker: React.FC<ImageEditorStrokeWidthPicker
   );
 };
 
-const LINE_STYLE_OPTIONS: Array<{ id: ImageEditorLineStyle; label: string }> = [
-  { id: 'solid', label: 'Solid' },
-  { id: 'dashed', label: 'Dashed' },
-  { id: 'dotted', label: 'Dotted' },
+const LINE_STYLE_OPTIONS: Array<{ id: ImageEditorLineStyle; labelKey: string }> = [
+  { id: 'solid', labelKey: 'imageEditor.lineStyle.solid' },
+  { id: 'dashed', labelKey: 'imageEditor.lineStyle.dashed' },
+  { id: 'dotted', labelKey: 'imageEditor.lineStyle.dotted' },
 ];
 
 type ImageEditorStrokeStylePickerProps = {
@@ -134,6 +136,7 @@ export const ImageEditorStrokeStylePicker: React.FC<ImageEditorStrokeStylePicker
   color,
   onChange,
 }) => {
+  const t = useOptionalCultureT();
   const [open, setOpen] = useState(false);
   const previewColor = color ?? PREVIEW_COLOR;
 
@@ -144,13 +147,13 @@ export const ImageEditorStrokeStylePicker: React.FC<ImageEditorStrokeStylePicker
       portal
       portalZIndex={IMAGE_EDITOR_POPOVER_Z_INDEX}
       placement="bottom-start"
-      ariaLabel="Line style"
+      ariaLabel={t('imageEditor.lineStyle')}
       className="w-[12.5rem] rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg"
       trigger={(
         <button
           type="button"
-          title="Line style"
-          aria-label="Line style"
+          title={t('imageEditor.lineStyle')}
+          aria-label={t('imageEditor.lineStyle')}
           className={pickerTriggerClass}
         >
           <StrokePreviewLine width={Math.max(2, strokeWidth)} lineStyle={value} color={previewColor} />
@@ -161,7 +164,7 @@ export const ImageEditorStrokeStylePicker: React.FC<ImageEditorStrokeStylePicker
       <ul
         className="flex flex-col gap-0.5"
         role="listbox"
-        aria-label="Line style options"
+        aria-label={t('imageEditor.lineStyle')}
         onPointerDown={(event) => event.stopPropagation()}
       >
         {LINE_STYLE_OPTIONS.map((option) => {
@@ -186,7 +189,7 @@ export const ImageEditorStrokeStylePicker: React.FC<ImageEditorStrokeStylePicker
                   lineStyle={option.id}
                   color={previewColor}
                 />
-                <span className="text-xs font-medium text-slate-600">{option.label}</span>
+                <span className="text-xs text-slate-600">{t(option.labelKey)}</span>
               </button>
             </li>
           );

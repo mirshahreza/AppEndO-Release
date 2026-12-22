@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Paperclip, X } from 'lucide-react';
+import { Loader2, MessageSquare, Paperclip, Send, X } from 'lucide-react';
 import {
   AppButton,
   CreateEditModalShell,
   FormField,
+  NativeButton,
   UiInput,
   UiTextarea,
 } from '../../../shared/ui';
-import { useCultureT } from '../../../core/culture/CultureContext';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { resolveCultureLabel } from '../../../core/culture/cultureShellKeys';
 import {
   directMessagesApi,
@@ -20,7 +21,17 @@ import {
 import { useAppBootQuery } from '../../../shared/api/queries/boot';
 import { uploadDirectMessageAttachments } from '../../../shared/lib/directMessageAttachmentUpload';
 import { getDirectMessageSessionKey } from '../../../shared/lib/directMessageSessionKey';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { cn } from '../../../lib/utils';
+import {
+  BORDER_DEFAULT_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+  TEXT_SUBTLE_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type DirectMessageComposeDialogProps = {
   open: boolean;
@@ -41,7 +52,7 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
   onSent,
   fixedRecipient = null,
 }) => {
-  const t = useCultureT();
+  const t = useOptionalCultureT();
   const title = resolveCultureLabel(t, 'shell.inbox.directMessage.composeTitle', 'Send a direct message');
   const recipientLabel = resolveCultureLabel(t, 'shell.inbox.directMessage.recipient', 'Recipient');
   const recipientPlaceholder = resolveCultureLabel(
@@ -51,7 +62,6 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
   );
   const bodyLabel = resolveCultureLabel(t, 'shell.inbox.directMessage.body', 'Message');
   const sendLabel = resolveCultureLabel(t, 'shell.inbox.directMessage.send', 'Send');
-  const sendFailedLabel = resolveCultureLabel(t, 'shell.inbox.directMessage.sendFailed', 'Could not send the message.');
   const attachLabel = resolveCultureLabel(t, 'shell.inbox.correspondence.attachFiles', 'Attach files');
   const messageOrAttachmentLabel = resolveCultureLabel(
     t,
@@ -59,13 +69,13 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
     'Enter a message or attach at least one file.',
   );
   const removeAttachmentLabel = resolveCultureLabel(t, 'feedback.submit.removeAttachment', 'Remove attachment');
-  const uploadFailedLabel = resolveCultureLabel(t, 'feedback.submit.uploadError', 'Upload failed.');
 
   const bootQuery = useAppBootQuery();
   const allowAttachments = bootQuery.data?.feedbackPolicy?.allowAttachments ?? false;
 
   const [search, setSearch] = useState('');
   const [recipients, setRecipients] = useState<DirectMessageRecipient[]>([]);
+  const [searchState, setSearchState] = useState<'idle' | 'empty' | 'failed'>('idle');
   const [selected, setSelected] = useState<DirectMessageRecipient | null>(null);
   const [body, setBody] = useState('');
   const [attachments, setAttachments] = useState<StagedAttachment[]>([]);
@@ -97,15 +107,30 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
       return;
     }
     const term = search.trim();
-    if (term.length < 1) {
+    setSearchState('idle');
+    if (term.length < 1 || selected) {
       setRecipients([]);
       return;
     }
+    let cancelled = false;
     const handle = window.setTimeout(() => {
-      void directMessagesApi.searchRecipients(term).then(setRecipients).catch(() => setRecipients([]));
+      void directMessagesApi.searchRecipients(term)
+        .then((rows) => {
+          if (cancelled) return;
+          setRecipients(rows);
+          setSearchState(rows.length === 0 ? 'empty' : 'idle');
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setRecipients([]);
+          setSearchState('failed');
+        });
     }, 250);
-    return () => window.clearTimeout(handle);
-  }, [open, search, fixedRecipientId]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [open, search, selected, fixedRecipientId]);
 
   const handlePickFiles = useCallback(async (files: FileList | null) => {
     if (!files?.length || !allowAttachments) {
@@ -120,18 +145,18 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
         ...uploaded.map((file) => ({ id: file.id, fileName: file.fileName })),
       ]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : uploadFailedLabel);
+      setError(formatDeleteErrorMessage(err, t, 'feedback.submit.uploadError'));
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
     }
-  }, [allowAttachments, uploadFailedLabel]);
+  }, [allowAttachments, t]);
 
   const handleSend = useCallback(async () => {
     if (!selected) {
-      setError(recipientLabel);
+      setError(t('directMessages.compose.recipientRequired'));
       return;
     }
     const trimmed = body.trim();
@@ -140,6 +165,7 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
       setError(messageOrAttachmentLabel);
       return;
     }
+    if (busy) return;
     setBusy(true);
     setError(null);
     const stagedSessionKey = getDirectMessageSessionKey();
@@ -155,19 +181,19 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
       onOpenChange(false);
       onSent?.(thread.id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : sendFailedLabel);
+      setError(formatDeleteErrorMessage(err, t, 'shell.inbox.directMessage.sendFailed'));
     } finally {
       setBusy(false);
     }
   }, [
     attachments,
     body,
+    busy,
     messageOrAttachmentLabel,
     onOpenChange,
     onSent,
-    recipientLabel,
     selected,
-    sendFailedLabel,
+    t,
   ]);
 
   const canSend = Boolean(selected) && (body.trim().length > 0 || attachments.length > 0);
@@ -178,25 +204,35 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
 
   return (
     <CreateEditModalShell
-      onClose={() => onOpenChange(false)}
-      title={title}
+      onClose={busy ? () => undefined : () => onOpenChange(false)}
+      ariaLabel={title}
+      title={(
+        <span className="flex items-center gap-2">
+          <MessageSquare className="h-4 w-4 shrink-0 text-sky-600" aria-hidden />
+          {title}
+        </span>
+      )}
       size="md"
       footer={(
         <>
-          <AppButton intent="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            Cancel
+          <AppButton intent="cancel" size="sm" onClick={() => onOpenChange(false)} disabled={busy}>
+            <X className="h-3.5 w-3.5" aria-hidden />
+            {t('actions.cancel')}
           </AppButton>
           <AppButton
             intent="primary"
+            size="sm"
             onClick={() => void handleSend()}
             disabled={busy || isUploading || !canSend}
           >
-            {sendLabel}
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Send className="h-3.5 w-3.5" aria-hidden />}
+            {busy ? t('directMessages.compose.sending') : sendLabel}
           </AppButton>
         </>
       )}
     >
       <div className="flex flex-col gap-4">
+        {error ? <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p> : null}
         <FormField label={recipientLabel}>
           <UiInput
             value={search}
@@ -208,33 +244,34 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
             disabled={busy || fixedRecipientId !== null}
             aria-label={recipientLabel}
           />
-          {selected ? (
-            <p className="mt-1 text-xs text-slate-600">
-              To:
-              {' '}
-              <span className="font-medium text-slate-800">{selected.username}</span>
+          {selected && fixedRecipientId === null ? (
+            <p className={cn('mt-1 text-xs', TEXT_SECONDARY_CLASS)}>
+              {interpolateOperationsTemplate(t('directMessages.compose.to'), { name: selected.username })}
             </p>
           ) : null}
           {!selected && recipients.length > 0 ? (
-            <ul className="mt-2 max-h-36 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/80 p-1">
+            <ul className={cn('mt-2 max-h-36 overflow-y-auto rounded-md border p-1', BORDER_DEFAULT_CLASS)}>
               {recipients.map((row) => (
                 <li key={row.id}>
-                  <button
-                    type="button"
-                    className={cn(
-                      'w-full rounded-md px-2 py-1.5 text-start text-sm text-slate-800 hover:bg-white',
-                    )}
+                  <NativeButton
+                    className={cn('w-full rounded-md px-2 py-1.5 text-start text-sm hover:bg-slate-50', TEXT_STRONG_CLASS)}
                     onClick={() => {
                       setSelected(row);
                       setSearch(row.username);
                       setRecipients([]);
                     }}
                   >
-                    {row.username}
-                  </button>
+                    <bdi>{row.username}</bdi>
+                  </NativeButton>
                 </li>
               ))}
             </ul>
+          ) : null}
+          {searchState === 'empty' ? (
+            <p className={cn('mt-1 text-xs', TEXT_MUTED_CLASS)}>{t('directMessages.compose.noRecipients')}</p>
+          ) : null}
+          {searchState === 'failed' ? (
+            <p role="alert" className="mt-1 text-xs text-rose-600">{t('directMessages.compose.recipientSearchFailed')}</p>
           ) : null}
         </FormField>
         <FormField label={bodyLabel}>
@@ -246,7 +283,7 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
             aria-label={bodyLabel}
           />
           {allowAttachments ? (
-            <div className="mt-2 rounded-lg border border-slate-200/80 bg-slate-50/50 px-3 py-2.5">
+            <div className="mt-2">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -263,30 +300,33 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
                     disabled={busy || isUploading}
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    {attachLabel}
+                    {isUploading
+                      ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
+                      : <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+                    {isUploading ? t('directMessages.compose.uploading') : attachLabel}
                   </AppButton>
                 </div>
                 {attachments.length > 0 ? (
-                  <ul className="flex flex-col gap-1 rounded-md border border-slate-200/80 bg-white p-2">
+                  <ul className="flex flex-col gap-1">
                     {attachments.map((file) => (
                       <li
                         key={file.id}
-                        className="flex items-center justify-between gap-2 text-xs text-slate-700"
+                        className={cn('flex items-center justify-between gap-2 text-xs', TEXT_DEFAULT_CLASS)}
                       >
                         <span className="inline-flex min-w-0 items-center gap-1.5">
-                          <Paperclip className="h-3 w-3 shrink-0 text-slate-400" aria-hidden />
-                          <span className="truncate">{file.fileName}</span>
+                          <Paperclip className={cn('h-3 w-3 shrink-0', TEXT_SUBTLE_CLASS)} aria-hidden />
+                          <bdi className="truncate">{file.fileName}</bdi>
                         </span>
-                        <button
-                          type="button"
-                          className="shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                        <AppButton
+                          intent="utility"
+                          size="icon-sm"
+                          disabled={busy}
                           aria-label={removeAttachmentLabel}
                           title={removeAttachmentLabel}
                           onClick={() => setAttachments((current) => current.filter((row) => row.id !== file.id))}
                         >
                           <X className="h-3.5 w-3.5" aria-hidden />
-                        </button>
+                        </AppButton>
                       </li>
                     ))}
                   </ul>
@@ -295,7 +335,6 @@ export const DirectMessageComposeDialog: React.FC<DirectMessageComposeDialogProp
             </div>
           ) : null}
         </FormField>
-        {error ? <p className="text-xs text-rose-600">{error}</p> : null}
       </div>
     </CreateEditModalShell>
   );

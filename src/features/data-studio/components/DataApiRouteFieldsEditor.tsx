@@ -10,7 +10,9 @@ import {
   UiInput,
   UiSelect,
 } from '../../../shared/ui';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
+import { TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 import type { SchemaFieldInfo } from '../../../shared/api/queries/data-sources';
 import type { RouteFieldType, RouteValidationField } from '../lib/routeComposerTypes';
 
@@ -43,18 +45,19 @@ const DataApiColumnToggleButtons: React.FC<DataApiColumnToggleButtonsProps> = ({
   disabled,
   onChange,
 }) => {
+  const t = useOptionalCultureT();
   const selectedSet = new Set(selectedNames);
 
   if (isColumnOptionsLoading) {
-    return <p className="text-[10px] text-slate-400">Loading column names...</p>;
+    return <p role="status" className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('dataStudio.enrichment.columnsLoading')}</p>;
   }
 
   if (columnOptions.length === 0) {
-    return <p className="text-[10px] text-slate-400">No columns available.</p>;
+    return <p className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('dataStudio.enrichment.columnsEmpty')}</p>;
   }
 
   return (
-    <div className={APP_SELECTION_TOGGLE_WRAP_CLASS} role="group" aria-label="Column selection">
+    <div className={APP_SELECTION_TOGGLE_WRAP_CLASS} role="group" aria-label={t('dataStudio.dataApi.inputFields')}>
       {columnOptions.map((column) => {
         const selected = selectedSet.has(column.name);
 
@@ -71,7 +74,7 @@ const DataApiColumnToggleButtons: React.FC<DataApiColumnToggleButtonsProps> = ({
               onChange([...selectedNames, column.name]);
             }}
           >
-            <span className="font-mono">{column.name}</span>
+            <bdi className="font-mono">{column.name}</bdi>
           </AppSelectionToggle>
         );
       })}

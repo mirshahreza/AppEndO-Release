@@ -4,6 +4,7 @@ import {
   SQL_CONSOLE_GENERAL_COLLECTION_NAME,
 } from '../contracts/sql-console';
 import { apiDelete, apiGet, apiPatch, apiPost } from '../client';
+import { assertMutationAccepted } from '../mutationErrorMessage';
 
 export type SqlConsoleCollection = {
   id: string;
@@ -58,6 +59,7 @@ async function resolveSqlConsoleSaveCollectionId(collectionId?: string | null): 
     '/api/sql-console/collections',
     { name: SQL_CONSOLE_GENERAL_COLLECTION_NAME },
   );
+  assertMutationAccepted(created.data, created.response, 'SQL console save failed.');
   return created.data.item.id;
 }
 
@@ -73,7 +75,8 @@ export const useCreateSqlConsoleCollectionMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { name: string }) => {
-      const { data } = await apiPost<{ success: boolean; item: SqlConsoleCollection }>('/api/sql-console/collections', input);
+      const { data, response } = await apiPost<{ success: boolean; item: SqlConsoleCollection }>('/api/sql-console/collections', input);
+      assertMutationAccepted(data, response, 'SQL console save failed.');
       return data.item;
     },
     onSuccess: () => {
@@ -86,7 +89,8 @@ export const useDeleteSqlConsoleCollectionMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      await apiDelete(`/api/sql-console/collections/${id}`);
+      const { data, response } = await apiDelete(`/api/sql-console/collections/${id}`);
+      assertMutationAccepted(data, response, 'SQL console delete failed.');
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: collectionsKey });
@@ -109,10 +113,11 @@ export const useCreateSqlConsoleFolderMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { collectionId: string; parentFolderId?: string | null; name: string }) => {
-      const { data } = await apiPost<{ success: boolean; item: SqlConsoleFolder }>(
+      const { data, response } = await apiPost<{ success: boolean; item: SqlConsoleFolder }>(
         `/api/sql-console/collections/${input.collectionId}/folders`,
         { parentFolderId: input.parentFolderId, name: input.name },
       );
+      assertMutationAccepted(data, response, 'SQL console save failed.');
       return data.item;
     },
     onSuccess: (_item, variables) => {
@@ -125,7 +130,8 @@ export const useDeleteSqlConsoleFolderMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; collectionId: string }) => {
-      await apiDelete(`/api/sql-console/folders/${input.id}`);
+      const { data, response } = await apiDelete(`/api/sql-console/folders/${input.id}`);
+      assertMutationAccepted(data, response, 'SQL console delete failed.');
     },
     onSuccess: (_result, variables) => {
       void queryClient.invalidateQueries({ queryKey: foldersKey(variables.collectionId) });
@@ -165,10 +171,11 @@ export const useCreateSqlConsoleScriptMutation = () => {
       dataSourceId: string;
     }) => {
       const collectionId = await resolveSqlConsoleSaveCollectionId(input.collectionId);
-      const { data } = await apiPost<{ success: boolean; item: SqlConsoleScript }>(
+      const { data, response } = await apiPost<{ success: boolean; item: SqlConsoleScript }>(
         `/api/sql-console/collections/${collectionId}/scripts`,
         { ...input, collectionId },
       );
+      assertMutationAccepted(data, response, 'SQL console save failed.');
       return data.item;
     },
     onSuccess: (item) => {
@@ -190,10 +197,11 @@ export const useUpdateSqlConsoleScriptMutation = () => {
       dataSourceId?: string;
     }) => {
       const { id, collectionId: _collectionId, ...patch } = input;
-      const { data } = await apiPatch<{ success: boolean; item: SqlConsoleScript }>(
+      const { data, response } = await apiPatch<{ success: boolean; item: SqlConsoleScript }>(
         `/api/sql-console/scripts/${id}`,
         patch,
       );
+      assertMutationAccepted(data, response, 'SQL console save failed.');
       return data.item;
     },
     onSuccess: (_item, variables) => {
@@ -206,7 +214,8 @@ export const useDeleteSqlConsoleScriptMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { id: string; collectionId?: string | null }) => {
-      await apiDelete(`/api/sql-console/scripts/${input.id}`);
+      const { data, response } = await apiDelete(`/api/sql-console/scripts/${input.id}`);
+      assertMutationAccepted(data, response, 'SQL console delete failed.');
     },
     onSuccess: (_result, variables) => {
       invalidateScriptsForCollection(queryClient, variables.collectionId);

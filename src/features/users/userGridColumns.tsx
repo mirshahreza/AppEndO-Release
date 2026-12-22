@@ -85,7 +85,7 @@ export function createUserCardRowActions(
     },
     {
       id: 'edit-roles',
-      label: t('users.modal.editRoles', { id: String(user.id) }),
+      label: t('users.modal.editRoles'),
       icon: <Shield className="h-3.5 w-3.5" />,
       intent: 'edit',
       onClick: () => handlers.onOpenEditRoles(user),
@@ -127,7 +127,7 @@ export function createUserCardRowActions(
     },
     {
       id: 'reset-password',
-      label: t('actions.resetPassword'),
+      label: t('users.modal.reset'),
       icon: <ResetPasswordActionIcon />,
       intent: 'edit',
       onClick: () => handlers.onStartResetPassword(user),
@@ -218,7 +218,7 @@ function createUserTableIconActions(
     },
     {
       id: 'reset-password',
-      label: t('actions.resetPassword'),
+      label: t('users.modal.reset'),
       icon: <ResetPasswordActionIcon />,
       intent: 'edit',
       onClick: () => handlers.onStartResetPassword(user),

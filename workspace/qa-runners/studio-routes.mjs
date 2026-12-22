@@ -27,8 +27,6 @@ export const STUDIO_QUEUE_CORE = [
   { pageKey: 'platform-navigations', route: '/studio/platform-navigations' },
   { pageKey: 'file-manager', route: '/studio/file-manager' },
   { pageKey: 'git', route: '/studio/git' },
-  { pageKey: 'workbooks', route: '/studio/workbooks' },
-  { pageKey: 'my-workbooks', route: '/studio/my-workbooks' },
   { pageKey: 'workflows', route: '/studio/workflows' },
   { pageKey: 'work-items', route: '/studio/work-items' },
   { pageKey: 'idea-foundry', route: '/studio/idea-foundry' },

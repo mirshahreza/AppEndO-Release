@@ -53,6 +53,7 @@ import {
   WORKFLOW_GRAPH_NODE_WIDTH,
   type WorkflowGraphLayoutMode,
 } from '../lib/computeWorkflowGraphLayout';
+import { workflowStatusLabel } from '../lib/workflowStatusLabel';
 import { resolveWorkflowNodePositions } from '../lib/resolveWorkflowNodePositions';
 import { NODE_KIND_LABELS, workflowNodeKindLabelKey } from './nodeTemplates';
 import { resolveWorkflowNodeIcon } from './workflowNodeIcons';
@@ -309,7 +310,7 @@ const WorkflowFlowNode: React.FC<NodeProps & { data: FlowNodeData }> = ({ data }
           <div className="flex items-center justify-between">
             {isStart ? <span className="text-xs leading-4 font-semibold text-emerald-700">{t('workflows.editor.startBadge')}</span> : <span />}
             {status && overlayColor ? (
-              <span className="text-xs leading-4 font-semibold" style={{ color: overlayColor }}>{status}</span>
+              <span className="text-xs leading-4 font-semibold" style={{ color: overlayColor }}>{workflowStatusLabel(t, status)}</span>
             ) : null}
           </div>
         </div>

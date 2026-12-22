@@ -12,10 +12,7 @@ export const CULTURE_CALENDAR_OPTIONS: Array<{ value: CultureCalendarId; label: 
   { value: 'hebrew', label: 'Hebrew' },
 ];
 
-export const CULTURE_DIRECTION_OPTIONS = [
-  { value: 'ltr' as const, label: 'Left to right (LTR)' },
-  { value: 'rtl' as const, label: 'Right to left (RTL)' },
-];
+export const CULTURE_DIRECTION_OPTIONS = ['ltr', 'rtl'] as const;
 
 export const EMPTY_CULTURE_PACK: PlatformCulturePack = {
   id: '',

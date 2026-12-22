@@ -136,7 +136,6 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
   return (
     <FormSection
       title={t('dataStudio.modeler.apis.title')}
-      ink="contrast"
       divided
       hint={t('dataStudio.modeler.apis.hint')}
       headerExtra={(

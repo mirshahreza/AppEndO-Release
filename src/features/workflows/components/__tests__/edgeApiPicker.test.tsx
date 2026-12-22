@@ -64,7 +64,7 @@ describe('edge-api-key field — published Data API quick-pick', () => {
     const fieldRow = selectRoot.closest('div.rounded.border') as HTMLElement;
     fireEvent.change(picker, { target: { value: 'products' } });
 
-    const apiKeyField = within(fieldRow).getByPlaceholderText('type @ for references…') as HTMLInputElement;
+    const apiKeyField = within(fieldRow).getByPlaceholderText('Type a value, or @ to pick one') as HTMLInputElement;
     expect(apiKeyField.value).toBe('products');
   });
 
@@ -72,6 +72,6 @@ describe('edge-api-key field — published Data API quick-pick', () => {
     render(<ControlledHarness initialNode={actionNode} edgeApis={[]} />);
 
     expect(screen.queryByText('Pick a published Data API…')).not.toBeInTheDocument();
-    expect(screen.getByText(/No published Data APIs yet/)).toBeInTheDocument();
+    expect(screen.getByText(/There are no published Data APIs yet/)).toBeInTheDocument();
   });
 });

@@ -414,7 +414,7 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
     {
       id: 'ui.inspector-rail.titles',
       title: 'Inspector Rail Section Titles',
-      value: 'inspector card titles are optional sentence-case English with CSS uppercase (text-[11px] font-semibold uppercase tracking-wider text-slate-400) plus FieldHintTooltip; omit Identity and Audit trail headings; do not duplicate the content-header item title in the rail; audit is an untitled Created/Edited card; see docs/standards/ui-inspector-rail.md',
+      value: 'inspector card titles are optional sentence-case English with CSS uppercase (text-xs font-semibold uppercase tracking-wider text-slate-600) plus FieldHintTooltip; omit Identity and Audit trail headings; do not duplicate the content-header item title in the rail; audit is an untitled Created/Edited card; see docs/standards/ui-inspector-rail.md',
       appliesTo: ['inspector rail', 'side panel', 'section titles'],
     },
     {
@@ -456,7 +456,7 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
     {
       id: 'ui.form.dialog.body.edge-aligned-white',
       title: 'DesignerDialog Body Edge-Aligned White Surface',
-      value: 'DesignerDialog default body (bg-surface-workspace p-[15px] inside px-[15px] shell) must not be used as-is because it creates side gutters with color mismatch; every DesignerDialog body must pass bodyClassName !bg-white !p-0 -mx-[15px] (plus flex-1 min-h-0 overflow-hidden only for full-height dialogs) and wrap content in an inner bg-white p-[15px] host so body aligns with header/footer; reference NewLayoutDialog.tsx and DesignerDraftDialog.tsx; do not expose bg-surface-workspace in body side gutters',
+      value: 'DesignerDialog default body (bg-surface-workspace p-[15px] inside px-[15px] shell) must not be used as-is because it creates side gutters with color mismatch; every DesignerDialog body must pass bodyClassName !bg-white !p-0 -mx-[15px] (plus flex-1 min-h-0 overflow-hidden only for full-height dialogs) and wrap content in an inner bg-white p-[15px] host so body aligns with header/footer; reference DesignerDraftDialog.tsx; do not expose bg-surface-workspace in body side gutters',
       appliesTo: ['DesignerDialog', 'component designer dialogs', 'new layout dialog', 'duplicate dialogs', 'save dialogs', 'edit dialogs', 'delete dialogs', 'preview dialogs'],
     },
     {
@@ -828,7 +828,7 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
     {
       id: 'ui.responsive.selective',
       title: 'Selective Responsive Platform',
-      value: 'desktop-first chrome, all studio pages work on phone and tablet: stacked toolbars, presentation=auto grids, CreateEditModalShell near-fullscreen on phone and tablet; do not set minViewport:"desktop" on studio route nav or pageKeys (Server Functions, Git, Data Studio, File Manager stay reachable below 1024px); optional minViewport on a custom/published binding still hides that nav item via filterAdminShellNavByViewport and renders DesktopOnlyGate on deep link; studio chrome: phone and tablet hamburger overlay drawer (no docked rail, no hover flyouts); desktop >=1024 expandable docked rail — do not change desktop >=1024; compact chrome keeps the AppEnd mark-only logo (appendo-mark-currentColor.svg) in the header and overlay drawer on phone and tablet; desktop lockup stays appendo-wordmark-currentColor.svg under `/assets/appendo/brand/`; page guide hidden on phone, available on tablet+; use viewportTokens.ts + useViewportTier + isOverlayNavTier + isCompactChromeTier (phone <=399, tablet 400-1023, desktop >=1024); AI panel overlay full-screen on phone and tablet (not docked); settings section select on phone; see docs/standards/ui-responsive.md',
+      value: 'desktop-first chrome, all studio pages work on phone and tablet: stacked toolbars, presentation=auto grids, CreateEditModalShell near-fullscreen on phone and tablet (short ConfirmDialogShell auto/sm/md stays a centered card); do not set minViewport:"desktop" on studio route nav or pageKeys (Server Functions, Git, Data Studio, File Manager stay reachable below 1024px); optional minViewport on a custom/published binding still hides that nav item via filterAdminShellNavByViewport and renders DesktopOnlyGate on deep link; studio chrome: phone and tablet hamburger overlay drawer (no docked rail, no hover flyouts); desktop >=1024 expandable docked rail — do not change desktop >=1024; compact chrome keeps the AppEnd mark-only logo (appendo-mark-currentColor.svg) in the header and overlay drawer on phone and tablet; desktop lockup stays appendo-wordmark-currentColor.svg under `/assets/appendo/brand/`; page guide hidden on phone, available on tablet+; use viewportTokens.ts + useViewportTier + isOverlayNavTier + isCompactChromeTier (phone <=399, tablet 400-1023, desktop >=1024); AI panel overlay full-screen on phone and tablet (not docked); settings section select on phone; see docs/standards/ui-responsive.md',
       appliesTo: ['admin shell', 'route bindings', 'nav registry', 'mobile layouts', 'new routes'],
     },
     {
@@ -1215,7 +1215,6 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
         'new core features',
         'feature build tasks',
         'Data Studio',
-        'workbooks',
       ],
     },
     {
@@ -1457,7 +1456,7 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       id: 'component-designer.crud-set.export',
       title: 'CRUD Set Export Options Dialog',
       value:
-        'CRUD Set Export never downloads on the toolbar click; it opens a fixed 500px-tall 2xl CreateEditModalShell (not dialogs.formSize; body scrolls, shell does not grow): header band 2 holds filename stem (UiInput, list name + date, locked .xlsx/.csv suffix) plus UiSegmentedControl format (both xlsx and csv by default); header band 3 holds include header (default yes); body has wrap AppSelectionToggle column chips (same CrudSetSpec.columns order, not actions; selected mild emerald+Check, unselected slate+X); always the full queried set (filters/sort), never current-page or a record limit; xlsx is a real ExcelJS workbook and csv is built on the server; no PDF; export.enabled false hides the button; see docs/standards/crud-set.md',
+        'CRUD Set Export never downloads on the toolbar click; it opens a fixed 500px-tall 2xl CreateEditModalShell (not dialogs.formSize; body scrolls, shell does not grow): header band 2 holds filename stem (UiInput, list name + date, locked .xlsx/.csv suffix) plus UiSegmentedControl format (both xlsx and csv by default); header band 3 holds include header (default yes); body has wrap AppSelectionToggle column chips (same CrudSetSpec.columns order, not actions; selected mild emerald+Check, unselected slate+X); always the full queried set (filters/sort), never current-page or a record limit; xlsx is a real ExcelJS spreadsheet file and csv is built on the server; no PDF; export.enabled false hides the button; see docs/standards/crud-set.md',
       appliesTo: ['CRUD Set', 'Excel export', 'CSV export', 'list toolbar'],
     },
     {
@@ -1503,6 +1502,20 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       title: 'Cache Manager Key Format',
       value: 'all CacheManager keys must be built via src/shared/lib/cacheKeyFormat.ts with colon-separated segments; fixed widths segment1=7, segment2=4, segment3+=10; pad shorter values with trailing dashes inside each width; abbreviate canonical tokens when needed (attrs→attr); overflow compresses to prefix-hash within width; omit segments entirely when scope does not need them (no empty/dash-only placeholder segments)—platform session/role/user-roles=3 segments (session:ctx4:42--------, user---:role:42--------), edge base=3 segments plus param/query fingerprints only when byParam and payload non-empty, actor only when byUser; use buildCacheKeyPrefix and exported *_CACHE_PREFIX for invalidation filters (prefixes already end with `:`; invalidateByPrefix must not append another `:`); after login, session context and user roles stay cached until mutation invalidation or TTL—/api/auth/me and other read paths must use getSessionContextForUser / getUserRolesForRequest (not force-rebuild)',
       appliesTo: ['CacheManager', 'cache keys', 'session context cache', 'role attributes cache', 'user roles cache', 'edge response cache'],
+    },
+    {
+      id: 'platform.my-ownership.decide-before-build',
+      title: 'Ask the My Question Before Building',
+      value:
+        'before a new entity, package, user-started automation, or the first list page or chat operations of an entity with no recorded decision, remind the operator and ask once whether it needs a personal "My" side or skip; levels none, my-view, owned, owned-shareable, with the suggestion first; record the answer (also none) in the spec, plan or issue; in an unattended run record the suggestion as assumed and pick the narrower level when unsure; no question for fixes, styling, refactors, vocabularies or logs; see docs/standards/my-ownership.md',
+      appliesTo: ['new entities', 'new packages', 'Data Studio models', 'workflows', 'scheduled tasks', 'CRUD list pages', 'API catalog'],
+    },
+    {
+      id: 'platform.my-ownership.owned-contract',
+      title: 'Owned Entities Are Scoped To Their Owner On The Server',
+      value:
+        'owned and owned-shareable entities carry owner_user_id set from the session, never from client input (created_by is audit, not ownership); every path (list, get, update, delete, export, search, counts, files, events, caches) is owner-scoped and another user gets 404; Record Policy alone is not enough because it does not cover create and ADMIN and DEVELOPER bypass it; admins see status and counts, not content, unless decided; background runs act as the owner with a revocable grant, not SYSTEM; per-user limits, export and delete are required; admin routes are never opened to ordinary users for a My feature; see docs/standards/my-ownership.md',
+      appliesTo: ['personal data', 'owner_user_id', 'workflows', 'scheduled tasks', 'files', 'AppEndO Agent', 'packages'],
     },
     {
       id: 'platform.record-policy.capability-vs-scope',
@@ -1926,20 +1939,20 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
     {
       id: 'routing.nested-editor.deep-link',
       title: 'Nested Editor Deep Link URLs',
-      value: 'list→edit Studio pages use bookmarkable URLs `{list-segment}/edit/{item-slug}`; folder-scoped catalogs add folder after edit (`server-functions/edit/{folder}/{name}`); flat items use `{list-segment}/edit/{key}` (`workflows/edit/order-approval`, `data-studio/edit/{objectName}`, `client-components/edit/{name}`, `workbooks/edit/{id}`, `idea-foundry/edit/{id}`); new drafts use `…/edit/new`; literal `edit` segment is required on every editor URL including Data Studio; helpers in src/shared/routing/nestedEditorDeepLink.ts plus feature *Route.ts modules; LegacyAdminUrlResolver redirects retired shapes (including `data-studio/{objectName}` → `data-studio/edit/{objectName}` and `client-components/edit/{folder}/{name}` → `client-components/edit/{name}`); see docs/standards/deep-linking.md',
-      appliesTo: ['workflows', 'server-functions', 'data-studio', 'workbooks', 'idea-foundry', 'routing', 'navigation', 'deep links'],
+      value: 'list→edit Studio pages use bookmarkable URLs `{list-segment}/edit/{item-slug}`; folder-scoped catalogs add folder after edit (`server-functions/edit/{folder}/{name}`); flat items use `{list-segment}/edit/{key}` (`workflows/edit/order-approval`, `data-studio/edit/{objectName}`, `client-components/edit/{name}`, `idea-foundry/edit/{id}`); new drafts use `…/edit/new`; literal `edit` segment is required on every editor URL including Data Studio; helpers in src/shared/routing/nestedEditorDeepLink.ts plus feature *Route.ts modules; LegacyAdminUrlResolver redirects retired shapes (including `data-studio/{objectName}` → `data-studio/edit/{objectName}` and `client-components/edit/{folder}/{name}` → `client-components/edit/{name}`); see docs/standards/deep-linking.md',
+      appliesTo: ['workflows', 'server-functions', 'data-studio', 'idea-foundry', 'routing', 'navigation', 'deep links'],
     },
     {
       id: 'routing.nested-editor.shell-header',
       title: 'Nested Editor Shell Header Title',
-      value: 'nested editor open → main shell header is `{nav group} / {list label} / Edit` (group always present; Edit segment required so the header is not identical to the list; no folder, no item in title); live connection pages use `/ Session` instead of `/ Edit` because those pages are live connection sessions; use buildNestedEditorShellHeaderOverride + useShellHeaderOverride from the page/workspace (WorkflowsWorkspace, WorkbooksWorkspace, ServerFunctionsPageView, DataStudioPage) — not inside nested editor panels; leave groupLabel unset so merge keeps nav group; ShellHeaderTitle prepends group to titleTrail `[listLabel, Edit|Session]`; list label from culture nav.{pageKey}; item identity belongs in the content header (Workflows: definition.key — never WorkflowModel.name; Server Functions: function name; Data Studio: objectName; Client Components: name; Workbooks: name) — derive from URL slug before catalog loads when needed; singleton pages that are not list→item pass modeLabel null; see docs/standards/deep-linking.md',
-      appliesTo: ['workflows', 'server-functions', 'data-studio', 'workbooks', 'idea-foundry', 'AdminShellHeader', 'AppShellHeader', 'shell header'],
+      value: 'nested editor open → main shell header is `{nav group} / {list label} / Edit` (group always present; Edit segment required so the header is not identical to the list; no folder, no item in title); live connection pages use `/ Session` instead of `/ Edit` because those pages are live connection sessions; use buildNestedEditorShellHeaderOverride + useShellHeaderOverride from the page/workspace (WorkflowsWorkspace, ServerFunctionsPageView, DataStudioPage) — not inside nested editor panels; leave groupLabel unset so merge keeps nav group; ShellHeaderTitle prepends group to titleTrail `[listLabel, Edit|Session]`; list label from culture nav.{pageKey}; item identity belongs in the content header (Workflows: definition.key — never WorkflowModel.name; Server Functions: function name; Data Studio: objectName; Client Components: name) — derive from URL slug before catalog loads when needed; singleton pages that are not list→item pass modeLabel null; see docs/standards/deep-linking.md',
+      appliesTo: ['workflows', 'server-functions', 'data-studio', 'idea-foundry', 'AdminShellHeader', 'AppShellHeader', 'shell header'],
     },
     {
       id: 'routing.nested-editor.implementation-checklist',
       title: 'Nested Editor Implementation Checklist',
-      value: 'new list→edit surfaces need: canonical edit URL builders/parsers, URL↔state sync + canonicalize on rename, platform route binding (list exact + edit splat), workspace-level shell header hook with `{list}/Edit` trail (connection hubs `{list}/Session`; no item identity) and retained nav group, content header item identity title + WorkspaceBackIcon, tests for routes and header override; follow WorkflowsWorkspace + WorkbooksWorkspace + ServerFunctionsPageView + DataStudioPage; full checklist in docs/standards/deep-linking.md',
-      appliesTo: ['workflows', 'server-functions', 'data-studio', 'workbooks', 'idea-foundry', 'routing', 'navigation', 'new features'],
+      value: 'new list→edit surfaces need: canonical edit URL builders/parsers, URL↔state sync + canonicalize on rename, platform route binding (list exact + edit splat), workspace-level shell header hook with `{list}/Edit` trail (connection hubs `{list}/Session`; no item identity) and retained nav group, content header item identity title + WorkspaceBackIcon, tests for routes and header override; follow WorkflowsWorkspace + ServerFunctionsPageView + DataStudioPage; full checklist in docs/standards/deep-linking.md',
+      appliesTo: ['workflows', 'server-functions', 'data-studio', 'idea-foundry', 'routing', 'navigation', 'new features'],
     },
     {
       id: 'routing.workspace-overlay.deep-link',
@@ -2118,7 +2131,7 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       id: 'dashboard-sharing.function-access-control',
       title: 'Dashboard Sharing Reuses Function Access Control',
       value:
-        'dashboard page sharing uses FunctionAccessControl like Workbooks; public visitors personalize locally only; embed HTML sends CSP frame-ancestors from embedAllowedOrigins (default deny); ?dc_embed=1 strips Studio chrome; frozen snapshots render at /shared/dashboard-snapshots/:id with a dated banner; see docs/standards/dashboard-sharing.md',
+        'dashboard page sharing uses FunctionAccessControl like owned-shareable personal records in packages; public visitors personalize locally only; embed HTML sends CSP frame-ancestors from embedAllowedOrigins (default deny); ?dc_embed=1 strips Studio chrome; frozen snapshots render at /shared/dashboard-snapshots/:id with a dated banner; see docs/standards/dashboard-sharing.md',
       appliesTo: ['dashboard canvas', 'sharing', 'access control'],
     },
     {
@@ -2317,6 +2330,7 @@ export const shardForStandardId = (id: string): string => {
   }
   if (id.startsWith('platform.cache')) return 'cache-keys';
   if (id.startsWith('platform.record-policy')) return 'record-policy';
+  if (id.startsWith('platform.my-ownership')) return 'my-ownership';
   if (id.startsWith('component-designer.crud-set') || id.startsWith('crud-set')) return 'crud-set';
   if (id.startsWith('component-designer')) return 'component-designer';
   if (id.startsWith('package.records') || id.startsWith('package.home') || id.startsWith('package.studio') || id.startsWith('package.install')) return 'package-ui';

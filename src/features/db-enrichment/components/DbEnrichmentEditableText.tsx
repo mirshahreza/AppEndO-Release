@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Check, Pencil } from 'lucide-react';
 import type { DbEnrichmentEvidenceEntry, DbEnrichmentItemStatus } from '../../../shared/api/contracts/db-enrichment';
 import { useCultureT } from '../../../core/culture/CultureContext';
-import { AppButton, UiTextarea } from '../../../shared/ui';
+import { AppButton, TEXT_MUTED_CLASS, TEXT_SUBTLE_CLASS, TYPE_CAPTION_CLASS, UiTextarea } from '../../../shared/ui';
 import { cn } from '../../../lib/utils';
 import { evidenceLabelKey } from '../utils/dbEnrichmentLabels';
 
@@ -11,8 +11,8 @@ export const DbEnrichmentEvidenceLine: React.FC<{ evidence?: DbEnrichmentEvidenc
   const t = useCultureT();
   if (!evidence || evidence.length === 0) return null;
   return (
-    <p className="mt-0.5 text-[10px] text-slate-400" data-testid="db-enrichment-evidence">
-      <span className="font-medium text-slate-500">{t('dbEnrichment.evidence.title')}: </span>
+    <p className={`mt-0.5 ${TYPE_CAPTION_CLASS} ${TEXT_SUBTLE_CLASS}`} data-testid="db-enrichment-evidence">
+      <span className={`font-semibold ${TEXT_MUTED_CLASS}`}>{t('dbEnrichment.evidence.title')}: </span>
       {evidence.map((entry) => {
         const key = evidenceLabelKey(entry.basis);
         const label = key ? t(key) : entry.basis;

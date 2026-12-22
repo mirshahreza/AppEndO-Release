@@ -31,7 +31,7 @@ function measureUnconstrainedContentWidth(element: HTMLElement): number {
   clone.style.maxWidth = 'none';
   clone.style.width = 'max-content';
   clone.style.whiteSpace = 'nowrap';
-  clone.classList.remove('truncate', 'min-w-0', 'max-w-full');
+  clone.classList.remove('truncate', 'text-ink-room', 'min-w-0', 'max-w-full');
 
   const style = getComputedStyle(element);
   sandbox.style.font = style.font;

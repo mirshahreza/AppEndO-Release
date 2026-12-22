@@ -96,6 +96,7 @@ export const IdentityProvidersSection: React.FC<Props> = ({ page }) => {
         formError={page.formError}
         isSaving={page.isSaving}
         isTesting={page.isTesting}
+        testResult={page.testResult}
         onClose={page.closeFormModal}
         onChange={page.setForm}
         onSave={() => { void page.saveForm(); }}

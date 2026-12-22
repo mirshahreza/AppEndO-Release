@@ -23,10 +23,14 @@ import { formatApproxTurnTokensK } from './endoPanelTokens';
 
 export const ChatHistoryDeleteConfirmModal: React.FC<{
   session: { id: number; title: string } | null;
+  isDeleting?: boolean;
+  error?: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 }> = ({
   session,
+  isDeleting = false,
+  error = null,
   onCancel,
   onConfirm,
 }) => {
@@ -41,7 +45,10 @@ export const ChatHistoryDeleteConfirmModal: React.FC<{
       backdropClassName={AI_PANEL_DIALOG_BACKDROP_CLASS}
       onClose={onCancel}
       onConfirm={onConfirm}
-      confirmLabel={t('actions.delete')}
+      confirmLabel={t('endo.chat.delete.title')}
+      confirmingLabel={t('actions.deleting')}
+      isConfirming={isDeleting}
+      error={error}
     >
       <DestructiveConfirmBody
         question={t('endo.chat.delete.question')}
@@ -54,10 +61,14 @@ export const ChatHistoryDeleteConfirmModal: React.FC<{
 /** #31 decision 27 — asks before every chat of the user is deleted for good. */
 export const ChatHistoryDeleteAllConfirmModal: React.FC<{
   open: boolean;
+  isDeleting?: boolean;
+  error?: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 }> = ({
   open,
+  isDeleting = false,
+  error = null,
   onCancel,
   onConfirm,
 }) => {
@@ -72,7 +83,10 @@ export const ChatHistoryDeleteAllConfirmModal: React.FC<{
       backdropClassName={AI_PANEL_DIALOG_BACKDROP_CLASS}
       onClose={onCancel}
       onConfirm={onConfirm}
-      confirmLabel={t('endo.chat.history.deleteAll')}
+      confirmLabel={t('endo.chat.deleteAll.title')}
+      confirmingLabel={t('actions.deleting')}
+      isConfirming={isDeleting}
+      error={error}
     >
       <DestructiveConfirmBody question={t('endo.chat.deleteAll.question')} />
     </ConfirmDialogShell>

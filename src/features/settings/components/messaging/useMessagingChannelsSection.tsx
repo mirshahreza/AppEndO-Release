@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { formatQueryError } from '../../../../shared/api/client';
+import { formatDeleteErrorMessage } from '../../../../shared/api/mutationErrorMessage';
 import {
   DEFAULT_EMAIL_SMTP,
   DEFAULT_PUSH_TOPIC_NAMESPACE,
@@ -250,7 +250,7 @@ export function useMessagingChannelsSection(options?: { enabled?: boolean }) {
       showToast({ type: 'success', text: t('settings.forms.messaging.saved') });
       return true;
     } catch (error) {
-      showToast({ type: 'error', text: formatQueryError(error, t('settings.forms.messaging.saveFailed')) });
+      showToast({ type: 'error', text: formatDeleteErrorMessage(error, t, 'settings.forms.messaging.saveFailed') });
       return false;
     }
   }, [showToast, t, updateDefaults]);
@@ -284,7 +284,7 @@ export function useMessagingChannelsSection(options?: { enabled?: boolean }) {
       setSmsOpen(false);
       showToast({ type: 'success', text: t('settings.forms.messaging.saved') });
     } catch (error) {
-      setSmsError(formatQueryError(error, t('settings.forms.messaging.saveFailed')));
+      setSmsError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
     }
   }, [showToast, smsDraft, t, updateDefaults]);
 
@@ -296,14 +296,17 @@ export function useMessagingChannelsSection(options?: { enabled?: boolean }) {
   const openEdit = useCallback((channel: MessagingChannelView) => {
     setEditor({ mode: 'edit', key: channel.key, step: 1, draft: draftFromChannel(channel), error: '' });
   }, []);
-  const closeEditor = useCallback(() => setEditor(null), []);
+  const isSavingChannel = saveChannel.isPending;
+  const closeEditor = useCallback(() => {
+    if (!isSavingChannel) setEditor(null);
+  }, [isSavingChannel]);
   const setEditorStep = useCallback((step: number) => setEditor((current) => (current ? { ...current, step, error: '' } : current)), []);
   const setDraft = useCallback((draft: ChannelDraft) => setEditor((current) => (current ? { ...current, draft } : current)), []);
   const setDraftKind = useCallback((kind: AddableChannelKind) => setEditor((current) => (
     current ? { ...current, draft: { ...EMPTY_DRAFT, kind, name: current.draft.name } } : current
   )), []);
   const saveEditor = useCallback(async () => {
-    if (!editor) return;
+    if (!editor || saveChannel.isPending) return;
     const draft = editor.draft;
     if (!draft.name.trim()) {
       setEditor({ ...editor, error: t('settings.forms.messaging.channel.nameRequired') });
@@ -321,7 +324,7 @@ export function useMessagingChannelsSection(options?: { enabled?: boolean }) {
       setEditor(null);
       showToast({ type: 'success', text: t('settings.forms.messaging.saved') });
     } catch (error) {
-      setEditor({ ...editor, error: formatQueryError(error, t('settings.forms.messaging.saveFailed')) });
+      setEditor({ ...editor, error: formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed') });
     }
   }, [editor, saveChannel, showToast, t]);
   /** The channel being edited, for its stored state (push credential, secrets). */
@@ -335,13 +338,14 @@ export function useMessagingChannelsSection(options?: { enabled?: boolean }) {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const confirmDelete = useCallback(async () => {
     if (!deleteTarget) return;
+    setDeleteError(null);
     try {
       await deleteChannel.mutateAsync({ kind: deleteTarget.kind, key: deleteTarget.key });
       setDeleteTarget(null);
       setDeleteError(null);
       showToast({ type: 'success', text: t('settings.forms.messaging.channel.deleted') });
     } catch (error) {
-      setDeleteError(formatQueryError(error, t('settings.forms.messaging.saveFailed')));
+      setDeleteError(formatDeleteErrorMessage(error, t));
     }
   }, [deleteChannel, deleteTarget, showToast, t]);
 
@@ -403,7 +407,7 @@ export function useMessagingChannelsSection(options?: { enabled?: boolean }) {
         const result = await testMutation.mutateAsync({ channel: key, to, title: testDraft.title, body: testDraft.body });
         outcomes.push({ channel: key, name: channel.name, result, error: null });
       } catch (error) {
-        outcomes.push({ channel: key, name: channel.name, result: null, error: formatQueryError(error, t('settings.forms.messaging.test.failed')) });
+        outcomes.push({ channel: key, name: channel.name, result: null, error: formatDeleteErrorMessage(error, t, 'settings.forms.messaging.test.failed') });
       }
       setTestOutcomes([...outcomes]);
     }
@@ -431,7 +435,7 @@ export function useMessagingChannelsSection(options?: { enabled?: boolean }) {
     httpChannelName,
     editor,
     editingChannel,
-    isSavingChannel: saveChannel.isPending,
+    isSavingChannel,
     openAdd,
     openEdit,
     closeEditor,
@@ -441,6 +445,7 @@ export function useMessagingChannelsSection(options?: { enabled?: boolean }) {
     saveEditor,
     deleteTarget,
     deleteError,
+    isDeletingChannel: deleteChannel.isPending,
     setDeleteTarget: (channel: MessagingChannelView | null) => {
       setDeleteError(null);
       setDeleteTarget(channel);

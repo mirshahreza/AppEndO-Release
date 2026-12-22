@@ -1,7 +1,16 @@
 import { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
-import { AppButton, AppDialogShell, DialogBody, DialogPrimaryHeader } from '../../../shared/ui';
+import { AlertTriangle, Check, Copy, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { AppButton, CreateEditModalShell } from '../../../shared/ui';
 import type { ClassifiedConnectionError } from '../../../shared/lib/endo/classifyConnectionError';
+import { cn } from '../../../lib/utils';
+import { CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS } from '../../../shared/ui/surfaceClasses';
+import {
+  BORDER_DEFAULT_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type ConnectionErrorDetailModalProps = {
   error: ClassifiedConnectionError;
@@ -9,40 +18,62 @@ type ConnectionErrorDetailModalProps = {
 };
 
 export const ConnectionErrorDetailModal: React.FC<ConnectionErrorDetailModalProps> = ({ error, onClose }) => {
-  const [copied, setCopied] = useState(false);
+  const t = useOptionalCultureT();
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(error.detail);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
+      setCopyState('copied');
+      window.setTimeout(() => setCopyState('idle'), 1500);
     } catch {
-      // Clipboard access may be blocked; fail silently.
+      setCopyState('failed');
     }
   };
 
   return (
-    <AppDialogShell size="maximized" onClose={onClose} onBackdropClick={onClose} ariaLabel="Connection error detail">
-      <DialogPrimaryHeader
-        title="Connection error detail"
-        onClose={onClose}
-        titleClassName="text-sm"
-        headerExtra={(
-          <AppButton size="icon-sm" onClick={() => { void handleCopy(); }} title="Copy error detail">
-            {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+    <CreateEditModalShell
+      size="maximized"
+      shellClassName={CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS}
+      ariaLabel={t('endo.connectionError.title')}
+      title={(
+        <span className="flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+          {t('endo.connectionError.title')}
+        </span>
+      )}
+      onClose={onClose}
+      onBackdropClick={onClose}
+      bodyOuterClassName="flex min-h-0 flex-1 flex-col"
+      bodyClassName="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden"
+      footer={(
+        <>
+          <AppButton intent="secondary" size="sm" className="me-auto" onClick={() => { void handleCopy(); }}>
+            {copyState === 'copied'
+              ? <Check className="h-3.5 w-3.5 text-emerald-600" />
+              : <Copy className="h-3.5 w-3.5" />}
+            {copyState === 'copied' ? t('endo.connectionError.copied') : t('endo.connectionError.copy')}
           </AppButton>
-        )}
-      />
-      <DialogBody
-        gradient
-        outerClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
-        innerClassName="flex min-h-0 flex-1 flex-col overflow-hidden !p-3"
-      >
-        <div className="mb-2 text-sm text-slate-700">{error.friendlyMessage}</div>
-        <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words rounded border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-800">
+          <AppButton intent="cancel" size="sm" onClick={onClose}>
+            <X className="h-3.5 w-3.5" />
+            {t('actions.close')}
+          </AppButton>
+        </>
+      )}
+    >
+      <p className={cn('text-sm', TEXT_DEFAULT_CLASS)}>{t(`endo.connectionError.friendly.${error.category}`)}</p>
+      <div className="flex min-h-0 flex-1 flex-col gap-1">
+        <p className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('endo.connectionError.technicalDetail')}</p>
+        <pre
+          dir="ltr"
+          className={cn('min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-slate-50 p-3 font-mono text-xs', BORDER_DEFAULT_CLASS, TEXT_STRONG_CLASS)}
+        >
           {error.detail}
         </pre>
-      </DialogBody>
-    </AppDialogShell>
+      </div>
+      {copyState === 'failed' ? (
+        <p role="alert" className="text-xs font-semibold text-rose-600">{t('endo.connectionError.copyFailed')}</p>
+      ) : null}
+    </CreateEditModalShell>
   );
 };

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { apiDelete, apiGet, apiPut, apiRequest } from '../client';
+import { assertMutationAccepted, refusedError } from '../mutationErrorMessage';
 import type {
   PlatformWebFont,
   PlatformWebFontsResponse,
@@ -69,7 +70,7 @@ export function useUploadPlatformWebFontMutation() {
       );
 
       if (!response.ok || data?.success !== true || !data.font) {
-        throw new Error(data?.error || 'Failed to upload web font.');
+        throw refusedError(data, 'Failed to upload web font.');
       }
 
       return data.font;
@@ -85,10 +86,8 @@ export function useDeletePlatformWebFontMutation() {
 
   return useMutation({
     mutationFn: async (fontId: string) => {
-      const { response } = await apiDelete(`/api/platform/web-fonts/${encodeURIComponent(fontId)}`);
-      if (!response.ok) {
-        throw new Error('Failed to delete web font.');
-      }
+      const { data, response } = await apiDelete(`/api/platform/web-fonts/${encodeURIComponent(fontId)}`);
+      assertMutationAccepted(data, response, 'Failed to delete web font.');
     },
     onSuccess: async () => {
       await invalidatePlatformWebFontsQueries(queryClient);
@@ -107,7 +106,7 @@ export function useUpdatePlatformWebFontScriptMutation() {
       );
 
       if (!response.ok || data?.success !== true || !data.font) {
-        throw new Error(data?.error || 'Failed to update web font script.');
+        throw refusedError(data, 'Failed to update web font script.');
       }
 
       return data.font;

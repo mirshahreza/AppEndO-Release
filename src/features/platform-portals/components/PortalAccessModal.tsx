@@ -5,7 +5,8 @@ import {
   platformAuthFromAccessControl,
 } from '../../../shared/api/contracts/platform/platformAccessControl';
 import type { ExperienceManifestPortal } from '../../../shared/api/contracts/platform/experienceManifest';
-import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { AccessControlModal } from '../../../shared/ui/AccessControlModal';
 
 type PortalAccessModalProps = {
@@ -23,6 +24,7 @@ export const PortalAccessModal: React.FC<PortalAccessModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const t = useOptionalCultureT();
   const [draftAccess, setDraftAccess] = useState<FunctionAccessControl>(() => (
     parsePlatformRouteBindingAuth(portal.auth)
   ));
@@ -55,13 +57,7 @@ export const PortalAccessModal: React.FC<PortalAccessModalProps> = ({
         try {
           await onSave(platformAuthFromAccessControl(draftAccess));
         } catch (caught) {
-          setSaveError(
-            isApiError(caught)
-              ? formatApiErrorMessage(caught)
-              : caught instanceof Error
-                ? caught.message
-                : 'Failed to save access.',
-          );
+          setSaveError(formatDeleteErrorMessage(caught, t, 'portals.accessFailed'));
         }
       }}
     />

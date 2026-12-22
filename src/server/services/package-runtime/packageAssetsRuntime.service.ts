@@ -30,6 +30,7 @@ const ASSET_CONTENT_TYPES: Record<string, string> = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
+  '.wasm': 'application/wasm',
 };
 
 function resolveInstalledVersion(packageId: string): string | null {

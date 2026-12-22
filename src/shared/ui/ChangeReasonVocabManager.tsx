@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { ListPlus, Pencil, Tags } from 'lucide-react';
+import { Check, ListPlus, Loader2, Pencil, Tags, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import {
   EMPTY_BASE_INFO_EDIT_FORM,
   type BaseInfoEditForm,
@@ -13,10 +14,13 @@ import {
   updateBaseInfoNode,
   baseInfoQueryKeys,
 } from '../api/queries/base-info';
+import { formatDeleteErrorMessage } from '../api/mutationErrorMessage';
 import { mapBaseInfoListRowToFormRecord } from '../lib/baseInfoFormRowMap';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 import { AppButton } from './AppButton';
 import { BaseInfoFormFields } from './BaseInfoFormFields';
 import { CreateEditModalShell } from './CreateEditModalShell';
+import { QueryErrorPanel } from './QueryErrorPanel';
 
 const toEditForm = (row: BaseInfoRow, parentId: string): BaseInfoEditForm => {
   const mapped = mapBaseInfoListRowToFormRecord(row as unknown as Record<string, unknown>);
@@ -78,6 +82,7 @@ const ReasonItemList: React.FC<{
   onAdd: () => void;
   onEdit: (row: BaseInfoRow) => void;
 }> = ({ parentId, title, onAdd, onEdit }) => {
+  const t = useOptionalCultureT();
   const query = useQuery({
     queryKey: baseInfoQueryKeys.children({ lang: 'en', root: '', parentId }),
     queryFn: () => fetchBaseInfoChildren({ lang: 'en', root: '', parentId }),
@@ -88,16 +93,23 @@ const ReasonItemList: React.FC<{
   return (
     <div className="grid gap-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</p>
+        <p className="text-sm font-semibold text-slate-700"><bdi>{title}</bdi></p>
         <AppButton size="sm" intent="create" onClick={onAdd}>
-          <ListPlus className="h-3.5 w-3.5" />
-          Add
+          <ListPlus className="h-3.5 w-3.5" aria-hidden />
+          {t('reasonVocab.add')}
         </AppButton>
       </div>
       {query.isLoading ? (
-        <p className="text-xs text-slate-500">Loading reasons…</p>
+        <p className="text-xs text-slate-500">{t('reasonVocab.loading')}</p>
+      ) : query.isError ? (
+        <QueryErrorPanel
+          className="h-auto py-3"
+          message={formatDeleteErrorMessage(query.error, t, 'reasonVocab.loadFailed')}
+          onRetry={() => { void query.refetch(); }}
+          isRetrying={query.isFetching}
+        />
       ) : rows.length === 0 ? (
-        <p className="text-xs text-slate-500">No reason items yet.</p>
+        <p className="text-xs text-slate-500">{t('reasonVocab.empty')}</p>
       ) : (
         <ul className="flex flex-col gap-1">
           {rows.map((row) => (
@@ -106,13 +118,13 @@ const ReasonItemList: React.FC<{
               className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2 py-1.5"
             >
               <div className="min-w-0">
-                <p className="truncate text-xs font-medium text-slate-700">{row.label || row.title_en || row.title}</p>
-                <p className="font-mono text-[11px] text-slate-500">{row.id}</p>
+                <p className="truncate text-xs font-semibold text-slate-700"><bdi>{row.label || row.title_en || row.title}</bdi></p>
+                <p className="font-mono text-xs text-slate-500"><bdi>{row.id}</bdi></p>
               </div>
               <AppButton
                 size="icon-sm"
                 intent="secondary"
-                aria-label={`Edit ${row.id}`}
+                aria-label={interpolateOperationsTemplate(t('designer.propDialog.editNamed'), { name: row.label || row.id })}
                 onClick={() => onEdit(row)}
               >
                 <Pencil className="h-3.5 w-3.5" />
@@ -144,6 +156,7 @@ export const ChangeReasonVocabManager: React.FC<ChangeReasonVocabManagerProps> =
   onOpenRequest,
   onClose,
 }) => {
+  const t = useOptionalCultureT();
   const queryClient = useQueryClient();
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const [editor, setEditor] = useState<ItemEditor | null>(null);
@@ -179,7 +192,7 @@ export const ChangeReasonVocabManager: React.FC<ChangeReasonVocabManagerProps> =
   const submit = async () => {
     if (!editor) return;
     if (!form.title.trim() && !form.titleEn.trim() && !form.titleFa.trim() && !form.titleAr.trim()) {
-      setSaveError('At least one title is required.');
+      setSaveError(t('reasonVocab.titleRequired'));
       return;
     }
     setSaving(true);
@@ -194,7 +207,7 @@ export const ChangeReasonVocabManager: React.FC<ChangeReasonVocabManagerProps> =
       await invalidate();
       closeEditor();
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'Unable to save reason item.');
+      setSaveError(formatDeleteErrorMessage(error, t, 'reasonVocab.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -219,18 +232,22 @@ export const ChangeReasonVocabManager: React.FC<ChangeReasonVocabManagerProps> =
           setUncontrolledOpen(true);
         }}
       >
-        <Tags className="h-3.5 w-3.5" />
-        {opening ? 'Opening…' : 'Manage reasons'}
+        {opening
+          ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          : <Tags className="h-3.5 w-3.5" aria-hidden />}
+        {t(opening ? 'reasonVocab.opening' : 'reasonVocab.manage')}
       </AppButton>
 
       {isOpen && parentId ? (
         <CreateEditModalShell
           size="lg"
-          title="Manage reason items"
+          title={t('reasonVocab.title')}
+          icon={<Tags />}
           onClose={closeManager}
           footer={(
             <AppButton intent="cancel" onClick={closeManager}>
-              Close
+              <X className="h-3.5 w-3.5" aria-hidden />
+              {t('actions.close')}
             </AppButton>
           )}
         >
@@ -257,21 +274,27 @@ export const ChangeReasonVocabManager: React.FC<ChangeReasonVocabManagerProps> =
       {editor ? (
         <CreateEditModalShell
           size="lg"
-          title={editor.row ? 'Edit reason item' : 'Add reason item'}
+          title={t(editor.row ? 'reasonVocab.editTitle' : 'reasonVocab.addTitle')}
+          icon={editor.row ? <Pencil /> : <ListPlus />}
           onClose={closeEditor}
+          closeDisabled={saving}
           footer={(
             <>
-              <AppButton intent="cancel" onClick={closeEditor}>
-                Cancel
+              <AppButton intent="cancel" onClick={closeEditor} disabled={saving}>
+                <X className="h-3.5 w-3.5" aria-hidden />
+                {t('actions.cancel')}
               </AppButton>
               <AppButton intent="primary" onClick={() => void submit()} disabled={saving}>
-                {saving ? 'Saving' : 'Save'}
+                {saving
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  : <Check className="h-3.5 w-3.5" aria-hidden />}
+                {t(saving ? 'actions.saving' : 'actions.save')}
               </AppButton>
             </>
           )}
         >
           {saveError ? (
-            <p className="mb-3 text-xs text-rose-700">{saveError}</p>
+            <p role="alert" className="mb-3 text-xs font-semibold text-rose-600"><bdi>{saveError}</bdi></p>
           ) : null}
           <BaseInfoFormFields
             form={form}

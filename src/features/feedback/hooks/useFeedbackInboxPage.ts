@@ -158,7 +158,8 @@ export function useFeedbackInboxPage() {
     }
   }, [load, selected, t]);
 
-  const changeStatus = useCallback(async (request: UpdateFeedbackStatusRequest) => {
+  /** Rejects when the change is refused; a dialog shows the reason itself. */
+  const applyStatus = useCallback(async (request: UpdateFeedbackStatusRequest) => {
     if (!selected) return;
     setBusy(true);
     setDetailError(null);
@@ -169,12 +170,18 @@ export function useFeedbackInboxPage() {
         row.id === result.ticket.id ? { ...row, ...result.ticket } : row
       )));
       await load('refresh');
-    } catch (err) {
-      setDetailError(err instanceof FeedbackApiError ? err.message : t('feedback.inbox.statusError'));
     } finally {
       setBusy(false);
     }
-  }, [load, selected, t]);
+  }, [load, selected]);
+
+  const changeStatus = useCallback(async (request: UpdateFeedbackStatusRequest) => {
+    try {
+      await applyStatus(request);
+    } catch (err) {
+      setDetailError(err instanceof FeedbackApiError ? err.message : t('feedback.inbox.statusError'));
+    }
+  }, [applyStatus, t]);
 
   const { handleGridScroll } = useListPageToolbarScroll();
   const onGridScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
@@ -202,6 +209,7 @@ export function useFeedbackInboxPage() {
     openTicket,
     refresh,
     claimTicket,
+    applyStatus,
     changeStatus,
     viewerIsSubmitter: Boolean(
       selected?.submitterUserId != null

@@ -59,7 +59,7 @@ About 80 operations; the exact list is in `tasks.md`.
 
 ### Out of Scope
 
-- Wave 2 (next PR): feedback, workbooks, record policy, settings, data sources, Data API, dashboards, API Talk, HTTP connections, platform, end-user AI assist, profile, component designer.
+- Wave 2 (next PR): feedback, record policy, settings, data sources, Data API, dashboards, API Talk, HTTP connections, platform, end-user AI assist, profile, component designer.
 - Wave 3: vertical-product and vertical-product-alt routes (`/api/vertical`, `/api/optional-product`, 406 routes) — they belong to the product and may get their own catalog with Phase 4.
 - A partial "update user profile" route (Phase 1 note); still a separate follow-up.
 - Phase 3 (`search_help`), Phase 4 (package hooks), Phases 5–6 (external connections).

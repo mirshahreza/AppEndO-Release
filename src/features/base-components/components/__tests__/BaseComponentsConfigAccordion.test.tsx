@@ -3,7 +3,7 @@
  */
 import * as React from 'react';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormSection } from '../../../../shared/ui';
 import {
@@ -36,7 +36,8 @@ describe('collectBaseComponentsConfigSections', () => {
   });
 
   it('unwraps grid presentation and paging field groups into accordion items', () => {
-    const items = collectBaseComponentsConfigSections(
+    // The field groups read the culture, so they are collected while rendering, as the accordion does.
+    const { result } = renderHook(() => collectBaseComponentsConfigSections(
       <>
         <FormSection title="Layout">layout</FormSection>
         <BaseComponentsGridPresentationFields
@@ -54,11 +55,11 @@ describe('collectBaseComponentsConfigSections', () => {
           onChange={() => undefined}
         />
       </>,
-    );
-    expect(items.map((item) => item.title)).toEqual([
+    ));
+    expect(result.current.map((item) => item.title)).toEqual([
       'Layout',
-      'Presentation',
-      'Compact viewport',
+      'Display mode',
+      'Phone and tablet',
       'Paging',
     ]);
   });

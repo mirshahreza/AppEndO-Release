@@ -60,7 +60,7 @@ describe('AboutAppModal portal brand', () => {
     cleanup();
   });
 
-  it('uses built-in About copy when the portal has no identity fields', () => {
+  it('uses built-in About copy when the portal has no identity fields', async () => {
     renderAbout(
       <CultureProvider cultureId="us">
         <AboutAppModal
@@ -73,9 +73,12 @@ describe('AboutAppModal portal brand', () => {
 
     expect(screen.getByText(DEFAULT_PORTAL_ABOUT_TITLE)).toBeInTheDocument();
     expect(screen.getByText(DEFAULT_PORTAL_ABOUT_BODY)).toBeInTheDocument();
-    expect(screen.getByText('Release')).toBeInTheDocument();
-    expect(screen.getByText('private-vertical package')).toBeInTheDocument();
-    expect(screen.getByText('AppEndO Standards')).toBeInTheDocument();
+    // No invented version values while the details load.
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByText('release/v0.0.0')).not.toBeInTheDocument();
+    expect(await screen.findByText('Release')).toBeInTheDocument();
+    expect(screen.getByText('Product package')).toBeInTheDocument();
+    expect(screen.getByText('AppEndO standards')).toBeInTheDocument();
     expect(screen.getByText('Build date')).toBeInTheDocument();
     expect(screen.getByText('Commit')).toBeInTheDocument();
     expect(screen.queryByText(/github\.com/i)).not.toBeInTheDocument();
@@ -104,7 +107,7 @@ describe('AboutAppModal portal brand', () => {
     expect(screen.queryByText('https://github.com/append-os/appendo')).not.toBeInTheDocument();
   });
 
-  it('shows private-vertical package version in the English technical panel', async () => {
+  it('shows private-vertical package version in the version details', async () => {
     renderAbout(
       <CultureProvider cultureId="us">
         <AboutAppModal
@@ -117,12 +120,11 @@ describe('AboutAppModal portal brand', () => {
     );
 
     expect(await screen.findByText('private-vertical/v0.0.26')).toBeInTheDocument();
-    const technical = screen.getByText('Build & release').closest('[dir="ltr"]');
-    expect(technical).not.toBeNull();
-    expect(technical).toHaveTextContent('v0.3.34');
+    expect(screen.getByText('Version details')).toBeInTheDocument();
+    expect(screen.getByText('v0.3.34')).toHaveAttribute('dir', 'ltr');
   });
 
-  it('uses culture About copy and RTL for private-vertical public while tech info stays LTR', async () => {
+  it('uses culture About copy and RTL for private-vertical public while version values stay LTR', async () => {
     await ensurePackageCultureOverlays();
     renderAbout(
       <CultureProvider cultureId="iq" translationBundleSource="embedded">
@@ -145,6 +147,6 @@ describe('AboutAppModal portal brand', () => {
     expect(screen.queryByText(/electronic identity system/i)).not.toBeInTheDocument();
     const content = screen.getByText(/نظام هويتي الإلكتروني/).closest('[dir="rtl"]');
     expect(content).not.toBeNull();
-    expect(screen.getByText('Build & release').closest('[dir="ltr"]')).not.toBeNull();
+    expect(screen.getByText(`v${PROJECT_STANDARDS.version}`)).toHaveAttribute('dir', 'ltr');
   });
 });

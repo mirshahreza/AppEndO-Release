@@ -67,7 +67,7 @@ export const PageHeaderToolbar: React.FC<PageHeaderToolbarProps> = ({
                 {icon}
               </span>
             ) : null}
-            <Heading className={cn(PAGE_HEADER_TITLE_CLASS, titleClassName, 'leading-none')}>{title}</Heading>
+            <Heading className={cn(PAGE_HEADER_TITLE_CLASS, titleClassName, 'leading-none max-lg:leading-tight')}>{title}</Heading>
           </div>
           {description ? (
             <>
@@ -78,7 +78,7 @@ export const PageHeaderToolbar: React.FC<PageHeaderToolbarProps> = ({
                 className={cn(
                   PAGE_HEADER_META_CLASS,
                   descriptionClassName,
-                  'leading-none',
+                  'leading-none max-lg:leading-snug',
                   PAGE_HEADER_META_INLINE_OFFSET_CLASS,
                 )}
                 title={description}

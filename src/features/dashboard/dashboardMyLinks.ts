@@ -1,11 +1,14 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Braces,
+  FileSpreadsheet,
+  FileText,
   Inbox,
   KeyRound,
   LogOut,
   MonitorSmartphone,
-  Table,
+  Notebook,
+  Table2,
   Trash2,
 } from 'lucide-react';
 import type { AuthUserLike } from '../../app/guards/roleAccess';
@@ -17,6 +20,7 @@ import {
 } from '../../app/platform/platformConfigHelpers';
 import { STUDIO_MOUNT_ID } from '../../shared/api/contracts/platform/mountConstants';
 import type { PlatformRuntimeConfig } from '../../shared/api/contracts/platform/types';
+import type { PackagePersonalShortcut } from '../../shared/api/contracts/package-manifest/packageSurface';
 import { resolveStudioRelativeHref } from '../../shared/lib/studioRelativeHref';
 
 type DashboardMyLinkKind = 'route' | 'sessions' | 'password' | 'delete' | 'logout';
@@ -26,7 +30,7 @@ export type DashboardMyLinkTone = 'default' | 'muted' | 'danger';
 export type DashboardMyLinkDef = {
   id: string;
   kind: DashboardMyLinkKind;
-  pageKey?: 'my-inbox' | 'my-apis' | 'my-workbooks';
+  pageKey?: string;
   labelKey: string;
   descriptionKey: string;
   icon: LucideIcon;
@@ -37,7 +41,19 @@ export type DashboardMyLink = DashboardMyLinkDef & {
   path?: string;
 };
 
-export const listDashboardMyLinkDefs = (canDeleteAccount: boolean): DashboardMyLinkDef[] => {
+const PACKAGE_SHORTCUT_ICONS: Record<string, LucideIcon> = {
+  'table-2': Table2,
+  'file-spreadsheet': FileSpreadsheet,
+  'file-text': FileText,
+  notebook: Notebook,
+  inbox: Inbox,
+  braces: Braces,
+};
+
+export const listDashboardMyLinkDefs = (
+  canDeleteAccount: boolean,
+  packageShortcuts: readonly PackagePersonalShortcut[] = [],
+): DashboardMyLinkDef[] => {
   const links: DashboardMyLinkDef[] = [
     {
       id: 'my-inbox',
@@ -57,15 +73,15 @@ export const listDashboardMyLinkDefs = (canDeleteAccount: boolean): DashboardMyL
       icon: Braces,
       tone: 'default',
     },
-    {
-      id: 'my-workbooks',
-      kind: 'route',
-      pageKey: 'my-workbooks',
-      labelKey: 'nav.my-workbooks',
-      descriptionKey: 'nav.my-workbooks.description',
-      icon: Table,
-      tone: 'default',
-    },
+    ...packageShortcuts.map((shortcut) => ({
+      id: shortcut.id,
+      kind: 'route' as const,
+      pageKey: shortcut.pageKey,
+      labelKey: shortcut.labelKey,
+      descriptionKey: shortcut.descriptionKey,
+      icon: PACKAGE_SHORTCUT_ICONS[shortcut.icon] ?? Table2,
+      tone: 'default' as const,
+    })),
     {
       id: 'active-sessions',
       kind: 'sessions',
@@ -128,8 +144,9 @@ export const buildDashboardMyLinks = (input: {
   mountId: string;
   currentUser: AuthUserLike;
   canDeleteAccount: boolean;
+  packageShortcuts?: readonly PackagePersonalShortcut[];
 }): DashboardMyLink[] => {
-  return listDashboardMyLinkDefs(input.canDeleteAccount).map((def) => {
+  return listDashboardMyLinkDefs(input.canDeleteAccount, input.packageShortcuts).map((def) => {
     if (def.kind !== 'route' || !def.pageKey) {
       return def;
     }

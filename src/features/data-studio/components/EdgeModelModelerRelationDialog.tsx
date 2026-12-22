@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ImageIcon, Save, Waypoints, X } from 'lucide-react';
+import { Waypoints } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import type {
   EdgeModelColumn,
@@ -9,7 +10,6 @@ import type {
 } from '../../../shared/api/contracts/data-api';
 import {
   RELATION_FORM_WIDGET_AUTO_SELECT_VALUE,
-  RELATION_FORM_WIDGET_LABEL_BY_VALUE,
   defaultRelationFormWidgetLabel,
   formatRelationTargetFilterCondition,
   normalizeRelationTargetFilter,
@@ -18,10 +18,7 @@ import {
   type RelationWidgetKindHint,
 } from '../../../shared/api/contracts/data-api';
 import { NavigationIcon } from '../../../shared/lib/navigationIcons/NavigationIcon';
-import { formatNavigationIconRefLabel } from '../../../shared/lib/navigationIcons/navigationIconRef';
-import { schemaRelationLabelClassName } from '../../../shared/lib/schemaRelationEdgeStyles';
 import {
-  AppButton,
   FloatingPanelShell,
   FormField,
   FormSection,
@@ -32,6 +29,8 @@ import {
   FormHelpEndUserEditor,
 } from '../../../shared/ui';
 import { dataHelpRelationKey } from '../../../shared/lib/dataHelpTranslations';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { TEXT_MUTED_CLASS, TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
 import { NavigationIconPickerDialog } from '../../../shared/ui/NavigationIconPickerDialog';
 import {
   MODELER_FLOATING_PANEL_HEADER_BAND_CLASS,
@@ -43,11 +42,16 @@ import type { RelationsDatasheetRow } from '../lib/relationsDatasheetRows';
 import { EdgeModelRelationTargetFilterEditor } from './EdgeModelRelationTargetFilterEditor';
 import {
   AssociationHistoryFields,
-  associationHistoryFromMeta,
-  emptyAssociationHistoryForm,
-  pruneAssociationHistory,
   type AssociationHistoryForm,
 } from './EdgeModelHistoryFields';
+import {
+  PROPERTIES_FIELD_GRID_CLASS,
+  PROPERTIES_PANEL_SHELL_CLASS,
+  PropertiesIconField,
+  PropertiesPanelBody,
+  PropertiesPanelFooter,
+  PropertiesSummaryItem,
+} from './ModelerPropertiesParts';
 
 const PANEL_BOUNDS = {
   minWidth: 720,
@@ -115,51 +119,15 @@ type EdgeModelModelerRelationDialogProps = {
   onClose: () => void;
 };
 
-type SummaryRowProps = {
-  label: string;
-  value: string;
-  mono?: boolean;
-  /** Split ` · `-joined rules onto separate lines (e.g. cascade). */
-  stackedRules?: boolean;
-};
-
-const SummaryRow: React.FC<SummaryRowProps> = ({
-  label,
-  value,
-  mono = false,
-  stackedRules = false,
-}) => {
-  const lines = stackedRules
-    ? value.split(' · ').map((part) => part.trim()).filter(Boolean)
-    : [value || '—'];
-
-  return (
-    <div className="flex w-full min-w-0 flex-col gap-[2px]">
-      <span className="ps-[4px] text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-        {label}
-      </span>
-      <div
-        className={cn(
-          'w-full min-w-0 break-words rounded-md border border-slate-200 bg-white px-2 py-1.5 text-sm font-medium text-slate-800',
-          mono && 'font-mono text-[13px]',
-          stackedRules && lines.length > 1 && 'flex flex-col gap-1',
-        )}
-      >
-        {lines.length > 0 ? lines.map((line) => (
-          <p key={line} className="m-0 min-w-0 break-words leading-snug">
-            {line}
-          </p>
-        )) : (
-          <p className="m-0">—</p>
-        )}
-      </div>
-    </div>
-  );
-};
-
-const natureLabel = (nature: RelationsDatasheetRow['nature']): string => (
-  nature === 'logical' ? 'Logical' : 'Physical'
+const splitLines = (value: string): string[] => (
+  value.split(' · ').map((part) => part.trim().replace(/^via /, '')).filter(Boolean)
 );
+
+/** The control Auto stands for; the default is stated by label in the shared catalog. */
+const defaultWidgetForKind = (kind: RelationWidgetKindHint): RelationFormWidget => {
+  const label = defaultRelationFormWidgetLabel(kind);
+  return relationFormWidgetOptionsForKind(kind).find((option) => option.label === label)?.value ?? 'select';
+};
 
 export const EdgeModelModelerRelationDialog: React.FC<EdgeModelModelerRelationDialogProps> = ({
   open,
@@ -170,6 +138,7 @@ export const EdgeModelModelerRelationDialog: React.FC<EdgeModelModelerRelationDi
   onSave,
   onClose,
 }) => {
+  const t = useOptionalCultureT();
   const [form, setForm] = useState<EdgeModelModelerRelationStudioForm | null>(null);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const rowKey = row?.key ?? null;
@@ -192,31 +161,34 @@ export const EdgeModelModelerRelationDialog: React.FC<EdgeModelModelerRelationDi
   // Belongs-to picker widget is edited on the FK column (Column Properties), not here.
   const isBelongsTo = row.nature !== 'physical' && row.association.kind === 'belongsTo';
   const kindHint = kindHintForRow(row);
-  const autoWidgetLabel = defaultRelationFormWidgetLabel(kindHint);
+  const widgetLabel = (widget: RelationFormWidget) => t(`dataStudio.formWidget.relation.${widget}`);
+  const autoWidgetLabel = interpolateOperationsTemplate(t('dataStudio.props.widgetAuto'), {
+    name: widgetLabel(defaultWidgetForKind(kindHint)),
+  });
   // Selectable items = Sandbox → Relations catalog for this kind only (no cross-kind orphans).
   const widgetOptions = isBelongsTo ? [] : relationFormWidgetOptionsForKind(kindHint);
   const resolvedFormWidget = isBelongsTo
     ? form.formWidget
     : resolveRelationFormWidgetForKind(kindHint, form.formWidget);
-  const selectedWidgetLabel = resolvedFormWidget
-    ? (RELATION_FORM_WIDGET_LABEL_BY_VALUE[resolvedFormWidget] ?? resolvedFormWidget)
-    : `Auto (${autoWidgetLabel})`;
+  const selectedWidgetLabel = resolvedFormWidget ? widgetLabel(resolvedFormWidget) : autoWidgetLabel;
+  // Same rule as `buildRelationsDatasheetRows` for a foreign key without a model relation.
+  const physicalKind = row.nature === 'physical' && row.relation.fromTable === objectName
+    ? 'belongsTo'
+    : 'hasMany';
+  const kindLabel = t(`dataStudio.relation.kind.${row.nature === 'physical' ? physicalKind : row.association.kind}`);
+  const patch = (partial: Partial<EdgeModelModelerRelationStudioForm>) => {
+    setForm((current) => (current ? { ...current, ...partial } : current));
+  };
 
-  const iconLabel = form.icon.trim()
-    ? formatNavigationIconRefLabel(form.icon)
-    : 'No icon';
   const resolvedLabel = form.displayLabel.trim() || row.name;
   const associationAs = row.nature !== 'physical' ? row.association.as : null;
   const foreignKey = row.nature !== 'physical' ? row.association.foreignKey : null;
-  const throughLabel = row.nature !== 'physical'
-    && row.association.kind === 'belongsToMany'
-    ? `${row.association.throughModelId} · ${row.association.foreignKey} / ${row.association.otherKey}`
+  const throughLines = row.nature !== 'physical' && row.association.kind === 'belongsToMany'
+    ? [row.association.throughModelId, `${row.association.foreignKey} / ${row.association.otherKey}`]
     : null;
 
   const normalizedTargetFilter = normalizeRelationTargetFilter(form.targetFilter);
-  const targetFilterSummary = normalizedTargetFilter.length > 0
-    ? normalizedTargetFilter.map(formatRelationTargetFilterCondition).join(' · ')
-    : 'All rows';
+  const dimensionIsEmpty = form.cubeDimensionEnabled && cubeDimensionFromRelationForm(form) === null;
 
   const handleSave = () => {
     onSave({
@@ -244,7 +216,7 @@ export const EdgeModelModelerRelationDialog: React.FC<EdgeModelModelerRelationDi
       <FloatingPanelShell
         open={open}
         onClose={onClose}
-        title="Relation Properties"
+        title={t('dataStudio.relationProps.title')}
         titleIcon={<Waypoints className="h-3.5 w-3.5 text-violet-600" />}
         bounds={PANEL_BOUNDS}
         defaultWidth={960}
@@ -254,6 +226,7 @@ export const EdgeModelModelerRelationDialog: React.FC<EdgeModelModelerRelationDi
         enableDrag
         enableResize
         enableMaximize
+        shellClassName={PROPERTIES_PANEL_SHELL_CLASS}
         borderClassName={MODELER_PANEL_BORDER_RELATION_CLASS}
         headerClassName={MODELER_FLOATING_PANEL_HEADER_CLASS}
         titleClassName={MODELER_FLOATING_PANEL_TITLE_CLASS}
@@ -262,301 +235,231 @@ export const EdgeModelModelerRelationDialog: React.FC<EdgeModelModelerRelationDi
             {form.icon.trim() ? (
               <NavigationIcon iconRef={form.icon} className="h-3.5 w-3.5 shrink-0 text-violet-600" />
             ) : null}
-            <span className="truncate font-mono text-sm font-semibold text-slate-800">
+            <bdi dir="ltr" className={cn('min-w-0 truncate font-mono text-sm font-semibold', TEXT_STRONG_CLASS)}>
               {row.name}
-            </span>
-            <span className="truncate text-[11px] font-medium text-slate-500">
-              {row.kindLabel}
-            </span>
-            <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600 bg-slate-100">
-              {natureLabel(row.nature)}
-            </span>
+            </bdi>
+            <span className={cn('shrink-0 text-xs', TEXT_MUTED_CLASS)}>{kindLabel}</span>
           </div>
         )}
-        footer={(
-          <div className="flex w-full items-center justify-end gap-2 px-3 py-2">
-            <AppButton intent="secondary" size="sm" onClick={onClose}>
-              <X className="h-3.5 w-3.5" />
-              Close
-            </AppButton>
-            <AppButton intent="primary" size="sm" onClick={handleSave}>
-              <Save className="h-3.5 w-3.5" />
-              Save
-            </AppButton>
-          </div>
-        )}
+        footer={<PropertiesPanelFooter onCancel={onClose} onSave={handleSave} />}
       >
-        <div className="flex h-full min-h-0 overflow-hidden !bg-white">
-          <div
-            className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-4 py-3"
-            data-floating-panel-drag-exclude
-          >
-            <div className="grid w-full min-w-0 grid-cols-2 gap-3">
-              <FormField
-                label="Display Name"
-                hint="Label used in generated interfaces. Leave empty to use the relation name."
-                className="col-span-1 min-w-0 w-full"
-              >
-                <UiInput
-                  size="sm"
-                  aiAssist={false}
-                  className="block w-full min-w-0"
-                  value={form.displayLabel}
-                  onChange={(event) => setForm((current) => (
-                    current ? { ...current, displayLabel: event.target.value } : current
-                  ))}
-                  placeholder={row.name}
-                  ariaLabel="Relation display name"
+        <PropertiesPanelBody
+          summary={(
+            <>
+              <PropertiesSummaryItem label={t('dataStudio.relationProps.name')} value={row.name} code />
+              <PropertiesSummaryItem label={t('dataStudio.props.resolvedLabel')} value={resolvedLabel} />
+              {!isBelongsTo ? (
+                <PropertiesSummaryItem label={t('dataStudio.props.formWidget')} value={selectedWidgetLabel} />
+              ) : (
+                <PropertiesSummaryItem
+                  label={t('dataStudio.relationProps.allowedRows')}
+                  value={normalizedTargetFilter.length > 0
+                    ? normalizedTargetFilter.map(formatRelationTargetFilterCondition)
+                    : t('dataStudio.relationProps.allRows')}
+                  code={normalizedTargetFilter.length > 0}
                 />
-              </FormField>
-
-              <FormField
-                label="Icon"
-                hint="Optional glyph shown on relation badges and in this properties header."
-                className="col-span-1 min-w-0 w-full"
-              >
-                <div className="flex items-center gap-1.5">
-                  <AppButton
-                    type="button"
-                    size="sm"
-                    intent="secondary"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center !px-0"
-                    aria-label={form.icon.trim() ? `Relation icon: ${iconLabel}` : 'Choose relation icon'}
-                    onClick={() => setIconPickerOpen(true)}
-                  >
-                    {form.icon.trim() ? (
-                      <NavigationIcon iconRef={form.icon} className="h-4 w-4" />
-                    ) : (
-                      <ImageIcon className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
-                    )}
-                  </AppButton>
-                  {form.icon.trim() ? (
-                    <AppButton
-                      type="button"
-                      size="sm"
-                      intent="secondary"
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center !px-0"
-                      aria-label="Clear relation icon"
-                      onClick={() => setForm((current) => (
-                        current ? { ...current, icon: '' } : current
-                      ))}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </AppButton>
-                  ) : null}
-                </div>
-              </FormField>
-            </div>
-
-            <div className="grid w-full min-w-0 grid-cols-2 gap-3">
-              <FormField
-                label="Developer Notes"
-                hint="Internal notes for builders — not shown to end users."
-                className="col-span-1 min-w-0 w-full"
-              >
-                <UiTextarea
-                  size="sm"
-                  aiAssist={false}
-                  className="block w-full min-w-0 resize-none !overflow-y-auto"
-                  value={form.developerNotes}
-                  onChange={(event) => setForm((current) => (
-                    current ? { ...current, developerNotes: event.target.value } : current
-                  ))}
-                  ariaLabel="Relation developer notes"
-                  rows={4}
-                />
-              </FormField>
-
-              <FormHelpEndUserEditor
-                helpKey={dataHelpRelationKey(objectName, row.key)}
-                subjectLabel={row.key}
+              )}
+              <PropertiesSummaryItem label={t('dataStudio.relation.kindLabel')} value={kindLabel} />
+              <PropertiesSummaryItem
+                label={t('dataStudio.relationProps.nature')}
+                value={t(`dataStudio.relationProps.nature.${row.nature}`)}
               />
-            </div>
-
-            {row.nature !== 'physical' ? (
-              <FormSection
-                title="Cube dimension"
-                ink="accent"
-                divided
-                hint="Marks this association as a ROLAP dimension for star-schema pivot. Declare a hierarchy or attributes."
-              >
-                <div className="grid w-full min-w-0 grid-cols-2 gap-3">
-                  <FormField label="Dimension" className="col-span-2 min-w-0 w-full">
-                    <UiCheckbox
-                      size="sm"
-                      checked={form.cubeDimensionEnabled}
-                      onChange={(event) => setForm((current) => (
-                        current ? { ...current, cubeDimensionEnabled: event.target.checked } : current
-                      ))}
-                    >
-                      Use as cube dimension
-                    </UiCheckbox>
-                  </FormField>
-                  <FormField label="Time dimension" className="col-span-2 min-w-0 w-full">
-                    <UiCheckbox
-                      size="sm"
-                      checked={form.cubeIsTimeDimension}
-                      disabled={!form.cubeDimensionEnabled}
-                      onChange={(event) => setForm((current) => (
-                        current ? { ...current, cubeIsTimeDimension: event.target.checked } : current
-                      ))}
-                    >
-                      Time dimension (semi-additive lastNonEmpty)
-                    </UiCheckbox>
-                  </FormField>
-                  <FormField label="Hierarchy name" className="min-w-0 w-full">
-                    <UiInput
-                      size="sm"
-                      aiAssist={false}
-                      className="block w-full min-w-0"
-                      value={form.cubeHierarchyName}
-                      disabled={!form.cubeDimensionEnabled}
-                      onChange={(event) => setForm((current) => (
-                        current ? { ...current, cubeHierarchyName: event.target.value } : current
-                      ))}
-                      ariaLabel="Cube hierarchy name"
-                      placeholder="Default"
-                    />
-                  </FormField>
-                  <FormField
-                    label="Hierarchy levels"
-                    hint="Comma-separated target column names, coarse to fine."
-                    className="min-w-0 w-full"
-                  >
-                    <UiInput
-                      size="sm"
-                      aiAssist={false}
-                      className="block w-full min-w-0"
-                      value={form.cubeHierarchyLevels}
-                      disabled={!form.cubeDimensionEnabled}
-                      onChange={(event) => setForm((current) => (
-                        current ? { ...current, cubeHierarchyLevels: event.target.value } : current
-                      ))}
-                      ariaLabel="Cube hierarchy levels"
-                      placeholder="region, city"
-                    />
-                  </FormField>
-                  <FormField
-                    label="Attributes"
-                    hint="Comma-separated target columns that are not hierarchy levels."
-                    className="col-span-2 min-w-0 w-full"
-                  >
-                    <UiInput
-                      size="sm"
-                      aiAssist={false}
-                      className="block w-full min-w-0"
-                      value={form.cubeAttributes}
-                      disabled={!form.cubeDimensionEnabled}
-                      onChange={(event) => setForm((current) => (
-                        current ? { ...current, cubeAttributes: event.target.value } : current
-                      ))}
-                      ariaLabel="Cube dimension attributes"
-                      placeholder="code, iso"
-                    />
-                  </FormField>
-                </div>
-              </FormSection>
-            ) : null}
-
-            <AssociationHistoryFields
-              value={form.history}
-              onChange={(history) => setForm((current) => (
-                current ? { ...current, history } : current
-              ))}
+              <PropertiesSummaryItem
+                label={t('dataStudio.relation.physical.from')}
+                value={splitLines(row.fromLabel)}
+                code
+              />
+              <PropertiesSummaryItem
+                label={t('dataStudio.relation.physical.to')}
+                value={splitLines(row.toLabel)}
+                code
+              />
+              {row.cascadeLabel ? (
+                <PropertiesSummaryItem
+                  label={t('dataStudio.relation.physical.rules')}
+                  value={splitLines(row.cascadeLabel)}
+                  code
+                />
+              ) : null}
+              {associationAs ? (
+                <PropertiesSummaryItem label={t('dataStudio.relation.alias')} value={associationAs} code />
+              ) : null}
+              {foreignKey ? (
+                <PropertiesSummaryItem label={t('dataStudio.relation.foreignKey')} value={foreignKey} code />
+              ) : null}
+              {throughLines ? (
+                <PropertiesSummaryItem label={t('dataStudio.relation.throughModel')} value={throughLines} code />
+              ) : null}
+            </>
+          )}
+        >
+          <div className="flex min-w-0 items-start gap-3">
+            <FormField
+              label={t('dataStudio.props.displayName')}
+              hint={t('dataStudio.relationProps.displayNameHint')}
+              className="min-w-0 flex-1"
+            >
+              <UiInput
+                size="sm"
+                aiAssist={false}
+                className="block w-full min-w-0"
+                value={form.displayLabel}
+                onChange={(event) => patch({ displayLabel: event.target.value })}
+                placeholder={row.name}
+                ariaLabel={t('dataStudio.props.displayName')}
+              />
+            </FormField>
+            <PropertiesIconField
+              icon={form.icon}
+              hint={t('dataStudio.relationProps.iconHint')}
+              iconClassName="text-violet-600"
+              onChoose={() => setIconPickerOpen(true)}
+              onClear={() => patch({ icon: '' })}
             />
-
-            {!isBelongsTo ? (
-              <div className="grid w-full min-w-0 grid-cols-2 gap-3">
-                <FormField
-                  label="Form Widget"
-                  hint={`Same catalog as Sandbox → Relations for this kind. Auto uses ${autoWidgetLabel}.`}
-                  className="col-span-1 min-w-0 w-full"
-                >
-                  <UiSelect
-                    size="sm"
-                    className="block w-full min-w-0"
-                    value={resolvedFormWidget || RELATION_FORM_WIDGET_AUTO_SELECT_VALUE}
-                    onChange={(event) => {
-                      const raw = event.target.value;
-                      const next = (
-                        raw === RELATION_FORM_WIDGET_AUTO_SELECT_VALUE
-                          ? ''
-                          : resolveRelationFormWidgetForKind(
-                            kindHint,
-                            raw as RelationFormWidget,
-                          )
-                      );
-                      setForm((current) => (
-                        current ? { ...current, formWidget: next } : current
-                      ));
-                    }}
-                    ariaLabel="Relation form widget"
-                  >
-                    <option value={RELATION_FORM_WIDGET_AUTO_SELECT_VALUE}>
-                      {`Auto (${autoWidgetLabel})`}
-                    </option>
-                    {widgetOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </UiSelect>
-                </FormField>
-              </div>
-            ) : null}
-
-            {isBelongsTo ? (
-              <EdgeModelRelationTargetFilterEditor
-                targetColumns={targetColumns}
-                value={form.targetFilter}
-                onChange={(targetFilter) => setForm((current) => (
-                  current ? { ...current, targetFilter } : current
-                ))}
-                divided
-              />
-            ) : null}
           </div>
 
-          <aside className="flex w-1/4 min-w-0 max-w-[25%] shrink-0 flex-col gap-3 overflow-x-hidden overflow-y-auto border-s border-slate-200 bg-slate-50/50 px-3 py-3 [&_>_*]:w-full">
-            <SummaryRow label="Name" value={row.name} mono />
-            <SummaryRow label="Resolved label" value={resolvedLabel} />
-            {!isBelongsTo ? (
-              <SummaryRow label="Form widget" value={selectedWidgetLabel} />
-            ) : (
-              <SummaryRow label="Allowed rows" value={targetFilterSummary} mono stackedRules />
-            )}
-            <SummaryRow label="Type" value={row.kindLabel} />
-            <div className="flex w-full min-w-0 flex-col gap-[2px]">
-              <span className="ps-[4px] text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                Nature
-              </span>
-              <div className="flex min-h-[2.125rem] items-center rounded-md border border-slate-200 bg-white px-2 py-1.5">
-                <span
-                  className={cn(
-                    'inline-flex rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide',
-                    schemaRelationLabelClassName(row.nature),
-                  )}
+          <div className={PROPERTIES_FIELD_GRID_CLASS}>
+            <FormField
+              label={t('dataStudio.props.devNotes')}
+              hint={t('dataStudio.props.devNotesHint')}
+              className="min-w-0"
+            >
+              <UiTextarea
+                size="sm"
+                aiAssist={false}
+                className="block w-full min-w-0 resize-none !overflow-y-auto"
+                value={form.developerNotes}
+                onChange={(event) => patch({ developerNotes: event.target.value })}
+                ariaLabel={t('dataStudio.props.devNotes')}
+                rows={4}
+              />
+            </FormField>
+            <FormHelpEndUserEditor
+              helpKey={dataHelpRelationKey(objectName, row.key)}
+              subjectLabel={row.name}
+            />
+          </div>
+
+          {!isBelongsTo ? (
+            <div className={PROPERTIES_FIELD_GRID_CLASS}>
+              <FormField
+                label={t('dataStudio.props.formWidget')}
+                hint={t('dataStudio.relationProps.widgetHint')}
+                className="min-w-0"
+              >
+                <UiSelect
+                  size="sm"
+                  className="block w-full min-w-0"
+                  value={resolvedFormWidget || RELATION_FORM_WIDGET_AUTO_SELECT_VALUE}
+                  onChange={(event) => {
+                    const raw = event.target.value;
+                    patch({
+                      formWidget: raw === RELATION_FORM_WIDGET_AUTO_SELECT_VALUE
+                        ? ''
+                        : resolveRelationFormWidgetForKind(kindHint, raw as RelationFormWidget),
+                    });
+                  }}
+                  ariaLabel={t('dataStudio.props.formWidget')}
                 >
-                  {natureLabel(row.nature)}
-                </span>
-              </div>
+                  <option value={RELATION_FORM_WIDGET_AUTO_SELECT_VALUE}>{autoWidgetLabel}</option>
+                  {widgetOptions.map((option) => (
+                    <option key={option.value} value={option.value}>{widgetLabel(option.value)}</option>
+                  ))}
+                </UiSelect>
+              </FormField>
             </div>
-            <SummaryRow label="From" value={row.fromLabel} mono />
-            <SummaryRow label="To" value={row.toLabel} mono />
-            {row.cascadeLabel ? (
-              <SummaryRow label="Cascade" value={row.cascadeLabel} mono stackedRules />
-            ) : null}
-            {associationAs ? (
-              <SummaryRow label="Include alias" value={associationAs} mono />
-            ) : null}
-            {foreignKey ? (
-              <SummaryRow label="Foreign key" value={foreignKey} mono />
-            ) : null}
-            {throughLabel ? (
-              <SummaryRow label="Through" value={throughLabel} mono />
-            ) : null}
-          </aside>
-        </div>
+          ) : (
+            <EdgeModelRelationTargetFilterEditor
+              targetColumns={targetColumns}
+              value={form.targetFilter}
+              onChange={(targetFilter) => patch({ targetFilter })}
+              divided
+            />
+          )}
+
+          {row.nature !== 'physical' ? (
+            <FormSection
+              title={t('dataStudio.relationProps.dimension')}
+              divided
+              hint={t('dataStudio.relationProps.dimensionHint')}
+            >
+              <div className={PROPERTIES_FIELD_GRID_CLASS}>
+                <UiCheckbox
+                  size="sm"
+                  className="sm:col-span-2"
+                  checked={form.cubeDimensionEnabled}
+                  onChange={(event) => patch({ cubeDimensionEnabled: event.target.checked })}
+                >
+                  {t('dataStudio.relationProps.dimensionCheck')}
+                </UiCheckbox>
+                <UiCheckbox
+                  size="sm"
+                  className="sm:col-span-2"
+                  checked={form.cubeIsTimeDimension}
+                  disabled={!form.cubeDimensionEnabled}
+                  onChange={(event) => patch({ cubeIsTimeDimension: event.target.checked })}
+                >
+                  {t('dataStudio.relationProps.timeCheck')}
+                </UiCheckbox>
+                <FormField label={t('dataStudio.relationProps.hierarchyName')} className="min-w-0">
+                  <UiInput
+                    size="sm"
+                    aiAssist={false}
+                    className="block w-full min-w-0"
+                    value={form.cubeHierarchyName}
+                    disabled={!form.cubeDimensionEnabled}
+                    onChange={(event) => patch({ cubeHierarchyName: event.target.value })}
+                    ariaLabel={t('dataStudio.relationProps.hierarchyName')}
+                    placeholder="Default"
+                  />
+                </FormField>
+                <FormField
+                  label={t('dataStudio.relationProps.hierarchyLevels')}
+                  hint={t('dataStudio.relationProps.hierarchyLevelsHint')}
+                  className="min-w-0"
+                >
+                  <UiInput
+                    size="sm"
+                    aiAssist={false}
+                    autoDir={false}
+                    dir="ltr"
+                    className="block w-full min-w-0 font-mono"
+                    value={form.cubeHierarchyLevels}
+                    disabled={!form.cubeDimensionEnabled}
+                    onChange={(event) => patch({ cubeHierarchyLevels: event.target.value })}
+                    ariaLabel={t('dataStudio.relationProps.hierarchyLevels')}
+                    placeholder="region, city"
+                  />
+                </FormField>
+                <FormField
+                  label={t('dataStudio.relationProps.attributes')}
+                  hint={t('dataStudio.relationProps.attributesHint')}
+                  className="min-w-0 sm:col-span-2"
+                >
+                  <UiInput
+                    size="sm"
+                    aiAssist={false}
+                    autoDir={false}
+                    dir="ltr"
+                    className="block w-full min-w-0 font-mono"
+                    value={form.cubeAttributes}
+                    disabled={!form.cubeDimensionEnabled}
+                    onChange={(event) => patch({ cubeAttributes: event.target.value })}
+                    ariaLabel={t('dataStudio.relationProps.attributes')}
+                    placeholder="code, iso"
+                  />
+                </FormField>
+                {dimensionIsEmpty ? (
+                  <p role="status" className="text-xs text-amber-700 sm:col-span-2">
+                    {t('dataStudio.relationProps.dimensionEmpty')}
+                  </p>
+                ) : null}
+              </div>
+            </FormSection>
+          ) : null}
+
+          <AssociationHistoryFields value={form.history} onChange={(history) => patch({ history })} />
+        </PropertiesPanelBody>
       </FloatingPanelShell>
 
       <NavigationIconPickerDialog
@@ -564,7 +467,7 @@ export const EdgeModelModelerRelationDialog: React.FC<EdgeModelModelerRelationDi
         selectedIcon={form.icon.trim() || undefined}
         onClose={() => setIconPickerOpen(false)}
         onSelect={(iconRef) => {
-          setForm((current) => (current ? { ...current, icon: iconRef } : current));
+          patch({ icon: iconRef });
           setIconPickerOpen(false);
         }}
       />

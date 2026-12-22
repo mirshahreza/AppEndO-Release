@@ -1,8 +1,10 @@
 import React from 'react';
 import { ChevronsDown, ChevronsUp } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import { AppSearchBox } from './AppSearchBox';
 import { FloatingPanelShell, type FloatingPanelShellHandle } from './FloatingPanelShell';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS } from './neutralTones';
 import { SideHintTooltip } from './SideHintTooltip';
 import {
   TOOLBOX_PANEL_DEFAULT_BOUNDS,
@@ -31,6 +33,7 @@ export type ToolboxPanelShellProps = SurfaceChromeProps & {
   titleIcon?: React.ReactNode;
   searchValue: string;
   onSearchChange: (value: string) => void;
+  /** Defaults to the translated "Search the toolbox" texts. */
   searchPlaceholder?: string;
   searchAriaLabel?: string;
   children: React.ReactNode;
@@ -78,8 +81,8 @@ export const ToolboxPanelShell = React.forwardRef<FloatingPanelShellHandle, Tool
   titleIcon,
   searchValue,
   onSearchChange,
-  searchPlaceholder = 'toolbox…',
-  searchAriaLabel = 'Search toolbox',
+  searchPlaceholder,
+  searchAriaLabel,
   children,
   bounds = TOOLBOX_PANEL_DEFAULT_BOUNDS,
   defaultWidth = 300,
@@ -106,57 +109,61 @@ export const ToolboxPanelShell = React.forwardRef<FloatingPanelShellHandle, Tool
   colorSource = 'accent',
   tone = 'slate',
   customColorHex,
-}, ref) => (
-  <FloatingPanelShell
-    ref={ref}
-    open={open}
-    onClose={onClose}
-    title={title}
-    titleIcon={titleIcon}
-    colorSource={colorSource}
-    tone={tone}
-    customColorHex={customColorHex}
-    bounds={bounds}
-    defaultWidth={defaultWidth}
-    defaultHeight={defaultHeight}
-    initialPosition={initialPosition}
-    minimizedAnchor={minimizedAnchor}
-    minimizedGap={minimizedGap}
-    minimizedBesideSelector={minimizedBesideSelector}
-    minimizedAboveSelector={minimizedAboveSelector}
-    restoredAnchor={restoredAnchor}
-    restoredGap={restoredGap}
-    restoredBeforeSelector={restoredBeforeSelector}
-    restoredBelowSelector={restoredBelowSelector}
-    restoredAboveSelector={restoredAboveSelector}
-    zIndexClassName={zIndexClassName}
-    enableMaximize={enableMaximize}
-    enableMinimize={enableMinimize}
-    showCloseButton={showCloseButton}
-    enableDrag={enableDrag}
-    enableResize={enableResize}
-    dragFromHeaderOnly={dragFromHeaderOnly}
-    borderClassName={borderClassName}
-    bodyClassName={cn(UI_CHROME_NO_SELECT_CLASS, '[&_input]:!select-none [&_textarea]:!select-none')}
-    headerClassName={TOOLBOX_PANEL_HEADER_CLASS}
-    titleClassName={TOOLBOX_PANEL_TITLE_CLASS}
-    headerBand={(
-      <div className={TOOLBOX_PANEL_SEARCH_HOST_CLASS}>
-        <AppSearchBox
-          value={searchValue}
-          onChange={onSearchChange}
-          placeholder={searchPlaceholder}
-          ariaLabel={searchAriaLabel}
-          className="!min-h-0 gap-1.5 px-2 py-1 [&>svg:first-child]:h-3 [&>svg:first-child]:w-3"
-        />
+}, ref) => {
+  const t = useOptionalCultureT();
+
+  return (
+    <FloatingPanelShell
+      ref={ref}
+      open={open}
+      onClose={onClose}
+      title={title}
+      titleIcon={titleIcon}
+      colorSource={colorSource}
+      tone={tone}
+      customColorHex={customColorHex}
+      bounds={bounds}
+      defaultWidth={defaultWidth}
+      defaultHeight={defaultHeight}
+      initialPosition={initialPosition}
+      minimizedAnchor={minimizedAnchor}
+      minimizedGap={minimizedGap}
+      minimizedBesideSelector={minimizedBesideSelector}
+      minimizedAboveSelector={minimizedAboveSelector}
+      restoredAnchor={restoredAnchor}
+      restoredGap={restoredGap}
+      restoredBeforeSelector={restoredBeforeSelector}
+      restoredBelowSelector={restoredBelowSelector}
+      restoredAboveSelector={restoredAboveSelector}
+      zIndexClassName={zIndexClassName}
+      enableMaximize={enableMaximize}
+      enableMinimize={enableMinimize}
+      showCloseButton={showCloseButton}
+      enableDrag={enableDrag}
+      enableResize={enableResize}
+      dragFromHeaderOnly={dragFromHeaderOnly}
+      borderClassName={borderClassName}
+      bodyClassName={cn(UI_CHROME_NO_SELECT_CLASS, '[&_input]:!select-none [&_textarea]:!select-none')}
+      headerClassName={TOOLBOX_PANEL_HEADER_CLASS}
+      titleClassName={TOOLBOX_PANEL_TITLE_CLASS}
+      headerBand={(
+        <div className={TOOLBOX_PANEL_SEARCH_HOST_CLASS}>
+          <AppSearchBox
+            value={searchValue}
+            onChange={onSearchChange}
+            placeholder={searchPlaceholder ?? t('toolboxPanel.searchPlaceholder')}
+            ariaLabel={searchAriaLabel ?? t('toolboxPanel.search')}
+            className="!min-h-0 gap-1.5 px-2 py-1 [&>svg:first-child]:h-3 [&>svg:first-child]:w-3"
+          />
+        </div>
+      )}
+    >
+      <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', className)}>
+        {children}
       </div>
-    )}
-  >
-    <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', className)}>
-      {children}
-    </div>
-  </FloatingPanelShell>
-));
+    </FloatingPanelShell>
+  );
+});
 
 ToolboxPanelShell.displayName = 'ToolboxPanelShell';
 
@@ -309,11 +316,11 @@ export const ToolboxPanelItem: React.FC<ToolboxPanelItemProps> = ({
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[11px] font-medium leading-tight text-slate-700">{label}</span>
+        <span className={cn('block truncate text-xs leading-tight', TEXT_DEFAULT_CLASS)}>{label}</span>
         {showInlineDescription ? (
           <span
             ref={descriptionRef}
-            className="mt-0.5 block truncate text-[10px] leading-tight text-slate-400"
+            className={cn('mt-0.5 block truncate text-xs leading-tight', TEXT_MUTED_CLASS)}
           >
             {trimmedDescription}
           </span>

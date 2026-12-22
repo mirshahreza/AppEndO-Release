@@ -227,7 +227,7 @@ describe('ServerFunctions settings dialog — full options payload', () => {
 
     const dialog = await screen.findByRole('dialog');
 
-    const inherit = within(dialog).getByLabelText(/Inherit Global Defaults/i);
+    const inherit = within(dialog).getByLabelText(/Use global defaults/i);
     expect(inherit).toBeChecked();
     fireEvent.click(inherit);
     expect(inherit).not.toBeChecked();
@@ -240,8 +240,8 @@ describe('ServerFunctions settings dialog — full options payload', () => {
     fireEvent.change(selects[3], { target: { value: '5000' } });
 
     fireEvent.click(within(dialog).getByLabelText(/Enable execution logs/i));
-    fireEvent.click(within(dialog).getByLabelText(/Enable Edge Caching for this GET method/i));
-    fireEvent.click(within(dialog).getByLabelText('By Param'));
+    fireEvent.click(within(dialog).getByLabelText(/Cache the response of this API/i));
+    fireEvent.click(within(dialog).getByLabelText('Separate for each set of parameters'));
 
     const ttlInput = within(dialog).getByLabelText('TTL');
     fireEvent.change(ttlInput, { target: { value: '180' } });
@@ -252,7 +252,7 @@ describe('ServerFunctions settings dialog — full options payload', () => {
     expect(within(dialog).queryByLabelText('Change reason ask')).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Manage reasons' })).not.toBeInTheDocument();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save Settings' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save settings' }));
 
     await waitFor(() => {
       expect(apiFetchMock).toHaveBeenCalledWith(
@@ -298,7 +298,7 @@ describe('ServerFunctions settings dialog — full options payload', () => {
     expect(JSON.parse(String(draftCall?.[1]?.body))).toMatchObject({ kind: 'server-function', item: { name: 'settings-probe', path: '/api/custom/settings-probe' } });
     expect(within(dialog).getByLabelText('Summary')).toHaveValue('Checks the probe.');
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save Settings' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save settings' }));
     await waitFor(() => {
       expect(apiFetchMock).toHaveBeenCalledWith(
         `/api/functions/${encodeURIComponent(FUNCTION_ID)}`,

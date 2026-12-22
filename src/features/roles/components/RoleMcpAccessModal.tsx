@@ -1,15 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import * as LucideIcons from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { Save, ShieldAlert, X } from 'lucide-react';
-import { useCultureT } from '../../../core/culture/CultureContext';
+import { Loader2, Plug, Save, ShieldAlert, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import type { RoleMcpGrantInput } from '../../../shared/api/contracts/ai/mcpAccess';
 import {
   useAiMcpAccessCatalogQuery,
   useRoleMcpGrantsQuery,
 } from '../../../shared/api/queries/aiMcpAccess';
-import { AppButton, CreateEditModalShell, UiCheckboxChoice } from '../../../shared/ui';
-import { AppSurfaceBox } from '../../../shared/ui/AppSurfaceBox';
+import { AppButton, CreateEditModalShell, FormSection, QueryErrorPanel, UiCheckboxChoice } from '../../../shared/ui';
+import {
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import type { RoleRecord } from '../types';
 
 const toPascalCase = (name: string): string =>
@@ -47,7 +52,7 @@ export const RoleMcpAccessModal: React.FC<RoleMcpAccessModalProps> = ({
   onClose,
   onSubmit,
 }) => {
-  const t = useCultureT();
+  const t = useOptionalCultureT();
   const roleName = role?.name ?? null;
   const catalogQuery = useAiMcpAccessCatalogQuery(open);
   const grantsQuery = useRoleMcpGrantsQuery(roleName, open);
@@ -85,52 +90,78 @@ export const RoleMcpAccessModal: React.FC<RoleMcpAccessModalProps> = ({
 
   if (!open || !role) return null;
 
-  const loadError = catalogQuery.isError
-    ? (catalogQuery.error instanceof Error ? catalogQuery.error.message : t('roles.mcpAccess.loadCatalogFailed'))
+  const loadErrorKey = catalogQuery.isError
+    ? 'roles.mcpAccess.loadCatalogFailed'
     : grantsQuery.isError
-      ? (grantsQuery.error instanceof Error ? grantsQuery.error.message : t('roles.mcpAccess.loadGrantsFailed'))
+      ? 'roles.mcpAccess.loadGrantsFailed'
       : null;
 
   const isLoading = catalogQuery.isLoading || grantsQuery.isLoading;
   const externalServers = (catalogQuery.data?.mcpServers ?? []).filter((server) => server.resourceKind === 'external_mcp');
   const pluginServers = (catalogQuery.data?.mcpServers ?? []).filter((server) => server.resourceKind === 'plugin_mcp');
 
+  const title = t('roles.mcpAccess.title');
+
   return (
     <CreateEditModalShell
       size="3xl"
-      title={t('roles.mcpAccess.title', { name: role.name })}
+      title={(
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <Plug className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden />
+          {title}
+        </span>
+      )}
+      ariaLabel={title}
+      subtitle={<bdi className={`text-xs font-semibold ${TEXT_STRONG_CLASS}`}>{role.name}</bdi>}
       onClose={onClose}
+      closeOnEscape={!isSaving}
+      showCloseButton={!isSaving}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose}>
+          <AppButton intent="cancel" size="sm" onClick={onClose} disabled={isSaving}>
             <X className="h-3.5 w-3.5" />
             {t('actions.cancel')}
           </AppButton>
           <AppButton
             intent="primary"
+            size="sm"
             onClick={onSubmit}
-            disabled={isSaving || isLoading || Boolean(loadError) || adminBypass}
+            disabled={isSaving || isLoading || Boolean(loadErrorKey) || adminBypass}
           >
-            <Save className="h-3.5 w-3.5" />
+            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             {isSaving ? t('actions.saving') : t('actions.save')}
           </AppButton>
         </>
       )}
     >
       {adminBypass ? (
-        <div className="mb-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <div className={`mb-3 flex items-start gap-2 text-xs ${TEXT_DEFAULT_CLASS}`}>
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
           <p>{t('roles.mcpAccess.adminBypass')}</p>
         </div>
       ) : null}
 
+      {editError ? (
+        <p role="alert" className="mb-3 text-xs font-semibold text-rose-600"><bdi>{editError}</bdi></p>
+      ) : null}
+
       {isLoading ? (
-        <p className="text-xs text-slate-400">{t('roles.mcpAccess.loading')}</p>
-      ) : loadError ? (
-        <p className="text-xs font-semibold text-red-600">{loadError}</p>
+        <p role="status" className={`flex items-center gap-2 text-xs ${TEXT_MUTED_CLASS}`}>
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          {t('roles.mcpAccess.loading')}
+        </p>
+      ) : loadErrorKey ? (
+        <QueryErrorPanel
+          message={t(loadErrorKey)}
+          onRetry={() => {
+            if (catalogQuery.isError) void catalogQuery.refetch();
+            if (grantsQuery.isError) void grantsQuery.refetch();
+          }}
+          isRetrying={catalogQuery.isFetching || grantsQuery.isFetching}
+        />
       ) : (
         <div className="flex flex-col gap-3">
-          <AppSurfaceBox title={t('roles.mcpAccess.builtinPacks')} tone="indigo">
+          <FormSection title={t('roles.mcpAccess.builtinPacks')}>
             <div className="flex flex-col gap-2">
               {(catalogQuery.data?.packs ?? []).map((pack) => {
                 const grant: RoleMcpGrantInput = { resourceKind: 'builtin_pack', resourceId: pack.id };
@@ -141,31 +172,31 @@ export const RoleMcpAccessModal: React.FC<RoleMcpAccessModalProps> = ({
                     checked={selectedKeys.has(grantKey(grant))}
                     disabled={adminBypass || isSaving}
                     onChange={(checked) => toggleGrant(grant, checked)}
-                    className="items-start rounded-md px-1 py-1 hover:bg-slate-50"
+                    className="items-start rounded-md px-1 py-1"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                      <span className={`flex items-center gap-1.5 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
                         {PackIcon ? <PackIcon className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" /> : null}
-                        {pack.label}
+                        <bdi>{pack.label}</bdi>
                         {pack.hasWriteTools ? (
-                          <span className="rounded bg-rose-50 px-1 py-0.5 text-[10px] font-semibold text-rose-700">
+                          <span className="text-xs font-semibold text-rose-700">
                             {t('roles.mcpAccess.writeBadge')}
                           </span>
                         ) : null}
                       </span>
                       {pack.description ? (
-                        <span className="mt-0.5 block text-[11px] text-slate-500">{pack.description}</span>
+                        <span className={`mt-0.5 block text-xs ${TEXT_MUTED_CLASS}`}><bdi>{pack.description}</bdi></span>
                       ) : null}
                     </span>
                   </UiCheckboxChoice>
                 );
               })}
             </div>
-          </AppSurfaceBox>
+          </FormSection>
 
-          <AppSurfaceBox title={t('roles.mcpAccess.externalServers')} tone="cyan">
+          <FormSection title={t('roles.mcpAccess.externalServers')} divided>
             {externalServers.length === 0 ? (
-              <p className="text-xs text-slate-400">{t('roles.mcpAccess.noExternalServers')}</p>
+              <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{t('roles.mcpAccess.noExternalServers')}</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {externalServers.map((server) => {
@@ -176,22 +207,22 @@ export const RoleMcpAccessModal: React.FC<RoleMcpAccessModalProps> = ({
                       checked={selectedKeys.has(grantKey(grant))}
                       disabled={adminBypass || isSaving}
                       onChange={(checked) => toggleGrant(grant, checked)}
-                      className="items-start rounded-md px-1 py-1 hover:bg-slate-50"
+                      className="items-start rounded-md px-1 py-1"
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block text-xs font-semibold text-slate-700">{server.label}</span>
-                        <span className="mt-0.5 block font-mono text-[10px] text-slate-400">{server.id}</span>
+                        <span className={`block text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}><bdi>{server.label}</bdi></span>
+                        <span className={`mt-0.5 block font-mono text-xs ${TEXT_MUTED_CLASS}`}><bdi>{server.id}</bdi></span>
                       </span>
                     </UiCheckboxChoice>
                   );
                 })}
               </div>
             )}
-          </AppSurfaceBox>
+          </FormSection>
 
-          <AppSurfaceBox title={t('roles.mcpAccess.packageServers')} tone="violet">
+          <FormSection title={t('roles.mcpAccess.packageServers')} divided>
             {pluginServers.length === 0 ? (
-              <p className="text-xs text-slate-400">{t('roles.mcpAccess.noPackageServers')}</p>
+              <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{t('roles.mcpAccess.noPackageServers')}</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {pluginServers.map((server) => {
@@ -202,12 +233,16 @@ export const RoleMcpAccessModal: React.FC<RoleMcpAccessModalProps> = ({
                       checked={selectedKeys.has(grantKey(grant))}
                       disabled={adminBypass || isSaving}
                       onChange={(checked) => toggleGrant(grant, checked)}
-                      className="items-start rounded-md px-1 py-1 hover:bg-slate-50"
+                      className="items-start rounded-md px-1 py-1"
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block text-xs font-semibold text-slate-700">{server.label}</span>
-                        <span className="mt-0.5 block text-[10px] text-slate-500">
-                          {server.sourcePluginId ? t('roles.mcpAccess.pluginPrefix', { id: server.sourcePluginId }) : server.id}
+                        <span className={`block text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}><bdi>{server.label}</bdi></span>
+                        <span className={`mt-0.5 block text-xs ${TEXT_MUTED_CLASS}`}>
+                          <bdi>
+                            {server.sourcePluginId
+                              ? interpolateOperationsTemplate(t('roles.mcpAccess.pluginPrefix'), { id: server.sourcePluginId })
+                              : server.id}
+                          </bdi>
                         </span>
                       </span>
                     </UiCheckboxChoice>
@@ -215,11 +250,9 @@ export const RoleMcpAccessModal: React.FC<RoleMcpAccessModalProps> = ({
                 })}
               </div>
             )}
-          </AppSurfaceBox>
+          </FormSection>
         </div>
       )}
-
-      {editError ? <p className="mt-2 text-xs font-semibold text-red-600">{editError}</p> : null}
     </CreateEditModalShell>
   );
 };

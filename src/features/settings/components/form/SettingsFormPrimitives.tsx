@@ -5,6 +5,7 @@ import {
   APP_TABLE_GRID_CARD_CLASS,
 } from '../../../../shared/ui/surfaceClasses';
 import { cn } from '../../../../lib/utils';
+import { FieldLabelProvider } from '../../../../shared/ui/fieldLabelContext';
 import { pageGuideProps } from '../../../../shared/ui/shell/pageGuide/pageGuide.attrs';
 import {
   getSettingsTypography,
@@ -327,7 +328,7 @@ export const SettingsField: React.FC<SettingsFieldProps> = ({
           labelClassName={labelClassName ?? typography.fieldLabel}
         />
       </div>
-      {children}
+      <FieldLabelProvider label={label}>{children}</FieldLabelProvider>
       {hint ? <p className={typography.fieldHint}>{hint}</p> : null}
     </div>
   );

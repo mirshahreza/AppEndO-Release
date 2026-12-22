@@ -4,6 +4,13 @@ import { cn } from '../../../lib/utils';
 import { NavigationIcon } from '../../../shared/lib/navigationIcons/NavigationIcon';
 import { PAGE_GUIDE_EN } from '../../../core/culture/translations/pageGuideEn';
 import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import {
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 import { useViewportTier } from '../../../shared/lib/useViewportTier';
 import { isCompactChromeTier } from '../../../shared/lib/viewportTokens';
 import type { ProductIdeaRecord } from '../../../shared/api/contracts/idea-foundry/types';
@@ -48,7 +55,9 @@ const EDITABLE_MARKDOWN_CLASS = cn(
 
 const EMPTY_MARKDOWN_CLASS = cn(
   'flex w-full min-w-0 flex-col items-start gap-1 rounded-md',
-  'border border-dashed border-slate-200 bg-white px-2.5 py-3 text-start',
+  'border border-dashed px-2.5 py-3 text-start',
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
   'transition-colors hover:border-slate-300 hover:bg-slate-50/80',
 );
 
@@ -141,10 +150,11 @@ const IdeaHeaderTitle: React.FC<{
       data-testid="idea-foundry-view-title"
       className={cn(
         'm-0 min-w-0 max-w-full flex-1 truncate rounded-sm bg-transparent text-start',
-        'cursor-text text-lg font-bold tracking-tight leading-none text-slate-800',
+        'cursor-text text-lg font-bold tracking-tight leading-none',
+        TEXT_STRONG_CLASS,
         'hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300',
       )}
-      title={`${title} — double-click to edit`}
+      title={interpolateOperationsTemplate(t('ideaFoundry.view.titleEditHint'), { title })}
       aria-label={title}
       onDoubleClick={startEdit}
       onKeyDown={(event) => {
@@ -160,7 +170,7 @@ const IdeaHeaderTitle: React.FC<{
 };
 
 const HOVER_EDIT_BUTTON_CLASS =
-  'opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100';
+  'transition-opacity [@media(hover:hover)]:opacity-0 group-hover:!opacity-100 group-focus-within:!opacity-100';
 
 const EditMarkdownButton: React.FC<{
   label: string;
@@ -213,7 +223,7 @@ const ClickableMarkdown: React.FC<{
         content={content}
         emptyFallback={(
           <span className={EMPTY_MARKDOWN_CLASS}>
-            <span className="text-xs font-semibold text-slate-600">{t(copy.emptyLabel)}</span>
+            <span className={cn('text-xs font-semibold', TEXT_SECONDARY_CLASS)}>{t(copy.emptyLabel)}</span>
           </span>
         )}
       />
@@ -236,8 +246,8 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
   const compact = isCompactChromeTier(useViewportTier());
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-white" data-testid="idea-foundry-view">
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-5">
+    <div className={cn('flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden', SURFACE_BG_CLASS)} data-testid="idea-foundry-view">
+      <div className={cn('flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2.5 sm:px-5', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
           <WorkspaceBackIcon
             ariaLabel={t('ideaFoundry.view.backAria')}
@@ -278,13 +288,12 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
 
       <div
         ref={containerRef}
-        className={cn('flex min-h-0 flex-1 flex-col overflow-hidden bg-white lg:flex-row', split.isResizing && 'select-none')}
+        className={cn('flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row', SURFACE_BG_CLASS, split.isResizing && 'select-none')}
       >
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
+        <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', SURFACE_BG_CLASS)}>
           <div className="min-h-0 flex-1 overflow-auto px-5 py-4" data-testid="idea-foundry-view-body">
             <FormSection
               title={t('ideaFoundry.view.spark')}
-              ink="accent"
               hint={t('ideaFoundry.view.sparkHint')}
               className="group"
               headerExtra={(
@@ -300,7 +309,7 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
             <div className={cn('grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2', FORM_SECTION_DIVIDED_CLASS)}>
               <div className="group min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="ps-[4px] text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  <p className={cn('ps-[4px] text-xs font-semibold uppercase tracking-wider', TEXT_SECONDARY_CLASS)}>
                     {t('ideaFoundry.view.frontOffice')}
                   </p>
                   <EditMarkdownButton
@@ -317,7 +326,7 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
               </div>
               <div className="group min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="ps-[4px] text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  <p className={cn('ps-[4px] text-xs font-semibold uppercase tracking-wider', TEXT_SECONDARY_CLASS)}>
                     {t('ideaFoundry.view.backOffice')}
                   </p>
                   <EditMarkdownButton

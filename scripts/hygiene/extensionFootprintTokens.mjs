@@ -22,6 +22,12 @@ const STEMS = {
   s12: fromCodes(115, 102, 116, 112),
 };
 
+/** Path segments of the retired packages, for the public export leak check. */
+export function retiredPackageSegments() {
+  const { s1, s2, s4, s5 } = STEMS;
+  return [s1, s2, `${s4}-${s5}s`, `${s4}${s5}s`];
+}
+
 const SEP = '[-_ ]?';
 
 function packageTokenSources() {

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import type { RecordEventReasonAsk, RecordEventReasonCapture } from '../api/contracts/record-events';
 import { hasAssignedReasonFolder } from '../api/contracts/record-events';
+import { formatDeleteErrorMessage } from '../api/mutationErrorMessage';
 import { ensureChangeReasonFolder } from '../api/queries/changeReasonFolder';
 import { ChangeReasonVocabManager } from './ChangeReasonVocabManager';
 import { FormField } from './FormSection';
@@ -79,6 +81,7 @@ export const ChangeReasonPolicyFields: React.FC<ChangeReasonPolicyFieldsProps> =
   folderTitle,
   disabled = false,
 }) => {
+  const t = useOptionalCultureT();
   const reasonOff = value.reasonAsk === 'off';
   const fieldsDisabled = disabled;
   const [managerOpen, setManagerOpen] = useState(false);
@@ -108,7 +111,7 @@ export const ChangeReasonPolicyFields: React.FC<ChangeReasonPolicyFieldsProps> =
       }
       setManagerOpen(true);
     } catch (error) {
-      setEnsureError(error instanceof Error ? error.message : 'Unable to open reason items for this API.');
+      setEnsureError(formatDeleteErrorMessage(error, t, 'changeReasonPolicy.itemsFailed'));
     } finally {
       setEnsuring(false);
     }
@@ -117,48 +120,48 @@ export const ChangeReasonPolicyFields: React.FC<ChangeReasonPolicyFieldsProps> =
   return (
     <>
       <FormField
-        label="Reason"
+        label={t('changeReasonPolicy.ask')}
         className="min-w-0 w-full"
-        hint="Ask without Track stores nothing. Applies to update, patch, and delete — not list, get, or create."
+        hint={t('changeReasonPolicy.askHint')}
       >
         <UiSelect
           size="sm"
-          ariaLabel="Change reason ask"
+          ariaLabel={t('changeReasonPolicy.ask')}
           value={value.reasonAsk}
           disabled={fieldsDisabled}
           onChange={(event) => onChange({ reasonAsk: event.target.value as RecordEventReasonAsk })}
         >
-          <option value="off">Off</option>
-          <option value="optional">Optional</option>
-          <option value="required">Required</option>
+          <option value="off">{t('changeReasonPolicy.ask.off')}</option>
+          <option value="optional">{t('changeReasonPolicy.ask.optional')}</option>
+          <option value="required">{t('changeReasonPolicy.ask.required')}</option>
         </UiSelect>
       </FormField>
-      <FormField label="Capture" className="min-w-0 w-full">
+      <FormField label={t('changeReasonPolicy.capture')} className="min-w-0 w-full">
         <UiSelect
           size="sm"
-          ariaLabel="Change reason capture"
+          ariaLabel={t('changeReasonPolicy.capture')}
           value={value.reasonCapture}
           disabled={fieldsDisabled || reasonOff}
           onChange={(event) => onChange({ reasonCapture: event.target.value as RecordEventReasonCapture })}
         >
-          <option value="both">Code and text</option>
-          <option value="code">Code only</option>
-          <option value="text">Text only</option>
+          <option value="both">{t('changeReasonPolicy.capture.both')}</option>
+          <option value="code">{t('changeReasonPolicy.capture.code')}</option>
+          <option value="text">{t('changeReasonPolicy.capture.text')}</option>
         </UiSelect>
       </FormField>
-      <FormField label="Include general" className="min-w-0 w-full">
+      <FormField label={t('changeReasonPolicy.general')} className="min-w-0 w-full">
         <UiCheckbox
           size="sm"
           checked={value.reasonIncludeGeneral}
           disabled={fieldsDisabled || reasonOff}
           onChange={(event) => onChange({ reasonIncludeGeneral: event.target.checked })}
         >
-          Add General reasons to the combo
+          {t('changeReasonPolicy.generalCheck')}
         </UiCheckbox>
       </FormField>
       <FormField
-        label="Reason items"
-        hint="Leaf reasons for this API only. General stays in Base Info."
+        label={t('changeReasonPolicy.items')}
+        hint={t('changeReasonPolicy.itemsHint')}
         className="min-w-0 w-full"
       >
         <ChangeReasonVocabManager
@@ -171,7 +174,7 @@ export const ChangeReasonPolicyFields: React.FC<ChangeReasonPolicyFieldsProps> =
           opening={ensuring}
         />
         {ensureError ? (
-          <p className="mt-1 text-xs text-rose-700">{ensureError}</p>
+          <p role="alert" className="mt-1 text-xs text-rose-700">{ensureError}</p>
         ) : null}
       </FormField>
     </>

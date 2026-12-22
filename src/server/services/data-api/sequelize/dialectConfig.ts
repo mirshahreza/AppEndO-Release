@@ -2,7 +2,8 @@ import path from 'path';
 import type { Options as SequelizeOptions } from 'sequelize';
 import type { StoredDataSource } from '../../../db/dataSourcesStore';
 import { appendoSequelizeProfilerOptions } from '../../../domain/perf/sequelizeQueryLogger';
-import { resolveEdgePoolLimits } from '../../../db/dbPoolConfig';
+import { resolveEdgeMssqlTimeouts, resolveEdgePoolLimits } from '../../../db/dbPoolConfig';
+import { transientDatabaseRetryOptions } from '../../../databaseDisconnectGuard';
 import { appendoConnectionName } from '../../../../shared/appendo/connectionName';
 
 const POSTGRES_DEFAULT_PORT = 5432;
@@ -57,6 +58,7 @@ export const buildSequelizeOptions = (source: StoredDataSource): SequelizeOption
   }
 
   const pool = resolveEdgePoolLimits();
+  const retry = transientDatabaseRetryOptions();
 
   if (dialect === 'sqlite') {
     return {
@@ -83,6 +85,7 @@ export const buildSequelizeOptions = (source: StoredDataSource): SequelizeOption
     const hasInstanceName = backslashIndex >= 0;
     const hostName = hasInstanceName ? rawHost.slice(0, backslashIndex) : rawHost;
     const instanceName = hasInstanceName ? rawHost.slice(backslashIndex + 1) : undefined;
+    const timeouts = resolveEdgeMssqlTimeouts();
 
     return {
       dialect: 'mssql',
@@ -93,11 +96,14 @@ export const buildSequelizeOptions = (source: StoredDataSource): SequelizeOption
       password: source.password || undefined,
       ...profiler,
       pool,
+      retry,
       dialectOptions: {
         options: {
           appName: appendoConnectionName('edge'),
           encrypt: source.encrypt !== false,
           trustServerCertificate: source.trustServerCertificate !== false,
+          connectTimeout: timeouts.connectTimeout,
+          requestTimeout: timeouts.requestTimeout,
           ...(instanceName ? { instanceName } : {}),
         },
       },
@@ -115,6 +121,7 @@ export const buildSequelizeOptions = (source: StoredDataSource): SequelizeOption
       password: source.password || undefined,
       ...profiler,
       pool,
+      retry,
       dialectOptions: {
         connectString,
       },
@@ -133,5 +140,6 @@ export const buildSequelizeOptions = (source: StoredDataSource): SequelizeOption
     password: source.password || undefined,
     ...profiler,
     pool,
+    retry,
   };
 };

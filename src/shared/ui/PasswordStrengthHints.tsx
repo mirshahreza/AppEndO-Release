@@ -10,6 +10,7 @@ import {
   type PasswordCriterionId,
   type PasswordStrengthLabel,
 } from '../lib/passwordStrength';
+import { TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS } from './neutralTones';
 
 const strengthKey = (suffix: string) => authPublicKey(`passwordStrength.${suffix}`);
 
@@ -38,8 +39,8 @@ export const PasswordStrengthHints: React.FC<PasswordStrengthHintsProps> = ({ pa
   const fillPercent = Math.round((strength.score / strength.maxScore) * 100);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 ps-[4px] text-[10px] leading-none">
-      <span className="shrink-0 font-semibold uppercase tracking-wider text-slate-500">{t(strengthKey('title'))}</span>
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 ps-[4px] text-xs leading-none">
+      <span className={cn('shrink-0 font-semibold uppercase tracking-wider', TEXT_MUTED_CLASS)}>{t(strengthKey('title'))}</span>
       <div className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-slate-200">
         <div
           className={cn('h-full rounded-full transition-all duration-200', passwordStrengthBarClass(strength.label))}
@@ -61,9 +62,9 @@ export const PasswordStrengthHints: React.FC<PasswordStrengthHintsProps> = ({ pa
             ) : (
               <Circle className="h-3 w-3 shrink-0 text-slate-300" aria-hidden />
             )}
-            <span className={criterion.met ? 'font-medium text-slate-600' : 'text-slate-400'}>
+            <bdi dir="ltr" className={criterion.met ? cn('font-medium', TEXT_SECONDARY_CLASS) : TEXT_MUTED_CLASS}>
               {criterion.shortLabel}
-            </span>
+            </bdi>
           </span>
         ))}
       </div>

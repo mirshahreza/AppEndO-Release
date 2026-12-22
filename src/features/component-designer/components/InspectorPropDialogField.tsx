@@ -1,7 +1,10 @@
 import * as React from 'react';
-import { MoreHorizontal } from 'lucide-react';
+import { Check, MoreHorizontal, Pencil, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { DesignerCodeEditorField } from '../../../shared/ui/DesignerFormFields';
-import { UiTextarea } from '../../../shared/ui';
+import { AppButton, UiTextarea } from '../../../shared/ui';
+import { SURFACE_BG_CLASS, TEXT_DEFAULT_CLASS, TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 import { DesignerDialog, DESIGNER_DIALOG_BODY_CLASS } from './dialogs/DesignerDialog';
 import { DesignerFieldRow } from './DesignerFieldRow';
 import {
@@ -14,10 +17,9 @@ type InspectorPropDialogFieldProps = {
   label: string;
   value: string;
   placeholder?: string;
-  dialogTitle: string;
   onChange: (value: string) => void;
   hideLabel?: boolean;
-  /** Returns an error message for invalid drafts (e.g. malformed JSON) — Apply is disabled while set. */
+  /** Returns the translation key of the problem in an invalid draft (e.g. malformed JSON) — Apply is disabled while set. */
   validate?: (draft: string) => string | null;
 };
 
@@ -25,14 +27,15 @@ export const InspectorPropDialogField: React.FC<InspectorPropDialogFieldProps> =
   label,
   value,
   placeholder,
-  dialogTitle,
   onChange,
   hideLabel = false,
   validate,
 }) => {
+  const t = useOptionalCultureT();
+  const editTitle = interpolateOperationsTemplate(t('designer.propDialog.editNamed'), { name: label });
   const [isOpen, setIsOpen] = React.useState(false);
   const [draft, setDraft] = React.useState(value);
-  const validationError = validate ? validate(draft) : null;
+  const validationErrorKey = validate ? validate(draft) : null;
 
   React.useEffect(() => {
     if (!isOpen) {
@@ -40,24 +43,26 @@ export const InspectorPropDialogField: React.FC<InspectorPropDialogFieldProps> =
     }
   }, [isOpen, value]);
 
-  const preview = value.trim() || placeholder || 'Not set';
+  const preview = value.trim() || placeholder || t('designer.propDialog.notSet');
 
   const editorControl = (
     <div className="flex min-w-0 items-center gap-1.5">
       <div
-        className={`min-w-0 flex-1 truncate rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-slate-50/80 px-2 py-1 ${INSPECTOR_TEXT_XS} text-slate-600`}
+        className={`min-w-0 flex-1 truncate rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-slate-50/80 px-2 py-1 ${INSPECTOR_TEXT_XS} ${TEXT_SECONDARY_CLASS}`}
         title={value.trim() || undefined}
       >
-        {preview}
+        <bdi>{preview}</bdi>
       </div>
-      <button
+      <AppButton
         type="button"
-        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-transparent text-slate-400 transition-colors hover:border-slate-200 hover:bg-slate-50 hover:text-slate-600"
-        aria-label={`Edit ${label.toLowerCase()}`}
+        size="icon-sm"
+        intent="utility"
+        aria-label={editTitle}
+        title={editTitle}
         onClick={() => setIsOpen(true)}
       >
         <MoreHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} />
-      </button>
+      </AppButton>
     </div>
   );
 
@@ -70,35 +75,35 @@ export const InspectorPropDialogField: React.FC<InspectorPropDialogFieldProps> =
       )}
 
       <DesignerDialog
-        title={dialogTitle}
+        title={editTitle}
+        titleIcon={<Pencil className="h-4 w-4 text-indigo-600" />}
         open={isOpen}
         onClose={() => setIsOpen(false)}
         surfaceClassName="max-w-xl"
         bodyClassName={DESIGNER_DIALOG_BODY_CLASS}
         footer={(
           <div className="flex items-center justify-end gap-2">
-            <button
+            <AppButton type="button" intent="cancel" size="sm" onClick={() => setIsOpen(false)}>
+              <X className="h-3.5 w-3.5" />
+              {t('actions.cancel')}
+            </AppButton>
+            <AppButton
               type="button"
-              className={`h-8 rounded-md border border-slate-300 px-3 ${INSPECTOR_TEXT_SM} font-semibold text-slate-600 hover:bg-slate-100`}
-              onClick={() => setIsOpen(false)}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={Boolean(validationError)}
-              className={`h-8 rounded-md bg-cyan-600 px-3 ${INSPECTOR_TEXT_SM} font-semibold text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:bg-slate-300`}
+              intent="primary"
+              size="sm"
+              disabled={Boolean(validationErrorKey)}
               onClick={() => {
                 onChange(draft);
                 setIsOpen(false);
               }}
             >
-              Apply
-            </button>
+              <Check className="h-3.5 w-3.5" />
+              {t('actions.apply')}
+            </AppButton>
           </div>
         )}
       >
-        <div className="bg-white p-[15px]">
+        <div className={`p-[15px] ${SURFACE_BG_CLASS}`} data-dialog-initial-focus="">
           {/*
             `validate` is only ever wired up for jsonEditor fields (InspectorPropFields /
             InspectorPropBindingControl both pass `validateJsonFieldDraft` here) — use it as the
@@ -108,7 +113,7 @@ export const InspectorPropDialogField: React.FC<InspectorPropDialogFieldProps> =
           */}
           {validate ? (
             <DesignerCodeEditorField
-              ariaLabel={dialogTitle}
+              ariaLabel={editTitle}
               language="json"
               editorHeight={180}
               lineNumbers={false}
@@ -116,7 +121,7 @@ export const InspectorPropDialogField: React.FC<InspectorPropDialogFieldProps> =
               fontSize={12}
               placeholder={placeholder}
               value={draft}
-              isInvalid={Boolean(validationError)}
+              isInvalid={Boolean(validationErrorKey)}
               onChange={(nextValue) => setDraft(nextValue)}
             />
           ) : (
@@ -125,14 +130,15 @@ export const InspectorPropDialogField: React.FC<InspectorPropDialogFieldProps> =
               placeholder={placeholder}
               onChange={(event) => setDraft(event.target.value)}
               autoDir={false}
+              dir="ltr"
               aiAssist={false}
-              className={`min-h-[180px] w-full resize-y rounded-md border bg-white px-3 py-2 font-mono ${INSPECTOR_TEXT_SM} text-slate-700 outline-none focus:ring-1 ${validationError ? 'border-red-300 focus:border-red-400 focus:ring-red-200' : 'border-slate-300 focus:border-cyan-400 focus:ring-cyan-200'}`}
-              ariaLabel={dialogTitle}
+              className={`min-h-[180px] w-full resize-y font-mono ${INSPECTOR_TEXT_SM} ${TEXT_DEFAULT_CLASS}`}
+              ariaLabel={editTitle}
               rows={8}
             />
           )}
-          {validationError ? (
-            <p className={`mt-1.5 ${INSPECTOR_TEXT_XS} font-medium text-red-600`}>{validationError}</p>
+          {validationErrorKey ? (
+            <p role="alert" className="mt-1.5 text-xs font-semibold text-rose-600">{t(validationErrorKey)}</p>
           ) : null}
         </div>
       </DesignerDialog>

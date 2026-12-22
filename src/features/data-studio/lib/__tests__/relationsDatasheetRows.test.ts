@@ -37,7 +37,7 @@ describe('buildRelationsDatasheetRows', () => {
     expect(rows[0]).toMatchObject({
       nature: 'both',
       name: 'product_category',
-      kindLabel: 'Belongs to',
+      kind: 'belongsTo',
       fromLabel: 'products.category_id',
       toLabel: 'base_info.id',
     });
@@ -67,9 +67,11 @@ describe('buildRelationsDatasheetRows', () => {
     expect(rows[0]).toMatchObject({
       nature: 'logical',
       name: 'roles',
-      kindLabel: 'Belongs to many',
-      fromLabel: 'users · via user_roles.user_id',
-      toLabel: 'roles · via user_roles.role_id',
+      kind: 'belongsToMany',
+      fromLabel: 'users',
+      fromVia: 'user_roles.user_id',
+      toLabel: 'roles',
+      toVia: 'user_roles.role_id',
     });
   });
 
@@ -100,9 +102,9 @@ describe('buildRelationsDatasheetRows', () => {
 
     expect(rows.map((row) => row.nature).sort()).toEqual(['logical', 'physical']);
     const physical = rows.find((row) => row.nature === 'physical');
-    expect(physical?.kindLabel).toBe('Belongs to');
+    expect(physical?.kind).toBe('belongsTo');
     const logical = rows.find((row) => row.nature === 'logical');
-    expect(logical?.kindLabel).toBe('Has many');
+    expect(logical?.kind).toBe('hasMany');
   });
 
   it('labels inbound physical FKs as Has many from the focus table', () => {
@@ -122,7 +124,7 @@ describe('buildRelationsDatasheetRows', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       nature: 'physical',
-      kindLabel: 'Has many',
+      kind: 'hasMany',
     });
   });
 
@@ -166,7 +168,7 @@ describe('buildRelationsDatasheetRows', () => {
     expect(rows[0]).toMatchObject({
       nature: 'logical',
       name: 'relatedContents',
-      kindLabel: 'Belongs to many',
+      kind: 'belongsToMany',
     });
   });
 });

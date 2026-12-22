@@ -1,4 +1,28 @@
+import type { RecordEventKind } from '../api/contracts/record-events';
 import { catalogLabelForReasonCode } from '../api/contracts/record-events/changeReasonVocab';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
+
+type LabelLookup = (key: string) => string;
+
+const EVENT_KIND_LABEL_KEY: Record<RecordEventKind, string> = {
+  created: 'recordEvents.kind.created',
+  deleted: 'recordEvents.kind.deleted',
+  'field.changed': 'recordEvents.kind.fieldChanged',
+  'status.changed': 'recordEvents.kind.statusChanged',
+  'association.added': 'recordEvents.kind.associationAdded',
+  'association.removed': 'recordEvents.kind.associationRemoved',
+  'access.denied': 'recordEvents.kind.accessDenied',
+  'config.changed': 'recordEvents.kind.configChanged',
+  'history.erased': 'recordEvents.kind.historyErased',
+  'history.archived': 'recordEvents.kind.historyArchived',
+  'agent.event': 'recordEvents.kind.agentEvent',
+};
+
+/** Readable event kind; an unknown code is shown as stored. */
+export const recordEventKindLabel = (kind: string, t: LabelLookup): string => {
+  const key = (EVENT_KIND_LABEL_KEY as Record<string, string | undefined>)[kind];
+  return key ? t(key) : kind;
+};
 
 export const formatRecordEventValue = (value: unknown): string => {
   if (value == null) return '—';
@@ -47,7 +71,15 @@ export type RecordEventStackedLabel = {
   subtitle: string | null;
 };
 
-const kindLabel = (kind: string | null | undefined): string => {
+const ACTOR_KIND_LABEL_KEY: Record<string, string> = {
+  workflow: 'recordEvents.actorKind.workflow',
+  agent: 'recordEvents.actorKind.agent',
+  system: 'recordEvents.actorKind.system',
+};
+
+const kindLabel = (kind: string | null | undefined, t?: LabelLookup): string => {
+  const key = kind ? ACTOR_KIND_LABEL_KEY[kind] : undefined;
+  if (t && key) return t(key);
   if (kind === 'workflow') return 'Workflow';
   if (kind === 'agent') return 'Agent';
   if (kind === 'system') return 'System';
@@ -84,7 +116,7 @@ export const recordEventActorStackedLabel = (item: {
   actorDisplayName?: string | null;
   actingAsUsername?: string | null;
   actingAsDisplayName?: string | null;
-}): RecordEventStackedLabel => {
+}, t?: LabelLookup): RecordEventStackedLabel => {
   if (item.actorKind === 'system' || item.actorKind === 'workflow' || item.actorKind === 'agent') {
     const named = identityLine({
       displayName: item.actorDisplayName,
@@ -93,11 +125,11 @@ export const recordEventActorStackedLabel = (item: {
     });
     if (named.title !== '—') {
       return {
-        title: kindLabel(item.actorKind),
+        title: kindLabel(item.actorKind, t),
         subtitle: named.subtitle ? `${named.title} · ${named.subtitle}` : named.title,
       };
     }
-    return { title: kindLabel(item.actorKind), subtitle: null };
+    return { title: kindLabel(item.actorKind, t), subtitle: null };
   }
   const actor = identityLine({
     displayName: item.actorDisplayName,
@@ -111,7 +143,12 @@ export const recordEventActorStackedLabel = (item: {
       userId: item.actingAsUserId,
     });
     return {
-      title: `${actor.title} as ${target.title}`,
+      title: t
+        ? interpolateOperationsTemplate(t('recordEvents.actorKind.impersonation'), {
+          actor: actor.title,
+          target: target.title,
+        })
+        : `${actor.title} as ${target.title}`,
       subtitle: [actor.subtitle, target.subtitle].filter(Boolean).join(' → ') || null,
     };
   }
@@ -148,7 +185,8 @@ export const recordEventReasonStackedLabel = (item: {
 /** Inclusive local-day bound for GET `/api/record-events?from=&to=`. */
 export const recordEventDateBound = (value: string, edge: 'start' | 'end'): string | undefined => {
   const trimmed = value.trim();
-  if (!trimmed) return undefined;
+  // A half-typed date is not a bound yet.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return undefined;
   const suffix = edge === 'start' ? 'T00:00:00' : 'T23:59:59.999';
   const parsed = new Date(`${trimmed}${suffix}`);
   if (Number.isNaN(parsed.getTime())) return undefined;

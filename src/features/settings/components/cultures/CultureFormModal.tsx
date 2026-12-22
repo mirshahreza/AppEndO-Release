@@ -1,11 +1,22 @@
 import React, { useEffect, useMemo } from 'react';
-import { Plus, Save, X } from 'lucide-react';
+import { Languages, Plus, Save } from 'lucide-react';
 import type { PlatformCulturePack } from '../../../../shared/api/contracts/platform/cultures';
 import { loadCultureFonts } from '../../../../core/culture/cultureFontLoader';
 import { isWebFontId } from '../../../../core/culture/platformWebFontRegistry';
-import { AppButton, CreateEditModalShell, UiAutocomplete, UiSelect } from '../../../../shared/ui';
+import { CreateEditModalShell, UiAutocomplete, UiSelect } from '../../../../shared/ui';
+import { TEXT_DEFAULT_CLASS } from '../../../../shared/ui/neutralTones';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import { cn } from '../../../../lib/utils';
 import { SETTINGS_FORM_GROUP_BODY_STACK_CLASS, SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS, SETTINGS_CONTROL_CLASS, SETTINGS_SUBSECTION_LABEL_CLASS, SettingsLabelInfoRow } from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogNotLoaded,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  isolateText,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 import {
   applyDerivedCulturePack,
   CULTURE_CALENDAR_OPTIONS,
@@ -25,6 +36,9 @@ type Props = {
   mode: CultureFormMode;
   form: PlatformCulturePack;
   formError: string | null;
+  isSaving: boolean;
+  /** False until the saved cultures arrive: saving then would replace the whole list. */
+  settingsReady: boolean;
   existingPackIds: string[];
   onClose: () => void;
   onChange: (next: PlatformCulturePack) => void;
@@ -33,20 +47,23 @@ type Props = {
 
 const fieldClass = 'flex flex-col gap-[2px]';
 
-export const CultureFormModal: React.FC<Props> = ({
-  open,
+/** The form hooks run only while the dialog is open, so they live in their own component. */
+export const CultureFormModal: React.FC<Props> = ({ open, ...props }) => (
+  open ? <CultureFormDialog {...props} /> : null
+);
+
+const CultureFormDialog: React.FC<Omit<Props, 'open'>> = ({
   mode,
   form,
   formError,
+  isSaving,
+  settingsReady,
   existingPackIds,
   onClose,
   onChange,
   onApply,
 }) => {
-  if (!open) {
-    return null;
-  }
-
+  const t = useSettingsFormT();
   const translationBundleId = deriveTranslationBundleId(form.id, form.locale);
   const reservedIds = mode === 'create'
     ? existingPackIds
@@ -82,8 +99,10 @@ export const CultureFormModal: React.FC<Props> = ({
     });
   }, [selectedFont]);
   const timezoneItems = useMemo(
-    () => toDesignerAutocompleteTimezoneItems(resolveCultureTimezoneOptions(form.defaultTimezone)),
-    [form.defaultTimezone],
+    () => toDesignerAutocompleteTimezoneItems(resolveCultureTimezoneOptions(form.defaultTimezone).map((option) => (
+      option.value ? option : { ...option, label: t('settings.cultures.form.timezoneNotSet') }
+    ))),
+    [form.defaultTimezone, t],
   );
   const localeItems = useMemo(
     () => toDesignerAutocompleteLocaleItems(buildCultureLocaleOptions(form.locale)),
@@ -101,47 +120,46 @@ export const CultureFormModal: React.FC<Props> = ({
   };
 
   const displayLabel = resolveCultureDisplayLabel(form);
+  const title = mode === 'create'
+    ? t('settings.cultures.form.createTitle')
+    : t('settings.cultures.editNamed', { name: isolateText(displayLabel || form.id) });
 
   return (
     <CreateEditModalShell
       size="2xl"
-      title={mode === 'create' ? 'Create Culture Combination' : `Edit ${displayLabel || 'Culture'}`}
-      onClose={onClose}
-      onBackdropClick={onClose}
+      title={<SettingsDialogTitle icon={<Languages className="h-4 w-4 text-cyan-600" />}>{title}</SettingsDialogTitle>}
+      ariaLabel={title}
+      {...settingsDialogCloseProps(isSaving, onClose)}
+      onBackdropClick={isSaving ? undefined : onClose}
       footer={(
-        <div className="flex justify-end gap-2">
-          <AppButton intent="cancel" onClick={onClose}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
-          </AppButton>
-          <AppButton intent="primary" onClick={() => { void onApply(); }}>
-            {mode === 'create' ? (
-              <Plus className="h-3.5 w-3.5" />
-            ) : (
-              <Save className="h-3.5 w-3.5" />
-            )}
-            {mode === 'create' ? 'Add' : 'Apply'}
-          </AppButton>
-        </div>
+        <>
+          <SettingsDialogCancelButton onClick={onClose} disabled={isSaving} />
+          <SettingsDialogSubmitButton
+            onClick={() => { void onApply(); }}
+            isBusy={isSaving}
+            disabled={!settingsReady}
+            icon={mode === 'create'
+              ? <Plus className="h-3.5 w-3.5" aria-hidden />
+              : <Save className="h-3.5 w-3.5" aria-hidden />}
+            label={t(mode === 'create' ? 'actions.create' : 'actions.save')}
+          />
+        </>
       )}
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
-        {formError ? (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            {formError}
-          </div>
-        ) : null}
+        {settingsReady ? <SettingsDialogError message={formError} /> : <SettingsDialogNotLoaded />}
 
         <div className={SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS}>
-          <div className={cn(fieldClass, 'md:col-span-2')}>
+          <div className={cn(fieldClass, 'sm:col-span-2')}>
             <label className={SETTINGS_SUBSECTION_LABEL_CLASS}>
-              Locale
+              {t('settings.cultures.form.locale')}
             </label>
             <UiAutocomplete
               value={form.locale}
               items={localeItems}
               onChange={(event) => update('locale', event.target.value)}
-              placeholder="BCP-47 locale…"
+              placeholder={t('settings.cultures.form.localePlaceholder')}
+              ariaLabel={t('settings.cultures.form.locale')}
               size="sm"
               className={SETTINGS_CONTROL_CLASS}
               closeOnSelect
@@ -150,45 +168,48 @@ export const CultureFormModal: React.FC<Props> = ({
 
           <div className={fieldClass}>
             <label className={SETTINGS_SUBSECTION_LABEL_CLASS}>
-              Calendar
+              {t('settings.cultures.calendar')}
             </label>
             <UiSelect
               value={form.calendar}
+              ariaLabel={t('settings.cultures.calendar')}
               onChange={(event) => update('calendar', event.target.value as PlatformCulturePack['calendar'])}
               size="sm"
               className={SETTINGS_CONTROL_CLASS}
             >
               {CULTURE_CALENDAR_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
+                <option key={option.value} value={option.value}>{t(`settings.cultures.calendar.${option.value}`)}</option>
               ))}
             </UiSelect>
           </div>
 
           <div className={fieldClass}>
             <label className={SETTINGS_SUBSECTION_LABEL_CLASS}>
-              Direction
+              {t('settings.cultures.direction')}
             </label>
             <UiSelect
               value={form.direction}
+              ariaLabel={t('settings.cultures.direction')}
               onChange={(event) => update('direction', event.target.value as PlatformCulturePack['direction'])}
               size="sm"
               className={SETTINGS_CONTROL_CLASS}
             >
-              {CULTURE_DIRECTION_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
+              {CULTURE_DIRECTION_OPTIONS.map((direction) => (
+                <option key={direction} value={direction}>{t(`settings.cultures.form.direction.${direction}`)}</option>
               ))}
             </UiSelect>
           </div>
 
           <div className={fieldClass}>
             <label className={SETTINGS_SUBSECTION_LABEL_CLASS}>
-              Default Timezone
+              {t('settings.cultures.form.timezone')}
             </label>
             <UiAutocomplete
               value={form.defaultTimezone ?? ''}
               items={timezoneItems}
               onChange={(event) => update('defaultTimezone', event.target.value || undefined)}
-              placeholder="IANA timezone…"
+              placeholder={t('settings.cultures.form.timezonePlaceholder')}
+              ariaLabel={t('settings.cultures.form.timezone')}
               size="sm"
               className={SETTINGS_CONTROL_CLASS}
               closeOnSelect
@@ -197,31 +218,32 @@ export const CultureFormModal: React.FC<Props> = ({
 
           <div className={fieldClass}>
             <SettingsLabelInfoRow
-              label="Default Font"
-              labelInfo="Fonts are bundled with the culture — no external CDN fetch."
-              infoLabel="Default Font"
+              label={t('settings.cultures.form.font')}
+              labelInfo={t('settings.cultures.form.fontHint')}
+              infoLabel={t('settings.cultures.form.font')}
               labelClassName={SETTINGS_SUBSECTION_LABEL_CLASS}
               reserveInfoSlot={false}
             />
             <UiSelect
               value={selectedFontId}
+              ariaLabel={t('settings.cultures.form.font')}
               onChange={(event) => updateDefaultFont(event.target.value)}
               size="sm"
               className={SETTINGS_CONTROL_CLASS}
             >
               {fontOptions.map((font) => (
                 <option key={font.id} value={font.id}>
-                  {isWebFontId(font.id) ? `${font.label} (Uploaded)` : font.label}
+                  {isWebFontId(font.id) ? t('settings.cultures.form.fontUploaded', { name: font.label }) : font.label}
                 </option>
               ))}
             </UiSelect>
             {selectedFont ? (
-              <div
-                className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700"
+              <p
+                className={cn('mt-1 ps-[4px] text-sm', TEXT_DEFAULT_CLASS)}
                 style={{ fontFamily: `"${selectedFont.family}", ui-sans-serif, system-ui, sans-serif` }}
               >
-                The quick brown fox jumps over the lazy dog.
-              </div>
+                {t('settings.cultures.form.fontSample')}
+              </p>
             ) : null}
           </div>
         </div>

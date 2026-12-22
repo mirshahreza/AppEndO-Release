@@ -75,7 +75,7 @@ export const FeedbackInboxPageView: React.FC<FeedbackInboxPageViewProps> = ({ pa
                   <FeedbackTriageTools
                     ticket={page.selected}
                     disabled={page.busy}
-                    onChangeStatus={page.changeStatus}
+                    onChangeStatus={page.applyStatus}
                     onDraftStatus={(draft) => setStatusDraft({ ticketId: page.selected!.id, draft })}
                   />
                   <FeedbackTextTools ticket={page.selected} disabled={page.busy} />

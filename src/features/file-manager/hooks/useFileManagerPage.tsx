@@ -31,6 +31,9 @@ import {
   type FileManagerZipEntry,
 } from '../../../shared/api/queries/file-manager';
 import { formatQueryError } from '../../../shared/api/client';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import {
   useWorkspaceVerticalSplitPanel,
   WORKSPACE_SPLIT_PANEL_KEYS,
@@ -84,6 +87,7 @@ const findZipEntryInTree = (
 export type FileManagerPageModel = ReturnType<typeof useFileManagerPage>;
 
 export function useFileManagerPage() {
+  const t = useOptionalCultureT();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [scope, setScope] = useState<FileManagerScope>(FILE_MANAGER_DEFAULT_SCOPE);
@@ -546,11 +550,9 @@ export function useFileManagerPage() {
       });
       closeZipCreateModal();
       setZipSelectedEntryPath(created.path);
-      showToast('success', `${zipCreateMode === 'folder' ? 'Folder' : 'File'} created in zip.`);
+      showToast('success', t(zipCreateMode === 'folder' ? 'fileManager.dialog.folderCreated' : 'fileManager.dialog.fileCreated'));
     } catch (error) {
-      const message = formatQueryError(error, 'Failed to create zip entry.');
-      setActionError(message);
-      showToast('error', message);
+      setActionError(formatDeleteErrorMessage(error, t, 'fileManager.dialog.createFailed'));
     }
   }, [
     closeZipCreateModal,
@@ -562,6 +564,7 @@ export function useFileManagerPage() {
     zipCreateName,
     zipCreateParentPath,
     zipEditArchivePath,
+    t,
   ]);
 
   const openZipRenameModal = useCallback((entry: FileManagerZipEntryTarget) => {
@@ -592,11 +595,9 @@ export function useFileManagerPage() {
       setZipSelectedEntryPath((current) => (
         current ? remapZipInternalPathPrefix(current, zipRenameTarget.path, renamed.path) : renamed.path
       ));
-      showToast('success', 'Zip entry renamed.');
+      showToast('success', t('fileManager.dialog.renamed'));
     } catch (error) {
-      const message = formatQueryError(error, 'Failed to rename zip entry.');
-      setActionError(message);
-      showToast('error', message);
+      setActionError(formatDeleteErrorMessage(error, t, 'fileManager.dialog.renameFailed'));
     }
   }, [
     closeZipRenameModal,
@@ -606,6 +607,7 @@ export function useFileManagerPage() {
     zipEditArchivePath,
     zipRenameName,
     zipRenameTarget,
+    t,
   ]);
 
   const openZipDeleteModal = useCallback((entry: FileManagerZipEntryTarget) => {
@@ -636,11 +638,9 @@ export function useFileManagerPage() {
       )) {
         setZipSelectedEntryPath(null);
       }
-      showToast('success', 'Zip entry deleted.');
+      showToast('success', t('fileManager.dialog.deleted'));
     } catch (error) {
-      const message = formatQueryError(error, 'Failed to delete zip entry.');
-      setActionError(message);
-      showToast('error', message);
+      setActionError(formatDeleteErrorMessage(error, t));
     }
   }, [
     closeZipDeleteModal,
@@ -650,6 +650,7 @@ export function useFileManagerPage() {
     zipDeleteTarget,
     zipEditArchivePath,
     zipSelectedEntryPath,
+    t,
   ]);
 
   const handleZipDragStart = useCallback((entryPath: string) => {
@@ -688,25 +689,25 @@ export function useFileManagerPage() {
     setZipSelectedEntryPath((current) => (
       current ? remapZipInternalPathPrefix(current, sourcePath, moved.path) : moved.path
     ));
-    showToast('success', `Moved ${moved.name} inside zip.`);
-  }, [showToast]);
+    showToast('success', interpolateOperationsTemplate(t('fileManager.dialog.moved'), { name: moved.name }));
+  }, [showToast, t]);
 
   const handleZipMoveEntry = useCallback(async (
     sourcePath: string,
     destinationParentPath: string,
     overwrite = false,
-  ) => {
+  ): Promise<boolean> => {
     handleZipDragEnd();
 
     if (!zipEditArchivePath || !sourcePath || sourcePath === destinationParentPath) {
-      return;
+      return false;
     }
 
     if (
       isZipInternalDescendantPath(sourcePath, destinationParentPath)
       || getZipInternalParentPath(sourcePath) === destinationParentPath
     ) {
-      return;
+      return false;
     }
 
     const entryName = getZipInternalEntryName(sourcePath);
@@ -721,19 +722,29 @@ export function useFileManagerPage() {
         overwrite,
       });
       applyZipMovedEntry(sourcePath, moved);
+      return true;
     } catch (error) {
+      if (overwrite) {
+        // The replace dialog is open: the failure is shown there, not only as a toast.
+        setActionError(isFileManagerDestinationExistsError(error)
+          ? t('fileManager.dialog.replaceFailed')
+          : formatDeleteErrorMessage(error, t, 'fileManager.dialog.replaceFailed'));
+        return false;
+      }
       if (isFileManagerDestinationExistsError(error)) {
+        setActionError(null);
         setZipMoveConflict({
           kind: 'move',
           sourcePath,
           destinationParentPath,
           entryName,
         });
-        return;
+        return false;
       }
-      const message = formatQueryError(error, 'Failed to move zip entry.');
+      const message = formatDeleteErrorMessage(error, t, 'fileManager.dialog.moveFailed');
       setActionError(message);
       showToast('error', message);
+      return false;
     } finally {
       setZipMovingPath(null);
     }
@@ -744,15 +755,16 @@ export function useFileManagerPage() {
     scope,
     showToast,
     zipEditArchivePath,
+    t,
   ]);
 
   const handleZipImportFromWorkspace = useCallback(async (
     sourcePath: string,
     destinationParentPath: string,
     overwrite = false,
-  ) => {
+  ): Promise<boolean> => {
     if (!zipEditArchivePath || !sourcePath) {
-      return;
+      return false;
     }
 
     handleZipDragEnd();
@@ -767,24 +779,34 @@ export function useFileManagerPage() {
         overwrite,
       });
       setZipSelectedEntryPath(imported.path);
-      showToast('success', `Imported ${imported.name} into zip.`);
+      showToast('success', interpolateOperationsTemplate(t('fileManager.dialog.imported'), { name: imported.name }));
+      return true;
     } catch (error) {
+      if (overwrite) {
+        // The replace dialog is open: the failure is shown there, not only as a toast.
+        setActionError(isFileManagerDestinationExistsError(error)
+          ? t('fileManager.dialog.replaceFailed')
+          : formatDeleteErrorMessage(error, t, 'fileManager.dialog.replaceFailed'));
+        return false;
+      }
       if (isFileManagerDestinationExistsError(error)) {
+        setActionError(null);
         setZipMoveConflict({
           kind: 'import',
           sourcePath,
           destinationParentPath,
           entryName: getFileManagerEntryName(sourcePath),
         });
-        return;
+        return false;
       }
-      const message = formatQueryError(error, 'Failed to import file into zip.');
+      const message = formatDeleteErrorMessage(error, t, 'fileManager.dialog.importFailed');
       setActionError(message);
       showToast('error', message);
+      return false;
     } finally {
       setZipMovingPath(null);
     }
-  }, [handleZipDragEnd, importZipEntryMutation, scope, showToast, zipEditArchivePath]);
+  }, [handleZipDragEnd, importZipEntryMutation, scope, showToast, zipEditArchivePath, t]);
 
   const confirmZipMoveOverwrite = useCallback(async () => {
     if (!zipMoveConflict) {
@@ -792,27 +814,12 @@ export function useFileManagerPage() {
     }
 
     setActionError(null);
-    try {
-      if (zipMoveConflict.kind === 'import') {
-        await handleZipImportFromWorkspace(
-          zipMoveConflict.sourcePath,
-          zipMoveConflict.destinationParentPath,
-          true,
-        );
-      } else {
-        await handleZipMoveEntry(
-          zipMoveConflict.sourcePath,
-          zipMoveConflict.destinationParentPath,
-          true,
-        );
-      }
+    const replace = zipMoveConflict.kind === 'import' ? handleZipImportFromWorkspace : handleZipMoveEntry;
+    const replaced = await replace(zipMoveConflict.sourcePath, zipMoveConflict.destinationParentPath, true);
+    if (replaced) {
       setZipMoveConflict(null);
-    } catch (error) {
-      const message = formatQueryError(error, 'Failed to replace zip entry.');
-      setActionError(message);
-      showToast('error', message);
     }
-  }, [handleZipImportFromWorkspace, handleZipMoveEntry, showToast, zipMoveConflict]);
+  }, [handleZipImportFromWorkspace, handleZipMoveEntry, zipMoveConflict]);
 
   const handleEditorChange = useCallback((value: string | undefined) => {
     setEditorValue(value ?? '');
@@ -887,11 +894,9 @@ export function useFileManagerPage() {
       setExpandedPaths((current) => ({ ...current, [parentPath]: true }));
       await loadTreePath(parentPath);
       setSelectedPath(created.path);
-      showToast('success', `${createMode === 'folder' ? 'Folder' : 'File'} created.`);
+      showToast('success', t(createMode === 'folder' ? 'fileManager.dialog.folderCreated' : 'fileManager.dialog.fileCreated'));
     } catch (error) {
-      const message = formatQueryError(error, 'Failed to create entry.');
-      setActionError(message);
-      showToast('error', message);
+      setActionError(formatDeleteErrorMessage(error, t, 'fileManager.dialog.createFailed'));
     }
   }, [
     closeCreateModal,
@@ -906,6 +911,7 @@ export function useFileManagerPage() {
     selectedEntry,
     selectedPath,
     showToast,
+    t,
   ]);
 
   const openRenameModal = useCallback((entry: Pick<FileManagerEntry, 'name' | 'path' | 'kind'>) => {
@@ -942,13 +948,11 @@ export function useFileManagerPage() {
       const parentPath = getFileManagerParentPath(renameTarget.path) ?? scopeRootPath;
       await loadTreePath(parentPath);
       setSelectedPath(renamed.path);
-      showToast('success', 'Entry renamed.');
+      showToast('success', t('fileManager.dialog.renamed'));
     } catch (error) {
-      const message = formatQueryError(error, 'Failed to rename entry.');
-      setActionError(message);
-      showToast('error', message);
+      setActionError(formatDeleteErrorMessage(error, t, 'fileManager.dialog.renameFailed'));
     }
-  }, [closeRenameModal, loadTreePath, renameMutation, renameName, renameTarget, scope, scopeRootPath, showToast]);
+  }, [closeRenameModal, loadTreePath, renameMutation, renameName, renameTarget, scope, scopeRootPath, showToast, t]);
 
   const openDeleteModal = useCallback((entry: Pick<FileManagerEntry, 'name' | 'path' | 'kind'>) => {
     setDeleteTarget({
@@ -1023,14 +1027,12 @@ export function useFileManagerPage() {
       }
       await loadTreePath(folderPath);
       if (result.removedEntries === 0) {
-        showToast('success', 'Folder is already empty.');
+        showToast('success', t('fileManager.dialog.alreadyEmpty'));
       } else {
-        showToast('success', `Removed ${result.removedEntries} item(s) from folder.`);
+        showToast('success', interpolateOperationsTemplate(t('fileManager.dialog.emptied'), { count: String(result.removedEntries) }));
       }
     } catch (error) {
-      const message = formatQueryError(error, 'Failed to empty folder.');
-      setActionError(message);
-      showToast('error', message);
+      setActionError(formatDeleteErrorMessage(error, t, 'fileManager.dialog.emptyFailed'));
     }
   }, [
     closeEmptyFolderModal,
@@ -1040,6 +1042,7 @@ export function useFileManagerPage() {
     scope,
     selectedPath,
     showToast,
+    t,
   ]);
 
   const submitDelete = useCallback(async () => {
@@ -1069,11 +1072,9 @@ export function useFileManagerPage() {
         setSelectedPath(parentPath);
       }
       await loadTreePath(parentPath);
-      showToast('success', 'Entry deleted.');
+      showToast('success', t('fileManager.dialog.deleted'));
     } catch (error) {
-      const message = formatQueryError(error, 'Failed to delete entry.');
-      setActionError(message);
-      showToast('error', message);
+      setActionError(formatDeleteErrorMessage(error, t));
     }
   }, [
     closeDeleteModal,
@@ -1085,6 +1086,7 @@ export function useFileManagerPage() {
     selectedPath,
     showToast,
     treeViewRootPath,
+    t,
   ]);
 
   const requestProjectScope = useCallback(() => {
@@ -1235,8 +1237,8 @@ export function useFileManagerPage() {
       loadTreePath(destinationParentPath),
     ]);
 
-    showToast('success', `Moved ${getFileManagerEntryName(moved.path)}.`);
-  }, [loadTreePath, scopeRootPath, showToast]);
+    showToast('success', interpolateOperationsTemplate(t('fileManager.dialog.moved'), { name: getFileManagerEntryName(moved.path) }));
+  }, [loadTreePath, scopeRootPath, showToast, t]);
 
   const closeMoveConflictModal = useCallback(() => {
     setMoveConflict(null);
@@ -1258,16 +1260,14 @@ export function useFileManagerPage() {
       setMoveConflict(null);
       await applyMovedEntry(conflict.sourcePath, conflict.destinationParentPath, moved);
     } catch (error) {
-      const message = isFileManagerDestinationExistsError(error)
-        ? 'Failed to replace the destination entry. Try again or cancel.'
-        : formatQueryError(error, 'Failed to move entry.');
-      setActionError(message);
-      showToast('error', message);
+      setActionError(isFileManagerDestinationExistsError(error)
+        ? t('fileManager.dialog.replaceFailed')
+        : formatDeleteErrorMessage(error, t, 'fileManager.dialog.replaceFailed'));
     } finally {
       setIsResolvingMoveConflict(false);
       setMovingPath(null);
     }
-  }, [applyMovedEntry, moveMutation, scope, showToast]);
+  }, [applyMovedEntry, moveMutation, scope, t]);
 
   const handleMoveEntry = useCallback(async (sourcePath: string, destinationParentPath: string) => {
     handleDragEnd();
@@ -1315,7 +1315,7 @@ export function useFileManagerPage() {
         setMoveConflict(openFileManagerMoveConflict(sourcePath, destinationParentPath));
         return;
       }
-      const message = formatQueryError(error, 'Failed to move entry.');
+      const message = formatDeleteErrorMessage(error, t, 'fileManager.dialog.moveFailed');
       setActionError(message);
       showToast('error', message);
     } finally {
@@ -1329,6 +1329,7 @@ export function useFileManagerPage() {
     scopeRootPath,
     showToast,
     treeEntriesByPath,
+    t,
   ]);
 
   const filteredTreeEntriesByPath = useMemo(() => {
@@ -1517,7 +1518,11 @@ export function useFileManagerPage() {
     handleZipMoveEntry,
     handleZipImportFromWorkspace,
     zipMoveConflict,
-    closeZipMoveConflictModal: () => setZipMoveConflict(null),
+    closeZipMoveConflictModal: () => {
+      setZipMoveConflict(null);
+      setActionError(null);
+    },
+    isResolvingZipMoveConflict: zipMovingPath !== null,
     confirmZipMoveOverwrite,
   };
 }

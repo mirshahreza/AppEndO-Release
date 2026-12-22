@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { DatabaseZap, Plus, Save, Trash2, X } from 'lucide-react';
-import { useCultureT } from '../../../core/culture/CultureContext';
+import { DatabaseZap, Languages, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
+import { useCultureT, useOptionalCulture } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
 import type { EdgeModelDefinition, EdgeModelSemanticLanguage } from '../../../shared/api/contracts/data-api';
 import { usePatchEdgeModelMutation } from '../../../shared/api/queries/data-api';
 import { useDbEnrichmentDocumentationQuery } from '../../../shared/api/queries/dbEnrichment';
-import { formatApiErrorMessage } from '../../../shared/api/client';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import {
   AppButton,
   CreateEditModalShell,
@@ -15,6 +16,7 @@ import {
   UiSelect,
   UiTextarea,
 } from '../../../shared/ui';
+import { BORDER_SUBTLE_CLASS, TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 import {
   emptySemanticColumnForm,
   fillSemanticFormFromEnrichment,
@@ -26,6 +28,8 @@ import {
   type SemanticRelationshipForm,
   type SemanticSynonymsForm,
 } from '../lib/edgeModelSemanticForm';
+import { DialogErrorText, DialogHeaderTitle, ignoreClose } from './DialogParts';
+import { formatActionError } from '../lib/dialogMessage';
 
 /**
  * #31 Phase 4 (decision 16) — "Meaning for the assistant": the Edge model's semantic layer
@@ -86,6 +90,7 @@ export const EdgeModelSemanticDialog: React.FC<EdgeModelSemanticDialogProps> = (
   onSaved,
 }) => {
   const t = useCultureT();
+  const locale = useOptionalCulture()?.locale ?? 'en-US';
   const columnNames = useMemo(() => model.columns.map((column) => column.name), [model.columns]);
   const [form, setForm] = useState<EdgeModelSemanticForm | null>(null);
   const [selectedColumn, setSelectedColumn] = useState('');
@@ -133,8 +138,15 @@ export const EdgeModelSemanticDialog: React.FC<EdgeModelSemanticDialogProps> = (
     const documented = result.data?.objects.find((object) => (
       object.objectType === model.objectType && object.objectName.toLowerCase() === model.objectName.toLowerCase()
     ));
-    if (result.error || !documented) {
-      setMessage({ tone: 'error', text: t('dataStudio.semantic.fillNothing') });
+    if (result.error) {
+      setMessage({
+        tone: 'error',
+        text: formatActionError(result.error, t, 'dataStudio.semantic.fillFailed'),
+      });
+      return;
+    }
+    if (!documented) {
+      setMessage({ tone: 'info', text: t('dataStudio.semantic.fillNothing') });
       return;
     }
     const { form: next, filled } = fillSemanticFormFromEnrichment(form, documented, targetModels);
@@ -143,57 +155,63 @@ export const EdgeModelSemanticDialog: React.FC<EdgeModelSemanticDialogProps> = (
   };
 
   const handleSave = async () => {
+    if (patchMutation.isPending) return;
     setMessage(null);
     try {
       const saved = await patchMutation.mutateAsync({ modelId: model.id, patch: { semantic: formToSemantic(form) } });
       onSaved?.(saved);
       onClose();
     } catch (error) {
-      setMessage({ tone: 'error', text: `${t('dataStudio.semantic.saveFailed')} ${formatApiErrorMessage(error)}` });
+      setMessage({ tone: 'error', text: formatActionError(error, t, 'dataStudio.semantic.saveFailed') });
     }
   };
+
+  const isSaving = patchMutation.isPending;
+  const isFilling = documentationQuery.isFetching;
+  const title = t('dataStudio.semantic.title');
 
   return (
     <CreateEditModalShell
       size="lg"
-      title={t('dataStudio.semantic.title')}
-      subtitle={model.labels.title || model.objectName}
-      onClose={onClose}
-      onBackdropClick={onClose}
+      ariaLabel={title}
+      title={<DialogHeaderTitle icon={Languages} title={title} />}
+      subtitle={<bdi>{model.labels.title || model.objectName}</bdi>}
+      showCloseButton={!isSaving}
+      closeOnEscape={!isSaving}
+      onClose={isSaving ? ignoreClose : onClose}
+      onBackdropClick={isSaving ? ignoreClose : onClose}
       bodyClassName={BODY_STRETCH_CLASS}
       footer={(
-        <div className="flex items-center justify-between gap-2">
+        <>
           <AppButton
             intent="secondary"
             size="sm"
-            disabled={documentationQuery.isFetching}
+            className="me-auto"
+            disabled={isFilling || isSaving}
             onClick={() => { void handleFillFromEnrichment(); }}
           >
-            <DatabaseZap className="h-3.5 w-3.5" />
-            {t('dataStudio.semantic.fillFromEnrichment')}
+            {isFilling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DatabaseZap className="h-3.5 w-3.5" />}
+            {t(isFilling ? 'dataStudio.semantic.filling' : 'dataStudio.semantic.fillFromEnrichment')}
           </AppButton>
-          <div className="flex gap-2">
-            <AppButton intent="secondary" size="sm" onClick={onClose}>
-              <X className="h-3.5 w-3.5" />
-              {t('dataStudio.semantic.close')}
-            </AppButton>
-            <AppButton intent="primary" size="sm" disabled={patchMutation.isPending} onClick={() => { void handleSave(); }}>
-              <Save className="h-3.5 w-3.5" />
-              {t('dataStudio.semantic.save')}
-            </AppButton>
-          </div>
-        </div>
+          <AppButton intent="cancel" size="sm" disabled={isSaving} onClick={onClose}>
+            <X className="h-3.5 w-3.5" />
+            {t('actions.cancel')}
+          </AppButton>
+          <AppButton intent="primary" size="sm" disabled={isSaving || isFilling} onClick={() => { void handleSave(); }}>
+            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            {t(isSaving ? 'actions.saving' : 'dataStudio.semantic.save')}
+          </AppButton>
+        </>
       )}
     >
       <div className={`flex flex-col gap-3 ${BODY_STRETCH_CLASS}`}>
-        <p className="text-xs text-slate-500">{t('dataStudio.semantic.hint')}</p>
-        {message ? (
-          <p role="status" className={message.tone === 'error' ? 'text-xs text-rose-600' : 'text-xs text-emerald-600'}>
-            {message.text}
-          </p>
+        <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.semantic.hint')}</p>
+        {message?.tone === 'info' ? (
+          <p role="status" className="text-xs text-emerald-700">{message.text}</p>
         ) : null}
+        {message?.tone === 'error' ? <DialogErrorText>{message.text}</DialogErrorText> : null}
 
-        <FormSection title={t('dataStudio.semantic.tableSection')} ink="accent">
+        <FormSection title={t('dataStudio.semantic.tableSection')}>
           <div className="flex flex-col gap-2">
             <FormField label={t('dataStudio.semantic.description')} hint={t('dataStudio.semantic.descriptionHint')} className={FIELD_CLASS}>
               <UiTextarea
@@ -211,16 +229,18 @@ export const EdgeModelSemanticDialog: React.FC<EdgeModelSemanticDialogProps> = (
               ariaPrefix={t('dataStudio.semantic.tableSection')}
               onChange={(synonyms) => setForm((current) => (current ? { ...current, synonyms } : current))}
             />
-            <p className="text-[11px] text-slate-400">{t('dataStudio.semantic.synonymsHint')}</p>
+            <p className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('dataStudio.semantic.synonymsHint')}</p>
           </div>
         </FormSection>
 
         <FormSection
           title={t('dataStudio.semantic.columnsSection')}
-          ink="accent"
           headerExtra={(
-            <span className="text-[11px] font-medium text-slate-500">
-              {`${describedCount} / ${columnNames.length}`}
+            <span className={cn('text-xs', TEXT_MUTED_CLASS)}>
+              {interpolateOperationsTemplate(t('dataStudio.semantic.describedCount'), {
+                count: describedCount.toLocaleString(locale),
+                total: columnNames.length.toLocaleString(locale),
+              })}
             </span>
           )}
         >
@@ -276,7 +296,6 @@ export const EdgeModelSemanticDialog: React.FC<EdgeModelSemanticDialogProps> = (
 
         <FormSection
           title={t('dataStudio.semantic.relationshipsSection')}
-          ink="accent"
           headerExtra={(
             <AppButton
               intent="secondary"
@@ -292,56 +311,75 @@ export const EdgeModelSemanticDialog: React.FC<EdgeModelSemanticDialogProps> = (
         >
           <div className="flex flex-col gap-2">
             {form.relationships.length === 0 ? (
-              <p className="text-[11px] text-slate-400">{t('dataStudio.semantic.noRelationships')}</p>
+              <p className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('dataStudio.semantic.noRelationships')}</p>
             ) : null}
             {form.relationships.map((row, index) => (
-              <div key={index} className="grid grid-cols-[1fr_1fr_1fr_1.4fr_auto] items-end gap-2">
-                <UiSelect
-                  size="sm"
-                  value={row.column}
-                  onChange={(event) => updateRelationship(index, { column: event.target.value })}
-                  ariaLabel={t('dataStudio.semantic.relationshipColumn')}
-                  placeholder={t('dataStudio.semantic.relationshipColumn')}
-                >
-                  {columnNames.map((name) => <option key={name} value={name}>{name}</option>)}
-                </UiSelect>
-                <UiSelect
-                  size="sm"
-                  value={row.model}
-                  onChange={(event) => updateRelationship(index, { model: event.target.value, targetColumn: '' })}
-                  ariaLabel={t('dataStudio.semantic.relationshipModel')}
-                  placeholder={t('dataStudio.semantic.relationshipModel')}
-                >
-                  {targetModels.map((peer) => <option key={peer.id} value={peer.id}>{peer.objectName}</option>)}
-                </UiSelect>
-                <UiSelect
-                  size="sm"
-                  value={row.targetColumn}
-                  onChange={(event) => updateRelationship(index, { targetColumn: event.target.value })}
-                  ariaLabel={t('dataStudio.semantic.relationshipTargetColumn')}
-                  placeholder={t('dataStudio.semantic.relationshipTargetColumn')}
-                >
-                  {columnsOfModel(row.model).map((name) => <option key={name} value={name}>{name}</option>)}
-                </UiSelect>
-                <UiInput
-                  size="sm"
-                  aiAssist={false}
-                  className={CONTROL_CLASS}
-                  value={row.description}
-                  onChange={(event) => updateRelationship(index, { description: event.target.value })}
-                  ariaLabel={t('dataStudio.semantic.relationshipDescription')}
-                  placeholder={t('dataStudio.semantic.relationshipDescription')}
-                />
+              <div
+                key={index}
+                className={cn(
+                  'grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]',
+                  index > 0 && 'border-t pt-2',
+                  BORDER_SUBTLE_CLASS,
+                )}
+              >
+                <div className="min-w-0 col-span-2 sm:col-span-1">
+                  <UiSelect
+                    size="sm"
+                    className={CONTROL_CLASS}
+                    value={row.column}
+                    onChange={(event) => updateRelationship(index, { column: event.target.value })}
+                    ariaLabel={t('dataStudio.semantic.relationshipColumn')}
+                    placeholder={t('dataStudio.semantic.relationshipColumn')}
+                  >
+                    {columnNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </UiSelect>
+                </div>
+                <div className="min-w-0 col-span-2 sm:col-span-1">
+                  <UiSelect
+                    size="sm"
+                    className={CONTROL_CLASS}
+                    value={row.model}
+                    onChange={(event) => updateRelationship(index, { model: event.target.value, targetColumn: '' })}
+                    ariaLabel={t('dataStudio.semantic.relationshipModel')}
+                    placeholder={t('dataStudio.semantic.relationshipModel')}
+                  >
+                    {targetModels.map((peer) => <option key={peer.id} value={peer.id}>{peer.objectName}</option>)}
+                  </UiSelect>
+                </div>
+                <div className="min-w-0 col-span-2">
+                  <UiSelect
+                    size="sm"
+                    className={CONTROL_CLASS}
+                    value={row.targetColumn}
+                    onChange={(event) => updateRelationship(index, { targetColumn: event.target.value })}
+                    ariaLabel={t('dataStudio.semantic.relationshipTargetColumn')}
+                    placeholder={t('dataStudio.semantic.relationshipTargetColumn')}
+                  >
+                    {columnsOfModel(row.model).map((name) => <option key={name} value={name}>{name}</option>)}
+                  </UiSelect>
+                </div>
+                <div className="min-w-0 sm:col-span-3">
+                  <UiInput
+                    size="sm"
+                    aiAssist={false}
+                    className={CONTROL_CLASS}
+                    value={row.description}
+                    onChange={(event) => updateRelationship(index, { description: event.target.value })}
+                    ariaLabel={t('dataStudio.semantic.relationshipDescription')}
+                    placeholder={t('dataStudio.semantic.relationshipDescription')}
+                  />
+                </div>
                 <AppButton
                   intent="secondary"
                   size="icon-sm"
+                  className="justify-self-end"
                   aria-label={t('dataStudio.semantic.removeRelationship')}
                   title={t('dataStudio.semantic.removeRelationship')}
                   onClick={() => setForm((current) => (current
                     ? { ...current, relationships: current.relationships.filter((_, rowIndex) => rowIndex !== index) }
                     : current))}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 w-3.5 text-rose-600" />
                 </AppButton>
               </div>
             ))}

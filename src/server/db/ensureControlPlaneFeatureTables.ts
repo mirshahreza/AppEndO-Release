@@ -15,7 +15,6 @@ import { ensurePersonalInboxFolderTables } from '../domain/personal-inbox/person
 import { ensurePersonalInboxSeenTable } from '../domain/personal-inbox/personalInboxSeenSequelizeModels';
 import { ensurePersonalInboxCorrespondenceTable } from '../domain/personal-inbox/personalInboxCorrespondenceSequelizeModels';
 import { ensurePersonalInboxProjectionTables } from '../domain/personal-inbox/personalInboxProjectionSequelizeModels';
-import { ensureWorkbookTable } from '../domain/workbooks/workbookSequelizeModel';
 import { ensureFileManagerStorageRootTable } from '../domain/file-manager/fileManagerStorageRootSequelize';
 import { ensureVerticalBusinessRuleDocTable } from '../verticals/serverVerticalImportBridge';
 import { ensureDirectMessageTables } from '../domain/direct-messages/directMessageSequelizeModels';
@@ -31,7 +30,6 @@ import { readControlPlaneDatabaseSettings } from './controlPlaneDatabase';
 const FEATURE_TABLE_ENSURES: Array<() => Promise<void>> = [
   ensureBaseInfoCultureTextTable,
   ensureBaseInfoTitlePathTable,
-  ensureWorkbookTable,
   ensureFileManagerStorageRootTable,
   ensureProductIdeaTable,
   ensureCredentialVaultTable,

@@ -1,6 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { UiInput } from '../../../shared/ui';
-import { friendlyActionLabel, type ActionCatalogEntry } from './actionCatalogUtils';
+import { actionName } from '../lib/actionCatalogText';
+import type { ActionCatalogEntry } from './actionCatalogUtils';
+import {
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 /**
  * Replaces the old blind free-text `actionKey` input with a searchable combobox sourced from
@@ -13,6 +21,7 @@ export const ActionKeyCombobox: React.FC<{
   onChange: (actionKey: string) => void;
   actionCatalog: ActionCatalogEntry[];
 }> = ({ value, onChange, actionCatalog }) => {
+  const t = useOptionalCultureT();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -27,9 +36,9 @@ export const ActionKeyCombobox: React.FC<{
   const matches = useMemo(() => {
     const q = value.trim().toLowerCase();
     return actionCatalog
-      .filter((a) => !q || a.key.toLowerCase().includes(q) || friendlyActionLabel(a.key).toLowerCase().includes(q))
+      .filter((a) => !q || a.key.toLowerCase().includes(q) || actionName(t, a.key).toLowerCase().includes(q))
       .slice(0, 30);
-  }, [actionCatalog, value]);
+  }, [actionCatalog, t, value]);
 
   const isKnown = useMemo(() => actionCatalog.some((a) => a.key === value), [actionCatalog, value]);
 
@@ -45,11 +54,11 @@ export const ActionKeyCombobox: React.FC<{
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        placeholder="e.g. text.template"
+        placeholder={interpolateOperationsTemplate(t('workflows.form.example'), { example: 'text.template' })}
       />
-      {value && !isKnown ? <p className="mt-0.5 text-[10px] text-amber-600">Not in the current Action registry — double-check the key.</p> : null}
+      {value && !isKnown ? <p className="mt-0.5 text-xs text-amber-600">{t('workflows.form.actionUnknown')}</p> : null}
       {open && matches.length > 0 ? (
-        <div className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded border border-border-subtle bg-white text-xs shadow-lg">
+        <div className={`absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded border border-border-subtle text-xs shadow-lg ${SURFACE_BG_CLASS}`}>
           {matches.map((action) => (
             <button
               key={action.key}
@@ -58,10 +67,10 @@ export const ActionKeyCombobox: React.FC<{
                 onChange(action.key);
                 setOpen(false);
               }}
-              className="flex w-full flex-col items-start px-2 py-1 text-left hover:bg-primary-50"
+              className="flex w-full flex-col items-start px-2 py-1 text-start hover:bg-primary-50"
             >
-              <span className="font-medium text-slate-700">{friendlyActionLabel(action.key)}</span>
-              <span className="text-[10px] text-slate-400">{action.key}</span>
+              <span className={`font-semibold ${TEXT_DEFAULT_CLASS}`}>{actionName(t, action.key)}</span>
+              <bdi className={`font-mono text-xs ${TEXT_MUTED_CLASS}`}>{action.key}</bdi>
             </button>
           ))}
         </div>

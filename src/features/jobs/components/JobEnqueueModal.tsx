@@ -1,12 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Search, X } from 'lucide-react';
-import { AppButton, UiInput, UiTextarea } from '../../../shared/ui';
+import { ListPlus, Loader2, Plus, Search, X } from 'lucide-react';
+import { AppButton, FormField, UiInput, UiTextarea } from '../../../shared/ui';
 import { CreateEditModalShell } from '../../../shared/ui/CreateEditModalShell';
-import { ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_VIEW_CLASS } from '../../../shared/ui/surfaceClasses';
 import type { EnqueueJobPayload } from '../../../shared/api/contracts/jobs/types';
-import { useCultureT } from '../../../core/culture/CultureContext';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { operationsKey } from '../../../core/culture/translations/cultureKeyHelpers';
 import { ServerFunctionPickerDialog, type ServerFunctionPickerItem } from '../../../shared/server-functions/ServerFunctionPickerDialog';
+import { cn } from '../../../lib/utils';
+import {
+  TEXT_MUTED_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type JobEnqueueForm = EnqueueJobPayload & { payloadText: string };
 
@@ -31,7 +34,7 @@ export const JobEnqueueModal: React.FC<JobEnqueueModalProps> = ({
   onSubmit,
   onFormChange,
 }) => {
-  const t = useCultureT();
+  const t = useOptionalCultureT();
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const selectedFunction = useMemo(
@@ -43,7 +46,10 @@ export const JobEnqueueModal: React.FC<JobEnqueueModalProps> = ({
   const payloadJsonInvalidMsg = t(operationsKey('common.payloadJsonInvalid'));
   const isPayloadFieldError = formError === payloadJsonObjectMsg || formError === payloadJsonInvalidMsg;
   const payloadError = isPayloadFieldError ? formError : null;
-  const modalError = formError && !isPayloadFieldError ? formError : null;
+  const isFunctionFieldError = formError === t(operationsKey('jobs.validation.functionRequired'));
+  // Picking a function clears its error without waiting for the next submit.
+  const functionError = isFunctionFieldError && !form.functionId.trim() ? formError : null;
+  const modalError = formError && !isPayloadFieldError && !isFunctionFieldError ? formError : null;
 
   if (!open) return null;
 
@@ -51,62 +57,70 @@ export const JobEnqueueModal: React.FC<JobEnqueueModalProps> = ({
     <>
       <CreateEditModalShell
         size="2xl"
-        title={t(operationsKey('jobs.modal.title'))}
-        onClose={onClose}
-        onBackdropClick={onClose}
+        ariaLabel={t(operationsKey('jobs.modal.title'))}
+        title={(
+          <span className="flex items-center gap-2">
+            <ListPlus className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+            {t(operationsKey('jobs.modal.title'))}
+          </span>
+        )}
+        onClose={isSaving ? () => undefined : onClose}
         footer={(
           <>
-            <AppButton intent="cancel" onClick={onClose}>
+            <AppButton intent="cancel" size="sm" onClick={onClose} disabled={isSaving}>
               <X className="h-3.5 w-3.5" />
               {t('actions.cancel')}
             </AppButton>
-            <AppButton intent="create" onClick={onSubmit} disabled={isSaving}>
-              <Plus className="h-3.5 w-3.5" />
+            <AppButton intent="create" size="sm" onClick={onSubmit} disabled={isSaving}>
+              {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
               {isSaving ? t(operationsKey('jobs.enqueueing')) : t(operationsKey('jobs.enqueue'))}
             </AppButton>
           </>
         )}
       >
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-[2px]">
-            <label className="ps-[4px] text-xs font-semibold text-slate-600">{t(operationsKey('common.serverFunction'))}</label>
+          {modalError ? <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{modalError}</bdi></p> : null}
+          <FormField label={t(operationsKey('common.serverFunction'))} required>
+            <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
               <UiInput
                 size="sm"
-                autoDir={false}
+                dir={form.functionId ? 'ltr' : undefined}
                 value={form.functionId}
                 readOnly
                 placeholder={t(operationsKey('jobs.modal.selectFunctionPlaceholder'))}
+                ariaLabel={t(operationsKey('common.selectedServerFunction'))}
+                isInvalid={Boolean(functionError)}
+                errorMessage={functionError ?? undefined}
               />
               <AppButton
-                size="icon-md"
-                className={`${ICON_ACTION_BUTTON_SM_CLASS} ${ICON_ACTION_VIEW_CLASS}`}
-                aria-label={t(operationsKey('common.selectFunctionAria'))}
-                title={t(operationsKey('common.selectFunctionAria'))}
+                intent="secondary"
+                size="icon-sm"
+                aria-label={t(operationsKey('common.pickServerFunctionAria'))}
+                title={t(operationsKey('common.pickServerFunction'))}
                 onClick={() => setPickerOpen(true)}
               >
                 <Search className="h-4 w-4" />
               </AppButton>
             </div>
             {selectedFunction ? (
-              <span className="ps-[4px] text-[11px] text-slate-500">
-                {selectedFunction.method} {selectedFunction.path}
+              <span className={cn('ps-[4px] text-xs', TEXT_MUTED_CLASS)}>
+                <bdi dir="ltr" className="font-mono">{selectedFunction.method} {selectedFunction.path}</bdi>
               </span>
             ) : null}
-          </div>
+            </div>
+          </FormField>
 
-          <div className="flex flex-col gap-[2px]">
-            <label className="ps-[4px] text-xs font-semibold text-slate-600">{t(operationsKey('common.title'))}</label>
+          <FormField label={t(operationsKey('common.title'))}>
             <UiInput
               size="sm"
               value={form.title ?? ''}
               onChange={(event) => onFormChange({ ...form, title: event.target.value })}
               placeholder={selectedFunction?.name || t(operationsKey('common.optionalDisplayTitle'))}
             />
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-[2px]">
-            <label className="ps-[4px] text-xs font-semibold text-slate-600">{t(operationsKey('common.payloadJson'))}</label>
+          <FormField label={t(operationsKey('common.payloadJson'))}>
             <UiTextarea
               size="sm"
               value={form.payloadText}
@@ -114,11 +128,9 @@ export const JobEnqueueModal: React.FC<JobEnqueueModalProps> = ({
               className="font-mono text-xs min-h-[120px]"
               isInvalid={Boolean(payloadError)}
               errorMessage={payloadError ?? undefined}
-              autoDir={false}
+              dir="ltr"
             />
-          </div>
-
-          {modalError ? <p className="text-xs font-semibold text-rose-600">{modalError}</p> : null}
+          </FormField>
         </div>
       </CreateEditModalShell>
 

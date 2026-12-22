@@ -37,6 +37,8 @@ export type CultureContextValue = {
   language: string;
   calendar: CultureCalendarId;
   direction: 'ltr' | 'rtl';
+  /** The provider also set `dir` on its own element, so `direction` wins over the page's `dir` inside it. */
+  directionScoped?: boolean;
   timezone?: string;
   typography?: CultureTypography;
   fontFamily?: string;

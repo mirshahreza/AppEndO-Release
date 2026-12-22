@@ -14,6 +14,7 @@ import { buildDashboardMyLinks } from '../features/dashboard/dashboardMyLinks';
 import type { ProfileDrawerTone } from './profile/profileDrawerUi';
 import { useCurrentUserDisplay } from '../hooks/useCurrentUserDisplay';
 import { useCultureT, useOptionalCulture } from '../core/culture/CultureContext';
+import { useAppBootQuery } from '../shared/api/queries/boot';
 import { profileKey } from '../core/culture/translations/cultureKeyHelpers';
 import { useProfileAccount } from '../hooks/useProfileAccount';
 import {
@@ -57,7 +58,6 @@ const NavChevron = () => (
 const PROFILE_ROUTE_LINK_HUE: Record<string, ProfileDrawerTone> = {
   'my-inbox': 'indigo',
   'my-apis': 'cyan',
-  'my-workbooks': 'emerald',
 };
 
 export const ProfileDrawer = ({
@@ -85,6 +85,8 @@ export const ProfileDrawer = ({
   const account = useProfileAccount();
   const { config } = usePlatformConfig();
   const { mountId } = usePlatformMount();
+  const bootQuery = useAppBootQuery();
+  const packageShortcuts = bootQuery.data?.packagePersonalShortcuts ?? [];
   const [isDeleteAccountRevealed, setIsDeleteAccountRevealed] = useState(false);
   const personalRouteLinks = useMemo(
     () => buildDashboardMyLinks({
@@ -93,8 +95,9 @@ export const ProfileDrawer = ({
       mountId,
       currentUser: currentUser ?? { role: 'USER', roles: [] },
       canDeleteAccount: showDeleteAccount,
+      packageShortcuts,
     }).filter((link) => link.kind === 'route' && link.path),
-    [config, currentUser, mountId, pathname, showDeleteAccount],
+    [config, currentUser, mountId, packageShortcuts, pathname, showDeleteAccount],
   );
 
   useEffect(() => {

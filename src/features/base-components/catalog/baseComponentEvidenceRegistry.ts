@@ -115,8 +115,8 @@ export const BASE_COMPONENT_EVIDENCE_REGISTRY = [
   evidence('webgl-best-practices', 'WebGL best practices', 'https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices', [
     'Bounded visual-engine resources and context-loss fallback',
   ]),
-  evidence('fortune-sheet', 'FortuneSheet Workbook', 'https://ruilisi.github.io/fortune-sheet-docs/guide/api.html', [
-    'Excel-like spreadsheet host and WorkbookInstance actions',
+  evidence('fortune-sheet', 'FortuneSheet spreadsheet host', 'https://ruilisi.github.io/fortune-sheet-docs/guide/api.html', [
+    'Excel-like spreadsheet host and sheet-runtime actions',
   ]),
   evidence('apache-echarts', 'Apache ECharts option', 'https://echarts.apache.org/en/option.html#title', [
     'Chart option keys, components, series, and ready example configurations',

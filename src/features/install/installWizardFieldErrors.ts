@@ -4,8 +4,10 @@ import type {
   InstallRedisPayload,
 } from '../../shared/api/contracts/install/types';
 import type { CacheDriver } from '../../shared/api/contracts/cache/types';
+import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { isControlPlaneProviderId } from '../../shared/api/contracts/install/controlPlaneProviders';
 import { isSqlServerNamedInstanceHost } from '../../shared/lib/sqlServerAddress';
+import { installText } from './installWizardI18n';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -69,7 +71,7 @@ export const getCacheFieldErrors = (input: {
 export const getEmailFieldErrors = (input: {
   form: InstallEmailPayload;
   passwordSaved: boolean;
-}): InstallWizardFieldsState => {
+}, t?: TranslationFn): InstallWizardFieldsState => {
   const smtpFromEmail = String(input.form.smtpFromEmail ?? '').trim().toLowerCase();
   const smtpPass = String(input.form.smtpPass ?? '');
 
@@ -77,7 +79,7 @@ export const getEmailFieldErrors = (input: {
     smtpFromEmail: !smtpFromEmail
       ? requiredInvalid(smtpFromEmail)
       : !EMAIL_PATTERN.test(smtpFromEmail)
-        ? fieldState(true, 'Enter a valid email address.')
+        ? fieldState(true, installText('validation.adminEmailInvalid', t))
         : fieldState(false),
     smtpHost: requiredInvalid(input.form.smtpHost),
     smtpPort: requiredInvalid(input.form.smtpPort),
@@ -91,13 +93,13 @@ export const getAdminFieldErrors = (input: {
   email: string;
   password: string;
   confirmPassword: string;
-}): InstallWizardFieldsState => {
+}, t?: TranslationFn): InstallWizardFieldsState => {
   const username = input.username.trim().toLowerCase();
   const email = input.email.trim();
 
   let confirmPassword = requiredInvalid(input.confirmPassword);
   if (!confirmPassword.invalid && input.password !== input.confirmPassword) {
-    confirmPassword = fieldState(true, 'Passwords do not match.');
+    confirmPassword = fieldState(true, installText('validation.adminPasswordMismatch', t));
   }
 
   return {
@@ -105,7 +107,7 @@ export const getAdminFieldErrors = (input: {
     email: !email
       ? requiredInvalid(email)
       : !EMAIL_PATTERN.test(email)
-        ? fieldState(true, 'Enter a valid email address.')
+        ? fieldState(true, installText('validation.adminEmailInvalid', t))
         : fieldState(false),
     password: requiredInvalid(input.password),
     confirmPassword,

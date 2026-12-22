@@ -19,7 +19,7 @@ import {
   resolveSpreadsheetLastIndex,
   resolveUiSpreadsheetHostStatBar,
   resolveUiSpreadsheetDirection,
-  resolveUiSpreadsheetWorkbookSettings,
+  resolveUiSpreadsheetSettings,
   spreadsheetDataToCelldata,
   spreadsheetSheetsSignature,
   summarizeSpreadsheetSheets,
@@ -29,7 +29,7 @@ import {
 } from '../UiSpreadsheet';
 
 describe('UiSpreadsheet', () => {
-  it('builds a demo workbook with sales formulas and a notes sheet', () => {
+  it('builds a demo spreadsheet with sales formulas and a notes sheet', () => {
     const sheets = createDemoSpreadsheetSheets();
     expect(sheets.map((sheet) => sheet.name)).toEqual(['Sales', 'Notes']);
     expect(sheets[0]?.celldata?.some((cell) => cell.v.f === '=SUM(B2:D2)')).toBe(true);
@@ -53,7 +53,7 @@ describe('UiSpreadsheet', () => {
     expect(host?.getAttribute('data-spreadsheet-direction')).toBe('rtl');
   });
 
-  it('exposes a no-op action handle while the workbook runtime is unavailable', () => {
+  it('exposes a no-op action handle while the FortuneSheet runtime is unavailable', () => {
     const ref = React.createRef<UiSpreadsheetHandle>();
     render(<UiSpreadsheet ref={ref} height={320} />);
     expect(ref.current?.getSheets()).toEqual([]);
@@ -89,7 +89,7 @@ describe('UiSpreadsheet', () => {
   });
 
   it('resolves FortuneSheet settings presets, headers, currency, and grid lines', () => {
-    const compact = resolveUiSpreadsheetWorkbookSettings({
+    const compact = resolveUiSpreadsheetSettings({
       showToolbar: true,
       toolbarPreset: 'compact',
       currency: 'EUR',
@@ -105,7 +105,7 @@ describe('UiSpreadsheet', () => {
     expect(compact.cellContextMenu).not.toContain('chart');
     expect(compact.sheetTabContextMenu).toEqual([]);
 
-    const hiddenToolbar = resolveUiSpreadsheetWorkbookSettings({
+    const hiddenToolbar = resolveUiSpreadsheetSettings({
       showToolbar: true,
       toolbarPreset: 'none',
     });
@@ -113,14 +113,14 @@ describe('UiSpreadsheet', () => {
     expect(hiddenToolbar.toolbarItems).toEqual([]);
     expect(compact.devicePixelRatio).toBeUndefined();
 
-    const retina = resolveUiSpreadsheetWorkbookSettings({ devicePixelRatio: 2 });
+    const retina = resolveUiSpreadsheetSettings({ devicePixelRatio: 2 });
     expect(retina.devicePixelRatio).toBe(2);
 
     expect(applySpreadsheetGridLines(createDemoSpreadsheetSheets(), false)[0]?.showGridLines).toBe(0);
   });
 
   it('defaults FortuneSheet grid to 200 rows, 50 columns, and hidden add-rows bar', () => {
-    const defaults = resolveUiSpreadsheetWorkbookSettings({});
+    const defaults = resolveUiSpreadsheetSettings({});
     expect(defaults).toMatchObject({
       row: 200,
       column: 50,

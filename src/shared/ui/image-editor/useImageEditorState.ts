@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import {
   canvasToDataUrl,
   cropCanvas,
@@ -17,6 +18,7 @@ import {
   type ImageEditorLineStyle,
   type ImageEditorStrokeStyle,
 } from '../../lib/imageEditorAnnotations';
+import { interpolateOperationsTemplate } from '../../operations/operationsI18n';
 
 export type ImageEditorHistoryEntry = {
   id: string;
@@ -43,8 +45,9 @@ const DEFAULT_STROKE_LINE_STYLE: ImageEditorLineStyle = 'solid';
 const DEFAULT_TEXT_FONT_SIZE = 28;
 
 export function useImageEditorState(initialDataUrl: string) {
+  const t = useOptionalCultureT();
   const [entries, setEntries] = useState<ImageEditorHistoryEntry[]>(() => ([
-    { id: createEntryId(), dataUrl: initialDataUrl, label: 'Original' },
+    { id: createEntryId(), dataUrl: initialDataUrl, label: t('imageEditor.history.original') },
   ]));
   const [index, setIndex] = useState(0);
   const [activeTool, setActiveTool] = useState<ImageEditorTool>('view');
@@ -69,6 +72,8 @@ export function useImageEditorState(initialDataUrl: string) {
       if (cancelled) return;
       setSourceWidth(canvas.width);
       setSourceHeight(canvas.height);
+    }).catch(() => {
+      // The canvas already shows a broken image; saving reports the failure.
     });
     return () => {
       cancelled = true;
@@ -109,39 +114,39 @@ export function useImageEditorState(initialDataUrl: string) {
     setCropRect(null);
   }, [entries.length]);
 
-  const resetFromDataUrl = useCallback((dataUrl: string, label = 'Original') => {
+  const resetFromDataUrl = useCallback((dataUrl: string, label = t('imageEditor.history.original')) => {
     const entry: ImageEditorHistoryEntry = { id: createEntryId(), dataUrl, label };
     setEntries([entry]);
     setIndex(0);
     setActiveTool('view');
     setCropRect(null);
     setBaselineDataUrl(dataUrl);
-  }, []);
+  }, [t]);
 
   const applyCrop = useCallback(async (rect: CropRect) => {
     const canvas = await dataUrlToCanvas(currentDataUrl);
     const next = cropCanvas(canvas, rect);
-    return pushCanvas(next, 'Crop');
-  }, [currentDataUrl, pushCanvas]);
+    return pushCanvas(next, t('imageEditor.tool.crop'));
+  }, [currentDataUrl, pushCanvas, t]);
 
   const applyResize = useCallback(async (width: number, height: number) => {
     const canvas = await dataUrlToCanvas(currentDataUrl);
     const next = resizeCanvas(canvas, width, height);
-    return pushCanvas(next, `Resize ${width}×${height}`);
-  }, [currentDataUrl, pushCanvas]);
+    return pushCanvas(next, interpolateOperationsTemplate(t('imageEditor.history.resize'), { width, height }));
+  }, [currentDataUrl, pushCanvas, t]);
 
   const applyRotate = useCallback(async (degrees: 90 | -90 | 180) => {
     const canvas = await dataUrlToCanvas(currentDataUrl);
     const next = rotateCanvas(canvas, degrees);
-    const label = degrees === 180 ? 'Rotate 180°' : degrees === 90 ? 'Rotate 90°' : 'Rotate -90°';
+    const label = interpolateOperationsTemplate(t('imageEditor.history.rotate'), { degrees });
     await pushCanvas(next, label);
-  }, [currentDataUrl, pushCanvas]);
+  }, [currentDataUrl, pushCanvas, t]);
 
   const applyFlip = useCallback(async (horizontal: boolean) => {
     const canvas = await dataUrlToCanvas(currentDataUrl);
     const next = flipCanvas(canvas, horizontal);
-    await pushCanvas(next, horizontal ? 'Flip horizontal' : 'Flip vertical');
-  }, [currentDataUrl, pushCanvas]);
+    await pushCanvas(next, t(horizontal ? 'imageEditor.tool.flipHorizontal' : 'imageEditor.tool.flipVertical'));
+  }, [currentDataUrl, pushCanvas, t]);
 
   const strokeStyle = useMemo<ImageEditorStrokeStyle>(
     () => ({ color: strokeColor, lineWidth: strokeWidth, lineStyle: strokeLineStyle }),
@@ -160,28 +165,28 @@ export function useImageEditorState(initialDataUrl: string) {
   }, [currentDataUrl, pushCanvas]);
 
   const applyDrawLine = useCallback(async (from: ImageEditorPoint, to: ImageEditorPoint) => {
-    await applyAnnotation('Line', (ctx) => {
+    await applyAnnotation(t('imageEditor.tool.line'), (ctx) => {
       strokeLineOnContext(ctx, from, to, strokeStyle);
     });
-  }, [applyAnnotation, strokeStyle]);
+  }, [applyAnnotation, strokeStyle, t]);
 
   const applyDrawRectangle = useCallback(async (rect: CropRect) => {
-    await applyAnnotation('Rectangle', (ctx) => {
+    await applyAnnotation(t('imageEditor.tool.rectangle'), (ctx) => {
       strokeRectOnContext(ctx, rect, strokeStyle);
     });
-  }, [applyAnnotation, strokeStyle]);
+  }, [applyAnnotation, strokeStyle, t]);
 
   const applyDrawEllipse = useCallback(async (rect: CropRect) => {
-    await applyAnnotation('Circle', (ctx) => {
+    await applyAnnotation(t('imageEditor.tool.circle'), (ctx) => {
       strokeEllipseOnContext(ctx, rect, strokeStyle);
     });
-  }, [applyAnnotation, strokeStyle]);
+  }, [applyAnnotation, strokeStyle, t]);
 
   const applyDrawText = useCallback(async (point: ImageEditorPoint, text: string) => {
-    await applyAnnotation('Text', (ctx) => {
+    await applyAnnotation(t('imageEditor.tool.text'), (ctx) => {
       drawTextOnContext(ctx, point, text, { color: strokeColor, fontSize: textFontSize });
     });
-  }, [applyAnnotation, strokeColor, textFontSize]);
+  }, [applyAnnotation, strokeColor, t, textFontSize]);
 
   const initResizeFromImage = useCallback(async () => {
     const canvas = await dataUrlToCanvas(currentDataUrl);

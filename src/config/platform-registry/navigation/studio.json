@@ -503,25 +503,6 @@
           ]
         },
         {
-          "pageKey": "workbooks",
-          "routePattern": "workbooks",
-          "label": "Workbooks",
-          "icon": "tabler:IconTable",
-          "description": "Private spreadsheets for each signed-in user.",
-          "iconColor": "text-emerald-600",
-          "order": 4,
-          "separatorBefore": true,
-          "auth": {
-            "accessMode": "specific",
-            "allowRoles": [
-              "ADMIN"
-            ],
-            "allowUsers": [],
-            "denyRoles": [],
-            "denyUsers": []
-          }
-        },
-        {
           "pageKey": "record-events",
           "routePattern": "record-events",
           "label": "Record events",

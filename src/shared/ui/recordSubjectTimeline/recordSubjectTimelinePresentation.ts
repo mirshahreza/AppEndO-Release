@@ -1,4 +1,5 @@
 import type { RecordEventKind } from '../../api/contracts/record-events';
+import { BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS } from '../neutralTones';
 
 export type RecordSubjectTimelineEventTone =
   | 'creation'
@@ -7,12 +8,15 @@ export type RecordSubjectTimelineEventTone =
   | 'security'
   | 'neutral';
 
+const TIMELINE_CARD_SURFACE_CLASS = `${BORDER_DEFAULT_CLASS} ${SURFACE_BG_CLASS}`;
+
+/** Every card body is plain; the spine dot and the start-edge accent carry the kind. */
 export const RECORD_SUBJECT_TIMELINE_CARD_CLASS: Record<RecordSubjectTimelineEventTone, string> = {
-  creation: 'border-emerald-200/80 bg-emerald-50/50',
-  change: 'border-indigo-200/80 bg-indigo-50/40',
-  workflow: 'border-sky-200/80 bg-sky-50/40',
-  security: 'border-amber-200/80 bg-amber-50/45',
-  neutral: 'border-slate-200/90 bg-white',
+  creation: TIMELINE_CARD_SURFACE_CLASS,
+  change: TIMELINE_CARD_SURFACE_CLASS,
+  workflow: TIMELINE_CARD_SURFACE_CLASS,
+  security: TIMELINE_CARD_SURFACE_CLASS,
+  neutral: TIMELINE_CARD_SURFACE_CLASS,
 };
 
 export const RECORD_SUBJECT_TIMELINE_CARD_ACCENT_CLASS: Record<RecordSubjectTimelineEventTone, string> = {

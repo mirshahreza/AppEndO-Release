@@ -196,15 +196,14 @@ export const UiOptionCardGroup: React.FC<UiOptionCardGroupProps> = ({
                 {description ? (
                   <p
                     className={cn(
-                      'mt-1 whitespace-pre-line break-words leading-snug text-slate-600',
-                      isCompact ? 'text-[10px]' : 'text-xs',
+                      'mt-1 whitespace-pre-line break-words text-xs leading-snug text-slate-600',
                     )}
                   >
                     {description}
                   </p>
                 ) : null}
                 {!isCompact && option.meta ? (
-                  <p className="mt-[2px] text-[11px] text-slate-400">{option.meta}</p>
+                  <p className="mt-[2px] text-xs text-slate-500">{option.meta}</p>
                 ) : null}
               </div>
             </button>

@@ -10,7 +10,7 @@ import type { BaseInfoTreeRow } from '../../../shared/base-info/baseInfoTypes';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { SectionEmptyState } from '../../../shared/ui';
-import { TEXT_SECONDARY_CLASS, TEXT_SUBTLE_CLASS } from '../../../shared/ui/neutralTones';
+import { TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 
 type OrgGeoTableGridProps = {
   page: ScopedBaseInfoTreeModel;
@@ -29,7 +29,7 @@ export const OrgGeoTableGrid: React.FC<OrgGeoTableGridProps> = ({ page, accent }
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       {page.isLoading ? (
-        <div className={cn('flex h-40 items-center justify-center text-sm', TEXT_SUBTLE_CLASS)}>{t('orgGeo.datasheet.loading')}</div>
+        <div className={cn('flex h-40 items-center justify-center text-sm', TEXT_MUTED_CLASS)}>{t('orgGeo.datasheet.loading')}</div>
       ) : page.error ? (
         <div className="flex h-40 items-center justify-center text-sm text-rose-500">{page.error}</div>
       ) : page.filteredTreeRows.length === 0 ? (

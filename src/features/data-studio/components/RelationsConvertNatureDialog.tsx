@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Check, Loader2 } from 'lucide-react';
+import { ArrowLeftRight, Loader2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
 import type { EdgeModelAssociation, EdgeModelDefinition } from '../../../shared/api/contracts/data-api';
 import type { SchemaRelationEdge } from '../../../shared/api/contracts/data-sources/schemaRelations';
 import {
@@ -10,7 +12,9 @@ import {
   AppButton,
   CreateEditModalShell,
 } from '../../../shared/ui';
-import { associationKindLabel } from '../lib/edgeModelAssociations';
+import { TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
+import { formatActionError, formatDialogMessage, type DialogMessage } from '../lib/dialogMessage';
+import { associationKindLabelKey } from '../lib/edgeModelAssociations';
 import {
   buildAddForeignKeyFromPlan,
   ensureUniqueAssociationAlias,
@@ -18,6 +22,13 @@ import {
   planLogicalToPhysical,
   planPhysicalToLogical,
 } from '../lib/relationNatureConversion';
+import {
+  ColumnMappingText,
+  DialogErrorText,
+  DialogFactList,
+  DialogHeaderTitle,
+  ignoreClose,
+} from './DialogParts';
 
 export type RelationsConvertNatureRequest =
   | {
@@ -54,8 +65,10 @@ export const RelationsConvertNatureDialog: React.FC<RelationsConvertNatureDialog
   onLogicalAdded,
   onPhysicalChanged,
 }) => {
+  const t = useOptionalCultureT();
   const addMutation = useAddForeignKeyConstraintMutation();
   const dropMutation = useDropForeignKeyConstraintMutation();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const modelById = useMemo(() => {
@@ -73,7 +86,7 @@ export const RelationsConvertNatureDialog: React.FC<RelationsConvertNatureDialog
     }
     const targetModel = modelById.get(request.association.targetModelId);
     if (!targetModel) {
-      return { error: 'Target Edge model was not found for this logical relation.' } as const;
+      return { error: { key: 'dataStudio.relation.error.targetNotFound' } };
     }
     return planLogicalToPhysical({
       association: request.association,
@@ -121,207 +134,178 @@ export const RelationsConvertNatureDialog: React.FC<RelationsConvertNatureDialog
     return null;
   }
 
-  const isSubmitting = addMutation.isPending || dropMutation.isPending;
-  const title = request.direction === 'logical-to-physical'
-    ? 'Convert to physical'
-    : 'Convert to logical';
+  const toPhysical = request.direction === 'logical-to-physical';
+  const title = t(toPhysical ? 'dataStudio.relation.convertToPhysical' : 'dataStudio.relation.convertToLogical');
+  const constraintName = request.direction === 'physical-to-logical'
+    ? request.relation.constraintName?.trim() ?? ''
+    : '';
+  const plan = toPhysical ? logicalPlan : physicalPlan;
+  const planError = plan && 'error' in plan ? plan.error : null;
+  const missingConstraint: DialogMessage | null = !toPhysical && !constraintName
+    ? { key: 'dataStudio.relation.error.noConstraintName' }
+    : null;
+  const blocker = planError ?? missingConstraint;
+  const canConfirm = Boolean(plan) && !blocker && !isSubmitting;
+
+  const convertToPhysical = async () => {
+    if (!logicalPlan || 'error' in logicalPlan) {
+      return;
+    }
+    // Physical FK must stay reflected on the Edge model — keep the association.
+    await addMutation.mutateAsync(buildAddForeignKeyFromPlan({ dataSourceId, plan: logicalPlan }));
+  };
+
+  const convertToLogical = async (relation: SchemaRelationEdge) => {
+    if (!physicalPlan || 'error' in physicalPlan) {
+      return;
+    }
+    if (!('alreadyPresent' in physicalPlan)) {
+      const peerName = physicalPlan.kind === 'belongsTo'
+        ? physicalPlan.toTable
+        : physicalPlan.fromTable;
+      await onLogicalAdded(ensureUniqueAssociationAlias(
+        physicalPlan.association,
+        associations,
+        peerName,
+      ));
+    }
+    await dropMutation.mutateAsync({
+      dataSourceId,
+      tableName: relation.fromTable,
+      constraintName,
+    });
+  };
 
   const handleConfirm = async () => {
+    if (!canConfirm) {
+      return;
+    }
     setError(null);
+    setIsSubmitting(true);
     try {
       if (request.direction === 'logical-to-physical') {
-        if (!logicalPlan || 'error' in logicalPlan) {
-          setError(logicalPlan && 'error' in logicalPlan ? logicalPlan.error : 'Conversion is not available.');
-          return;
-        }
-        const payload = buildAddForeignKeyFromPlan({
-          dataSourceId,
-          plan: logicalPlan,
-        });
-        await addMutation.mutateAsync(payload);
-        // Physical FK must stay reflected on the Edge model — keep the association.
-        onPhysicalChanged();
-        onClose();
-        return;
+        await convertToPhysical();
+      } else {
+        await convertToLogical(request.relation);
       }
-
-      if (!physicalPlan || 'error' in physicalPlan) {
-        setError(physicalPlan && 'error' in physicalPlan ? physicalPlan.error : 'Conversion is not available.');
-        return;
-      }
-
-      const constraintName = request.relation.constraintName?.trim();
-      if (!constraintName) {
-        setError('This physical relation has no constraint name to drop.');
-        return;
-      }
-
-      if (!('alreadyPresent' in physicalPlan && physicalPlan.alreadyPresent)) {
-        const peerName = physicalPlan.kind === 'belongsTo'
-          ? physicalPlan.toTable
-          : physicalPlan.fromTable;
-        const association = ensureUniqueAssociationAlias(
-          physicalPlan.association,
-          associations,
-          peerName,
-        );
-        await onLogicalAdded(association);
-      }
-
-      await dropMutation.mutateAsync({
-        dataSourceId,
-        tableName: request.relation.fromTable,
-        constraintName,
-      });
       onPhysicalChanged();
       onClose();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Failed to convert relation.');
+      setError(formatActionError(saveError, t, 'dataStudio.relation.convert.failed'));
+    } finally {
+      setIsSubmitting(false);
     }
   };
+
+  const relationName = (association: EdgeModelAssociation) => (
+    <>
+      <bdi className="font-mono">{association.as}</bdi>
+      {` · ${t(associationKindLabelKey(association.kind))}`}
+    </>
+  );
+  const constraintLabel = (name: string) => (
+    name
+      ? <bdi dir="ltr" className="break-all font-mono">{name}</bdi>
+      : t('dataStudio.relation.convert.unnamed')
+  );
 
   const body = (() => {
     if (request.direction === 'logical-to-physical') {
       if (!logicalPlan || 'error' in logicalPlan) {
-        return (
-          <p className="text-sm text-rose-600">
-            {logicalPlan && 'error' in logicalPlan ? logicalPlan.error : 'Conversion is not available.'}
-          </p>
-        );
+        return null;
       }
       return (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-slate-700">
-            Create the database foreign-key for
-            {' '}
-            <span className="font-semibold">{request.association.as}</span>
-            {' '}
-            (
-            {associationKindLabel(request.association.kind)}
-            ). Cascade rules can be adjusted later.
-          </p>
-          <div className="rounded-md border border-violet-100 bg-violet-50/60 px-3 py-2 font-mono text-[11px] text-violet-900">
-            {logicalPlan.tableName}
-            .
-            {logicalPlan.columnName}
-            {' → '}
-            {logicalPlan.referencedTable}
-            .
-            {logicalPlan.referencedColumn}
-          </div>
-          <p className="text-[11px] text-slate-500">
-            Constraint
-            {' '}
-            <span className="font-mono text-slate-700">{logicalPlan.suggestedConstraintName}</span>
-            {' '}
-            · Edge model association is kept.
-          </p>
+        <>
+          <p className={cn('text-sm', TEXT_SECONDARY_CLASS)}>{t('dataStudio.relation.convert.toPhysicalIntro')}</p>
+          <DialogFactList
+            items={[
+              { label: t('dataStudio.relation.convert.relation'), value: relationName(request.association) },
+              {
+                label: t('dataStudio.relation.convert.mapping'),
+                value: (
+                  <ColumnMappingText
+                    fromTable={logicalPlan.tableName}
+                    fromColumn={logicalPlan.columnName}
+                    toTable={logicalPlan.referencedTable}
+                    toColumn={logicalPlan.referencedColumn}
+                  />
+                ),
+              },
+              {
+                label: t('dataStudio.relation.convert.constraint'),
+                value: constraintLabel(logicalPlan.suggestedConstraintName),
+              },
+            ]}
+          />
           {logicalPlan.altersPeerTable ? (
             <p className="text-xs text-amber-800">
-              The foreign-key column lives on
-              {' '}
-              {logicalPlan.tableName}
-              . Creating the physical constraint will alter that peer table.
+              {formatDialogMessage(t, {
+                key: 'dataStudio.relation.convert.altersPeer',
+                params: { name: logicalPlan.tableName },
+              })}
             </p>
           ) : null}
-        </div>
+        </>
       );
     }
 
     if (!physicalPlan || 'error' in physicalPlan) {
-      return (
-        <p className="text-sm text-rose-600">
-          {physicalPlan && 'error' in physicalPlan ? physicalPlan.error : 'Conversion is not available.'}
-        </p>
-      );
+      return null;
     }
-
-    const association = physicalPlan.association;
-    const alreadyPresent = 'alreadyPresent' in physicalPlan && physicalPlan.alreadyPresent;
-
+    const { fromTable, fromColumn, toTable, toColumn } = request.relation;
     return (
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-slate-700">
-          Remove the database foreign-key and keep this relation as Edge model metadata only.
-        </p>
-        <div className="rounded-md border border-teal-100 bg-teal-50/60 px-3 py-2 text-[11px] text-teal-900">
-          <div className="font-semibold">{association.as}</div>
-          <div className="mt-0.5">
-            {associationKindLabel(association.kind)}
-            {' · FK '}
-            <span className="font-mono">{association.foreignKey}</span>
-          </div>
-          <div className="mt-0.5 font-mono text-[10px] opacity-80">
-            {request.relation.fromTable}
-            .
-            {request.relation.fromColumn}
-            {' → '}
-            {request.relation.toTable}
-            .
-            {request.relation.toColumn}
-          </div>
-        </div>
-        <p className="text-[11px] text-slate-500">
-          Constraint
-          {' '}
-          <span className="font-mono text-slate-700">
-            {request.relation.constraintName || '(unnamed)'}
-          </span>
-          {' '}
-          will be dropped
-          {alreadyPresent ? ' · existing association is kept.' : ' · association will be created.'}
-        </p>
-      </div>
+      <>
+        <p className={cn('text-sm', TEXT_SECONDARY_CLASS)}>{t('dataStudio.relation.convert.toLogicalIntro')}</p>
+        <DialogFactList
+          items={[
+            { label: t('dataStudio.relation.convert.relation'), value: relationName(physicalPlan.association) },
+            {
+              label: t('dataStudio.relation.convert.mapping'),
+              value: (
+                <ColumnMappingText
+                  fromTable={fromTable}
+                  fromColumn={fromColumn}
+                  toTable={toTable}
+                  toColumn={toColumn}
+                />
+              ),
+            },
+            { label: t('dataStudio.relation.convert.constraint'), value: constraintLabel(constraintName) },
+          ]}
+        />
+      </>
     );
   })();
-
-  const canConfirm = request.direction === 'logical-to-physical'
-    ? Boolean(logicalPlan && !('error' in logicalPlan))
-    : Boolean(
-      physicalPlan
-      && !('error' in physicalPlan)
-      && request.relation.constraintName?.trim(),
-    );
 
   return (
     <CreateEditModalShell
       size="md"
-      title={title}
-      subtitle={focusModel.objectName}
-      subtitleTone="muted"
-      onClose={isSubmitting ? () => undefined : onClose}
-      onBackdropClick={isSubmitting ? () => undefined : onClose}
+      ariaLabel={title}
+      title={<DialogHeaderTitle icon={ArrowLeftRight} title={title} name={focusModel.objectName} />}
+      onClose={isSubmitting ? ignoreClose : onClose}
+      onBackdropClick={isSubmitting ? ignoreClose : onClose}
       closeOnEscape={!isSubmitting}
-      showCloseButton
+      showCloseButton={!isSubmitting}
       backdropClassName={elevated ? '!z-[520]' : undefined}
       footer={(
-        <AppButton
-          intent="primary"
-          size="sm"
-          disabled={isSubmitting || !canConfirm}
-          onClick={() => { void handleConfirm(); }}
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Converting…
-            </>
-          ) : (
-            <>
-              <Check className="h-3.5 w-3.5" />
-              Convert
-            </>
-          )}
-        </AppButton>
+        <>
+          <AppButton intent="cancel" size="sm" disabled={isSubmitting} onClick={onClose}>
+            <X className="h-3.5 w-3.5" />
+            {t('actions.cancel')}
+          </AppButton>
+          <AppButton intent="primary" size="sm" disabled={!canConfirm} onClick={() => { void handleConfirm(); }}>
+            {isSubmitting
+              ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              : <ArrowLeftRight className="h-3.5 w-3.5" />}
+            {t(isSubmitting ? 'dataStudio.relation.convert.submitting' : 'dataStudio.relation.convert.submit')}
+          </AppButton>
+        </>
       )}
     >
       <div className="flex flex-col gap-3">
-        <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          <ArrowLeftRight className="h-3.5 w-3.5" />
-          Relation nature
-        </div>
         {body}
-        {error ? <p className="ps-[4px] text-xs font-semibold text-rose-600">{error}</p> : null}
+        {blocker ? <DialogErrorText>{formatDialogMessage(t, blocker)}</DialogErrorText> : null}
+        {error ? <DialogErrorText>{error}</DialogErrorText> : null}
       </div>
     </CreateEditModalShell>
   );

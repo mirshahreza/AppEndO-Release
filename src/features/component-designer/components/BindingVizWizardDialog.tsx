@@ -20,22 +20,28 @@ import {
 import { getDataSources } from '../../../domain/component-designer/bindingRegistry';
 import { buildDataSourceFieldsSyncKey } from '../../../domain/component-designer/bindingResourceModel';
 import { collectNodeBindingHealth } from '../../../domain/component-designer/bindingDiagnostics';
-import { getNodePaletteItemId } from '../../../domain/component-designer/runtimeShared';
-import { AppSurfaceBox } from '../../../shared/ui/AppSurfaceBox';
-import { StepWizardShell, type StepWizardStepDef } from '../../../shared/ui/StepWizardShell';
+import { FormSection } from '../../../shared/ui';
+import { StepWizardShell } from '../../../shared/ui/StepWizardShell';
 import { DesignerDialogHostContext } from '../../../shared/ui/designerDialogHostContext';
 import { BindingChartFilterConfigStep } from './BindingChartFilterConfigStep';
 import { BindingHealthSummary } from './BindingHealthSummary';
 import { BindingResourceQuickConnect } from './BindingResourceQuickConnect';
+import {
+  buildWizardSteps,
+  useWizardText,
+  WizardFacts,
+  WizardNoResource,
+  WizardStepError,
+  useWizardOpening,
+} from './bindingWizardParts';
 import { BindingVizFieldMappingStep } from './BindingVizFieldMappingStep';
-import { NESTED_LAYER_DIVIDER_CLASS } from '../../../shared/ui/surfaceClasses';
 
-const WIZARD_STEPS: readonly StepWizardStepDef[] = [
-  { title: 'Connect', icon: LayoutDashboard, description: 'Connect this widget to a list API endpoint.' },
-  { title: 'Map fields', icon: Columns3, description: 'Map API fields to the widget data shape.' },
-  { title: 'Filters', icon: Filter, description: 'Configure runtime filters and refresh behavior.' },
-  { title: 'Done', icon: ClipboardCheck, description: 'Confirm and apply the data binding.' },
-];
+const WIZARD_STEPS = [
+  ['connect', LayoutDashboard],
+  ['mapFields', Columns3],
+  ['filters', Filter],
+  ['done', ClipboardCheck],
+] as const;
 
 type BindingVizWizardDialogProps = {
   open: boolean;
@@ -54,6 +60,7 @@ export const BindingVizWizardDialog: React.FC<BindingVizWizardDialogProps> = ({
   bindingDefinitions,
   dispatch,
 }) => {
+  const { t, text } = useWizardText();
   const widgetKind = resolveVizWidgetKindForNode(vizNode);
   const dataSourceOptions = React.useMemo(
     () => Object.values(getDataSources(bindingDefinitions)),
@@ -61,9 +68,11 @@ export const BindingVizWizardDialog: React.FC<BindingVizWizardDialogProps> = ({
   );
 
   const [step, setStep] = React.useState(0);
+  const searchPlaceholder = t('designer.binding.chartFilters.searchPlaceholder');
   const [dataSourceId, setDataSourceId] = React.useState(() => getNodeVizDataResourceRef(vizNode) ?? dataSourceOptions[0]?.id ?? '');
   const [quickEndpoint, setQuickEndpoint] = React.useState('');
   const [validationError, setValidationError] = React.useState<string | null>(null);
+  const [isConnecting, setIsConnecting] = React.useState(false);
   const [fieldMapping, setFieldMapping] = React.useState<DesignerVizFieldMapping>(() =>
     parseDesignerVizFieldMapping(vizNode.props.vizFieldMapping)
     ?? buildDefaultVizFieldMapping(widgetKind ?? 'tree', []),
@@ -71,28 +80,30 @@ export const BindingVizWizardDialog: React.FC<BindingVizWizardDialogProps> = ({
   const [toolbarConfig, setToolbarConfig] = React.useState<DesignerChartToolbarConfig>(() =>
     parseDesignerChartToolbarConfig(vizNode.props.vizToolbarConfig).enabled === true
       ? parseDesignerChartToolbarConfig(vizNode.props.vizToolbarConfig)
-      : buildDefaultChartToolbarConfig(vizNode.id),
+      : buildDefaultChartToolbarConfig(vizNode.id, searchPlaceholder),
   );
 
   const selectedDataSource = dataSourceId ? bindingDefinitions.dataSources[dataSourceId] : undefined;
 
+  const isOpening = useWizardOpening(open, vizNode.id);
   React.useEffect(() => {
-    if (!open || !widgetKind) {
+    if (!isOpening() || !widgetKind) {
       return;
     }
-    setDataSourceId(getNodeVizDataResourceRef(vizNode) ?? dataSourceOptions[0]?.id ?? '');
+    const initialSourceId = getNodeVizDataResourceRef(vizNode) ?? dataSourceOptions[0]?.id ?? '';
+    setDataSourceId(initialSourceId);
     setStep(0);
     setValidationError(null);
     setFieldMapping(
       parseDesignerVizFieldMapping(vizNode.props.vizFieldMapping)
-      ?? buildDefaultVizFieldMapping(widgetKind, selectedDataSource?.fields ?? []),
+      ?? buildDefaultVizFieldMapping(widgetKind, dataSourceOptions.find((source) => source.id === initialSourceId)?.fields ?? []),
     );
     setToolbarConfig(
       parseDesignerChartToolbarConfig(vizNode.props.vizToolbarConfig).enabled === true
         ? parseDesignerChartToolbarConfig(vizNode.props.vizToolbarConfig)
-        : buildDefaultChartToolbarConfig(vizNode.id),
+        : buildDefaultChartToolbarConfig(vizNode.id, searchPlaceholder),
     );
-  }, [dataSourceOptions, open, selectedDataSource?.fields, vizNode, widgetKind]);
+  }, [dataSourceOptions, isOpening, searchPlaceholder, vizNode, widgetKind]);
 
   React.useEffect(() => {
     if (!open || !selectedDataSource || !widgetKind) {
@@ -110,7 +121,7 @@ export const BindingVizWizardDialog: React.FC<BindingVizWizardDialogProps> = ({
 
   const validateStep = (stepIndex: number): boolean => {
     if (stepIndex === 0 && !dataSourceId.trim()) {
-      setValidationError('Connect an API path or select a list resource.');
+      setValidationError(t('designer.binding.formWizard.validation.connectFirst'));
       return false;
     }
     setValidationError(null);
@@ -128,7 +139,7 @@ export const BindingVizWizardDialog: React.FC<BindingVizWizardDialogProps> = ({
   const handleApply = () => {
     const resolvedSource = bindingDefinitions.dataSources[dataSourceId];
     if (!resolvedSource) {
-      setValidationError('Connect an API path or select a resource first.');
+      setValidationError(t('designer.binding.formWizard.validation.connectFirst'));
       setStep(0);
       return;
     }
@@ -143,36 +154,32 @@ export const BindingVizWizardDialog: React.FC<BindingVizWizardDialogProps> = ({
     return null;
   }
 
-  const widgetLabel = getNodePaletteItemId(vizNode) ?? widgetKind;
+  const widgetLabel = t(`designer.binding.vizMapping.${widgetKind}.target`);
 
   return (
     <DesignerDialogHostContext.Provider value>
       <StepWizardShell
         size="4xl"
-        title="Connect Widget to API"
+        title={t('designer.bindingViz.title')}
         titleIcon={LayoutDashboard}
-        subtitle={`Bind ${widgetLabel} to live API data`}
-        steps={WIZARD_STEPS}
+        subtitle={text('designer.bindingViz.subtitle', { widget: widgetLabel })}
+        steps={buildWizardSteps(t, 'designer.bindingViz', WIZARD_STEPS)}
+        isBusy={isConnecting}
         step={step}
         onStepChange={(next) => { setValidationError(null); setStep(next); }}
         onClose={onClose}
         onBackdropClick={onClose}
         onNext={() => validateStep(step)}
         finalStepAction={{
-          label: 'Apply & connect',
-          icon: <Link2 className="h-3.5 w-3.5" strokeWidth={2} />,
+          label: t('designer.binding.formWizard.finalAction'),
+          icon: <Link2 className="h-3.5 w-3.5" aria-hidden />,
           onClick: handleApply,
           disabled: !dataSourceId.trim(),
         }}
       >
-        {validationError ? (
-          <div className="mb-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            {validationError}
-          </div>
-        ) : null}
+        <WizardStepError message={validationError} />
 
         {step === 0 ? (
-          <AppSurfaceBox className="p-3">
             <BindingResourceQuickConnect
               bindingDefinitions={bindingDefinitions}
               dataSourceId={dataSourceId}
@@ -183,12 +190,12 @@ export const BindingVizWizardDialog: React.FC<BindingVizWizardDialogProps> = ({
               defaultMethod="GET"
               methodFilter={['GET']}
               fieldSource="response"
+              onBusyChange={setIsConnecting}
             />
-          </AppSurfaceBox>
         ) : null}
 
-        {step === 1 && selectedDataSource ? (
-          <AppSurfaceBox className="p-3">
+        {step === 1 ? (
+          selectedDataSource ? (
             <BindingVizFieldMappingStep
               widgetKind={widgetKind}
               availableFields={selectedDataSource.fields}
@@ -197,33 +204,39 @@ export const BindingVizWizardDialog: React.FC<BindingVizWizardDialogProps> = ({
               document={document}
               bindingDefinitions={bindingDefinitions}
             />
-          </AppSurfaceBox>
+          ) : <WizardNoResource />
         ) : null}
 
         {step === 2 ? (
-          <AppSurfaceBox className="p-3">
-            <BindingChartFilterConfigStep
-              nodeId={vizNode.id}
-              config={toolbarConfig}
-              onChange={setToolbarConfig}
-              availableFields={selectedDataSource?.fields ?? []}
-            />
-          </AppSurfaceBox>
+          <BindingChartFilterConfigStep
+            nodeId={vizNode.id}
+            config={toolbarConfig}
+            onChange={setToolbarConfig}
+            availableFields={selectedDataSource?.fields ?? []}
+          />
         ) : null}
 
         {step === 3 ? (
-          <AppSurfaceBox className="space-y-3 p-3">
+          <div className="space-y-3">
             <BindingHealthSummary summary={health} />
-            <div className={`rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-white p-2 text-[11px] text-slate-600`}>
-              <p className="font-medium text-slate-800">Summary</p>
-              <ul className="mt-1 space-y-1">
-                <li>Widget: {widgetLabel}</li>
-                <li>Resource: {selectedDataSource?.name ?? dataSourceId}</li>
-                <li>Mapping kind: {fieldMapping.kind}</li>
-                <li>Runtime filters: {toolbarConfig.runtimeEnabled ? 'enabled' : 'design-time only'}</li>
-              </ul>
-            </div>
-          </AppSurfaceBox>
+            <FormSection title={t('designer.binding.wizard.summary')}>
+              <WizardFacts
+                facts={[
+                  { label: t('designer.binding.wizard.widget'), value: widgetLabel },
+                  {
+                    label: t('designer.binding.wizard.resource'),
+                    value: <bdi>{(selectedDataSource?.name ?? dataSourceId) || t('designer.binding.connect.notSet')}</bdi>,
+                  },
+                  {
+                    label: t('designer.binding.chartFilters.runtimeFilters'),
+                    value: t(toolbarConfig.runtimeEnabled
+                      ? 'designer.binding.wizard.filtersOn'
+                      : 'designer.binding.wizard.filtersOff'),
+                  },
+                ]}
+              />
+            </FormSection>
+          </div>
         ) : null}
       </StepWizardShell>
     </DesignerDialogHostContext.Provider>

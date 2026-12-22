@@ -13,6 +13,7 @@ import { RouteLoadingService } from '../routeLoading/routeLoading.service';
 import { getEnabledInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
 import { readOrComputeBootPayload } from './bootPayloadCache';
 import { packageCultureTranslationsTag } from '../package-runtime/packageCultureTranslations.service';
+import { collectPackageSurfaceContributions } from '../package-runtime/packageSurfaceContributions.service';
 
 export class BootService {
   constructor(private readonly settingsPath: string) {}
@@ -55,6 +56,8 @@ export class BootService {
       },
       webFonts: [],
       enabledPackages: full.enabledPackages,
+      packagePersonalShortcuts: [],
+      packagePublicPages: full.packagePublicPages,
     };
   }
 
@@ -108,6 +111,7 @@ export class BootService {
       feedbackPolicy,
       routeLoading,
       enabledPackages,
+      packageSurfaces,
       pwa,
       webFonts,
     ] = await Promise.all([
@@ -118,6 +122,7 @@ export class BootService {
       feedbackService.getBootPolicy(),
       Promise.resolve(routeLoadingService.getConfig()),
       Promise.resolve([...getEnabledInstalledVersionsMap().keys()]),
+      Promise.resolve(collectPackageSurfaceContributions()),
       Promise.resolve(pwaService.readConfig()),
       Promise.resolve(webFontsService.listFonts().fonts),
     ]);
@@ -132,6 +137,8 @@ export class BootService {
       },
       install: installResult.body,
       enabledPackages,
+      packagePersonalShortcuts: packageSurfaces.personalShortcuts,
+      packagePublicPages: packageSurfaces.publicPages,
       pwa,
       webFonts,
       feedbackPolicy,

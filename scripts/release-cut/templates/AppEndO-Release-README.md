@@ -127,7 +127,7 @@ The ecosystem is built around **ready-made packages** (extensions and vertical a
 | **Identity** | Users · roles · JWT (HttpOnly cookies) · OAuth/OIDC · profiles · Function Access Control · Record Policy |
 | **Admin shell** | Studio navigation · Home dashboard · RBAC · PWA · Theme Designer · notifications |
 | **Front-office** | Portals · vertical apps · culture-localized routes |
-| **Data** | Multi-engine control plane · edge data sources · **Data Studio** · **Workbooks** |
+| **Data** | Multi-engine control plane · edge data sources · **Data Studio** · **UiSpreadsheet** base component |
 | **Development** | Idea Foundry · **Client Components** · **Base Components** · **Server Functions** · **API Talk** · Packages hub · Git workspace |
 | **Workflows** | Native **Workflow Engine** (design, run, human tasks, escalation, webhooks, MCP actions) |
 | **Operations** | Cache · logs · jobs · cron · File Manager · Platform Transfer |
@@ -241,7 +241,7 @@ Redis is not part of this compose file. Cache stays on the in-process memory dri
 | **Home** | Dashboard widgets, pinned pages |
 | **Development** | Data Studio · Server Functions · Client Components · Workflows · Jobs · Settings · … |
 | **Extensions** | Package Manager · Libraries |
-| **Records** | Users · Roles · Base Info · Workbooks · Logs |
+| **Records** | Users · Roles · Base Info · Logs |
 
 ---
 

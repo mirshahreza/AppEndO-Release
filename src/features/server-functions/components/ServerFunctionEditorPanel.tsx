@@ -90,19 +90,19 @@ export const ServerFunctionEditorPanel: React.FC<ServerFunctionEditorPanelProps>
               onClick={() => setActiveId(null)}
             />
             <div className="flex min-w-0 max-w-[14rem] shrink-0 items-center gap-1">
-              <span className="shrink-0 font-mono text-[9px] font-bold uppercase text-slate-400">{t(columnCommonKey('name'))}</span>
+              <span className="shrink-0 font-mono text-[9px] font-bold uppercase text-slate-500">{t(columnCommonKey('name'))}</span>
               <span className="truncate font-mono text-xs font-semibold text-slate-700" title={displayName}>
                 {displayName}
               </span>
             </div>
             <div className="hidden min-w-0 items-center gap-1 sm:flex">
-              <span className="shrink-0 font-mono text-[9px] font-bold uppercase text-slate-400">{t(columnCommonKey('path'))}</span>
+              <span className="shrink-0 font-mono text-[9px] font-bold uppercase text-slate-500">{t(columnCommonKey('path'))}</span>
               <span className="truncate font-mono text-[11px] text-slate-500" dir="ltr" title={displayPath}>
                 {displayPath}
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <span className="shrink-0 font-mono text-[9px] font-bold uppercase text-slate-400">{t(columnCommonKey('method'))}</span>
+              <span className="shrink-0 font-mono text-[9px] font-bold uppercase text-slate-500">{t(columnCommonKey('method'))}</span>
               <div
                 className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded border border-slate-200 bg-white px-2"
                 aria-label={t('serverFunctions.editor.httpMethodAria')}
@@ -178,7 +178,7 @@ export const ServerFunctionEditorPanel: React.FC<ServerFunctionEditorPanelProps>
                       <span className="min-w-0 flex-1 truncate">{snippet.label}</span>
                       <span className={cn(
                         'shrink-0 text-[10px] font-mono uppercase tracking-wide',
-                        injected ? 'text-emerald-600' : 'text-slate-400',
+                        injected ? 'text-emerald-600' : 'text-slate-500',
                       )}
                       >
                         {injected ? t('serverFunctions.editor.injected') : t('serverFunctions.editor.available')}

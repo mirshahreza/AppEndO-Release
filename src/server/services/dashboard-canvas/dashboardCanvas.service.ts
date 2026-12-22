@@ -20,7 +20,8 @@ import {
   sanitizeDashboardEmbedOrigins,
 } from '../../../shared/lib/dashboardCanvas';
 import type { DesignerDocument } from '../../../domain/component-designer/types';
-import { getDesignerDraft } from '../../domain/component-designer/drafts';
+import { getDesignerDraft, getDesignerDraftVersion } from '../../domain/component-designer/drafts';
+import { listDesignerPublishEntriesForDraft } from '../../domain/component-designer/publishIo';
 import { getDataSourcesFromSettings, type StoredDataSource } from '../../db/dataSourcesStore';
 import { executePivot } from '../data-api/pivotExecute';
 import { DataApiExecutor } from '../data-api/dataApiExecutor';
@@ -42,6 +43,9 @@ import {
 } from '../attributes/dashboardLayout.service';
 import type { ActorContext } from '../../types/requestContext';
 import { HttpError } from '../../errors/HttpError';
+import { findModelDataSource } from '../../db/findModelDataSource';
+import { OPS_EDGE_MODEL_DATA_SOURCE_ID } from '../../../core/runtime/runtimePaths';
+import { OPS_DASHBOARD_MODELS, isOpsDashboardPageKey } from '../../../shared/lib/opsDashboardCatalog';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -54,8 +58,14 @@ export const readPageConfigFromDocument = (document: DesignerDocument): Dashboar
   return { ...parsed, personalizable };
 };
 
+/** Installed and shipped dashboards have a published snapshot but no editable draft. */
+const readPublishedDashboardPage = (pageId: string) => {
+  const published = listDesignerPublishEntriesForDraft(pageId)[0]?.entry;
+  return published ? getDesignerDraftVersion(published.draftId, published.publishedVersion) : null;
+};
+
 export const loadDashboardPage = (pageId: string): { document: DesignerDocument; config: DashboardCanvasPageConfig } => {
-  const draft = getDesignerDraft(pageId);
+  const draft = getDesignerDraft(pageId) ?? readPublishedDashboardPage(pageId);
   if (!draft?.document) {
     throw new HttpError(404, 'Dashboard page was not found.');
   }
@@ -68,8 +78,9 @@ export const loadDashboardPage = (pageId: string): { document: DesignerDocument;
 export const collectDeveloperWidgetNodeIds = (document: DesignerDocument): Set<string> => {
   const ids = new Set<string>();
   for (const node of Object.values(document.nodes)) {
-    const palette = node.paletteItemId
-      ?? (typeof node.props?.paletteItemId === 'string' ? node.props.paletteItemId : '');
+    const palette = typeof node.props?._designerPaletteItemId === 'string'
+      ? node.props._designerPaletteItemId
+      : (typeof node.props?.paletteItemId === 'string' ? node.props.paletteItemId : '');
     if (
       palette
       && palette !== 'viz.dashboard-canvas'
@@ -163,11 +174,19 @@ export const executeDashboardDomainPivot = async (input: {
   const spec = input.spec as PivotSpec;
   assertPivotSpecInDomain(config, input.domainEntryId, spec);
   const sources = getDataSourcesFromSettings(input.settingsPath);
-  const dataSource = resolveDomainDataSource(entry, sources);
-  const models = listEdgeModels().filter((model) => model.dataSourceId === dataSource.id);
-  const published = models.find((model) => (
-    isRecord(entry.dataSourceRef) && entry.dataSourceRef.edgeModelId === model.id
-  )) ?? models[0];
+  // The shipped Insights pages pin one machine's data source and model ids; the catalog names the live ones.
+  const opsModel = isOpsDashboardPageKey(input.pageId)
+    ? OPS_DASHBOARD_MODELS.find((model) => model.id === entry.id)
+    : undefined;
+  const dataSource = (opsModel && findModelDataSource(sources, OPS_EDGE_MODEL_DATA_SOURCE_ID))
+    ?? resolveDomainDataSource(entry, sources);
+  const models = listEdgeModels();
+  const published = opsModel
+    ? models.find((model) => model.id === opsModel.edgeModelId)
+    : models.find((model) => (
+      model.dataSourceId === dataSource.id
+      && isRecord(entry.dataSourceRef) && entry.dataSourceRef.edgeModelId === model.id
+    )) ?? models.find((model) => model.dataSourceId === dataSource.id);
   const definition = published
     ? listEdgeApiDefinitions().find((item) => item.edgeModelId === published.id)
     : undefined;

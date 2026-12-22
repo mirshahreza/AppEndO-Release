@@ -11,7 +11,7 @@ import type {
   HttpChannelMethod,
   HttpChannelRecipientField,
 } from '../../../../shared/api/contracts/messaging/types';
-import { AppButton } from '../../../../shared/ui';
+import { AppButton, FormSection } from '../../../../shared/ui';
 import { UiInput, UiSelect, UiTextarea } from '../../../../shared/ui/HeroFieldControls';
 import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import {
@@ -19,8 +19,8 @@ import {
   SETTINGS_FORM_THREE_COL_GRID_GAP_CLASS,
   SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS,
   SettingsField,
-  SettingsFormGroup,
 } from '../form/SettingsFormPrimitives';
+import { rowActionLabel } from '../form/SettingsDialogParts';
 import type { ChannelDraft } from './useMessagingChannelsSection';
 
 /** HTTP channel fields: a webhook (GET) or an API call (POST / PUT), for example an SMS service. */
@@ -35,7 +35,7 @@ export const HttpChannelFields: React.FC<{ draft: ChannelDraft; onChange: (draft
 
   return (
     <>
-    <SettingsFormGroup title={t('settings.forms.messaging.http.groupRequest')} sectionId="messaging">
+    <FormSection title={t('settings.forms.messaging.http.groupRequest')} divided>
       <div className={SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS}>
         <SettingsField label={t('settings.forms.messaging.http.recipientField')} labelInfo={t('settings.forms.messaging.http.recipientFieldHint')}>
           <UiSelect
@@ -100,16 +100,16 @@ export const HttpChannelFields: React.FC<{ draft: ChannelDraft; onChange: (draft
           <UiTextarea size="sm" dir="ltr" rows={5} className={SETTINGS_CONTROL_CLASS} value={draft.bodyTemplate} onChange={(event) => update('bodyTemplate', event.target.value)} />
         </SettingsField>
       ) : null}
-    </SettingsFormGroup>
+    </FormSection>
 
-    <SettingsFormGroup title={t('settings.forms.messaging.http.headers')} sectionId="messaging" divided>
+    <FormSection title={t('settings.forms.messaging.http.headers')} divided>
       {draft.headers.map((header, index) => (
         <div key={index} className="flex items-center gap-2">
           <UiInput
             size="sm"
             dir="ltr"
-            className="w-48"
-            aria-label={t('settings.forms.messaging.http.headerName')}
+            className="w-2/5 sm:w-48"
+            ariaLabel={t('settings.forms.messaging.http.headerName')}
             placeholder={t('settings.forms.messaging.http.headerName')}
             value={header.name}
             onChange={(event) => update('headers', draft.headers.map((item, i) => (i === index ? { ...item, name: event.target.value } : item)))}
@@ -117,8 +117,8 @@ export const HttpChannelFields: React.FC<{ draft: ChannelDraft; onChange: (draft
           <UiInput
             size="sm"
             dir="ltr"
-            className="flex-1"
-            aria-label={t('settings.forms.messaging.http.headerValue')}
+            className="min-w-0 flex-1"
+            ariaLabel={t('settings.forms.messaging.http.headerValue')}
             placeholder={t('settings.forms.messaging.http.headerValue')}
             value={header.valueTemplate}
             onChange={(event) => update('headers', draft.headers.map((item, i) => (i === index ? { ...item, valueTemplate: event.target.value } : item)))}
@@ -126,7 +126,7 @@ export const HttpChannelFields: React.FC<{ draft: ChannelDraft; onChange: (draft
           <AppButton
             size="icon-sm"
             className="text-rose-600 hover:bg-rose-50"
-            aria-label={t('settings.forms.messaging.http.remove')}
+            aria-label={rowActionLabel(t('settings.forms.messaging.http.removeHeader'), header.name)}
             onClick={() => update('headers', draft.headers.filter((_, i) => i !== index))}
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -137,21 +137,20 @@ export const HttpChannelFields: React.FC<{ draft: ChannelDraft; onChange: (draft
         <Plus className="h-3.5 w-3.5" />
         {t('settings.forms.messaging.http.addHeader')}
       </AppButton>
-    </SettingsFormGroup>
+    </FormSection>
 
-    <SettingsFormGroup
+    <FormSection
       title={t('settings.forms.messaging.http.secrets')}
-      sectionId="messaging"
       divided
-      titleInfo={t('settings.forms.messaging.http.secretsHint')}
+      hint={t('settings.forms.messaging.http.secretsHint')}
     >
       {draft.secrets.map((secret, index) => (
         <div key={index} className="flex items-center gap-2">
           <UiInput
             size="sm"
             dir="ltr"
-            className="w-48"
-            aria-label={t('settings.forms.messaging.http.secretName')}
+            className="w-2/5 sm:w-48"
+            ariaLabel={t('settings.forms.messaging.http.secretName')}
             placeholder={t('settings.forms.messaging.http.secretName')}
             value={secret.name}
             onChange={(event) => update('secrets', draft.secrets.map((item, i) => (i === index ? { ...item, name: event.target.value, hasValue: false } : item)))}
@@ -160,8 +159,8 @@ export const HttpChannelFields: React.FC<{ draft: ChannelDraft; onChange: (draft
             size="sm"
             type="password"
             dir="ltr"
-            className="flex-1"
-            aria-label={t('settings.forms.messaging.http.secretValue')}
+            className="min-w-0 flex-1"
+            ariaLabel={t('settings.forms.messaging.http.secretValue')}
             placeholder={secret.hasValue ? t('settings.forms.messaging.http.secretKeep') : t('settings.forms.messaging.http.secretValue')}
             value={secret.value}
             onChange={(event) => update('secrets', draft.secrets.map((item, i) => (i === index ? { ...item, value: event.target.value } : item)))}
@@ -169,7 +168,7 @@ export const HttpChannelFields: React.FC<{ draft: ChannelDraft; onChange: (draft
           <AppButton
             size="icon-sm"
             className="text-rose-600 hover:bg-rose-50"
-            aria-label={t('settings.forms.messaging.http.remove')}
+            aria-label={rowActionLabel(t('settings.forms.messaging.http.removeSecret'), secret.name)}
             onClick={() => update('secrets', draft.secrets.filter((_, i) => i !== index))}
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -180,13 +179,12 @@ export const HttpChannelFields: React.FC<{ draft: ChannelDraft; onChange: (draft
         <Plus className="h-3.5 w-3.5" />
         {t('settings.forms.messaging.http.addSecret')}
       </AppButton>
-    </SettingsFormGroup>
+    </FormSection>
 
-    <SettingsFormGroup
+    <FormSection
       title={t('settings.forms.messaging.http.success')}
-      sectionId="messaging"
       divided
-      titleInfo={t('settings.forms.messaging.http.successHint')}
+      hint={t('settings.forms.messaging.http.successHint')}
     >
       <div className={SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS}>
         <SettingsField label={t('settings.forms.messaging.http.successPath')}>
@@ -211,7 +209,7 @@ export const HttpChannelFields: React.FC<{ draft: ChannelDraft; onChange: (draft
           />
         </SettingsField>
       </div>
-    </SettingsFormGroup>
+    </FormSection>
     </>
   );
 };

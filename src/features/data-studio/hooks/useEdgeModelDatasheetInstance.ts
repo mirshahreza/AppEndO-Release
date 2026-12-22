@@ -7,6 +7,8 @@ import {
 } from '../../../shared/api/queries/data-api-datasheet';
 import { firstDatasheetRowError } from '../../../shared/api/contracts/data-api/datasheetCoerce';
 import type { EdgeModelColumn } from '../../../shared/api/contracts/data-api';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatActionError } from '../lib/dialogMessage';
 import type { EdgeModelDatasheetLaunchContext } from './useEdgeModelDatasheetManager';
 
 const resolvePkFields = (columns: EdgeModelColumn[], primaryKey: string | string[]): string[] => {
@@ -82,6 +84,7 @@ const withTrailingBlank = (
 };
 
 export function useEdgeModelDatasheetInstance(context: EdgeModelDatasheetLaunchContext) {
+  const t = useOptionalCultureT();
   const [sql, setSql] = useState('');
   const [draftSql, setDraftSql] = useState('');
   const [rows, setRows] = useState<DatasheetDraftRow[]>([]);
@@ -89,6 +92,7 @@ export function useEdgeModelDatasheetInstance(context: EdgeModelDatasheetLaunchC
   const [focusCell, setFocusCell] = useState<DatasheetFocusCell | null>(null);
   const [savingClientId, setSavingClientId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
@@ -206,7 +210,7 @@ export function useEdgeModelDatasheetInstance(context: EdgeModelDatasheetLaunchC
       return true;
     } catch (caught) {
       const field = caught instanceof DatasheetApiError ? caught.field : undefined;
-      const message = caught instanceof Error ? caught.message : 'Failed to save row.';
+      const message = formatActionError(caught, t, 'dataStudio.datasheet.saveFailed');
       const fallbackField = columns.find((column) => !pkFields.includes(column.field))?.field
         ?? columns[0]?.field;
       if (field || fallbackField) {
@@ -217,7 +221,7 @@ export function useEdgeModelDatasheetInstance(context: EdgeModelDatasheetLaunchC
       savingRef.current.delete(clientId);
       setSavingClientId((current) => (current === clientId ? null : current));
     }
-  }, [columns, commitMutation, context.modelId, pkFields, readOnly]);
+  }, [columns, commitMutation, context.modelId, pkFields, readOnly, t]);
 
   const updateCell = (clientId: string, field: string, value: string) => {
     setRows((current) => current.map((row) => (
@@ -251,10 +255,12 @@ export function useEdgeModelDatasheetInstance(context: EdgeModelDatasheetLaunchC
       return;
     }
     skipSaveRef.current = clientId;
+    setDeleteError(null);
     setPendingDeleteId(clientId);
   };
 
   const cancelDelete = () => {
+    setDeleteError(null);
     setPendingDeleteId(null);
   };
 
@@ -271,17 +277,15 @@ export function useEdgeModelDatasheetInstance(context: EdgeModelDatasheetLaunchC
     if (!row.isNew) {
       const key = rowKey(row.original ?? row.values, pkFields);
       if (!key) {
-        setFieldError(clientId, pkFields[0] ?? columns[0]?.field ?? '', 'Primary key is required to delete.');
-        setPendingDeleteId(null);
+        setDeleteError(t('dataStudio.datasheet.deleteNeedsKey'));
         return;
       }
+      setDeleteError(null);
       try {
         await deleteMutation.mutateAsync({ modelId: context.modelId, key });
       } catch (caught) {
-        const message = caught instanceof Error ? caught.message : 'Failed to delete row.';
-        const field = caught instanceof DatasheetApiError ? caught.field : undefined;
-        setFieldError(clientId, field ?? pkFields[0] ?? columns[0]?.field ?? '', message);
-        setPendingDeleteId(null);
+        // The confirm dialog stays open and shows the reason.
+        setDeleteError(formatActionError(caught, t));
         return;
       }
     }
@@ -329,7 +333,7 @@ export function useEdgeModelDatasheetInstance(context: EdgeModelDatasheetLaunchC
   }, [columns, readOnly, rows]);
   const pendingDeleteRow = rows.find((row) => row.clientId === pendingDeleteId) ?? null;
   const sqlError = query.isError
-    ? (query.error instanceof Error ? query.error.message : 'Failed to load rows.')
+    ? formatActionError(query.error, t, 'dataStudio.datasheet.loadFailed')
     : null;
 
   return {
@@ -352,6 +356,7 @@ export function useEdgeModelDatasheetInstance(context: EdgeModelDatasheetLaunchC
     requestDelete,
     cancelDelete,
     confirmDelete,
+    deleteError,
     pendingDeleteRow,
     scratchClientId,
     isDeleting: deleteMutation.isPending,

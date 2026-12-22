@@ -1,25 +1,13 @@
 import React from 'react';
 import { cn } from '../../../lib/utils';
-import { FormField, FormSection, UiCheckboxChoice, type FormThemeInk } from '../../../shared/ui';
-
-type UserFormSectionTone = 'indigo' | 'sky' | 'violet' | 'emerald';
-
-const TONE_TO_INK: Record<UserFormSectionTone, FormThemeInk> = {
-  indigo: 'accent',
-  sky: 'complement',
-  violet: 'contrast',
-  emerald: 'accent',
-};
+import { FormField, FormSection, UiCheckboxChoice } from '../../../shared/ui';
+import { TEXT_DEFAULT_CLASS, TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 
 export const USER_FORM_FIELD_LABEL_CLASS =
-  'text-xs font-semibold uppercase tracking-wider text-slate-600 ps-[4px]';
-
-const USER_FORM_SECTION_DESC_CLASS =
-  'text-xs font-medium leading-relaxed text-slate-500 ps-[4px]';
+  `text-xs font-semibold ps-[4px] ${TEXT_SECONDARY_CLASS}`;
 
 type UserFormSectionProps = {
   title: string;
-  tone?: UserFormSectionTone;
   description?: string;
   /** When true, adds top spacing before this section (after the first group). */
   divided?: boolean;
@@ -30,7 +18,6 @@ type UserFormSectionProps = {
 
 export const UserFormSection: React.FC<UserFormSectionProps> = ({
   title,
-  tone = 'indigo',
   description,
   divided = false,
   titleExtra,
@@ -39,7 +26,6 @@ export const UserFormSection: React.FC<UserFormSectionProps> = ({
 }) => (
   <FormSection
     title={title}
-    ink={TONE_TO_INK[tone]}
     hint={description}
     divided={divided}
     titleExtra={titleExtra}
@@ -52,35 +38,36 @@ export const UserFormSection: React.FC<UserFormSectionProps> = ({
 type UserFormFieldProps = {
   label: string;
   required?: boolean;
+  /** Required value still missing: marks the field from first paint, without a message. */
+  invalid?: boolean;
   error?: string | null;
   hint?: string;
   className?: string;
   labelExtra?: React.ReactNode;
-  footer?: React.ReactNode;
   children: React.ReactNode;
 };
 
 export const UserFormField: React.FC<UserFormFieldProps> = ({
   label,
   required,
+  invalid,
   error,
   hint,
   className,
   labelExtra,
-  footer,
   children,
 }) => (
   <FormField
     label={label}
     required={required}
     error={error}
-    invalid={Boolean(error)}
+    invalid={Boolean(error) || invalid}
     hint={hint}
     className={className}
     labelExtra={labelExtra}
+    feedbackPlacement="below"
   >
     {children}
-    {footer}
   </FormField>
 );
 
@@ -95,12 +82,11 @@ export const UserFormRoleOption: React.FC<{
     checked={checked}
     onChange={(nextChecked) => onCheckedChange(nextChecked)}
     className={cn(
-      'rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
-      checked
-        ? 'text-violet-800 bg-violet-50/80'
-        : 'text-slate-700 hover:bg-slate-50',
+      'rounded-md px-2 py-1.5 text-sm font-normal transition-colors',
+      TEXT_DEFAULT_CLASS,
+      checked ? 'bg-indigo-50/80' : 'hover:bg-slate-50',
     )}
   >
-    {role}
+    <bdi>{role}</bdi>
   </UiCheckboxChoice>
 );

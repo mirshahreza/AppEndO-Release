@@ -130,12 +130,19 @@ async function isCoreDesignerUiRoute(
   return routeOwner === CORE_PLATFORM_OWNER;
 }
 
+function isStudioInstalledUiRoute(route: ExtensionUiRouteCapability): boolean {
+  return route.surface !== 'public';
+}
+
 async function listApplicableExtensionUiRoutes(
   packageId: string,
   manifest: PackageManifest,
 ): Promise<ExtensionUiRouteCapability[]> {
   const applicable: ExtensionUiRouteCapability[] = [];
   for (const route of manifest.capabilities.ui_routes ?? []) {
+    if (!isStudioInstalledUiRoute(route)) {
+      continue;
+    }
     if (await isCoreDesignerUiRoute(packageId, route)) {
       continue;
     }
@@ -165,6 +172,9 @@ export async function collectExtensionUiRoutesConflicts(
   const routes = manifest.capabilities.ui_routes ?? [];
 
   for (const route of routes) {
+    if (!isStudioInstalledUiRoute(route)) {
+      continue;
+    }
     if (await isCoreDesignerUiRoute(packageId, route)) {
       continue;
     }

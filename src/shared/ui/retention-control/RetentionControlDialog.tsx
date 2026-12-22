@@ -1,15 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, FlaskConical, Loader2, Play, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { useCultureT } from '../../../core/culture/CultureContext';
+import { Check, FlaskConical, Loader2, Play, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { useCultureT, useOptionalCulture } from '../../../core/culture/CultureContext';
 import { operationsKey } from '../../../core/culture/translations/cultureKeyHelpers';
 import type { RetentionFamily } from '../../api/contracts/settings/retention';
+import { formatDeleteErrorMessage } from '../../api/mutationErrorMessage';
 import { useClearLogsMutation, useLogViewerSettingsQuery } from '../../api/queries/logs';
 import { useClearRecordEventsMutation } from '../../api/queries/recordEvents';
 import {
-  FAMILY_LABEL,
   postRetentionDryRun,
   postRetentionRun,
-  retentionActionErrorMessage,
   useRetentionDestinationsQuery,
   type RetentionDryRunResult,
   type RetentionJobScope,
@@ -17,11 +16,11 @@ import {
 import { AppButton } from '../AppButton';
 import { ConfirmDialogShell } from '../ConfirmDialogShell';
 import { CreateEditModalShell } from '../CreateEditModalShell';
-import { DialogFooter } from '../dialog';
 import { useViewportTier } from '../../lib/useViewportTier';
 import { isCompactChromeTier } from '../../lib/viewportTokens';
 import { DestructiveConfirmBody } from '../DestructiveConfirmBody';
 import { FormSection } from '../FormSection';
+import { QueryErrorPanel } from '../QueryErrorPanel';
 import {
   buildRetentionFamilySnapshot,
   formatRetentionBytes,
@@ -42,6 +41,19 @@ export type RetentionControlDialogProps = {
 type ControlAction = 'dryRun' | 'runNow' | 'clear';
 type ConfirmPhase = 'confirm' | 'working' | 'done';
 
+const FAMILY_LABEL_KEY: Record<string, string> = {
+  appLogs: 'settings.forms.logs.retention.appLogs',
+  authAudit: 'settings.forms.logs.retention.authAudit',
+  recordEvents: 'settings.forms.logs.retention.recordEvents',
+  userMessageDispatches: 'sharedUi.retention.userMessageDispatches',
+};
+
+const ACTION_FAILED_KEY: Record<ControlAction, string> = {
+  dryRun: 'sharedUi.retention.dryRunFailed',
+  runNow: 'sharedUi.retention.runNowFailed',
+  clear: 'sharedUi.retention.clearFailed',
+};
+
 const CONTROL_ACTION_BUTTON_CLASS = 'w-32 justify-center';
 
 function familiesForScope(scope: RetentionControlScope): RetentionFamily[] {
@@ -52,8 +64,10 @@ const RetentionPolicySnapshot: React.FC<{
   loading: boolean;
   failed: boolean;
   snapshots: RetentionFamilySnapshot[];
-}> = ({ loading, failed, snapshots }) => {
+  onRetry: () => void;
+}> = ({ loading, failed, snapshots, onRetry }) => {
   const t = useCultureT();
+  const locale = useOptionalCulture()?.locale;
 
   if (loading) {
     return (
@@ -65,9 +79,11 @@ const RetentionPolicySnapshot: React.FC<{
 
   if (failed) {
     return (
-      <p className="text-xs font-medium text-rose-600">
-        {t(operationsKey('retention.control.loadSettingsFailed'))}
-      </p>
+      <QueryErrorPanel
+        className="h-auto py-3"
+        message={t(operationsKey('retention.control.loadSettingsFailed'))}
+        onRetry={onRetry}
+      />
     );
   }
 
@@ -76,20 +92,20 @@ const RetentionPolicySnapshot: React.FC<{
 
   return (
     <div className="space-y-2">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+      <p className="text-sm font-semibold text-slate-700">
         {t(operationsKey('retention.control.savedSettings'))}
       </p>
       <p className="text-xs text-slate-600">
-        <span className="font-medium text-slate-700">
+        <span className="font-semibold text-slate-700">
           {t('settings.forms.logs.retention.olderThan')}
           {': '}
         </span>
         {sharedAge?.days
-          ? `${sharedAge.days} days`
+          ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(sharedAge.days)
           : t('settings.forms.logs.retention.notUsed')}
       </p>
       <p className="text-xs text-slate-600">
-        <span className="font-medium text-slate-700">
+        <span className="font-semibold text-slate-700">
           {t('settings.forms.logs.retention.destination')}
           {': '}
         </span>
@@ -97,7 +113,7 @@ const RetentionPolicySnapshot: React.FC<{
           ? t('settings.forms.logs.retention.notUsed')
           : sharedDestination.kind === 'json-files'
             ? t('settings.forms.logs.retention.file')
-            : sharedDestination.connectionName
+            : (sharedDestination.connectionName && <bdi>{sharedDestination.connectionName}</bdi>)
               || t(operationsKey('retention.control.connectionUnset'))}
       </p>
     </div>
@@ -106,9 +122,10 @@ const RetentionPolicySnapshot: React.FC<{
 
 function DryRunResultBody({ result }: { result: RetentionDryRunResult }) {
   const t = useCultureT();
+  const locale = useOptionalCulture()?.locale;
   const entries = Object.entries(result.families);
   return (
-    <div className="flex flex-col gap-3 text-sm text-slate-700" dir="ltr">
+    <div className="flex flex-col gap-3 text-sm text-slate-700">
       <p className="font-semibold text-slate-800">
         {t(operationsKey('retention.control.dryRunResultLead'))}
       </p>
@@ -118,17 +135,17 @@ function DryRunResultBody({ result }: { result: RetentionDryRunResult }) {
         <ul className="space-y-2 text-xs text-slate-600">
           {entries.map(([name, family]) => (
             <li key={name}>
-              <p className="font-semibold text-slate-800">{FAMILY_LABEL[name] ?? name}</p>
+              <p className="font-semibold text-slate-800">{FAMILY_LABEL_KEY[name] ? t(FAMILY_LABEL_KEY[name]) : <bdi>{name}</bdi>}</p>
               <p>
                 {t(operationsKey('retention.control.matched'))}
                 {': '}
-                {family.matched}
+                {family.matched.toLocaleString(locale)}
                 {' · '}
                 {t(operationsKey('retention.control.skippedHold'))}
                 {': '}
-                {family.skippedHold}
+                {family.skippedHold.toLocaleString(locale)}
                 {family.bytesEstimate > 0
-                  ? ` · ${t(operationsKey('retention.control.bytesEstimate'))}: ${formatRetentionBytes(family.bytesEstimate)}`
+                  ? ` · ${t(operationsKey('retention.control.bytesEstimate'))}: ${formatRetentionBytes(family.bytesEstimate, locale)}`
                   : ''}
               </p>
             </li>
@@ -146,6 +163,7 @@ export const RetentionControlDialog: React.FC<RetentionControlDialogProps> = ({
   onCleared,
 }) => {
   const t = useCultureT();
+  const locale = useOptionalCulture()?.locale;
   const compactChrome = isCompactChromeTier(useViewportTier());
   const [pendingAction, setPendingAction] = useState<ControlAction | null>(null);
   const [phase, setPhase] = useState<ConfirmPhase>('confirm');
@@ -242,12 +260,7 @@ export const RetentionControlDialog: React.FC<RetentionControlDialogProps> = ({
       }
       setPhase('done');
     } catch (caught) {
-      const fallback = pendingAction === 'dryRun'
-        ? 'Dry-run failed.'
-        : pendingAction === 'runNow'
-          ? 'Failed to enqueue retention.'
-          : 'Failed to clear.';
-      setError(retentionActionErrorMessage(caught, fallback));
+      setError(formatDeleteErrorMessage(caught, t, ACTION_FAILED_KEY[pendingAction]));
       setPhase('confirm');
     }
   };
@@ -263,7 +276,11 @@ export const RetentionControlDialog: React.FC<RetentionControlDialogProps> = ({
   const dryRunLabel = t(operationsKey('retention.dryRun'));
   const runNowLabel = t(operationsKey('retention.runNow'));
   const clearLabel = t(operationsKey('common.clear'));
-  const startLabel = t(operationsKey('common.start'));
+  const startLabel = t(operationsKey(
+    pendingAction === 'dryRun'
+      ? 'retention.startDryRun'
+      : pendingAction === 'runNow' ? 'retention.startRun' : 'retention.startClear',
+  ));
   const doneLabel = t(operationsKey('common.done'));
   const working = phase === 'working';
 
@@ -305,13 +322,8 @@ export const RetentionControlDialog: React.FC<RetentionControlDialogProps> = ({
     <>
       <CreateEditModalShell
         size="auto"
-        title={(
-          <span className="inline-flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4" />
-            {title}
-          </span>
-        )}
-        ariaLabel={title}
+        title={title}
+        icon={<SlidersHorizontal />}
         subtitle={isLogs
           ? t(operationsKey('logs.control.subtitle'))
           : t(operationsKey('recordEvents.control.subtitle'))}
@@ -321,11 +333,10 @@ export const RetentionControlDialog: React.FC<RetentionControlDialogProps> = ({
         showCloseButton={!pendingAction}
         onClose={onClose}
         footer={compactChrome && !pendingAction ? (
-          <DialogFooter>
-            <AppButton intent="utility" onClick={onClose}>
-              {t('actions.close')}
-            </AppButton>
-          </DialogFooter>
+          <AppButton intent="cancel" onClick={onClose}>
+            <X className="h-3.5 w-3.5" aria-hidden />
+            {t('actions.close')}
+          </AppButton>
         ) : undefined}
       >
         <div className="flex w-[min(36rem,calc(100vw-4rem))] flex-col gap-6">
@@ -333,18 +344,21 @@ export const RetentionControlDialog: React.FC<RetentionControlDialogProps> = ({
             loading={policyLoading}
             failed={policyFailed}
             snapshots={snapshots}
+            onRetry={() => {
+              void settingsQuery.refetch();
+              void destinationsQuery.refetch();
+            }}
           />
 
           <FormSection
             title={dryRunLabel}
-            tone="cyan"
             description={isLogs
               ? t(operationsKey('logs.retention.dryRunInfo'))
               : t(operationsKey('recordEvents.retention.dryRunInfo'))}
           >
             <div>
               <AppButton
-                intent="destructive-soft"
+                intent="utility"
                 size="sm"
                 className={CONTROL_ACTION_BUTTON_CLASS}
                 disabled={!policyReady || Boolean(pendingAction)}
@@ -358,7 +372,6 @@ export const RetentionControlDialog: React.FC<RetentionControlDialogProps> = ({
 
           <FormSection
             title={runNowLabel}
-            tone="indigo"
             divided
             description={isLogs
               ? t(operationsKey('logs.retention.runNowInfo'))
@@ -366,7 +379,7 @@ export const RetentionControlDialog: React.FC<RetentionControlDialogProps> = ({
           >
             <div>
               <AppButton
-                intent="destructive-soft"
+                intent="primary"
                 size="sm"
                 className={CONTROL_ACTION_BUTTON_CLASS}
                 disabled={!policyReady || Boolean(pendingAction)}
@@ -380,7 +393,6 @@ export const RetentionControlDialog: React.FC<RetentionControlDialogProps> = ({
 
           <FormSection
             title={clearLabel}
-            tone="rose"
             divided
             description={isLogs
               ? t(operationsKey('logs.clearInfo'))
@@ -435,21 +447,21 @@ export const RetentionControlDialog: React.FC<RetentionControlDialogProps> = ({
         ) : phase === 'done' && pendingAction === 'dryRun' && dryRunResult ? (
           <DryRunResultBody result={dryRunResult} />
         ) : phase === 'done' && pendingAction === 'runNow' ? (
-          <div className="flex flex-col gap-2 text-sm text-slate-700" dir="ltr">
+          <div className="flex flex-col gap-2 text-sm text-slate-700">
             <p className="font-semibold text-slate-800">
               {t(operationsKey('retention.control.runNowResultLead'))}
             </p>
             <p className="text-xs text-slate-600">
               {t(operationsKey('retention.control.watchJobs'))}
             </p>
-            <p className="font-mono text-xs text-slate-600">
+            <p className="text-xs text-slate-600">
               {t(operationsKey('retention.control.jobIds'))}
               {': '}
-              {runJobIds.length > 0 ? runJobIds.join(', ') : '—'}
+              <bdi>{runJobIds.length > 0 ? runJobIds.join(', ') : '—'}</bdi>
             </p>
           </div>
         ) : phase === 'done' && pendingAction === 'clear' ? (
-          <div className="flex flex-col gap-2 text-sm text-slate-700" dir="ltr">
+          <div className="flex flex-col gap-2 text-sm text-slate-700">
             <p className="font-semibold text-slate-800">
               {isLogs
                 ? t(operationsKey('logs.clearResult'))
@@ -459,11 +471,11 @@ export const RetentionControlDialog: React.FC<RetentionControlDialogProps> = ({
               <p className="text-xs text-slate-600">
                 {t(operationsKey('retention.control.deleted'))}
                 {': '}
-                {clearDeleted}
+                {clearDeleted.toLocaleString(locale)}
                 {' · '}
                 {t(operationsKey('retention.control.skippedHold'))}
                 {': '}
-                {clearSkipped ?? 0}
+                {(clearSkipped ?? 0).toLocaleString(locale)}
               </p>
             ) : null}
           </div>
@@ -477,7 +489,7 @@ export const RetentionControlDialog: React.FC<RetentionControlDialogProps> = ({
               : t(operationsKey('recordEvents.clearConfirmWarning'))}
           />
         ) : (
-          <div className="flex flex-col gap-2 text-sm text-slate-700" dir="ltr">
+          <div className="flex flex-col gap-2 text-sm text-slate-700">
             <p className="font-semibold text-slate-800">
               {pendingAction === 'dryRun'
                 ? (isLogs

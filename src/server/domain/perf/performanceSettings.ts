@@ -11,16 +11,16 @@ export type PerformanceSettings = {
   sqlServerMaxMemoryMb: number | null;
   /** Empty means use APPENDO_EDGE_POOL_MAX or the built-in default. */
   edgePoolMax: number | null;
-  /** Empty means use APPENDO_EDGE_POOL_MIN or the built-in default (4). */
+  /** Empty means use APPENDO_EDGE_POOL_MIN or the built-in default (0). */
   edgePoolMin: number | null;
-  /** Empty means use APPENDO_EDGE_POOL_IDLE_MS or the built-in default (5 minutes). */
+  /** Empty means use APPENDO_EDGE_POOL_IDLE_MS or the built-in default (30 seconds). */
   edgePoolIdleMs: number | null;
   edgePoolAcquireMs: number | null;
   /** Empty means use APPENDO_MSSQL_POOL_MAX or the built-in default. */
   mssqlPoolMax: number | null;
-  /** Empty means use APPENDO_MSSQL_POOL_MIN or the built-in default (4). */
+  /** Empty means use APPENDO_MSSQL_POOL_MIN or the built-in default (0). */
   mssqlPoolMin: number | null;
-  /** Empty means use APPENDO_MSSQL_POOL_IDLE_MS or the built-in default (5 minutes). */
+  /** Empty means use APPENDO_MSSQL_POOL_IDLE_MS or the built-in default (30 seconds). */
   mssqlPoolIdleMs: number | null;
   /** Null means do not change the SQL Server option. */
   optimizeForAdHocWorkloads: boolean | null;

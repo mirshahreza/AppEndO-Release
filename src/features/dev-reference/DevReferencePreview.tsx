@@ -17,8 +17,8 @@ export const DevReferencePreviewFrame: React.FC<DevReferencePreviewFrameProps> =
   className,
   children,
 }) => (
-  <div className={cn('flex min-h-0 min-w-0 flex-col lg:h-full', className)}>
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto bg-white">
+  <div className={cn('flex min-w-0 flex-col lg:h-full lg:min-h-0', className)}>
+    <div className="flex flex-col bg-white lg:min-h-0 lg:flex-1 lg:overflow-auto">
       {children}
     </div>
   </div>
@@ -65,7 +65,7 @@ export const DevReferenceJsonPreview: React.FC<DevReferenceJsonPreviewProps> = (
 }) => (
   <pre
     className={cn(
-      'overflow-auto rounded-lg border bg-slate-950/[0.03] p-3 font-mono text-[11px] leading-relaxed',
+      'overflow-auto rounded-lg border bg-slate-950/[0.03] p-3 font-mono text-xs leading-relaxed',
       APP_SURFACE_BOX_TONE_CLASS[tone].shell,
       className,
     )}

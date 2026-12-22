@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Layers, Lightbulb, Package, Sparkles, Users } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { useViewportTier } from '../../../shared/lib/useViewportTier';
 import { NavigationIcon } from '../../../shared/lib/navigationIcons/NavigationIcon';
 import type {
   CreateProductIdeaInput,
@@ -21,7 +23,9 @@ import {
 } from '../../../shared/api/contracts/idea-foundry/types';
 import { markdownToolbarProps } from '../../../shared/lib/markdownEditorToolbar';
 import { DesignerMarkdownEditorField } from '../../../shared/ui/DesignerFormFields';
-import { AiAssistFormField, AiFieldAssistSectionProvider, DialogBand, FORM_FIELD_ERROR_CLASS, FormSection, StepWizardShell, UiInput, UiOptionCardGroup, type StepWizardStepDef, type UiOptionCardOption } from '../../../shared/ui';
+import { AiAssistFormField, AiFieldAssistSectionProvider, DialogBand, FORM_FIELD_ERROR_CLASS, FormSection, QueryErrorPanel, StepWizardShell, UiInput, UiOptionCardGroup, type StepWizardStepDef, type UiOptionCardOption } from '../../../shared/ui';
+import { TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
+import { cn } from '../../../lib/utils';
 import {
   IDEA_IMPORTANCE_OPTIONS,
   IDEA_SCALE_OPTIONS,
@@ -92,10 +96,11 @@ const emptyCreateForm = (
 
 const toOptionCards = (
   options: readonly IdeaOptionCard[],
+  t: (key: string) => string,
 ): UiOptionCardOption[] => options.map((option) => ({
   value: option.value,
-  title: option.title,
-  description: option.description,
+  title: t(option.labelKey),
+  description: option.descriptionKey ? t(option.descriptionKey) : undefined,
   icon: option.icon,
   tone: option.tone,
 }));
@@ -108,9 +113,16 @@ type IdeaCreateWizardModalProps = {
   error: string | null;
   homes: readonly IdeaPackageHome[];
   homesLoading?: boolean;
+  /** Set when the package list could not be loaded, so it is not shown as an empty catalog. */
+  homesLoadError?: string | null;
+  onRetryHomes?: () => void;
+  homesRetrying?: boolean;
   actor: IdeaTeamPerson | null;
   availableModels: readonly IdeaTeamModel[];
   modelsLoading?: boolean;
+  modelsLoadError?: string | null;
+  onRetryModels?: () => void;
+  modelsRetrying?: boolean;
   mode?: IdeaWizardMode;
   initialIdea?: ProductIdeaRecord | null;
   onClose: () => void;
@@ -124,20 +136,29 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
   error,
   homes,
   homesLoading = false,
+  homesLoadError = null,
+  onRetryHomes,
+  homesRetrying = false,
   actor,
   availableModels,
   modelsLoading = false,
+  modelsLoadError = null,
+  onRetryModels,
+  modelsRetrying = false,
   mode = 'create',
   initialIdea = null,
   onClose,
   onClearError,
   onCreate,
 }) => {
+  const t = useOptionalCultureT();
+  const cardColumns = useViewportTier() === 'phone' ? 1 : 2;
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<IdeaCreateForm>(EMPTY_FORM);
   const [homeTouched, setHomeTouched] = useState(false);
   const [teamTouched, setTeamTouched] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  /** Step where Next was refused; its message disappears as soon as the fields are filled. */
+  const [refusedStep, setRefusedStep] = useState<number | null>(null);
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
@@ -155,7 +176,7 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
       );
       setHomeTouched(false);
       setTeamTouched(false);
-      setFormError(null);
+      setRefusedStep(null);
       return;
     }
     if (mode === 'reconfigure') return;
@@ -179,49 +200,49 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
   }, [actor, availableModels, initialIdea, mode, open]);
 
   const sparkNeighborFields = useMemo(() => [
-    { label: 'Title', value: form.title },
-    { label: 'Description', value: form.description },
-  ], [form.description, form.title]);
+    { label: t('ideaFoundry.sort.title'), value: form.title },
+    { label: t('ideaFoundry.wizard.description'), value: form.description },
+  ], [form.description, form.title, t]);
 
   const surfaceNeighborFields = useMemo(() => [
-    { label: 'Title', value: form.title },
-    { label: 'Description', value: form.description },
-    { label: 'Front office', value: form.frontOffice },
-    { label: 'Back office', value: form.backOffice },
-  ], [form.backOffice, form.description, form.frontOffice, form.title]);
+    { label: t('ideaFoundry.sort.title'), value: form.title },
+    { label: t('ideaFoundry.wizard.description'), value: form.description },
+    { label: t('ideaFoundry.view.frontOffice'), value: form.frontOffice },
+    { label: t('ideaFoundry.view.backOffice'), value: form.backOffice },
+  ], [form.backOffice, form.description, form.frontOffice, form.title, t]);
 
   const wizardSteps = useMemo<readonly StepWizardStepDef[]>(() => [
     {
-      title: 'Spark',
+      title: t('ideaFoundry.view.spark'),
       icon: Lightbulb,
-      description: 'Give it a title, then write the pitch in Markdown.',
+      description: t('ideaFoundry.wizard.spark.description'),
       tone: 'indigo',
     },
     {
-      title: 'Domain',
+      title: t('ideaFoundry.wizard.domain'),
       icon: Package,
-      description: 'A brand-new package, or one already in the catalog. Core Studio is out of scope.',
+      description: t('ideaFoundry.wizard.domain.description'),
       tone: 'violet',
     },
     {
-      title: 'Surfaces',
+      title: t('ideaFoundry.wizard.surfaces'),
       icon: Layers,
-      description: 'Where this idea shows up in front office and back office, and which operations it handles.',
+      description: t('ideaFoundry.wizard.surfaces.description'),
       tone: 'emerald',
     },
     {
-      title: 'Weight',
+      title: t('ideaFoundry.wizard.weight'),
       icon: Sparkles,
-      description: 'How hard this idea should pull attention, and how big the slice is.',
+      description: t('ideaFoundry.wizard.weight.description'),
       tone: 'amber',
     },
     {
-      title: 'Team',
+      title: t('ideaFoundry.rail.team'),
       icon: Users,
-      description: 'Who decides, who collaborates, and which models join.',
+      description: t('ideaFoundry.wizard.team.description'),
       tone: 'rose',
     },
-  ], []);
+  ], [t]);
 
   const selectedHome = useMemo(
     () => homes.find((home) => home.packageId === form.packageId) ?? null,
@@ -239,10 +260,10 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
   const peopleValid = Boolean(form.decisionMaker);
   const modelsValid = form.models.length > 0;
   const teamValid = peopleValid && modelsValid;
-  const peopleError = teamTouched && !peopleValid ? 'Choose who makes the final decision.' : null;
-  const modelsError = teamTouched && !modelsValid ? 'Choose at least one model.' : null;
-  const packageError = homeTouched && isExistingHome && !packageValid
-    ? (homes.length === 0 ? 'No packages in the catalog yet.' : 'Choose a package.')
+  const peopleError = teamTouched && !peopleValid ? t('ideaFoundry.team.decisionMakerRequired') : null;
+  const modelsError = teamTouched && !modelsValid ? t('ideaFoundry.team.modelRequired') : null;
+  const packageError = homeTouched && isExistingHome && !packageValid && homes.length > 0
+    ? t('ideaFoundry.wizard.package.required')
     : null;
 
   const applyTargetKind = (value: string) => {
@@ -273,24 +294,23 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
   const handleNext = (): boolean => {
     if (step === 0) {
       if (!titleValid || !descriptionValid) {
-        setFormError(null);
+        setRefusedStep(0);
         return false;
       }
     }
     if (step === 1) {
       setHomeTouched(true);
       if (!homeValid) {
-        setFormError(null);
         return false;
       }
     }
     if (step === 2) {
       if (!surfacesValid) {
-        setFormError(null);
+        setRefusedStep(2);
         return false;
       }
     }
-    setFormError(null);
+    setRefusedStep(null);
     onClearError?.();
     return true;
   };
@@ -298,6 +318,7 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
   const handleSubmit = () => {
     setHomeTouched(true);
     if (!titleValid || !descriptionValid) {
+      setRefusedStep(0);
       setStep(0);
       return;
     }
@@ -306,6 +327,7 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
       return;
     }
     if (!surfacesValid) {
+      setRefusedStep(2);
       setStep(2);
       return;
     }
@@ -338,11 +360,15 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
 
   if (!open) return null;
 
-  const displayError = formError ?? error;
+  const refusedMessage = refusedStep === 0 && step === 0 && !(titleValid && descriptionValid)
+    ? t('ideaFoundry.wizard.spark.required')
+    : refusedStep === 2 && step === 2 && !surfacesValid
+      ? t('ideaFoundry.wizard.surfaces.required')
+      : null;
+  const displayError = refusedMessage ?? error;
   const fillBodyStep = step === 0 || step === 2 || step === 4;
   const isReconfigure = mode === 'reconfigure';
-  const wizardTitle = isReconfigure ? 'Reconfigure idea' : 'Register idea';
-  const submitLabel = isSaving ? 'Saving…' : wizardTitle;
+  const wizardTitle = t(isReconfigure ? 'ideaFoundry.wizard.reconfigure' : 'ideaFoundry.wizard.register');
 
   return (
     <StepWizardShell
@@ -352,40 +378,41 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
       steps={wizardSteps}
       step={step}
       onStepChange={(nextStep) => {
-        setFormError(null);
+        setRefusedStep(null);
         onClearError?.();
         setStep(nextStep);
       }}
       onClose={onClose}
+      isBusy={isSaving}
       onNext={handleNext}
       finalStepAction={{
-        label: submitLabel,
+        label: wizardTitle,
         icon: <Check className="h-3.5 w-3.5" />,
         disabled: isSaving,
         onClick: handleSubmit,
       }}
-      bodyInnerClassName={fillBodyStep ? '!overflow-hidden' : '!overflow-auto'}
+      bodyInnerClassName={fillBodyStep ? 'max-lg:!overflow-auto lg:!overflow-hidden' : '!overflow-auto'}
     >
       <div className={fillBodyStep ? 'flex h-full min-h-0 flex-1 flex-col' : 'flex flex-col gap-1'}>
         {step !== 0 && displayError ? (
-          <div className="mb-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            {displayError}
+          <div role="alert" className="mb-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            <bdi>{displayError}</bdi>
           </div>
         ) : null}
 
         {step === 0 ? (
           <AiFieldAssistSectionProvider
-            sectionTitle="Spark"
-            sectionDescription="Give it a title, then write the pitch in Markdown."
+            sectionTitle={t('ideaFoundry.view.spark')}
+            sectionDescription={t('ideaFoundry.wizard.spark.description')}
             neighborFields={sparkNeighborFields}
           >
             <DialogBand tone="muted" className="-mt-[15px]">
               <AiAssistFormField
-                label="Title"
+                label={t('ideaFoundry.sort.title')}
                 required
                 layout="side"
                 invalid={!titleValid}
-                hint="The name that appears on the heatmap tile."
+                hint={t('ideaFoundry.wizard.title.hint')}
                 className="min-w-0 w-full flex-1"
                 fieldKind="singleLine"
                 getValue={() => form.title}
@@ -395,25 +422,25 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
                   size="sm"
                   value={form.title}
                   onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
-                  placeholder="Night-shift dispatch board"
-                  ariaLabel="Idea title"
+                  placeholder={t('ideaFoundry.view.titlePlaceholder')}
+                  ariaLabel={t('ideaFoundry.view.titleAria')}
                   autoDir
                   aiAutocomplete
-                  fieldLabel="Title"
+                  fieldLabel={t('ideaFoundry.sort.title')}
                 />
               </AiAssistFormField>
             </DialogBand>
             {displayError ? (
-              <div className="mt-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                {displayError}
+              <div role="alert" className="mt-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                <bdi>{displayError}</bdi>
               </div>
             ) : null}
             <AiAssistFormField
-              label="Description"
+              label={t('ideaFoundry.wizard.description')}
               required
               invalid={!descriptionValid}
-              hint="The problem, who it is for, and why now. Markdown fills the rest of this step."
-              className="mt-3 flex min-h-0 flex-1 flex-col"
+              hint={t('ideaFoundry.wizard.description.hint')}
+              className="mt-3 flex min-h-[28rem] flex-1 flex-col lg:min-h-0"
               fieldKind="multiline"
               getValue={() => form.description}
               onApplyValue={(next) => setForm((prev) => ({ ...prev, description: next }))}
@@ -422,11 +449,11 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
                 editorHeight="100%"
                 value={form.description}
                 onChange={(next) => setForm((prev) => ({ ...prev, description: next }))}
-                placeholder="Warehouse clerks lose half an hour each night reconciling pick lists by hand."
-                ariaLabel="Idea description"
+                placeholder={t('ideaFoundry.view.sparkPlaceholder')}
+                ariaLabel={t('ideaFoundry.wizard.description.aria')}
                 isRequired
                 className="min-h-0 flex-1"
-                fieldLabel="Description"
+                fieldLabel={t('ideaFoundry.wizard.description')}
                 {...markdownToolbarProps('standard')}
               />
             </AiAssistFormField>
@@ -438,8 +465,8 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
             <UiOptionCardGroup
               value={form.targetKind}
               onChange={applyTargetKind}
-              options={toOptionCards(IDEA_TARGET_KIND_OPTIONS.filter((option) => option.value === 'new-package'))}
-              ariaLabel="New package"
+              options={toOptionCards(IDEA_TARGET_KIND_OPTIONS.filter((option) => option.value === 'new-package'), t)}
+              ariaLabel={t('ideaFoundry.home.newPackage')}
               columns={1}
               className="w-full"
             />
@@ -455,34 +482,41 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
             <UiOptionCardGroup
               value={form.targetKind}
               onChange={applyTargetKind}
-              options={toOptionCards(IDEA_TARGET_KIND_OPTIONS.filter((option) => option.value === 'existing-package'))}
-              ariaLabel="Existing package choice"
+              options={toOptionCards(IDEA_TARGET_KIND_OPTIONS.filter((option) => option.value === 'existing-package'), t)}
+              ariaLabel={t('ideaFoundry.home.existingPackage')}
               columns={1}
               className="w-full"
             />
             <FormSection
-              title={isExistingHome ? 'Existing Packages' : 'Package'}
-              ink="complement"
+              title={t(isExistingHome ? 'ideaFoundry.wizard.package.existing' : 'ideaFoundry.wizard.package')}
               divided
-              hint="Installed packages in the catalog. Core Studio is not listed."
+              hint={t('ideaFoundry.wizard.package.hint')}
             >
+              {homesLoading && homes.length === 0 ? (
+                <p role="status" className={cn('text-sm', TEXT_MUTED_CLASS)}>{t('ideaFoundry.wizard.package.loading')}</p>
+              ) : homesLoadError && homes.length === 0 ? (
+                <QueryErrorPanel message={homesLoadError} onRetry={onRetryHomes} isRetrying={homesRetrying} />
+              ) : homes.length === 0 ? (
+                <p className={cn('text-sm', TEXT_MUTED_CLASS)}>{t('ideaFoundry.wizard.package.empty')}</p>
+              ) : (
               <UiOptionCardGroup
                 value={form.packageId ?? ''}
                 onChange={applyPackageId}
                 options={homes.map((home) => ({
                   value: home.packageId,
-                  title: home.displayName,
+                  title: <bdi>{home.displayName}</bdi>,
                   icon: home.icon
                     ? ({ className }: { className?: string }) => (
                       <NavigationIcon iconRef={home.icon ?? ''} className={className} />
                     )
                     : Package,
                 }))}
-                ariaLabel="Existing packages"
+                ariaLabel={t('ideaFoundry.wizard.package.existing')}
                 density="compact"
                 columns="auto"
-                disabled={!isExistingHome || homesLoading}
+                disabled={!isExistingHome}
               />
+              )}
               {packageError ? (
                 <p className={FORM_FIELD_ERROR_CLASS}>{packageError}</p>
               ) : null}
@@ -492,17 +526,17 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
 
         {step === 2 ? (
           <AiFieldAssistSectionProvider
-            sectionTitle="Surfaces"
-            sectionDescription="Where this idea shows up in front office and back office, and which operations it handles."
+            sectionTitle={t('ideaFoundry.wizard.surfaces')}
+            sectionDescription={t('ideaFoundry.wizard.surfaces.description')}
             neighborFields={surfaceNeighborFields}
           >
             <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
               <AiAssistFormField
-                label="Front office"
+                label={t('ideaFoundry.view.frontOffice')}
                 required
                 invalid={!frontOfficeValid}
-                hint="Public and customer surfaces: pages, self-service, and the operations people do there."
-                className="flex min-h-0 flex-1 flex-col"
+                hint={t('ideaFoundry.wizard.frontOffice.hint')}
+                className="flex min-h-[28rem] flex-1 flex-col lg:min-h-0"
                 fieldKind="multiline"
                 getValue={() => form.frontOffice}
                 onApplyValue={(next) => setForm((prev) => ({ ...prev, frontOffice: next }))}
@@ -511,20 +545,20 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
                   editorHeight="100%"
                   value={form.frontOffice}
                   onChange={(next) => setForm((prev) => ({ ...prev, frontOffice: next }))}
-                  placeholder={'Catalog search, product page, and checkout.\n- Guest finds a SKU by barcode\n- Pays and gets an order number'}
-                  ariaLabel="Front office"
+                  placeholder={t('ideaFoundry.view.frontOfficePlaceholder')}
+                  ariaLabel={t('ideaFoundry.view.frontOffice')}
                   isRequired
                   className="min-h-0 flex-1"
-                  fieldLabel="Front office"
+                  fieldLabel={t('ideaFoundry.view.frontOffice')}
                   {...markdownToolbarProps('standard')}
                 />
               </AiAssistFormField>
               <AiAssistFormField
-                label="Back office"
+                label={t('ideaFoundry.view.backOffice')}
                 required
                 invalid={!backOfficeValid}
-                hint="Operator and staff surfaces: lists, queues, and the operations the workshop handles."
-                className="flex min-h-0 flex-1 flex-col"
+                hint={t('ideaFoundry.wizard.backOffice.hint')}
+                className="flex min-h-[28rem] flex-1 flex-col lg:min-h-0"
                 fieldKind="multiline"
                 getValue={() => form.backOffice}
                 onApplyValue={(next) => setForm((prev) => ({ ...prev, backOffice: next }))}
@@ -533,11 +567,11 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
                   editorHeight="100%"
                   value={form.backOffice}
                   onChange={(next) => setForm((prev) => ({ ...prev, backOffice: next }))}
-                  placeholder={'Pick-list desk and exception queue.\n- Clerk confirms the pick\n- Supervisor clears a short-pick'}
-                  ariaLabel="Back office"
+                  placeholder={t('ideaFoundry.view.backOfficePlaceholder')}
+                  ariaLabel={t('ideaFoundry.view.backOffice')}
                   isRequired
                   className="min-h-0 flex-1"
-                  fieldLabel="Back office"
+                  fieldLabel={t('ideaFoundry.view.backOffice')}
                   {...markdownToolbarProps('standard')}
                 />
               </AiAssistFormField>
@@ -548,30 +582,28 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
         {step === 3 ? (
           <div className="flex flex-col gap-1">
             <FormSection
-              title="Importance"
-              ink="accent"
-              hint="How hard this idea should pull attention on the board."
+              title={t('ideaFoundry.filter.importance')}
+              hint={t('ideaFoundry.wizard.importance.hint')}
             >
               <UiOptionCardGroup
                 value={form.importance}
                 onChange={(value) => setForm((prev) => ({ ...prev, importance: value as IdeaImportance }))}
-                options={toOptionCards(IDEA_IMPORTANCE_OPTIONS)}
-                ariaLabel="Importance"
-                columns={2}
+                options={toOptionCards(IDEA_IMPORTANCE_OPTIONS, t)}
+                ariaLabel={t('ideaFoundry.filter.importance')}
+                columns={cardColumns}
               />
             </FormSection>
             <FormSection
-              title="Scale"
-              ink="complement"
+              title={t('ideaFoundry.filter.scale')}
               divided
-              hint="How big the slice is — not how loud the tile should be."
+              hint={t('ideaFoundry.wizard.scale.hint')}
             >
               <UiOptionCardGroup
                 value={form.scale}
                 onChange={(value) => setForm((prev) => ({ ...prev, scale: value as IdeaScale }))}
-                options={toOptionCards(IDEA_SCALE_OPTIONS)}
-                ariaLabel="Scale"
-                columns={2}
+                options={toOptionCards(IDEA_SCALE_OPTIONS, t)}
+                ariaLabel={t('ideaFoundry.filter.scale')}
+                columns={cardColumns}
               />
             </FormSection>
           </div>
@@ -584,6 +616,9 @@ export const IdeaCreateWizardModal: React.FC<IdeaCreateWizardModalProps> = ({
             models={form.models}
             availableModels={availableModels}
             modelsLoading={modelsLoading}
+            modelsLoadError={modelsLoadError}
+            onRetryModels={onRetryModels}
+            modelsRetrying={modelsRetrying}
             peopleError={peopleError}
             modelsError={modelsError}
             onChangeDecisionMaker={(person) => {

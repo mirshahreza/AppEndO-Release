@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchRecordEvents } from '../../api/queries/recordEvents';
 import type { RecordEventPublicRow } from '../../api/contracts/record-events';
@@ -19,7 +19,7 @@ import { USER_PROFILE_HISTORY_FIELD_MAP } from '../../lib/recordEventHistoryFiel
 vi.mock('../../../core/culture/CultureContext', () => ({
   useCultureT: () => (key: string) => key,
   useOptionalCulture: () => null,
-  useOptionalCultureT: () => undefined,
+  useOptionalCultureT: () => (key: string) => key,
 }));
 
 vi.mock('../../api/queries/recordEvents', () => ({
@@ -130,10 +130,10 @@ describe('RecordEventHistoryDialog', () => {
     );
 
     expect(screen.getByRole('dialog', { name: 'Record timeline' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Event kind')).toBeInTheDocument();
-    expect(screen.getByLabelText('Filter by field')).toBeInTheDocument();
-    expect(screen.getByLabelText('From date')).toBeInTheDocument();
-    expect(screen.getByLabelText('To date')).toBeInTheDocument();
+    expect(screen.getByLabelText('recordEvents.history.eventKind')).toBeInTheDocument();
+    expect(screen.getByLabelText('recordEvents.history.filterByField')).toBeInTheDocument();
+    expect(screen.getByLabelText('recordEvents.history.fromDate')).toBeInTheDocument();
+    expect(screen.getByLabelText('recordEvents.history.toDate')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText('platform.recordSubjectTimeline.empty')).toBeInTheDocument();
     });
@@ -164,5 +164,29 @@ describe('RecordEventHistoryDialog', () => {
         && call[0]?.offset === 0
       ))).toBe(true);
     });
+  });
+
+  it('keeps the details open and shows why a restore failed', async () => {
+    vi.mocked(fetchRecordEvents).mockResolvedValueOnce({
+      data: {
+        success: true,
+        totalCount: 1,
+        items: [{
+          id: '1', subjectKind: 'base_users', subjectId: '7', occurredAt: '2026-01-15T10:00:00Z', actorKind: 'user',
+          outcome: 'success', source: 'ui', eventKind: 'field.changed', field: 'title', fromValue: 'Old', toValue: 'New',
+          correlationId: 'c', subjectSeq: 1,
+        } as unknown as RecordEventPublicRow],
+      },
+      response: { ok: true, status: 200 } as Response,
+    } as Awaited<ReturnType<typeof fetchRecordEvents>>);
+    const onRestore = vi.fn().mockRejectedValue(new Error('The record is locked.'));
+    render(
+      <RecordEventHistoryDialog open subjectKind="base_users" subjectId="7" onClose={() => undefined} onRestore={onRestore} />,
+    );
+
+    fireEvent.click((await screen.findAllByText(/title/i, { selector: 'button bdi' }))[0]);
+    fireEvent.click(await screen.findByRole('button', { name: /restore/i }));
+    expect(await screen.findByText('The record is locked.')).toBeInTheDocument();
+    expect(onRestore).toHaveBeenCalledTimes(1);
   });
 });

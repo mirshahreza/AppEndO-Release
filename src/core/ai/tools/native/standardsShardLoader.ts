@@ -38,6 +38,7 @@ export const STANDARDS_SHARD_PATHS: Record<string, string> = {
   'api-exposure': 'docs/standards/api-exposure.md',
   'mcp-servers': 'docs/standards/ai-mcp.md',
   'ai-mcp': 'docs/standards/ai-mcp.md',
+  'my-ownership': 'docs/standards/my-ownership.md',
   'record-event-log': 'docs/standards/record-event-log.md',
   'platform-ops-dashboards': 'docs/standards/platform-ops-dashboards.md',
   'package-ui': 'docs/standards/package-ui.md',

@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 
-import { ChevronDown, ChevronUp, FolderPlus, Loader2, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, FolderPlus, Loader2, Navigation, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 
 import { formatQueryError } from "../../../shared/api/client";
 
@@ -8,21 +8,20 @@ import {
   AppButton,
   AppTableGrid,
   CreateEditModalShell,
+  FormField,
   PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS,
   PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
   QueryErrorPanel,
   ToolbarActionGroupWithRefresh,
   ToolbarBuiltInFilter,
   UiInput,
+  UiSegmentedControl,
   ListPageToolbarFrame,
   ListPageShell,
 } from '../../../shared/ui';
 
 import { cn } from "../../../lib/utils";
-
-import {
-  CREATE_EDIT_MODAL_BODY_INNER_CLASS,
-} from "../../../shared/ui/surfaceClasses";
+import { CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS } from '../../../shared/ui/surfaceClasses';
 
 import { useCultureT } from "../../../core/culture/CultureContext";
 
@@ -45,17 +44,19 @@ import { APP_LIST_PREFERENCE_KEYS } from "../../../shared/lib/listPreferenceKeys
 import { NavigationManifestJsonEditor } from "./NavigationManifestJsonEditor";
 
 import { NavigationTreeEditor } from "./NavigationTreeEditor";
+import {
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_MUTED_CLASS,
+} from "../../../shared/ui/neutralTones";
+
+const NAVIGATION_FILE_PATH = "platform-registry/navigation/{id}.json";
 
 type NavigationsPageViewProps = {
   page: PlatformNavigationsPageModel;
 };
 
-const FIELD_CLASS = "flex flex-col gap-[2px]";
-
-const LABEL_CLASS = "ps-[4px] text-xs font-semibold text-slate-600";
-
-const PANEL_SECTION_LABEL_CLASS =
-  "ps-[4px] text-[10px] font-bold uppercase tracking-wider text-slate-500";
+const PANEL_SECTION_LABEL_CLASS = cn("ps-[4px] text-xs font-semibold", TEXT_MUTED_CLASS);
 
 export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
   page,
@@ -69,6 +70,13 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
     ],
     [t],
   );
+
+  const [idHelperBefore, ...idHelperRest] = t("navigations.idHelper").split("{path}");
+
+  const closeCreateModal = () => {
+    page.setCreateModalOpen(false);
+    page.setFormError(null);
+  };
 
   const loadError = page.listQuery.isError ? page.listQuery.error : null;
 
@@ -115,7 +123,7 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
         </div>
       </ListPageToolbarFrame>
 
-      {page.formError && !page.editorId && !page.deleteTargetId ? (
+      {page.formError && !page.editorId && !page.deleteTargetId && !page.createModalOpen ? (
         <div className="mx-5 mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
           {page.formError}
         </div>
@@ -151,13 +159,22 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
 
       {page.createModalOpen ? (
         <CreateEditModalShell
-          title={t("navigations.addManifest")}
-          onClose={() => page.setCreateModalOpen(false)}
+          size="md"
+          ariaLabel={t("navigations.addManifest")}
+          title={
+            <span className="flex items-center gap-2">
+              <Navigation className="h-4 w-4 shrink-0 text-indigo-600" />
+              {t("navigations.addManifest")}
+            </span>
+          }
+          onClose={page.isSaving ? () => undefined : closeCreateModal}
           footer={
             <>
               <AppButton
                 intent="cancel"
-                onClick={() => page.setCreateModalOpen(false)}
+                size="sm"
+                disabled={page.isSaving}
+                onClick={closeCreateModal}
               >
                 <X className="h-3.5 w-3.5" />
                 {t("actions.cancel")}
@@ -165,34 +182,43 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
 
               <AppButton
                 intent="primary"
+                size="sm"
                 disabled={page.isSaving}
                 onClick={() => {
-                  void page.createManifest();
+                  // The hook already shows the failure in the dialog.
+                  void page.createManifest().catch(() => undefined);
                 }}
               >
-                <Plus className="h-3.5 w-3.5" />
+                {page.isSaving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" />
+                )}
                 {page.isSaving ? t("navigations.creating") : t("actions.create")}
               </AppButton>
             </>
           }
         >
-          <div className={CREATE_EDIT_MODAL_BODY_INNER_CLASS}>
-            <div className={FIELD_CLASS}>
-              <label className={LABEL_CLASS}>{t("navigations.idLabel")}</label>
-
-              <UiInput
-                size="sm"
-                autoDir={false}
-                value={page.createIdInput}
-                placeholder={t("navigations.idPlaceholder")}
-                onChange={(event) => page.setCreateIdInput(event.target.value)}
-              />
-
-              <p className="mt-[2px] ps-[4px] text-[10px] text-slate-500">
-                {t("navigations.idHelper")}
-              </p>
-            </div>
-          </div>
+          <FormField label={t("navigations.idLabel")} required>
+            <UiInput
+              size="sm"
+              dir={page.createIdInput ? 'ltr' : undefined}
+              value={page.createIdInput}
+              placeholder={t("navigations.idPlaceholder")}
+              ariaLabel={t("navigations.idLabel")}
+              onChange={(event) => page.setCreateIdInput(event.target.value)}
+            />
+          </FormField>
+          <p className={cn("mt-1 text-xs", TEXT_MUTED_CLASS)}>
+            {idHelperBefore}
+            {idHelperRest.length > 0 ? <bdi dir="ltr" className="font-mono">{NAVIGATION_FILE_PATH}</bdi> : null}
+            {idHelperRest}
+          </p>
+          {page.formError ? (
+            <p role="alert" className="mt-2 text-xs font-semibold text-rose-600">
+              <bdi>{page.formError}</bdi>
+            </p>
+          ) : null}
         </CreateEditModalShell>
       ) : null}
 
@@ -206,39 +232,52 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
           page.setFormError(null);
         }}
         onConfirm={() => {
-          void page.removeManifest(page.deleteTargetId!);
+          // The hook already shows the failure in the dialog.
+          void page.removeManifest(page.deleteTargetId!).catch(() => undefined);
         }}
       />
 
       {page.editorId ? (
         <CreateEditModalShell
           size="maximized"
+          shellClassName={page.detailQuery.isError && !page.workingManifest ? CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS : undefined}
           bodyOuterClassName="flex min-h-0 flex-1 flex-col"
           bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
-          title={t("navigations.editManifest")}
-          onClose={page.closeEditor}
+          ariaLabel={t("navigations.editManifest")}
+          title={
+            <span className="flex items-center gap-2">
+              <Navigation className="h-4 w-4 shrink-0 text-indigo-600" />
+              {t("navigations.editManifest")}
+            </span>
+          }
+          onClose={page.isSaving ? () => undefined : page.closeEditor}
           footer={
             <>
-              <AppButton intent="cancel" onClick={page.closeEditor}>
+              {!page.isEditorReadOnly ? (
+                <AppButton
+                  intent="utility"
+                  size="sm"
+                  className="me-auto"
+                  onClick={page.editorActions.resetDraft}
+                  disabled={!page.isEditorDirty || page.isSaving}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {t("navigations.reset")}
+                </AppButton>
+              ) : null}
+
+              <AppButton intent="cancel" size="sm" disabled={page.isSaving} onClick={page.closeEditor}>
                 <X className="h-3.5 w-3.5" />
                 {t("actions.cancel")}
               </AppButton>
 
               {!page.isEditorReadOnly ? (
-                <>
-                  <AppButton
-                    intent="utility"
-                    onClick={page.editorActions.resetDraft}
-                    disabled={!page.isEditorDirty}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    {t("navigations.reset")}
-                  </AppButton>
-
                   <AppButton
                     intent="primary"
+                    size="sm"
                     onClick={() => {
-                      void page.saveEditor();
+                      // The hook already shows the failure in the dialog.
+                      void page.saveEditor().catch(() => undefined);
                     }}
                     disabled={!page.canSaveEditor}
                   >
@@ -247,35 +286,39 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
                     ) : (
                       <Save className="h-3.5 w-3.5" />
                     )}
-                    {t("actions.save")}
+                    {page.isSaving ? t("actions.saving") : t("actions.save")}
                   </AppButton>
-                </>
               ) : null}
             </>
           }
         >
           <div className="flex min-h-0 flex-1 flex-col gap-4">
             {page.formError ? (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                {page.formError}
-              </div>
+              <p role="alert" className="text-xs font-semibold text-rose-600">
+                <bdi>{page.formError}</bdi>
+              </p>
             ) : null}
 
             {page.isEditorBuiltIn ? (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                {t("navigations.builtinReadOnlyBanner")}
-              </div>
+              <p className="text-xs text-amber-700">{t("navigations.builtinReadOnlyBanner")}</p>
             ) : null}
 
-            {page.detailQuery.isLoading || !page.workingManifest ? (
-              <div className="flex flex-1 items-center justify-center text-sm text-slate-400">
+            {page.detailQuery.isError && !page.workingManifest ? (
+              <QueryErrorPanel
+                message={t("navigations.editorLoadFailed")}
+                onRetry={() => { void page.detailQuery.refetch(); }}
+                isRetrying={page.detailQuery.isFetching}
+              />
+            ) : page.detailQuery.isLoading || !page.workingManifest ? (
+              <div className={cn('flex flex-1 items-center justify-center gap-2 text-sm', TEXT_MUTED_CLASS)} role="status">
+                <Loader2 className="h-4 w-4 animate-spin" />
                 {t("navigations.loadingTree")}
               </div>
             ) : (
               <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <div className={NAVIGATION_EDITOR_ID_CLASS}>
-                    {page.workingManifest.id}
+                    <bdi>{page.workingManifest.id}</bdi>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
@@ -320,36 +363,21 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
                     </AppButton>
                   </div>
 
-                  <span className="mx-2 h-4 shrink-0 border-s border-slate-200" aria-hidden="true" />
+                  <span className={cn('mx-2 h-4 shrink-0 border-s', BORDER_DEFAULT_CLASS)} aria-hidden="true" />
 
-                  <div
-                    role="tablist"
-                    aria-label={t("navigations.editorModeAria")}
-                    className="flex h-8 shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white p-1"
-                  >
-                    {editorModeOptions.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        role="tab"
-                        aria-selected={page.editorMode === option.value}
-                        className={`rounded px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none ${
-                          page.editorMode === option.value
-                            ? "bg-indigo-50 text-indigo-700"
-                            : "text-slate-500 hover:text-indigo-700"
-                        }`}
-                        onClick={() => page.setEditorMode(option.value)}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
+                  <UiSegmentedControl
+                    ariaLabel={t("navigations.editorModeAria")}
+                    width="fit"
+                    selectedKey={page.editorMode}
+                    onSelectionChange={(key) => page.setEditorMode(key as "tree" | "json")}
+                    items={editorModeOptions.map((option) => ({ id: option.value, label: option.label }))}
+                  />
                 </div>
 
                 {page.jsonError && page.editorMode === "json" ? (
-                  <div className="shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 whitespace-pre-wrap">
-                    {page.jsonError}
-                  </div>
+                  <p role="alert" className="shrink-0 whitespace-pre-wrap text-xs font-semibold text-rose-600">
+                    <bdi>{page.jsonError}</bdi>
+                  </p>
                 ) : null}
 
                 {page.editorMode === "json" ? (
@@ -359,7 +387,7 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
                     onChange={page.handleJsonTextChange}
                   />
                 ) : (
-                <div className="flex min-h-0 flex-1 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                <div className={cn('flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border md:flex-row', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
                   <NavigationTreeEditor
                     page={page}
                     manifest={page.workingManifest}
@@ -377,8 +405,7 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
 
                       {selectedRow.nodeKind === "group" ? (
                         <>
-                          <div className={FIELD_CLASS}>
-                            <label className={LABEL_CLASS}>{t("navigations.groupHeading")}</label>
+                          <FormField label={t("navigations.groupHeading")}>
 
                             <UiInput
                               size="sm"
@@ -393,10 +420,9 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
                                 );
                               }}
                             />
-                          </div>
+                          </FormField>
 
-                          <div className={FIELD_CLASS}>
-                            <label className={LABEL_CLASS}>{t("navigations.collapsedLabel")}</label>
+                          <FormField label={t("navigations.collapsedLabel")}>
 
                             <UiInput
                               size="sm"
@@ -413,10 +439,10 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
                                 );
                               }}
                             />
-                          </div>
+                          </FormField>
 
                           <AppButton
-                            intent="danger"
+                            intent="destructive-soft"
                             size="sm"
                             className="self-start"
                             onClick={() =>
@@ -443,7 +469,7 @@ export const NavigationsPageView: React.FC<NavigationsPageViewProps> = ({
                       ) : null}
 
                       {selectedRow.nodeKind === "separator" ? (
-                        <p className="ps-[4px] text-xs text-slate-500">
+                        <p className={cn('ps-[4px] text-xs', TEXT_MUTED_CLASS)}>
                           {t("navigations.separatorDescription")}
                         </p>
                       ) : null}

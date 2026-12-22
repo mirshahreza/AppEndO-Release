@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Check, RefreshCw, X, XCircle } from 'lucide-react';
 import { FloatingPanelShell } from '../../../shared/ui/FloatingPanelShell';
-import { AppButton, ConfirmDialogShell, UiSelect, UiTextarea } from '../../../shared/ui';
+import { AppButton, ConfirmDialogShell, DestructiveConfirmBody, UiSelect, UiTextarea } from '../../../shared/ui';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { workflowRuntimeApi, WorkflowRuntimeApiError } from '../api/workflowRuntimeApi';
 import { formatDisplayDateYmd } from '../../../shared/lib/gridDateFormat';
 import type { WorkflowDeadLetterRecord, WorkflowDeadLetterStatus } from '../types';
@@ -26,6 +28,8 @@ export const WorkflowDeadLettersPanel: React.FC<{
   open: boolean;
   onClose: () => void;
 }> = ({ open, onClose }) => {
+  const t = useOptionalCultureT();
+  const [actionError, setActionError] = useState<string | null>(null);
   const [status, setStatus] = useState<WorkflowDeadLetterStatus>('OPEN');
   const [items, setItems] = useState<WorkflowDeadLetterRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -55,7 +59,7 @@ export const WorkflowDeadLettersPanel: React.FC<{
     if (!pendingAction) return;
     const { item, resolution } = pendingAction;
     setBusyId(item.id);
-    setError(null);
+    setActionError(null);
     try {
       await workflowRuntimeApi.resolveDeadLetter(item.id, {
         expectedStateVersion: item.stateVersion,
@@ -65,11 +69,19 @@ export const WorkflowDeadLettersPanel: React.FC<{
       setPendingAction(null);
       await load();
     } catch (e) {
-      setError(e instanceof WorkflowRuntimeApiError ? e.message : 'Failed to update dead letter.');
+      setActionError(formatDeleteErrorMessage(e, t, 'workflows.confirm.deadLetter.failed'));
     } finally {
       setBusyId(null);
     }
   };
+
+  const requestAction = (item: WorkflowDeadLetterRecord, resolution: 'RESOLVED' | 'DISCARDED') => {
+    setActionError(null);
+    setPendingAction({ item, resolution });
+  };
+
+  const isResolveAction = pendingAction?.resolution === 'RESOLVED';
+  const actionText = `workflows.confirm.${isResolveAction ? 'deadLetterResolve' : 'deadLetterDiscard'}`;
 
   return (
     <FloatingPanelShell
@@ -139,7 +151,7 @@ export const WorkflowDeadLettersPanel: React.FC<{
                       intent="primary"
                       size="sm"
                       disabled={busyId === item.id}
-                      onClick={() => setPendingAction({ item, resolution: 'RESOLVED' })}
+                      onClick={() => requestAction(item, 'RESOLVED')}
                     >
                       <Check className="h-3.5 w-3.5" /> Mark resolved
                     </AppButton>
@@ -147,7 +159,7 @@ export const WorkflowDeadLettersPanel: React.FC<{
                       intent="cancel"
                       size="sm"
                       disabled={busyId === item.id}
-                      onClick={() => setPendingAction({ item, resolution: 'DISCARDED' })}
+                      onClick={() => requestAction(item, 'DISCARDED')}
                     >
                       <XCircle className="h-3.5 w-3.5" /> Discard
                     </AppButton>
@@ -166,15 +178,23 @@ export const WorkflowDeadLettersPanel: React.FC<{
 
       <ConfirmDialogShell
         open={pendingAction !== null}
-        title={pendingAction?.resolution === 'RESOLVED' ? 'Mark dead letter resolved' : 'Discard dead letter'}
+        size="md"
+        title={t(`${actionText}.title`)}
+        icon={isResolveAction ? <Check className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+        iconToneClassName={isResolveAction ? 'text-emerald-600' : 'text-rose-600'}
         onClose={() => setPendingAction(null)}
         onConfirm={() => void confirmAction()}
-        confirmLabel={pendingAction?.resolution === 'RESOLVED' ? 'Mark resolved' : 'Discard'}
-        confirmIntent={pendingAction?.resolution === 'RESOLVED' ? 'primary' : 'destructive-soft'}
+        confirmLabel={t(`${actionText}.title`)}
+        confirmIcon={isResolveAction ? <Check className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+        confirmIntent={isResolveAction ? 'primary' : 'destructive'}
+        isConfirming={busyId !== null}
+        error={actionError}
       >
-        <p className="text-sm text-slate-700">
-          This only clears the operator inbox entry for node <span className="font-mono">{pendingAction?.item.nodeKey}</span> — it does not touch the failed instance itself. Continue?
-        </p>
+        <DestructiveConfirmBody
+          question={t(`${actionText}.question`)}
+          warning={t('workflows.confirm.deadLetter.warning')}
+          entityName={pendingAction?.item.nodeKey}
+        />
       </ConfirmDialogShell>
     </FloatingPanelShell>
   );

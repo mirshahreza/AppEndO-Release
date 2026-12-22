@@ -20,9 +20,17 @@ export const BaseComponentsUsageButton: React.FC<{ sectionId: string; sectionLab
         Usage
       </AppButton>
       {open ? (
-        <AppDialogShell size="2xl" onClose={close} onBackdropClick={close} ariaLabel={`Usage — ${sectionLabel}`}>
-          <DialogPrimaryHeader title={`Usage — ${sectionLabel}`} onClose={close} />
-          <DialogBody>
+        <AppDialogShell size="2xl" onClose={close} onBackdropClick={close} ariaLabel={`Usage — ${sectionLabel}`} shellDirection="ltr">
+          <DialogPrimaryHeader
+            title={(
+              <span className="inline-flex items-center gap-2">
+                <BookOpenCheck className="h-4 w-4 shrink-0" aria-hidden />
+                {`Usage — ${sectionLabel}`}
+              </span>
+            )}
+            onClose={close}
+          />
+          <DialogBody gradient={false} fill>
             <BaseComponentsDecisionPanel component={component} />
           </DialogBody>
         </AppDialogShell>

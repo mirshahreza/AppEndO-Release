@@ -1,4 +1,5 @@
 import { lookupEmbeddedEnglish } from '../../core/culture/embeddedTranslationBundles';
+import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import type { InstallStatusResponse } from '../../shared/api/contracts/install/types';
 import type { InstallProgressStep } from './InstallProgressDialog';
 import {
@@ -45,8 +46,9 @@ export const resolveInstallExecutionSkipFlags = (
 
 export const createInstallExecutionStepsWithSkips = (
   skip: InstallExecutionSkipFlags,
+  t: TranslationFn = embeddedInstallT,
 ): InstallProgressStep[] => (
-  INSTALL_EXECUTION_STEP_DEFS.map((step) => ({
+  getInstallExecutionStepDefs(t).map((step) => ({
     ...step,
     status: skip[step.id as InstallExecutionStepId] ? 'done' : 'pending',
   }))

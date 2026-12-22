@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPut } from '../client';
+import { refusedError } from '../mutationErrorMessage';
 import type {
   AccessAssistantContextResponse,
   AccessAssistantEligibility,
@@ -35,7 +36,7 @@ async function fetchAccessAssistantEligibility(
       { signal },
     );
     if (!response.ok || !data.success) {
-      throw new Error('Failed to load access assistant eligibility.');
+      throw refusedError(data, 'Failed to load access assistant eligibility.');
     }
     return { eligibility: data.eligibility };
   })().finally(() => {
@@ -61,7 +62,7 @@ async function fetchAccessAssistantContext(
     { signal },
   );
   if (!response.ok || !data.success) {
-    throw new Error('Failed to load access assistant context.');
+    throw refusedError(data, 'Failed to load access assistant context.');
   }
   return data;
 }
@@ -115,7 +116,7 @@ export function useSaveAccessAssistantContextMutation() {
         payload,
       );
       if (!response.ok || !data.success) {
-        throw new Error(data.error ?? 'Failed to save access.');
+        throw refusedError(data, 'Failed to save access.');
       }
       return data;
     },

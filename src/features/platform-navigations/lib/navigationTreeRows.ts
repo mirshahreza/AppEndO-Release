@@ -199,19 +199,21 @@ export function ensureUngroupedGroup(manifest: NavigationManifest): {
 export function addNavigationItemAtSelection(
   manifest: NavigationManifest,
   selection: NavigationTreeSelection | null,
+  label?: string,
 ): NavigationManifest {
   if (selection?.nodeKind === 'group') {
-    return addNavigationItem(manifest, selection.groupIndex, []);
+    return addNavigationItem(manifest, selection.groupIndex, [], label);
   }
 
   const { manifest: withGroup, groupIndex } = ensureUngroupedGroup(manifest);
-  return addNavigationItem(withGroup, groupIndex, []);
+  return addNavigationItem(withGroup, groupIndex, [], label);
 }
 
 export function addNavigationItem(
   manifest: NavigationManifest,
   groupIndex: number,
   parentItemPath: number[],
+  label = 'New item',
 ): NavigationManifest {
   const next = cloneNavigationManifest(manifest);
   const group = next.groups[groupIndex];
@@ -220,7 +222,7 @@ export function addNavigationItem(
   }
 
   const newItem: NavigationManifestItem = {
-    label: 'New item',
+    label,
     pageKey: '',
     routePattern: '',
   };

@@ -16,7 +16,7 @@ import type { EdgeModelDefinition } from '../../../shared/api/contracts/data-api
 import { NAV_DEFAULT_ICON_COLOR } from '../../../shared/platform-navigations/navigationConstants';
 import {
   resolveNavColor,
-  resolveNavigationColorLabel,
+  resolveNavigationColorLabelKey,
 } from '../../../shared/platform-navigations/navigationTailwindColorOptions';
 import type { EdgeModelModelerModel } from '../hooks/useEdgeModelModeler';
 import { EdgeModelModelerApisSection } from './EdgeModelModelerApisSection';
@@ -92,7 +92,6 @@ export const EdgeModelModelerSidePanel: React.FC<EdgeModelModelerSidePanelProps>
           <div className="flex flex-col gap-1">
             <FormSection
               title={t('dataStudio.modeler.general.title')}
-              ink="accent"
               hint={t('dataStudio.modeler.general.hint')}
               headerExtra={(
                 <div className="flex shrink-0 items-center gap-1">
@@ -149,9 +148,9 @@ export const EdgeModelModelerSidePanel: React.FC<EdgeModelModelerSidePanelProps>
                         </bdi>
                         {' · '}
                         <bdi>
-                          {resolveNavigationColorLabel(
+                          {t(resolveNavigationColorLabelKey(
                             resolveNavColor(draft.color, NAV_DEFAULT_ICON_COLOR),
-                          )}
+                          ))}
                         </bdi>
                       </span>
                     </span>

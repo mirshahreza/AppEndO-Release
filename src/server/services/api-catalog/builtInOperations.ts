@@ -10,7 +10,6 @@ import { WORKFLOW_RUNTIME_OPERATIONS } from '../../routes/workflow-runtime.route
 import { JOBS_SCHEDULER_OPERATIONS } from '../../routes/jobs-scheduler.routes.descriptions';
 import { LOGS_RECORD_EVENT_OPERATIONS } from '../../routes/logs-record-events.routes.descriptions';
 import { FEEDBACK_OPERATIONS } from '../../routes/feedback.routes.descriptions';
-import { WORKBOOK_OPERATIONS } from '../../routes/workbooks.routes.descriptions';
 import { PROFILE_OPERATIONS } from '../../routes/profile.routes.descriptions';
 import { RECORD_POLICY_OPERATIONS } from '../../routes/record-policy.routes.descriptions';
 import { SETTINGS_READ_OPERATIONS } from '../../routes/settings-read.routes.descriptions';
@@ -50,7 +49,6 @@ export const ensureBuiltInOperationsRegistered = (): void => {
     ...JOBS_SCHEDULER_OPERATIONS,
     ...LOGS_RECORD_EVENT_OPERATIONS,
     ...FEEDBACK_OPERATIONS,
-    ...WORKBOOK_OPERATIONS,
     ...PROFILE_OPERATIONS,
     ...RECORD_POLICY_OPERATIONS,
     ...SETTINGS_READ_OPERATIONS,

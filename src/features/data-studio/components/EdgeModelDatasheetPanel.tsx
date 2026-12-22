@@ -1,6 +1,7 @@
 import React, { useCallback, useRef } from 'react';
 import type { OnMount } from '@monaco-editor/react';
 import { Loader2, Play, Sheet, Trash2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import {
   AppButton,
@@ -8,12 +9,15 @@ import {
   DestructiveConfirmBody,
   DIALOG_PRIMARY_HEADER_SEPARATOR_CLASS,
   FloatingPanelShell,
+  QueryErrorPanel,
   ICON_ACTION_BUTTON_BASE_CLASS,
   ICON_ACTION_CONFIRM_CLASS,
   WorkspaceHorizontalSplitHandle,
   WORKSPACE_SPLIT_PANEL_KEYS,
   useWorkspaceHorizontalSplitPanel,
 } from '../../../shared/ui';
+import { SURFACE_BG_CLASS, TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
+import { MODELER_FLOATING_PANEL_HEADER_CLASS, MODELER_FLOATING_PANEL_TITLE_CLASS } from '../../../shared/data-studio/modelerChipStyles';
 import { pageGuideLocalProps } from '../../../shared/ui/shell/pageGuide/pageGuideChrome';
 import { MonacoEditorPanel, setupSqlScriptEditorOnMount, SQL_SCRIPT_MONACO_OPTIONS } from '../../../shared/ui/MonacoEditorPanel';
 import { useEdgeModelDatasheetInstance } from '../hooks/useEdgeModelDatasheetInstance';
@@ -38,8 +42,11 @@ export const EdgeModelDatasheetPanel: React.FC<EdgeModelDatasheetPanelProps> = (
   onClose,
   onFocus,
 }) => {
+  const t = useOptionalCultureT();
   const sheet = useEdgeModelDatasheetInstance(panel.context);
   const showInitialLoad = sheet.query.isLoading && sheet.rows.length === 0;
+  /** Without columns there is no grid to draw: the rows pane shows the failure itself. */
+  const hasColumns = sheet.columns.length > 0;
   const splitContainerRef = useRef<HTMLDivElement>(null);
   const commitSqlRef = useRef(sheet.commitSql);
   commitSqlRef.current = sheet.commitSql;
@@ -57,18 +64,23 @@ export const EdgeModelDatasheetPanel: React.FC<EdgeModelDatasheetPanelProps> = (
     setupSqlScriptEditorOnMount(editor, monaco);
     editor.addAction({
       id: 'datasheet.load',
-      label: 'Load',
+      label: t('dataStudio.datasheet.load'),
       keybindings: [monaco.KeyCode.F5, monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
       run: () => { commitSqlRef.current(); },
     });
-  }, []);
+  }, [t]);
+
+  const deleteRow = sheet.pendingDeleteRow;
+  const deleteRowKey = deleteRow && !deleteRow.isNew
+    ? sheet.pkFields.map((field) => `${field}: ${String((deleteRow.original ?? deleteRow.values)[field] ?? '')}`).join(', ')
+    : undefined;
 
   return (
     <FloatingPanelShell
       open
       onClose={onClose}
       onPointerDown={onFocus}
-      title={`${panel.context.dataSourceName} / ${panel.context.row.name}`}
+      title={`\u2068${panel.context.dataSourceName}\u2069 / \u2068${panel.context.row.name}\u2069`}
       titleIcon={<Sheet className="h-3.5 w-3.5 text-emerald-600" />}
       bounds={PANEL_BOUNDS}
       defaultWidth={980}
@@ -84,8 +96,8 @@ export const EdgeModelDatasheetPanel: React.FC<EdgeModelDatasheetPanelProps> = (
       enableMaximize
       zIndex={panel.zOrder}
       borderClassName="border-2 border-emerald-200/80"
-      headerClassName="h-9 border-b border-slate-200 bg-white px-3"
-      titleClassName="text-xs font-semibold tracking-tight text-slate-800"
+      headerClassName={MODELER_FLOATING_PANEL_HEADER_CLASS}
+      titleClassName={MODELER_FLOATING_PANEL_TITLE_CLASS}
       headerExtra={(
         <div className="flex items-center justify-end" data-floating-panel-drag-exclude>
           <AppButton
@@ -93,13 +105,13 @@ export const EdgeModelDatasheetPanel: React.FC<EdgeModelDatasheetPanelProps> = (
             size="icon-sm"
             className={cn(ICON_ACTION_BUTTON_BASE_CLASS, 'h-7 w-7', ICON_ACTION_CONFIRM_CLASS)}
             disabled={sheet.query.isFetching}
-            aria-label="Load"
-            title="Load (F5 or Ctrl+Enter)"
+            aria-label={t('dataStudio.datasheet.load')}
+            title={t('dataStudio.datasheet.loadTitle')}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={() => { sheet.commitSql(); }}
             {...pageGuideLocalProps(
-              'Load datasheet',
-              'Run the SQL sentence and open matching rows for editing. F5 or Ctrl+Enter also loads.',
+              t('dataStudio.datasheet.load'),
+              t('dataStudio.datasheet.loadHint'),
             )}
           >
             {sheet.query.isFetching ? (
@@ -114,7 +126,7 @@ export const EdgeModelDatasheetPanel: React.FC<EdgeModelDatasheetPanelProps> = (
     >
       <div
         ref={splitContainerRef}
-        className={`flex h-full min-h-0 flex-col overflow-hidden !bg-white ${sqlHeightSplit.isResizing ? 'select-none' : ''}`}
+        className={cn('flex h-full min-h-0 flex-col overflow-hidden', SURFACE_BG_CLASS, sqlHeightSplit.isResizing && 'select-none')}
       >
         <section
           className="relative flex min-h-0 shrink-0 flex-col overflow-hidden"
@@ -128,19 +140,34 @@ export const EdgeModelDatasheetPanel: React.FC<EdgeModelDatasheetPanelProps> = (
             onMount={handleEditorMount}
             options={SQL_SCRIPT_MONACO_OPTIONS}
           />
-          {sheet.sqlError ? (
-            <p className="absolute inset-x-0 bottom-0 z-10 truncate bg-rose-50 px-2 py-0.5 text-[11px] text-rose-700">
-              {sheet.sqlError}
+          {sheet.sqlError && hasColumns ? (
+            <p role="alert" className="absolute inset-x-0 bottom-0 z-10 max-h-full overflow-y-auto bg-rose-50 px-2 py-1 text-xs break-words text-rose-700">
+              <bdi>{sheet.sqlError}</bdi>
             </p>
           ) : null}
         </section>
         <WorkspaceHorizontalSplitHandle
           {...sqlHeightSplit.splitHandleProps}
           displayClassName="block"
-          title="Drag to resize the SQL and datasheet panes"
+          title={t('dataStudio.datasheet.resizeHandle')}
         />
         {showInitialLoad ? (
-          <p className="min-h-0 flex-1 px-3 py-6 text-center text-[11px] text-slate-500">Loading rows…</p>
+          <p role="status" className={cn('min-h-0 flex-1 px-3 py-6 text-center text-xs', TEXT_MUTED_CLASS)}>{t('dataStudio.datasheet.loading')}</p>
+        ) : !hasColumns ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {sheet.sqlError ? (
+              <div role="alert" className="h-full">
+                <QueryErrorPanel
+                  className="h-full min-h-40"
+                  message={sheet.sqlError}
+                  onRetry={() => { void sheet.query.refetch(); }}
+                  isRetrying={sheet.query.isFetching}
+                />
+              </div>
+            ) : (
+              <p className={cn('px-3 py-6 text-center text-xs', TEXT_MUTED_CLASS)}>{t('dataStudio.datasheet.empty')}</p>
+            )}
+          </div>
         ) : (
           <EdgeModelDatasheetGrid
             columns={sheet.columns}
@@ -159,45 +186,23 @@ export const EdgeModelDatasheetPanel: React.FC<EdgeModelDatasheetPanelProps> = (
           />
         )}
       </div>
-      {sheet.pendingDeleteRow ? (
+      {deleteRow ? (
         <ConfirmDialogShell
           size="sm"
-          title="Delete row"
+          title={t('confirmDelete.row.title')}
           icon={<Trash2 className="h-4 w-4" />}
-          confirmIntent="destructive"
-          closeOnEscape={!sheet.isDeleting}
-          onClose={sheet.isDeleting ? () => undefined : sheet.cancelDelete}
-          onBackdropClick={sheet.isDeleting ? () => undefined : sheet.cancelDelete}
-          footer={(
-            <>
-              <AppButton intent="cancel" size="sm" disabled={sheet.isDeleting} onClick={sheet.cancelDelete}>
-                <X className="h-3.5 w-3.5" />
-                Cancel
-              </AppButton>
-              <AppButton
-                intent="destructive"
-                size="sm"
-                disabled={sheet.isDeleting}
-                onClick={() => { void sheet.confirmDelete(); }}
-              >
-                {sheet.isDeleting ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Deleting…
-                  </>
-                ) : (
-                  <>
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete row
-                  </>
-                )}
-              </AppButton>
-            </>
-          )}
+          backdropClassName="!z-[520]"
+          onClose={sheet.cancelDelete}
+          onConfirm={() => { void sheet.confirmDelete(); }}
+          confirmLabel={t('confirmDelete.row.title')}
+          isConfirming={sheet.isDeleting}
+          confirmingLabel={t('actions.deleting')}
+          error={sheet.deleteError}
         >
           <DestructiveConfirmBody
-            question="Permanently delete this row from the table?"
-            warning="The change is written immediately. This action cannot be undone."
+            question={t('confirmDelete.row.question')}
+            warning={t('confirmDelete.row.warning')}
+            entityName={deleteRowKey}
           />
         </ConfirmDialogShell>
       ) : null}

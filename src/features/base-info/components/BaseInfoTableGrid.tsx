@@ -28,11 +28,11 @@ export const BaseInfoTableGrid: React.FC<BaseInfoTableGridProps> = ({ page }) =>
   return (
   <div className="flex-1 min-h-0 flex flex-col">
     {page.isLoading ? (
-      <div className="h-40 flex items-center justify-center text-sm text-slate-400">{t('baseInfo.loadingTree')}</div>
+      <div className="h-40 flex items-center justify-center text-sm text-slate-500">{t('baseInfo.loadingTree')}</div>
     ) : page.error ? (
       <div className="h-40 flex items-center justify-center text-sm text-rose-500">{page.error}</div>
     ) : page.filteredTreeRows.length === 0 ? (
-      <div className="h-40 flex items-center justify-center text-sm text-slate-400">{t('baseInfo.empty')}</div>
+      <div className="h-40 flex items-center justify-center text-sm text-slate-500">{t('baseInfo.empty')}</div>
     ) : (
       <div className="min-h-0 flex-1">
       <BaseTreeGrid<BaseInfoTreeRow>

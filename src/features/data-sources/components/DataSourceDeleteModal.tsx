@@ -6,12 +6,16 @@ import { useCultureT } from '../../../core/culture/CultureContext';
 
 type DataSourceDeleteModalProps = {
   target: DataSourceRecord;
+  isDeleting?: boolean;
+  error?: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 };
 
 export const DataSourceDeleteModal: React.FC<DataSourceDeleteModalProps> = ({
   target,
+  isDeleting = false,
+  error = null,
   onCancel,
   onConfirm,
 }) => {
@@ -23,7 +27,10 @@ export const DataSourceDeleteModal: React.FC<DataSourceDeleteModalProps> = ({
     icon={<Trash2 className="h-4 w-4" />}
     onClose={onCancel}
     onConfirm={onConfirm}
-    confirmLabel={t('actions.delete')}
+    confirmLabel={t('dataSources.delete.title')}
+    confirmingLabel={t('actions.deleting')}
+    isConfirming={isDeleting}
+    error={error}
   >
     <DestructiveConfirmBody
       question={t('dataSources.delete.question')}

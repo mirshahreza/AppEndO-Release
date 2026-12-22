@@ -116,6 +116,7 @@ export function useLogsPage() {
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const [selectedLog, setSelectedLog] = useState<LogDetailItem | null>(null);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [failedDetailId, setFailedDetailId] = useState<number | null>(null);
   const [showControlDialog, setShowControlDialog] = useState(false);
 
   const settingsQuery = useLogViewerSettingsQuery();
@@ -142,9 +143,12 @@ export function useLogsPage() {
   const openLogDetail = useCallback(async (id: number) => {
     setIsDetailLoading(true);
     setSelectedLog(null);
+    setFailedDetailId(null);
     try {
       const detail = await fetchLogDetail(id);
       setSelectedLog(detail);
+    } catch {
+      setFailedDetailId(id);
     } finally {
       setIsDetailLoading(false);
     }
@@ -311,6 +315,7 @@ export function useLogsPage() {
   }, [logsQuery]);
 
   const closeLogDetail = useCallback(() => {
+    setFailedDetailId(null);
     setSelectedLog(null);
     setIsDetailLoading(false);
   }, []);
@@ -351,6 +356,8 @@ export function useLogsPage() {
     showControlDialog,
     setShowControlDialog,
     isDetailLoading,
+    isDetailFailed: failedDetailId !== null,
+    retryLogDetail: () => { if (failedDetailId !== null) void openLogDetail(failedDetailId); },
     selectedLog,
     openLogDetail,
     closeLogDetail,

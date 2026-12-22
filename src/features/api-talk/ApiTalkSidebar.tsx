@@ -220,7 +220,7 @@ function CollectionNode({
       </div>
       {expanded ? (
         foldersQuery.isLoading || requestsQuery.isLoading ? (
-          <p className="ps-4 text-[11px] text-slate-400">{t("apiTalk.common.loading")}</p>
+          <p className="ps-4 text-[11px] text-slate-500">{t("apiTalk.common.loading")}</p>
         ) : (
           <FolderTree
             collectionId={collection.id}
@@ -286,9 +286,9 @@ export const ApiTalkSidebar: React.FC<ApiTalkSidebarProps> = ({
       />
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {collectionsQuery.isLoading ? (
-          <p className="p-2 text-[11px] text-slate-400">{t("apiTalk.common.loading")}</p>
+          <p className="p-2 text-[11px] text-slate-500">{t("apiTalk.common.loading")}</p>
         ) : collections.length === 0 ? (
-          <p className="p-2 text-[11px] text-slate-400">{t("apiTalk.sidebar.empty")}</p>
+          <p className="p-2 text-[11px] text-slate-500">{t("apiTalk.sidebar.empty")}</p>
         ) : (
           <div className="flex flex-col gap-0.5">
             {collections.map((collection) => (

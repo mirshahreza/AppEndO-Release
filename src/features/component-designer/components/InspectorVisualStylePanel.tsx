@@ -461,16 +461,14 @@ const StyleSectionCard: React.FC<{
   title: string;
   hint?: string;
   divided?: boolean;
-  ink?: 'accent' | 'complement' | 'contrast';
   children: React.ReactNode;
 }> = ({
   title,
   hint,
   divided = false,
-  ink = 'accent',
   children,
 }) => (
-  <FormSection title={title} hint={hint} divided={divided} ink={ink}>
+  <FormSection title={title} hint={hint} divided={divided}>
     <div className="space-y-2">{children}</div>
   </FormSection>
 );
@@ -516,7 +514,7 @@ const SpacingSideInput: React.FC<SpacingSideInputProps> = ({ kind, side, value, 
       placeholder={SPACING_SIDE_SHORT[side]}
       className={[
         `h-7 min-w-0 flex-1 px-0.5 text-center ${INSPECTOR_TEXT_2XS} font-semibold tabular-nums text-slate-700 outline-none`,
-        'border-0 bg-transparent placeholder:font-medium placeholder:text-slate-400/90',
+        'border-0 bg-transparent placeholder:font-medium placeholder:text-slate-500',
         'focus:bg-white focus:ring-1 focus:ring-inset focus:ring-indigo-300/70',
         'disabled:cursor-default disabled:opacity-60',
         '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
@@ -1098,7 +1096,7 @@ const InspectorVisualStylePanelInner: React.FC<InspectorVisualStylePanelProps> =
         </div>
       </div>
 
-      <StyleSectionCard title="Layout" ink="accent">
+      <StyleSectionCard title="Layout">
           {highlightWrap('twDisplay', highlightedFieldKeys, (
             <DesignerFieldRow
               label="Display"
@@ -1284,7 +1282,6 @@ const InspectorVisualStylePanelInner: React.FC<InspectorVisualStylePanelProps> =
 
       <StyleSectionCard
         title="Spacing"
-        ink="complement"
         divided
         hint="Top / Right / Bottom / Left on the Tailwind spacing scale. Use the link icon to edit all sides together."
       >
@@ -1301,7 +1298,7 @@ const InspectorVisualStylePanelInner: React.FC<InspectorVisualStylePanelProps> =
           />
       </StyleSectionCard>
 
-      <StyleSectionCard title="Size" ink="contrast" divided>
+      <StyleSectionCard title="Size" divided>
           {highlightWrap('twWidth', highlightedFieldKeys, (
             <DesignerFieldRow label="Width">
               <SizeCombobox
@@ -1329,7 +1326,7 @@ const InspectorVisualStylePanelInner: React.FC<InspectorVisualStylePanelProps> =
           ))}
       </StyleSectionCard>
 
-      <StyleSectionCard title="Typography" ink="accent" divided>
+      <StyleSectionCard title="Typography" divided>
         {highlightWrap('twTextSize', highlightedFieldKeys, (
           <DesignerFieldRow label="Size">
             <PreviewSelect
@@ -1400,7 +1397,7 @@ const InspectorVisualStylePanelInner: React.FC<InspectorVisualStylePanelProps> =
         ))}
       </StyleSectionCard>
 
-      <StyleSectionCard title="Appearance" ink="complement" divided>
+      <StyleSectionCard title="Appearance" divided>
         {highlightWrap('twRounded', highlightedFieldKeys, (
           <DesignerFieldRow label="Rounded">
             <div className="flex flex-wrap gap-1">
@@ -1484,7 +1481,6 @@ const InspectorVisualStylePanelInner: React.FC<InspectorVisualStylePanelProps> =
             label="className"
             value={className}
             placeholder="flex gap-4 p-4"
-            dialogTitle="Edit className"
             onChange={onClassNameChange}
           />
         </div>
@@ -1494,7 +1490,6 @@ const InspectorVisualStylePanelInner: React.FC<InspectorVisualStylePanelProps> =
               label="Inline Style"
               value={styleValue}
               placeholder="color: red; padding: 8px"
-              dialogTitle="Edit inline style"
               onChange={onStyleChange}
             />
           </div>

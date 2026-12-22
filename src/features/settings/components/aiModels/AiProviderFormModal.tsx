@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Cloud, HardDrive, Save, X } from 'lucide-react';
-import { UiInput, UiSelect } from '../../../../shared/ui';
+import { Cloud, HardDrive, Plus, Save, Server } from 'lucide-react';
+import { FormSection, UiInput, UiSelect } from '../../../../shared/ui';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import {
   AI_PROVIDER_SETUP_TEMPLATES,
   buildAiProviderConfigFromTemplate,
-  describeProviderEndpointHint,
   getAiProviderLabel,
   getAiProviderSetupTemplate,
   getAiProviderSetupTemplateById,
@@ -13,15 +13,30 @@ import {
   type AiProviderHostKind,
 } from '../../../../shared/api/contracts/ai/constants';
 import type { AiProviderConfig, AiProviderKind } from '../../../../shared/api/contracts/ai/types';
-import { AppButton } from '../../../../shared/ui/AppButton';
 import { CreateEditModalShell } from '../../../../shared/ui/CreateEditModalShell';
+import { TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS } from '../../../../shared/ui/neutralTones';
 import { cn } from '../../../../lib/utils';
 import {
   SETTINGS_CONTROL_CLASS,
   SETTINGS_FORM_GROUP_BODY_STACK_CLASS,
   SettingsField,
-  SettingsFormGroup,
 } from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  isolateText,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
+import {
+  providerEndpointHint,
+  providerHostHint,
+  providerHostLabel,
+  providerTemplateDescription,
+  providerTemplateKeyHint,
+  providerTemplateLabel,
+} from './aiProviderText';
 import {
   providerRequiresApiKey,
 } from './constants';
@@ -38,8 +53,6 @@ type AiProviderFormModalProps = {
   onSubmit: () => void;
   onFormChange: (next: AiProviderConfig) => void;
 };
-
-const AI_MODELS_SECTION_ID = 'ai-models' as const;
 
 const HOST_BADGE_CLASS: Record<AiProviderHostKind, string> = {
   cloud: 'border-sky-200 bg-sky-50 text-sky-800',
@@ -63,10 +76,10 @@ const resolveTemplateIdForForm = (config: AiProviderConfig): string => {
   return getAiProviderSetupTemplate(config.provider)?.id ?? config.provider;
 };
 
-const ProviderHostBadge: React.FC<{ hostKind: AiProviderHostKind }> = ({ hostKind }) => (
+const ProviderHostBadge: React.FC<{ hostKind: AiProviderHostKind; label: string }> = ({ hostKind, label }) => (
   <span
     className={cn(
-      'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
+      'inline-flex w-fit items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold',
       HOST_BADGE_CLASS[hostKind],
     )}
   >
@@ -75,7 +88,7 @@ const ProviderHostBadge: React.FC<{ hostKind: AiProviderHostKind }> = ({ hostKin
     ) : (
       <Cloud className="h-3 w-3 shrink-0" aria-hidden />
     )}
-    {hostKind === 'local' ? 'Local' : 'Cloud'}
+    {label}
   </span>
 );
 
@@ -91,8 +104,9 @@ export const AiProviderFormModal: React.FC<AiProviderFormModalProps> = ({
   onSubmit,
   onFormChange,
 }) => {
+  const t = useSettingsFormT();
   const requiresApiKey = providerRequiresApiKey(form.provider);
-  const endpointHint = describeProviderEndpointHint(form.provider, form.baseUrl);
+  const endpointHint = providerEndpointHint(t, form.provider, form.baseUrl);
 
   const [selectedTemplateId, setSelectedTemplateId] = useState(() => resolveTemplateIdForForm(form));
 
@@ -146,6 +160,15 @@ export const AiProviderFormModal: React.FC<AiProviderFormModalProps> = ({
     ?? setupTemplate?.defaultBaseUrl
     ?? 'https://…';
 
+  const title = mode === 'create'
+    ? t('settings.ai.addProvider')
+    : t('settings.ai.providerForm.editTitle', { name: isolateText(displayName) });
+  const templateOptionLabel = (item: (typeof cloudTemplates)[number]): string => (
+    configuredProviderKinds.includes(item.kind)
+      ? t('settings.ai.providerForm.alreadyAdded', { name: providerTemplateLabel(t, item) })
+      : providerTemplateLabel(t, item)
+  );
+
   const handleTemplateChange = (templateId: string) => {
     setSelectedTemplateId(templateId);
     onFormChange(buildAiProviderConfigFromTemplate(templateId));
@@ -154,157 +177,154 @@ export const AiProviderFormModal: React.FC<AiProviderFormModalProps> = ({
   return (
     <CreateEditModalShell
       size="4xl"
-      title={mode === 'create' ? 'Add Provider' : `Edit Provider — ${displayName}`}
-      onClose={onClose}
-      onBackdropClick={onClose}
+      title={(
+        <SettingsDialogTitle icon={<Server className="h-4 w-4 text-violet-600" />}>{title}</SettingsDialogTitle>
+      )}
+      ariaLabel={title}
+      {...settingsDialogCloseProps(isSaving, onClose)}
+      onBackdropClick={isSaving ? undefined : onClose}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose} disabled={isSaving}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
-          </AppButton>
-          <AppButton intent="primary" onClick={onSubmit} disabled={isSaving || (mode === 'create' && !canAddSelectedTemplate)}>
-            <Save className="h-3.5 w-3.5" />
-            {isSaving ? 'Saving...' : mode === 'create' ? 'Add' : 'Save'}
-          </AppButton>
+          <SettingsDialogCancelButton onClick={onClose} disabled={isSaving} />
+          <SettingsDialogSubmitButton
+            onClick={onSubmit}
+            isBusy={isSaving}
+            disabled={mode === 'create' && !canAddSelectedTemplate}
+            icon={mode === 'create'
+              ? <Plus className="h-3.5 w-3.5" aria-hidden />
+              : <Save className="h-3.5 w-3.5" aria-hidden />}
+            label={t(mode === 'create' ? 'settings.ai.addProvider' : 'actions.save')}
+          />
         </>
       )}
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
-        {formError ? (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            {formError}
-          </div>
-        ) : null}
+        <SettingsDialogError message={formError} />
 
         {mode === 'create' ? (
-          <SettingsFormGroup
-            title="Provider type"
-            sectionId={AI_MODELS_SECTION_ID}
-            description="Pick a hosted cloud API or a local runtime (Ollama, LM Studio, …). Fields below are prefilled like VS Code language-model provider entries — adjust before saving."
+          <FormSection
+            title={t('settings.ai.providerForm.type')}
+            hint={t('settings.ai.providerForm.typeHint')}
           >
             <>
-              <SettingsField label="Template">
+              <SettingsField label={t('settings.ai.providerForm.template')}>
                 <UiSelect
                   size="sm"
-                  nested
                   clipSafePopover
                   popoverPlacement="bottom"
                   shouldFlip
                   className={SETTINGS_CONTROL_CLASS}
                   value={selectedTemplateId}
+                  ariaLabel={t('settings.ai.providerForm.template')}
                   onChange={(event) => handleTemplateChange(event.target.value)}
                 >
-                  <optgroup label="Cloud — hosted API">
+                  <optgroup label={t('settings.ai.providerForm.cloudGroup')}>
                     {cloudTemplates.map((item) => (
                       <option
                         key={item.id}
                         value={item.id}
                         disabled={configuredProviderKinds.includes(item.kind)}
                       >
-                        {item.label}
-                        {configuredProviderKinds.includes(item.kind) ? ' (already added)' : ''}
+                        {templateOptionLabel(item)}
                       </option>
                     ))}
                   </optgroup>
-                  <optgroup label="Local — your machine or LAN">
+                  <optgroup label={t('settings.ai.providerForm.localGroup')}>
                     {localTemplates.map((item) => (
                       <option
                         key={item.id}
                         value={item.id}
                         disabled={configuredProviderKinds.includes(item.kind)}
                       >
-                        {item.label}
-                        {configuredProviderKinds.includes(item.kind) ? ' (already added)' : ''}
+                        {templateOptionLabel(item)}
                       </option>
                     ))}
                   </optgroup>
                 </UiSelect>
               </SettingsField>
               {!canAddSelectedTemplate ? (
-                <p className="text-xs text-amber-800">
-                  This provider type is already configured. Pick another template or delete the existing row first.
-                </p>
+                <p className="text-xs text-amber-800">{t('settings.ai.providerForm.alreadyConfigured')}</p>
               ) : null}
               {setupTemplate ? (
                 <div className="flex flex-col gap-1.5">
-                  <ProviderHostBadge hostKind={setupTemplate.hostKind} />
-                  <p className="text-xs leading-relaxed text-slate-600">{setupTemplate.description}</p>
+                  <ProviderHostBadge hostKind={setupTemplate.hostKind} label={providerHostLabel(t, setupTemplate.hostKind)} />
+                  <p className={cn('text-xs leading-relaxed', TEXT_SECONDARY_CLASS)}>{providerTemplateDescription(t, setupTemplate)}</p>
                 </div>
               ) : null}
             </>
-          </SettingsFormGroup>
+          </FormSection>
         ) : null}
 
-        <SettingsFormGroup
-          title="Provider"
-          sectionId={AI_MODELS_SECTION_ID}
+        <FormSection
+          title={t('settings.ai.providerForm.provider')}
           divided={mode === 'create'}
-          description="Display name shown in the model tree and chat model picker."
+          hint={t('settings.ai.providerForm.providerHint')}
         >
           <div className="flex flex-wrap items-center gap-2">
-            <ProviderHostBadge hostKind={hostKind} />
-            <span className="text-[11px] text-slate-500">
-              {hostKind === 'local'
-                ? 'Connects to a server on your machine or private network.'
-                : 'Connects to a vendor-hosted HTTPS API.'}
-            </span>
+            <ProviderHostBadge hostKind={hostKind} label={providerHostLabel(t, hostKind)} />
+            <span className={cn('text-xs', TEXT_MUTED_CLASS)}>{providerHostHint(t, hostKind)}</span>
           </div>
-          <SettingsField label="Name">
+          <SettingsField label={t('columns.common.name')}>
             <UiInput
               size="sm"
               className={SETTINGS_CONTROL_CLASS}
               value={form.providerLabel || ''}
+              ariaLabel={t('columns.common.name')}
               placeholder={getAiProviderLabel(form.provider)}
               onChange={(event) => onFormChange({ ...form, providerLabel: event.target.value })}
             />
           </SettingsField>
-        </SettingsFormGroup>
+        </FormSection>
 
         {requiresApiKey ? (
-          <SettingsFormGroup
-            title="Credentials"
-            sectionId={AI_MODELS_SECTION_ID}
+          <FormSection
+            title={t('settings.ai.providerForm.credentials')}
             divided
-            description={setupTemplate?.apiKeyHint ?? 'API key for this provider.'}
+            description={setupTemplate ? providerTemplateKeyHint(t, setupTemplate) : t('settings.ai.providerForm.credentialsHint')}
           >
             <SettingsField
-              label="API Key"
+              label={t('settings.ai.providerForm.apiKey')}
               hint={hasStoredApiKey && !form.apiKey?.trim()
-                ? 'A key is already stored. Enter a new value to replace it.'
+                ? t('settings.ai.providerForm.apiKeyStored')
                 : undefined}
             >
               <UiInput
+                dir={form.apiKey ? 'ltr' : undefined}
                 size="sm"
                 type="password"
                 value={form.apiKey || ''}
-                placeholder={hasStoredApiKey ? 'Enter new key to replace stored value' : 'Enter provider API key'}
+                placeholder={t(hasStoredApiKey
+                  ? 'settings.ai.providerForm.apiKeyReplacePlaceholder'
+                  : 'settings.ai.providerForm.apiKeyPlaceholder')}
+                ariaLabel={t('settings.ai.providerForm.apiKey')}
                 onChange={(event) => onFormChange({ ...form, apiKey: event.target.value })}
                 autoComplete="off"
                 className={cn(SETTINGS_CONTROL_CLASS, 'font-mono')}
               />
             </SettingsField>
-          </SettingsFormGroup>
+          </FormSection>
         ) : null}
 
-        <SettingsFormGroup
-          title="Connection"
-          sectionId={AI_MODELS_SECTION_ID}
+        <FormSection
+          title={t('settings.ai.connection')}
           divided={requiresApiKey || mode === 'create'}
-          description={hostKind === 'local'
-            ? 'Base URL of the local server (include /v1 when the server expects an OpenAI-style prefix).'
-            : 'API base URL for HTTP providers. Optional when a built-in default exists.'}
+          hint={t(hostKind === 'local'
+            ? 'settings.ai.providerForm.connectionHintLocal'
+            : 'settings.ai.providerForm.connectionHintCloud')}
         >
-          <SettingsField label="Base URL" hint={endpointHint}>
+          <SettingsField label={t('settings.ai.providerForm.baseUrl')} hint={endpointHint}>
             <UiInput
+              dir="ltr"
               size="sm"
               value={form.baseUrl || ''}
+              autoDir={false}
+              ariaLabel={t('settings.ai.providerForm.baseUrl')}
               placeholder={baseUrlPlaceholder}
               onChange={(event) => onFormChange({ ...form, baseUrl: event.target.value })}
               className={cn(SETTINGS_CONTROL_CLASS, 'font-mono')}
             />
           </SettingsField>
-        </SettingsFormGroup>
+        </FormSection>
       </div>
     </CreateEditModalShell>
   );

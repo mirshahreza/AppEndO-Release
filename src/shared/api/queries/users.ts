@@ -12,6 +12,7 @@ import {
   apiDelete,
   type ApiListResponse,
 } from '../client';
+import { refusedError } from '../mutationErrorMessage';
 import { RECORDS_LIST_QUERY_OPTIONS } from './recordsListQueryOptions';
 import { BASE_ROLES } from '../contracts/roles/constants';
 import { filterActiveRoleNames } from '../contracts/roles/roleNames';
@@ -207,15 +208,6 @@ export const normalizeBaseInfoOptions = (items: unknown[], excludeRootId: string
     }));
 };
 
-const getUsersLoadErrorMessage = (data: unknown, fallback: string): string => {
-  if (!data || typeof data !== 'object') {
-    return fallback;
-  }
-
-  const payload = data as { error?: string };
-  return typeof payload.error === 'string' && payload.error.trim() ? payload.error : fallback;
-};
-
 export async function fetchUsersList(
   query: UsersListQuery = {},
   signal?: AbortSignal,
@@ -228,11 +220,11 @@ export async function fetchUsersList(
   const { data: usersData, response: usersResponse } = await apiGet<ApiListResponse>(url, { signal });
 
   if (!usersResponse.ok) {
-    throw new Error(getUsersLoadErrorMessage(usersData, `Failed to load users (HTTP ${usersResponse.status}).`));
+    throw refusedError(usersData, `Failed to load users (HTTP ${usersResponse.status}).`);
   }
 
   if (!usersData.success) {
-    throw new Error(getUsersLoadErrorMessage(usersData, 'Failed to load users.'));
+    throw refusedError(usersData, 'Failed to load users.');
   }
 
   const items = normalizeUserItems(usersData.items ?? []);

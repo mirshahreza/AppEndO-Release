@@ -1,22 +1,37 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Clock, RefreshCw } from 'lucide-react';
+import { Clock, Loader2, RefreshCw } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { FloatingPanelShell } from '../../../shared/ui/FloatingPanelShell';
-import { AppButton } from '../../../shared/ui';
-import { workflowRuntimeApi, WorkflowRuntimeApiError } from '../api/workflowRuntimeApi';
+import { AppButton, QueryErrorPanel } from '../../../shared/ui';
+import {
+  BORDER_DEFAULT_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
+import { workflowRuntimeApi } from '../api/workflowRuntimeApi';
 import { formatDisplayDateYmd } from '../../../shared/lib/gridDateFormat';
 import type { WorkItemSlaViolation } from '../types';
 
 const PANEL_BOUNDS = { minWidth: 420, maxWidth: 760, minHeight: 360, maximizeInset: 24 };
 
-const formatDate = (value: string | null): string => formatDisplayDateYmd(value, '—');
+/** Isolated, so the year-month-day order survives inside right-to-left text. */
+const formatDate = (value: string | null): string => `\u2066${formatDisplayDateYmd(value, '—')}\u2069`;
 
-const formatDuration = (ms: number): string => {
+const formatDuration = (ms: number, locale: string | undefined): string => {
+  const unit = (value: number, name: 'day' | 'hour' | 'minute') => (
+    value.toLocaleString(locale, { style: 'unit', unit: name, unitDisplay: 'long' })
+  );
   const minutes = Math.floor(ms / 60_000);
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60) return unit(minutes, 'minute');
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ${minutes % 60}m`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ${hours % 24}h`;
+  const parts = hours < 24
+    ? [unit(hours, 'hour'), minutes % 60 ? unit(minutes % 60, 'minute') : null]
+    : [unit(Math.floor(hours / 24), 'day'), hours % 24 ? unit(hours % 24, 'hour') : null];
+  return parts.filter(Boolean).join(' ');
 };
 
 /**
@@ -30,6 +45,8 @@ export const WorkflowSlaViolationsPanel: React.FC<{
   open: boolean;
   onClose: () => void;
 }> = ({ open, onClose }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   const [items, setItems] = useState<WorkItemSlaViolation[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,11 +58,18 @@ export const WorkflowSlaViolationsPanel: React.FC<{
       const result = await workflowRuntimeApi.listSlaViolations();
       setItems(result.items);
     } catch (e) {
-      setError(e instanceof WorkflowRuntimeApiError ? e.message : 'Failed to load SLA violations.');
+      setError(formatDeleteErrorMessage(e, t, 'workflows.sla.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
+
+  /** A stored type without a translation shows as it is. */
+  const typeLabel = (type: string): string => {
+    const key = `workflows.form.type.${type}`;
+    const label = t(key, { missing: 'silent' });
+    return label && label !== key ? label : type;
+  };
 
   useEffect(() => {
     if (open) void load();
@@ -55,7 +79,7 @@ export const WorkflowSlaViolationsPanel: React.FC<{
     <FloatingPanelShell
       open={open}
       onClose={onClose}
-      title="SLA violations"
+      title={t('workflows.list.slaViolations')}
       titleIcon={<Clock className="h-4 w-4 text-amber-600" />}
       bounds={PANEL_BOUNDS}
       defaultWidth={620}
@@ -64,38 +88,52 @@ export const WorkflowSlaViolationsPanel: React.FC<{
       zIndexClassName="z-[93]"
     >
       <div className="flex h-full flex-col gap-3 overflow-y-auto p-3 text-sm">
-        <p className="rounded border border-amber-200 bg-amber-50/60 p-2 text-[11px] text-amber-800">
-          Work Items whose due date (HWF-2.1) has passed while still open, or that were completed after their due date. Read-only — due dates are pure metadata with no automatic behavior; use Escalation Policy on the node for automatic action.
-        </p>
-
-        <div className="flex items-center justify-end">
-          <AppButton intent="secondary" size="sm" disabled={loading} onClick={() => void load()}>
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+        <div className="flex items-start justify-between gap-3">
+          <p className={`text-xs ${TEXT_SECONDARY_CLASS}`}>{t('workflows.sla.hint')}</p>
+          <AppButton intent="secondary" size="sm" className="shrink-0" disabled={loading} onClick={() => void load()}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden />
+            {t('actions.refresh')}
           </AppButton>
         </div>
 
-        {error ? <div className="rounded border border-red-200 bg-red-50 p-2 text-xs text-red-700">{error}</div> : null}
+        {error ? (
+          <div role="alert">
+            <QueryErrorPanel message={error} onRetry={() => { void load(); }} isRetrying={loading} />
+          </div>
+        ) : null}
+        {loading && items.length === 0 && !error ? (
+          <p role="status" className={`flex items-center justify-center gap-2 py-10 text-xs ${TEXT_MUTED_CLASS}`}>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            {t('workflows.sla.loading')}
+          </p>
+        ) : null}
+        {!loading && !error && items.length === 0 ? (
+          <p className={`py-10 text-center text-xs ${TEXT_MUTED_CLASS}`}>{t('workflows.sla.empty')}</p>
+        ) : null}
 
-        <div className="flex flex-col gap-2">
-          {loading ? <p className="text-xs text-slate-500">Loading…</p> : null}
-          {!loading && items.length === 0 ? <p className="text-xs text-slate-500">No SLA violations.</p> : null}
-          {items.map((item) => (
-            <div key={item.id} className="flex flex-col gap-1.5 rounded border border-slate-200 p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-800">{item.titleText}</span>
-                <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${item.breachKind === 'STILL_OPEN' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>
-                  {item.breachKind === 'STILL_OPEN' ? 'Still open' : 'Completed late'} · {formatDuration(item.overdueMs)} over
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px] text-slate-500">
-                <span>instance #{item.workflowInstanceId}</span>
-                <span>{item.workItemType}</span>
-                <span>due {formatDate(item.dueAt)}</span>
-                {item.completedAt ? <span>completed {formatDate(item.completedAt)}</span> : null}
-              </div>
-            </div>
-          ))}
-        </div>
+        {!error && items.length > 0 ? (
+          <ul className={`divide-y border-t ${BORDER_DEFAULT_CLASS} ${DIVIDE_SUBTLE_CLASS}`}>
+            {items.map((item) => (
+              <li key={item.id} className="flex flex-col gap-1 py-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5">
+                  <span className={`min-w-0 break-words text-sm font-semibold ${TEXT_STRONG_CLASS}`}><bdi>{item.titleText}</bdi></span>
+                  <span className={`shrink-0 text-xs font-semibold ${item.breachKind === 'STILL_OPEN' ? 'text-rose-700' : 'text-amber-700'}`}>
+                    {item.breachKind === 'STILL_OPEN' ? t('workflows.sla.stillOpen') : t('workflows.sla.completedLate')}
+                  </span>
+                </div>
+                <div className={`flex flex-wrap gap-x-3 gap-y-0.5 text-xs ${TEXT_MUTED_CLASS}`}>
+                  <span>{interpolateOperationsTemplate(t('workflows.sla.lateBy'), { duration: formatDuration(item.overdueMs, locale) })}</span>
+                  <span>{interpolateOperationsTemplate(t('workflows.sla.due'), { date: formatDate(item.dueAt) })}</span>
+                  {item.completedAt ? (
+                    <span>{interpolateOperationsTemplate(t('workflows.sla.completed'), { date: formatDate(item.completedAt) })}</span>
+                  ) : null}
+                  <span>{typeLabel(item.workItemType)}</span>
+                  <span>{interpolateOperationsTemplate(t('workflows.dossier.runNumber'), { id: item.workflowInstanceId })}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
     </FloatingPanelShell>
   );

@@ -258,12 +258,14 @@ export const DesignerGridPageToolbar: React.FC<DesignerGridPageToolbarProps> = (
     && Number.isFinite(listTotalCount)
     && refresh?.enabled;
   const actionsEndSeparatorBefore = Boolean(create?.enabled) || exportEnabled;
+  const hasLegacyFilterModeSwitch = legacyFieldFilterToggle != null;
+  // Refresh is always the last action (ui-toolbar.md); only the legacy filter-mode bar keeps it beside the search.
   const swapRefreshWithListFilter = Boolean(
-    listWhereFilterEnabled
+    hasLegacyFilterModeSwitch
+    && listWhereFilterEnabled
     && listFilterButtonProps
     && refresh?.enabled,
   );
-  const hasLegacyFilterModeSwitch = legacyFieldFilterToggle != null;
   const legacyFilterToolbarChrome = resolveVerticalLegacyFieldFilterToolbarChrome({
     hasLegacyFilterModeSwitch,
     legacyFieldFilterModeActive,
@@ -278,7 +280,6 @@ export const DesignerGridPageToolbar: React.FC<DesignerGridPageToolbarProps> = (
     || hasToolbarFieldFilters
     || Boolean(memberDirectoryLegacyFilterBar);
   const refreshInFiltersCluster = legacyFilterToolbarChrome.refreshInFiltersCluster;
-  const passRefreshToActionsEnd = !hasLegacyFilterModeSwitch;
   const listTotalCountValue = showListTotalBadge
     ? Math.max(0, Math.floor(listTotalCount))
     : undefined;
@@ -291,24 +292,18 @@ export const DesignerGridPageToolbar: React.FC<DesignerGridPageToolbarProps> = (
   const refreshInFiltersSeparatorBefore = hasLegacyFilterModeSwitch
     ? legacyFilterToolbarChrome.quickSearchVisible
     : listFilterSeparatorBefore;
-  const refreshInFiltersNode = swapRefreshWithListFilter ? (
-    listTotalCountValue !== undefined ? (
-      <ToolbarRefreshWithListCount
-        count={listTotalCountValue}
-        onClick={() => onRefresh?.()}
-        isRefreshing={isRefreshing}
-        disabled={mode === 'design' || !onRefresh}
-        separatorBefore={refreshInFiltersSeparatorBefore}
-      />
-    ) : (
-      <ToolbarRefreshButton
-        onClick={() => onRefresh?.()}
-        isRefreshing={isRefreshing}
-        disabled={mode === 'design' || !onRefresh}
-        separatorBefore={refreshInFiltersSeparatorBefore}
-      />
-    )
-  ) : null;
+  const renderRefresh = (separatorBefore: boolean) => {
+    const refreshProps = {
+      onClick: () => onRefresh?.(),
+      isRefreshing,
+      disabled: mode === 'design' || !onRefresh,
+      separatorBefore,
+    };
+    return listTotalCountValue !== undefined
+      ? <ToolbarRefreshWithListCount count={listTotalCountValue} {...refreshProps} />
+      : <ToolbarRefreshButton {...refreshProps} />;
+  };
+  const refreshInFiltersNode = swapRefreshWithListFilter ? renderRefresh(refreshInFiltersSeparatorBefore) : null;
 
   const handleCheckboxChange = (filter: DesignerGridToolbarFieldFilterConfig, optionValue: string, checked: boolean) => {
     if (onCheckboxFilterChange) {
@@ -509,25 +504,15 @@ export const DesignerGridPageToolbar: React.FC<DesignerGridPageToolbarProps> = (
         {actionsEndSeparatorBefore ? (
           <span className={PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS} aria-hidden="true" />
         ) : null}
-        <VerticalMemberListToolbarActionsEnd
-          listTotalCount={
-            swapRefreshWithListFilter || !passRefreshToActionsEnd
-              ? undefined
-              : listTotalCountValue
-          }
-          actionsLeading={hasLegacyFilterModeSwitch ? listFilterInActionsNode : undefined}
-          legacyFieldFilterToggle={legacyFieldFilterToggle}
-          refreshSlotReplacement={hasLegacyFilterModeSwitch ? undefined : listFilterInActionsNode}
-          onRefresh={
-            swapRefreshWithListFilter
-              ? undefined
-              : (passRefreshToActionsEnd && refresh?.enabled
-                ? () => onRefresh?.()
-                : undefined)
-          }
-          isRefreshing={isRefreshing}
-          refreshDisabled={mode === 'design' || !onRefresh}
-        />
+        {hasLegacyFilterModeSwitch ? (
+          <VerticalMemberListToolbarActionsEnd
+            actionsLeading={listFilterInActionsNode}
+            legacyFieldFilterToggle={legacyFieldFilterToggle}
+            isRefreshing={isRefreshing}
+            refreshDisabled={mode === 'design' || !onRefresh}
+          />
+        ) : null}
+        {!hasLegacyFilterModeSwitch && refresh?.enabled ? renderRefresh(false) : null}
       </div>
   );
 

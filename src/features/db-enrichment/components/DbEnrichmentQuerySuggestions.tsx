@@ -124,7 +124,7 @@ export const DbEnrichmentQuerySuggestions: React.FC<{ dataSourceId: string }> = 
   };
 
   return (
-    <section className="flex flex-col gap-2" data-testid="db-enrichment-query-suggestions">
+    <section className="flex shrink-0 flex-col gap-2" data-testid="db-enrichment-query-suggestions">
       <div className="flex items-center gap-2">
         <Lightbulb className="h-4 w-4 text-amber-500" />
         <h3 className={`text-sm font-semibold ${TEXT_STRONG_CLASS}`}>

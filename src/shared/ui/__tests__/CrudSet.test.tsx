@@ -13,12 +13,17 @@ import { CrudSet } from '../CrudSet';
 import type { CrudSetSpec } from '../../../domain/component-designer/crudSetSpec';
 import { PLATFORM_DATA_EXPORT_API_PATH } from '../../../domain/component-designer/designerDataExport';
 
-vi.mock('../../../core/culture/CultureContext', () => ({
-  useCultureT: () => (key: string) => key,
-  useOptionalCultureT: () => (key: string) => key,
-  useOptionalCulture: () => null,
-  useCulture: () => ({ cultureId: 'us', direction: 'ltr', ready: true, t: (key: string) => key }),
-}));
+// English copy for the dialogs; the change-reason labels stay as keys.
+vi.mock('../../../core/culture/CultureContext', async () => {
+  const { lookupEmbeddedEnglish } = await import('../../../core/culture/embeddedTranslationBundles');
+  const t = (key: string) => (key.startsWith('recordEvents.') ? key : lookupEmbeddedEnglish(key));
+  return {
+    useCultureT: () => t,
+    useOptionalCultureT: () => t,
+    useOptionalCulture: () => null,
+    useCulture: () => ({ cultureId: 'us', direction: 'ltr', ready: true, t }),
+  };
+});
 
 afterEach(cleanup);
 
@@ -496,10 +501,10 @@ describe('CrudSet', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'First order' }));
     const edit = await screen.findByRole('dialog', { name: 'Edit order' });
-    expect(within(edit).queryByLabelText('Change reason')).not.toBeInTheDocument();
+    expect(within(edit).queryByLabelText('recordEvents.list.reason')).not.toBeInTheDocument();
     fireEvent.click(within(edit).getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alertdialog', { name: 'Confirm save' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Change reason')).toBeInTheDocument();
+    expect(screen.getByLabelText('recordEvents.list.reason')).toBeInTheDocument();
     expect(within(screen.getByRole('alertdialog', { name: 'Confirm save' })).getByRole('button', { name: 'Save' }))
       .toHaveClass('bg-primary-600');
   });

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { formatQueryError } from '../../../../shared/api/client';
+import { formatDeleteErrorMessage } from '../../../../shared/api/mutationErrorMessage';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
+import { isolateText } from '../form/SettingsDialogParts';
 import type { PlatformCulturePack } from '../../../../shared/api/contracts/platform/cultures';
 import { platformQueryKeys } from '../../../../shared/api/queries/platform';
 import {
@@ -29,18 +31,11 @@ type CultureTranslationsModalMode = 'single' | 'all';
 
 type ToastState = { type: 'success' | 'error'; text: string } | null;
 
-const CULTURE_TRANSLATION_SORT_OPTIONS: ReadonlyArray<{
-  value: CultureTranslationSortField;
-  label: string;
-}> = [
-  { value: 'key', label: 'Key' },
-  { value: 'native', label: 'Native' },
-];
-
 export function useCultureTranslationsModal(
   sectionEnabled = false,
   culturePacks: PlatformCulturePack[] = [],
 ) {
+  const t = useSettingsFormT();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const translationsQuery = usePlatformCultureTranslationsQuery(sectionEnabled || open);
@@ -196,22 +191,29 @@ export function useCultureTranslationsModal(
         cultureOverrides: payload.cultureOverrides,
       });
       setSavedDraft(draft);
-      setToast({ type: 'success', text: 'Translations saved.' });
+      setToast({ type: 'success', text: t('settings.cultures.toast.translationsSaved') });
       return true;
     } catch (error) {
-      setFormError(formatQueryError(error, 'Failed to save translations.'));
+      setFormError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
       return false;
     }
-  }, [draft, resolvedTranslationsData, updateMutation]);
+  }, [draft, resolvedTranslationsData, t, updateMutation]);
 
   const activeTitle = useMemo(() => {
     if (mode === 'all') {
-      return 'Builtin Translations';
+      return t('settings.cultures.builtinTranslationsTitle');
     }
 
     const culture = resolvedTranslationsData?.cultures.find((entry) => entry.id === cultureId);
-    return culture ? `${resolveCultureDisplayLabel(culture)} Translations` : 'Translations';
-  }, [cultureId, mode, resolvedTranslationsData?.cultures]);
+    return culture
+      ? t('settings.cultures.translationsNamed', { name: isolateText(resolveCultureDisplayLabel(culture)) })
+      : t('settings.cultures.translations');
+  }, [cultureId, mode, resolvedTranslationsData?.cultures, t]);
+
+  const sortOptions = useMemo((): ReadonlyArray<{ value: CultureTranslationSortField; label: string }> => [
+    { value: 'key', label: t('columns.common.key') },
+    { value: 'native', label: t('settings.cultures.nativeColumn') },
+  ], [t]);
 
   const handlePageSizeChange = useCallback((nextSize: number) => {
     setPageSize(nextSize);
@@ -242,7 +244,7 @@ export function useCultureTranslationsModal(
     setListMode,
     sortBy,
     sortDirection,
-    sortOptions: CULTURE_TRANSLATION_SORT_OPTIONS,
+    sortOptions,
     setSortBy: handleSortByChange,
     toggleSortDirection,
     activeCultureIds,

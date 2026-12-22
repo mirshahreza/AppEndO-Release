@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { assertMutationAccepted } from '../mutationErrorMessage';
 import type {
   EdgeApiDefinition,
   EdgeModelDefinition,
@@ -291,7 +292,8 @@ export const useDeleteEdgeApiDefinitionMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (definitionId: string) => {
-      await apiDelete(`/api/data-api/definitions/${definitionId}`);
+      const { data, response } = await apiDelete(`/api/data-api/definitions/${definitionId}`);
+      assertMutationAccepted(data, response, 'Failed to delete Data API.');
     },
     onSuccess: () => {
       invalidateDataApiDependentQueries(queryClient);

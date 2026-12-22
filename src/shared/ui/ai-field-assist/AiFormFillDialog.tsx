@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Mic, MicOff, Sparkles } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import type {
   EuaAssistSurface,
@@ -8,6 +9,8 @@ import type {
   EuaFieldMapEntry,
 } from '../../api/contracts/ai/euaFieldAssist';
 import { fillFormFromText } from '../../api/queries/euaFieldAssist';
+import { formatDeleteErrorMessage } from '../../api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../operations/operationsI18n';
 import { extractFieldValuesLocally } from './buildStructuredExtractPrompt';
 import { filterEuaFieldsBySection } from './buildFillFormPrompt';
 import { useBrowserSpeechRecognition } from './useBrowserSpeechRecognition';
@@ -18,6 +21,14 @@ import { ConfirmDialogShell } from '../ConfirmDialogShell';
 import { FormField } from '../FormSection';
 import { UiCheckboxChoice } from '../FormChoiceFields';
 import { UiTextareaCore } from '../HeroFieldControls';
+import {
+  BORDER_DEFAULT_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+} from '../neutralTones';
+import { TYPE_EYEBROW_CLASS } from '../typographyRoles';
 
 type ReviewRow = {
   name: string;
@@ -68,6 +79,8 @@ export const AiFormFillDialog: React.FC<AiFormFillDialogProps> = ({
   onClose,
   onApply,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale ?? 'en-US';
   const [sourceText, setSourceText] = useState('');
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,13 +103,14 @@ export const AiFormFillDialog: React.FC<AiFormFillDialogProps> = ({
     [reviewRows],
   );
 
-  const dialogTitle = title ?? (fillMode === 'narrative' ? 'Fill form from description' : 'Fill fields from text');
-  const label = sourceLabel ?? (fillMode === 'narrative' ? 'Describe what to enter' : 'Paste unstructured text');
-  const placeholder = sourcePlaceholder ?? (
-    fillMode === 'narrative'
-      ? 'e.g. Register Northwind API Gateway for production with nightly EU sync notes for operators.'
-      : 'e.g. Display name: Northwind API, Environment: production, Notes: nightly sync job.'
+  const dialogTitle = title ?? t(fillMode === 'narrative' ? 'aiAssist.fill.titleDescription' : 'aiAssist.fill.titleText');
+  const label = sourceLabel ?? t(fillMode === 'narrative' ? 'aiAssist.fill.labelDescription' : 'aiAssist.fill.labelText');
+  const placeholder = sourcePlaceholder ?? t(
+    fillMode === 'narrative' ? 'aiAssist.fill.placeholderDescription' : 'aiAssist.fill.placeholderText',
   );
+  const confirmLabel = hasReview
+    ? interpolateOperationsTemplate(t('aiAssist.fill.applySelected'), { count: selectedCount.toLocaleString(locale) })
+    : t(fillMode === 'narrative' ? 'aiAssist.fill.fillForm' : 'aiAssist.fill.findValues');
 
   useEffect(() => {
     if (open) {
@@ -153,6 +167,9 @@ export const AiFormFillDialog: React.FC<AiFormFillDialogProps> = ({
       });
 
       setReviewRows(buildReviewRows(result.fields));
+      if (result.fields.length === 0) {
+        setError(t('aiAssist.fill.nothingFound'));
+      }
     } catch (extractError) {
       const localFields = extractFieldValuesLocally(sourceText, scopedFields);
       if (localFields.length > 0) {
@@ -160,8 +177,7 @@ export const AiFormFillDialog: React.FC<AiFormFillDialogProps> = ({
         return;
       }
 
-      const message = extractError instanceof Error ? extractError.message : 'Form fill failed.';
-      setError(message);
+      setError(formatDeleteErrorMessage(extractError, t, 'aiAssist.fill.failed'));
       setReviewRows([]);
     } finally {
       setIsRunning(false);
@@ -178,6 +194,7 @@ export const AiFormFillDialog: React.FC<AiFormFillDialogProps> = ({
     sectionTitle,
     sourceText,
     surface,
+    t,
   ]);
 
   const handleApply = useCallback(() => {
@@ -216,24 +233,27 @@ export const AiFormFillDialog: React.FC<AiFormFillDialogProps> = ({
     <ConfirmDialogShell
       open={open}
       title={dialogTitle}
+      icon={<Sparkles className="h-4 w-4" />}
+      iconToneClassName="text-indigo-600"
       size="md"
       onClose={onClose}
       onConfirm={hasReview ? handleApply : () => { void handleExtract(); }}
       confirmIntent="primary"
-      confirmLabel={hasReview ? `Apply selected (${selectedCount})` : (fillMode === 'narrative' ? 'Fill form' : 'Extract fields')}
-      confirmingLabel={hasReview ? 'Applying…' : 'Working…'}
+      confirmLabel={confirmLabel}
+      confirmIcon={hasReview ? undefined : <Sparkles className="h-3.5 w-3.5" />}
+      confirmingLabel={t('aiAssist.working')}
+      initialFocus={showVoice ? 'cancel' : 'none'}
       isConfirming={isRunning}
       confirmDisabled={hasReview ? selectedCount === 0 : !canRun || !sourceText.trim()}
-      cancelLabel="Cancel"
-      error={error ?? speech.error ?? undefined}
+      error={error ?? (speech.error ? t('aiAssist.voice.failed') : undefined)}
       bodyClassName="w-full min-w-0 space-y-3"
     >
       {showVoice ? (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <AppButton
-            intent={speech.isListening ? 'danger' : 'utility'}
+            intent={speech.isListening ? 'destructive-soft' : 'utility'}
             size="sm"
-            disabled={!canRun}
+            disabled={!canRun || isRunning || !speech.supported}
             onClick={() => {
               if (speech.isListening) {
                 speech.stop();
@@ -243,10 +263,10 @@ export const AiFormFillDialog: React.FC<AiFormFillDialogProps> = ({
             }}
           >
             {speech.isListening ? <MicOff className="h-3.5 w-3.5" aria-hidden /> : <Mic className="h-3.5 w-3.5" aria-hidden />}
-            {speech.isListening ? 'Stop listening' : 'Speak to fill'}
+            {t(speech.isListening ? 'aiAssist.voice.stop' : 'aiAssist.voice.start')}
           </AppButton>
           {!speech.supported ? (
-            <p className="text-[11px] text-slate-500">Speech recognition is not supported in this browser.</p>
+            <p className={cn('text-start text-xs', TEXT_SECONDARY_CLASS)}>{t('aiAssist.voice.unsupported')}</p>
           ) : null}
         </div>
       ) : null}
@@ -257,6 +277,7 @@ export const AiFormFillDialog: React.FC<AiFormFillDialogProps> = ({
           rows={5}
           autoFocus={!showVoice}
           value={sourceText}
+          disabled={isRunning}
           onChange={(event) => setSourceText(event.target.value)}
           placeholder={placeholder}
           aiAssist={false}
@@ -264,24 +285,21 @@ export const AiFormFillDialog: React.FC<AiFormFillDialogProps> = ({
       </FormField>
 
       {!canRun ? (
-        <p className="text-[11px] leading-snug text-slate-500 ps-[4px]">
-          No chat-capable AI model is configured. Check Settings → AI Models.
+        <p className={cn('ps-[4px] text-start text-xs', TEXT_SECONDARY_CLASS)}>
+          {t('aiAssist.noModel')}
         </p>
       ) : null}
 
       {hasReview ? (
         <div className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 ps-[4px]">
-            Confirm fields to apply
+          <p className={cn('ps-[4px] text-start', TYPE_EYEBROW_CLASS, TEXT_MUTED_CLASS)}>
+            {t('aiAssist.fill.review')}
           </p>
-          <div className="max-h-56 space-y-2 overflow-y-auto rounded-[6px] border border-slate-200 bg-slate-50/60 p-2">
+          <div className={cn('max-h-56 divide-y overflow-y-auto rounded-md border px-3', BORDER_DEFAULT_CLASS, DIVIDE_SUBTLE_CLASS)}>
             {reviewRows.map((row) => (
               <div
                 key={row.name}
-                className={cn(
-                  'rounded-[6px] border border-slate-200 bg-white px-2 py-1.5',
-                  !row.selected && 'opacity-60',
-                )}
+                className="py-2"
               >
                 <UiCheckboxChoice
                   size="sm"
@@ -292,15 +310,15 @@ export const AiFormFillDialog: React.FC<AiFormFillDialogProps> = ({
                     )));
                   }}
                 >
-                  <span className="text-xs font-semibold text-slate-700">{row.label}</span>
+                  <span className={cn('text-xs font-semibold', TEXT_DEFAULT_CLASS)}>{row.label}</span>
                 </UiCheckboxChoice>
-                <div className="mt-1 space-y-0.5 ps-[4px] text-[11px] leading-snug">
+                <div className="mt-1 space-y-0.5 ps-6 text-start text-xs break-words">
                   {row.currentValue ? (
-                    <p className="text-slate-400 line-through">{row.currentValue}</p>
+                    <p className={cn('line-through', TEXT_MUTED_CLASS)}><bdi>{row.currentValue}</bdi></p>
                   ) : (
-                    <p className="text-slate-400 italic">(empty)</p>
+                    <p className={TEXT_MUTED_CLASS}>{t('aiAssist.fill.wasEmpty')}</p>
                   )}
-                  <p className="text-slate-700">{row.nextValue}</p>
+                  <p className={TEXT_DEFAULT_CLASS}><bdi>{row.nextValue}</bdi></p>
                 </div>
               </div>
             ))}
@@ -343,11 +361,12 @@ export const AiFormFillLauncher: React.FC<AiFormFillLauncherProps> = ({
   actionsEnabled = false,
   enableVoice = false,
   enableTtsConfirm = false,
-  label = 'Fill from text',
+  label,
   title,
   onApply,
   className,
 }) => {
+  const t = useOptionalCultureT();
   const [open, setOpen] = useState(false);
   const canLaunch = !disabled && actionsEnabled && Boolean(modelId) && fields.length > 0;
 
@@ -361,7 +380,7 @@ export const AiFormFillLauncher: React.FC<AiFormFillLauncherProps> = ({
         onClick={() => setOpen(true)}
       >
         {enableVoice ? <Mic className="h-3.5 w-3.5" aria-hidden /> : <Sparkles className="h-3.5 w-3.5" aria-hidden />}
-        {label}
+        {label ?? t('aiAssist.fill.launchText')}
       </AppButton>
 
       <AiFormFillDialog
@@ -391,28 +410,33 @@ export const AiStructuredExtractDialog: React.FC<Omit<AiFormFillDialogProps, 'fi
 );
 
 export const AiStructuredExtractLauncher: React.FC<Omit<AiFormFillLauncherProps, 'fillMode' | 'enableVoice' | 'enableTtsConfirm' | 'label'> & { className?: string }> = (props) => (
-  <AiFormFillLauncher {...props} fillMode="extract" label="Fill from text" />
+  <AiFormFillLauncher {...props} fillMode="extract" />
 );
 
-export const AiVoiceFormFillLauncher: React.FC<Omit<AiFormFillLauncherProps, 'fillMode' | 'enableVoice' | 'label' | 'title'>> = (props) => (
-  <AiFormFillLauncher
-    {...props}
-    fillMode="narrative"
-    enableVoice
-    enableTtsConfirm
-    label="Fill with voice"
-    title="Fill form with voice"
-  />
-);
+export const AiVoiceFormFillLauncher: React.FC<Omit<AiFormFillLauncherProps, 'fillMode' | 'enableVoice' | 'label' | 'title'>> = (props) => {
+  const t = useOptionalCultureT();
+  return (
+    <AiFormFillLauncher
+      {...props}
+      fillMode="narrative"
+      enableVoice
+      enableTtsConfirm
+      label={t('aiAssist.fill.launchVoice')}
+      title={t('aiAssist.fill.titleVoice')}
+    />
+  );
+};
 
-export const AiTextToFormLauncher: React.FC<Omit<AiFormFillLauncherProps, 'fillMode' | 'label' | 'title'>> = (props) => (
-  <AiFormFillLauncher
-    {...props}
-    fillMode="narrative"
-    label="Describe to fill"
-    title="Fill form from description"
-  />
-);
+export const AiTextToFormLauncher: React.FC<Omit<AiFormFillLauncherProps, 'fillMode' | 'label' | 'title'>> = (props) => {
+  const t = useOptionalCultureT();
+  return (
+    <AiFormFillLauncher
+      {...props}
+      fillMode="narrative"
+      label={t('aiAssist.fill.launchDescription')}
+    />
+  );
+};
 
 export type AiStructuredExtractDialogProps = AiFormFillDialogProps;
 export type AiStructuredExtractLauncherProps = AiFormFillLauncherProps;

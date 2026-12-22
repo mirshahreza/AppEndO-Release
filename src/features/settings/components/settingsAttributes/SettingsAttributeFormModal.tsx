@@ -1,15 +1,14 @@
 import React from 'react';
-import { Plus, Save, X } from 'lucide-react';
+import { Plus, Save, Tags } from 'lucide-react';
 import {
   UiCheckboxChoice,
   UiInput,
   UiRadioChoiceGroup,
   UiSelect,
   UiTreeSelect,
-  resolveChoiceBoxShellClass,
   type UiTreeSelectNode,
 } from '../../../../shared/ui';
-import { useCultureT } from '../../../../core/culture/CultureContext';
+import { useCultureT, useOptionalCulture } from '../../../../core/culture/CultureContext';
 import {
   fetchBaseInfoAncestorPath,
   fetchBaseInfoChildren,
@@ -17,7 +16,8 @@ import {
   useBaseInfoChildrenQuery,
 } from '../../../../shared/api/queries/base-info';
 import type { BaseInfoRow } from '../../../../shared/api/contracts/base-info/types';
-import { AppButton, CreateEditModalShell } from '../../../../shared/ui';
+import { BORDER_SUBTLE_CLASS } from '../../../../shared/ui/neutralTones';
+import { CreateEditModalShell } from '../../../../shared/ui';
 import type { SettingsAttributeFormState } from './types';
 import type { AttributeScope } from '../../../../shared/api/contracts/attributes/types';
 import { sanitizeAttributeKeyInput } from './utils';
@@ -32,7 +32,15 @@ import {
   SETTINGS_FORM_GRID_GAP_CLASS,
   SETTINGS_FORM_GROUP_BODY_STACK_CLASS,
   SETTINGS_SUBSECTION_LABEL_CLASS,
+  SettingsField,
 } from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 
 const mapBaseInfoRowToTreeNode = (row: BaseInfoRow): UiTreeSelectNode => ({
   id: row.id,
@@ -79,6 +87,8 @@ type SettingsAttributeFormFieldsProps = {
   isEdit?: boolean;
   scope: AttributeScope;
   showValidation?: boolean;
+  rootsQuery: ReturnType<typeof useBaseInfoChildrenQuery>;
+  lang: string;
 };
 
 const SettingsAttributeFormFields: React.FC<SettingsAttributeFormFieldsProps> = ({
@@ -88,11 +98,12 @@ const SettingsAttributeFormFields: React.FC<SettingsAttributeFormFieldsProps> = 
   isEdit = false,
   scope,
   showValidation = false,
+  rootsQuery,
+  lang,
 }) => {
   const t = useCultureT();
   const userEditPolicyOptions = React.useMemo(() => getUserEditPolicyOptions(t), [t]);
   const dataTypeOptions = React.useMemo(() => getAttributeDataTypeOptions(t), [t]);
-  const rootsQuery = useBaseInfoChildrenQuery({ lang: 'en', root: '' });
   const rootOptions = rootsQuery.data ?? EMPTY_BASE_INFO_ROWS;
   const [hydratedTreeItems, setHydratedTreeItems] = React.useState<UiTreeSelectNode[] | null>(null);
   const [resolvedPath, setResolvedPath] = React.useState<{ id: string; label: string } | null>(null);
@@ -106,9 +117,9 @@ const SettingsAttributeFormFields: React.FC<SettingsAttributeFormFieldsProps> = 
     ? resolvedPath.label
     : '';
   const loadBaseInfoChildren = React.useCallback(async (nodeId: string): Promise<UiTreeSelectNode[]> => {
-    const rows = await fetchBaseInfoChildren({ lang: 'en', root: '', parentId: nodeId });
+    const rows = await fetchBaseInfoChildren({ lang, root: '', parentId: nodeId });
     return rows.map(mapBaseInfoRowToTreeNode);
-  }, []);
+  }, [lang]);
 
   React.useEffect(() => {
     const selectedId = form.baseInfoRootId.trim();
@@ -146,7 +157,7 @@ const SettingsAttributeFormFields: React.FC<SettingsAttributeFormFieldsProps> = 
           expandIds.push(parent.id);
           if (findTreeNode(tree, parent.id)) {
             const children = await fetchBaseInfoChildren({
-              lang: 'en',
+              lang,
               root: '',
               parentId: parent.id,
             });
@@ -171,7 +182,7 @@ const SettingsAttributeFormFields: React.FC<SettingsAttributeFormFieldsProps> = 
     return () => {
       cancelled = true;
     };
-  }, [form.baseInfoRootId, rootTreeItems, rootsQuery.isLoading]);
+  }, [form.baseInfoRootId, lang, rootTreeItems, rootsQuery.isLoading]);
 
   const isBaseInfoSource = form.sourceType === 'BASE_INFO';
   const isCustomSource = form.sourceType === 'CUSTOM';
@@ -182,11 +193,11 @@ const SettingsAttributeFormFields: React.FC<SettingsAttributeFormFieldsProps> = 
   return (
     <div className={cn('grid grid-cols-1 lg:grid-cols-[1fr_auto]', SETTINGS_FORM_GRID_GAP_CLASS)}>
       <div className={cn('min-w-0', SETTINGS_FORM_GROUP_BODY_STACK_CLASS)}>
-      <div className={cn('rounded-lg border border-slate-200 bg-white p-3', SETTINGS_FORM_GROUP_BODY_STACK_CLASS)}>
+      <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
         <div className={cn('grid grid-cols-1 sm:grid-cols-2', SETTINGS_FORM_GRID_GAP_CLASS)}>
-          <div className="flex flex-col gap-[2px]">
-            <label className={SETTINGS_SUBSECTION_LABEL_CLASS}>{attributeFormText('key', t)} *</label>
+          <SettingsField label={`${attributeFormText('key', t)} *`} labelBand={false}>
             <UiInput
+              dir="ltr"
               size="sm"
               autoDir={false}
               value={form.key}
@@ -197,21 +208,15 @@ const SettingsAttributeFormFields: React.FC<SettingsAttributeFormFieldsProps> = 
               isInvalid={showValidation && keyMissing}
               errorMessage={showValidation && keyMissing ? t('settings.attributes.keyRequired') : undefined}
             />
-          </div>
-          <div className="flex flex-col gap-[2px]">
-            <label className={SETTINGS_SUBSECTION_LABEL_CLASS}>{attributeFormText('label', t)}</label>
+          </SettingsField>
+          <SettingsField label={attributeFormText('label', t)} labelBand={false}>
             <UiInput size="sm" className={SETTINGS_CONTROL_CLASS} value={form.label} onChange={(e) => onFormChange({ ...form, label: e.target.value })} />
-          </div>
+          </SettingsField>
         </div>
       </div>
 
-      <div className={cn('rounded-lg border border-slate-200 bg-white p-3', SETTINGS_FORM_GROUP_BODY_STACK_CLASS)}>
-        <div
-          className={cn(
-            resolveChoiceBoxShellClass(isEdit),
-            '!flex-row !flex-wrap items-center gap-x-4 gap-y-1 !py-[7px]',
-          )}
-        >
+      <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className={cn('shrink-0', SETTINGS_SUBSECTION_LABEL_CLASS)}>
             {attributeFormText('sourceType', t)}{isEdit ? '' : ' *'}
           </span>
@@ -263,12 +268,9 @@ const SettingsAttributeFormFields: React.FC<SettingsAttributeFormFieldsProps> = 
         </div>
       </div>
 
-      <div className={cn('rounded-lg border border-slate-200 bg-white p-3', SETTINGS_FORM_GROUP_BODY_STACK_CLASS)}>
+      <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
         <div className={cn('grid grid-cols-1 sm:grid-cols-2', SETTINGS_FORM_GRID_GAP_CLASS)}>
-          <div className="flex flex-col gap-[2px]">
-            <label className={SETTINGS_SUBSECTION_LABEL_CLASS}>
-              {attributeFormText('dataType', t)}{isCustomSource ? ' *' : ''}
-            </label>
+          <SettingsField label={`${attributeFormText('dataType', t)}${isCustomSource ? ' *' : ''}`} labelBand={false}>
             <UiSelect
               size="sm"
               value={form.dataType}
@@ -282,10 +284,9 @@ const SettingsAttributeFormFields: React.FC<SettingsAttributeFormFieldsProps> = 
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </UiSelect>
-          </div>
+          </SettingsField>
 
-          <div className="flex flex-col gap-[2px]">
-            <label className={SETTINGS_SUBSECTION_LABEL_CLASS}>{attributeFormText('cardinality', t)} *</label>
+          <SettingsField label={`${attributeFormText('cardinality', t)} *`} labelBand={false}>
             <UiSelect
               size="sm"
               value={isCustomSource ? 'single' : form.cardinality}
@@ -298,10 +299,9 @@ const SettingsAttributeFormFields: React.FC<SettingsAttributeFormFieldsProps> = 
               <option value="single">{attributeFormText('cardinality.single', t)}</option>
               <option value="multi">{attributeFormText('cardinality.multi', t)}</option>
             </UiSelect>
-          </div>
+          </SettingsField>
 
-          <div className="flex flex-col gap-[2px]">
-            <label className={SETTINGS_SUBSECTION_LABEL_CLASS}>{attributeFormText('minSelections', t)}</label>
+          <SettingsField label={attributeFormText('minSelections', t)} labelBand={false}>
             <UiInput
               size="sm"
               value={isCustomSource ? '' : form.minSelections}
@@ -309,10 +309,9 @@ const SettingsAttributeFormFields: React.FC<SettingsAttributeFormFieldsProps> = 
               onChange={(e) => onFormChange({ ...form, minSelections: e.target.value })}
               placeholder={attributeFormText('optionalPlaceholder', t)}
             />
-          </div>
+          </SettingsField>
 
-          <div className="flex flex-col gap-[2px]">
-            <label className={SETTINGS_SUBSECTION_LABEL_CLASS}>{attributeFormText('maxSelections', t)}</label>
+          <SettingsField label={attributeFormText('maxSelections', t)} labelBand={false}>
             <UiInput
               size="sm"
               value={isCustomSource ? '' : form.maxSelections}
@@ -320,12 +319,12 @@ const SettingsAttributeFormFields: React.FC<SettingsAttributeFormFieldsProps> = 
               onChange={(e) => onFormChange({ ...form, maxSelections: e.target.value })}
               placeholder={attributeFormText('optionalPlaceholder', t)}
             />
-          </div>
+          </SettingsField>
         </div>
       </div>
       </div>
 
-      <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 lg:w-52 shrink-0">
+      <div className={cn('shrink-0 border-t pt-2 lg:w-52 lg:border-s lg:border-t-0 lg:ps-4 lg:pt-0', BORDER_SUBTLE_CLASS)}>
         <div className="flex flex-col">
           <div className="pt-2 pb-1">
             <UiCheckboxChoice
@@ -404,30 +403,37 @@ export const SettingsAttributeFormModal: React.FC<SettingsAttributeFormModalProp
   onSubmit,
 }) => {
   const t = useCultureT();
+  const lang = useOptionalCulture()?.cultureId ?? 'us';
+  const rootsQuery = useBaseInfoChildrenQuery({ lang, root: '' }, open);
   if (!open) return null;
+
+  // Without the Base Info list no root can be picked or checked, so saving waits for it.
+  const rootsUnavailable = form.sourceType === 'BASE_INFO' && Boolean(rootsQuery.isError);
 
   return (
     <CreateEditModalShell
       size="4xl"
-      title={title}
-      onClose={onClose}
+      title={<SettingsDialogTitle icon={<Tags className="h-4 w-4 text-cyan-600" />}>{title}</SettingsDialogTitle>}
+      ariaLabel={title}
+      {...settingsDialogCloseProps(isSaving, onClose)}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose}>
-            <X className="h-3.5 w-3.5" />
-            {t('actions.cancel')}
-          </AppButton>
-          <AppButton intent="primary" onClick={onSubmit} disabled={isSaving}>
-            {isEdit ? (
-              <Save className="h-3.5 w-3.5" />
-            ) : (
-              <Plus className="h-3.5 w-3.5" />
-            )}
-            {isSaving ? t('settings.ui.saving') : submitLabel}
-          </AppButton>
+          <SettingsDialogCancelButton onClick={onClose} disabled={isSaving} />
+          <SettingsDialogSubmitButton
+            onClick={onSubmit}
+            isBusy={isSaving}
+            disabled={rootsUnavailable || (form.sourceType === 'BASE_INFO' && rootsQuery.isLoading)}
+            icon={isEdit
+              ? <Save className="h-3.5 w-3.5" aria-hidden />
+              : <Plus className="h-3.5 w-3.5" aria-hidden />}
+            label={submitLabel}
+          />
         </>
       )}
     >
+      <div className="mb-3 empty:hidden">
+        <SettingsDialogError message={formError ?? (rootsUnavailable ? t('settings.attributes.rootsLoadFailed') : null)} />
+      </div>
       <SettingsAttributeFormFields
         form={form}
         onFormChange={onFormChange}
@@ -435,8 +441,9 @@ export const SettingsAttributeFormModal: React.FC<SettingsAttributeFormModalProp
         isEdit={isEdit}
         scope={scope}
         showValidation={Boolean(formError)}
+        rootsQuery={rootsQuery}
+        lang={lang}
       />
-      {formError && <p className="mt-2 text-xs text-red-600 font-semibold">{formError}</p>}
     </CreateEditModalShell>
   );
 };

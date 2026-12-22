@@ -15,32 +15,27 @@ import {
 import { getNodeGridListResourceRef } from '../../../domain/component-designer/bindingGridEngine';
 import { getDataSources } from '../../../domain/component-designer/bindingRegistry';
 import { buildDataSourceFromEndpoint } from '../../../domain/component-designer/bindingResourceModel';
-import { collectNodeBindingHealth } from '../../../domain/component-designer/bindingDiagnostics';
-import { AppSurfaceBox } from '../../../shared/ui/AppSurfaceBox';
-import { StepWizardShell, type StepWizardStepDef } from '../../../shared/ui/StepWizardShell';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
+import { StepWizardShell } from '../../../shared/ui/StepWizardShell';
 import { DesignerDialogHostContext } from '../../../shared/ui/designerDialogHostContext';
-import { UiInput, UiSelect } from '../../../shared/ui';
-import { BindingHealthSummary } from './BindingHealthSummary';
+import { FormField, FormSection, UiInput, UiSelect } from '../../../shared/ui';
 import { BindingResourceQuickConnect } from './BindingResourceQuickConnect';
-import { DesignerFieldRow } from './DesignerFieldRow';
+import {
+  buildWizardSteps,
+  fillWizardTemplate,
+  useWizardText,
+  WizardCode,
+  WizardFacts,
+  WizardNotice,
+  WizardStepError,
+  useWizardOpening,
+} from './bindingWizardParts';
 
-const WIZARD_STEPS: readonly StepWizardStepDef[] = [
-  {
-    title: 'Detail API',
-    icon: Link2,
-    description: 'Connect the GET-one endpoint used when a row action opens the detail view.',
-  },
-  {
-    title: 'Modal',
-    icon: PanelTop,
-    description: 'Choose the modal shell and which fields to show inside it.',
-  },
-  {
-    title: 'Done',
-    icon: ClipboardCheck,
-    description: 'Adds an action column and wires row click → selection → modal → detail load.',
-  },
-];
+const WIZARD_STEPS = [
+  ['detailApi', Link2],
+  ['modal', PanelTop],
+  ['done', ClipboardCheck],
+] as const;
 
 type BindingGridDetailWizardDialogProps = {
   open: boolean;
@@ -73,6 +68,8 @@ export const BindingGridDetailWizardDialog: React.FC<BindingGridDetailWizardDial
   bindingDefinitions,
   dispatch,
 }) => {
+  const { t, text } = useWizardText();
+  const defaultActionLabel = t('designer.binding.gridDetail.defaultActionLabel');
   const listRef = getNodeGridListResourceRef(gridNode);
   const listDataSource = listRef ? bindingDefinitions.dataSources[listRef] : undefined;
   const existingFlow = parseGridDetailFlowConfig(gridNode);
@@ -93,16 +90,18 @@ export const BindingGridDetailWizardDialog: React.FC<BindingGridDetailWizardDial
     () => existingFlow?.primaryKeyField ?? suggestGridDetailPrimaryKeyField(listDataSource, undefined),
   );
   const [rowActionLabel, setRowActionLabel] = React.useState(
-    () => existingFlow?.rowActionLabel ?? 'Details',
+    () => existingFlow?.rowActionLabel || defaultActionLabel,
   );
   const [validationError, setValidationError] = React.useState<string | null>(null);
+  const [isConnecting, setIsConnecting] = React.useState(false);
 
   const detailDataSource = detailDataSourceId
     ? bindingDefinitions.dataSources[detailDataSourceId]
     : undefined;
 
+  const isOpening = useWizardOpening(open, gridNode.id);
   React.useEffect(() => {
-    if (!open) {
+    if (!isOpening()) {
       return;
     }
 
@@ -114,9 +113,9 @@ export const BindingGridDetailWizardDialog: React.FC<BindingGridDetailWizardDial
     setDetailModalNodeId(flow?.detailModalNodeId ?? modals[0]?.id ?? '');
     setDetailRegionNodeId(flow?.detailRegionNodeId ?? '');
     setPrimaryKeyField(flow?.primaryKeyField ?? suggestGridDetailPrimaryKeyField(listDataSource, undefined));
-    setRowActionLabel(flow?.rowActionLabel ?? 'Details');
+    setRowActionLabel(flow?.rowActionLabel || defaultActionLabel);
     setValidationError(null);
-  }, [open, gridNode, document, bindingDefinitions, listDataSource]);
+  }, [isOpening, gridNode, document, bindingDefinitions, listDataSource, defaultActionLabel]);
 
   React.useEffect(() => {
     if (!detailModalNodeId) {
@@ -129,31 +128,28 @@ export const BindingGridDetailWizardDialog: React.FC<BindingGridDetailWizardDial
     }
   }, [detailModalNodeId, document]);
 
-  const health = React.useMemo(
-    () => collectNodeBindingHealth(document, bindingDefinitions, gridNode.id),
-    [bindingDefinitions, document, gridNode.id],
-  );
-
   const validateStep = (stepIndex: number): boolean => {
     if (stepIndex === 0) {
       if (!gridNodeHasListBinding(gridNode)) {
-        setValidationError('Connect the grid to a list API before adding row details.');
+        setValidationError(t('designer.binding.gridDetail.validation.listFirst'));
         return false;
       }
       if (!detailDataSourceId.trim()) {
-        setValidationError('Connect a GET-one detail endpoint.');
+        setValidationError(t('designer.binding.gridDetail.validation.connectDetail'));
         return false;
       }
-      const detailValidation = validateDetailDataSourceForGridFlow(detailDataSource);
-      if (detailValidation) {
-        setValidationError(detailValidation);
+      // The engine's own message is English; the only case left here is a path without an id.
+      if (validateDetailDataSourceForGridFlow(detailDataSource)) {
+        setValidationError(t(detailDataSource
+          ? 'designer.binding.gridDetail.validation.needsId'
+          : 'designer.binding.gridDetail.validation.connectDetail'));
         return false;
       }
     }
 
     if (stepIndex === 1) {
       if (!detailModalNodeId.trim()) {
-        setValidationError('Add a Modal component to the canvas or select an existing one.');
+        setValidationError(t('designer.binding.gridDetail.validation.modal'));
         return false;
       }
     }
@@ -187,7 +183,7 @@ export const BindingGridDetailWizardDialog: React.FC<BindingGridDetailWizardDial
       detailModalNodeId,
       detailRegionNodeId,
       primaryKeyField: primaryKeyField.trim() || 'id',
-      rowActionLabel: rowActionLabel.trim() || 'Details',
+      rowActionLabel: rowActionLabel.trim() || defaultActionLabel,
       detailDisplayColumns: defaultDetailColumns(source),
     };
 
@@ -206,10 +202,11 @@ export const BindingGridDetailWizardDialog: React.FC<BindingGridDetailWizardDial
     <DesignerDialogHostContext.Provider value>
       <StepWizardShell
         size="4xl"
-        title="Row Details Flow"
+        title={t('designer.binding.gridDetail.title')}
         titleIcon={Eye}
-        subtitle="Action column → selection store → modal → GET detail"
-        steps={WIZARD_STEPS}
+        subtitle={t('designer.binding.gridDetail.subtitle')}
+        steps={buildWizardSteps(t, 'designer.binding.gridDetail', WIZARD_STEPS)}
+        isBusy={isConnecting}
         step={step}
         onStepChange={(next) => {
           setValidationError(null);
@@ -217,29 +214,26 @@ export const BindingGridDetailWizardDialog: React.FC<BindingGridDetailWizardDial
         }}
         onClose={onClose}
         onBackdropClick={onClose}
-        onNext={validateStep}
+        onNext={() => validateStep(step)}
         finalStepAction={{
-          label: 'Apply row details',
-          icon: <Link2 className="h-3.5 w-3.5" strokeWidth={2} />,
+          label: t('designer.binding.gridDetail.finalAction'),
+          icon: <Link2 className="h-3.5 w-3.5" aria-hidden />,
           onClick: handleApply,
           disabled: !detailDataSourceId.trim() || !detailModalNodeId.trim(),
         }}
       >
-        {validationError ? (
-          <div className="mb-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            {validationError}
-          </div>
-        ) : null}
+        <WizardStepError message={validationError} />
 
         {step === 0 ? (
           <div className="flex flex-col gap-3">
-            <AppSurfaceBox tone="indigo" title="List resource">
-              <p className="ps-[4px] text-xs text-slate-600">
-                Grid list:
-                {' '}
-                <span className="font-mono text-[11px]">{listDataSource?.endpoint ?? 'Not connected'}</span>
-              </p>
-            </AppSurfaceBox>
+            <WizardFacts
+              facts={[{
+                label: t('designer.binding.gridDetail.gridList'),
+                value: listDataSource?.endpoint
+                  ? <WizardCode>{listDataSource.endpoint}</WizardCode>
+                  : t('designer.binding.gridDetail.notConnected'),
+              }]}
+            />
 
             <BindingResourceQuickConnect
               bindingDefinitions={bindingDefinitions}
@@ -249,6 +243,7 @@ export const BindingGridDetailWizardDialog: React.FC<BindingGridDetailWizardDial
               defaultMethod="GET"
               methodFilter={['GET']}
               fieldSource="response"
+              onBusyChange={setIsConnecting}
               onDataSourceIdChange={(value) => {
                 setDetailDataSourceId(value);
                 const nextSource = getDataSources(bindingDefinitions)[value];
@@ -258,92 +253,84 @@ export const BindingGridDetailWizardDialog: React.FC<BindingGridDetailWizardDial
               onCreateResource={upsertDataSource}
             />
 
-            <DesignerFieldRow label="Primary key field" layout="stack">
+            <FormField
+              label={t('designer.binding.gridDetail.primaryKey')}
+              hint={t('designer.binding.gridDetail.primaryKeyHint')}
+            >
               <UiInput
                 size="sm"
                 value={primaryKeyField}
                 onChange={(event) => setPrimaryKeyField(event.target.value)}
-                ariaLabel="Primary key field"
+                ariaLabel={t('designer.binding.gridDetail.primaryKey')}
+                autoDir={false}
+                dir="ltr"
               />
-            </DesignerFieldRow>
+            </FormField>
           </div>
         ) : null}
 
         {step === 1 ? (
           <div className="flex flex-col gap-3">
-            <AppSurfaceBox tone="violet" title="Modal target">
-              {modalNodes.length === 0 ? (
-                <p className="ps-[4px] text-xs text-amber-800">
-                  No modal found. Drag a Modal from the palette onto the canvas, add an html.form inside it with read-only fields, then return here.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-[2px]">
-                  <span className="ps-[4px] text-xs text-slate-500">Modal component</span>
-                  <UiSelect
-                    size="sm"
-                    value={detailModalNodeId}
-                    onChange={(event) => setDetailModalNodeId(event.target.value)}
-                  >
-                    {modalNodes.map((modal) => (
-                      <option key={modal.id} value={modal.id}>
-                        {typeof modal.props.title === 'string' && modal.props.title.trim()
-                          ? modal.props.title
-                          : modal.id}
-                      </option>
-                    ))}
-                  </UiSelect>
-                </div>
-              )}
-            </AppSurfaceBox>
+            {modalNodes.length === 0 ? (
+              <WizardNotice tone="warning">{t('designer.binding.gridDetail.noModal')}</WizardNotice>
+            ) : (
+              <FormField label={t('designer.binding.gridDetail.modalComponent')}>
+                <UiSelect
+                  size="sm"
+                  value={detailModalNodeId}
+                  onChange={(event) => setDetailModalNodeId(event.target.value)}
+                  ariaLabel={t('designer.binding.gridDetail.modalComponent')}
+                >
+                  {modalNodes.map((modal) => (
+                    <option key={modal.id} value={modal.id}>
+                      {typeof modal.props.title === 'string' && modal.props.title.trim()
+                        ? modal.props.title
+                        : modal.id}
+                    </option>
+                  ))}
+                </UiSelect>
+              </FormField>
+            )}
 
-            <DesignerFieldRow label="Action button label" layout="stack">
+            <FormField label={t('designer.binding.gridDetail.actionLabel')}>
               <UiInput
                 size="sm"
                 value={rowActionLabel}
                 onChange={(event) => setRowActionLabel(event.target.value)}
-                ariaLabel="Action button label"
+                ariaLabel={t('designer.binding.gridDetail.actionLabel')}
               />
-            </DesignerFieldRow>
+            </FormField>
 
-            {detailRegionNodeId ? (
-              <p className="ps-[4px] text-[11px] text-slate-500">
-                Detail form region:
-                {' '}
-                <span className="font-mono">{detailRegionNodeId}</span>
+            {modalNodes.length > 0 ? (
+              <p className={`ps-[4px] text-xs ${TEXT_MUTED_CLASS}`}>
+                {detailRegionNodeId
+                  ? fillWizardTemplate(t('designer.binding.gridDetail.usesForm'), {
+                    id: <WizardCode>{detailRegionNodeId}</WizardCode>,
+                  })
+                  : t('designer.binding.gridDetail.createsForm')}
               </p>
-            ) : (
-              <p className="ps-[4px] text-[11px] text-slate-500">
-                No form inside the modal yet. Apply will auto-create a read-only detail form from the connected API fields.
-              </p>
-            )}
+            ) : null}
           </div>
         ) : null}
 
         {step === 2 ? (
           <div className="flex flex-col gap-3">
-            <AppSurfaceBox tone="cyan" title="What will be wired">
-              <ul className="space-y-1 ps-[4px] text-xs text-slate-700">
-                <li>Action column &quot;{rowActionLabel}&quot; on the grid</li>
+            <FormSection title={t('designer.binding.gridDetail.whatHappens')}>
+              <ul className={`list-disc space-y-1 ps-6 text-sm ${TEXT_DEFAULT_CLASS}`}>
+                <li>{text('designer.binding.gridDetail.effect.column', { name: rowActionLabel })}</li>
                 <li>
-                  Row click sets
-                  {' '}
-                  <span className="font-mono">selection.id</span>
-                  {' '}
-                  from
-                  {' '}
-                  <span className="font-mono">{primaryKeyField}</span>
+                  {fillWizardTemplate(t('designer.binding.gridDetail.effect.select'), {
+                    target: <WizardCode>selection.id</WizardCode>,
+                    field: <WizardCode>{primaryKeyField}</WizardCode>,
+                  })}
                 </li>
-                <li>Modal becomes visible and detail API reloads</li>
                 <li>
-                  Detail endpoint:
-                  {' '}
-                  <span className="font-mono text-[11px]">
-                    {resolveDetailLoadEndpoint(detailDataSource) || detailDataSource?.endpoint}
-                  </span>
+                  {fillWizardTemplate(t('designer.binding.gridDetail.effect.load'), {
+                    endpoint: <WizardCode>{resolveDetailLoadEndpoint(detailDataSource) || detailDataSource?.endpoint}</WizardCode>,
+                  })}
                 </li>
               </ul>
-            </AppSurfaceBox>
-            <BindingHealthSummary summary={health} />
+            </FormSection>
           </div>
         ) : null}
       </StepWizardShell>

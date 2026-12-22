@@ -135,7 +135,7 @@ export const RUN_MODE_LABEL_KEY: Record<DbEnrichmentRunMode, string> = {
   full: 'dbEnrichment.runMode.full',
 };
 
-export const BADGE_BASE_CLASS = 'inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold';
+export const BADGE_BASE_CLASS = 'inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold';
 
 export const formatPercent = (value: number | null | undefined): string => (
   value === null || value === undefined ? '—' : `${Math.round(value * 100)}%`

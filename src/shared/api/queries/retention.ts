@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiGet, apiPost, formatApiErrorMessage, isApiError } from '../client';
+import { refusedError } from '../mutationErrorMessage';
 
 export type RetentionJobScope = 'logs' | 'recordEvents';
 
@@ -91,7 +92,7 @@ export function useRetentionDestinationsQuery(enabled = true) {
 export async function postRetentionDryRun(scope: RetentionJobScope): Promise<RetentionDryRunResult> {
   const { data, response } = await apiPost<Record<string, unknown>>('/api/retention/dry-run', { scope });
   if (!response.ok) {
-    throw new Error(typeof data.error === 'string' ? data.error : 'Dry-run failed.');
+    throw refusedError(data, 'Dry-run failed.');
   }
   return parseRetentionDryRun(data);
 }
@@ -99,7 +100,7 @@ export async function postRetentionDryRun(scope: RetentionJobScope): Promise<Ret
 export async function postRetentionRun(scope: RetentionJobScope): Promise<RetentionRunResult> {
   const { data, response } = await apiPost<{ jobIds?: number[]; error?: string }>('/api/retention/run', { scope });
   if (!response.ok) {
-    throw new Error(typeof data.error === 'string' ? data.error : 'Failed to enqueue retention.');
+    throw refusedError(data, 'Failed to enqueue retention.');
   }
   const jobIds = Array.isArray(data.jobIds)
     ? data.jobIds.map((id) => Number(id)).filter((id) => Number.isFinite(id))

@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import type { UserRecord } from '../../../shared/api/queries/users';
 import { useOptionalCulture } from '../../../core/culture/CultureContext';
 import { CULTURE_ACTION_FALLBACK_LABELS } from '../../../core/culture/cultureShellKeys';
 import { USERS_PROFILE_CHANGE_REASON, changeReasonAskIsOn, changeReasonValueSatisfiesPolicy } from '../../../shared/api/contracts/record-events';
 import { useNamedApiChangeReasonPolicy } from '../../../shared/api/queries/namedApiChangeReason';
 import {
-  AppCultureButton,
   ChangeReasonFields,
   ConfirmDialogShell,
   DestructiveConfirmBody,
@@ -18,6 +17,7 @@ import { formatProfileDisplayName } from '../utils';
 export type UserDeleteConfirmModalProps = {
   user: UserRecord | null;
   isDeleting: boolean;
+  error?: string | null;
   onCancel: () => void;
   onConfirm: (reason: ChangeReasonValue) => void;
 };
@@ -25,6 +25,7 @@ export type UserDeleteConfirmModalProps = {
 export const UserDeleteConfirmModal: React.FC<UserDeleteConfirmModalProps> = ({
   user,
   isDeleting,
+  error = null,
   onCancel,
   onConfirm,
 }) => {
@@ -53,34 +54,12 @@ export const UserDeleteConfirmModal: React.FC<UserDeleteConfirmModalProps> = ({
       title={label('users.deleteTitle')}
       icon={<Trash2 className="h-4 w-4" />}
       onClose={onCancel}
-      closeOnEscape={!isDeleting}
+      onConfirm={() => onConfirm(reason)}
+      confirmLabel={label('users.deleteTitle')}
       confirmDisabled={!canConfirm}
-      footer={(
-        <>
-          <AppCultureButton intent="cancel" size="sm" onClick={onCancel} disabled={isDeleting} />
-          <AppCultureButton
-            intent="destructive"
-            size="sm"
-            onClick={() => {
-              if (!canConfirm) return;
-              void onConfirm(reason);
-            }}
-            disabled={isDeleting || !canConfirm}
-          >
-            {isDeleting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Deleting…
-              </>
-            ) : (
-              <>
-                <Trash2 className="h-3.5 w-3.5" />
-                {label('actions.delete')}
-              </>
-            )}
-          </AppCultureButton>
-        </>
-      )}
+      isConfirming={isDeleting}
+      confirmingLabel={label('actions.deleting')}
+      error={error}
     >
       <DestructiveConfirmBody
         dir={textDir}
@@ -90,7 +69,7 @@ export const UserDeleteConfirmModal: React.FC<UserDeleteConfirmModalProps> = ({
         entityDetail={`#${user.id}${displayName ? ` · ${displayName}` : ''}`}
       />
       {reasonAskOn ? (
-        <div className="mt-4">
+        <div className="mt-1">
           <ChangeReasonFields
             required={policy.reasonAsk === 'required'}
             capture={policy.reasonCapture}

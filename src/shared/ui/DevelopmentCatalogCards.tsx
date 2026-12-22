@@ -155,7 +155,7 @@ export type DevelopmentCatalogCardPathProps = {
 
 export const DevelopmentCatalogCardPath: React.FC<DevelopmentCatalogCardPathProps> = ({ children }) => (
   <p className="mt-0.5 truncate font-mono text-xs leading-snug text-slate-600" title={typeof children === 'string' ? children : undefined}>
-    {children}
+    <bdi dir="ltr">{children}</bdi>
   </p>
 );
 

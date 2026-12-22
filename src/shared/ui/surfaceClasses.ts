@@ -17,8 +17,8 @@ export const SURFACE_MODAL_BODY_CLASS = 'bg-surface-modal-body-simple p-[15px]';
 
 /** Hero field wrappers — default and invalid borders (UiInput, UiSelect, UiTextarea, SemVerInput, …). */
 export const HEROUI_FIELD_BORDER_CLASS =
-  '!border !border-[#e2e8f0] focus-within:!border-primary-500 data-[focus=true]:!border-primary-500 data-[focus-visible=true]:!border-primary-500';
-export const HEROUI_FIELD_INVALID_BORDER_CLASS = '!border !border-rose-300';
+  '!border !border-[color:var(--color-border-field)] focus-within:!border-primary-500 data-[focus=true]:!border-primary-500 data-[focus-visible=true]:!border-primary-500';
+export const HEROUI_FIELD_INVALID_BORDER_CLASS = '!border !border-rose-500';
 /**
  * Borderless HeroUI field chrome for controls already inside a bordered/ringed nested card
  * (phase 13 border-stacking). Prefer pairing with `NESTED_LAYER_DIVIDER_CLASS` + CSS strip.
@@ -100,6 +100,12 @@ export type CreateEditModalSize =
  */
 export const CREATE_EDIT_MODAL_SHELL_MAXIMIZED_CLASS =
   'w-full h-[calc(100vh-32px)] max-h-[calc(100vh-32px)]';
+
+/**
+ * Pass as `shellClassName` with `size="maximized"` when the content decides the height: same width and
+ * max height, no empty space below. Phone and tablet keep the full-screen sheet.
+ */
+export const CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS = 'lg:h-auto';
 
 /**
  * Flex column for Markdown / HTML / code editor dialogs.
@@ -309,20 +315,24 @@ export const DIALOG_PRIMARY_HEADER_DANGER_CLASS =
 export type DialogPrimaryHeaderTone = 'default' | 'danger';
 
 /** Primary header title typography. */
-export const DIALOG_PRIMARY_HEADER_TITLE_CLASS = 'min-w-0 flex-1 truncate text-xl font-bold tracking-tight text-slate-800';
+export const DIALOG_PRIMARY_HEADER_TITLE_CLASS = 'min-w-0 flex-1 truncate [&>span]:max-w-full text-xl font-bold tracking-tight text-slate-800';
 
 /** Danger confirmation header title typography. */
 export const DIALOG_PRIMARY_HEADER_DANGER_TITLE_CLASS =
-  'min-w-0 flex-1 truncate text-xl font-bold tracking-tight text-rose-800';
+  'min-w-0 flex-1 truncate text-xl font-bold tracking-tight text-rose-800 [&>span]:max-w-full';
 
 /** Primary header trailing actions row (headerExtra + close). */
 export const DIALOG_PRIMARY_HEADER_ACTIONS_CLASS = 'flex shrink-0 items-center gap-1';
 
+/** Header close control: same 28px box and touch size as the `icon-sm` actions beside it. */
+export const DIALOG_PRIMARY_HEADER_CLOSE_CLASS =
+  'h-7 w-7 rounded-md [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11';
+
 /** Vertical separator between headerExtra icon actions and the close control. */
-export const DIALOG_PRIMARY_HEADER_SEPARATOR_CLASS = 'mx-[3px] h-3 border-s border-slate-200';
+export const DIALOG_PRIMARY_HEADER_SEPARATOR_CLASS = 'dialog-header-separator mx-[3px] h-3 border-s border-slate-200';
 
 /** Danger header separator between headerExtra and close. */
-export const DIALOG_PRIMARY_HEADER_DANGER_SEPARATOR_CLASS = 'mx-[3px] h-3 border-s border-rose-200';
+export const DIALOG_PRIMARY_HEADER_DANGER_SEPARATOR_CLASS = 'dialog-header-separator mx-[3px] h-3 border-s border-rose-200';
 
 export type DialogBandTone = 'muted' | 'elevated' | 'shell';
 
@@ -748,7 +758,7 @@ export const PAGE_HEADER_ICON_SLOT_CLASS =
   'inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0';
 
 /** Page header title beside inline metadata — tight line box for vertical centering. */
-export const PAGE_HEADER_TITLE_CLASS = 'min-w-0 shrink-0 truncate leading-none';
+export const PAGE_HEADER_TITLE_CLASS = 'min-w-0 shrink-0 truncate text-ink-room leading-none';
 
 /**
  * Optical nudge when metadata sits inline beside a larger bold title (sm+ only).
@@ -758,7 +768,7 @@ export const PAGE_HEADER_META_INLINE_OFFSET_CLASS = 'sm:mt-[3px]';
 
 /** Page header metadata line (description) — full width on phone, truncated inline from sm. */
 export const PAGE_HEADER_META_CLASS =
-  `min-w-0 ${TYPE_CAPTION_CLASS} leading-none text-slate-500 sm:truncate ${PAGE_HEADER_META_INLINE_OFFSET_CLASS}`;
+  `min-w-0 ${TYPE_CAPTION_CLASS} leading-none text-slate-500 sm:truncate text-ink-room ${PAGE_HEADER_META_INLINE_OFFSET_CLASS}`;
 
 /** Dot separator between page title and metadata — desktop only. */
 export const PAGE_HEADER_META_SEPARATOR_CLASS = 'hidden shrink-0 leading-none text-slate-300 sm:inline';
@@ -860,7 +870,7 @@ export const GRID_PAGING_FOOTER_CLASS =
  * AppDialogShell (DialogHostContext), or when `edgeAlignInDialog` is set.
  */
 export const CREATE_EDIT_MODAL_GRID_PAGING_FOOTER_CLASS =
-  `mx-[10px] flex flex-col gap-2 border-t border-slate-200 ${DIALOG_FOOTER_SURFACE_BG_CLASS} px-0 py-2 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:gap-2`;
+  `mx-[10px] flex flex-col gap-2 border-t border-slate-200 ${DIALOG_FOOTER_SURFACE_BG_CLASS} px-2 py-2 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:gap-2`;
 
 /**
  * Rounded card around a table + paging. Border thickness is set inline
@@ -974,7 +984,7 @@ export const INSPECTOR_RAIL_CARD_CLASS =
   'overflow-hidden rounded-lg border border-[color:var(--app-inspector-rail-card-border)] bg-[var(--color-surface-elevated,#ffffff)] p-4 shadow-none';
 
 export const INSPECTOR_RAIL_TITLE_CLASS =
-  'text-[11px] font-semibold uppercase tracking-wider text-slate-400';
+  'text-xs font-semibold uppercase tracking-wider text-slate-600';
 
 export const INSPECTOR_RAIL_KV_CLASS =
   'grid grid-cols-3 items-start gap-x-3 gap-y-2';
@@ -1017,14 +1027,14 @@ export const SIDEBAR_MENU_SEARCH_ADDON_CLASS =
   'admin-sidebar-nav-search-addon flex shrink-0 items-center px-2';
 
 export const SIDEBAR_MENU_SEARCH_INPUT_CLASS =
-  'h-full min-h-0 max-h-full w-full !h-full !min-h-0 !max-h-full !border-0 !bg-transparent !px-1.5 !py-0 !shadow-none font-normal text-slate-700 outline-none placeholder:text-slate-400 hover:!bg-transparent data-[hover=true]:!bg-transparent';
+  'h-full min-h-0 max-h-full w-full !h-full !min-h-0 !max-h-full !border-0 !bg-transparent !px-1.5 !py-0 !shadow-none font-normal text-slate-700 outline-none placeholder:text-slate-500 hover:!bg-transparent data-[hover=true]:!bg-transparent';
 
 export const SIDEBAR_MENU_SEARCH_CLEAR_CLASS =
   'flex h-[1.875rem] w-[1.875rem] shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 text-slate-400 outline-none transition-colors hover:text-slate-600';
 
 /** Borderless native input inside AppSearchBox; always reserve pe-6 so clear icon does not shift layout. */
 export const APP_SEARCH_BOX_INPUT_CLASS =
-  'h-8 w-full bg-transparent pe-6 font-sans text-xs font-medium text-slate-800 !border-0 !shadow-none outline-none placeholder-slate-400 focus:border-none focus:outline-none focus:ring-0';
+  'h-8 w-full bg-transparent pe-6 font-sans text-xs font-medium text-slate-800 !border-0 !shadow-none outline-none placeholder-slate-500 focus:border-none focus:outline-none focus:ring-0';
 
 export const APP_SEARCH_BOX_INPUT_STYLE = {
   background: 'transparent',
@@ -1165,7 +1175,7 @@ export const APP_TABLE_GRID_WORKFLOW_ACTION_OPEN_CLASS = 'app-table-grid-workflo
 
 /** Centered loading/empty placeholder inside grid scroll area (matches embedded route loading min height). */
 export const APP_TABLE_GRID_STATE_PANEL_CLASS =
-  'flex h-full min-h-[10rem] w-full flex-1 items-center justify-center text-center text-sm text-slate-400';
+  'flex h-full min-h-[10rem] w-full flex-1 items-center justify-center text-center text-sm text-slate-500';
 
 /** Fixed width for Created/Updated audit timestamp columns in admin CRUD grids. */
 export const APP_TABLE_GRID_AUDIT_COLUMN_WIDTH = 150;
@@ -1414,7 +1424,7 @@ export const ADMIN_SHELL_HEADER_TITLE_TRAIL_SEPARATOR_CLASS =
 
 /** Caption under the page title — muted, never competing with the heading. */
 export const ADMIN_SHELL_HEADER_SUBTITLE_CLASS =
-  `mt-0.5 hidden min-w-0 truncate leading-none text-slate-500 lg:block ${TYPE_CAPTION_CLASS}`;
+  `mt-0.5 hidden min-w-0 truncate text-ink-room leading-none text-slate-500 lg:block ${TYPE_CAPTION_CLASS}`;
 
 /** Portal for page-local header actions (layout toggles, catalogs). Separated from the title cluster. */
 export const ADMIN_SHELL_HEADER_ACTION_SLOT_CLASS =

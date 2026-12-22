@@ -61,14 +61,16 @@ export const DbEnrichmentVerifiedQueriesPanel: React.FC<{ dataSource: DataSource
       id: 'question',
       label: t('dataStudio.verifiedQueries.question'),
       width: 260,
+      wrap: true,
       card: { role: 'title' },
-      renderCell: (row) => <span className={`line-clamp-2 text-sm font-semibold ${TEXT_STRONG_CLASS}`} dir="auto">{row.question.text}</span>,
+      renderCell: (row) => <span className={`line-clamp-2 break-words text-sm font-semibold ${TEXT_STRONG_CLASS}`} dir="auto" title={row.question.text}>{row.question.text}</span>,
     },
     {
       id: 'sql',
       label: t('dataStudio.verifiedQueries.kindSql'),
+      wrap: true,
       card: { role: 'subtitle' },
-      renderCell: (row) => <code className={`line-clamp-2 break-all font-mono text-xs ${TEXT_DEFAULT_CLASS}`} dir="ltr">{row.answer.sql}</code>,
+      renderCell: (row) => <code className={`line-clamp-2 break-all font-mono text-xs ${TEXT_DEFAULT_CLASS}`} dir="ltr" title={row.answer.sql}>{row.answer.sql}</code>,
     },
     {
       id: 'verified',
@@ -96,7 +98,7 @@ export const DbEnrichmentVerifiedQueriesPanel: React.FC<{ dataSource: DataSource
           title={t('dataStudio.verifiedQueries.delete')}
           onClick={(event) => { event.stopPropagation(); setDeleteTarget(row); }}
         >
-          <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+          <Trash2 className={`h-3.5 w-3.5 ${TEXT_MUTED_CLASS} hover:text-rose-600`} />
         </AppButton>
       ),
     },

@@ -3,6 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { CliError, formatGitFailure, GIT_MAX_BUFFER } from './util';
+import { retiredPackageSegments } from '../../../scripts/hygiene/extensionFootprintTokens.mjs';
+import {
+  tokenLegacyOptionalProductStem,
+  tokenLegacyPrivateProductStem,
+  tokenVpkgLegacyStem,
+} from '../../../scripts/hygiene/verticalFootprintTokens.mjs';
 
 /** Public export never ships Electron, Docker, packages, secrets, or dist samples. */
 export const PUBLIC_EXPORT_BLOCKED = [
@@ -23,19 +29,18 @@ export const PUBLIC_EXPORT_BLOCKED = [
   /(^|\/)\.github\/workflows(\/|$)/,
 ];
 
+const SHORT_STEM = tokenVpkgLegacyStem();
+const LONG_STEMS = [tokenLegacyPrivateProductStem(), tokenLegacyOptionalProductStem()];
+const PRIVATE_PRODUCT_STEMS = [SHORT_STEM, ...LONG_STEMS];
+
 /** Path segments that mean package code leaked into the public tree. */
-export const PUBLIC_EXPORT_LEAK_SEGMENTS = [
-  'hwy',
-  'hawiety',
-  'radag',
-  'cms',
-  'voting',
-  'remote-hubs',
-  'remotehubs',
+export const PUBLIC_EXPORT_LEAK_SEGMENTS: readonly string[] = [
+  ...PRIVATE_PRODUCT_STEMS,
+  ...retiredPackageSegments(),
   'git-workspace',
   'package-staging',
   'dist-staging',
-] as const;
+];
 
 const CONTENT_LEAK_MARKERS = ['package-staging/', 'AppEndO-Pkg-', 'appendo-host:'];
 
@@ -61,7 +66,7 @@ export const PUBLIC_EXPORT_HOST_MARKER_FILES = new Set([
  */
 export const PUBLIC_EXPORT_TOOLING_FILES = new Set([
   'docs/release/appendo-release.md',
-  'tools/appendo-cli/package-repos.json',
+  'tools/appendo-cli/package-repos.example.json',
   'tools/appendo-cli/src/commands/partRelease.ts',
   'tools/appendo-cli/src/publicExport.ts',
   'tools/appendo-cli/src/publishPlatform.ts',
@@ -115,10 +120,9 @@ export function isPublicExportLeakPath(rel: string): boolean {
   const normalized = rel.split(path.sep).join('/').toLowerCase();
   const segments = normalized.split('/').filter(Boolean);
   return segments.some((segment) => (
-    (PUBLIC_EXPORT_LEAK_SEGMENTS as readonly string[]).includes(segment)
-    || segment.startsWith('hwy-')
-    || segment.startsWith('hawiety')
-    || segment.startsWith('radag')
+    PUBLIC_EXPORT_LEAK_SEGMENTS.includes(segment)
+    || segment.startsWith(`${SHORT_STEM}-`)
+    || LONG_STEMS.some((stem) => segment.startsWith(stem))
   ));
 }
 

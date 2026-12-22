@@ -3,7 +3,7 @@ export const NAVIGATION_EDITOR_ID_CLASS =
 
 /** Edit manifest tree mode — property panel width (50% wider than the original 340px). */
 export const NAVIGATION_EDITOR_SIDE_PANEL_CLASS =
-  "flex w-[510px] shrink-0 flex-col gap-3 overflow-y-auto border-l border-slate-200 bg-slate-50/40 p-4";
+  "flex w-full shrink-0 flex-col gap-3 overflow-y-auto border-t border-slate-200 bg-slate-50/40 p-4 md:w-[510px] md:max-w-[50%] md:border-s md:border-t-0";
 
 export const NAV_DEFAULT_LABEL_COLOR = "text-text-nav";
 export const NAV_DEFAULT_ICON_COLOR = "text-indigo-500";

@@ -72,8 +72,8 @@ export const InstallEmailStepFields: React.FC<InstallEmailStepFieldsProps> = ({
 
   return (
     <div className="flex flex-col gap-1">
-      <FormSection title={t(installKey('email.section.sender'))} ink="accent">
-        <div className="grid grid-cols-2 gap-3">
+      <FormSection title={t(installKey('email.section.sender'))}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label={t(installKey('email.fromEmail'))} required {...installWizardFieldProps(emailFieldErrors.smtpFromEmail)}>
             <UiInput
               id={INSTALL_EMAIL_STEP_FROM_EMAIL_ID}
@@ -81,6 +81,7 @@ export const InstallEmailStepFields: React.FC<InstallEmailStepFieldsProps> = ({
               value={emailForm.smtpFromEmail}
               onChange={(e) => onFromEmailChange(e.target.value)}
               ariaLabel={t(installKey('email.fromEmailAria'))}
+              dir="ltr"
             />
           </FormField>
           <FormField label={t(installKey('email.fromName'))}>
@@ -94,7 +95,6 @@ export const InstallEmailStepFields: React.FC<InstallEmailStepFieldsProps> = ({
       </FormSection>
       <FormSection
         title={t(installKey('email.section.smtp'))}
-        ink="contrast"
         divided
         headerExtra={(
           <AppButton
@@ -104,7 +104,7 @@ export const InstallEmailStepFields: React.FC<InstallEmailStepFieldsProps> = ({
           >
             {isTestingEmail ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 {t(installKey('email.testing'))}
               </>
             ) : (
@@ -114,25 +114,25 @@ export const InstallEmailStepFields: React.FC<InstallEmailStepFieldsProps> = ({
         )}
       >
         {/^smtp\.gmail\.com$/i.test(emailForm.smtpHost.trim()) ? (
-          <p className="ps-[4px] text-xs text-slate-600 leading-relaxed rounded-lg border border-amber-200/80 bg-amber-50/80 px-3 py-2">
-            {t(installKey('email.gmailHintBefore'))}{' '}
+          <p className="ps-[4px] text-xs leading-relaxed text-amber-800">
+            {t(installKey('email.gmailHint'))}{' '}
             <a
               href="https://myaccount.google.com/apppasswords"
               target="_blank"
               rel="noreferrer"
-              className="text-rose-700 underline underline-offset-2"
+              className="font-semibold underline underline-offset-2"
             >
               {t(installKey('email.gmailAppPasswordLink'))}
             </a>
-            {t(installKey('email.gmailHintAfter'))}
           </p>
         ) : null}
-        <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_5.5rem]">
           <FormField label={t(installKey('email.host'))} required {...installWizardFieldProps(emailFieldErrors.smtpHost)}>
             <UiInput
               value={emailForm.smtpHost}
               onChange={(e) => onSmtpHostChange(e.target.value)}
               ariaLabel={t(installKey('email.hostAria'))}
+              dir="ltr"
             />
           </FormField>
           <FormField label={t(installKey('email.port'))} required {...installWizardFieldProps(emailFieldErrors.smtpPort)}>
@@ -147,12 +147,13 @@ export const InstallEmailStepFields: React.FC<InstallEmailStepFieldsProps> = ({
             />
           </FormField>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label={t(installKey('email.username'))} required {...installWizardFieldProps(emailFieldErrors.smtpUser)}>
             <UiInput
               value={emailForm.smtpUser}
               onChange={(e) => onSmtpUserChange(e.target.value)}
               ariaLabel={t(installKey('email.usernameAria'))}
+              dir="ltr"
             />
           </FormField>
           <FormField label={t(installKey('email.password'))} required {...installWizardFieldProps(emailFieldErrors.smtpPass)}>

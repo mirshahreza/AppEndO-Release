@@ -15,6 +15,12 @@ import {
   materializeReleaseWorktree,
   stagePublicExport,
 } from '../src/publicExport';
+import { retiredPackageSegments } from '../../../scripts/hygiene/extensionFootprintTokens.mjs';
+import {
+  tokenLegacyOptionalProductStem,
+  tokenLegacyPrivateProductStem,
+  tokenVpkgLegacyStem,
+} from '../../../scripts/hygiene/verticalFootprintTokens.mjs';
 
 describe('public export', () => {
   it('leaves out Electron, Docker, packages, and secrets', () => {
@@ -25,8 +31,8 @@ describe('public export', () => {
     fs.writeFileSync(path.join(source, 'electron', 'main.js'), 'electron\n');
     fs.writeFileSync(path.join(source, 'Dockerfile'), 'FROM scratch\n');
     fs.writeFileSync(path.join(source, 'settings.json'), '{}\n');
-    fs.mkdirSync(path.join(source, 'package-staging', 'AppEndO-Pkg-Hawiety'), { recursive: true });
-    fs.writeFileSync(path.join(source, 'package-staging', 'AppEndO-Pkg-Hawiety', 'app.ts'), 'export {}\n');
+    fs.mkdirSync(path.join(source, 'package-staging', 'AppEndO-Pkg-Shop'), { recursive: true });
+    fs.writeFileSync(path.join(source, 'package-staging', 'AppEndO-Pkg-Shop', 'app.ts'), 'export {}\n');
     fs.mkdirSync(path.join(source, 'src'), { recursive: true });
     fs.writeFileSync(path.join(source, 'src', 'app.ts'), 'export const app = 1;\n');
     fs.mkdirSync(path.join(source, '.github', 'workflows'), { recursive: true });
@@ -35,7 +41,7 @@ describe('public export', () => {
       { rel: 'electron/main.js', abs: path.join(source, 'electron', 'main.js') },
       { rel: 'Dockerfile', abs: path.join(source, 'Dockerfile') },
       { rel: 'settings.json', abs: path.join(source, 'settings.json') },
-      { rel: 'package-staging/AppEndO-Pkg-Hawiety/app.ts', abs: path.join(source, 'package-staging', 'AppEndO-Pkg-Hawiety', 'app.ts') },
+      { rel: 'package-staging/AppEndO-Pkg-Shop/app.ts', abs: path.join(source, 'package-staging', 'AppEndO-Pkg-Shop', 'app.ts') },
       { rel: '.github/workflows/ci.yml', abs: path.join(source, '.github', 'workflows', 'ci.yml') },
       { rel: 'src/app.ts', abs: path.join(source, 'src', 'app.ts') },
     ], dest);
@@ -43,7 +49,7 @@ describe('public export', () => {
       'electron/main.js',
       'Dockerfile',
       'settings.json',
-      'package-staging/AppEndO-Pkg-Hawiety/app.ts',
+      'package-staging/AppEndO-Pkg-Shop/app.ts',
       '.github/workflows/ci.yml',
     ]);
     expect(fs.existsSync(path.join(dest, 'src', 'app.ts'))).toBe(true);
@@ -54,21 +60,22 @@ describe('public export', () => {
     expect(isPreservedReleasePath('.github/workflows/ci.yml')).toBe(false);
     expect(isPreservedReleasePath('Dockerfile')).toBe(false);
     expect(isBlockedPublicExportPath('deploy/docker-compose.yml')).toBe(true);
-    expect(isExcludedPublicExportPath('dist-staging/AppEndO-Hawiety-Dist/README.md')).toBe(true);
+    expect(isExcludedPublicExportPath('dist-staging/AppEndO-Shop-Dist/README.md')).toBe(true);
     fs.rmSync(root, { recursive: true, force: true });
   });
 
   it('fails the leak check for package names and package markers', () => {
-    expect(isPublicExportLeakPath('src/domain/hwy/member.ts')).toBe(true);
-    expect(isPublicExportLeakPath('src/server/services/cms/routes.ts')).toBe(true);
-    expect(isPublicExportLeakPath('src/server/services/voting/runtime.ts')).toBe(true);
+    expect(isPublicExportLeakPath(`src/domain/${tokenVpkgLegacyStem()}/member.ts`)).toBe(true);
+    for (const segment of retiredPackageSegments()) {
+      expect(isPublicExportLeakPath(`src/server/services/${segment}/routes.ts`)).toBe(true);
+    }
+    expect(isPublicExportLeakPath(`src/server/services/${tokenLegacyPrivateProductStem()}Api/routes.ts`)).toBe(true);
     expect(isPublicExportLeakPath('src/server/services/git-workspace/runtime.ts')).toBe(true);
-    expect(isPublicExportLeakPath('src/server/services/remote-hubs/routes.ts')).toBe(true);
-    expect(isPublicExportLeakPath('src/server/services/radag/api.ts')).toBe(true);
+    expect(isPublicExportLeakPath(`src/server/services/${tokenLegacyOptionalProductStem()}/api.ts`)).toBe(true);
     expect(isPublicExportLeakPath('src/app/platform/main.ts')).toBe(false);
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'public-leak-'));
     const leaked = path.join(root, 'notes.txt');
-    fs.writeFileSync(leaked, 'see package-staging/AppEndO-Pkg-Hawiety\n');
+    fs.writeFileSync(leaked, 'see package-staging/AppEndO-Pkg-Shop\n');
     expect(() => stagePublicExport([{ rel: 'notes.txt', abs: leaked }], path.join(root, 'dest'))).toThrow(/leak check failed/);
     fs.rmSync(root, { recursive: true, force: true });
   });
@@ -86,7 +93,7 @@ describe('public export', () => {
   it('reports the file and line of a content leak', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'public-leak-line-'));
     const file = path.join(root, 'notes.txt');
-    fs.writeFileSync(file, 'ok\nsee package-staging/AppEndO-Pkg-Hawiety\n');
+    fs.writeFileSync(file, 'ok\nsee package-staging/AppEndO-Pkg-Shop\n');
     expect(findPublicExportContentLeaks(file, 'notes.txt')).toEqual([
       'notes.txt:2: contains package-staging/',
       'notes.txt:2: contains AppEndO-Pkg-',

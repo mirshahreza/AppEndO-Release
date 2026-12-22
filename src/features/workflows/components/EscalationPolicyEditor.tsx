@@ -1,8 +1,18 @@
 import React from 'react';
-import { Plus, X } from 'lucide-react';
-import { UiInput, UiSelect, UiCheckbox } from '../../../shared/ui';
+import { Plus, Trash2 } from 'lucide-react';
+import { cn } from '../../../lib/utils';
+import { ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS } from '../../../shared/ui/surfaceClasses';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { AppButton, UiInput, UiSelect, UiCheckbox } from '../../../shared/ui';
 import { MappingFieldsEditor } from './MappingFieldsEditor';
 import type { CanonicalMapping } from '../types';
+import {
+  BORDER_DEFAULT_CLASS,
+  BORDER_SUBTLE_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_MUTED_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 /**
  * HWF-2.3 — Repository Reality Audit finding (2026-08-30): `WorkItemEscalationPolicy` has been a
@@ -57,6 +67,7 @@ export const EscalationPolicyEditor: React.FC<{
   getOutputFieldNames?: (nodeKey: string) => string[];
   getOutputFieldPaths?: (nodeKey: string) => string[][];
 }> = ({ definitionId, policy, onChange, context, getOutputFieldNames, getOutputFieldPaths }) => {
+  const t = useOptionalCultureT();
   const steps = policy?.steps ?? [];
 
   const setSteps = (next: EscalationStep[]) => onChange(next.length > 0 ? { steps: next } : undefined);
@@ -72,38 +83,45 @@ export const EscalationPolicyEditor: React.FC<{
   const removeStep = (index: number) => setSteps(steps.filter((_, i) => i !== index));
 
   return (
-    <div className="flex flex-col gap-2 rounded border border-slate-200 p-2">
+    <div className={`flex flex-col gap-2 border-t pt-3 ${BORDER_DEFAULT_CLASS}`}>
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold text-slate-700">Escalation policy</span>
-        <button type="button" onClick={addStep} className="flex items-center gap-1 text-[11px] font-medium text-primary-700 hover:underline">
-          <Plus className="h-3 w-3" /> Add step
-        </button>
+        <span className={`text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>{t('workflows.form.escalation')}</span>
+        <AppButton type="button" intent="secondary" size="sm" onClick={addStep}>
+          <Plus className="h-3.5 w-3.5" aria-hidden />
+          {t('workflows.form.addStep')}
+        </AppButton>
       </div>
 
       {steps.length === 0 ? (
-        <p className="text-[10px] font-normal text-slate-400">No escalation steps — this Work Item never auto-escalates or reminds anyone while open.</p>
+        <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.escalationNone')}</p>
       ) : (
         steps.map((step, index) => {
           const isReminder = step.action.type === 'NOTIFY';
           return (
             // eslint-disable-next-line react/no-array-index-key
-            <div key={index} className="flex flex-col gap-1.5 rounded border border-slate-100 bg-slate-50 p-2">
+            <div key={index} className={`flex flex-col gap-1.5 rounded border bg-slate-50 p-2 ${BORDER_SUBTLE_CLASS}`}>
               <div className="flex items-center justify-between">
-                <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${isReminder ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}`}>
-                  {isReminder ? 'Reminder (no state change)' : 'Escalation'}
+                <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${isReminder ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}`}>
+                  {isReminder ? t('workflows.form.reminder') : t('workflows.form.escalate')}
                 </span>
-                <button type="button" aria-label="Remove escalation step" onClick={() => removeStep(index)} className="text-slate-400 hover:text-rose-600">
-                  <X className="h-3.5 w-3.5" />
+                <button
+                  type="button"
+                  className={cn(ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS)}
+                  onClick={() => removeStep(index)}
+                  title={t('workflows.form.escalationRemove')}
+                  aria-label={t('workflows.form.escalationRemove')}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-1.5">
-                <label className="flex flex-col gap-0.5 text-[10px] font-semibold text-slate-600">
-                  Step key
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                <label className={`flex flex-col gap-0.5 text-xs font-semibold ${TEXT_SECONDARY_CLASS}`}>
+                  {t('workflows.form.stepKey')}
                   <UiInput size="sm" aiAssist={false} autoDir={false} className="text-xs font-normal" value={step.key} onChange={(e) => updateStep(index, { key: e.target.value })} />
                 </label>
-                <label className="flex flex-col gap-0.5 text-[10px] font-semibold text-slate-600">
-                  After (ms since opened)
+                <label className={`flex flex-col gap-0.5 text-xs font-semibold ${TEXT_SECONDARY_CLASS}`}>
+                  {t('workflows.form.afterOpen')}
                   <UiInput
                     type="number"
                     size="sm"
@@ -115,52 +133,52 @@ export const EscalationPolicyEditor: React.FC<{
                 </label>
               </div>
 
-              <label className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-600">
+              <label className={`flex items-center gap-1.5 text-xs font-semibold ${TEXT_SECONDARY_CLASS}`}>
                 <UiCheckbox size="sm" checked={Boolean(step.trigger.respectBusinessHours)} onChange={(e) => updateStep(index, { trigger: { ...step.trigger, respectBusinessHours: e.target.checked } })} />
-                Respect business hours calendar (HWF-2.2)
+                {t('workflows.form.businessHours')}
               </label>
 
-              <label className="flex flex-col gap-0.5 text-[10px] font-semibold text-slate-600">
-                Action
+              <label className={`flex flex-col gap-0.5 text-xs font-semibold ${TEXT_SECONDARY_CLASS}`}>
+                {t('workflows.form.escalationAction')}
                 <UiSelect
                   size="sm"
                   className="text-xs font-normal"
                   value={step.action.type}
                   onChange={(e) => updateStep(index, { action: defaultActionForType(e.target.value as EscalationStepAction['type']) })}
                 >
-                  <option value="NOTIFY">Notify (reminder)</option>
-                  <option value="REASSIGN_USER">Reassign to user</option>
-                  <option value="REASSIGN_ROLE">Reassign to role</option>
-                  <option value="RAISE_PRIORITY">Raise priority</option>
-                  <option value="COMPLETE_WITH_OUTCOME">Auto-complete with outcome</option>
-                  <option value="FAIL_WORKFLOW_NODE">Fail the workflow node</option>
+                  <option value="NOTIFY">{t('workflows.form.act.notify')}</option>
+                  <option value="REASSIGN_USER">{t('workflows.form.act.user')}</option>
+                  <option value="REASSIGN_ROLE">{t('workflows.form.act.role')}</option>
+                  <option value="RAISE_PRIORITY">{t('workflows.form.act.priority')}</option>
+                  <option value="COMPLETE_WITH_OUTCOME">{t('workflows.form.act.complete')}</option>
+                  <option value="FAIL_WORKFLOW_NODE">{t('workflows.form.act.fail')}</option>
                 </UiSelect>
               </label>
 
               {step.action.type === 'REASSIGN_USER' ? (
-                <UiInput size="sm" aiAssist={false} autoDir={false} className="text-xs font-normal" placeholder="target user id" value={step.action.userId} onChange={(e) => updateStep(index, { action: { type: 'REASSIGN_USER', userId: e.target.value } })} />
+                <UiInput size="sm" aiAssist={false} autoDir={false} className="text-xs font-normal" placeholder={t('workflows.form.targetUser')} value={step.action.userId} onChange={(e) => updateStep(index, { action: { type: 'REASSIGN_USER', userId: e.target.value } })} />
               ) : null}
 
               {step.action.type === 'REASSIGN_ROLE' ? (
-                <UiInput size="sm" aiAssist={false} autoDir={false} className="text-xs font-normal" placeholder="target role name" value={step.action.roleId} onChange={(e) => updateStep(index, { action: { type: 'REASSIGN_ROLE', roleId: e.target.value } })} />
+                <UiInput size="sm" aiAssist={false} autoDir={false} className="text-xs font-normal" placeholder={t('workflows.form.targetRole')} value={step.action.roleId} onChange={(e) => updateStep(index, { action: { type: 'REASSIGN_ROLE', roleId: e.target.value } })} />
               ) : null}
 
               {step.action.type === 'RAISE_PRIORITY' ? (
-                <UiInput type="number" size="sm" aiAssist={false} className="text-xs font-normal" placeholder="new priority" value={step.action.priority} onChange={(e) => updateStep(index, { action: { type: 'RAISE_PRIORITY', priority: Number(e.target.value) } })} />
+                <UiInput type="number" size="sm" aiAssist={false} className="text-xs font-normal" placeholder={t('workflows.form.newPriority')} value={step.action.priority} onChange={(e) => updateStep(index, { action: { type: 'RAISE_PRIORITY', priority: Number(e.target.value) } })} />
               ) : null}
 
               {step.action.type === 'FAIL_WORKFLOW_NODE' ? (
                 <>
-                  <UiInput size="sm" aiAssist={false} autoDir={false} className="text-xs font-normal" placeholder="error code" value={step.action.errorCode} onChange={(e) => updateStep(index, { action: { type: 'FAIL_WORKFLOW_NODE', errorCode: e.target.value, safeMessage: (step.action as { safeMessage: string }).safeMessage } })} />
-                  <UiInput size="sm" aiAssist={false} autoDir={false} className="text-xs font-normal" placeholder="safe message" value={step.action.safeMessage} onChange={(e) => updateStep(index, { action: { type: 'FAIL_WORKFLOW_NODE', errorCode: (step.action as { errorCode: string }).errorCode, safeMessage: e.target.value } })} />
+                  <UiInput size="sm" aiAssist={false} autoDir={false} className="text-xs font-normal" placeholder={t('workflows.form.errorCode')} value={step.action.errorCode} onChange={(e) => updateStep(index, { action: { type: 'FAIL_WORKFLOW_NODE', errorCode: e.target.value, safeMessage: (step.action as { safeMessage: string }).safeMessage } })} />
+                  <UiInput size="sm" aiAssist={false} autoDir={false} className="text-xs font-normal" placeholder={t('workflows.form.safeMessage')} value={step.action.safeMessage} onChange={(e) => updateStep(index, { action: { type: 'FAIL_WORKFLOW_NODE', errorCode: (step.action as { errorCode: string }).errorCode, safeMessage: e.target.value } })} />
                 </>
               ) : null}
 
               {step.action.type === 'COMPLETE_WITH_OUTCOME' ? (
                 <>
-                  <UiInput size="sm" aiAssist={false} autoDir={false} className="text-xs font-normal" placeholder="outcome key" value={step.action.outcomeKey} onChange={(e) => updateStep(index, { action: { type: 'COMPLETE_WITH_OUTCOME', outcomeKey: e.target.value, output: (step.action as { output: CanonicalMapping }).output } })} />
+                  <UiInput size="sm" aiAssist={false} autoDir={false} className="text-xs font-normal" placeholder={t('workflows.form.outcomeKey')} value={step.action.outcomeKey} onChange={(e) => updateStep(index, { action: { type: 'COMPLETE_WITH_OUTCOME', outcomeKey: e.target.value, output: (step.action as { output: CanonicalMapping }).output } })} />
                   <MappingFieldsEditor
-                    label="Auto-completion output"
+                    label={t('workflows.form.completeOutput')}
                     definitionId={definitionId}
                     mapping={step.action.output}
                     onChange={(m) => updateStep(index, { action: { type: 'COMPLETE_WITH_OUTCOME', outcomeKey: (step.action as { outcomeKey: string }).outcomeKey, output: m } })}
@@ -173,9 +191,9 @@ export const EscalationPolicyEditor: React.FC<{
 
               {step.action.type === 'NOTIFY' ? (
                 <>
-                  <p className="text-[10px] font-normal text-slate-400">Recognized fields: title, body, severity, href, userId, roleId — falls back to the Work Item&apos;s own assignee if userId/roleId aren&apos;t set.</p>
+                  <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.notifyHint')}</p>
                   <MappingFieldsEditor
-                    label="Notification fields"
+                    label={t('workflows.form.notifyFields')}
                     definitionId={definitionId}
                     mapping={step.action.input}
                     onChange={(m) => updateStep(index, { action: { type: 'NOTIFY', notificationRef: (step.action as { notificationRef: { bindingType: string; bindingId: string } }).notificationRef, input: m } })}
@@ -186,8 +204,8 @@ export const EscalationPolicyEditor: React.FC<{
                 </>
               ) : null}
 
-              <label className="flex flex-col gap-0.5 text-[10px] font-semibold text-slate-600">
-                Max executions
+              <label className={`flex flex-col gap-0.5 text-xs font-semibold ${TEXT_SECONDARY_CLASS}`}>
+                {t('workflows.form.maxExecutions')}
                 <UiInput type="number" size="sm" aiAssist={false} min={1} className="text-xs font-normal" value={step.maxExecutions} onChange={(e) => updateStep(index, { maxExecutions: Number(e.target.value) })} />
               </label>
             </div>

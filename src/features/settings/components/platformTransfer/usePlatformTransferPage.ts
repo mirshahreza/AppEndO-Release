@@ -5,6 +5,9 @@ import {
   usePlatformTransferCatalogQuery,
   downloadPlatformTransferBundle,
 } from '../../../../shared/api/queries/platformTransfer';
+import { useCulture } from '../../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../../shared/operations/operationsI18n';
 import {
   PLATFORM_TRANSFER_GROUP_LABELS,
   defaultPlatformTransferSelection,
@@ -18,6 +21,7 @@ import {
 type PlatformTransferMode = 'export' | 'import';
 
 export function usePlatformTransferPage() {
+  const { t, locale } = useCulture();
   const catalogQuery = usePlatformTransferCatalogQuery();
   const exportMutation = useExportPlatformTransferMutation();
   const importMutation = useImportPlatformTransferMutation();
@@ -29,6 +33,7 @@ export function usePlatformTransferPage() {
   const [importFileName, setImportFileName] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
 
   const catalog = catalogQuery.data ?? [];
   const catalogByGroup = useMemo(() => {
@@ -64,18 +69,20 @@ export function usePlatformTransferPage() {
     setErrorMessage(null);
     setStatusMessage(null);
     if (selectedKeys.length === 0) {
-      setErrorMessage('Select at least one section to export.');
+      setErrorMessage(t('platformTransfer.exportNothing'));
       return;
     }
 
     try {
       const bundle = await exportMutation.mutateAsync(selectedKeys);
       downloadPlatformTransferBundle(bundle);
-      setStatusMessage(`Exported ${bundle.exportedAt.slice(0, 19).replace('T', ' ')} UTC (${selectedKeys.length} section(s)).`);
+      setStatusMessage(interpolateOperationsTemplate(t('platformTransfer.exportDone'), {
+        count: selectedKeys.length.toLocaleString(locale),
+      }));
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Export failed.');
+      setErrorMessage(formatDeleteErrorMessage(error, t, 'platformTransfer.exportFailed'));
     }
-  }, [exportMutation, selectedKeys]);
+  }, [exportMutation, locale, selectedKeys, t]);
 
   const parseBundleFile = useCallback(async (file: File) => {
     setErrorMessage(null);
@@ -86,24 +93,24 @@ export function usePlatformTransferPage() {
     try {
       parsed = JSON.parse(text);
     } catch {
-      setErrorMessage('Selected file is not valid JSON.');
+      setErrorMessage(t('platformTransfer.fileInvalid'));
       return;
     }
 
     if (!parsed || typeof parsed !== 'object') {
-      setErrorMessage('Import bundle must be a JSON object.');
+      setErrorMessage(t('platformTransfer.fileInvalid'));
       return;
     }
 
     const bundle = parsed as PlatformTransferBundle;
     if (bundle.version !== 1 || !bundle.sections || typeof bundle.sections !== 'object') {
-      setErrorMessage('Unsupported or invalid transfer bundle format.');
+      setErrorMessage(t('platformTransfer.fileInvalid'));
       return;
     }
 
     const bundleKeys = Object.keys(bundle.sections).filter(isPlatformTransferSectionKey);
     if (bundleKeys.length === 0) {
-      setErrorMessage('Transfer bundle does not contain any known sections.');
+      setErrorMessage(t('platformTransfer.fileEmpty'));
       return;
     }
 
@@ -114,8 +121,11 @@ export function usePlatformTransferPage() {
       return intersection.length > 0 ? intersection : bundleKeys;
     });
     setMode('import');
-    setStatusMessage(`Loaded ${file.name} (${bundleKeys.length} section(s)).`);
-  }, []);
+    setStatusMessage(interpolateOperationsTemplate(t('platformTransfer.fileLoaded'), {
+      fileName: `\u2068${file.name}\u2069`,
+      count: bundleKeys.length.toLocaleString(locale),
+    }));
+  }, [locale, t]);
 
   const cancelImport = useCallback(() => {
     setPendingBundle(null);
@@ -125,17 +135,17 @@ export function usePlatformTransferPage() {
     setSelectedKeys(defaultPlatformTransferSelection());
   }, []);
 
-  const handleImport = useCallback(async () => {
+  const clearImportError = useCallback(() => setImportError(null), []);
+
+  /** Returns true when the import finished; a failure is kept in `importError` for the confirm dialog. */
+  const handleImport = useCallback(async (): Promise<boolean> => {
     setErrorMessage(null);
     setStatusMessage(null);
+    setImportError(null);
 
-    if (!pendingBundle) {
-      setErrorMessage('Choose a transfer bundle file first.');
-      return;
-    }
-    if (selectedKeys.length === 0) {
-      setErrorMessage('Select at least one section to import.');
-      return;
+    if (!pendingBundle || selectedKeys.length === 0) {
+      setImportError(t('platformTransfer.importNothing'));
+      return false;
     }
 
     try {
@@ -143,13 +153,17 @@ export function usePlatformTransferPage() {
         sections: selectedKeys,
         bundle: pendingBundle,
       });
-      setStatusMessage(`Imported ${result.imported.length} section(s).`);
+      setStatusMessage(interpolateOperationsTemplate(t('platformTransfer.importDone'), {
+        count: result.imported.length.toLocaleString(locale),
+      }));
       setPendingBundle(null);
       setImportFileName(null);
+      return true;
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Import failed.');
+      setImportError(formatDeleteErrorMessage(error, t, 'platformTransfer.importFailed'));
+      return false;
     }
-  }, [importMutation, pendingBundle, selectedKeys]);
+  }, [importMutation, locale, pendingBundle, selectedKeys, t]);
 
   const bundleSectionKeys = useMemo(
     () => (pendingBundle ? Object.keys(pendingBundle.sections).filter(isPlatformTransferSectionKey) : []),
@@ -197,6 +211,8 @@ export function usePlatformTransferPage() {
     hasSensitiveImport,
     statusMessage,
     errorMessage,
+    importError,
+    clearImportError,
     isLoading: catalogQuery.isLoading,
     isExporting: exportMutation.isPending,
     isImporting: importMutation.isPending,

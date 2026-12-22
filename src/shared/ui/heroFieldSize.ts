@@ -11,7 +11,11 @@ export const HERO_UI_FIELD_TEXT_ALIGN_CLASS = 'text-start';
 
 /** Typed/displayed field values (inputs, selects, textareas). */
 export const HERO_UI_FIELD_VALUE_CLASS =
-  'font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400';
+  'font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-500';
+
+/** For a field in one row with buttons: on touch screens buttons are 44px high, so the field matches them. */
+export const HERO_UI_FIELD_TOUCH_ROW_CLASS =
+  '[@media(pointer:coarse)]:!h-11 [@media(pointer:coarse)]:!min-h-11 [@media(pointer:coarse)]:!max-h-11';
 
 export type HeroUiFieldSizeTokens = {
   controlHeightClass: string;

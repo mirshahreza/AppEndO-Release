@@ -8,7 +8,7 @@ describe('part release dry run', () => {
   });
 
   it('leaves package releases to their own repositories', () => {
-    expect(() => planPartRelease(process.cwd(), 'hawiety' as never)).toThrow(/own repositories/);
+    expect(() => planPartRelease(process.cwd(), 'shop' as never)).toThrow(/own repositories/);
   });
 
   it('plans a platform release without package zip checks', () => {

@@ -62,23 +62,6 @@ function isPackageUninstallScriptScopeOptionKey(
 }
 
 /** Static labels aligned with package capability wizard steps (see packageCapabilityWizardSteps). */
-export const PACKAGE_UNINSTALL_SCOPE_LABELS: Record<PackageUninstallScopeOptionKey, string> = {
-  portal_nav: 'Portal',
-  apis: 'Server Functions',
-  ui_components: 'Client Components',
-  files: 'Deployment',
-  runDbUninstallScripts: 'Uninstall Scripts',
-};
-
-/** Static hints aligned with package capability wizard step descriptions. */
-export const PACKAGE_UNINSTALL_SCOPE_HINTS: Record<PackageUninstallScopeOptionKey, string> = {
-  portal_nav: 'Portals published by this package, including navigation and layout dependencies.',
-  apis: 'Managed server functions shipped inside the package artifact.',
-  ui_components: 'Custom designer components included as mountable client capabilities.',
-  files: 'Rolls back pending or applied package deployment from the platform.',
-  runDbUninstallScripts: 'Runs the SQL uninstall scripts bundled with this package.',
-};
-
 type PackageUninstallPayload = {
   removeScope?: PackageUninstallRemoveScope;
 };

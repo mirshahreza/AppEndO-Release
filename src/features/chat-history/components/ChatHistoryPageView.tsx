@@ -56,11 +56,14 @@ export const ChatHistoryPageView: React.FC<ChatHistoryPageViewProps> = ({ page }
       session={page.viewSession}
       isLoading={page.isViewLoading}
       error={page.viewError}
+      onRetry={page.retryView}
+      isRetrying={page.isRetryingView}
       onClose={page.closeView}
     />
 
     <ChatHistoryDeleteModal
       deleteId={page.deleteId}
+      sessionTitle={page.displaySessions.find((session) => session.id === page.deleteId)?.title}
       deleteError={page.deleteError}
       isDeleting={page.isDeleting}
       onCancel={page.cancelDelete}

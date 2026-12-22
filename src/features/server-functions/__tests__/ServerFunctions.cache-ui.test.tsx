@@ -195,14 +195,14 @@ describe('ServerFunctions cache settings UI payload', () => {
     const settingsBtn = await screen.findByLabelText('Settings for cacheable-list');
     fireEvent.click(settingsBtn);
 
-    fireEvent.click(await screen.findByLabelText('Enable Edge Caching for this GET method'));
-    fireEvent.click(await screen.findByLabelText('By Param'));
-    fireEvent.click(await screen.findByLabelText('By User'));
+    fireEvent.click(await screen.findByLabelText('Cache the response of this API'));
+    fireEvent.click(await screen.findByLabelText('Separate for each set of parameters'));
+    fireEvent.click(await screen.findByLabelText('Separate for each user'));
 
     const ttlInput = await screen.findByLabelText('TTL');
     fireEvent.change(ttlInput, { target: { value: '240' } });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Save Settings' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save settings' }));
 
     await waitFor(() => {
       expect(apiFetchMock).toHaveBeenCalledWith(

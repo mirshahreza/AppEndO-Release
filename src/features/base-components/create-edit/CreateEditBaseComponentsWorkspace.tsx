@@ -136,6 +136,7 @@ const CreateEditBaseComponentsPreview: React.FC<CreateEditBaseComponentsPreviewP
   onClose,
 }) => {
   const [enabled, setEnabled] = useState(config.enabled);
+  const [environment, setEnvironment] = useState('prod');
   const [showDirtyPrompt, setShowDirtyPrompt] = useState(false);
 
   React.useEffect(() => {
@@ -167,7 +168,7 @@ const CreateEditBaseComponentsPreview: React.FC<CreateEditBaseComponentsPreviewP
         <UiInput size="sm" defaultValue="Northwind connector" isInvalid={config.state === 'invalid'} errorMessage="Display name is required." />
       </FormField>
       <FormField label="Environment">
-        <UiSelect size="sm" defaultValue="prod" ariaLabel="Environment">
+        <UiSelect size="sm" value={environment} onChange={(event) => setEnvironment(event.target.value)} ariaLabel="Environment">
           <option value="prod">Production</option>
           <option value="staging">Staging</option>
         </UiSelect>
@@ -183,7 +184,7 @@ const CreateEditBaseComponentsPreview: React.FC<CreateEditBaseComponentsPreviewP
   const bodyContent = (
     <>
       {config.accessBand ? (
-        <div className="-mx-[15px] -mt-[15px] border-b border-amber-200 bg-amber-50/70 px-[15px] py-2 text-xs text-amber-800">
+        <div className="-mx-[15px] -mt-[15px] mb-3 border-b border-amber-200 bg-amber-50/70 px-[15px] py-2 text-xs text-amber-800">
           Access: workspace administrators can edit this record.
         </div>
       ) : null}
@@ -216,7 +217,7 @@ const CreateEditBaseComponentsPreview: React.FC<CreateEditBaseComponentsPreviewP
         </div>
       ) : null}
       {config.enabledGatedForm ? (
-        <div className="-mx-[15px] -mt-[15px] border-b border-slate-200 bg-slate-50/80 px-[15px] py-3">
+        <div className="-mx-[15px] -mt-[15px] mb-3 border-b border-slate-200 bg-slate-50/80 px-[15px] py-3">
           <FeatureToggleField
             id="create-edit-baseComponents-enabled"
             checked={enabled}
@@ -233,7 +234,7 @@ const CreateEditBaseComponentsPreview: React.FC<CreateEditBaseComponentsPreviewP
         {previewModel.composition.editorRail ? (
           <aside className="border-s border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
             <p className="font-semibold text-slate-800">Record summary</p>
-            <p className="mt-2">Environment: Production</p>
+            <p className="mt-2">Environment: {environment === 'prod' ? 'Production' : 'Staging'}</p>
             <p>Mode: {config.mode}</p>
           </aside>
         ) : null}
@@ -257,7 +258,7 @@ const CreateEditBaseComponentsPreview: React.FC<CreateEditBaseComponentsPreviewP
         <p className="text-xs text-slate-600">Override policy applies to this tenant only.</p>
       ) : undefined}
       intermediateFooter={previewModel.shell.showIntermediateFooter ? (
-        <p className="text-xs font-medium text-amber-800">Repack will run after save.</p>
+        <p className="text-xs font-semibold text-amber-800">Repack will run after save.</p>
       ) : undefined}
       footer={previewModel.shell.showActionFooter ? (
         <>

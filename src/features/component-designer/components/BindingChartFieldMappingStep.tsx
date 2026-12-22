@@ -12,10 +12,10 @@ import type {
 import { resolveDefaultSeriesColor } from '../../../domain/component-designer/bindingChartEngine';
 import { UiColorField } from '../../../components/ui/UiColorField';
 import { AppButton } from '../../../shared/ui/AppButton';
-import { UiInput, UiSelect } from '../../../shared/ui';
-import { DesignerFieldRow } from './DesignerFieldRow';
+import { NativeButton } from '../../../shared/ui/NativeButton';
+import { FormField, FormSection, UiInput, UiSelect } from '../../../shared/ui';
 import { BindingDataFlowHint } from './BindingDataFlowHint';
-import { NESTED_LAYER_DIVIDER_CLASS } from '../../../shared/ui/surfaceClasses';
+import { useWizardText } from './bindingWizardParts';
 
 type BindingChartFieldMappingStepProps = {
   availableFields: string[];
@@ -26,14 +26,10 @@ type BindingChartFieldMappingStepProps = {
   allowComparisonSeries?: boolean;
 };
 
-const AGGREGATION_OPTIONS: Array<{ value: ChartSeriesAggregation; label: string; hint: string }> = [
-  { value: 'sum', label: 'Sum', hint: 'Add values when categories repeat' },
-  { value: 'avg', label: 'Average', hint: 'Mean of values per category' },
-  { value: 'count', label: 'Count', hint: 'Number of rows per category' },
-  { value: 'min', label: 'Min', hint: 'Smallest value per category' },
-  { value: 'max', label: 'Max', hint: 'Largest value per category' },
-  { value: 'none', label: 'No grouping', hint: 'One chart point per API row' },
-];
+const AGGREGATIONS: readonly ChartSeriesAggregation[] = ['sum', 'avg', 'count', 'min', 'max', 'none'];
+
+/** Saved into the chart document, so it is not a translated label. */
+const DEFAULT_COMPARISON_LABEL = 'Previous period';
 
 const updateValueField = (
   mapping: DesignerChartBarLineFieldMapping,
@@ -133,13 +129,16 @@ const BarLineMappingForm: React.FC<{
   dataSourceOptions?: Array<{ id: string; name: string }>;
   allowComparisonSeries?: boolean;
 }> = ({ availableFields, mapping, onChange, dataSourceOptions = [], allowComparisonSeries = false }) => {
+  const { t, text } = useWizardText();
   const [showAdvanced, setShowAdvanced] = React.useState(false);
   const categoryOptions = availableFields.length > 0 ? availableFields : [mapping.categoryField];
   const numericFieldOptions = availableFields.filter((field) => field !== mapping.categoryField);
 
   const previewSummary = mapping.valueFields
     .map((entry) => {
-      const agg = entry.aggregation && entry.aggregation !== 'none' ? ` (${entry.aggregation})` : '';
+      const agg = entry.aggregation && entry.aggregation !== 'none'
+        ? ` (${t(`designer.binding.chartMapping.aggregation.${entry.aggregation}`)})`
+        : '';
       return `${entry.label?.trim() || entry.field}${agg}`;
     })
     .join(' · ');
@@ -147,14 +146,20 @@ const BarLineMappingForm: React.FC<{
   return (
     <div className="space-y-3">
       <BindingDataFlowHint
-        sourceLabel="List API"
-        targetLabel={mapping.chartType === 'line' ? 'Line chart' : 'Bar chart'}
-        description={`Pick the category (X axis) and one or more numeric series. Values are transformed automatically.${previewSummary ? ` Series: ${previewSummary}.` : ''}`}
+        sourceLabel={t('designer.binding.vizMapping.tree.source')}
+        targetLabel={t(mapping.chartType === 'line'
+          ? 'designer.binding.chartMapping.type.line'
+          : 'designer.binding.chartMapping.type.bar')}
+        description={[
+          t('designer.binding.chartMapping.barLineHint'),
+          previewSummary ? text('designer.binding.chartMapping.seriesPreview', { series: previewSummary }) : '',
+        ].filter(Boolean).join(' ')}
       />
 
-      <DesignerFieldRow label="Category (X axis)">
+      <FormField label={t('designer.binding.chartMapping.category')}>
         <UiSelect
           size="sm"
+          ariaLabel={t('designer.binding.chartMapping.category')}
           value={mapping.categoryField}
           onChange={(event) => onChange({ ...mapping, categoryField: event.target.value })}
         >
@@ -162,126 +167,121 @@ const BarLineMappingForm: React.FC<{
             <option key={field} value={field}>{field}</option>
           ))}
         </UiSelect>
-      </DesignerFieldRow>
+      </FormField>
 
-      <div className={`space-y-2 rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-white p-2`}>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">Value series (Y axis)</p>
-            <p className="ps-[4px] text-[10px] text-slate-500">Numeric fields plotted on the chart. Add color and legend label for each.</p>
-          </div>
-          <AppButton
-            type="button"
-            intent="secondary"
-            size="sm"
-            className="h-7 shrink-0 px-2 text-[11px]"
-            onClick={() => {
-              const nextField = numericFieldOptions.find((field) => !mapping.valueFields.some((entry) => entry.field === field)) ?? 'value';
-              const nextIndex = mapping.valueFields.length;
-              onChange({
+      {mapping.valueFields.map((series, index) => (
+        <FormSection
+          key={`series-${index}`}
+          title={text('designer.binding.chartMapping.seriesNumber', { number: index + 1 })}
+          hint={index === 0 ? t('designer.binding.chartMapping.seriesHint') : undefined}
+          divided
+          headerExtra={(
+            <AppButton
+              type="button"
+              intent="destructive-soft"
+              size="icon-sm"
+              disabled={mapping.valueFields.length <= 1}
+              aria-label={text('designer.binding.chartMapping.removeSeries', { name: series.label || series.field })}
+              onClick={() => onChange({
                 ...mapping,
-                valueFields: [...mapping.valueFields, {
-                  field: nextField,
-                  seriesKey: syncSeriesKey(nextField),
-                  label: nextField,
-                  color: resolveDefaultSeriesColor(nextIndex),
-                  aggregation: 'sum',
-                }],
-              });
-            }}
-          >
-            <Plus className="mr-1 h-3 w-3" strokeWidth={2} />
-            Add series
-          </AppButton>
-        </div>
-
-        {mapping.valueFields.map((series, index) => (
-          <div key={`series-${index}`} className="space-y-2 rounded-md border border-slate-100 bg-slate-50/80 p-2">
-            <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-              <DesignerFieldRow label="API field">
-                <UiSelect
-                  size="sm"
-                  nested
-                  value={series.field}
-                  onChange={(event) => {
-                    const field = event.target.value;
-                    onChange(updateValueField(mapping, index, {
-                      field,
-                      seriesKey: syncSeriesKey(field),
-                      label: series.label?.trim() ? series.label : field,
-                    }));
-                  }}
-                >
-                  {(numericFieldOptions.length > 0 ? numericFieldOptions : [series.field]).map((field) => (
-                    <option key={field} value={field}>{field}</option>
-                  ))}
-                </UiSelect>
-              </DesignerFieldRow>
-              <DesignerFieldRow label="Legend label">
-                <UiInput
-                  size="sm"
-                  nested
-                  value={series.label ?? series.field}
-                  onChange={(event) => onChange(updateValueField(mapping, index, { label: event.target.value }))}
-                  placeholder="Display name in legend"
-                />
-              </DesignerFieldRow>
-              <AppButton
-                type="button"
-                intent="secondary"
+                valueFields: mapping.valueFields.filter((_, entryIndex) => entryIndex !== index),
+              })}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            </AppButton>
+          )}
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            <FormField label={t('designer.binding.vizMapping.apiField')}>
+              <UiSelect
                 size="sm"
-                className="mb-[1px] h-8 w-8 px-0 text-rose-600"
-                disabled={mapping.valueFields.length <= 1}
-                onClick={() => onChange({
-                  ...mapping,
-                  valueFields: mapping.valueFields.filter((_, entryIndex) => entryIndex !== index),
-                })}
+                ariaLabel={t('designer.binding.vizMapping.apiField')}
+                value={series.field}
+                onChange={(event) => {
+                  const field = event.target.value;
+                  onChange(updateValueField(mapping, index, {
+                    field,
+                    seriesKey: syncSeriesKey(field),
+                    label: series.label?.trim() ? series.label : field,
+                  }));
+                }}
               >
-                <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-              </AppButton>
-            </div>
-
-            <div className="grid grid-cols-[1fr_1fr] items-end gap-2">
-              <DesignerFieldRow label="Aggregation">
-                <UiSelect
-                  size="sm"
-                  nested
-                  value={series.aggregation ?? 'sum'}
-                  onChange={(event) => onChange(updateValueField(mapping, index, {
-                    aggregation: event.target.value as ChartSeriesAggregation,
-                  }))}
-                >
-                  {AGGREGATION_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value} title={option.hint}>
-                      {option.label}
-                    </option>
-                  ))}
-                </UiSelect>
-              </DesignerFieldRow>
-              <DesignerFieldRow label="Color">
-                <UiColorField
-                  value={series.color ?? resolveDefaultSeriesColor(index)}
-                  onChange={(color) => onChange(updateValueField(mapping, index, { color }))}
-                  ariaLabel={`Color for ${series.label ?? series.field}`}
-                />
-              </DesignerFieldRow>
-            </div>
+                {(numericFieldOptions.length > 0 ? numericFieldOptions : [series.field]).map((field) => (
+                  <option key={field} value={field}>{field}</option>
+                ))}
+              </UiSelect>
+            </FormField>
+            <FormField label={t('designer.binding.chartMapping.legendLabel')}>
+              <UiInput
+                size="sm"
+                ariaLabel={t('designer.binding.chartMapping.legendLabel')}
+                value={series.label ?? series.field}
+                onChange={(event) => onChange(updateValueField(mapping, index, { label: event.target.value }))}
+              />
+            </FormField>
+            <FormField
+              label={t('designer.binding.chartMapping.aggregation')}
+              hint={t('designer.binding.chartMapping.aggregationHint')}
+            >
+              <UiSelect
+                size="sm"
+                ariaLabel={t('designer.binding.chartMapping.aggregation')}
+                value={series.aggregation ?? 'sum'}
+                onChange={(event) => onChange(updateValueField(mapping, index, {
+                  aggregation: event.target.value as ChartSeriesAggregation,
+                }))}
+              >
+                {AGGREGATIONS.map((value) => (
+                  <option key={value} value={value}>{t(`designer.binding.chartMapping.aggregation.${value}`)}</option>
+                ))}
+              </UiSelect>
+            </FormField>
+            <FormField label={t('designer.binding.chartMapping.color')}>
+              <UiColorField
+                value={series.color ?? resolveDefaultSeriesColor(index)}
+                onChange={(color) => onChange(updateValueField(mapping, index, { color }))}
+                ariaLabel={text('designer.binding.chartMapping.colorFor', { name: series.label ?? series.field })}
+              />
+            </FormField>
           </div>
-        ))}
-      </div>
+        </FormSection>
+      ))}
 
-      <button
+      <AppButton
         type="button"
-        className={`flex w-full items-center justify-between rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-slate-50 px-2 py-1.5 text-[10px] font-medium text-slate-600`}
+        intent="secondary"
+        size="sm"
+        onClick={() => {
+          const nextField = numericFieldOptions.find((field) => !mapping.valueFields.some((entry) => entry.field === field)) ?? 'value';
+          const nextIndex = mapping.valueFields.length;
+          onChange({
+            ...mapping,
+            valueFields: [...mapping.valueFields, {
+              field: nextField,
+              seriesKey: syncSeriesKey(nextField),
+              label: nextField,
+              color: resolveDefaultSeriesColor(nextIndex),
+              aggregation: 'sum',
+            }],
+          });
+        }}
+      >
+        <Plus className="h-3.5 w-3.5" aria-hidden />
+        {t('designer.binding.chartMapping.addSeries')}
+      </AppButton>
+
+      <NativeButton
+        className="flex items-center gap-1 py-1 ps-[4px] text-xs font-semibold text-primary-700 hover:underline"
+        aria-expanded={showAdvanced}
         onClick={() => setShowAdvanced((current) => !current)}
       >
-        Advanced (pivot / sort / top-N)
-        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} strokeWidth={2} />
-      </button>
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} aria-hidden />
+        {t('designer.binding.chartMapping.advanced')}
+      </NativeButton>
 
       {showAdvanced ? (
         <div className="space-y-2">
-          <DesignerFieldRow label="Category internal key">
+          <FormField label={t('designer.binding.chartMapping.categoryKey')}>
             <UiInput
               size="sm"
               value={mapping.categoryAs ?? 'label'}
@@ -290,8 +290,8 @@ const BarLineMappingForm: React.FC<{
               className="font-mono"
               autoDir={false}
             />
-          </DesignerFieldRow>
-          <DesignerFieldRow label="Series group field (pivot)">
+          </FormField>
+          <FormField label={t('designer.binding.chartMapping.seriesGroup')}>
             <UiSelect
               size="sm"
               value={mapping.seriesGroupField ?? ''}
@@ -300,22 +300,22 @@ const BarLineMappingForm: React.FC<{
                 seriesGroupField: event.target.value.trim() || undefined,
               })}
             >
-              <option value="">None</option>
+              <option value="">{t('designer.binding.wizard.none')}</option>
               {availableFields.filter((field) => field !== mapping.categoryField).map((field) => (
                 <option key={field} value={field}>{field}</option>
               ))}
             </UiSelect>
-          </DesignerFieldRow>
+          </FormField>
         </div>
       ) : null}
 
       {allowComparisonSeries ? (
-        <div className="space-y-2 rounded-md border border-violet-200 bg-violet-50/50 p-2">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-800">Period comparison</p>
-          <p className="ps-[4px] text-[10px] text-violet-900/80">
-            Fetch a second list endpoint (e.g. previous month) and render it as an additional series.
-          </p>
-          <DesignerFieldRow label="Comparison data source">
+        <FormSection
+          title={t('designer.binding.chartMapping.comparison')}
+          hint={t('designer.binding.chartMapping.comparisonHint')}
+          divided
+        >
+          <FormField label={t('designer.binding.chartMapping.comparisonSource')}>
             <UiSelect
               size="sm"
               value={mapping.comparisonSeries?.dataSourceRef ?? ''}
@@ -329,19 +329,19 @@ const BarLineMappingForm: React.FC<{
                   ...mapping,
                   comparisonSeries: {
                     dataSourceRef,
-                    label: mapping.comparisonSeries?.label?.trim() || 'Previous period',
+                    label: mapping.comparisonSeries?.label?.trim() || DEFAULT_COMPARISON_LABEL,
                   },
                 });
               }}
             >
-              <option value="">None</option>
+              <option value="">{t('designer.binding.wizard.none')}</option>
               {dataSourceOptions.map((source) => (
                 <option key={source.id} value={source.id}>{source.name}</option>
               ))}
             </UiSelect>
-          </DesignerFieldRow>
+          </FormField>
           {mapping.comparisonSeries?.dataSourceRef ? (
-            <DesignerFieldRow label="Comparison series label">
+            <FormField label={t('designer.binding.chartMapping.comparisonLabel')}>
               <UiInput
                 size="sm"
                 value={mapping.comparisonSeries.label}
@@ -349,14 +349,14 @@ const BarLineMappingForm: React.FC<{
                   ...mapping,
                   comparisonSeries: {
                     dataSourceRef: mapping.comparisonSeries!.dataSourceRef,
-                    label: event.target.value.trim() || 'Previous period',
+                    label: event.target.value.trim() || DEFAULT_COMPARISON_LABEL,
                   },
                 })}
-                placeholder="Previous period"
+                placeholder={DEFAULT_COMPARISON_LABEL}
               />
-            </DesignerFieldRow>
+            </FormField>
           ) : null}
-        </div>
+        </FormSection>
       ) : null}
     </div>
   );
@@ -367,20 +367,19 @@ const PieGaugeMappingForm: React.FC<{
   mapping: DesignerChartPieGaugeFieldMapping;
   onChange: (mapping: DesignerChartPieGaugeFieldMapping) => void;
 }> = ({ availableFields, mapping, onChange }) => {
+  const { t } = useWizardText();
   const fieldOptions = availableFields.length > 0 ? availableFields : [mapping.labelField, mapping.valueField];
   const isGauge = mapping.chartType === 'gauge';
 
   return (
     <div className="space-y-3">
       <BindingDataFlowHint
-        sourceLabel="List API"
-        targetLabel={isGauge ? 'Gauge' : mapping.chartType === 'donut' ? 'Donut chart' : 'Pie chart'}
-        description={isGauge
-          ? 'Pick the label and numeric value. Set min/max and optional color thresholds for the gauge arc.'
-          : 'Pick one label field (slice name) and one numeric value field.'}
+        sourceLabel={t('designer.binding.vizMapping.tree.source')}
+        targetLabel={t(`designer.binding.chartMapping.type.${mapping.chartType}`)}
+        description={t(isGauge ? 'designer.binding.chartMapping.gaugeHint' : 'designer.binding.chartMapping.pieHint')}
       />
 
-      <DesignerFieldRow label="Label field">
+      <FormField label={t('designer.binding.vizMapping.labelField')}>
         <UiSelect
           size="sm"
           value={mapping.labelField}
@@ -390,9 +389,9 @@ const PieGaugeMappingForm: React.FC<{
             <option key={field} value={field}>{field}</option>
           ))}
         </UiSelect>
-      </DesignerFieldRow>
+      </FormField>
 
-      <DesignerFieldRow label="Value field">
+      <FormField label={t('designer.binding.chartMapping.valueField')}>
         <UiSelect
           size="sm"
           value={mapping.valueField}
@@ -402,16 +401,14 @@ const PieGaugeMappingForm: React.FC<{
             <option key={field} value={field}>{field}</option>
           ))}
         </UiSelect>
-      </DesignerFieldRow>
+      </FormField>
 
       {isGauge ? (
-        <div className={`space-y-2 rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-white p-2`}>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">Gauge range</p>
+        <FormSection title={t('designer.binding.chartMapping.gaugeRange')} divided>
           <div className="grid grid-cols-2 gap-2">
-            <DesignerFieldRow label="Min">
+            <FormField label={t('designer.binding.chartMapping.min')}>
               <UiInput
                 size="sm"
-                nested
                 type="number"
                 value={String(mapping.gaugeMin ?? 0)}
                 onChange={(event) => onChange({
@@ -420,11 +417,10 @@ const PieGaugeMappingForm: React.FC<{
                 })}
                 autoDir={false}
               />
-            </DesignerFieldRow>
-            <DesignerFieldRow label="Max">
+            </FormField>
+            <FormField label={t('designer.binding.chartMapping.max')}>
               <UiInput
                 size="sm"
-                nested
                 type="number"
                 value={String(mapping.gaugeMax ?? 100)}
                 onChange={(event) => onChange({
@@ -433,12 +429,11 @@ const PieGaugeMappingForm: React.FC<{
                 })}
                 autoDir={false}
               />
-            </DesignerFieldRow>
+            </FormField>
           </div>
-          <DesignerFieldRow label="Thresholds (JSON)">
+          <FormField label={t('designer.binding.chartMapping.thresholds')}>
             <UiInput
               size="sm"
-              nested
               value={mapping.gaugeThresholds ? JSON.stringify(mapping.gaugeThresholds) : ''}
               onChange={(event) => {
                 const raw = event.target.value.trim();
@@ -460,12 +455,12 @@ const PieGaugeMappingForm: React.FC<{
                   // Keep typing; commit only valid JSON
                 }
               }}
-              placeholder='[{"value":70,"color":"#f59e0b"}]'
+              placeholder='[{"value":70,"color":"orange"}]'
               className="font-mono"
               autoDir={false}
             />
-          </DesignerFieldRow>
-        </div>
+          </FormField>
+        </FormSection>
       ) : null}
     </div>
   );
@@ -476,17 +471,18 @@ const SparklineMappingForm: React.FC<{
   mapping: DesignerChartSparklineFieldMapping;
   onChange: (mapping: DesignerChartSparklineFieldMapping) => void;
 }> = ({ availableFields, mapping, onChange }) => {
+  const { t } = useWizardText();
   const fieldOptions = availableFields.length > 0 ? availableFields : [mapping.valueField];
 
   return (
     <div className="space-y-3">
       <BindingDataFlowHint
-        sourceLabel="List API"
-        targetLabel="Sparkline"
-        description="Pick the numeric field that forms the sparkline trend. Optionally pick a compare field for a second series."
+        sourceLabel={t('designer.binding.vizMapping.tree.source')}
+        targetLabel={t('designer.binding.chartMapping.type.sparkline')}
+        description={t('designer.binding.chartMapping.sparklineHint')}
       />
 
-      <DesignerFieldRow label="Value field">
+      <FormField label={t('designer.binding.chartMapping.valueField')}>
         <UiSelect
           size="sm"
           value={mapping.valueField}
@@ -496,9 +492,9 @@ const SparklineMappingForm: React.FC<{
             <option key={field} value={field}>{field}</option>
           ))}
         </UiSelect>
-      </DesignerFieldRow>
+      </FormField>
 
-      <DesignerFieldRow label="Compare field (optional)">
+      <FormField label={t('designer.binding.chartMapping.compareField')}>
         <UiSelect
           size="sm"
           value={mapping.compareField ?? ''}
@@ -507,12 +503,12 @@ const SparklineMappingForm: React.FC<{
             compareField: event.target.value.trim() || undefined,
           })}
         >
-          <option value="">None</option>
+          <option value="">{t('designer.binding.wizard.none')}</option>
           {fieldOptions.filter((field) => field !== mapping.valueField).map((field) => (
             <option key={field} value={field}>{field}</option>
           ))}
         </UiSelect>
-      </DesignerFieldRow>
+      </FormField>
     </div>
   );
 };

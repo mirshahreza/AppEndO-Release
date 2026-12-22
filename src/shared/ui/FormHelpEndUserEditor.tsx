@@ -1,12 +1,22 @@
 import React, { useMemo, useState } from 'react';
-import { useOptionalCulture } from '../../core/culture/CultureContext';
+import { Pencil, Plus } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../core/culture/CultureContext';
 import { resolveDataHelp } from '../lib/dataHelpTranslations';
 import { useCanEditVocabContext } from '../lib/useCanEditVocabContext';
 import { useFormHelpTranslationSave } from '../lib/useFormHelpTranslationSave';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 import { AppButton } from './AppButton';
 import { FieldHintTooltip } from './FieldHintTooltip';
 import { FormHelpEditDialog } from './FormHelpEditDialog';
 import { MarkdownPreview } from './MarkdownPreview';
+import {
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+} from './neutralTones';
+import { cn } from '../../lib/utils';
 
 export type FormHelpEndUserEditorProps = {
   helpKey: string;
@@ -18,6 +28,7 @@ export const FormHelpEndUserEditor: React.FC<FormHelpEndUserEditorProps> = ({
   subjectLabel,
 }) => {
   const culture = useOptionalCulture();
+  const t = useOptionalCultureT();
   const canAuthor = useCanEditVocabContext();
   const saveHelp = useFormHelpTranslationSave();
   const [open, setOpen] = useState(false);
@@ -37,28 +48,29 @@ export const FormHelpEndUserEditor: React.FC<FormHelpEndUserEditorProps> = ({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-slate-200/80 bg-slate-50/60 p-3">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          End-user help
+        <span className={cn('text-xs', TEXT_SECONDARY_CLASS)}>
+          {t('formHelp.endUser.title')}
         </span>
         {resolved ? (
           <FieldHintTooltip hint={resolved} label={subjectLabel} />
         ) : null}
         <AppButton type="button" size="sm" intent="utility" onClick={() => setOpen(true)}>
-          {resolved ? 'Edit help' : 'Add help'}
+          {resolved ? <Pencil className="h-3.5 w-3.5" aria-hidden /> : <Plus className="h-3.5 w-3.5" aria-hidden />}
+          {t(resolved ? 'formHelp.endUser.edit' : 'formHelp.endUser.add')}
         </AppButton>
       </div>
       {resolved ? (
-        <div className="max-h-32 overflow-y-auto rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
+        <div className={cn('max-h-32 overflow-y-auto rounded-md border px-3 py-2 text-xs', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS, TEXT_DEFAULT_CLASS)}>
           <MarkdownPreview content={resolved} tone="assistant" />
         </div>
       ) : (
-        <p className="text-[11px] text-slate-500">No end-user help for the current culture yet.</p>
+        <p className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('formHelp.endUser.empty')}</p>
       )}
       <FormHelpEditDialog
         open={open}
-        title={`End-user help: ${subjectLabel}`}
+        title={interpolateOperationsTemplate(t('formHelp.endUser.dialogTitle'), { name: subjectLabel })}
         initialValue={masterHint}
         saving={saving}
         onClose={() => setOpen(false)}

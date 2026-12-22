@@ -1,5 +1,7 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+export const USER_PASSWORD_MIN_LENGTH = 8;
+
 export const isValidEmail = (value: string): boolean => {
   const trimmed = value.trim();
   if (!trimmed) return false;
@@ -19,7 +21,7 @@ export const validateMembershipForm = (input: {
   if (!isValidEmail(email)) {
     return 'users.validation.emailInvalid';
   }
-  if (password.length < 8) {
+  if (password.length < USER_PASSWORD_MIN_LENGTH) {
     return 'users.validation.passwordMinLength';
   }
   return null;

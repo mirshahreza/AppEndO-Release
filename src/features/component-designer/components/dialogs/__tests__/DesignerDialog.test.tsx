@@ -75,7 +75,7 @@ describe('DesignerDialog keyboard focus', () => {
       </>,
     );
 
-    const closeButton = screen.getByRole('button', { name: 'Close dialog' });
+    const closeButton = screen.getByRole('button', { name: 'Close' });
     const footerLast = screen.getByRole('button', { name: 'Footer Last' });
 
     await waitFor(() => {
@@ -131,7 +131,7 @@ describe('DesignerDialog keyboard focus', () => {
       </DesignerDialog>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

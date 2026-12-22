@@ -8,7 +8,7 @@
 | --- | --- |
 | Identity & access | login, register, reset password, verify email, users, roles, JWT sessions, lockout, OAuth/OIDC, Individual/Company profiles, Function Access Control, session context, Record Policy |
 | Admin studio | customizable Home dashboard, pin-to-home shortcuts, navigation, platform settings, user/role management, Theme Designer, in-app notifications |
-| Data | data sources, schema introspection, base info, org/geo, attributes, Data Studio, SQL Console, Data API, workbooks (personal + sharing) |
+| Data | data sources, schema introspection, base info, org/geo, attributes, Data Studio, SQL Console, Data API, UiSpreadsheet base component |
 | Development | Idea Foundry, Component Designer, Base Components catalog, CRUD Set, Server Functions, API Talk, Developer Reference, My APIs, Git workspace, package tools |
 | Packages | install, build, export ZIP, package hub, Libraries, Platform Transfer |
 | Operations | cache, logs, jobs, scheduled tasks, background work, health/readiness, File Manager |
@@ -58,7 +58,6 @@
 - `appearance`
 - `users`
 - `work-items`
-- `workbooks`
 - `workflows`
 
 ## آنچه به‌صورت package شناسایی می‌شود
@@ -73,7 +72,7 @@
 
 اگر بخواهیم محصول را به زبان محصولی ببینیم، چهار ناحیهٔ اصلی دارد:
 
-1. **Back-office core**: admin studio، dashboard، data، users، roles، settings، logs، cache، workbooks
+1. **Back-office core**: admin studio، dashboard، data، users، roles، settings، logs، cache
 2. **Developer studio**: Idea Foundry، Component Designer، Base Components، Server Functions، API Talk، Data Studio، packages، git
 3. **Front-office delivery**: portals، pages، routing، culture packs، vertical apps
 4. **Platform operations**: jobs، scheduled tasks، install، transfer، health، notifications، Workflow Engine

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { useCulture } from '../../../core/culture/CultureContext';
 import type { TreeDropPosition } from '../../../components/ui/BaseTreeGrid';
 import {
@@ -106,6 +108,7 @@ export function useScopedBaseInfoTree({
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<BaseInfoRow | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [chartSettingsError, setChartSettingsError] = useState<string | null>(null);
   const [selectedChartId, setSelectedChartId] = useState<string | undefined>(() => (
     readOrgChartSelectedNodeId(rootId) ?? undefined
   ));
@@ -341,6 +344,7 @@ export function useScopedBaseInfoTree({
     setDeleteTarget(null);
   };
 
+  const t = useOptionalCultureT();
   const submitDelete = async () => {
     if (!deleteTarget || deleteTarget.id === rootId || !inScope(deleteTarget.id)) return;
     setIsDeleting(true);
@@ -354,7 +358,7 @@ export function useScopedBaseInfoTree({
       await loadChildren(parentId);
       setChartRevealId(parentId);
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Failed to delete node.');
+      setSaveError(formatDeleteErrorMessage(err, t));
     } finally {
       setIsDeleting(false);
     }
@@ -601,14 +605,14 @@ export function useScopedBaseInfoTree({
   const submitEdit = async () => {
     if (!editingId || (!inScope(editingId) && editingId !== rootId)) return;
     if (!editForm.title.trim() && !editForm.titleEn.trim() && !editForm.titleFa.trim() && !editForm.titleAr.trim()) {
-      setSaveError('At least one title is required.');
+      setSaveError(t('baseInfo.validation.titleRequired'));
       return;
     }
     const parentId = editingId === rootId
       ? ''
       : (editForm.parentId.trim() || rootId);
     if (editingId !== rootId && !inScope(parentId) && parentId !== rootId) {
-      setSaveError('Parent must stay inside this tree.');
+      setSaveError(t('orgGeo.form.parentOutside'));
       return;
     }
     setIsSaving(true);
@@ -626,7 +630,7 @@ export function useScopedBaseInfoTree({
       await load({ quiet: true });
       closeModal();
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Network error while saving changes.');
+      setSaveError(formatDeleteErrorMessage(err, t, 'orgGeo.form.saveFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -698,12 +702,12 @@ export function useScopedBaseInfoTree({
   const saveRootChartConfig = async (chart: OrgChartRootConfig): Promise<boolean> => {
     const row = rowsById[rootId];
     if (!row) {
-      setError('Root node is not loaded yet.');
+      setChartSettingsError(t('orgGeo.chartSettings.rootNotLoaded'));
       return false;
     }
     const nextMetadata = writeOrgChartRootConfigToMetadata(row.metadata, chart);
     setIsSaving(true);
-    setError(null);
+    setChartSettingsError(null);
     try {
       await updateMutation.mutateAsync({
         id: rootId,
@@ -732,7 +736,7 @@ export function useScopedBaseInfoTree({
       });
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save chart settings.');
+      setChartSettingsError(formatDeleteErrorMessage(err, t, 'orgGeo.chartSettings.saveFailed'));
       return false;
     } finally {
       setIsSaving(false);
@@ -741,12 +745,12 @@ export function useScopedBaseInfoTree({
 
   const submitCreate = async () => {
     if (!editForm.title.trim() && !editForm.titleEn.trim() && !editForm.titleFa.trim() && !editForm.titleAr.trim()) {
-      setSaveError('At least one title is required.');
+      setSaveError(t('baseInfo.validation.titleRequired'));
       return;
     }
     const parentId = editForm.parentId.trim() || rootId;
     if (!inScope(parentId) && parentId !== rootId) {
-      setSaveError('Parent must stay inside this tree.');
+      setSaveError(t('orgGeo.form.parentOutside'));
       return;
     }
     setIsSaving(true);
@@ -760,7 +764,7 @@ export function useScopedBaseInfoTree({
       setChartRevealId(parentId);
       closeModal();
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Network error while saving changes.');
+      setSaveError(formatDeleteErrorMessage(err, t, 'orgGeo.form.saveFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -845,6 +849,8 @@ export function useScopedBaseInfoTree({
     totalLoaded: Object.keys(rowsById).filter((id) => id !== rootId).length,
     quickUpdateSelected,
     saveRootChartConfig,
+    chartSettingsError,
+    clearChartSettingsError: () => setChartSettingsError(null),
     handleTreeScroll,
   };
 }

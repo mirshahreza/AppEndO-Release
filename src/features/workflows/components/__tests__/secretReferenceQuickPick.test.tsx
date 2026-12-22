@@ -57,10 +57,10 @@ describe('Secret-marked field — registered reference quick-pick', () => {
   it('shows the lock hint and a quick-pick populated from the registered secret references, and inserts the picked name as a literal', () => {
     render(<ControlledHarness initialNode={actionNode} secretReferences={secretReferences} />);
 
-    expect(screen.getByText(/Secret reference — enter the NAME/)).toBeInTheDocument();
+    expect(screen.getByText(/Secret reference. Enter the NAME/)).toBeInTheDocument();
 
     // UiSelect shows the prompt as its placeholder and keeps a hidden native <select> for the options.
-    const selectRoot = screen.getByText('Pick a registered secret reference…').closest('[data-slot="select"]') as HTMLElement;
+    const selectRoot = screen.getByText('Pick a registered secret…').closest('[data-slot="select"]') as HTMLElement;
     const picker = selectRoot.querySelector('select') as HTMLSelectElement;
     expect(picker).toBeInTheDocument();
     expect(screen.getByText('Slack webhook (#ops) (SLACK_WEBHOOK_URL)')).toBeInTheDocument();
@@ -71,14 +71,14 @@ describe('Secret-marked field — registered reference quick-pick', () => {
     const fieldRow = selectRoot.closest('div.rounded.border') as HTMLElement;
     fireEvent.change(picker, { target: { value: 'SLACK_WEBHOOK_URL' } });
 
-    const headersField = within(fieldRow).getByPlaceholderText('type @ for references…') as HTMLInputElement;
+    const headersField = within(fieldRow).getByPlaceholderText('Type a value, or @ to pick one') as HTMLInputElement;
     expect(headersField.value).toBe('SLACK_WEBHOOK_URL');
   });
 
   it('omits the quick-pick (but keeps the lock hint) when no secret references are registered yet', () => {
     render(<ControlledHarness initialNode={actionNode} secretReferences={[]} />);
 
-    expect(screen.getByText(/Secret reference — enter the NAME/)).toBeInTheDocument();
-    expect(screen.queryByText('Pick a registered secret reference…')).not.toBeInTheDocument();
+    expect(screen.getByText(/Secret reference. Enter the NAME/)).toBeInTheDocument();
+    expect(screen.queryByText('Pick a registered secret…')).not.toBeInTheDocument();
   });
 });

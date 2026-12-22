@@ -77,8 +77,6 @@
 |---|---------|-------|--------|-------|
 | 21 | `file-manager` | `/us/studio/file-manager` | **STOP** | r17 — browser toolbar group + grid collapse |
 | 22 | `git` | `/us/studio/git` | **STOP** | r17 — commit/connect in group; changes list scroll |
-| 23 | `workbooks` | `/us/studio/workbooks` | **STOP** | r17 — catalog list panel |
-| 24 | `my-workbooks` | `/us/studio/my-workbooks` | **STOP** | r17 — same `WorkbooksListPanel` |
 | 25 | `workflows` | `/us/studio/workflows` | **STOP** | r17 — create in group; DL/SLA toggles stay inline |
 | 26 | `work-items` | `/us/studio/work-items` | **STOP** | r17 — inbox header refresh group + list scroll |
 

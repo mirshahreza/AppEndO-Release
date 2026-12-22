@@ -7,22 +7,16 @@ import {
   type FieldFeedbackPlacement,
 } from './fieldFeedback';
 import { FieldHintTooltip } from './FieldHintTooltip';
+import { FieldLabelProvider } from './fieldLabelContext';
 import { FormHelpAuthorTag } from './FormHelpAuthorTag';
 import { FormAccessorySlot } from './formTabOrder';
 import { PAGE_GUIDE_GROUP_ATTR, pageGuideProps } from './shell/pageGuide/pageGuide.attrs';
-import {
-  FORM_THEME_INK_BAR_CLASS,
-  FORM_THEME_INK_LABEL_CLASS,
-  FORM_THEME_INK_TITLE_CLASS,
-  FORM_THEME_INK_WASH_CLASS,
-  type FormThemeInk,
-} from './formThemeInk';
 
 export const FORM_FIELD_LABEL_CLASS =
   'text-xs font-normal uppercase tracking-wider text-slate-600 ps-[4px]';
 
 export const FORM_FIELD_ERROR_CLASS =
-  'text-[11px] font-medium text-rose-600 ps-[4px]';
+  'text-xs font-medium text-rose-600 ps-[4px]';
 
 export const FORM_SECTION_DESC_CLASS =
   'text-xs font-medium leading-relaxed text-slate-500 ps-[4px]';
@@ -47,8 +41,6 @@ export const FORM_SECTION_BODY_STACK_CLASS = 'space-y-2';
 /** Top spacing before a divided section (after the first group). */
 export const FORM_SECTION_DIVIDED_CLASS = 'pt-3';
 
-const FormSectionInkContext = React.createContext<FormThemeInk | undefined>(undefined);
-
 type FormSectionProps = {
   title: string;
   tone?: AppSurfaceBoxTone;
@@ -67,11 +59,6 @@ type FormSectionProps = {
   hintMarkdown?: boolean;
   /** ADMIN/DEVELOPER shortcut to edit Cultures-backed end-user help. */
   formHelpAuthor?: { helpKey: string; chipLabel: string };
-  /**
-   * Theme-channel ink for the section title, accent bar, and nested field labels.
-   * `accent` = operator theme, `complement` = +42° overlay, `contrast` = +196° overlay.
-   */
-  ink?: FormThemeInk;
   /** When true, adds top spacing before this section (after the first group). */
   divided?: boolean;
   /** Count shown immediately after the title, before the hint icon. */
@@ -87,7 +74,7 @@ type FormSectionProps = {
 
 export const FormSection: React.FC<FormSectionProps> = ({
   title,
-  tone = 'indigo',
+  tone = 'slate',
   description,
   descriptionClassName,
   titleClassName,
@@ -95,7 +82,6 @@ export const FormSection: React.FC<FormSectionProps> = ({
   hint,
   hintMarkdown = false,
   formHelpAuthor,
-  ink,
   divided = false,
   count,
   titleExtra,
@@ -108,17 +94,10 @@ export const FormSection: React.FC<FormSectionProps> = ({
   const accent = APP_SURFACE_BOX_TONE_CLASS[resolvedTone];
   const trimmedHint = hint?.trim() ?? '';
   const guideHint = trimmedHint || description?.trim() || '';
-  const titleInkClass = cn(
-    ink ? FORM_THEME_INK_TITLE_CLASS[ink] : accent.title,
-    titleClassName,
-  );
-  const barInkClass = cn(
-    ink ? FORM_THEME_INK_BAR_CLASS[ink] : FORM_SECTION_ACCENT_BAR_CLASS[resolvedTone],
-    accentBarClassName,
-  );
+  const titleColorClass = cn(accent.title, titleClassName);
+  const barColorClass = cn(FORM_SECTION_ACCENT_BAR_CLASS[resolvedTone], accentBarClassName);
 
   return (
-    <FormSectionInkContext.Provider value={ink}>
     <section
       className={cn(
         FORM_SECTION_BODY_STACK_CLASS,
@@ -132,23 +111,16 @@ export const FormSection: React.FC<FormSectionProps> = ({
         <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div className="flex min-w-0 items-center gap-2 ps-[4px]">
             <div
-              className={cn(
-                'flex min-w-0 items-center gap-1',
-                ink && cn('rounded-md px-1.5 py-1 -ms-1', FORM_THEME_INK_WASH_CLASS[ink]),
-              )}
+              className="flex min-w-0 items-center gap-1"
               {...(guideHint
                 ? pageGuideProps({ title, hint: guideHint, priority: 40, surface: true })
                 : {})}
             >
               <span
-                className={cn(
-                  'shrink-0 rounded-full',
-                  ink ? 'h-3.5 w-1' : 'h-3.5 w-0.5',
-                  barInkClass,
-                )}
+                className={cn('h-3.5 w-0.5 shrink-0 rounded-full', barColorClass)}
                 aria-hidden
               />
-              <h3 className={cn('text-[11px] font-bold uppercase tracking-wider leading-none', titleInkClass)}>
+              <h3 className={cn('text-[11px] font-bold uppercase tracking-wider leading-none', titleColorClass)}>
                 {title}
               </h3>
               {count != null ? (
@@ -161,7 +133,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
               ) : null}
               {trimmedHint ? (
                 <span className={FORM_FIELD_HINT_SLOT_CLASS}>
-                  <FieldHintTooltip hint={trimmedHint} label={title} ink={ink} markdown={hintMarkdown} />
+                  <FieldHintTooltip hint={trimmedHint} label={title} markdown={hintMarkdown} />
                 </span>
               ) : null}
               {formHelpAuthor ? (
@@ -183,7 +155,6 @@ export const FormSection: React.FC<FormSectionProps> = ({
       ) : null}
       {children}
     </section>
-    </FormSectionInkContext.Provider>
   );
 };
 
@@ -201,7 +172,7 @@ export const FormFieldLayoutProvider: React.FC<{
 
 /** Fixed label column for `layout="side"` — label and control share one horizontal midline. */
 export const FORM_FIELD_SIDE_LABEL_CLASS =
-  'min-w-0 flex-1 ps-[4px] text-[11px] font-normal leading-snug text-slate-600';
+  'min-w-0 flex-1 ps-[4px] text-xs font-normal leading-snug text-slate-600';
 
 export const FORM_FIELD_SIDE_LABEL_COLUMN_CLASS =
   'flex min-h-8 w-[6.75rem] shrink-0 items-center gap-0.5';
@@ -226,7 +197,7 @@ export type FormFieldProps = {
   hintMarkdown?: boolean;
   /** ADMIN/DEVELOPER shortcut to edit Cultures-backed end-user help. */
   formHelpAuthor?: { helpKey: string; chipLabel: string };
-  /** Overrides the default (or section `ink`) label color. */
+  /** Overrides the default label color. */
   labelClassName?: string;
   /**
    * Reserve a fixed 16×16 hint icon slot after the label (default true) so two-column
@@ -261,7 +232,8 @@ const applyFormFieldProps = (
   if (children.props.isInvalid === undefined) {
     props.isInvalid = options.isInvalid;
   }
-  if (options.showError && options.error && children.props.errorMessage === undefined) {
+  // With `below` the field prints the message itself; the control would print it a second time.
+  if (options.showError && options.error && options.feedbackPlacement !== 'below' && children.props.errorMessage === undefined) {
     props.errorMessage = options.error;
   }
   if (children.props.feedbackPlacement === undefined) {
@@ -289,19 +261,22 @@ export const FormField: React.FC<FormFieldProps> = ({
   children,
 }) => {
   const layoutFromContext = React.useContext(FormFieldLayoutContext);
-  const ink = React.useContext(FormSectionInkContext);
   const layout = layoutProp ?? layoutFromContext;
   const isSide = layout === 'side';
   const isInvalid = Boolean(invalid ?? error);
   const showErrorBelow = showError && feedbackPlacement === 'below' && Boolean(error);
   const trimmedHint = hint?.trim() ?? '';
   const showHintSlot = reserveHintSlot || Boolean(trimmedHint);
-  const control = applyFormFieldProps(children, { isInvalid, error, showError, feedbackPlacement });
+  const control = (
+    <FieldLabelProvider label={label}>
+      {applyFormFieldProps(children, { isInvalid, error, showError, feedbackPlacement })}
+    </FieldLabelProvider>
+  );
   const resolvedLabelClass = cn(
     isSide
-      ? 'min-w-0 flex-1 ps-[4px] text-[11px] font-normal leading-snug'
-      : 'text-xs font-normal uppercase tracking-wider ps-[4px]',
-    ink ? FORM_THEME_INK_LABEL_CLASS[ink] : 'text-slate-600',
+      ? 'min-w-0 flex-1 ps-[4px] text-xs font-normal leading-snug'
+      : 'text-xs font-normal ps-[4px]',
+    'text-slate-600',
     labelClassName,
   );
 
@@ -317,7 +292,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           aria-hidden={trimmedHint ? undefined : true}
         >
           {trimmedHint ? (
-            <FieldHintTooltip hint={trimmedHint} label={label} ink={ink} markdown={hintMarkdown} />
+            <FieldHintTooltip hint={trimmedHint} label={label} markdown={hintMarkdown} />
           ) : null}
         </span>
       ) : null}

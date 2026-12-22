@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { CreateRolePayload, RoleRecord, UpdateRolePayload } from '../contracts/roles/types';
 import { apiDelete, apiGet, apiPost, apiPut, type ApiListResponse } from '../client';
+import { refusedError } from '../mutationErrorMessage';
 import { RECORDS_LIST_QUERY_OPTIONS } from './recordsListQueryOptions';
 import { usersQueryKeys } from './users';
 
@@ -12,24 +13,15 @@ const rolesQueryKeys = {
   list: () => [...rolesQueryKeys.all, 'list'] as const,
 };
 
-const getRolesLoadErrorMessage = (data: unknown, fallback: string): string => {
-  if (!data || typeof data !== 'object') {
-    return fallback;
-  }
-
-  const payload = data as { error?: string };
-  return typeof payload.error === 'string' && payload.error.trim() ? payload.error : fallback;
-};
-
 async function fetchRolesList(signal?: AbortSignal): Promise<RoleRecord[]> {
   const { data, response } = await apiGet<ApiListResponse<RoleRecord>>('/api/roles', { signal });
 
   if (!response.ok) {
-    throw new Error(getRolesLoadErrorMessage(data, `Failed to load roles (HTTP ${response.status}).`));
+    throw refusedError(data, `Failed to load roles (HTTP ${response.status}).`);
   }
 
   if (!data.success) {
-    throw new Error(getRolesLoadErrorMessage(data, 'Failed to load roles.'));
+    throw refusedError(data, 'Failed to load roles.');
   }
 
   return (data.items ?? []) as RoleRecord[];

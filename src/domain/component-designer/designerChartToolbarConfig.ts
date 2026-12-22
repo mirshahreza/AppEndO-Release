@@ -172,14 +172,18 @@ export const resolveChartFilterStorePrefix = (nodeId: string): string => {
   return `chartQuery_${suffix}`;
 };
 
-export const buildDefaultChartToolbarConfig = (nodeId: string): DesignerChartToolbarConfig => {
+export const buildDefaultChartToolbarConfig = (
+  nodeId: string,
+  /** Translated by the caller; without it the runtime shows its own translated text. */
+  searchPlaceholder?: string,
+): DesignerChartToolbarConfig => {
   const prefix = resolveChartFilterStorePrefix(nodeId);
   return {
     enabled: true,
     runtimeEnabled: true,
     search: {
       enabled: true,
-      placeholder: 'chart data…',
+      ...(searchPlaceholder ? { placeholder: searchPlaceholder } : {}),
       storePath: `${prefix}.search`,
       apiParam: 'search',
       debounceMs: 300,
@@ -211,7 +215,7 @@ export const normalizeDesignerChartToolbarConfig = (
   if (config.search?.enabled === true) {
     normalized.search = {
       enabled: true,
-      placeholder: config.search.placeholder ?? 'chart data…',
+      ...(config.search.placeholder !== undefined ? { placeholder: config.search.placeholder } : {}),
       storePath: config.search.storePath ?? `${prefix}.search`,
       apiParam: config.search.apiParam ?? 'search',
       debounceMs: config.search.debounceMs ?? 300,

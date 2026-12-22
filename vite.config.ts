@@ -212,7 +212,7 @@ export default defineConfig(() => {
             // three and the spreadsheet libraries stay out of the shared first-load
             // chunk. Do not also park designerExportFileBuilders here: the shell
             // entry reaches that module, and grouping it with exceljs preloads
-            // the whole workbook library. The dynamic import of the builders
+            // the whole FortuneSheet chunk. The dynamic import of the builders
             // still loads the xlsx chunk only when an export runs.
             if (
               normalized.includes('/node_modules/three/')

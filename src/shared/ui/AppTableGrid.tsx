@@ -338,6 +338,7 @@ function wrapAppTableGridShell({
   margin,
   borderWidth,
   cellPaddingX,
+  cards = false,
   className,
   footer,
   scrollBody,
@@ -349,6 +350,8 @@ function wrapAppTableGridShell({
   margin?: number;
   borderWidth?: number;
   cellPaddingX?: number;
+  /** Rows show as bordered cards, so the default hero frame would be a second frame around them. */
+  cards?: boolean;
   className?: string;
   footer?: React.ReactNode;
   scrollBody: React.ReactNode;
@@ -357,7 +360,8 @@ function wrapAppTableGridShell({
   const resolvedChrome = resolveAppTableGridChrome(chrome);
   const isHeroChrome = resolvedChrome === 'hero';
   const marginPx = resolveAppTableGridChromeMarginPx(resolvedChrome, margin);
-  const borderWidthPx = resolveAppTableGridChromeBorderWidthPx(resolvedChrome, borderWidth);
+  const dropHeroFrame = cards && isHeroChrome && borderWidth === undefined;
+  const borderWidthPx = dropHeroFrame ? 0 : resolveAppTableGridChromeBorderWidthPx(resolvedChrome, borderWidth);
   const cellPaddingXPx = resolveAppTableGridCellPaddingXPx(cellPaddingX);
   const cellPxStyle = {
     ...appTableGridCellPaddingXStyle(cellPaddingXPx),
@@ -372,7 +376,7 @@ function wrapAppTableGridShell({
     <div
       className={cn(
         fillHost ? APP_TABLE_GRID_FILL_HOST_CLASS : APP_TABLE_GRID_CONTENT_HOST_CLASS,
-        needsChrome && APP_TABLE_GRID_JOINED_SHELL_CLASS,
+        needsChrome && !dropHeroFrame && APP_TABLE_GRID_JOINED_SHELL_CLASS,
       )}
       style={{
         ...cellPxStyle,
@@ -960,6 +964,7 @@ function AppTableGridColumnMode<TRow>({
           }}
           cardListHostClassName={cardListHostClassName}
           getCardRowActions={cardRowActionsResolver}
+          renderSelection={selectionEnabled ? columnsWithSelection.find((column) => column.id === SELECTION_COLUMN_ID)?.renderCell : undefined}
           cardActionsMaxVisible={resolvedCardActionsMaxVisible}
         />
       );
@@ -1184,6 +1189,7 @@ function AppTableGridColumnMode<TRow>({
     margin,
     borderWidth,
     cellPaddingX,
+    cards: isCardPresentation,
     className,
     footer,
     scrollBody,

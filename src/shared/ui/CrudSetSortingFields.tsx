@@ -1,6 +1,6 @@
 import React from 'react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import {
-  CRUD_SET_SORT_DIRECTION_LABELS,
   CRUD_SET_SORT_DIRECTIONS,
   crudSetColumnLabel,
   crudSetColumnSortable,
@@ -10,8 +10,11 @@ import {
   type CrudSetGridColumn,
   type CrudSetSortingConfig,
 } from '../../domain/component-designer/crudSetSpec';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 import { FormField } from './FormSection';
 import { UiSelect } from './HeroFieldControls';
+import { TEXT_MUTED_CLASS } from './neutralTones';
+import { cn } from '../../lib/utils';
 
 export type CrudSetSortingFieldsProps = {
   sorting: CrudSetSortingConfig;
@@ -31,6 +34,7 @@ export const CrudSetSortingFields: React.FC<CrudSetSortingFieldsProps> = ({
   fieldClassName,
   selectClassName,
 }) => {
+  const t = useOptionalCultureT();
   const spec = { columns: [...columns], sorting };
   const defaultField = crudSetSortingDefaultField(spec);
   const defaultDirection = crudSetSortingDefaultDirection(spec);
@@ -40,27 +44,31 @@ export const CrudSetSortingFields: React.FC<CrudSetSortingFieldsProps> = ({
   return (
     <>
       {!showFooter ? (
-        <p className="text-sm text-slate-500">
-          Footer sort lives on the paging footer. Column-header sort still follows each column.
+        <p className={cn('text-sm', TEXT_MUTED_CLASS)}>
+          {t('crudSet.fields.sorting.footerNote')}
         </p>
       ) : null}
-      <FormField label="Default sort field" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.sorting.defaultSortField')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
           value={defaultField}
           onChange={(event) => patch({ defaultField: event.target.value })}
-          ariaLabel="CRUD Set default sort field"
+          ariaLabel={t('crudSet.fields.sorting.defaultSortField')}
         >
           {fieldOptions.map((column) => (
             <option key={column.field} value={column.field}>
-              {crudSetColumnLabel(column)}
-              {crudSetColumnSortable(column) ? '' : ' (header sort off)'}
+              {crudSetColumnSortable(column)
+                ? crudSetColumnLabel(column)
+                : interpolateOperationsTemplate(
+                  t('crudSet.fields.sorting.headerSortOff'),
+                  { name: crudSetColumnLabel(column) },
+                )}
             </option>
           ))}
         </UiSelect>
       </FormField>
-      <FormField label="Default direction" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.sorting.defaultDirection')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -71,10 +79,10 @@ export const CrudSetSortingFields: React.FC<CrudSetSortingFieldsProps> = ({
               patch({ defaultDirection: next });
             }
           }}
-          ariaLabel="CRUD Set default sort direction"
+          ariaLabel={t('crudSet.fields.sorting.defaultDirection')}
         >
           {CRUD_SET_SORT_DIRECTIONS.map((item) => (
-            <option key={item} value={item}>{CRUD_SET_SORT_DIRECTION_LABELS[item]}</option>
+            <option key={item} value={item}>{t(`crudSet.fields.option.sortDirection.${item}`)}</option>
           ))}
         </UiSelect>
       </FormField>

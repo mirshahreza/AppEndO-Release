@@ -1,10 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { Bot, UserPlus } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import type { IdeaTeamModel, IdeaTeamPerson } from '../../../shared/api/contracts/idea-foundry/types';
 import {
   FORM_FIELD_ERROR_CLASS,
   FormSection,
+  QueryErrorPanel,
 } from '../../../shared/ui';
+import { TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
+import { cn } from '../../../lib/utils';
 import { IdeaPersonPickerDialog } from './IdeaPersonPickerDialog';
 import { IdeaTeamAddCard, IdeaTeamPersonCard } from './IdeaTeamPersonCard';
 import { IdeaTeamModelCard } from './IdeaTeamModelCard';
@@ -16,6 +20,10 @@ type IdeaTeamStepProps = {
   models: IdeaTeamModel[];
   availableModels: readonly IdeaTeamModel[];
   modelsLoading?: boolean;
+  /** Set when the model list could not be loaded, so an empty list is not shown as "none enabled". */
+  modelsLoadError?: string | null;
+  onRetryModels?: () => void;
+  modelsRetrying?: boolean;
   peopleError?: string | null;
   modelsError?: string | null;
   onChangeDecisionMaker: (person: IdeaTeamPerson) => void;
@@ -30,7 +38,7 @@ type IdeaTeamStepProps = {
 type PickerMode = 'decision-maker' | 'collaborators' | null;
 type ModelPickerMode = 'lead' | 'add' | null;
 
-const SECTION_TITLE_CLASS = 'text-slate-500';
+const SECTION_TITLE_CLASS = TEXT_MUTED_CLASS;
 const SECTION_BAR_CLASS = 'hidden';
 const TEAM_DIVIDER_CLASS = 'my-1 border-t border-border-subtle';
 
@@ -40,6 +48,9 @@ export const IdeaTeamStep: React.FC<IdeaTeamStepProps> = ({
   models,
   availableModels,
   modelsLoading = false,
+  modelsLoadError = null,
+  onRetryModels,
+  modelsRetrying = false,
   peopleError,
   modelsError,
   onChangeDecisionMaker,
@@ -50,6 +61,7 @@ export const IdeaTeamStep: React.FC<IdeaTeamStepProps> = ({
   onRemoveModel,
   onMakeLeadModel,
 }) => {
+  const t = useOptionalCultureT();
   const [picker, setPicker] = useState<PickerMode>(null);
   const [modelPicker, setModelPicker] = useState<ModelPickerMode>(null);
   const selectedModelIds = useMemo(() => new Set(models.map((model) => model.id)), [models]);
@@ -71,13 +83,13 @@ export const IdeaTeamStep: React.FC<IdeaTeamStepProps> = ({
   );
 
   return (
-    <div className="grid h-full min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-2 lg:items-stretch">
+    <div className="grid min-h-0 grid-cols-1 gap-4 lg:h-full lg:flex-1 lg:grid-cols-2 lg:items-stretch">
       <FormSection
-        title="Team members"
-        hint="Who makes the final call, and who else is on the idea."
+        title={t('ideaFoundry.team.people')}
+        hint={t('ideaFoundry.team.peopleHint')}
         accentBarClassName={SECTION_BAR_CLASS}
         titleClassName={SECTION_TITLE_CLASS}
-        className="flex h-full min-h-0 min-w-0 flex-col"
+        className="flex min-w-0 flex-col lg:h-full lg:min-h-0"
       >
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
           {decisionMaker ? (
@@ -88,7 +100,7 @@ export const IdeaTeamStep: React.FC<IdeaTeamStepProps> = ({
             />
           ) : (
             <IdeaTeamAddCard
-              label="Choose decision maker"
+              label={t('ideaFoundry.picker.chooseDecisionMaker')}
               onClick={() => setPicker('decision-maker')}
               icon={<UserPlus className="h-3.5 w-3.5" aria-hidden />}
             />
@@ -104,7 +116,7 @@ export const IdeaTeamStep: React.FC<IdeaTeamStepProps> = ({
             />
           ))}
           <IdeaTeamAddCard
-            label="Add collaborator"
+            label={t('ideaFoundry.team.addCollaborator')}
             onClick={() => setPicker('collaborators')}
             icon={<UserPlus className="h-3.5 w-3.5" aria-hidden />}
           />
@@ -113,19 +125,19 @@ export const IdeaTeamStep: React.FC<IdeaTeamStepProps> = ({
       </FormSection>
 
       <FormSection
-        title="Models"
-        hint="Which model leads, and which others join."
+        title={t('ideaFoundry.team.models')}
+        hint={t('ideaFoundry.team.modelsHint')}
         accentBarClassName={SECTION_BAR_CLASS}
         titleClassName={SECTION_TITLE_CLASS}
-        className="flex h-full min-h-0 min-w-0 flex-col"
+        className="flex min-w-0 flex-col lg:h-full lg:min-h-0"
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto" role="group" aria-label="Models">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto" role="group" aria-label={t('ideaFoundry.team.models')}>
           {modelsLoading && !leadModel ? (
-            <p className="text-sm font-medium text-slate-500">Loading models…</p>
+            <p role="status" className={cn('text-sm', TEXT_MUTED_CLASS)}>{t('ideaFoundry.team.loadingModels')}</p>
+          ) : modelsLoadError && availableModels.length === 0 && !leadModel ? (
+            <QueryErrorPanel message={modelsLoadError} onRetry={onRetryModels} isRetrying={modelsRetrying} />
           ) : !leadModel && availableModels.length === 0 ? (
-            <p className="text-sm font-medium text-slate-500">
-              No enabled chat models with a provider key. Turn one on in Settings → AI models.
-            </p>
+            <p className={cn('text-sm', TEXT_MUTED_CLASS)}>{t('ideaFoundry.team.noModels')}</p>
           ) : (
             <>
               {leadModel ? (
@@ -135,7 +147,9 @@ export const IdeaTeamStep: React.FC<IdeaTeamStepProps> = ({
                   onChange={leadCandidates.length > 0 ? () => setModelPicker('lead') : undefined}
                 />
               ) : null}
-              {leadModel ? <div role="separator" className={TEAM_DIVIDER_CLASS} /> : null}
+              {leadModel && (supportingModels.length > 0 || unselectedModels.length > 0) ? (
+                <div role="separator" className={TEAM_DIVIDER_CLASS} />
+              ) : null}
               {supportingModels.map((model) => (
                 <IdeaTeamModelCard
                   key={model.id}
@@ -145,9 +159,12 @@ export const IdeaTeamStep: React.FC<IdeaTeamStepProps> = ({
                   onRemove={() => onRemoveModel(model.id)}
                 />
               ))}
+              {modelsLoadError && availableModels.length === 0 ? (
+                <QueryErrorPanel message={modelsLoadError} onRetry={onRetryModels} isRetrying={modelsRetrying} className="!h-auto" />
+              ) : null}
               {unselectedModels.length > 0 ? (
                 <IdeaTeamAddCard
-                  label="Add model"
+                  label={t('ideaFoundry.team.addModel')}
                   onClick={() => setModelPicker('add')}
                   icon={<Bot className="h-3.5 w-3.5" aria-hidden />}
                 />
@@ -160,7 +177,7 @@ export const IdeaTeamStep: React.FC<IdeaTeamStepProps> = ({
 
       <IdeaPersonPickerDialog
         open={picker === 'decision-maker'}
-        title="Choose decision maker"
+        title={t('ideaFoundry.picker.chooseDecisionMaker')}
         multiple={false}
         excludedUserIds={new Set()}
         onClose={() => setPicker(null)}
@@ -172,7 +189,7 @@ export const IdeaTeamStep: React.FC<IdeaTeamStepProps> = ({
       />
       <IdeaPersonPickerDialog
         open={picker === 'collaborators'}
-        title="Add collaborators"
+        title={t('ideaFoundry.picker.addCollaborators')}
         multiple
         excludedUserIds={excludedUserIds}
         onClose={() => setPicker(null)}
@@ -183,7 +200,7 @@ export const IdeaTeamStep: React.FC<IdeaTeamStepProps> = ({
       />
       <IdeaTeamModelPickerDialog
         open={modelPicker === 'lead'}
-        title="Choose lead model"
+        title={t('ideaFoundry.picker.chooseLeadModel')}
         multiple={false}
         models={leadCandidates}
         onClose={() => setModelPicker(null)}

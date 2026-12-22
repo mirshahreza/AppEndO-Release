@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import Database from 'better-sqlite3';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Sequelize } from 'sequelize';
 import type { SchemaFieldInfo } from '../../../../utils/dataSourceSchemaIntrospection';
 import {
@@ -141,7 +141,89 @@ describe('EdgeSequelizeFactory sqlite smoke', () => {
     const options = buildSequelizeOptions(source);
     expect(options.dialect).toBe('postgres');
     expect((options.pool as { max?: number })?.max).toBe(25);
-    expect((options.pool as { min?: number; acquire?: number })?.min).toBe(4);
-    expect((options.pool as { acquire?: number })?.acquire).toBe(60_000);
+    expect((options.pool as { min?: number; acquire?: number; evict?: number })?.min).toBe(0);
+    expect((options.pool as { acquire?: number })?.acquire).toBe(20_000);
+    expect((options.pool as { evict?: number })?.evict).toBe(5_000);
+    expect(options.retry?.max).toBe(2);
+  });
+
+  it('sets edge SQL Server timeouts and deduplicates a cold open', async () => {
+    const source: StoredDataSource = {
+      id: 'ds_mssql_edge',
+      name: 'SQL',
+      type: 'SQL Server',
+      host: 'localhost',
+      port: 1433,
+      database: 'append',
+      username: 'sa',
+      password: 'secret',
+      status: 'connected',
+      isDefault: false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    const options = buildSequelizeOptions(source);
+    const dialectOptions = options.dialectOptions as { options?: { requestTimeout?: number; connectTimeout?: number } };
+    expect(dialectOptions.options?.requestTimeout).toBe(20_000);
+    expect(dialectOptions.options?.connectTimeout).toBe(60_000);
+    expect(options.retry?.max).toBe(2);
+
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sea0-dedupe-'));
+    dbPath = path.join(tmpDir, 'widgets.sqlite');
+    const sqlite = new Database(dbPath);
+    sqlite.exec('CREATE TABLE widgets (id INTEGER PRIMARY KEY, name TEXT NOT NULL);');
+    sqlite.close();
+    const sqliteSource: StoredDataSource = {
+      id: 'ds_sqlite_dedupe',
+      name: 'SQLite',
+      type: 'SQLite',
+      host: 'localhost',
+      port: 0,
+      database: dbPath,
+      status: 'connected',
+      isDefault: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    const factory = new EdgeSequelizeFactory({ getDataSources: () => [sqliteSource] });
+    let calls = 0;
+    const authenticate = vi.spyOn(Sequelize.prototype, 'authenticate').mockImplementation(async () => {
+      calls += 1;
+      await new Promise((resolve) => { setTimeout(resolve, 30); });
+    });
+    try {
+      const [left, right] = await Promise.all([
+        factory.getOrCreate(sqliteSource.id),
+        factory.getOrCreate(sqliteSource.id),
+      ]);
+      expect(left).toBe(right);
+      expect(calls).toBe(1);
+    } finally {
+      authenticate.mockRestore();
+    }
+  });
+
+  it('does not cache a failed cold open', async () => {
+    const source: StoredDataSource = {
+      id: 'ds_sqlite_fail',
+      name: 'SQLite',
+      type: 'SQLite',
+      host: 'localhost',
+      port: 0,
+      database: ':memory:',
+      status: 'connected',
+      isDefault: false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    const factory = new EdgeSequelizeFactory({ getDataSources: () => [source] });
+    const authenticate = vi.spyOn(Sequelize.prototype, 'authenticate')
+      .mockRejectedValueOnce(Object.assign(new Error('socket down'), { code: 'ESOCKET' }));
+    await expect(factory.getOrCreate(source.id)).rejects.toThrow('socket down');
+    authenticate.mockImplementation(async () => undefined);
+    const opened = await factory.getOrCreate(source.id);
+    expect(opened).toBeTruthy();
+    expect(await factory.getOrCreate(source.id)).toBe(opened);
+    authenticate.mockRestore();
   });
 });

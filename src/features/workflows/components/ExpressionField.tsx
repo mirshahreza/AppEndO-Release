@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { ReferencePickerInput } from './ReferencePickerInput';
 import { describeExpression, descriptorToExpression, parseLiteralInput } from './expressionUtils';
+import { isolateCode } from '../lib/isolateCode';
 import type { CanonicalExpression, ReferenceDescriptor } from '../types';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 
 /**
  * One expression-shaped field: type a literal value directly, or type `@` to open the doc 08
@@ -12,6 +14,8 @@ import type { CanonicalExpression, ReferenceDescriptor } from '../types';
  */
 export const ExpressionField: React.FC<{
   label: string;
+  /** Accessible name when the label is drawn elsewhere and `label` is empty. */
+  ariaLabel?: string;
   definitionId: number;
   value: CanonicalExpression | undefined;
   onChange: (expression: CanonicalExpression) => void;
@@ -20,7 +24,8 @@ export const ExpressionField: React.FC<{
   /** See `ReferencePickerInput`'s prop of the same name — threaded through unchanged. */
   getOutputFieldNames?: (nodeKey: string) => string[];
   getOutputFieldPaths?: (nodeKey: string) => string[][];
-}> = ({ label, definitionId, value, onChange, context, placeholder, getOutputFieldNames, getOutputFieldPaths }) => {
+}> = ({ label, ariaLabel, definitionId, value, onChange, context, placeholder, getOutputFieldNames, getOutputFieldPaths }) => {
+  const inputId = useId();
   const [text, setText] = useState(() => describeExpression(value).text);
 
   useEffect(() => {
@@ -39,8 +44,10 @@ export const ExpressionField: React.FC<{
 
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-[11px] font-semibold text-slate-700">{label}</label>
+      {label ? <label htmlFor={inputId} className={`text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>{label}</label> : null}
       <ReferencePickerInput
+        id={inputId}
+        ariaLabel={ariaLabel ?? label}
         definitionId={definitionId}
         value={text}
         onChange={handleChange}
@@ -49,7 +56,7 @@ export const ExpressionField: React.FC<{
         getOutputFieldNames={getOutputFieldNames}
         getOutputFieldPaths={getOutputFieldPaths}
       />
-      {placeholder ? <p className="text-[10px] text-slate-400">{placeholder}</p> : null}
+      {placeholder ? <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{isolateCode(placeholder)}</p> : null}
     </div>
   );
 };

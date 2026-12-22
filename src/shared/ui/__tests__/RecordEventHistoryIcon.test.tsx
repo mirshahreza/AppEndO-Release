@@ -8,7 +8,7 @@ import { recordEventHistoryFieldChromeToggle } from '../RecordEventHistoryIcon';
 vi.mock('../../../core/culture/CultureContext', () => ({
   useCultureT: () => (key: string, fallback?: string) => fallback ?? key,
   useOptionalCulture: () => null,
-  useOptionalCultureT: () => undefined,
+  useOptionalCultureT: () => (key: string) => key,
 }));
 
 describe('recordEventHistoryFieldChromeToggle', () => {

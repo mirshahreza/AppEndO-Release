@@ -6,6 +6,11 @@ import { transpileSandboxSource } from './sandboxTranspile';
 import { atomicWriteBinary, packageDirs, readPackageIndex } from '../../../core/packages/PackageFileStore';
 import { readObjectRegistry } from '../../domain/package-domain/objectRegistryRepository';
 import { getEnabledInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
+import {
+  bumpPackageApiRouteCache,
+  packageApiRouteCacheGeneration,
+} from '../../domain/package-domain/packageApiRouteCacheStamp';
+import { getRecordEventRequestScope } from '../../domain/client-context/requestAls';
 import type { ApiRegistryRecord } from '../../domain/package-domain/types';
 import {
   getPackageRuntimeRoot,
@@ -217,47 +222,37 @@ type CompiledApiRoute = {
   paramNames: string[];
 };
 
-// This middleware runs unscoped on EVERY HTTP request (not just /api/packages/*), so rebuilding
-// the route list from scratch here — readdir + parse every install-state.json + every
-// object-registry.json, then recompile a RegExp per API route — used to happen per request
-// regardless of path. Install-state/registry files only change on install/uninstall/enable/
-// disable/publish, so a signature built from each file's own mtime (stat only, no read+parse) is
-// a cheap, reliable staleness check: directory mtime alone isn't enough here because an in-place
-// overwrite of an existing file (as opposed to a create/rename) doesn't bump the *directory's*
-// mtime on Windows/most filesystems, only the file's own.
+const PACKAGE_API_ROUTE_CACHE_TTL_MS = 3_000;
+
 type CompiledApiRoutesCache = {
   routes: CompiledApiRoute[];
-  signature: string;
+  generation: number;
+  builtAt: number;
+  cwd: string;
 };
 
 let compiledApiRoutesCache: CompiledApiRoutesCache | null = null;
 
-function computeDirFilesSignature(dirPath: string): string {
-  let fileNames: string[];
-  try {
-    fileNames = fs.readdirSync(dirPath).sort();
-  } catch {
-    return '';
-  }
-  const parts: string[] = [];
-  for (const fileName of fileNames) {
-    try {
-      const stat = fs.statSync(path.join(dirPath, fileName));
-      parts.push(`${fileName}:${stat.mtimeMs}`);
-    } catch {
-      // File removed between readdir and stat — ignore, next call will reconcile.
-    }
-  }
-  return parts.join(',');
-}
+type RequestRouteMemo = { key: string; match: PackageApiRouteMatch | null };
 
-function computeApiRoutesCacheSignature(): string {
-  return `${computeDirFilesSignature(packageDirs.installed)}|${computeDirFilesSignature(packageDirs.objects)}`;
+const requestRouteMemo = new WeakMap<object, RequestRouteMemo>();
+
+/** Install, enable, disable, and uninstall bump this from the repositories that write the files. */
+export function invalidatePackageApiRouteCache(): void {
+  bumpPackageApiRouteCache();
+  compiledApiRoutesCache = null;
 }
 
 function listCompiledApiRoutes(): CompiledApiRoute[] {
-  const signature = computeApiRoutesCacheSignature();
-  if (compiledApiRoutesCache && compiledApiRoutesCache.signature === signature) {
+  const generation = packageApiRouteCacheGeneration();
+  const cwd = process.cwd();
+  const now = Date.now();
+  if (
+    compiledApiRoutesCache
+    && compiledApiRoutesCache.generation === generation
+    && compiledApiRoutesCache.cwd === cwd
+    && now - compiledApiRoutesCache.builtAt < PACKAGE_API_ROUTE_CACHE_TTL_MS
+  ) {
     return compiledApiRoutesCache.routes;
   }
 
@@ -285,19 +280,17 @@ function listCompiledApiRoutes(): CompiledApiRoute[] {
     }
   }
 
-  compiledApiRoutesCache = { routes, signature };
+  compiledApiRoutesCache = { routes, generation, builtAt: now, cwd };
   return routes;
 }
 
-export function resolvePackageApiRoute(method: string, pathname: string): PackageApiRouteMatch | null {
-  const normalizedPath = normalizeRequestPath(pathname);
+function matchCompiledRoute(method: string, normalizedPath: string): PackageApiRouteMatch | null {
   if (isPluginManagementApiPath(normalizedPath)) {
     return null;
   }
 
-  const normalizedMethod = method.toUpperCase();
   for (const route of listCompiledApiRoutes()) {
-    if (route.api.method !== normalizedMethod) continue;
+    if (route.api.method !== method) continue;
     const match = normalizedPath.match(route.pathRegex);
     if (!match) continue;
 
@@ -315,6 +308,21 @@ export function resolvePackageApiRoute(method: string, pathname: string): Packag
   }
 
   return null;
+}
+
+export function resolvePackageApiRoute(method: string, pathname: string): PackageApiRouteMatch | null {
+  const normalizedPath = normalizeRequestPath(pathname);
+  const normalizedMethod = method.toUpperCase();
+  const memoKey = `${normalizedMethod}:${normalizedPath}`;
+  const req = getRecordEventRequestScope()?.req;
+  if (req) {
+    const memo = requestRouteMemo.get(req);
+    if (memo?.key === memoKey) return memo.match;
+  }
+
+  const match = matchCompiledRoute(normalizedMethod, normalizedPath);
+  if (req) requestRouteMemo.set(req, { key: memoKey, match });
+  return match;
 }
 
 function readApiHandlerSource(packageId: string, version: string, entry: string): string | null {

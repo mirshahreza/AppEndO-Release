@@ -1,17 +1,31 @@
 import React from 'react';
-import { Plug, Save, X } from 'lucide-react';
+import { CheckCircle2, Fingerprint, Loader2, Plug, Save } from 'lucide-react';
 import type { IdentityProviderConfig } from '../../../../shared/api/contracts/auth/identityProviders';
+import { buildDefaultIdentityProviderRedirectUri } from './constants';
 import { cn } from '../../../../lib/utils';
-import { AppButton, CreateEditModalShell, FeatureToggleField } from '../../../../shared/ui';
+import { AppButton, CreateEditModalShell, FeatureToggleField, FormSection } from '../../../../shared/ui';
 import { UiInput } from '../../../../shared/ui/HeroFieldControls';
+import { BORDER_DEFAULT_CLASS } from '../../../../shared/ui/neutralTones';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import {
   SETTINGS_CONTROL_CLASS,
   SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS,
   SETTINGS_FORM_GROUP_BODY_STACK_CLASS,
   SettingsDisabledFieldset,
   SettingsField,
-  SettingsFormGroup,
 } from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  isolateText,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
+
+export type IdentityProviderTestResult = { ok: boolean; text: string };
+
+const TOP_BAND_CLASS = cn('border-b bg-slate-50/80 px-[15px] py-3', BORDER_DEFAULT_CLASS);
 
 type Props = {
   open: boolean;
@@ -20,6 +34,8 @@ type Props = {
   formError: string;
   isSaving: boolean;
   isTesting?: boolean;
+  /** Outcome of the last connection test, shown in the dialog. */
+  testResult?: IdentityProviderTestResult | null;
   onClose: () => void;
   onChange: (next: IdentityProviderConfig) => void;
   onSave: () => void;
@@ -33,21 +49,24 @@ export const IdentityProviderFormModal: React.FC<Props> = ({
   formError,
   isSaving,
   isTesting = false,
+  testResult = null,
   onClose,
   onChange,
   onSave,
   onTest,
 }) => {
+  const t = useSettingsFormT();
   if (!open) return null;
 
   const fieldsDisabled = !form.enabled;
   const showIssuerUrl = form.kind === 'microsoft-oauth' || form.kind === 'oidc-generic';
   const issuerHint = form.kind === 'microsoft-oauth'
-    ? 'Example: https://login.microsoftonline.com/common/v2.0 (or organizations / your-tenant-id)'
-    : 'Issuer URL from your IdP (e.g. https://your-org.okta.com/oauth2/default or Keycloak realm URL)';
+    ? t('settings.forms.identity.form.issuerHintMicrosoft', { url: isolateText('https://login.microsoftonline.com/common/v2.0') })
+    : t('settings.forms.identity.form.issuerHintOidc', { url: isolateText('https://your-org.okta.com/oauth2/default') });
   const redirectHint = form.id.trim()
-    ? `${typeof window !== 'undefined' ? window.location.origin : 'https://your-host'}/api/auth/oauth/${form.id.trim()}/callback`
-    : 'Set provider credentials, then register this callback URL in the OAuth app.';
+    ? t('settings.forms.identity.form.redirectHint', { url: isolateText(buildDefaultIdentityProviderRedirectUri(form.id.trim())) })
+    : undefined;
+  const title = t('settings.forms.identity.form.title', { name: isolateText(form.label || t('settings.forms.identity.form.unnamed')) });
 
   const update = <K extends keyof IdentityProviderConfig>(key: K, value: IdentityProviderConfig[K]) => {
     onChange({ ...form, [key]: value });
@@ -56,121 +75,140 @@ export const IdentityProviderFormModal: React.FC<Props> = ({
   return (
     <CreateEditModalShell
       size="2xl"
-      title={`Configure ${form.label || 'Identity Provider'}`}
-      onClose={onClose}
-      onBackdropClick={onClose}
+      title={<SettingsDialogTitle icon={<Fingerprint className="h-4 w-4 text-indigo-600" />}>{title}</SettingsDialogTitle>}
+      ariaLabel={title}
+      {...settingsDialogCloseProps(isSaving, onClose)}
+      onBackdropClick={isSaving ? undefined : onClose}
       footer={(
-        <div className="flex items-center justify-between gap-2">
+        <>
           {mode === 'edit' && onTest ? (
-            <AppButton intent="utility" onClick={onTest} disabled={isSaving || isTesting || fieldsDisabled}>
-              <Plug className="h-3.5 w-3.5" />
-              {isTesting ? 'Testing…' : 'Test connection'}
+            <AppButton
+              intent="utility"
+              size="sm"
+              className="me-auto"
+              onClick={onTest}
+              disabled={isSaving || isTesting || fieldsDisabled}
+              aria-busy={isTesting || undefined}
+            >
+              {isTesting
+                ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                : <Plug className="h-3.5 w-3.5" aria-hidden />}
+              {t(isTesting ? 'settings.dialog.testing' : 'actions.testConnection')}
             </AppButton>
-          ) : (
-            <span />
-          )}
-          <div className="flex justify-end gap-2">
-            <AppButton intent="cancel" onClick={onClose} disabled={isSaving}>
-              <X className="h-3.5 w-3.5" />
-              Cancel
-            </AppButton>
-            <AppButton intent="primary" onClick={onSave} disabled={isSaving}>
-              <Save className="h-3.5 w-3.5" />
-              Save
-            </AppButton>
-          </div>
-        </div>
+          ) : null}
+          <SettingsDialogCancelButton onClick={onClose} disabled={isSaving} />
+          <SettingsDialogSubmitButton
+            onClick={onSave}
+            isBusy={isSaving}
+            icon={<Save className="h-3.5 w-3.5" aria-hidden />}
+            label={t('actions.save')}
+          />
+        </>
       )}
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
-        {formError ? (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{formError}</div>
-        ) : null}
-
         <div className="-mx-[15px] -mt-[15px] flex flex-col">
-          <section className="border-b border-slate-200 bg-slate-50/80 px-[15px] py-3">
+          <section className={TOP_BAND_CLASS}>
             <FeatureToggleField
               id="identity-provider-enabled"
               checked={form.enabled}
               onChange={(checked) => update('enabled', checked)}
-              title="Enabled"
-              description="When enabled, this provider appears on the login page and accepts OAuth sign-in. When disabled, saved credentials are kept but the provider is hidden and sign-in is blocked."
+              title={t('settings.ui.enabled')}
+              description={t('settings.forms.identity.form.enabledHint')}
             />
           </section>
 
-          <section className={cn('border-b border-slate-200 bg-slate-50/80 px-[15px] py-3', fieldsDisabled && 'opacity-60')}>
+          <section className={cn(TOP_BAND_CLASS, fieldsDisabled && 'opacity-60')}>
             <FeatureToggleField
               id="identity-provider-auto-provision"
               checked={form.autoProvision}
               disabled={fieldsDisabled}
               onChange={(checked) => update('autoProvision', checked)}
-              title="Auto-provision new users"
-              description="When on, a first-time sign-in with this provider creates a platform user (using Default Role ID below) and links the external identity. When off, only users who already have a linked account can sign in; new external identities are rejected with a no-account error."
+              title={t('settings.forms.identity.form.autoProvision')}
+              description={t('settings.forms.identity.form.autoProvisionHint')}
             />
           </section>
         </div>
 
-        <SettingsFormGroup
-          title="OAuth credentials"
-          sectionId="identity-providers"
-          divided
-          titleInfo="Client credentials and callback URL registered with the identity provider."
+        <SettingsDialogError message={formError} />
+        {testResult?.ok ? (
+          <p role="status" className="flex items-start gap-1.5 text-xs font-semibold text-emerald-700">
+            <CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+            <bdi>{testResult.text}</bdi>
+          </p>
+        ) : <SettingsDialogError message={testResult?.text} />}
+
+        <FormSection
+          title={t('settings.forms.identity.form.credentials')}
+          hint={t('settings.forms.identity.form.credentialsHint')}
         >
           <SettingsDisabledFieldset disabled={fieldsDisabled}>
             <div className={SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS}>
-              <SettingsField label="Label">
-                <UiInput size="sm" className={SETTINGS_CONTROL_CLASS} value={form.label} onChange={(event) => update('label', event.target.value)} />
+              <SettingsField label={t('columns.common.label')}>
+                <UiInput size="sm" className={SETTINGS_CONTROL_CLASS} ariaLabel={t('columns.common.label')} value={form.label} onChange={(event) => update('label', event.target.value)} />
               </SettingsField>
               <SettingsField
-                label="Default Role ID"
-                labelInfo="Role assigned when auto-provisioning new users from this provider."
+                label={t('settings.forms.identity.form.defaultRole')}
+                labelInfo={t('settings.forms.identity.form.defaultRoleHint')}
               >
                 <UiInput
+                  dir="ltr"
                   size="sm"
                   className={SETTINGS_CONTROL_CLASS}
+                  autoDir={false}
+                  ariaLabel={t('settings.forms.identity.form.defaultRole')}
                   value={form.defaultRoleId ?? ''}
                   onChange={(event) => update('defaultRoleId', event.target.value)}
                 />
               </SettingsField>
-              <SettingsField label="Client ID">
-                <UiInput size="sm" className={SETTINGS_CONTROL_CLASS} value={form.clientId ?? ''} onChange={(event) => update('clientId', event.target.value)} />
+              <SettingsField label={t('settings.forms.identity.form.clientId')}>
+                <UiInput dir="ltr" size="sm" className={SETTINGS_CONTROL_CLASS} autoDir={false} ariaLabel={t('settings.forms.identity.form.clientId')} value={form.clientId ?? ''} onChange={(event) => update('clientId', event.target.value)} />
               </SettingsField>
               <SettingsField
-                label="Client Secret"
-                labelInfo={mode === 'edit' ? 'Leave blank to keep the stored secret.' : undefined}
+                label={t('settings.forms.identity.form.clientSecret')}
+                labelInfo={mode === 'edit' ? t('settings.forms.identity.form.clientSecretKeep') : undefined}
               >
                 <UiInput
+                  dir={form.clientSecret ? 'ltr' : undefined}
                   size="sm"
                   className={SETTINGS_CONTROL_CLASS}
                   type="password"
                   value={form.clientSecret ?? ''}
-                  placeholder={mode === 'edit' ? 'Leave blank to keep existing secret' : ''}
+                  ariaLabel={t('settings.forms.identity.form.clientSecret')}
+                  autoComplete="off"
+                  placeholder={mode === 'edit' ? t('settings.forms.identity.form.clientSecretKeep') : ''}
                   onChange={(event) => update('clientSecret', event.target.value)}
                 />
               </SettingsField>
             </div>
 
-            <SettingsField label="Redirect URI" hint={redirectHint} labelBand={false}>
+            <SettingsField label={t('settings.forms.identity.form.redirectUri')} hint={redirectHint} labelBand={false}>
               <UiInput
+                dir="ltr"
                 size="sm"
                 className={SETTINGS_CONTROL_CLASS}
+                autoDir={false}
+                ariaLabel={t('settings.forms.identity.form.redirectUri')}
                 value={form.redirectUri ?? ''}
                 onChange={(event) => update('redirectUri', event.target.value)}
               />
             </SettingsField>
 
             {showIssuerUrl ? (
-              <SettingsField label="Issuer URL" hint={issuerHint} labelBand={false}>
+              <SettingsField label={t('settings.forms.identity.form.issuerUrl')} hint={issuerHint} labelBand={false}>
                 <UiInput
+                  dir="ltr"
                   size="sm"
                   className={SETTINGS_CONTROL_CLASS}
+                  autoDir={false}
+                  ariaLabel={t('settings.forms.identity.form.issuerUrl')}
                   value={form.issuerUrl ?? ''}
                   onChange={(event) => update('issuerUrl', event.target.value)}
                 />
               </SettingsField>
             ) : null}
           </SettingsDisabledFieldset>
-        </SettingsFormGroup>
+        </FormSection>
       </div>
     </CreateEditModalShell>
   );

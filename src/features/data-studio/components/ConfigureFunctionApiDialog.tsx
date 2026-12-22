@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Save, Settings, X } from 'lucide-react';
-import { useCultureT } from '../../../core/culture/CultureContext';
-import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
+import { Loader2, Save, Settings, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import type { FunctionAccessControl } from '../../../shared/api/contracts/server-functions/accessControl';
 import { buildBuiltinFunctionMetadataPayload, buildManagedFunctionPayload } from '../../../shared/api/contracts/server-functions/mappers';
 import { isPackageServerFunction } from '../../../shared/api/contracts/server-functions/packageFunctions';
@@ -18,6 +18,8 @@ import {
   ServerFunctionHooksModal,
   ServerFunctionSettingsForm,
 } from '../../../shared/ui';
+import { DialogErrorText, DialogHeaderTitle, ignoreClose } from './DialogParts';
+import { formatActionError } from '../lib/dialogMessage';
 
 export type ConfigureFunctionApiMode = 'settings' | 'access' | 'hooks';
 
@@ -81,7 +83,7 @@ export const ConfigureFunctionApiDialog: React.FC<ConfigureFunctionApiDialogProp
   onClose,
   onSaved,
 }) => {
-  const t = useCultureT();
+  const t = useOptionalCultureT();
   const updateBuiltinMutation = useUpdateBuiltinServerFunctionMutation();
   const updateFunctionMutation = useUpdateServerFunctionMutation();
   const [draft, setDraft] = useState<ServerFunctionItem | null>(null);
@@ -103,12 +105,12 @@ export const ConfigureFunctionApiDialog: React.FC<ConfigureFunctionApiDialogProp
   const packageSourceLabel = draft && isPackage ? resolvePackageBadgeLabel(draft) : null;
 
   const persistDraft = async (): Promise<boolean> => {
-    if (!draft) {
+    if (!draft || isSubmitting) {
       return false;
     }
     setError(null);
     if (isPackage) {
-      setError('Package APIs cannot store settings from Data Studio.');
+      setError(t('dataStudio.functionApi.packageLocked'));
       return false;
     }
 
@@ -119,7 +121,7 @@ export const ConfigureFunctionApiDialog: React.FC<ConfigureFunctionApiDialogProp
           payload: buildBuiltinFunctionMetadataPayload(draft),
         });
         if (!response.ok || !data.success) {
-          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to save API.');
+          throw new Error(typeof data.error === 'string' ? data.error : t('dataStudio.functionApi.saveFailed'));
         }
       } else {
         const { response, data } = await updateFunctionMutation.mutateAsync({
@@ -127,15 +129,12 @@ export const ConfigureFunctionApiDialog: React.FC<ConfigureFunctionApiDialogProp
           payload: buildManagedFunctionPayload(draft),
         });
         if (!response.ok || !data.success) {
-          throw new Error(typeof data.error === 'string' ? data.error : 'Failed to save API.');
+          throw new Error(typeof data.error === 'string' ? data.error : t('dataStudio.functionApi.saveFailed'));
         }
       }
       return true;
     } catch (saveError) {
-      const message = isApiError(saveError)
-        ? formatApiErrorMessage(saveError)
-        : (saveError instanceof Error ? saveError.message : 'Failed to save API.');
-      setError(message);
+      setError(formatActionError(saveError, t, 'dataStudio.functionApi.saveFailed'));
       return false;
     }
   };
@@ -149,12 +148,12 @@ export const ConfigureFunctionApiDialog: React.FC<ConfigureFunctionApiDialogProp
     setDraft((current) => (current ? { ...current, ...updates } : current));
   };
 
-  const handleSave = async (successText: string) => {
+  const handleSave = async (savedKey: string) => {
     const saved = await persistDraft();
     if (!saved) {
       return;
     }
-    onSaved?.(successText);
+    onSaved?.(interpolateOperationsTemplate(t(savedKey), { path: draft.path }));
     onClose();
   };
 
@@ -167,9 +166,9 @@ export const ConfigureFunctionApiDialog: React.FC<ConfigureFunctionApiDialogProp
         disabled={isPackage || isSubmitting}
         isSaving={isSubmitting}
         error={error}
-        onClose={isSubmitting ? () => undefined : onClose}
+        onClose={isSubmitting ? ignoreClose : onClose}
         onChange={(accessControl: FunctionAccessControl) => updateDraft({ accessControl })}
-        onSave={() => { void handleSave(`Access saved for ${draft.path}`); }}
+        onSave={() => { void handleSave('dataStudio.functionApi.accessSaved'); }}
       />
     );
   }
@@ -182,46 +181,45 @@ export const ConfigureFunctionApiDialog: React.FC<ConfigureFunctionApiDialogProp
         hooks={draft.hooks ?? {}}
         metadataJson={draft.metadataJson}
         disabled={isPackage || isSubmitting}
-        onClose={isSubmitting ? () => undefined : onClose}
+        onClose={isSubmitting ? ignoreClose : onClose}
         onChange={(hooks) => updateDraft({ hooks })}
-        onSave={() => { void handleSave(`Hooks saved for ${draft.path}`); }}
+        onSave={() => { void handleSave('dataStudio.functionApi.hooksSaved'); }}
       />
     );
   }
 
+  const title = interpolateOperationsTemplate(t('serverFunctions.settings.title'), { path: titlePath });
+
   return (
     <CreateEditModalShell
       size="3xl"
-      shellClassName="min-h-[600px]"
-      title={(
-        <span className="inline-flex items-center gap-2">
-          <Settings className="h-4 w-4 text-primary-500" />
-          <span>{t('serverFunctions.settings.title').replace('{path}', titlePath)}</span>
-        </span>
-      )}
-      onClose={isSubmitting ? () => undefined : onClose}
-      onBackdropClick={isSubmitting ? () => undefined : onClose}
-      bodyClassName="space-y-6 overflow-y-auto max-h-[70vh]"
+      ariaLabel={title}
+      title={<DialogHeaderTitle icon={Settings} title={t('dataStudio.functionApi.settingsTitle')} name={titlePath} />}
+      closeOnEscape={!isSubmitting}
+      showCloseButton={!isSubmitting}
+      onClose={isSubmitting ? ignoreClose : onClose}
+      onBackdropClick={isSubmitting ? ignoreClose : onClose}
+      bodyClassName="flex flex-col gap-3"
       footer={(
         <>
           <AppButton intent="cancel" size="sm" disabled={isSubmitting} onClick={onClose}>
             <X className="h-3.5 w-3.5" />
-            Cancel
+            {t('actions.cancel')}
           </AppButton>
           <AppButton
             intent="primary"
             size="sm"
             disabled={isSubmitting || isPackage}
-            onClick={() => { void handleSave(`Settings saved for ${draft.path}`); }}
+            onClick={() => { void handleSave('dataStudio.functionApi.settingsSaved'); }}
           >
-            <Save className="h-3.5 w-3.5" />
-            {t('serverFunctions.settings.save')}
+            {isSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            {t(isSubmitting ? 'actions.saving' : 'serverFunctions.settings.save')}
           </AppButton>
         </>
       )}
     >
       {error ? (
-        <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>
+        <DialogErrorText>{error}</DialogErrorText>
       ) : null}
       <ServerFunctionSettingsForm
         targetFn={draft}

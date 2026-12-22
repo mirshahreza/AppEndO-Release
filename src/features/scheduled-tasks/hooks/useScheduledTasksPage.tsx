@@ -9,6 +9,7 @@ import {
   useSchedulerSnapshotQuery,
   useUpdateScheduledTaskMutation,
 } from '../../../shared/api/queries/scheduler';
+import { assertMutationAccepted, formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
 import type {
   MissedRunPolicy,
@@ -93,8 +94,12 @@ export function useScheduledTasksPage() {
   const [form, setForm] = useState<ScheduledTaskEntry>(EMPTY_TASK_FORM);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const [deleteTarget, setDeleteTarget] = useState<ScheduledTaskGridRow | null>(null);
+  const [deleteTarget, setDeleteTargetRow] = useState<ScheduledTaskGridRow | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const setDeleteTarget = useCallback((task: ScheduledTaskGridRow | null) => {
+    setDeleteError(null);
+    setDeleteTargetRow(task);
+  }, []);
   const [runningTaskId, setRunningTaskId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -184,7 +189,7 @@ export function useScheduledTasksPage() {
       }
       setShowModal(false);
     } catch (error) {
-      setFormError(isApiError(error) ? formatApiErrorMessage(error) : t(operationsKey('scheduler.toast.saveFailed')));
+      setFormError(formatDeleteErrorMessage(error, t, operationsKey('scheduler.saveFailed')));
     }
   };
 
@@ -274,11 +279,12 @@ export function useScheduledTasksPage() {
     if (!deleteTarget) return;
     setDeleteError(null);
     try {
-      await deleteTaskMutation.mutateAsync(deleteTarget.id);
+      const { data, response } = await deleteTaskMutation.mutateAsync(deleteTarget.id);
+      assertMutationAccepted(data, response, 'Failed to delete task.');
       setDeleteTarget(null);
       showToast('success', t(operationsKey('scheduler.toast.deleted')));
     } catch (error) {
-      setDeleteError(isApiError(error) ? formatApiErrorMessage(error) : t(operationsKey('scheduler.toast.deleteFailed')));
+      setDeleteError(formatDeleteErrorMessage(error, t, operationsKey('scheduler.toast.deleteFailed')));
     }
   };
 
@@ -332,6 +338,7 @@ export function useScheduledTasksPage() {
     deleteTarget,
     setDeleteTarget,
     deleteError,
+    isDeleting: deleteTaskMutation.isPending,
     confirmDelete,
     toast,
   };

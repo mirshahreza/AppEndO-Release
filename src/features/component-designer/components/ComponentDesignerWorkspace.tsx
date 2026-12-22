@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { AppRouteLoading } from '../../../components/AppRouteLoading';
 import { STUDIO_MOUNT_ID } from '../../../shared/api/contracts/platform/mountConstants';
 import { createComponentDesignerVersion } from '../../../shared/api/queries/component-designer';
@@ -47,6 +48,7 @@ function resolveComponentDesignerMountId(pathname: string, mountIdFromContext: s
 }
 
 export const ComponentDesignerWorkspace: React.FC = () => {
+  const t = useOptionalCultureT();
   const page = useComponentDesignerPage();
   const navigate = useNavigate();
   const location = useLocation();
@@ -133,43 +135,34 @@ export const ComponentDesignerWorkspace: React.FC = () => {
     bindingDefinitions: Parameters<typeof createComponentDesignerVersion>[0]['bindingDefinitions'];
     workspace?: Parameters<typeof createComponentDesignerVersion>[0]['workspace'];
   }) => {
-    setIsCreatingDraft(true);
-    try {
-      const draft = await createComponentDesignerVersion({
+    const draft = await createComponentDesignerVersion({
+      name: input.name,
+      folder: input.folder,
+      tags: input.tags,
+      document: {
+        ...input.document,
         name: input.name,
-        folder: input.folder,
-        tags: input.tags,
-        document: {
-          ...input.document,
-          name: input.name,
-        },
-        bindingDefinitions: input.bindingDefinitions,
-        workspace: input.workspace,
-      });
-      page.handleRefreshComponents();
-      page.flashToolbarStatus('Component created.');
-      navigateToLive(draft);
-    } catch (error) {
-      page.flashToolbarStatus(
-        (error as Error).message || 'Could not create the component. Check your connection and try again.',
-        'error',
-      );
-    } finally {
-      setIsCreatingDraft(false);
-    }
-  }, [navigateToLive, page]);
+      },
+      bindingDefinitions: input.bindingDefinitions,
+      workspace: input.workspace,
+    });
+    page.handleRefreshComponents();
+    page.flashToolbarStatus(t('designer.createWizard.created'));
+    navigateToLive(draft);
+  }, [navigateToLive, page, t]);
 
-  const handleCreateWizardComplete = useCallback((result: CreateComponentWizardResult) => {
+  /** Rejects when the create request fails; the wizard stays open and shows the error. */
+  const handleCreateWizardComplete = useCallback(async (result: CreateComponentWizardResult) => {
     const identity = result.identity;
     const name = identity.name.trim();
     if (!name) {
-      page.flashToolbarStatus('Component name is required.', 'error');
+      page.flashToolbarStatus(t('designer.draft.nameRequired'), 'error');
       return;
     }
 
     if (result.kind === 'form') {
       const built = buildAutoFormDocument(result.config);
-      void createDraftAndOpenLive({
+      await createDraftAndOpenLive({
         name,
         folder: DEFAULT_DRAFT_FOLDER,
         tags: identity.tags,
@@ -181,7 +174,7 @@ export const ComponentDesignerWorkspace: React.FC = () => {
 
     if (result.kind === 'grid') {
       const built = buildAutoTableDocument(result.config);
-      void createDraftAndOpenLive({
+      await createDraftAndOpenLive({
         name,
         folder: DEFAULT_DRAFT_FOLDER,
         tags: identity.tags,
@@ -193,7 +186,7 @@ export const ComponentDesignerWorkspace: React.FC = () => {
 
     if (result.kind === 'crud-set') {
       const built = buildCrudSetDocument(result.spec);
-      void createDraftAndOpenLive({
+      await createDraftAndOpenLive({
         name,
         folder: DEFAULT_DRAFT_FOLDER,
         tags: identity.tags,
@@ -205,7 +198,7 @@ export const ComponentDesignerWorkspace: React.FC = () => {
 
     const presetId: NewLayoutPresetId = result.kind === 'templates' ? result.presetId : 'blank';
     const { state } = createStateFromNewLayoutPreset(presetId);
-    void createDraftAndOpenLive({
+    await createDraftAndOpenLive({
       name,
       folder: DEFAULT_DRAFT_FOLDER,
       tags: identity.tags,
@@ -213,7 +206,7 @@ export const ComponentDesignerWorkspace: React.FC = () => {
       bindingDefinitions: state.bindingDefinitions,
       workspace: { viewport: state.viewport },
     });
-  }, [createDraftAndOpenLive, page]);
+  }, [createDraftAndOpenLive, page, t]);
 
   // Legacy query params (?path= / ?newDraft=) → Live Designer or list.
   useEffect(() => {

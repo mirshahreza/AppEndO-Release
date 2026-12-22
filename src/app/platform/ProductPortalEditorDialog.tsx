@@ -1,4 +1,5 @@
 import React from 'react';
+import { SquarePen } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import type { PlatformRouteBinding, PlatformRuntimeConfig } from '../../shared/api/contracts/platform/types';
@@ -8,9 +9,11 @@ import {
   SITE_PORTAL_SEGMENT,
   STUDIO_PORTAL_SEGMENT,
 } from '../../shared/api/contracts/platform/mountConstants';
-import { useOptionalCulture } from '../../core/culture/CultureContext';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { lookupEmbeddedEnglish } from '../../core/culture/embeddedTranslationBundles';
 import { resolveNavLabel } from '../../core/culture/cultureShellKeys';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
+import { NavigationIcon } from '../../shared/lib/navigationIcons/NavigationIcon';
 import { CreateEditModalShell } from '../../shared/ui/CreateEditModalShell';
 import { DynamicOutlet } from './DynamicOutlet';
 import { resolveRouteBindingForPortalRemainder } from './platformConfigHelpers';
@@ -79,7 +82,8 @@ export function resolveProductPortalEditorDialogTitle(input: {
 }): string {
   const cleanPath = input.pathname.split(/[?#]/)[0] ?? '';
   const isCreate = /\/new\/?$/.test(cleanPath);
-  const fallback = input.fallbackTitle?.trim() || (isCreate ? 'New' : 'Edit');
+  const translate = input.t ?? lookupEmbeddedEnglish;
+  const fallback = input.fallbackTitle?.trim() || translate(isCreate ? 'actions.new' : 'actions.edit');
   return resolveNavLabel(input.t, input.pageKey, fallback);
 }
 
@@ -89,16 +93,21 @@ export const ProductPortalEditorDialog: React.FC<{
 }> = ({ binding, listPath }) => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const culture = useOptionalCulture();
+  const t = useOptionalCultureT();
   const title = resolveProductPortalEditorDialogTitle({
     pageKey: binding.pageKey,
     pathname,
-    t: culture?.t,
+    t,
     fallbackTitle: binding.nav?.label,
   });
   return (
     <CreateEditModalShell
-      title={title}
+      title={(
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <NavigationIcon iconRef={binding.nav?.icon} className="h-4 w-4 shrink-0" fallback={SquarePen} />
+          <span className="truncate">{title}</span>
+        </span>
+      )}
       ariaLabel={title}
       size="maximized"
       onClose={() => navigate(listPath)}

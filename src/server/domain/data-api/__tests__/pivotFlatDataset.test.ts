@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Sequelize, QueryTypes } from 'sequelize';
+import { DataTypes, Sequelize, QueryTypes } from 'sequelize';
 import { parsePivotSpec } from '../../../../shared/api/contracts/data-api';
 import { compileJsonExtractionSql, parseJsonPathSegments } from '../jsonFieldExtraction';
 import { groupedRowsToPivotResult, pivotFlatDataset, pivotSequelizeDataset } from '../pivotFlatDataset';
@@ -119,5 +119,36 @@ describe('pivotSequelizeDataset', () => {
     expect(captured?.group).toEqual(['status']);
     expect(captured?.order).toEqual([['status', 'ASC']]);
     expect(captured?.limit).toBe(10001);
+  });
+
+  it('groups a date axis by its grain, not by every timestamp', async () => {
+    const sequelize = new Sequelize('sqlite::memory:', { logging: false });
+    const Jobs = sequelize.define('jobs', {
+      id: { type: DataTypes.INTEGER, primaryKey: true },
+      created_at: { type: DataTypes.DATE },
+    }, { timestamps: false });
+    await sequelize.sync();
+    await Jobs.bulkCreate([
+      { id: 1, created_at: new Date('2026-12-19T05:19:16.047Z') },
+      { id: 2, created_at: new Date('2026-12-19T21:03:32.684Z') },
+      { id: 3, created_at: new Date('2026-12-20T04:15:15.418Z') },
+    ]);
+    const pivot = (grain: 'day' | 'month') => pivotSequelizeDataset({
+      ModelCtor: Jobs as never,
+      sequelize,
+      dialect: 'sqlite',
+      spec: parsePivotSpec({
+        rows: [{ field: 'created_at', grain }],
+        columns: [],
+        measures: [{ field: 'id', aggregation: 'count' }],
+      }),
+      allowedFields: new Set(['id', 'created_at']),
+    });
+    const day = await pivot('day');
+    expect(day.rowAxis.members.map((member) => member.labels[0])).toEqual(['2026-12-19', '2026-12-20']);
+    expect(day.cells.map((cell) => cell.values[0])).toEqual([2, 1]);
+    const month = await pivot('month');
+    expect(month.rowAxis.members.map((member) => member.labels[0])).toEqual(['2026-12']);
+    await sequelize.close();
   });
 });

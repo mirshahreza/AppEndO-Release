@@ -76,14 +76,8 @@ export const DevReferencePage: React.FC = () => {
   }, []);
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white">
-      <div className="shrink-0 border-b border-slate-200 px-4 py-3">
-        <p className="text-sm font-semibold text-slate-900">Developer Reference</p>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Server Function sandbox — {SERVER_UTILITY_TOPICS.length} topics, all runnable against the real sandbox.
-        </p>
-      </div>
-
+    // The reference is an English technical document full of code: it reads left-to-right in every culture.
+    <div dir="ltr" lang="en" className="flex h-full min-h-0 flex-col bg-white">
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <DevReferenceTopicNav activeTopic={activeTopic} onSelect={handleSelectTopic} />
 

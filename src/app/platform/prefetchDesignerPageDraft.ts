@@ -5,6 +5,7 @@ import {
   componentDesignerQueryKeys,
   loadPublishedDesignerPageDraft,
 } from '../../shared/api/queries/component-designer';
+import { isVerticalPortalPath } from './clientVerticalExtension';
 import { getPageModuleByKey } from './platformConfigHelpers';
 
 const warmedPageKeys = new Set<string>();
@@ -27,7 +28,7 @@ export function warmVerticalProductDesignerPublishedPageChunk(): void {
   if (typeof window === 'undefined' || verticalProductDesignerChunkWarmStarted) {
     return;
   }
-  if (!window.location.pathname.includes('/private-vertical/')) {
+  if (!isVerticalPortalPath(window.location.pathname)) {
     return;
   }
   verticalProductDesignerChunkWarmStarted = true;

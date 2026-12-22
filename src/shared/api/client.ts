@@ -1,4 +1,4 @@
-import { apiFetch, SessionExpiredError } from './authSession';
+import { ApiTimeoutError, apiFetch, SessionExpiredError } from './authSession';
 import { getActiveImpersonationGrantId, recordDevToolbarApiCall } from '../lib/devToolbarSignal';
 import { isPageLoadProfilingEnabled } from '../lib/pageLoadProfile/store';
 
@@ -228,6 +228,18 @@ export async function apiRequest<T = ApiMutationResponse>(
       headers,
     });
   } catch (cause) {
+    if (cause instanceof ApiTimeoutError) {
+      throw new ApiError(
+        'Request timed out.',
+        {
+          status: 0,
+          statusText: 'Timeout',
+          bodySnippet: '',
+          path,
+        },
+        { cause },
+      );
+    }
     const requestSignal = init.signal;
     if (isAbortError(cause) || (requestSignal instanceof AbortSignal && requestSignal.aborted)) {
       throw toAbortError(cause, requestSignal instanceof AbortSignal ? requestSignal : undefined);

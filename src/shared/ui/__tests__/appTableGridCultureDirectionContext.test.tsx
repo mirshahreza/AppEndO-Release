@@ -32,4 +32,18 @@ describe('resolveAppTableGridCultureDirection', () => {
       ready: true,
     })).toBe('ltr');
   });
+
+  it('keeps the direction of a scoped area inside a page of the other direction', () => {
+    document.documentElement.setAttribute('dir', 'rtl');
+    expect(resolveAppTableGridCultureDirection({
+      cultureId: 'us',
+      locale: 'en-US',
+      language: 'en',
+      calendar: 'gregorian',
+      direction: 'ltr',
+      directionScoped: true,
+      t: (key) => key,
+      ready: true,
+    })).toBe('ltr');
+  });
 });

@@ -26,7 +26,7 @@ const workItemNode = (overrides: Partial<WorkflowNode> = {}): WorkflowNode => ({
 describe('NodeKindForm WORK_ITEM case — HWF-1.1 completion form selector', () => {
   it('defaults to Raw JSON and does not show the component ref field', () => {
     render(<NodeKindForm node={workItemNode()} model={model} definitionId={1} actionCatalog={[]} onChange={() => {}} />);
-    expect(screen.getByText('Completion form (HWF-1.1)')).toBeInTheDocument();
+    expect(screen.getByText('Completion form')).toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/workflows\/approval-review-form/)).not.toBeInTheDocument();
   });
 
@@ -52,7 +52,7 @@ describe('NodeKindForm WORK_ITEM case — HWF-1.1 completion form selector', () 
         onChange={(next) => { latest = next; }}
       />,
     );
-    fireEvent.change(screen.getByText('Completion form (HWF-1.1)').closest('label')!.querySelector('select')!, { target: { value: 'DESIGNED_COMPONENT' } });
+    fireEvent.change(screen.getByText('Completion form').closest('label')!.querySelector('select')!, { target: { value: 'DESIGNED_COMPONENT' } });
     expect((latest as unknown as { formMode?: string } | null)?.formMode).toBe('DESIGNED_COMPONENT');
   });
 });

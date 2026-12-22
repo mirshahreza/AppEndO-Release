@@ -22,7 +22,7 @@ const jsonValidate = (draft: string): string | null => {
     JSON.parse(trimmed);
     return null;
   } catch {
-    return 'Invalid JSON — check for missing quotes, commas, or brackets.';
+    return 'designer.propDialog.invalidJson';
   }
 };
 
@@ -32,13 +32,12 @@ describe('InspectorPropDialogField — Monaco upgrade for JSON-validating usages
       <InspectorPropDialogField
         label="Tree Data"
         value='[{"id":"1","label":"Node"}]'
-        dialogTitle="Edit Tree Data"
         onChange={() => {}}
         validate={jsonValidate}
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit tree data' }));
+    fireEvent.click(screen.getByRole('button'));
 
     // The Monaco editor loads behind a lazy()/Suspense boundary — even mocked, module resolution
     // is async, so the "Loading editor…" fallback shows for a tick before it mounts.
@@ -53,13 +52,12 @@ describe('InspectorPropDialogField — Monaco upgrade for JSON-validating usages
       <InspectorPropDialogField
         label="Tree Data"
         value='[]'
-        dialogTitle="Edit Tree Data"
         onChange={(next) => { latest = next; }}
         validate={jsonValidate}
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit tree data' }));
+    fireEvent.click(screen.getByRole('button'));
     const editor = await screen.findByLabelText('monaco-editor');
     fireEvent.change(editor, { target: { value: '[{"id":"2"}]' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
@@ -72,12 +70,11 @@ describe('InspectorPropDialogField — Monaco upgrade for JSON-validating usages
       <InspectorPropDialogField
         label="className"
         value="flex gap-2"
-        dialogTitle="Edit raw className"
         onChange={() => {}}
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit classname' }));
+    fireEvent.click(screen.getByRole('button'));
 
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).queryByLabelText('monaco-editor')).not.toBeInTheDocument();

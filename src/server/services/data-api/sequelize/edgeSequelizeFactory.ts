@@ -13,6 +13,13 @@ type EdgeSequelizeFactoryDeps = {
 
 const sequelizeCache = new Map<string, Sequelize>();
 
+type EdgeSequelizeInflight = {
+  token: symbol;
+  promise: Promise<Sequelize>;
+};
+
+const sequelizeInflight = new Map<string, EdgeSequelizeInflight>();
+
 export const listOpenEdgeSequelize = (): Sequelize[] => [...sequelizeCache.values()];
 
 export class EdgeSequelizeFactory {
@@ -36,17 +43,51 @@ export class EdgeSequelizeFactory {
       return cached;
     }
 
+    const existing = sequelizeInflight.get(dataSourceId);
+    if (existing) {
+      return existing.promise;
+    }
+
+    const token = Symbol(dataSourceId);
+    const pending = this.openSequelize(dataSourceId, token);
+    sequelizeInflight.set(dataSourceId, { token, promise: pending });
+    try {
+      return await pending;
+    } finally {
+      const current = sequelizeInflight.get(dataSourceId);
+      if (current?.token === token) {
+        sequelizeInflight.delete(dataSourceId);
+      }
+    }
+  }
+
+  private async openSequelize(dataSourceId: string, token: symbol): Promise<Sequelize> {
     const source = this.resolveDataSource(dataSourceId);
     const options = buildSequelizeOptions(source);
     const sequelize = new Sequelize(options);
     installMssqlPlanCacheGuards(sequelize);
 
-    await sequelize.authenticate();
+    try {
+      await sequelize.authenticate();
+    } catch (error) {
+      await sequelize.close().catch(() => undefined);
+      throw error;
+    }
+
+    const current = sequelizeInflight.get(dataSourceId);
+    if (!current || current.token !== token) {
+      await sequelize.close().catch(() => undefined);
+      const winner = sequelizeCache.get(dataSourceId);
+      if (winner) return winner;
+      throw new Error(`Sequelize open for data source ${dataSourceId} was invalidated.`);
+    }
+
     sequelizeCache.set(dataSourceId, sequelize);
     return sequelize;
   }
 
   invalidate(dataSourceId: string): void {
+    sequelizeInflight.delete(dataSourceId);
     const cached = sequelizeCache.get(dataSourceId);
     if (!cached) {
       return;
@@ -87,5 +128,6 @@ export class EdgeSequelizeFactory {
 export const resetEdgeSequelizeFactoryCache = async (): Promise<void> => {
   const instances = [...sequelizeCache.values()];
   sequelizeCache.clear();
+  sequelizeInflight.clear();
   await Promise.all(instances.map((instance) => instance.close().catch(() => undefined)));
 };

@@ -18,7 +18,7 @@ const DIFF_CLASS: Record<EndoDiffLine['kind'], string> = {
   add: 'bg-emerald-50 text-emerald-900',
   remove: 'bg-rose-50 text-rose-900',
   same: 'text-slate-600',
-  skip: 'bg-slate-50 text-slate-400 italic',
+  skip: 'bg-slate-50 text-slate-500 italic',
 };
 
 const DIFF_MARK: Record<EndoDiffLine['kind'], string> = { add: '+', remove: '−', same: ' ', skip: '⋯' };
@@ -45,11 +45,11 @@ const Section: React.FC<{ section: EndoDetailSection }> = ({ section }) => (
     ) : null}
     {section.kind === 'diff' ? (
       <div className="overflow-x-auto rounded border border-slate-200 font-mono text-[11px] leading-5" data-endo-diff="">
-        {section.lines.length === 0 ? <div className="px-2 py-1 text-slate-400">No changes.</div> : null}
+        {section.lines.length === 0 ? <div className="px-2 py-1 text-slate-500">No changes.</div> : null}
         {section.lines.map((line, index) => (
           <div key={index} className={cn('flex whitespace-pre', DIFF_CLASS[line.kind])} data-diff-kind={line.kind}>
-            <span className="w-10 shrink-0 select-none pe-1 text-end text-slate-400">{line.oldLine ?? ''}</span>
-            <span className="w-10 shrink-0 select-none pe-1 text-end text-slate-400">{line.newLine ?? ''}</span>
+            <span className="w-10 shrink-0 select-none pe-1 text-end text-slate-500">{line.oldLine ?? ''}</span>
+            <span className="w-10 shrink-0 select-none pe-1 text-end text-slate-500">{line.newLine ?? ''}</span>
             <span className="w-4 shrink-0 select-none text-center">{DIFF_MARK[line.kind]}</span>
             <span className="pe-2">{line.text}</span>
           </div>
@@ -108,7 +108,7 @@ export const EndoDetailsPanel: React.FC<{
       className="fixed inset-y-0 end-0 z-[60] flex w-[min(640px,92vw)] flex-col border-s border-slate-200 bg-white text-left shadow-2xl shadow-slate-400/30"
     >
       <header className="flex items-center gap-2 border-b border-slate-200 px-4 py-2.5">
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{linkRef.type}</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{linkRef.type}</span>
         <span className="min-w-0 flex-1 truncate font-mono text-sm font-medium text-slate-900">{details.title}</span>
         {details.status ? (
           <span className={cn('shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium', STATUS_CLASS[details.status])}>

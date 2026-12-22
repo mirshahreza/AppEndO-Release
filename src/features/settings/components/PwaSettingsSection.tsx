@@ -10,6 +10,7 @@ import type { SettingsPageModel } from '../hooks/useSettingsPage';
 import { useSettingsFormT } from '../../../shared/settings/useSettingsFormT';
 import { cn } from '../../../lib/utils';
 import { applyPwaIconsFromNavigationPack } from '../../../shared/api/queries/pwaIconPack';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { uploadPwaIcon } from '../../../shared/api/queries/pwa';
 import type { PwaIconSlot } from '../../../shared/lib/pwaAssets';
 import { PwaApplyIconScopeDialog, type PwaApplyIconScope } from './PwaApplyIconScopeDialog';
@@ -103,10 +104,12 @@ export const PwaSettingsSection: React.FC<PwaSettingsSectionProps> = ({ page }) 
 
   const handleLibraryModalApply = async (iconRef: string) => {
     setIconPickerOpen(false);
+    setIconActionError(null);
     setApplyScopePrompt({ kind: 'library', slot: iconPickerTargetSlot, iconRef });
   };
 
   const handleSlotUploadFile = (slot: PwaIconSlot, file: File) => {
+    setIconActionError(null);
     setApplyScopePrompt({ kind: 'upload', slot, file });
   };
 
@@ -132,7 +135,7 @@ export const PwaSettingsSection: React.FC<PwaSettingsSectionProps> = ({ page }) 
       }
       setApplyScopePrompt(null);
     } catch (error) {
-      setIconActionError((error as Error).message || t('settings.forms.pwa.iconUpdateFailed'));
+      setIconActionError(formatDeleteErrorMessage(error, t, 'settings.forms.pwa.iconUpdateFailed'));
     } finally {
       setIsIconActionPending(false);
     }
@@ -142,6 +145,7 @@ export const PwaSettingsSection: React.FC<PwaSettingsSectionProps> = ({ page }) 
     if (isIconActionPending) {
       return;
     }
+    setIconActionError(null);
     setApplyScopePrompt(null);
   };
 
@@ -262,7 +266,7 @@ export const PwaSettingsSection: React.FC<PwaSettingsSectionProps> = ({ page }) 
           </div>
         </SettingsDisabledFieldset>
 
-        {iconActionError ? (
+        {iconActionError && !applyScopePrompt ? (
           <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
             {iconActionError}
           </p>
@@ -334,6 +338,7 @@ export const PwaSettingsSection: React.FC<PwaSettingsSectionProps> = ({ page }) 
         open={applyScopePrompt != null}
         slot={applyScopePrompt?.slot ?? '192'}
         isApplying={isIconActionPending}
+        error={iconActionError}
         onClose={closeApplyScopePrompt}
         onChoose={(scope) => void handleApplyScopeChoose(scope)}
       />

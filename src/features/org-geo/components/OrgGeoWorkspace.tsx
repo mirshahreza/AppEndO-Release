@@ -316,7 +316,7 @@ export const OrgGeoWorkspace: React.FC<OrgGeoWorkspaceProps> = ({ config }) => {
 
 
 
-      <OrgGeoFormModal page={page} entityLabel={config.entityLabel} />
+      <OrgGeoFormModal page={page} dimensionKey={config.dimensionKey} />
 
       <OrgGeoDeleteModal page={page} />
 

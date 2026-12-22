@@ -1,17 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, List, Plus, Trash2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../shared/operations/operationsI18n';
 import { cn } from '../../lib/utils';
 import {
   AppButton,
   SplitButtonMenuItem,
   SPLIT_BUTTON_MENU_PANEL_CLASS,
+  type ToolbarActionItem,
   UiInput,
   useSplitButtonMenu,
 } from '../../shared/ui/index';
 import { NAVIGATION_EDITOR_ID_CLASS } from '../../shared/platform-navigations/navigationConstants';
 import type { PortalNavigationsModel } from './usePortalNavigations';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS } from '../../shared/ui/neutralTones';
 
-const NAVIGATION_IDENTITY_WIDTH_CLASS = 'min-w-[440px] w-[440px] max-w-4xl shrink-0';
+const NAVIGATION_IDENTITY_WIDTH_CLASS = 'min-w-0 w-80 max-w-full';
 const PORTAL_NAV_IDENTITY_ATTR = 'data-portal-nav-identity';
 
 type PortalNavigationSwitcherProps = {
@@ -27,6 +31,7 @@ const PortalNavigationSwitcher: React.FC<PortalNavigationSwitcherProps> = ({
   disabled = false,
   onChange,
 }) => {
+  const t = useOptionalCultureT();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useSplitButtonMenu(isOpen, setIsOpen);
 
@@ -42,10 +47,10 @@ const PortalNavigationSwitcher: React.FC<PortalNavigationSwitcherProps> = ({
         intent="utility"
         size="icon-sm"
         disabled={disabled}
-        aria-label="Switch navigation"
+        aria-label={t('portalNavigations.switch')}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        title="Switch navigation"
+        title={t('portalNavigations.switch')}
         onClick={() => {
           if (disabled) {
             return;
@@ -60,10 +65,10 @@ const PortalNavigationSwitcher: React.FC<PortalNavigationSwitcherProps> = ({
         <div
           className={cn(
             SPLIT_BUTTON_MENU_PANEL_CLASS,
-            'left-0 right-auto z-30 min-w-[12rem] max-h-48 overflow-y-auto',
+            'start-0 end-auto z-30 min-w-[12rem] max-h-48 overflow-y-auto',
           )}
           role="listbox"
-          aria-label="Switch navigation"
+          aria-label={t('portalNavigations.switch')}
         >
           {items.map((item) => {
             const isActive = item.id === value;
@@ -99,6 +104,7 @@ export const PortalNavigationIdentityControl: React.FC<PortalNavigationIdentityC
   model,
   portalSegment,
 }) => {
+  const t = useOptionalCultureT();
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState('');
   const identityAnchorRef = useRef<HTMLButtonElement | HTMLDivElement>(null);
@@ -222,7 +228,8 @@ export const PortalNavigationIdentityControl: React.FC<PortalNavigationIdentityC
     identityContent = (
       <div
         data-portal-nav-identity=""
-        className={`${NAVIGATION_EDITOR_ID_CLASS} ${NAVIGATION_IDENTITY_WIDTH_CLASS} !flex-none !p-0 overflow-hidden border-indigo-300 bg-indigo-50/40`}
+        dir="ltr"
+        className={`${NAVIGATION_EDITOR_ID_CLASS} ${NAVIGATION_IDENTITY_WIDTH_CLASS} !flex-initial !p-0 overflow-hidden border-indigo-300 bg-indigo-50/40`}
         onClick={(event) => event.stopPropagation()}
         onMouseDown={(event) => event.stopPropagation()}
       >
@@ -236,9 +243,9 @@ export const PortalNavigationIdentityControl: React.FC<PortalNavigationIdentityC
           onKeyDown={handleCreateEnterKey}
           onKeyUp={swallowCreateEnterKey}
           onFocus={(event) => event.currentTarget.select()}
-          className="min-h-0 min-w-0 flex-1 !rounded-none !border-0 !bg-transparent px-3 py-1 font-mono text-sm text-slate-700 !shadow-none outline-none ring-0"
-          placeholder={`e.g. ${portalSegment}-sidebar`}
-          ariaLabel="Navigation id"
+          className={`min-h-0 min-w-0 flex-1 !rounded-none !border-0 !bg-transparent px-3 py-1 font-mono text-sm !shadow-none outline-none ring-0 ${TEXT_DEFAULT_CLASS}`}
+          placeholder={interpolateOperationsTemplate(t('portalNavigations.idPlaceholder'), { example: `${portalSegment}-sidebar` })}
+          ariaLabel={t('portalNavigations.id')}
           disabled={model.isSaving}
         />
       </div>
@@ -247,7 +254,8 @@ export const PortalNavigationIdentityControl: React.FC<PortalNavigationIdentityC
     identityContent = (
       <div
         data-portal-nav-identity=""
-        className={`${NAVIGATION_EDITOR_ID_CLASS} ${NAVIGATION_IDENTITY_WIDTH_CLASS} !flex-none !p-0 overflow-hidden border-indigo-300 bg-indigo-50/40`}
+        dir="ltr"
+        className={`${NAVIGATION_EDITOR_ID_CLASS} ${NAVIGATION_IDENTITY_WIDTH_CLASS} !flex-initial !p-0 overflow-hidden border-indigo-300 bg-indigo-50/40`}
         onClick={(event) => event.stopPropagation()}
         onMouseDown={(event) => event.stopPropagation()}
       >
@@ -269,15 +277,16 @@ export const PortalNavigationIdentityControl: React.FC<PortalNavigationIdentityC
             handleRenameEnterKey(event);
           }}
           onKeyUp={swallowRenameEnterKey}
-          className="min-h-0 min-w-0 flex-1 !rounded-none !border-0 !bg-transparent px-3 py-1 font-mono text-sm text-slate-700 !shadow-none outline-none ring-0"
-          ariaLabel="Rename navigation"
+          className={`min-h-0 min-w-0 flex-1 !rounded-none !border-0 !bg-transparent px-3 py-1 font-mono text-sm !shadow-none outline-none ring-0 ${TEXT_DEFAULT_CLASS}`}
+          ariaLabel={t('portalNavigations.rename')}
           disabled={model.isSaving}
         />
         <div className="flex shrink-0 items-center gap-px pe-1">
           <button
             type="button"
             className="inline-flex h-6 w-6 items-center justify-center rounded-sm text-emerald-600 hover:bg-emerald-50"
-            aria-label="Confirm rename"
+            aria-label={t('portalNavigations.confirmRename')}
+            title={t('portalNavigations.confirmRename')}
             disabled={model.isSaving}
             onMouseDown={() => {
               model.beginModalCloseProtection();
@@ -292,8 +301,9 @@ export const PortalNavigationIdentityControl: React.FC<PortalNavigationIdentityC
           </button>
           <button
             type="button"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-sm text-slate-500 hover:bg-slate-100"
-            aria-label="Cancel rename"
+            className={`inline-flex h-6 w-6 items-center justify-center rounded-sm hover:bg-slate-100 ${TEXT_MUTED_CLASS}`}
+            aria-label={t('portalNavigations.cancelRename')}
+            title={t('portalNavigations.cancelRename')}
             disabled={model.isSaving}
             onMouseDown={(event) => event.preventDefault()}
             onClick={cancelRename}
@@ -308,14 +318,15 @@ export const PortalNavigationIdentityControl: React.FC<PortalNavigationIdentityC
       <button
         ref={identityAnchorRef}
         type="button"
-        className={`${NAVIGATION_EDITOR_ID_CLASS} ${NAVIGATION_IDENTITY_WIDTH_CLASS} !flex-none truncate text-start ${
+        dir="ltr"
+        className={`${NAVIGATION_EDITOR_ID_CLASS} ${NAVIGATION_IDENTITY_WIDTH_CLASS} !flex-initial text-start ${
           canRename ? 'cursor-text hover:border-indigo-200 hover:bg-indigo-50/40' : ''
         }`}
-        title={canRename ? `${model.editorId} — double-click to rename` : model.editorId ?? undefined}
+        title={canRename ? interpolateOperationsTemplate(t('portalNavigations.renameHint'), { id: model.editorId ?? '' }) : model.editorId ?? undefined}
         disabled={!canRename}
         onDoubleClick={startRename}
       >
-        {model.editorId}
+        <span className="min-w-0 truncate">{model.editorId}</span>
       </button>
     );
   }
@@ -329,43 +340,39 @@ export const PortalNavigationIdentityControl: React.FC<PortalNavigationIdentityC
           disabled={isRenaming}
           onChange={handleDropdownChange}
         />
-      ) : null}      {identityContent}
+      ) : null}
+      {identityContent}
     </div>
   );
 };
 
-type PortalNavigationActionsProps = {
-  model: PortalNavigationsModel;
-};
-
-export const PortalNavigationActions: React.FC<PortalNavigationActionsProps> = ({ model }) => {
+/** Add and delete of a portal menu, for the bar the tree actions live in. */
+export const usePortalNavigationActions = (model: PortalNavigationsModel): ToolbarActionItem[] => {
+  const t = useOptionalCultureT();
   const selectedItem = model.items.find((item) => item.id === model.editorId);
 
-  return (
-    <>
-      <AppButton
-        intent="create"
-        size="sm"
-        disabled={model.isCreateMode}
-        onClick={model.startCreateNavigation}
-      >
-        <Plus className="h-3.5 w-3.5" />
-        Add navigation
-      </AppButton>
+  const actions: ToolbarActionItem[] = [{
+    id: 'add',
+    label: t('portalNavigations.add'),
+    icon: <Plus className="h-3.5 w-3.5" />,
+    intent: 'secondary',
+    priority: 'high',
+    disabled: model.isCreateMode,
+    onClick: model.startCreateNavigation,
+  }];
+  if (!model.isCreateMode && selectedItem && !selectedItem.builtIn) {
+    actions.push({
+      id: 'delete',
+      label: t('portalNavigations.delete'),
+      icon: <Trash2 className="h-3.5 w-3.5" />,
+      intent: 'destructive-soft',
+      priority: 'high',
+      onClick: () => {
+        model.setFormError(null);
+        model.setDeleteTargetId(selectedItem.id);
+      },
+    });
+  }
 
-      {!model.isCreateMode && selectedItem && !selectedItem.builtIn ? (
-        <AppButton
-          intent="destructive"
-          size="sm"
-          onClick={() => {
-            model.setFormError(null);
-            model.setDeleteTargetId(selectedItem.id);
-          }}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          Delete navigation
-        </AppButton>
-      ) : null}
-    </>
-  );
+  return actions;
 };

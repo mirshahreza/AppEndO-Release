@@ -28,7 +28,7 @@ const MiniBtn: React.FC<MiniBlockProps & { accent?: boolean }> = ({ className = 
 const MiniDot: React.FC = () => <div className="h-[3px] w-[3px] shrink-0 rounded-full bg-cyan-500/80" />;
 
 const PreviewFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="relative mt-1 h-9 overflow-hidden rounded border border-slate-200 bg-slate-50/80 p-[3px]">
+  <div className="h-full w-full overflow-hidden bg-slate-50/80 p-[3px]">
     <div className="relative flex h-full flex-col gap-[2px]">{children}</div>
   </div>
 );

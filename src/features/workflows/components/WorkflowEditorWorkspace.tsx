@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Blocks, Bot, Braces, Lock, Play, Rocket, Save, Trash2, X } from 'lucide-react';
+import { Blocks, Bot, Braces, Loader2, Lock, Play, Rocket, Save, Trash2, X } from 'lucide-react';
 import { workflowsApi, WorkflowsApiError } from '../api/workflowsApi';
 import { fetchDataSourcesList } from '../../../shared/api/queries/data-sources';
 import { fetchPublishedEdgeApiOptions } from '../../../shared/api/queries/data-api';
 import type { DesignerViewport, DesignerViewState, WorkflowDataSourceOption, WorkflowDesignerProjection, WorkflowEdgeApiOption, WorkflowModel, WorkflowNode, WorkflowSecretReference } from '../types';
 import { AppButton, CanvasToolbar, ConfirmDialogShell, WorkspaceBackIcon } from '../../../shared/ui';
+import { TEXT_DEFAULT_CLASS } from '../../../shared/ui/neutralTones';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { GraphCanvas } from './GraphCanvas';
 import { buildEdgeStatusByKey, type ExecutionVisualState } from '../lib/executionVisualization';
 import type { DataFlowState } from '../lib/executionDataFlow';
@@ -84,6 +86,7 @@ export const WorkflowEditorWorkspace: React.FC<{
   const [pendingConnection, setPendingConnection] = useState<PendingConnection | null>(null);
   const [pendingReconnect, setPendingReconnect] = useState<PendingReconnect | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
   const [executionVisualState, setExecutionVisualState] = useState<ExecutionVisualState | null>(null);
   const [dataFlowState, setDataFlowState] = useState<DataFlowState | null>(null);
   const [fitViewRequestId, setFitViewRequestId] = useState(0);
@@ -257,16 +260,20 @@ export const WorkflowEditorWorkspace: React.FC<{
       await load();
     } catch (error) {
       if (error instanceof WorkflowsApiError && error.code === 'WF_DEF_STALE_DRAFT_VERSION') {
-        setNotice('Draft changed elsewhere — reloading latest version.');
+        const message = t('workflows.editor.saveStale');
+        setNotice(message);
+        setLeaveError(message);
         await load();
       } else {
-        setNotice(error instanceof WorkflowsApiError ? `${error.code}: ${error.message}` : 'Save failed.');
+        const message = formatDeleteErrorMessage(error, t, 'workflows.editor.saveFailed');
+        setNotice(message);
+        setLeaveError(message);
       }
       throw error;
     } finally {
       setBusy(false);
     }
-  }, [definitionId, isDirty, load, pendingOperations, projection, readOnly, view, viewDirty]);
+  }, [definitionId, isDirty, load, pendingOperations, projection, readOnly, t, view, viewDirty]);
 
   const openProperties = useCallback((nodeKey: string) => {
     setSelectedNodeKey(nodeKey);
@@ -323,6 +330,7 @@ export const WorkflowEditorWorkspace: React.FC<{
 
   const handleBack = () => {
     if (isDirty) {
+      setLeaveError(null);
       setLeaveOpen(true);
       return;
     }
@@ -647,41 +655,56 @@ export const WorkflowEditorWorkspace: React.FC<{
 
       <ConfirmDialogShell
         open={leaveOpen}
-        title="Unsaved changes"
+        size="md"
+        title={t('workflows.confirm.leave.title')}
+        icon={<Save className="h-4 w-4" />}
+        iconToneClassName="text-amber-600"
+        tone="default"
         onClose={() => setLeaveOpen(false)}
-        hideCancel
-        hideConfirm
+        isConfirming={busy}
+        error={leaveError}
         footer={(
           <>
-            <AppButton intent="cancel" size="sm" onClick={() => setLeaveOpen(false)} disabled={busy}>
-              <X className="h-3.5 w-3.5" />
-              Cancel
+            <AppButton autoFocus intent="cancel" size="sm" onClick={() => setLeaveOpen(false)} disabled={busy}>
+              <X className="h-3.5 w-3.5" aria-hidden />
+              {t('actions.cancel')}
             </AppButton>
-            <AppButton intent="destructive-soft" size="sm" onClick={() => { setLeaveOpen(false); onBack(); }} disabled={busy}>
-              <Trash2 className="h-3.5 w-3.5" />
-              Don&apos;t save
+            {/* Shown at the start, but Cancel stays first in focus order so Enter never drops the draft. */}
+            <AppButton
+              intent="destructive-soft"
+              size="sm"
+              className="-order-1 me-auto"
+              onClick={() => { setLeaveOpen(false); onBack(); }}
+              disabled={busy}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              {t('workflows.confirm.leave.discard')}
             </AppButton>
             <AppButton
               intent="primary"
               size="sm"
               disabled={busy}
               onClick={() => {
+                setLeaveError(null);
                 void saveDraft()
                   .then(() => {
                     setLeaveOpen(false);
                     onBack();
                   })
                   .catch(() => {
-                    // saveDraft surfaces the error banner; keep the dialog open.
+                    // saveDraft set the message; keep the dialog open.
                   });
               }}
             >
-              <Save className="h-3.5 w-3.5" /> Save
+              {busy
+                ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                : <Save className="h-3.5 w-3.5" aria-hidden />}
+              {busy ? t('actions.saving') : t('actions.save')}
             </AppButton>
           </>
         )}
       >
-        <p className="text-sm text-slate-700">You have unsaved draft changes. Save before leaving this workflow?</p>
+        <p className={`text-start text-sm ${TEXT_DEFAULT_CLASS}`}>{t('workflows.confirm.leave.body')}</p>
       </ConfirmDialogShell>
 
       <WorkflowWorkspaceMetadataFooter

@@ -9,6 +9,7 @@ import {
   UiInput,
   UiPasswordInput,
 } from '../../../shared/ui';
+import { TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import type { DataSourcesPageModel } from '../hooks/useDataSourcesPage';
 
@@ -41,10 +42,9 @@ export const DataSourceReadOnlyAccessSection: React.FC<DataSourceReadOnlyAccessS
       <FormSection
         title={t('dataSources.readOnlyAccess.title')}
         hint={t('dataSources.readOnlyAccess.hint')}
-        ink="accent"
         divided
       >
-        <p className="text-xs text-slate-600">{t('dataSources.readOnlyAccess.saveFirst')}</p>
+        <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataSources.readOnlyAccess.saveFirst')}</p>
       </FormSection>
     );
   }
@@ -64,7 +64,6 @@ export const DataSourceReadOnlyAccessSection: React.FC<DataSourceReadOnlyAccessS
     <FormSection
       title={t('dataSources.readOnlyAccess.title')}
       hint={t('dataSources.readOnlyAccess.hint')}
-      ink="accent"
       divided
     >
       <div className="flex w-full flex-col gap-3">
@@ -77,7 +76,7 @@ export const DataSourceReadOnlyAccessSection: React.FC<DataSourceReadOnlyAccessS
         </UiCheckboxChoice>
         {form.enabled ? (
           <>
-            <div className="grid w-full grid-cols-2 items-start gap-3">
+            <div className="grid w-full grid-cols-1 sm:grid-cols-2 items-start gap-3">
               <FormField label={t('dataSources.readOnlyAccess.username')} required className={FORM_FIELD_CLASS} hint={t('dataSources.readOnlyAccess.usernameHint')}>
                 <UiInput
                   size="sm"
@@ -132,7 +131,7 @@ export const DataSourceReadOnlyAccessSection: React.FC<DataSourceReadOnlyAccessS
               {result ? (
                 <div className="min-w-0 flex-1 text-xs leading-snug" role="status">
                   <p className={cn('font-semibold', resultTone)}>{resultHeadline}</p>
-                  {result.message ? <p className="text-slate-600">{result.message}</p> : null}
+                  {result.message ? <p className={TEXT_SECONDARY_CLASS}>{result.message}</p> : null}
                 </div>
               ) : null}
             </div>

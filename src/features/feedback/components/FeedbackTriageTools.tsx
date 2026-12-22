@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Sparkles } from 'lucide-react';
+import { Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
 import {
   AppButton,
   CreateEditModalShell,
@@ -14,27 +14,31 @@ import type {
   UpdateFeedbackStatusRequest,
 } from '../../../shared/api/contracts/feedback/types';
 import { allowedFeedbackStatusTargets } from '../../../shared/lib/feedback/feedbackStatusTransitions';
-import { feedbackApi, FeedbackApiError } from '../../../shared/feedback/feedbackApi';
+import { feedbackApi } from '../../../shared/feedback/feedbackApi';
 import { useFeedbackAccess } from '../hooks/useFeedbackAccess';
 import { useFeedbackTextToolsAvailable } from '../hooks/useFeedbackTextToolsAvailable';
 import { feedbackPriorityLabel, feedbackStatusLabel } from '../feedbackDisplayLabels';
 import type { FeedbackStatusDraft } from './FeedbackStatusActionBar';
+import { feedbackErrorMessage } from '../lib/feedbackErrorMessage';
 import { triageQuestionsNote, triageQuestionsText } from '../lib/feedbackTriageNote';
-
-type CultureT = ReturnType<typeof useCultureT>;
-
-const errorMessage = (error: unknown, t: CultureT): string =>
-  error instanceof FeedbackApiError && error.message ? error.message : t('feedback.triage.error');
+import { cn } from '../../../lib/utils';
+import {
+  BORDER_SUBTLE_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-  <section className="space-y-1.5 rounded-lg border border-slate-200 p-2">
-    <h3 className="text-xs font-semibold text-slate-700">{title}</h3>
+  <section className={cn('space-y-1.5 border-t pt-3', BORDER_SUBTLE_CLASS)}>
+    <h3 className={cn('text-xs font-semibold', TEXT_DEFAULT_CLASS)}>{title}</h3>
     {children}
   </section>
 );
 
 const Reason: React.FC<{ text: string }> = ({ text }) => (
-  text ? <DirectionalText as="p" text={text} className="text-xs text-slate-500" /> : null
+  text ? <DirectionalText as="p" text={text} className={cn('text-xs', TEXT_MUTED_CLASS)} /> : null
 );
 
 type TriageDialogProps = {
@@ -52,6 +56,8 @@ const TriageDialog: React.FC<TriageDialogProps> = ({ ticket, busy, onClose, onCh
   const [questions, setQuestions] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [priorityError, setPriorityError] = useState<string | null>(null);
 
   // Suggestions only hand off to the moves this admin may make right now.
   const targets = useMemo(
@@ -67,7 +73,7 @@ const TriageDialog: React.FC<TriageDialogProps> = ({ ticket, busy, onClose, onCh
       setTriage(response.triage);
       setQuestions(triageQuestionsText(response.triage.questions));
     } catch (err) {
-      setError(errorMessage(err, t));
+      setError(feedbackErrorMessage(err, t, 'feedback.triage.error'));
     } finally {
       setLoading(false);
     }
@@ -76,6 +82,18 @@ const TriageDialog: React.FC<TriageDialogProps> = ({ ticket, busy, onClose, onCh
   useEffect(() => {
     void suggest();
   }, [suggest]);
+
+  const applyPriority = async (request: UpdateFeedbackStatusRequest) => {
+    setApplying(true);
+    setPriorityError(null);
+    try {
+      await onChangeStatus(request);
+      onClose();
+    } catch (err) {
+      setPriorityError(feedbackErrorMessage(err, t, 'feedback.inbox.statusError'));
+      setApplying(false);
+    }
+  };
 
   const handOff = (draft: FeedbackStatusDraft) => {
     onDraftStatus(draft);
@@ -90,39 +108,51 @@ const TriageDialog: React.FC<TriageDialogProps> = ({ ticket, busy, onClose, onCh
 
   return (
     <CreateEditModalShell
-      title={t('feedback.triage.title')}
+      ariaLabel={t('feedback.triage.title')}
+      title={(
+        <span className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden />
+          {t('feedback.triage.title')}
+        </span>
+      )}
       size="lg"
-      onClose={onClose}
+      onClose={applying ? () => undefined : onClose}
       footer={(
         <>
-          <AppButton intent="cancel" size="sm" onClick={onClose}>
-            {t('actions.close')}
-          </AppButton>
-          <AppButton intent="secondary" size="sm" disabled={loading} onClick={() => void suggest()}>
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+          <AppButton intent="secondary" size="sm" className="me-auto" disabled={loading || applying} onClick={() => void suggest()}>
+            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden />
             {t('feedback.triage.again')}
+          </AppButton>
+          <AppButton intent="cancel" size="sm" onClick={onClose} disabled={applying}>
+            <X className="h-3.5 w-3.5" aria-hidden />
+            {t('actions.close')}
           </AppButton>
         </>
       )}
     >
       <div className="space-y-3">
-        <p className="text-[11px] text-slate-500">{t('feedback.triage.note')}</p>
-        {loading ? <p className="text-sm text-slate-500">{t('feedback.triage.loading')}</p> : null}
-        {error ? <p className="text-xs text-rose-600">{error}</p> : null}
-        {!loading && empty ? <p className="text-sm text-slate-600">{t('feedback.triage.none')}</p> : null}
+        <p className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('feedback.triage.note')}</p>
+        {loading ? (
+          <p className={cn('flex items-center gap-2 text-sm', TEXT_MUTED_CLASS)} role="status">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            {t('feedback.triage.loading')}
+          </p>
+        ) : null}
+        {error ? <p role="alert" className="text-xs font-semibold text-rose-600">{error}</p> : null}
+        {!loading && empty ? <p className={cn('text-sm', TEXT_SECONDARY_CLASS)}>{t('feedback.triage.none')}</p> : null}
 
         {!loading && triage && triage.duplicates.length > 0 ? (
           <Section title={t('feedback.triage.duplicates')}>
             <ul className="space-y-2">
               {triage.duplicates.map((duplicate) => (
-                <li key={duplicate.ticketId} className="flex items-start justify-between gap-2">
+                <li key={duplicate.ticketId} className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 space-y-0.5">
                     <DirectionalText
                       as="p"
                       text={`#${duplicate.ticketId} · ${duplicate.title}`}
-                      className="text-sm text-slate-800"
+                      className={cn('text-sm', TEXT_STRONG_CLASS)}
                     />
-                    <p className="text-[11px] text-slate-500">{feedbackStatusLabel(t, duplicate.status)}</p>
+                    <p className={cn('text-xs', TEXT_MUTED_CLASS)}>{feedbackStatusLabel(t, duplicate.status)}</p>
                     <Reason text={duplicate.reason} />
                   </div>
                   {targets.includes('DUPLICATE') ? (
@@ -130,7 +160,7 @@ const TriageDialog: React.FC<TriageDialogProps> = ({ ticket, busy, onClose, onCh
                       type="button"
                       intent="utility"
                       size="sm"
-                      disabled={busy}
+                      disabled={busy || applying}
                       onClick={() => handOff({
                         status: 'DUPLICATE',
                         duplicateOfId: duplicate.ticketId,
@@ -143,22 +173,22 @@ const TriageDialog: React.FC<TriageDialogProps> = ({ ticket, busy, onClose, onCh
                 </li>
               ))}
             </ul>
-            <p className="text-[11px] text-slate-500">{t('feedback.triage.mergeHint')}</p>
+            <p className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('feedback.triage.mergeHint')}</p>
           </Section>
         ) : null}
 
         {!loading && triage?.subject ? (
           <Section title={t('feedback.triage.subject')}>
-            <DirectionalText as="p" text={triage.subject.label} className="text-sm text-slate-800" />
+            <DirectionalText as="p" text={triage.subject.label} className={cn('text-sm', TEXT_STRONG_CLASS)} />
             <Reason text={triage.subject.reason} />
           </Section>
         ) : null}
 
         {!loading && priority && priorityChanges ? (
           <Section title={t('feedback.triage.priority')}>
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="space-y-0.5">
-                <p className="text-sm text-slate-800">
+                <p className={cn('text-sm', TEXT_STRONG_CLASS)}>
                   {t('feedback.triage.priorityChange')
                     .replace('{from}', feedbackPriorityLabel(t, ticket.priority))
                     .replace('{to}', feedbackPriorityLabel(t, priority.priority))}
@@ -170,16 +200,15 @@ const TriageDialog: React.FC<TriageDialogProps> = ({ ticket, busy, onClose, onCh
                   type="button"
                   intent="utility"
                   size="sm"
-                  disabled={busy}
-                  onClick={() => {
-                    void onChangeStatus({ status: ticket.status, priority: priority.priority });
-                    onClose();
-                  }}
+                  disabled={busy || applying}
+                  onClick={() => void applyPriority({ status: ticket.status, priority: priority.priority })}
                 >
+                  {applying ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
                   {t('feedback.triage.usePriority')}
                 </AppButton>
               ) : null}
             </div>
+            {priorityError ? <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{priorityError}</bdi></p> : null}
           </Section>
         ) : null}
 
@@ -201,7 +230,7 @@ const TriageDialog: React.FC<TriageDialogProps> = ({ ticket, busy, onClose, onCh
                   type="button"
                   intent="warning"
                   size="sm"
-                  disabled={busy || !triageQuestionsNote(questions)}
+                  disabled={busy || applying || !triageQuestionsNote(questions)}
                   onClick={() => handOff({ status: 'NEEDS_INFO', note: triageQuestionsNote(questions) })}
                 >
                   {t('feedback.triage.askSubmitter')}
@@ -218,6 +247,7 @@ const TriageDialog: React.FC<TriageDialogProps> = ({ ticket, busy, onClose, onCh
 type FeedbackTriageToolsProps = {
   ticket: FeedbackTicketDetailDto;
   disabled?: boolean;
+  /** Rejects when the change is refused, so the dialog can show why and stay open. */
   onChangeStatus: (request: UpdateFeedbackStatusRequest) => Promise<void>;
   /** Opens the status form pre-filled; the admin still confirms the move there. */
   onDraftStatus: (draft: FeedbackStatusDraft) => void;

@@ -111,7 +111,6 @@ export const NON_OPERATION_ROUTES: readonly NonOperationRoute[] = [
   { method: 'POST', path: '/api/feedback/mine/:id/mark-read', reason: 'plumbing', note: 'Read cursor, moved when the ticket is opened.' },
   { method: 'POST', path: '/api/feedback/attachments', reason: 'binary', note: 'File upload.' },
   { method: 'GET', path: '/api/feedback/attachments/:id', reason: 'binary', note: 'File download.' },
-  { method: '*', path: '/api/workbooks/:id/open', reason: 'plumbing', note: 'Public link view of a workbook, rate-limited.' },
   { method: 'PUT', path: '/api/profile/me/grid-column-layouts', reason: 'plumbing', note: 'Saved grid column layout.' },
   { method: '*', path: '/api/profile/me/dashboard-layout', reason: 'plumbing', note: 'Saved dashboard layout.' },
   { method: 'GET', path: '/api/settings/attributes/session-context', reason: 'plumbing', note: 'Same list as GET /api/settings/session-context, for the attributes screen.' },

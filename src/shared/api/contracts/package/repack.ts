@@ -123,18 +123,19 @@ export type PackageRepackResult = {
   deploymentStatus?: 'none' | 'pending' | 'applied';
 };
 
-export const PACKAGE_REPACK_CATEGORY_LABELS: Record<PackageRepackItemCategory, string> = {
-  apis: 'APIs',
-  ui_components: 'UI components',
-  ui_routes: 'UI routes',
-  db_objects: 'Database objects',
-  static_assets: 'Static assets',
-  portals: 'Portals',
-  navigations: 'Navigation',
-  pages: 'Pages',
-  shell: 'Shell',
-  designer_layouts: 'Designer layouts',
-  designer_shells: 'Designer shells',
-  experience: 'Experience',
-  workflows: 'Workflows',
+/** Translation keys for the group names in the suggested release notes. */
+export const PACKAGE_REPACK_CATEGORY_LABEL_KEYS: Record<PackageRepackItemCategory, string> = {
+  apis: 'packages.repack.category.apis',
+  ui_components: 'packages.repack.category.uiComponents',
+  ui_routes: 'packages.repack.category.uiRoutes',
+  db_objects: 'packages.repack.category.dbObjects',
+  static_assets: 'packages.repack.category.staticAssets',
+  portals: 'packages.repack.category.portals',
+  navigations: 'packages.repack.category.navigations',
+  pages: 'packages.repack.category.pages',
+  shell: 'packages.repack.category.shell',
+  designer_layouts: 'packages.repack.category.designerLayouts',
+  designer_shells: 'packages.repack.category.designerShells',
+  experience: 'packages.repack.category.experience',
+  workflows: 'packages.repack.category.workflows',
 };

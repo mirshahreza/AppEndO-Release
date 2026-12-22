@@ -29,7 +29,6 @@ Folder-scoped: `{page}/edit/{folder}/{name}`. Literal `edit` is required. Query 
 | Server Functions | `server-functions` | `server-functions/edit/auth/login` |
 | New Server Function | — | `server-functions/edit/new` |
 | Client Components | `client-components` | `client-components/edit/{name}` |
-| Workbooks | `workbooks` | `workbooks/edit/{id}` |
 | Data Studio | `data-studio` | `data-studio/edit/{objectName}` |
 
 Emit only these shapes. `LegacyAdminUrlResolver.ts` redirects retired URLs; new code must not depend on them.
@@ -57,7 +56,6 @@ Hook lives on the **page/workspace**, not inside a nested editor panel. Leave `g
 | Server Functions | function `name` | folder segment as the title |
 | Data Studio | `objectName` | model `id` |
 | Client Components | component `name` | folder, incidental draft display names |
-| Workbooks | workbook `name` | UUID in the shell title |
 
 ## NEVER
 
@@ -118,7 +116,6 @@ Secondary UI on an already-routed page (floating studio windows, create/edit mod
 | Data Studio list + modeler panels | `dataStudioWorkspaceOverlay.ts` · `useDataStudioWorkspaceOverlayDeepLink` |
 | Data Studio modeler dialogs | `dataStudioModelerOverlay.ts` · `useDataStudioModelerOverlayDeepLink` |
 | Workflows list + designer | `workflowsWorkspaceOverlay.ts` · `useWorkflowsListOverlayDeepLink` · `useWorkflowEditorOverlayDeepLink` |
-| Workbooks | `workbooksWorkspaceOverlay.ts` · `useWorkbooksWorkspaceOverlayDeepLink` |
 | Server Functions | `serverFunctionsWorkspaceOverlay.ts` · `useServerFunctionsOverlayDeepLink` |
 | Users | `usersWorkspaceOverlay.ts` · `useUsersOverlayDeepLink` |
 | Live designer | `liveDesignerWorkspaceOverlay.ts` · `useLiveDesignerOverlayDeepLink` |

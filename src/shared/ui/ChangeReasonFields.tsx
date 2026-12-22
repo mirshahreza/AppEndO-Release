@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   RECORD_CHANGE_REASON_GENERAL,
+  catalogLabelForReasonCode,
   catalogLeavesForReasonVocab,
   changeReasonCaptureNeedsCode,
   changeReasonCaptureNeedsText,
@@ -84,7 +85,14 @@ export const ChangeReasonFields: React.FC<ChangeReasonFieldsProps> = ({
   const catalogGeneral = catalogLeavesForReasonVocab(RECORD_CHANGE_REASON_GENERAL);
   const [situational, setSituational] = useState<ChangeReasonSelectOption[]>(catalogSituational);
   const [general, setGeneral] = useState<ChangeReasonSelectOption[]>(catalogGeneral);
-  const { cultureId } = useCulture();
+  const { cultureId, t } = useCulture();
+  // Built-in reasons have fixed ids; their own text is translated here. Custom ones carry the label the admin wrote.
+  const reasonLabel = (option: ChangeReasonSelectOption) => (
+    catalogLabelForReasonCode(option.id)
+      ? t(`recordEvents.changeReason.code.${option.id.slice(option.id.lastIndexOf('.') + 1)}`)
+      : option.label
+  );
+  const emptyCodeLabel = t(required ? 'recordEvents.changeReason.select' : 'recordEvents.changeReason.optional');
 
   useEffect(() => {
     let cancelled = false;
@@ -126,28 +134,28 @@ export const ChangeReasonFields: React.FC<ChangeReasonFieldsProps> = ({
   return (
     <div className="grid gap-3">
       {showCode ? (
-        <FormField label="Reason" required={required}>
+        <FormField label={t('recordEvents.list.reason')} required={required}>
           <UiSelect
             size="sm"
-            ariaLabel="Change reason"
-            placeholder={required ? 'Select a reason' : 'Optional'}
+            ariaLabel={t('recordEvents.list.reason')}
+            placeholder={emptyCodeLabel}
             value={value.code}
             onChange={(event) => onChange({ ...value, code: String(event.target.value) })}
           >
-            <option value="">{required ? 'Select a reason' : 'Optional'}</option>
+            <option value="">{emptyCodeLabel}</option>
             {options.map((option) => (
-              <option key={option.id} value={option.id}>{option.label}</option>
+              <option key={option.id} value={option.id}>{reasonLabel(option)}</option>
             ))}
           </UiSelect>
         </FormField>
       ) : null}
       {showText ? (
-        <FormField label="Details" required={required}>
+        <FormField label={t('recordEvents.changeReason.details')} required={required}>
           <UiTextarea
             size="sm"
             value={value.text}
             onChange={(event) => onChange({ ...value, text: event.target.value })}
-            placeholder="Why this change was made"
+            placeholder={t('recordEvents.changeReason.placeholder')}
           />
         </FormField>
       ) : null}

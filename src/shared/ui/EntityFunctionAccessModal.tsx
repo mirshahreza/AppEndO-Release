@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ShieldAlert } from 'lucide-react';
+import { Loader2, ShieldAlert } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../core/culture/CultureContext';
 import {
   compareEntityFunctionAccessEntries,
   sortEntityFunctionAccessEntries,
@@ -7,28 +8,30 @@ import {
   type EntityFunctionAccessEntry,
   type FunctionAccessEntityKind,
 } from '../api/contracts/server-functions/entityAccess';
+import { formatDeleteErrorMessage } from '../api/mutationErrorMessage';
 import {
   useEntityFunctionAccessQuery,
   useReplaceEntityFunctionAccessMutation,
 } from '../api/queries/functionEntityAccess';
 import { cn } from '../../lib/utils';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 import { AppSearchBox } from './AppSearchBox';
 import { CreateEditModalShell } from './CreateEditModalShell';
 import { NativeButton } from './NativeButton';
+import { TEXT_MUTED_CLASS, TEXT_STRONG_CLASS } from './neutralTones';
+import { QueryErrorPanel } from './QueryErrorPanel';
 import { FunctionAccessActionIcon } from './functionAccessGridActions';
 import {
   APP_SURFACE_BOX_TONE_CLASS,
-  type AppSurfaceBoxTone,
+  CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS,
 } from './surfaceClasses';
 
-const FOLDER_PANEL_TONES: AppSurfaceBoxTone[] = ['indigo', 'violet', 'cyan', 'amber'];
+/** Folders are neutral: colour here only ever means allowed or denied. */
+const FOLDER_PANEL_COLORS = APP_SURFACE_BOX_TONE_CLASS.slate;
 
 const DECISION_CYCLE: EntityFunctionAccessDecision[] = ['none', 'allow', 'deny'];
 
 const MODAL_CHROME_CLASS = {
-  header: '!bg-indigo-50/90 !border-indigo-100',
-  subtitle: '!border-indigo-100 !bg-indigo-50/50',
-  searchIcon: '[&_svg]:text-indigo-400',
   accentWord: 'text-indigo-700',
   savingText: 'text-indigo-500',
 };
@@ -68,25 +71,41 @@ const freezeDisplayEntry = (entry: EntityFunctionAccessEntry): FunctionAccessDis
 
 const matchesSearch = (
   entry: FunctionAccessDisplayEntry,
-  folder: string,
+  folderLabel: string,
   query: string,
 ): boolean => {
   if (!query) {
     return true;
   }
-  const folderLabel = folder || 'Functions';
   return folderLabel.toLowerCase().includes(query)
     || entry.name.toLowerCase().includes(query);
 };
 
-const decisionLabel = (decision: EntityFunctionAccessDecision): string => {
-  if (decision === 'allow') {
-    return 'allowed';
-  }
-  if (decision === 'deny') {
-    return 'denied';
-  }
-  return 'no decision';
+const DECISION_LABEL_KEY: Record<EntityFunctionAccessDecision, string> = {
+  none: 'functionAccess.decision.none',
+  allow: 'functionAccess.decision.allow',
+  deny: 'functionAccess.decision.deny',
+};
+
+/** Allowed / denied / total, each named so the numbers do not rely on colour. */
+const DecisionCounts: React.FC<{ allow: number; deny: number; total: number; className?: string }> = ({
+  allow,
+  deny,
+  total,
+  className,
+}) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
+  const format = (key: string, count: number) => (
+    interpolateOperationsTemplate(t(key), { count: count.toLocaleString(locale) })
+  );
+  return (
+    <span className={cn('flex shrink-0 flex-wrap gap-x-2 text-xs font-semibold tabular-nums', className)}>
+      <span className="text-emerald-700">{format('functionAccess.allowedCount', allow)}</span>
+      <span className="text-rose-700">{format('functionAccess.deniedCount', deny)}</span>
+      <span>{format('functionAccess.totalCount', total)}</span>
+    </span>
+  );
 };
 
 const FunctionAccessBadge: React.FC<{
@@ -95,51 +114,54 @@ const FunctionAccessBadge: React.FC<{
   disabled: boolean;
   isPending: boolean;
   onCycle: () => void;
-}> = ({ entry, decision, disabled, isPending, onCycle }) => (
+}> = ({ entry, decision, disabled, isPending, onCycle }) => {
+  const t = useOptionalCultureT();
+  const label = `${entry.name} — ${t(DECISION_LABEL_KEY[decision])}`;
+  return (
   <NativeButton
     type="button"
     onClick={onCycle}
     disabled={disabled}
-    title={`${entry.name} — ${decisionLabel(decision)}`}
-    aria-label={`${entry.name} — ${decisionLabel(decision)}`}
+    title={label}
+    aria-label={label}
     aria-pressed={decision !== 'none'}
     className={cn(
-      'rounded-full border px-2.5 py-1 text-xs font-semibold text-black transition-colors',
+      'rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
+      TEXT_STRONG_CLASS,
       BADGE_CLASS[decision],
       disabled && 'cursor-not-allowed opacity-60 hover:bg-inherit',
       isPending && 'opacity-70',
     )}
   >
-    {entry.name}
+    <bdi>{entry.name}</bdi>
   </NativeButton>
-);
+  );
+};
 
 const FolderAccessPanel: React.FC<{
   folder: string;
   entries: FunctionAccessDisplayEntry[];
-  panelTone: AppSurfaceBoxTone;
   decisions: Record<string, EntityFunctionAccessDecision>;
   disabled: boolean;
   pendingId: string | null;
   onCycle: (functionId: string) => void;
-}> = ({ folder, entries, panelTone, decisions, disabled, pendingId, onCycle }) => {
-  const panelColors = APP_SURFACE_BOX_TONE_CLASS[panelTone];
+}> = ({ folder, entries, decisions, disabled, pendingId, onCycle }) => {
+  const t = useOptionalCultureT();
   const allowCount = entries.filter((entry) => decisions[entry.id] === 'allow').length;
   const denyCount = entries.filter((entry) => decisions[entry.id] === 'deny').length;
 
   return (
-    <div className={cn('flex min-w-0 flex-col rounded-lg border bg-white', panelColors.shell)}>
-      <div className={cn('flex shrink-0 items-center justify-between px-3 py-2', panelColors.header)}>
-        <span className={cn('truncate text-[10px] font-bold uppercase tracking-wider', panelColors.title)}>
-          {folder || 'Functions'}
+    <div className={cn('flex min-w-0 flex-col rounded-lg border bg-white', FOLDER_PANEL_COLORS.shell)}>
+      <div className={cn('flex shrink-0 items-center justify-between gap-3 px-3 py-2', FOLDER_PANEL_COLORS.header)}>
+        <span className={cn('min-w-0 truncate text-xs font-semibold', FOLDER_PANEL_COLORS.title)}>
+          <bdi>{folder || t('functionAccess.rootFolder')}</bdi>
         </span>
-        <span className={cn('shrink-0 ps-2 font-mono text-[10px] font-semibold tabular-nums', panelColors.title)}>
-          <span className="text-emerald-700">{allowCount}</span>
-          {' / '}
-          <span className="text-rose-700">{denyCount}</span>
-          {' / '}
-          {entries.length}
-        </span>
+        <DecisionCounts
+          allow={allowCount}
+          deny={denyCount}
+          total={entries.length}
+          className={FOLDER_PANEL_COLORS.title}
+        />
       </div>
       <div className="p-2">
         <div className="flex flex-wrap gap-1.5">
@@ -177,12 +199,12 @@ export const EntityFunctionAccessModal: React.FC<EntityFunctionAccessModalProps>
   onFunctionDecisionsChange,
   onClose,
 }) => {
+  const t = useOptionalCultureT();
   const accessQuery = useEntityFunctionAccessQuery(entityKind, entityKey, open);
   const hydratedKeyRef = useRef<string | null>(null);
   const [searchText, setSearchText] = useState('');
   const [pendingFunctionId, setPendingFunctionId] = useState<string | null>(null);
   const [stableEntries, setStableEntries] = useState<FunctionAccessDisplayEntry[]>([]);
-  const principalLabel = entityKind === 'user' ? 'user' : 'role';
 
   useEffect(() => {
     if (!open) {
@@ -245,19 +267,19 @@ export const EntityFunctionAccessModal: React.FC<EntityFunctionAccessModalProps>
 
     return groupedEntries
       .map(([folder, entries]) => {
-        const folderLabel = folder || 'Functions';
+        const folderLabel = folder || t('functionAccess.rootFolder');
         const folderMatches = folderLabel.toLowerCase().includes(query);
         const filteredEntries = folderMatches
           ? entries
-          : entries.filter((entry) => matchesSearch(entry, folder, query));
+          : entries.filter((entry) => matchesSearch(entry, folderLabel, query));
         return [folder, filteredEntries] as const;
       })
       .filter(([, entries]) => entries.length > 0);
-  }, [groupedEntries, searchText]);
+  }, [groupedEntries, searchText, t]);
 
   const adminBypass = accessQuery.data?.adminBypass ?? false;
   const loadError = accessQuery.isError
-    ? (accessQuery.error instanceof Error ? accessQuery.error.message : 'Failed to load server function access.')
+    ? formatDeleteErrorMessage(accessQuery.error, t, 'functionAccess.loadFailed')
     : null;
   const isLoading = accessQuery.isLoading;
   const selectionDisabled = adminBypass;
@@ -292,15 +314,21 @@ export const EntityFunctionAccessModal: React.FC<EntityFunctionAccessModalProps>
             <FunctionAccessActionIcon className="h-3.5 w-3.5" />
           </span>
           <span className="min-w-0 truncate">
-            <span className={MODAL_CHROME_CLASS.accentWord}>Function Access</span>
+            <span className={MODAL_CHROME_CLASS.accentWord}>{t('functionAccess.title')}</span>
             {' — '}
-            {entityLabel}
+            <bdi>{entityLabel}</bdi>
           </span>
         </span>
       )}
+      ariaLabel={`${t('functionAccess.title')} — ${entityLabel}`}
+      closeDisabled={isSaving}
       headerExtra={isSaving ? (
-        <span className={cn('text-[10px] font-semibold uppercase tracking-wide', MODAL_CHROME_CLASS.savingText)}>
-          Saving…
+        <span
+          role="status"
+          className={cn('inline-flex items-center gap-1 text-xs font-semibold', MODAL_CHROME_CLASS.savingText)}
+        >
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          {t('actions.saving')}
         </span>
       ) : undefined}
       subtitle={(
@@ -308,33 +336,26 @@ export const EntityFunctionAccessModal: React.FC<EntityFunctionAccessModalProps>
           <AppSearchBox
             value={searchText}
             onChange={setSearchText}
-            placeholder="name…"
-            ariaLabel="Search server functions"
+            placeholder={t('functionAccess.searchPlaceholder')}
+            ariaLabel={t('functionAccess.search')}
             className={cn(
               'min-w-0 flex-1 !min-h-8 !rounded-none !border-0 !bg-transparent !px-[15px] !py-1.5',
-              MODAL_CHROME_CLASS.searchIcon,
             )}
           />
           {!isLoading && !loadError ? (
-            <span
-              className={cn(
-                'shrink-0 pe-[15px] text-[11px] font-semibold tabular-nums',
-                MODAL_CHROME_CLASS.accentWord,
-              )}
-            >
-              <span className="text-emerald-700">{allowCount}</span>
-              {' / '}
-              <span className="text-rose-700">{denyCount}</span>
-              {' / '}
-              {totalFunctionCount}
-            </span>
+            <DecisionCounts
+              allow={allowCount}
+              deny={denyCount}
+              total={totalFunctionCount}
+              className={cn('pe-[15px]', TEXT_MUTED_CLASS)}
+            />
           ) : null}
         </div>
       )}
       subtitleTone="elevated"
-      subtitleClassName={cn('!overflow-visible !border-b !px-0 !py-0', MODAL_CHROME_CLASS.subtitle)}
-      headerClassName={cn('!mb-0 border-b', MODAL_CHROME_CLASS.header)}
-      shellClassName="flex min-h-0 flex-col overflow-hidden"
+      subtitleClassName="!overflow-visible !border-b !px-0 !py-0"
+      headerClassName="!mb-0 border-b"
+      shellClassName={cn('flex min-h-0 flex-col overflow-hidden', CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS)}
       bodyOuterClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden !min-h-0 !p-0"
       onClose={onClose}
@@ -342,33 +363,36 @@ export const EntityFunctionAccessModal: React.FC<EntityFunctionAccessModalProps>
     >
       <div className="flex h-full min-h-0 flex-col bg-white">
         {adminBypass ? (
-          <div className="shrink-0 border-b border-amber-100 px-[15px] py-2">
-            <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <p>
-                Built-in admin, ADMIN, and DEVELOPER {principalLabel}s bypass server function access checks. Access lists for this {principalLabel} are not editable.
-              </p>
-            </div>
+          <div className="flex shrink-0 items-start gap-2 border-b border-amber-200 bg-amber-50 px-[15px] py-2 text-xs text-amber-800">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>{t(entityKind === 'user' ? 'functionAccess.adminBypass.user' : 'functionAccess.adminBypass.role')}</p>
           </div>
+        ) : null}
+
+        {editError ? (
+          <p role="alert" className="shrink-0 px-[15px] pt-3 text-xs font-semibold text-rose-600"><bdi>{editError}</bdi></p>
         ) : null}
 
         <div className="min-h-0 flex-1 overflow-y-auto p-[15px]">
           {isLoading ? (
-            <p className={cn('text-xs font-medium', MODAL_CHROME_CLASS.savingText)}>Loading server functions...</p>
+            <p className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('functionAccess.loading')}</p>
           ) : loadError ? (
-            <p className="text-xs font-semibold text-red-600">{loadError}</p>
+            <QueryErrorPanel
+              message={loadError}
+              onRetry={() => { void accessQuery.refetch(); }}
+              isRetrying={accessQuery.isFetching}
+            />
           ) : filteredGroupedEntries.length === 0 ? (
-            <p className={cn('text-xs font-medium', MODAL_CHROME_CLASS.savingText)}>
-              {searchText.trim() ? 'No functions match your search.' : 'No server functions found.'}
+            <p className={cn('text-xs', TEXT_MUTED_CLASS)}>
+              {t(searchText.trim() ? 'functionAccess.noMatch' : 'functionAccess.empty')}
             </p>
           ) : (
             <div className="flex flex-col gap-3">
-              {filteredGroupedEntries.map(([folder, entries], index) => (
+              {filteredGroupedEntries.map(([folder, entries]) => (
                 <FolderAccessPanel
                   key={folder || '__root__'}
                   folder={folder}
                   entries={entries}
-                  panelTone={FOLDER_PANEL_TONES[index % FOLDER_PANEL_TONES.length]}
                   decisions={functionDecisions}
                   disabled={selectionDisabled}
                   pendingId={pendingFunctionId}
@@ -377,8 +401,6 @@ export const EntityFunctionAccessModal: React.FC<EntityFunctionAccessModalProps>
               ))}
             </div>
           )}
-
-          {editError ? <p className="mt-3 text-xs font-semibold text-red-600">{editError}</p> : null}
         </div>
       </div>
     </CreateEditModalShell>
@@ -401,6 +423,7 @@ export function useEntityFunctionAccessModalState(
   entityKind: FunctionAccessEntityKind,
   options: UseEntityFunctionAccessModalStateOptions = {},
 ): UseEntityFunctionAccessModalResult {
+  const t = useOptionalCultureT();
   const [entityKey, setEntityKey] = useState<string | null>(null);
   const [entityLabel, setEntityLabel] = useState<string | null>(null);
   const [functionDecisions, setFunctionDecisions] = useState<Record<string, EntityFunctionAccessDecision>>({});
@@ -432,18 +455,19 @@ export function useEntityFunctionAccessModalState(
       });
       onPersistedRef.current?.();
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Network error.';
-      setEditError(message);
+      setEditError(formatDeleteErrorMessage(caught, t, 'functionAccess.saveFailed'));
       throw caught;
     }
-  }, [entityKey, entityKind, replaceMutation]);
+  }, [entityKey, entityKind, replaceMutation, t]);
 
   const schedulePersist = useCallback((decisions: Record<string, EntityFunctionAccessDecision>) => {
     latestDecisionsRef.current = decisions;
     clearPersistDebounce();
     persistDebounceRef.current = setTimeout(() => {
       persistDebounceRef.current = null;
-      void flushPersist(latestDecisionsRef.current);
+      void flushPersist(latestDecisionsRef.current).catch(() => {
+        // editError is set in flushPersist
+      });
     }, 350);
   }, [clearPersistDebounce, flushPersist]);
 

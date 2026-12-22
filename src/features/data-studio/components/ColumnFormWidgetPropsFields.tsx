@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import type { ColumnFormWidget, ColumnFormWidgetProps } from '../../../shared/api/contracts/data-api';
 import { COLUMN_CODE_LANGUAGE_OPTIONS } from '../../../shared/api/contracts/data-api';
 import { FormField, UiInput, UiSelect } from '../../../shared/ui';
@@ -9,9 +10,9 @@ type ColumnFormWidgetPropsFieldsProps = {
   onChange: (next: ColumnFormWidgetProps) => void;
 };
 
-const ROW_CLASS = 'grid w-full min-w-0 grid-cols-2 gap-3';
-const HALF_CLASS = 'col-span-1 min-w-0 w-full';
-const FULL_CLASS = 'col-span-2 min-w-0 w-full';
+const ROW_CLASS = 'grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2';
+const HALF_CLASS = 'min-w-0 w-full';
+const FULL_CLASS = 'min-w-0 w-full sm:col-span-2';
 const CONTROL_CLASS = 'block w-full min-w-0';
 
 const parseOptionalNumber = (raw: string): number | undefined => {
@@ -25,13 +26,10 @@ const parseOptionalNumber = (raw: string): number | undefined => {
 
 const NumberField: React.FC<{
   label: string;
-  hint?: string;
   value: number | undefined;
   onChange: (next: number | undefined) => void;
-  ariaLabel: string;
-  className?: string;
-}> = ({ label, hint, value, onChange, ariaLabel, className }) => (
-  <FormField label={label} hint={hint} className={className ?? HALF_CLASS}>
+}> = ({ label, value, onChange }) => (
+  <FormField label={label} className={HALF_CLASS}>
     <UiInput
       size="sm"
       type="number"
@@ -39,7 +37,7 @@ const NumberField: React.FC<{
       className={CONTROL_CLASS}
       value={value === undefined ? '' : String(value)}
       onChange={(event) => onChange(parseOptionalNumber(event.target.value))}
-      ariaLabel={ariaLabel}
+      ariaLabel={label}
     />
   </FormField>
 );
@@ -50,6 +48,7 @@ export const ColumnFormWidgetPropsFields: React.FC<ColumnFormWidgetPropsFieldsPr
   value,
   onChange,
 }) => {
+  const t = useOptionalCultureT();
   if (!widget) {
     return null;
   }
@@ -62,25 +61,22 @@ export const ColumnFormWidgetPropsFields: React.FC<ColumnFormWidgetPropsFieldsPr
     return (
       <div className={ROW_CLASS}>
         <NumberField
-          label="Min"
+          label={t('dataStudio.widgetProps.min')}
           value={value.min}
           onChange={(min) => patch({ min })}
-          ariaLabel="Minimum value"
         />
         <NumberField
-          label="Max"
+          label={t('dataStudio.widgetProps.max')}
           value={value.max}
           onChange={(max) => patch({ max })}
-          ariaLabel="Maximum value"
         />
         <NumberField
-          label="Step"
+          label={t('dataStudio.widgetProps.step')}
           value={value.step}
           onChange={(step) => patch({ step })}
-          ariaLabel="Step value"
         />
         {widget === 'currency' ? (
-          <FormField label="Currency" className={HALF_CLASS}>
+          <FormField label={t('dataStudio.widgetProps.currency')} className={HALF_CLASS}>
             <UiInput
               size="sm"
               aiAssist={false}
@@ -88,7 +84,9 @@ export const ColumnFormWidgetPropsFields: React.FC<ColumnFormWidgetPropsFieldsPr
               value={value.currencyCode ?? ''}
               onChange={(event) => patch({ currencyCode: event.target.value })}
               placeholder="USD"
-              ariaLabel="Currency code"
+              autoDir={false}
+              dir="ltr"
+              ariaLabel={t('dataStudio.widgetProps.currency')}
             />
           </FormField>
         ) : (
@@ -102,8 +100,7 @@ export const ColumnFormWidgetPropsFields: React.FC<ColumnFormWidgetPropsFieldsPr
     return (
       <div className={ROW_CLASS}>
         <FormField
-          label="Language"
-          hint="Syntax model used by the code editor."
+          label={t('dataStudio.widgetProps.language')}
           className={HALF_CLASS}
         >
           <UiSelect
@@ -111,7 +108,7 @@ export const ColumnFormWidgetPropsFields: React.FC<ColumnFormWidgetPropsFieldsPr
             className={CONTROL_CLASS}
             value={value.language ?? 'plaintext'}
             onChange={(event) => patch({ language: event.target.value })}
-            ariaLabel="Code language"
+            ariaLabel={t('dataStudio.widgetProps.language')}
           >
             {COLUMN_CODE_LANGUAGE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -121,10 +118,9 @@ export const ColumnFormWidgetPropsFields: React.FC<ColumnFormWidgetPropsFieldsPr
           </UiSelect>
         </FormField>
         <NumberField
-          label="Rows"
+          label={t('dataStudio.widgetProps.rows')}
           value={value.rows}
           onChange={(rows) => patch({ rows })}
-          ariaLabel="Editor rows"
         />
       </div>
     );
@@ -140,10 +136,9 @@ export const ColumnFormWidgetPropsFields: React.FC<ColumnFormWidgetPropsFieldsPr
     return (
       <div className={ROW_CLASS}>
         <NumberField
-          label="Max length"
+          label={t('dataStudio.widgetProps.maxLength')}
           value={value.maxLength}
           onChange={(maxLength) => patch({ maxLength })}
-          ariaLabel="Maximum length"
         />
         <div className={HALF_CLASS} aria-hidden="true" />
       </div>
@@ -159,17 +154,15 @@ export const ColumnFormWidgetPropsFields: React.FC<ColumnFormWidgetPropsFieldsPr
     return (
       <div className={ROW_CLASS}>
         <NumberField
-          label="Rows"
+          label={t('dataStudio.widgetProps.rows')}
           value={value.rows}
           onChange={(rows) => patch({ rows })}
-          ariaLabel="Textarea rows"
         />
         {widget === 'multiline' ? (
           <NumberField
-            label="Max length"
+            label={t('dataStudio.widgetProps.maxLength')}
             value={value.maxLength}
             onChange={(maxLength) => patch({ maxLength })}
-            ariaLabel="Maximum length"
           />
         ) : (
           <div className={HALF_CLASS} aria-hidden="true" />
@@ -182,8 +175,8 @@ export const ColumnFormWidgetPropsFields: React.FC<ColumnFormWidgetPropsFieldsPr
     return (
       <div className={ROW_CLASS}>
         <FormField
-          label="Options"
-          hint="One value per line, or comma-separated."
+          label={t('dataStudio.widgetProps.options')}
+          hint={t('dataStudio.widgetProps.optionsHint')}
           className={widget === 'tags' ? HALF_CLASS : FULL_CLASS}
         >
           <UiInput
@@ -193,15 +186,14 @@ export const ColumnFormWidgetPropsFields: React.FC<ColumnFormWidgetPropsFieldsPr
             value={value.optionsText ?? ''}
             onChange={(event) => patch({ optionsText: event.target.value })}
             placeholder="draft, published, archived"
-            ariaLabel="Static options"
+            ariaLabel={t('dataStudio.widgetProps.options')}
           />
         </FormField>
         {widget === 'tags' ? (
           <NumberField
-            label="Max tags"
+            label={t('dataStudio.widgetProps.maxTags')}
             value={value.maxTags}
             onChange={(maxTags) => patch({ maxTags })}
-            ariaLabel="Maximum tags"
           />
         ) : null}
       </div>
@@ -212,8 +204,8 @@ export const ColumnFormWidgetPropsFields: React.FC<ColumnFormWidgetPropsFieldsPr
     return (
       <div className={ROW_CLASS}>
         <FormField
-          label="Accept"
-          hint="MIME or extension filter, e.g. image/* or .pdf,.docx"
+          label={t('dataStudio.widgetProps.accept')}
+          hint={t('dataStudio.widgetProps.acceptHint')}
           className={HALF_CLASS}
         >
           <UiInput
@@ -223,14 +215,15 @@ export const ColumnFormWidgetPropsFields: React.FC<ColumnFormWidgetPropsFieldsPr
             value={value.accept ?? ''}
             onChange={(event) => patch({ accept: event.target.value })}
             placeholder={widget === 'image' ? 'image/*' : '.pdf,.docx'}
-            ariaLabel="Accepted file types"
+            autoDir={false}
+            dir="ltr"
+            ariaLabel={t('dataStudio.widgetProps.accept')}
           />
         </FormField>
         <NumberField
-          label="Max MB"
+          label={t('dataStudio.widgetProps.maxSize')}
           value={value.maxSizeMb}
           onChange={(maxSizeMb) => patch({ maxSizeMb })}
-          ariaLabel="Maximum file size in megabytes"
         />
       </div>
     );

@@ -13,6 +13,7 @@ vi.mock('../../../contexts/AuthContext', () => ({
 
 vi.mock('../../../core/culture/CultureContext', () => ({
   useOptionalCultureT: () => (key: string) => key,
+  useOptionalCulture: () => null,
 }));
 
 const MODELS = [{ id: 'demo-chat', name: 'Demo chat' }];
@@ -44,7 +45,7 @@ describe('UiContextChatPanel', () => {
     expect(screen.getByRole('button', { name: 'endo.panel.chatHistory' })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('SQL prompt'), { target: { value: 'list tables' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send prompt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'aiChat.send' }));
     expect(onSend).toHaveBeenCalledWith(expect.objectContaining({
       prompt: 'list tables',
       modelId: 'demo-chat',
@@ -72,7 +73,7 @@ describe('UiContextChatPanel', () => {
       </div>,
     );
     fireEvent.change(screen.getByLabelText('SQL prompt'), { target: { value: 'how many?' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send prompt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'aiChat.send' }));
     fireEvent.click(await screen.findByRole('button', { name: /Approve/ }));
     expect(onAction).toHaveBeenCalledWith(expect.objectContaining({
       prompt: 'how many?',
@@ -98,7 +99,7 @@ describe('UiContextChatPanel', () => {
     );
 
     fireEvent.change(screen.getByLabelText('SQL prompt'), { target: { value: 'remember this' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send prompt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'aiChat.send' }));
     expect(await screen.findByText('saved reply')).toBeInTheDocument();
     unmount();
 
@@ -147,9 +148,9 @@ describe('UiContextChatPanel', () => {
     expect(screen.getByText('Host message list')).toBeInTheDocument();
     expect(screen.getByText('Ask mode')).toBeInTheDocument();
     expect(screen.getByText('Page context')).toBeInTheDocument();
-    expect(screen.queryByLabelText(/AI model/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/aiChat\.model/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'endo.panel.newChat' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Send prompt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'aiChat.send' }));
     expect(onSubmitPrompt).toHaveBeenCalledWith({ prompt: 'patch the form', modelId: 'demo-chat' });
   });
 
@@ -199,11 +200,11 @@ describe('UiContextChatPanel', () => {
       </div>,
     );
 
-    expect(screen.getByRole('radiogroup', { name: 'Chat agency' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Ask' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Agentic' })).toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: 'Read only' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'Agentic' }));
+    expect(screen.getByRole('radiogroup', { name: 'aiChat.agency.label' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'aiChat.agency.ask' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'aiChat.agency.agentic' })).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'aiChat.agency.readOnly' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'aiChat.agency.agentic' }));
     expect(onAgencyModeChange).toHaveBeenCalledWith('agentic');
   });
 
@@ -227,10 +228,10 @@ describe('UiContextChatPanel', () => {
       </div>,
     );
 
-    expect(screen.queryByRole('radiogroup', { name: 'Chat agency' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Chat agency: Ask' })).toHaveClass('text-rose-600');
-    fireEvent.click(screen.getByRole('button', { name: 'Chat agency: Ask' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Read only' }));
+    expect(screen.queryByRole('radiogroup', { name: 'aiChat.agency.label' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'aiChat.agency.label: aiChat.agency.ask' })).toHaveClass('text-indigo-600');
+    fireEvent.click(screen.getByRole('button', { name: 'aiChat.agency.label: aiChat.agency.ask' }));
+    fireEvent.click(screen.getByRole('option', { name: 'aiChat.agency.readOnly' }));
     expect(onAgencyModeChange).toHaveBeenCalledWith('read-only');
   });
 
@@ -291,7 +292,7 @@ describe('UiContextChatPanel', () => {
     );
 
     fireEvent.change(screen.getByLabelText('SQL prompt'), { target: { value: 'fix it' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send prompt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'aiChat.send' }));
 
     expect(await screen.findByText('Diff')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Show \d+ more lines/ })).toBeInTheDocument();

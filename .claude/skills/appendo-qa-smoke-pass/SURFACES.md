@@ -12,7 +12,6 @@ Canonical URL shapes: [`docs/standards/deep-linking.md`](../../../docs/standards
 | `idea-foundry` | `/us/studio/idea-foundry/edit/new` |
 | `workflows` | `/us/studio/workflows/edit/new` |
 | `client-components` | `/us/studio/client-components/edit/new` |
-| `workbooks` | `/us/studio/workbooks/edit/new` |
 
 If `new` route 404s or redirects, log in `ROUTES.md` Notes and stay at T2 for that page until routing is fixed.
 

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { BadgeCheck, Loader2, Pencil, Save, Trash2, X } from 'lucide-react';
-import { useCultureT } from '../../../core/culture/CultureContext';
-import { formatApiErrorMessage } from '../../../shared/api/client';
+import { useCultureT, useOptionalCulture } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
 import type { VerifiedQuery } from '../../../shared/api/contracts/verified-queries';
 import { verifiedQueryAnswerLabel } from '../../../shared/api/contracts/verified-queries';
 import { useEdgeModelsQuery } from '../../../shared/api/queries/data-api';
@@ -16,10 +16,21 @@ import {
   CreateEditModalShell,
   DestructiveConfirmBody,
   FormField,
+  QueryErrorPanel,
+  SectionEmptyState,
   ToolbarSearchInput,
   UiInput,
   UiTextarea,
 } from '../../../shared/ui';
+import {
+  BORDER_DEFAULT_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
+import { DialogErrorText, DialogHeaderTitle, ignoreClose } from './DialogParts';
+import { formatActionError } from '../lib/dialogMessage';
 
 /**
  * #31 decision 16 — the verified-query library in Data Studio: questions saved from the chat with
@@ -38,9 +49,11 @@ const toEditForm = (item: VerifiedQuery): EditForm => ({
   note: item.note ?? '',
 });
 
-const formatVerifiedAt = (iso: string): string => {
+const formatVerifiedAt = (iso: string, locale: string): string => {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toISOString().slice(0, 16).replace('T', ' ');
+  return Number.isNaN(date.getTime())
+    ? iso
+    : date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 };
 
 /** Rows whose question, alternates, answer or note contain the text (case-insensitive). */
@@ -58,6 +71,7 @@ export const filterVerifiedQueries = (items: readonly VerifiedQuery[], search: s
 
 export const VerifiedQueriesDialog: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const t = useCultureT();
+  const locale = useOptionalCulture()?.locale ?? 'en-US';
   const listQuery = useVerifiedQueriesQuery({ enabled: open });
   const modelsQuery = useEdgeModelsQuery();
   const updateMutation = useUpdateVerifiedQueryMutation();
@@ -65,7 +79,8 @@ export const VerifiedQueriesDialog: React.FC<{ open: boolean; onClose: () => voi
   const [search, setSearch] = useState('');
   const [edit, setEdit] = useState<EditForm | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<VerifiedQuery | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const modelNames = useMemo(() => {
     const models = modelsQuery.data ?? [];
@@ -76,8 +91,8 @@ export const VerifiedQueriesDialog: React.FC<{ open: boolean; onClose: () => voi
   if (!open) return null;
 
   const handleSave = async () => {
-    if (!edit) return;
-    setMessage(null);
+    if (!edit || updateMutation.isPending) return;
+    setSaveError(null);
     try {
       await updateMutation.mutateAsync({
         id: edit.id,
@@ -89,38 +104,42 @@ export const VerifiedQueriesDialog: React.FC<{ open: boolean; onClose: () => voi
       });
       setEdit(null);
     } catch (error) {
-      setMessage(`${t('dataStudio.verifiedQueries.saveFailed')} ${formatApiErrorMessage(error)}`);
+      setSaveError(formatActionError(error, t, 'dataStudio.verifiedQueries.saveFailed'));
     }
   };
 
   const handleDelete = async () => {
-    if (!deleteTarget) return;
-    setMessage(null);
+    if (!deleteTarget || deleteMutation.isPending) return;
+    setDeleteError(null);
     try {
       await deleteMutation.mutateAsync(deleteTarget.id);
       if (edit?.id === deleteTarget.id) setEdit(null);
       setDeleteTarget(null);
     } catch (error) {
-      setDeleteTarget(null);
-      setMessage(`${t('dataStudio.verifiedQueries.deleteFailed')} ${formatApiErrorMessage(error)}`);
+      setDeleteError(formatActionError(error, t, 'dataStudio.verifiedQueries.deleteFailed'));
     }
   };
+
+  const isSaving = updateMutation.isPending;
+  const closeDialog = isSaving ? ignoreClose : onClose;
+  const title = t('dataStudio.verifiedQueries.title');
 
   return (
     <>
       <CreateEditModalShell
         size="lg"
-        title={t('dataStudio.verifiedQueries.title')}
+        ariaLabel={title}
+        title={<DialogHeaderTitle icon={BadgeCheck} iconClassName="text-emerald-600" title={title} />}
         subtitle={t('dataStudio.verifiedQueries.hint')}
-        onClose={onClose}
-        onBackdropClick={onClose}
+        showCloseButton={!isSaving}
+        closeOnEscape={!isSaving && !deleteTarget}
+        onClose={closeDialog}
+        onBackdropClick={closeDialog}
         footer={(
-          <div className="flex justify-end">
-            <AppButton intent="secondary" size="sm" onClick={onClose}>
-              <X className="h-3.5 w-3.5" />
-              {t('dataStudio.verifiedQueries.close')}
-            </AppButton>
-          </div>
+          <AppButton intent="cancel" size="sm" disabled={isSaving} onClick={onClose}>
+            <X className="h-3.5 w-3.5" />
+            {t('dataStudio.verifiedQueries.close')}
+          </AppButton>
         )}
       >
         <div className="flex w-full min-w-0 flex-col gap-3">
@@ -129,20 +148,26 @@ export const VerifiedQueriesDialog: React.FC<{ open: boolean; onClose: () => voi
             onChange={setSearch}
             placeholder={t('dataStudio.verifiedQueries.search')}
           />
-          {message ? <p role="alert" className="text-xs text-rose-600">{message}</p> : null}
           {listQuery.isLoading ? (
-            <p className="flex items-center gap-2 text-xs text-slate-500">
+            <p role="status" className={cn('flex items-center gap-2 text-xs', TEXT_MUTED_CLASS)}>
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
               {t('dataStudio.verifiedQueries.loading')}
             </p>
           ) : listQuery.isError ? (
-            <p role="alert" className="text-xs text-rose-600">
-              {t('dataStudio.verifiedQueries.loadFailed')} {formatApiErrorMessage(listQuery.error)}
-            </p>
+            <QueryErrorPanel
+              message={formatActionError(listQuery.error, t, 'dataStudio.verifiedQueries.loadFailed')}
+              onRetry={() => { void listQuery.refetch(); }}
+              isRetrying={listQuery.isFetching}
+            />
           ) : items.length === 0 ? (
-            <p className="text-xs text-slate-500">{t('dataStudio.verifiedQueries.empty')}</p>
+            <SectionEmptyState>
+              {t(search.trim() ? 'dataStudio.verifiedQueries.emptyFiltered' : 'dataStudio.verifiedQueries.empty')}
+            </SectionEmptyState>
           ) : (
-            <ul className="flex flex-col divide-y divide-slate-100 rounded border border-slate-200" data-testid="verified-queries-list">
+            <ul
+              className={cn('flex flex-col divide-y rounded-lg border', DIVIDE_SUBTLE_CLASS, BORDER_DEFAULT_CLASS)}
+              data-testid="verified-queries-list"
+            >
               {items.map((item) => (
                 <li key={item.id} className="flex flex-col gap-1.5 px-3 py-2" data-testid="verified-query-row">
                   {edit?.id === item.id ? (
@@ -183,19 +208,20 @@ export const VerifiedQueriesDialog: React.FC<{ open: boolean; onClose: () => voi
                           ariaLabel={t('dataStudio.verifiedQueries.note')}
                         />
                       </FormField>
+                      {saveError ? <DialogErrorText>{saveError}</DialogErrorText> : null}
                       <div className="flex justify-end gap-2">
-                        <AppButton intent="secondary" size="sm" onClick={() => setEdit(null)}>
+                        <AppButton intent="cancel" size="sm" disabled={isSaving} onClick={() => { setSaveError(null); setEdit(null); }}>
                           <X className="h-3.5 w-3.5" />
                           {t('dataStudio.verifiedQueries.cancel')}
                         </AppButton>
                         <AppButton
                           intent="primary"
                           size="sm"
-                          disabled={updateMutation.isPending || !edit.questionText.trim()}
+                          disabled={isSaving || !edit.questionText.trim()}
                           onClick={() => { void handleSave(); }}
                         >
-                          <Save className="h-3.5 w-3.5" />
-                          {t('dataStudio.verifiedQueries.save')}
+                          {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                          {t(isSaving ? 'actions.saving' : 'dataStudio.verifiedQueries.save')}
                         </AppButton>
                       </div>
                     </div>
@@ -203,29 +229,29 @@ export const VerifiedQueriesDialog: React.FC<{ open: boolean; onClose: () => voi
                     <div className="flex items-start gap-2">
                       <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
                       <div className="min-w-0 flex-1">
-                        <p className="break-words text-sm font-medium text-slate-800" dir="auto">{item.question.text}</p>
+                        <p className={cn('break-words text-sm font-semibold', TEXT_STRONG_CLASS)} dir="auto">{item.question.text}</p>
                         {item.alternateQuestions?.length ? (
-                          <p className="break-words text-[11px] text-slate-500" dir="auto">{item.alternateQuestions.join(' · ')}</p>
+                          <p className={cn('break-words text-xs', TEXT_MUTED_CLASS)} dir="auto">{item.alternateQuestions.join(' · ')}</p>
                         ) : null}
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                        <div className={cn('mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs', TEXT_MUTED_CLASS)}>
                           <span
                             className={item.answer.kind === 'sql'
-                              ? 'rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-700'
-                              : 'rounded bg-sky-50 px-1.5 py-0.5 font-medium text-sky-700'}
+                              ? 'rounded bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-700'
+                              : 'rounded bg-sky-50 px-1.5 py-0.5 font-semibold text-sky-700'}
                           >
                             {item.answer.kind === 'sql' ? t('dataStudio.verifiedQueries.kindSql') : t('dataStudio.verifiedQueries.kindOperation')}
                           </span>
-                          <span className="break-all font-mono">{verifiedQueryAnswerLabel(item.answer)}</span>
+                          <bdi className="break-all font-mono">{verifiedQueryAnswerLabel(item.answer)}</bdi>
                           {item.edgeModelIds?.length ? (
                             <span>
-                              {t('dataStudio.verifiedQueries.models')}: {item.edgeModelIds.map((id) => modelNames.get(id) ?? id).join(', ')}
+                              {t('dataStudio.verifiedQueries.models')}: <bdi className="font-mono">{item.edgeModelIds.map((id) => modelNames.get(id) ?? id).join(', ')}</bdi>
                             </span>
                           ) : null}
                           <span>
-                            {t('dataStudio.verifiedQueries.verifiedBy')}: {item.verifiedByName ?? `#${item.verifiedBy}`} · {formatVerifiedAt(item.verifiedAt)}
+                            {t('dataStudio.verifiedQueries.verifiedBy')}: <bdi>{item.verifiedByName ?? `#${item.verifiedBy}`}</bdi> · {formatVerifiedAt(item.verifiedAt, locale)}
                           </span>
                         </div>
-                        {item.note ? <p className="mt-1 break-words text-[11px] text-slate-600" dir="auto">{item.note}</p> : null}
+                        {item.note ? <p className={cn('mt-1 break-words text-xs', TEXT_SECONDARY_CLASS)} dir="auto">{item.note}</p> : null}
                       </div>
                       <div className="flex shrink-0 gap-1">
                         <AppButton
@@ -233,7 +259,8 @@ export const VerifiedQueriesDialog: React.FC<{ open: boolean; onClose: () => voi
                           size="icon-sm"
                           aria-label={t('dataStudio.verifiedQueries.edit')}
                           title={t('dataStudio.verifiedQueries.edit')}
-                          onClick={() => { setMessage(null); setEdit(toEditForm(item)); }}
+                          disabled={isSaving}
+                          onClick={() => { setSaveError(null); setEdit(toEditForm(item)); }}
                         >
                           <Pencil className="h-3.5 w-3.5 text-indigo-600" />
                         </AppButton>
@@ -242,7 +269,8 @@ export const VerifiedQueriesDialog: React.FC<{ open: boolean; onClose: () => voi
                           size="icon-sm"
                           aria-label={t('dataStudio.verifiedQueries.delete')}
                           title={t('dataStudio.verifiedQueries.delete')}
-                          onClick={() => setDeleteTarget(item)}
+                          disabled={isSaving}
+                          onClick={() => { setDeleteError(null); setDeleteTarget(item); }}
                         >
                           <Trash2 className="h-3.5 w-3.5 text-rose-600" />
                         </AppButton>
@@ -261,21 +289,13 @@ export const VerifiedQueriesDialog: React.FC<{ open: boolean; onClose: () => voi
           title={t('dataStudio.verifiedQueries.deleteTitle')}
           icon={<Trash2 className="h-4 w-4" />}
           confirmIntent="destructive"
-          closeOnEscape={!deleteMutation.isPending}
-          onClose={deleteMutation.isPending ? () => undefined : () => setDeleteTarget(null)}
-          onBackdropClick={deleteMutation.isPending ? () => undefined : () => setDeleteTarget(null)}
-          footer={(
-            <>
-              <AppButton intent="cancel" size="sm" disabled={deleteMutation.isPending} onClick={() => setDeleteTarget(null)}>
-                <X className="h-3.5 w-3.5" />
-                {t('dataStudio.verifiedQueries.cancel')}
-              </AppButton>
-              <AppButton intent="destructive" size="sm" disabled={deleteMutation.isPending} onClick={() => { void handleDelete(); }}>
-                <Trash2 className="h-3.5 w-3.5" />
-                {t('dataStudio.verifiedQueries.delete')}
-              </AppButton>
-            </>
-          )}
+          confirmLabel={t('dataStudio.verifiedQueries.delete')}
+          confirmIcon={<Trash2 className="h-3.5 w-3.5" />}
+          isConfirming={deleteMutation.isPending}
+          confirmingLabel={t('actions.deleting')}
+          error={deleteError}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={() => { void handleDelete(); }}
         >
           <DestructiveConfirmBody
             question={t('dataStudio.verifiedQueries.deleteQuestion')}

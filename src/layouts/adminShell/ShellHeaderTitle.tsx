@@ -21,18 +21,18 @@ const renderTitleTrail = (titleTrail: string[], className?: string) => {
   return (
     <h1
       dir="auto"
-      className={cn(stripTruncateClass(className), 'flex min-w-0 flex-1 items-center overflow-hidden font-bold')}
+      className={cn(stripTruncateClass(className), 'flex min-w-0 flex-1 items-center text-ink-room font-bold')}
       title={fullTitle}
     >
       {prefixSegments.map((segment, index) => (
         <React.Fragment key={`${segment}-${index}`}>
-          <span className="hidden min-w-0 max-w-[min(100%,11rem)] shrink truncate font-semibold text-slate-500 lg:inline">
+          <span className="hidden min-w-0 max-w-[min(100%,11rem)] shrink truncate text-ink-room font-semibold text-slate-500 lg:inline">
             {segment}
           </span>
           <span aria-hidden="true" className={ADMIN_SHELL_HEADER_TITLE_TRAIL_SEPARATOR_CLASS}>/</span>
         </React.Fragment>
       ))}
-      <span className="min-w-0 flex-1 basis-0 truncate text-slate-800">{itemLabel}</span>
+      <span className="min-w-0 flex-1 basis-0 truncate text-ink-room text-slate-800">{itemLabel}</span>
     </h1>
   );
 };
@@ -85,19 +85,19 @@ export const ShellHeaderTitle: React.FC<ShellHeaderTitleProps> = ({
 
   if (!groupLabel) {
     return (
-      <h1 dir="auto" className={cn(className, 'truncate whitespace-nowrap font-bold text-slate-800')} title={title}>
+      <h1 dir="auto" className={cn(className, 'truncate text-ink-room whitespace-nowrap font-bold text-slate-800')} title={title}>
         {label}
       </h1>
     );
   }
 
   return (
-    <h1 dir="auto" className={cn(className, 'flex min-w-0 items-center overflow-hidden whitespace-nowrap font-bold')} title={title}>
-      <span className="hidden min-w-0 shrink truncate font-semibold text-slate-500 lg:inline">{groupLabel}</span>
+    <h1 dir="auto" className={cn(className, 'flex min-w-0 items-center text-ink-room whitespace-nowrap font-bold')} title={title}>
+      <span className="hidden min-w-0 shrink truncate text-ink-room font-semibold text-slate-500 lg:inline">{groupLabel}</span>
       <span aria-hidden="true" className={ADMIN_SHELL_HEADER_TITLE_TRAIL_SEPARATOR_CLASS}>
         /
       </span>
-      <span className="min-w-0 truncate text-slate-800">{label}</span>
+      <span className="min-w-0 truncate text-ink-room text-slate-800">{label}</span>
     </h1>
   );
 };

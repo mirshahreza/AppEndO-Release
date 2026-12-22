@@ -20,8 +20,6 @@ export const APP_LIST_PREFERENCE_KEYS = {
   settingsAttributes: 'settings-attributes',
   cultureTranslations: 'culture-translations',
   dataStudio: 'data-studio',
-  workbooks: 'workbooks',
-  myWorkbooks: 'my-workbooks',
   ideaFoundry: 'idea-foundry',
   dbEnrichmentQuestions: 'db-enrichment.questions',
   webFonts: 'web-fonts',

@@ -30,6 +30,8 @@ export const DataSourcesPageView: React.FC<DataSourcesPageViewProps> = ({ page }
       {page.deleteTarget && (
         <DataSourceDeleteModal
           target={page.deleteTarget}
+          isDeleting={page.isDeleting}
+          error={page.deleteError}
           onCancel={page.cancelDelete}
           onConfirm={() => void page.confirmDelete()}
         />

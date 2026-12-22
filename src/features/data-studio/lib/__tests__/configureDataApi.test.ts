@@ -356,7 +356,7 @@ describe('configureDataApi', () => {
     expect(validateConfigureDataApiName('list', {
       reservedNames: ['list'],
       objectName: 'users',
-    })).toBe('An API with this name already exists in this folder.');
+    })).toEqual({ key: 'dataStudio.dataApi.error.nameUsed' });
 
     expect(validateConfigureDataApiName('list', {
       reservedNames: ['list'],

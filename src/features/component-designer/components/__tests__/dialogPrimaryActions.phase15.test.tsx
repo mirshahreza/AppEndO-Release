@@ -6,13 +6,17 @@
 
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 vi.mock('@heroui/react', async () => {
   const { componentDesignerHeroUiMock } = await import('../../../../test-support/componentDesignerHeroUiMock');
-  return componentDesignerHeroUiMock;
+  return {
+    ...componentDesignerHeroUiMock,
+    ToggleButtonGroup: ({ children, 'aria-label': label }: any) => <div role="radiogroup" aria-label={label}>{children}</div>,
+    ToggleButton: ({ children, 'aria-label': label }: any) => <button type="button" aria-label={label}>{children}</button>,
+  };
 });
 
 vi.mock('../../../../shared/api/queries/my-apis', () => ({
@@ -126,7 +130,7 @@ describe('Phase 15 — create wizard catalog kinds', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getAllByText(/Build with my suggestions now/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/How do you want to set up the options/i).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /Go to step 1: Collection/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Next/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Create$/i })).toBeNull();
@@ -144,5 +148,24 @@ describe('Phase 15 — create wizard catalog kinds', () => {
 
     expect(screen.getByLabelText(/Component name/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Create$/i })).toBeInTheDocument();
+  });
+
+  it('keeps the wizard and the typed name when creating fails', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const onClose = vi.fn();
+    const onComplete = vi.fn(() => Promise.reject(new Error('')));
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CreateComponentWizardDialog open initialKind="empty" onClose={onClose} onComplete={onComplete} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText(/Component name/i), { target: { value: 'sample-items' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Create$/i }));
+
+    expect(await screen.findByText(/Could not create the component/i)).toBeInTheDocument();
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/Component name/i)).toHaveValue('sample-items');
   });
 });

@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Loader2, X, type LucideIcon } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 import { useViewportTier } from '../lib/useViewportTier';
 import { isCompactChromeTier } from '../lib/viewportTokens';
 import { OrbitBorderFrame, type OrbitBorderPreset } from './OrbitBorderFrame';
@@ -94,6 +96,10 @@ export type StepWizardShellProps = SurfaceChromeProps & {
   step: number;
   onStepChange: (next: number) => void;
   onClose: () => void;
+  /** Close button, Escape, backdrop and the first-step Cancel stay off (e.g. a result must be read first). */
+  closeDisabled?: boolean;
+  /** A request is running: blocks close and step navigation, and shows a spinner on the final action. */
+  isBusy?: boolean;
   /** When false, hides the header close control so the operator must finish or cancel in the footer. Default true. */
   showCloseButton?: boolean;
   /** When false, omits the title/subtitle band (e.g. page chrome already shows branding). Default true. */
@@ -140,7 +146,7 @@ export type StepWizardShellProps = SurfaceChromeProps & {
   embedded?: boolean;
   /** When true with `embedded`, shell stretches to fill a flex parent (`h-full min-h-0`). */
   embeddedFillViewport?: boolean;
-  /** Footer navigation copy (defaults English for studio dialogs). */
+  /** Footer navigation copy; defaults come from the active culture. */
   cancelLabel?: string;
   previousLabel?: string;
   nextLabel?: string;
@@ -198,6 +204,8 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
   step,
   onStepChange,
   onClose,
+  closeDisabled = false,
+  isBusy = false,
   showCloseButton = true,
   showTitleHeader = true,
   headerExtra,
@@ -242,10 +250,10 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
   footerAdvanceOrbitColorSteps = 8,
   embedded = false,
   embeddedFillViewport = false,
-  cancelLabel = 'Cancel',
-  previousLabel = 'Previous',
-  nextLabel = 'Next',
-  stepCounterLabel = (currentStep, totalSteps) => `Step ${currentStep} / ${totalSteps}`,
+  cancelLabel: cancelLabelProp,
+  previousLabel: previousLabelProp,
+  nextLabel: nextLabelProp,
+  stepCounterLabel: stepCounterLabelProp,
   showFooterStepCounter = true,
   footerAdvanceIntent = 'primary',
   footerClassName,
@@ -257,6 +265,18 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
   tone = 'slate',
   customColorHex,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
+  const closeBlocked = closeDisabled || isBusy;
+  const cancelLabel = cancelLabelProp ?? t('actions.cancel');
+  const previousLabel = previousLabelProp ?? t('sharedUi.wizard.previous');
+  const nextLabel = nextLabelProp ?? t('grid.next');
+  const stepCounterLabel = stepCounterLabelProp ?? ((currentStep: number, totalSteps: number) => (
+    interpolateOperationsTemplate(t('sharedUi.wizard.stepCounter'), {
+      step: currentStep.toLocaleString(locale),
+      total: totalSteps.toLocaleString(locale),
+    })
+  ));
   const viewportTier = useViewportTier();
   const chrome = useMemo(
     () => resolveSurfaceChrome({ colorSource, tone, customColorHex }),
@@ -269,8 +289,8 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
     kind: 'dialog',
     origin: useCompactFullscreen ? 'bottom' : 'center',
   });
-  const canMovePrev = canMovePrevOverride ?? step > 0;
-  const canMoveNext = canMoveNextOverride ?? step < steps.length - 1;
+  const canMovePrev = !isBusy && (canMovePrevOverride ?? step > 0);
+  const canMoveNext = !isBusy && (canMoveNextOverride ?? step < steps.length - 1);
   const isFirstStep = step <= 0;
   const isLastStep = step >= steps.length - 1;
   const showFinalStepAction = isLastStep && finalStepAction;
@@ -285,6 +305,27 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
     ? (stepDescription ?? activeStep?.description ?? '')
     : '';
   const ActiveStepIcon = activeStep?.icon;
+  const backOrCancelButton = (
+    <AppButton
+      intent="cancel"
+      data-step-wizard-nav="prev"
+      onClick={() => {
+        if (isFirstStep) {
+          onClose();
+          return;
+        }
+        if (canMovePrev) {
+          onStepChange(Math.max(0, step - 1));
+        }
+      }}
+      disabled={isFirstStep ? closeBlocked : !canMovePrev}
+    >
+      {isFirstStep
+        ? <X className="h-3.5 w-3.5" aria-hidden />
+        : <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />}
+      {isFirstStep ? cancelLabel : previousLabel}
+    </AppButton>
+  );
   const sizeClassName = cn(
     useCompactFullscreen
       ? CREATE_EDIT_MODAL_PHONE_SHELL_CLASS
@@ -308,7 +349,7 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
               ? undefined
               : STEP_WIZARD_SHELL_HEIGHT_CLASS;
   useEffect(() => {
-    if (embedded) {
+    if (embedded || closeBlocked) {
       return;
     }
 
@@ -322,7 +363,7 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [embedded, onClose]);
+  }, [closeBlocked, embedded, onClose]);
 
   // Phase 14: single outer border from CREATE_EDIT_MODAL_SHELL_CLASS only —
   // do not also apply DIALOG_SHELL_CHROME_BORDER_CLASS (was dual border width).
@@ -381,7 +422,7 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
                     <div className={STEP_WIZARD_HEADER_TITLE_TEXT_CLASS}>{title}</div>
                   )}
                   {subtitle ? (
-                    <div className="text-[11px] text-slate-500 mt-0.5">{subtitle}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">{subtitle}</div>
                   ) : null}
                 </div>
               </div>
@@ -396,7 +437,7 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
                     <span className={DIALOG_PRIMARY_HEADER_SEPARATOR_CLASS} aria-hidden="true" />
                   ) : null}
                   {showCloseButton ? (
-                    <AppButton closeIcon onClick={onClose} title="Close" size="icon-sm">
+                    <AppButton closeIcon onClick={onClose} title={t('actions.close')} size="icon-sm" disabled={closeBlocked}>
                       <X className="w-4 h-4" />
                     </AppButton>
                   ) : null}
@@ -440,9 +481,12 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
             {normalizedSteps.map((stepDef, index) => {
               const isDisabled = stepDef.disabled === true;
               const isActive = !isDisabled && index === step;
-              const isClickable = !isDisabled && (canActivateStep?.(index) ?? true);
+              const isClickable = !isDisabled && !isBusy && (canActivateStep?.(index) ?? true);
               const StepIcon = stepDef.icon;
-              const tabState = isDisabled ? 'disabled' : isActive ? 'selected' : 'unselected';
+              const isPassed = !isDisabled && index < step;
+              const tabState = isDisabled
+                ? 'disabled'
+                : isActive ? 'selected' : isPassed ? 'unselected' : 'upcoming';
               const tabLook = resolveStepWizardTabAppearance(stepTabColor, tabState, isClickable);
               const stepClassName = cn(
                 STEP_WIZARD_STEP_CELL_CLASS,
@@ -461,7 +505,9 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
                           : 'size-8 text-xs max-[399px]:size-7',
                       )}
                     >
-                      {index + 1}
+                      {isPassed
+                        ? <Check className={showStepLabels ? 'size-2.5' : 'size-4'} strokeWidth={3} aria-hidden />
+                        : (index + 1).toLocaleString(locale)}
                     </span>
                   ) : StepIcon ? (
                     <StepIcon
@@ -470,7 +516,7 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
                     />
                   ) : null}
                   {showStepLabels ? (
-                    <span className="w-full truncate text-[11px] font-semibold leading-tight">
+                    <span className="w-full truncate text-xs font-semibold leading-tight">
                       {stepDef.title}
                     </span>
                   ) : null}
@@ -479,13 +525,16 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
 
               if (isClickable) {
                 const stepHint = stepDef.description?.trim()
-                  || `Step ${index + 1} of this wizard.`;
+                  || interpolateOperationsTemplate(t('sharedUi.wizard.stepHint'), { step: index + 1 });
                 return (
                   <button
                     key={`${stepDef.title}-${index}`}
                     type="button"
                     aria-current={isActive ? 'step' : undefined}
-                    aria-label={`Go to step ${index + 1}: ${stepDef.title}`}
+                    aria-label={interpolateOperationsTemplate(t('sharedUi.wizard.goToStep'), {
+                      step: index + 1,
+                      title: stepDef.title,
+                    })}
                     className={stepClassName}
                     style={tabLook.style}
                     {...pageGuideLocalProps(stepDef.title, stepHint, 18 + index)}
@@ -553,7 +602,7 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
                 </div>
               ) : null}
               {resolvedDescription ? (
-                <p className="min-w-0 text-sm leading-snug text-slate-500">{resolvedDescription}</p>
+                <p className="min-w-0 text-sm leading-snug text-slate-600">{resolvedDescription}</p>
               ) : null}
             </div>
             {stepDescriptionExtra ? (
@@ -577,92 +626,81 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
           )}
           style={chrome.footerStyle}
         >
-          <AppButton
-            intent="cancel"
-            data-step-wizard-nav="prev"
-            onClick={() => {
-              if (isFirstStep) {
-                onClose();
-                return;
-              }
-              if (canMovePrev) {
-                onStepChange(Math.max(0, step - 1));
-              }
-            }}
-            disabled={!isFirstStep && !canMovePrev}
-          >
-            <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
-            {isFirstStep ? cancelLabel : previousLabel}
-          </AppButton>
+          {/* Back keeps the start; Cancel (first step only) sits beside the primary, like every dialog footer. */}
+          {isFirstStep ? null : backOrCancelButton}
 
           {showFooterStepCounter || footerExtra ? (
             <div className="flex items-center justify-center gap-3">
               {footerExtra}
               {showFooterStepCounter ? (
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-slate-600">
                   {stepCounterLabel(step + 1, steps.length)}
                 </div>
               ) : null}
             </div>
           ) : null}
 
-          {(() => {
-            const advanceButton = (
-              <AppButton
-                // Phase 15: Next and final submit share primary weight — no mid-flow intent flip.
-                intent={footerAdvanceIntent}
-                data-step-wizard-nav="advance"
-                onClick={() => {
-                  if (showFinalStepAction) {
-                    void finalStepAction.onClick();
-                    return;
-                  }
-                  if (!canMoveNext) return;
-                  void (async () => {
-                    const nextResult = await onNext?.();
-                    if (nextResult === false) return;
-                    onStepChange(Math.min(steps.length - 1, step + 1));
-                  })();
-                }}
-                disabled={showFinalStepAction ? finalStepAction.disabled : !canMoveNext}
-              >
-                {showFinalStepAction ? (
-                  <>
-                    {finalStepAction.icon}
-                    {finalStepAction.label}
-                  </>
-                ) : (
-                  <>
-                    {nextLabel}
-                    <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
-                  </>
-                )}
-              </AppButton>
-            );
+          <div className={cn('flex shrink-0 items-center gap-2', isFirstStep && 'ms-auto')}>
+            {isFirstStep ? backOrCancelButton : null}
+            {(() => {
+              const advanceButton = (
+                <AppButton
+                  // Phase 15: Next and final submit share primary weight — no mid-flow intent flip.
+                  intent={footerAdvanceIntent}
+                  data-step-wizard-nav="advance"
+                  onClick={() => {
+                    if (showFinalStepAction) {
+                      void finalStepAction.onClick();
+                      return;
+                    }
+                    if (!canMoveNext) return;
+                    void (async () => {
+                      const nextResult = await onNext?.();
+                      if (nextResult === false) return;
+                      onStepChange(Math.min(steps.length - 1, step + 1));
+                    })();
+                  }}
+                  disabled={showFinalStepAction ? finalStepAction.disabled || isBusy : !canMoveNext}
+                  aria-busy={isBusy || undefined}
+                >
+                  {showFinalStepAction ? (
+                    <>
+                      {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : finalStepAction.icon}
+                      {finalStepAction.label}
+                    </>
+                  ) : (
+                    <>
+                      {nextLabel}
+                      <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+                    </>
+                  )}
+                </AppButton>
+              );
 
-            if (!footerAdvanceOrbitBorder) {
-              return advanceButton;
-            }
+              if (!footerAdvanceOrbitBorder) {
+                return advanceButton;
+              }
 
-            return (
-              <OrbitBorderFrame
-                className="step-wizard-advance-orbit inline-flex shrink-0"
-                innerClassName="inline-flex overflow-visible"
-                borderRadius="0.375rem"
-                preset={footerAdvanceOrbitPreset}
-                cometCount={1}
-                tailLength={footerAdvanceOrbitTailLength}
-                borderWidth={footerAdvanceOrbitBorderWidth}
-                glowBlur={footerAdvanceOrbitGlowBlur}
-                glowOpacity={footerAdvanceOrbitGlowOpacity}
-                durationSeconds={footerAdvanceOrbitDurationSeconds}
-                reverseColors={footerAdvanceOrbitReverseColors}
-                colorSteps={footerAdvanceOrbitColorSteps}
-              >
-                {advanceButton}
-              </OrbitBorderFrame>
-            );
-          })()}
+              return (
+                <OrbitBorderFrame
+                  className="step-wizard-advance-orbit inline-flex shrink-0"
+                  innerClassName="inline-flex overflow-visible"
+                  borderRadius="0.375rem"
+                  preset={footerAdvanceOrbitPreset}
+                  cometCount={1}
+                  tailLength={footerAdvanceOrbitTailLength}
+                  borderWidth={footerAdvanceOrbitBorderWidth}
+                  glowBlur={footerAdvanceOrbitGlowBlur}
+                  glowOpacity={footerAdvanceOrbitGlowOpacity}
+                  durationSeconds={footerAdvanceOrbitDurationSeconds}
+                  reverseColors={footerAdvanceOrbitReverseColors}
+                  colorSteps={footerAdvanceOrbitColorSteps}
+                >
+                  {advanceButton}
+                </OrbitBorderFrame>
+              );
+            })()}
+          </div>
         </div>
       </DialogHostProvider>
       </div>
@@ -712,7 +750,7 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
     <div
       className={contained ? toContainedOverlayClass(resolvedBackdropClass) : resolvedBackdropClass}
       data-step-wizard-backdrop=""
-      onClick={onBackdropClick}
+      onClick={closeBlocked ? undefined : onBackdropClick}
     >
       {composedScrimClass ? (
         <div className={composedScrimClass} aria-hidden data-dialog-scrim="" />

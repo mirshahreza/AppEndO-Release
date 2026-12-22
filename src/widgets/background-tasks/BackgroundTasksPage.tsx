@@ -57,9 +57,11 @@ export const BackgroundTasksPage: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const railSplit = useWorkspaceVerticalSplitPanel({
     panelKey: WORKSPACE_SPLIT_PANEL_KEYS.backgroundTasksSchedules,
-    defaultSize: INSPECTOR_RAIL_DEFAULT_WIDTH_PX,
+    // Narrow by default so the runs grid keeps all its columns beside the rail.
+    defaultSize: INSPECTOR_RAIL_MIN_WIDTH_PX,
     minSize: INSPECTOR_RAIL_MIN_WIDTH_PX,
     maxSize: INSPECTOR_RAIL_MAX_WIDTH_PX,
+    // The split measures physical edges: the end edge is the left one in RTL.
     measure: rtl ? 'leading' : 'trailing',
     containerRef,
     side: rtl ? 'start' : 'end',
@@ -76,6 +78,7 @@ export const BackgroundTasksPage: React.FC = () => {
     >
       <ScheduledTasksSchedulesRail
         page={schedulesPage}
+        compact={compactChrome}
         selectedTaskId={selectedScheduleId}
         onSelectTask={handleSelectSchedule}
       />
@@ -83,7 +86,7 @@ export const BackgroundTasksPage: React.FC = () => {
   );
 
   const runsColumn = (
-    <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <JobsWorkspace
         embedded
         page={jobsPage}
@@ -110,20 +113,10 @@ export const BackgroundTasksPage: React.FC = () => {
           railSplit.isResizing && 'select-none',
         )}
       >
-        {/* Desktop RTL puts the rail first; compact always stacks runs first, then schedules. */}
-        {rtl && !compactChrome ? (
-          <>
-            {railColumn}
-            {splitHandle}
-            {runsColumn}
-          </>
-        ) : (
-          <>
-            {runsColumn}
-            {splitHandle}
-            {railColumn}
-          </>
-        )}
+        {/* One order for both directions: the schedules rail sits at the end edge. */}
+        {runsColumn}
+        {splitHandle}
+        {railColumn}
       </div>
     </ListPageShell>
   );

@@ -1,7 +1,8 @@
 import React from 'react';
-import { Loader2, Trash2, X } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import {
-  AppButton,
   ConfirmDialogShell,
   DestructiveConfirmBody,
   UiInput,
@@ -23,29 +24,27 @@ type WorkflowDeleteModalProps = {
   onConfirm: () => void;
 };
 
-const ExecutionHistoryDetails: React.FC<{ preview: WorkflowDeletePreview }> = ({ preview }) => (
-  <div className="flex flex-col gap-2 text-xs text-slate-600">
-    <p className="text-start">
-      This workflow has been executed before. Deleting it permanently removes its draft, published revisions,
-      designer layout, validation history, simulation runs, and all {preview.instanceCount} execution record
-      {preview.instanceCount === 1 ? '' : 's'} (including completed and cancelled runs).
-    </p>
-    <p className="text-start">
-      This cannot be undone. The workflow key will become available for a new definition, but historical
-      audit data tied to this definition will be gone.
-    </p>
-    {preview.revisionCount > 0 ? (
-      <p className="text-start font-medium text-slate-700">
-        {preview.revisionCount} published revision{preview.revisionCount === 1 ? '' : 's'} will also be removed.
-      </p>
-    ) : null}
-    {preview.nonTerminalInstanceCount > 0 ? (
-      <p className="text-start font-medium text-rose-700">
-        {preview.nonTerminalInstanceCount} running instance{preview.nonTerminalInstanceCount === 1 ? '' : 's'} will be cancelled during deletion.
-      </p>
-    ) : null}
-  </div>
-);
+const ExecutionHistoryDetails: React.FC<{ preview: WorkflowDeletePreview }> = ({ preview }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale ?? 'en-US';
+  const countText = (key: string, count: number) => interpolateOperationsTemplate(
+    t(`confirmDelete.workflow.${key}`),
+    { count: count.toLocaleString(locale) },
+  );
+
+  return (
+    <div className="flex flex-col gap-2 text-start text-xs text-slate-600">
+      <p>{t('confirmDelete.workflow.history')}</p>
+      <ul className="flex list-disc flex-col gap-0.5 ps-5 text-slate-700">
+        <li>{countText('runs', preview.instanceCount)}</li>
+        {preview.revisionCount > 0 ? <li>{countText('revisions', preview.revisionCount)}</li> : null}
+        {preview.nonTerminalInstanceCount > 0 ? (
+          <li className="font-semibold text-rose-700">{countText('running', preview.nonTerminalInstanceCount)}</li>
+        ) : null}
+      </ul>
+    </div>
+  );
+};
 
 export const WorkflowDeleteModal: React.FC<WorkflowDeleteModalProps> = ({
   target,
@@ -58,112 +57,90 @@ export const WorkflowDeleteModal: React.FC<WorkflowDeleteModalProps> = ({
   onCancel,
   onConfirm,
 }) => {
+  const t = useOptionalCultureT();
+
   if (!target) {
     return null;
   }
 
-  const requiresTypedConfirmation = Boolean(preview?.hasExecutionHistory);
-  const nameMatches = confirmName.trim() === target.key;
-  const canConfirmDelete = Boolean(preview?.canDelete)
+  const canDelete = Boolean(preview?.canDelete);
+  const requiresTypedConfirmation = canDelete && Boolean(preview?.hasExecutionHistory);
+  const canConfirmDelete = canDelete
     && !isLoadingPreview
-    && Boolean(preview)
-    && (!requiresTypedConfirmation || nameMatches);
-
-  const blockerMessage = preview && !preview.canDelete
-    ? preview.blockerMessage
-    : null;
+    && (!requiresTypedConfirmation || confirmName.trim() === target.key);
+  const subflowReferencers = preview?.subflowReferencers ?? [];
+  const typeNameLabel = t('confirmDelete.workflow.typeName');
 
   return (
     <ConfirmDialogShell
       size="md"
-      title="Delete workflow"
+      title={t('confirmDelete.workflow.title')}
       icon={<Trash2 className="h-4 w-4" />}
       onClose={onCancel}
-      closeOnEscape={!isDeleting}
+      onConfirm={onConfirm}
+      confirmLabel={t('confirmDelete.workflow.title')}
+      confirmDisabled={!canConfirmDelete}
+      isConfirming={isDeleting}
+      confirmingLabel={t('actions.deleting')}
       error={error}
-      footer={(
-        <>
-          <AppButton intent="cancel" size="sm" onClick={onCancel} disabled={isDeleting}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
-          </AppButton>
-          <AppButton
-            intent="destructive"
-            size="sm"
-            disabled={isDeleting || !canConfirmDelete}
-            onClick={() => { void onConfirm(); }}
-          >
-            {isDeleting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Deleting…
-              </>
-            ) : (
-              <>
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete
-              </>
-            )}
-          </AppButton>
-        </>
-      )}
     >
-      {isLoadingPreview ? (
-        <p className="text-sm text-slate-600">Loading workflow details…</p>
-      ) : (
-        <div className="flex flex-col gap-4">
-          <DestructiveConfirmBody
-            question={requiresTypedConfirmation
-              ? 'This workflow has execution history. Confirm permanent deletion.'
-              : 'Delete this unpublished workflow?'}
-            warning={preview?.canDelete ? 'This action cannot be undone.' : undefined}
-            entityName={target.key}
-            entityDetail={target.scopeKey !== 'global' ? `scope: ${target.scopeKey}` : undefined}
-            extra={preview?.hasExecutionHistory && preview.canDelete ? (
-              <ExecutionHistoryDetails preview={preview} />
-            ) : preview?.canDelete ? (
-              <p className="text-start text-xs text-slate-600">
-                The draft definition and any saved designer layout will be removed permanently.
-                No execution history exists for this workflow.
-              </p>
+      <div className="flex flex-col gap-4">
+        <DestructiveConfirmBody
+          question={t('confirmDelete.workflow.question')}
+          warning={canDelete ? undefined : null}
+          entityName={target.key}
+          entityDetail={target.scopeKey !== 'global'
+            ? (
+              <span className="font-sans">
+                {interpolateOperationsTemplate(t('confirmDelete.workflow.scope'), { scope: target.scopeKey })}
+              </span>
+            )
+            : undefined}
+          extra={isLoadingPreview ? (
+            <p className="text-start text-xs text-slate-500">{t('confirmDelete.workflow.loading')}</p>
+          ) : canDelete && preview ? (
+            preview.hasExecutionHistory
+              ? <ExecutionHistoryDetails preview={preview} />
+              : <p className="text-start text-xs text-slate-600">{t('confirmDelete.workflow.draftOnly')}</p>
+          ) : null}
+        />
+
+        {!isLoadingPreview && preview && !canDelete ? (
+          <div className="text-start text-xs text-amber-800">
+            <p className="font-semibold">
+              {t(subflowReferencers.length > 0
+                ? 'confirmDelete.workflow.blockedReferenced'
+                : 'confirmDelete.workflow.blockedPublished')}
+            </p>
+            {subflowReferencers.length > 0 ? (
+              <ul className="mt-1 list-disc ps-5">
+                {subflowReferencers.map((referencer) => (
+                  <li key={referencer.id} className="font-mono"><bdi>{referencer.key}</bdi></li>
+                ))}
+              </ul>
             ) : null}
-          />
+          </div>
+        ) : null}
 
-          {blockerMessage ? (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              <p className="font-semibold">{blockerMessage}</p>
-              {preview?.subflowReferencers && preview.subflowReferencers.length > 0 ? (
-                <ul className="mt-2 list-disc ps-4">
-                  {preview.subflowReferencers.map((referencer) => (
-                    <li key={referencer.id} className="font-mono">{referencer.key}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          ) : null}
-
-          {requiresTypedConfirmation && preview?.canDelete ? (
-            <div className="space-y-[2px]">
-              <label className="block ps-[4px] text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Type the workflow name to confirm
-              </label>
-              <UiInput
-                size="sm"
-                autoDir={false}
-                value={confirmName}
-                onChange={(event) => onConfirmNameChange(event.target.value)}
-                placeholder={target.key}
-                ariaLabel="Type workflow name to confirm deletion"
-                className="font-mono"
-                autoFocus
-              />
-              <p className="ps-[4px] text-[10px] font-medium text-slate-500">
-                Enter <span className="font-mono font-semibold text-slate-700">{target.key}</span> exactly.
-              </p>
-            </div>
-          ) : null}
-        </div>
-      )}
+        {!isLoadingPreview && requiresTypedConfirmation ? (
+          <div className="space-y-[2px]">
+            <label className="block ps-[4px] text-xs font-semibold text-slate-600">{typeNameLabel}</label>
+            <UiInput
+              size="sm"
+              aiAssist={false}
+              autoDir={false}
+              dir="ltr"
+              value={confirmName}
+              onChange={(event) => onConfirmNameChange(event.target.value)}
+              placeholder={target.key}
+              ariaLabel={typeNameLabel}
+              className="font-mono"
+              disabled={isDeleting}
+            />
+            <p className="ps-[4px] text-xs text-slate-600">{t('confirmDelete.nameMustMatch')}</p>
+          </div>
+        ) : null}
+      </div>
     </ConfirmDialogShell>
   );
 };

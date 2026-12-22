@@ -27,6 +27,9 @@ export type WhereBuilderLabels = {
   removeCondition: string;
   removeGroup: string;
   dragToMove: string;
+  dragStarted: string;
+  dragEnded: string;
+  dragCancelled: string;
   serverContext: string;
   serverContextEmpty: string;
   whereClauseAria: string;
@@ -75,6 +78,9 @@ export function resolveWhereBuilderLabels(t: TranslationFn): WhereBuilderLabels 
     removeCondition: t('whereBuilder.removeCondition'),
     removeGroup: t('whereBuilder.removeGroup'),
     dragToMove: t('whereBuilder.dragToMove'),
+    dragStarted: t('whereBuilder.dragStarted'),
+    dragEnded: t('whereBuilder.dragEnded'),
+    dragCancelled: t('whereBuilder.dragCancelled'),
     serverContext: t('whereBuilder.serverContext'),
     serverContextEmpty: t('whereBuilder.serverContextEmpty'),
     whereClauseAria: t('whereBuilder.whereClauseAria'),

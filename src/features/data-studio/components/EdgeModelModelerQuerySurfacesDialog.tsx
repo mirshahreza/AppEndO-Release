@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { KeyRound, Layers, Shield, SlidersHorizontal } from 'lucide-react';
+import { KeyRound, Layers, Loader2, Save, Shield, SlidersHorizontal, X } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
 import type {
   ColumnFilterRole,
   EdgeModelDefinition,
@@ -11,6 +12,7 @@ import {
   parseQuerySurfacesDocument,
   QUERY_SURFACES_EXTENSION_KEY,
 } from '../../../shared/api/contracts/data-api';
+import type { RoleRecord } from '../../../shared/api/contracts/roles/types';
 import { useRolesListQuery } from '../../../shared/api/queries/roles';
 import {
   useQuerySurfaceBindingQuery,
@@ -26,14 +28,21 @@ import {
   CreateEditModalShell,
   FormSection,
   QueryErrorPanel,
+  SectionEmptyState,
   UiOptionCardGroup,
 } from '../../../shared/ui';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { cn } from '../../../lib/utils';
+import { useViewportTier } from '../../../shared/lib/useViewportTier';
 import { MODELER_CAPTION_CLASS } from '../../../shared/data-studio/modelerChipStyles';
+import { DialogErrorText, DialogHeaderTitle, ignoreClose } from './DialogParts';
 import { QuerySurfaceDefinitionsPanel } from './QuerySurfaceDefinitionsPanel';
 import {
   QuerySurfaceRoleGrantMatrix,
   type QuerySurfaceGrantRow,
 } from './QuerySurfaceRoleGrantMatrix';
+import { formatActionError } from '../lib/dialogMessage';
+import { CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS } from '../../../shared/ui/surfaceClasses';
 
 type QuerySurfacesDialogTab = 'definitions' | 'access' | 'record-scope';
 
@@ -73,20 +82,20 @@ const toggleRole = (
 const TAB_OPTIONS = [
   {
     value: 'definitions' as const,
-    title: 'Definitions',
-    description: 'Named presets and list-filter columns on this model.',
+    titleKey: 'dataStudio.listAccess.tab.definitions',
+    descriptionKey: 'dataStudio.listAccess.tab.definitionsHint',
     icon: SlidersHorizontal,
   },
   {
     value: 'access' as const,
-    title: 'Role access',
-    description: 'Grants for restricted presets and list-filter fields.',
+    titleKey: 'dataStudio.listAccess.tab.access',
+    descriptionKey: 'dataStudio.listAccess.tab.accessHint',
     icon: KeyRound,
   },
   {
     value: 'record-scope' as const,
-    title: 'Record scope',
-    description: 'Row-level policies (complements query slices).',
+    titleKey: 'dataStudio.listAccess.tab.recordScope',
+    descriptionKey: 'dataStudio.listAccess.tab.recordScopeHint',
     icon: Shield,
   },
 ];
@@ -100,6 +109,12 @@ export const EdgeModelModelerQuerySurfacesDialog: React.FC<EdgeModelModelerQuery
   policyCount = 0,
   onOpenRecordPolicies,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale ?? 'en-US';
+  const isPhone = useViewportTier() === 'phone';
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isEditingPreset, setIsEditingPreset] = useState(false);
   const [activeTab, setActiveTab] = useState<QuerySurfacesDialogTab>('definitions');
   const metaQuery = useEdgeModelStudioMetaQuery(model.id);
   const bindingQuery = useQuerySurfaceBindingQuery(model.id, open);
@@ -123,6 +138,7 @@ export const EdgeModelModelerQuerySurfacesDialog: React.FC<EdgeModelModelerQuery
     }
     setDraftPresets(persistedPresets);
     setActiveTab('definitions');
+    setSaveError(null);
   }, [open, persistedPresets]);
 
   useEffect(() => {
@@ -152,7 +168,7 @@ export const EdgeModelModelerQuerySurfacesDialog: React.FC<EdgeModelModelerQuery
   );
 
   const roleOptions = useMemo(
-    () => (rolesQuery.data ?? []).map((role) => ({
+    () => ((rolesQuery.data as RoleRecord[] | undefined) ?? []).map((role) => ({
       name: role.name?.trim() || String(role.id),
       note: role.note,
     })),
@@ -205,123 +221,184 @@ export const EdgeModelModelerQuerySurfacesDialog: React.FC<EdgeModelModelerQuery
   const showAccessSection = grantRows.length > 0;
   const whereFields = runtimeQuery.data?.listWhereFields ?? [];
 
+  const needsGrants = showAccessSection;
+  // Saving writes the whole document back, so it stays blocked until the current one is loaded.
+  const loadQueries = needsGrants ? [metaQuery, bindingQuery] : [metaQuery];
+  const failedQuery = loadQueries.find((query) => query.isError) ?? null;
+  const isLoaded = loadQueries.every((query) => query.isSuccess);
+  const canSave = isLoaded && !failedQuery && !isSaving;
+
   const handleSave = async () => {
-    if (presetsDirty) {
-      const extensions = {
-        ...(metaQuery.data?.extensions ?? {}),
-        [QUERY_SURFACES_EXTENSION_KEY]: {
-          ...emptyQuerySurfacesDocument(),
-          presets: draftPresets,
-        },
-      };
-      await upsertMetaMutation.mutateAsync({
-        modelId: model.id,
-        patch: { extensions },
-      });
+    if (!canSave) {
+      return;
     }
-    if (showAccessSection) {
-      await saveBindingMutation.mutateAsync({
-        edgeModelId: model.id,
-        presetGrants,
-        columnWhereGrants: columnGrants,
-      });
+    setSaveError(null);
+    setIsSaving(true);
+    try {
+      if (presetsDirty) {
+        const extensions = {
+          ...(metaQuery.data?.extensions ?? {}),
+          [QUERY_SURFACES_EXTENSION_KEY]: {
+            ...emptyQuerySurfacesDocument(),
+            presets: draftPresets,
+          },
+        };
+        await upsertMetaMutation.mutateAsync({
+          modelId: model.id,
+          patch: { extensions },
+        });
+      }
+      if (needsGrants) {
+        await saveBindingMutation.mutateAsync({
+          edgeModelId: model.id,
+          presetGrants,
+          columnWhereGrants: columnGrants,
+        });
+      }
+      onClose();
+    } catch (error) {
+      setSaveError(formatActionError(error, t, 'dataStudio.listAccess.saveFailed'));
+    } finally {
+      setIsSaving(false);
     }
-    onClose();
   };
 
   if (!open) {
     return null;
   }
 
+  const title = t('dataStudio.modeler.listAccess');
+  const closeDialog = isSaving ? ignoreClose : onClose;
+
+  const renderDefinitions = () => (
+    <QuerySurfaceDefinitionsPanel
+      model={model}
+      presets={draftPresets}
+      onPresetsChange={setDraftPresets}
+      columnFilterRoles={columnFilterRoles}
+      onUpdateColumnFilterRole={onUpdateColumnFilterRole}
+      whereFields={whereFields}
+      onEditingChange={setIsEditingPreset}
+    />
+  );
+
+  const renderRecordScope = () => (
+    <FormSection title={t('dataStudio.listAccess.recordScope.title')}>
+      <div className="flex flex-col items-start gap-3">
+        <p className={MODELER_CAPTION_CLASS}>{t('dataStudio.listAccess.recordScope.hint')}</p>
+        <AppButton
+          type="button"
+          intent="secondary"
+          size="sm"
+          onClick={() => {
+            onClose();
+            onOpenRecordPolicies?.();
+          }}
+        >
+          <Shield className="h-3.5 w-3.5" />
+          {t('dataStudio.listAccess.recordScope.open')}
+        </AppButton>
+      </div>
+    </FormSection>
+  );
+
+  const renderAccess = () => {
+    if (rolesQuery.isError) {
+      return (
+        <QueryErrorPanel
+          message={formatActionError(rolesQuery.error, t, 'dataStudio.listAccess.rolesFailed')}
+          onRetry={() => { void rolesQuery.refetch(); }}
+          isRetrying={rolesQuery.isFetching}
+        />
+      );
+    }
+    if (!showAccessSection) {
+      return <SectionEmptyState>{t('dataStudio.listAccess.access.empty')}</SectionEmptyState>;
+    }
+    if (rolesQuery.isLoading) {
+      return <p role="status" className={MODELER_CAPTION_CLASS}>{t('dataStudio.listAccess.loading')}</p>;
+    }
+    return (
+      <FormSection
+        title={t('dataStudio.listAccess.access.title')}
+      >
+        {roleOptions.length === 0 ? (
+          <SectionEmptyState>{t('dataStudio.listAccess.access.noRoles')}</SectionEmptyState>
+        ) : (
+          <QuerySurfaceRoleGrantMatrix
+            rows={grantRows}
+            roles={roleOptions}
+            getGrant={getMatrixGrant}
+            onToggle={handleMatrixToggle}
+            onSetRowRoles={setMatrixGrant}
+          />
+        )}
+      </FormSection>
+    );
+  };
+
   return (
     <CreateEditModalShell
-      onClose={onClose}
-      title={(
-        <span className="inline-flex min-w-0 items-center gap-2">
-          <Layers className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden />
-          <span>List &amp; access</span>
-          <span className="font-normal text-slate-400" aria-hidden>—</span>
-          <span className="truncate font-mono text-sm font-semibold text-indigo-600">{model.objectName}</span>
-        </span>
-      )}
+      ariaLabel={title}
+      onClose={closeDialog}
+      onBackdropClick={closeDialog}
+      closeOnEscape={!isSaving && !isEditingPreset}
+      showCloseButton={!isSaving}
+      title={<DialogHeaderTitle icon={Layers} title={title} name={model.objectName} />}
       size="maximized"
-      bodyClassName="flex min-h-0 flex-col"
-      primaryAction={{
-        label: 'Save',
-        onClick: () => { void handleSave(); },
-        disabled: saveBindingMutation.isPending || upsertMetaMutation.isPending,
-      }}
-      secondaryAction={{ label: 'Cancel', onClick: onClose }}
+      shellClassName={`flex min-h-0 flex-col overflow-hidden ${CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS}`}
+      // The access table keeps its natural height and the dialog body scrolls; the other tabs fill the body.
+      bodyClassName={activeTab === 'access' ? 'flex shrink-0 flex-col' : 'flex min-h-0 flex-col'}
+      footer={(
+        <>
+          <AppButton intent="cancel" size="sm" disabled={isSaving} onClick={onClose}>
+            <X className="h-3.5 w-3.5" />
+            {t('actions.cancel')}
+          </AppButton>
+          <AppButton intent="primary" size="sm" disabled={!canSave} onClick={() => { void handleSave(); }}>
+            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            {t(isSaving ? 'actions.saving' : 'actions.save')}
+          </AppButton>
+        </>
+      )}
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className={cn('flex flex-1 flex-col gap-4', activeTab !== 'access' && 'min-h-0')}>
         <UiOptionCardGroup
           value={activeTab}
           onChange={(value) => setActiveTab(value as QuerySurfacesDialogTab)}
-          options={TAB_OPTIONS.map((option) => (
-            option.value === 'record-scope' && policyCount > 0
-              ? { ...option, title: `Record scope (${policyCount})` }
-              : option
-          ))}
-          columns={3}
-          ariaLabel="List and access section"
+          options={TAB_OPTIONS.map((option) => ({
+            value: option.value,
+            icon: option.icon,
+            title: option.value === 'record-scope' && policyCount > 0
+              ? interpolateOperationsTemplate(
+                t('dataStudio.listAccess.tab.recordScopeCount'),
+                { count: policyCount.toLocaleString(locale) },
+              )
+              : t(option.titleKey),
+            description: t(option.descriptionKey),
+          }))}
+          columns={isPhone ? 1 : 3}
+          ariaLabel={title}
         />
 
-        {activeTab === 'record-scope' ? (
-          <FormSection title="Record policies" ink="slate">
-            <p className={MODELER_CAPTION_CLASS}>
-              Predefined queries narrow <strong>which rows match a slice</strong> (status, active flag, …).
-              Record policies answer <strong>which rows this principal may see at all</strong>.
-              Data API list applies: default WHERE → preset WHERE → user filter/search → then record policy.
-            </p>
-            <AppButton
-              type="button"
-              intent="primary"
-              size="sm"
-              onClick={() => {
-                onClose();
-                onOpenRecordPolicies?.();
-              }}
-            >
-              <Shield className="h-3.5 w-3.5" />
-              Open record policies editor
-            </AppButton>
-          </FormSection>
-        ) : null}
+        {saveError ? <DialogErrorText>{saveError}</DialogErrorText> : null}
 
-        {activeTab === 'definitions' ? (
-          <QuerySurfaceDefinitionsPanel
-            model={model}
-            presets={draftPresets}
-            onPresetsChange={setDraftPresets}
-            columnFilterRoles={columnFilterRoles}
-            onUpdateColumnFilterRole={onUpdateColumnFilterRole}
-            whereFields={whereFields}
+        {failedQuery ? (
+          <QueryErrorPanel
+            message={formatActionError(failedQuery.error, t, 'dataStudio.listAccess.loadFailed')}
+            onRetry={() => {
+              void metaQuery.refetch();
+              void bindingQuery.refetch();
+            }}
+            isRetrying={failedQuery.isFetching}
           />
+        ) : !isLoaded ? (
+          <p role="status" className={MODELER_CAPTION_CLASS}>{t('dataStudio.listAccess.loading')}</p>
         ) : (
           <>
-            {rolesQuery.isError ? (
-              <QueryErrorPanel message="Failed to load roles." onRetry={() => { void rolesQuery.refetch(); }} />
-            ) : null}
-            {showAccessSection ? (
-              <FormSection title="Role grant matrix" ink="indigo" className="flex min-h-0 flex-1 flex-col">
-                {roleOptions.length === 0 ? (
-                  <p className={MODELER_CAPTION_CLASS}>No roles are defined yet. Create roles in Studio first.</p>
-                ) : (
-                  <QuerySurfaceRoleGrantMatrix
-                    rows={grantRows}
-                    roles={roleOptions}
-                    getGrant={getMatrixGrant}
-                    onToggle={handleMatrixToggle}
-                    onSetRowRoles={setMatrixGrant}
-                    className="min-h-0 flex-1"
-                  />
-                )}
-              </FormSection>
-            ) : (
-              <p className={MODELER_CAPTION_CLASS}>
-                No restricted presets or list-filter columns — switch to Definitions to add presets or mark columns as role-restricted.
-              </p>
-            )}
+            {activeTab === 'definitions' ? renderDefinitions() : null}
+            {activeTab === 'access' ? renderAccess() : null}
+            {activeTab === 'record-scope' ? renderRecordScope() : null}
           </>
         )}
       </div>

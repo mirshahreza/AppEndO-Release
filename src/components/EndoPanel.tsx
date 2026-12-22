@@ -25,7 +25,8 @@ import { ChatModeDropdown, useAiChatStream, type PanelChatMode } from '../featur
 import { buildDesignerHandoffUrl } from '../features/component-designer/lib/designerDraftPath';
 import { useCurrentUserDisplay } from '../hooks/useCurrentUserDisplay';
 import { cn } from '../lib/utils';
-import { apiFetch } from '../shared/api/client';
+import { apiFetch, isApiError } from '../shared/api/client';
+import { formatDeleteErrorMessage } from '../shared/api/mutationErrorMessage';
 import {
     cloneAgentMessageAttachments,
     sanitizeUserMessageForUi
@@ -316,6 +317,8 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
   const [isHandoffConfirmOpen, setIsHandoffConfirmOpen] = useState(false);
   const [chatHistoryDeleteTarget, setChatHistoryDeleteTarget] = useState<{ id: number; title: string } | null>(null);
   const [isChatHistoryDeleteAllOpen, setIsChatHistoryDeleteAllOpen] = useState(false);
+  /** Shown in whichever chat delete confirm is open. */
+  const [chatHistoryDeleteError, setChatHistoryDeleteError] = useState<string | null>(null);
   /** CACL — the record this chat was launched with (chip label = session title). */
   const [launchEntity, setLaunchEntity] = useState<{ ref: AiChatContextEntityRef; title: string } | null>(null);
   const launchEntityRef = useRef<{ ref: AiChatContextEntityRef; title: string } | null>(null);
@@ -2282,6 +2285,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
   }, [applyChatMessages, chatEditConfirm, messages]);
 
   const handleRequestDeleteChatHistory = useCallback((session: { id: number; title: string }) => {
+    setChatHistoryDeleteError(null);
     setChatHistoryDeleteTarget(session);
   }, []);
 
@@ -2289,7 +2293,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
     if (!chatHistoryDeleteTarget) return;
 
     const { id } = chatHistoryDeleteTarget;
-    setChatHistoryDeleteTarget(null);
+    setChatHistoryDeleteError(null);
 
     try {
       const { response } = await deleteChatSessionMutation.mutateAsync(id);
@@ -2297,20 +2301,22 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
         throw new Error(`Failed to delete chat (HTTP ${response.status}).`);
       }
 
+      setChatHistoryDeleteTarget(null);
       if (activeSessionIdRef.current === id) {
         startNewChat();
       }
-    } catch {
-      setIsHistoryPanelOpen(true);
-      showAppFeedbackToast(t('endo.chat.delete.failed'), { type: 'error' });
+    } catch (error) {
+      // A refusal nearly always means a run is still going; the translated text says what to do.
+      setChatHistoryDeleteError(isApiError(error) ? formatDeleteErrorMessage(error, t) : t('endo.chat.delete.failed'));
     }
   }, [chatHistoryDeleteTarget, deleteChatSessionMutation, startNewChat, t]);
 
   // #31 decision 27 — delete all of the user's chats; chats with a run still going stay.
   const handleConfirmDeleteAllChatHistory = useCallback(async () => {
-    setIsChatHistoryDeleteAllOpen(false);
+    setChatHistoryDeleteError(null);
     try {
       const result = await deleteAllChatSessionsMutation.mutateAsync();
+      setIsChatHistoryDeleteAllOpen(false);
       const activeId = activeSessionIdRef.current;
       if (activeId !== null && result.deletedCount > 0) {
         startNewChat();
@@ -2322,8 +2328,8 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
         ),
         { type: result.skippedActiveCount > 0 ? 'warning' : 'success' },
       );
-    } catch {
-      showAppFeedbackToast(t('endo.chat.delete.failed'), { type: 'error' });
+    } catch (error) {
+      setChatHistoryDeleteError(isApiError(error) ? formatDeleteErrorMessage(error, t) : t('endo.chat.deleteAll.failed'));
     }
   }, [deleteAllChatSessionsMutation, startNewChat, t]);
 
@@ -2777,7 +2783,10 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                 onSelectSession={(sessionId) => { void loadChatSession(sessionId); }}
                 onRequestDelete={handleRequestDeleteChatHistory}
                 onExport={downloadAiChatExport}
-                onRequestDeleteAll={() => setIsChatHistoryDeleteAllOpen(true)}
+                onRequestDeleteAll={() => {
+                  setChatHistoryDeleteError(null);
+                  setIsChatHistoryDeleteAllOpen(true);
+                }}
                 isDeletingAll={deleteAllChatSessionsMutation.isPending}
                 onClose={() => setIsHistoryPanelOpen(false)}
               />
@@ -3122,11 +3131,15 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
           />
           <ChatHistoryDeleteConfirmModal
             session={chatHistoryDeleteTarget}
+            isDeleting={deleteChatSessionMutation.isPending}
+            error={chatHistoryDeleteError}
             onCancel={() => setChatHistoryDeleteTarget(null)}
             onConfirm={() => { void handleConfirmDeleteChatHistory(); }}
           />
           <ChatHistoryDeleteAllConfirmModal
             open={isChatHistoryDeleteAllOpen}
+            isDeleting={deleteAllChatSessionsMutation.isPending}
+            error={chatHistoryDeleteError}
             onCancel={() => setIsChatHistoryDeleteAllOpen(false)}
             onConfirm={() => { void handleConfirmDeleteAllChatHistory(); }}
           />

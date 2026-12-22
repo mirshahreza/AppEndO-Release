@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, MessageSquarePlus, Monitor, Paperclip, Send } from 'lucide-react';
+import { Loader2, MessageSquarePlus, Monitor, Paperclip, Send, X } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useCulture, useCultureT } from '../../../core/culture/CultureContext';
 import { useOptionalPortal } from '../../../app/platform/PortalContext';
@@ -9,13 +9,14 @@ import { isImageFile } from '../../../shared/lib/fileFieldUtils';
 import { markdownToolbarProps } from '../../../shared/lib/markdownEditorToolbar';
 import { DesignerMarkdownEditorField } from '../../../shared/ui/DesignerFormFields';
 import { AppButton, FloatingPanelShell, ImageEditorSaveDialog, UiInput, UiSelect } from '../../../shared/ui';
+import { BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS } from '../../../shared/ui/neutralTones';
 import { feedbackApi, FeedbackApiError } from '../../../shared/feedback/feedbackApi';
-import { SessionExpiredError } from '../../../shared/api/authSession';
 import { useFeedbackPolicy } from '../../../shared/feedback/useFeedbackPolicy';
 import { useOptionalFeedbackSurface } from '../../../shared/context/FeedbackSurfaceContext';
 import { FEEDBACK_PRIORITIES } from '../../../shared/api/contracts/feedback/constants';
 import type { FeedbackPriority } from '../../../shared/api/contracts/feedback/types';
 import { resolveFeedbackSubmitContext } from '../feedbackSubmitContext';
+import { feedbackErrorMessage } from '../lib/feedbackErrorMessage';
 import { resolveFeedbackSubjectLabel } from '../feedbackSubjectLabel';
 import {
   FeedbackSubmitAttachmentsPreview,
@@ -43,7 +44,7 @@ const FEEDBACK_PANEL_BOUNDS = { minWidth: 420, maxWidth: 880, minHeight: 400, ma
 const FEEDBACK_SUBMIT_PANEL_Z_INDEX = 130;
 
 /** Attachment strip — neutral chrome, matches shell body. */
-const FEEDBACK_ATTACH_FOOTER_CLASS = 'border-t border-b border-slate-200/80 bg-white';
+const FEEDBACK_ATTACH_FOOTER_CLASS = `border-t border-b ${BORDER_DEFAULT_CLASS} ${SURFACE_BG_CLASS}`;
 
 export type FeedbackSubmitDialogProps = {
   open: boolean;
@@ -83,6 +84,7 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
   const attachmentsRef = useRef(attachments);
   attachmentsRef.current = attachments;
   const [error, setError] = useState<string | null>(null);
+  const [sendAttempted, setSendAttempted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isCapturingScreenshot, setIsCapturingScreenshot] = useState(false);
@@ -93,11 +95,6 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
   const [editingAttachmentId, setEditingAttachmentId] = useState<string | null>(null);
   const attachFileInputRef = useRef<HTMLInputElement>(null);
   const attachBusy = isUploading || isCapturingScreenshot;
-
-  const feedbackSource = useMemo(
-    () => resolveFeedbackSubmitContext({ pageKey, pathPrefix }),
-    [pageKey, pathPrefix],
-  );
 
   const isAnonymous = !currentUser;
   const showContact = isAnonymous && policy.showContactFieldsForAnonymous;
@@ -112,8 +109,9 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
     [policy.subjects, t],
   );
 
-  const subjectInvalid = !subjectId.trim();
-  const titleInvalid = !title.trim();
+  // Empty fields turn red after the first try to send, not on a form that just opened.
+  const subjectInvalid = sendAttempted && !subjectId.trim();
+  const titleInvalid = sendAttempted && !title.trim();
 
   const resetForm = useCallback(() => {
     setSubjectId('');
@@ -128,6 +126,7 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
       return [];
     });
     setError(null);
+    setSendAttempted(false);
   }, []);
 
   const handleRemoveAttachment = useCallback((id: string) => {
@@ -144,6 +143,7 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
   );
 
   const handleClose = () => {
+    if (isSubmitting) return;
     resetForm();
     onClose();
   };
@@ -162,7 +162,7 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
       }));
       setAttachments((current) => [...current, ...staged]);
     } catch (err) {
-      setError(err instanceof FeedbackApiError ? err.message : t('feedback.submit.uploadError'));
+      setError(feedbackErrorMessage(err, t, 'feedback.submit.uploadError'));
     } finally {
       setIsUploading(false);
     }
@@ -218,8 +218,9 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
       setEditingAttachmentId(null);
       setImageEditorSrc(null);
     } catch (err) {
-      setError(err instanceof FeedbackApiError ? err.message : t('feedback.submit.editImageError'));
-      throw err instanceof Error ? err : new Error(t('feedback.submit.editImageError'));
+      const message = feedbackErrorMessage(err, t, 'feedback.submit.editImageError');
+      setError(message);
+      throw new Error(message);
     } finally {
       setIsUploading(false);
     }
@@ -261,6 +262,7 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
   };
 
   const handleSubmit = async () => {
+    setSendAttempted(true);
     if (!policy.enabled) {
       setError(t('feedback.submit.error'));
       return;
@@ -315,13 +317,7 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
       onSubmitted?.();
       handleClose();
     } catch (err) {
-      if (err instanceof FeedbackApiError) {
-        setError(err.message || t('feedback.submit.error'));
-      } else if (err instanceof SessionExpiredError) {
-        setError(t('feedback.submit.sessionExpired'));
-      } else {
-        setError(t('feedback.submit.error'));
-      }
+      setError(feedbackErrorMessage(err, t, 'feedback.submit.error'));
     } finally {
       setIsSubmitting(false);
     }
@@ -362,7 +358,7 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
               size="sm"
               clipSafePopover
               nested
-              className="relative z-10 min-w-0 flex-1 basis-32 bg-white sm:basis-0"
+              className={`relative z-10 min-w-0 flex-1 basis-32 sm:basis-0 ${SURFACE_BG_CLASS}`}
               value={subjectId}
               onChange={(event) => setSubjectId(event.target.value)}
               placeholder={t('feedback.field.subjectPlaceholder')}
@@ -380,7 +376,7 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
               size="sm"
               clipSafePopover
               nested
-              className="relative z-10 w-[7rem] shrink-0 bg-white"
+              className={`relative z-10 w-28 shrink-0 ${SURFACE_BG_CLASS}`}
               value={priority}
               onChange={(event) => setPriority(event.target.value as FeedbackPriority)}
               ariaLabel={t('feedback.field.priority')}
@@ -439,7 +435,7 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
           </div>
           <UiInput
             size="sm"
-            className="relative z-10 min-w-0 w-full bg-white"
+            className={`relative z-10 min-w-0 w-full ${SURFACE_BG_CLASS}`}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder={t('feedback.field.title')}
@@ -465,15 +461,20 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
               />
             </div>
           ) : null}
-          <div className="flex w-full justify-center px-4 py-4">
+          <div className="flex w-full items-center justify-end gap-2 px-4 py-3">
+            <AppButton type="button" intent="cancel" disabled={isSubmitting} onClick={handleClose}>
+              <X className="h-3.5 w-3.5" aria-hidden />
+              {t('actions.cancel')}
+            </AppButton>
             <AppButton
               type="button"
               intent="primary"
               disabled={isSubmitting || attachBusy}
-              className="h-10 min-w-[12rem] max-w-full px-8 text-sm"
               onClick={() => void handleSubmit()}
             >
-              <Send className="h-4 w-4" />
+              {isSubmitting
+                ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                : <Send className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden />}
               {isSubmitting ? t('feedback.submit.sending') : t('feedback.submit.send')}
             </AppButton>
           </div>
@@ -481,18 +482,8 @@ export const FeedbackSubmitDialog: React.FC<FeedbackSubmitDialogProps> = ({
       )}
     >
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden" dir={direction}>
-        <input
-          type="hidden"
-          name="feedbackSourcePath"
-          value={feedbackSource.sourcePath}
-          readOnly
-          tabIndex={-1}
-          aria-hidden
-        />
         {error ? (
-          <div className="shrink-0 px-4 pt-3">
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>
-          </div>
+          <p role="alert" className="shrink-0 px-4 pt-3 text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p>
         ) : null}
 
         {showContact ? (

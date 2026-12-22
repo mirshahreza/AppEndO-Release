@@ -31,7 +31,6 @@ export const EdgeModelModelerSemanticSection: React.FC<EdgeModelModelerSemanticS
     <>
       <FormSection
         title={t('dataStudio.semantic.title')}
-        ink="accent"
         hint={t('dataStudio.semantic.hint')}
         headerExtra={(
           <AppButton

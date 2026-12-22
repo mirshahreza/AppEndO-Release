@@ -240,4 +240,33 @@ describe('FunctionFileStore', () => {
     expect(recovered.functions[0].sourceFile).toBe('custom.hello-world.ts');
     expect(recovered.functions[0].metadataFile).toBe('custom.hello-world.metadata.json');
   });
+
+  it('reuses the function index stamp until the index is written again', async () => {
+    const {
+      getManagedFunctionIndexUpdatedAt,
+      invalidateManagedFunctionIndexStampCache,
+    } = await import('../../../../core/functions/FunctionFileStore');
+    invalidateManagedFunctionIndexStampCache();
+    insertManagedFunctionToStore(baseInput);
+    const first = getManagedFunctionIndexUpdatedAt();
+    const original = fs.readFileSync;
+    let indexReads = 0;
+    const spy = vi.spyOn(fs, 'readFileSync').mockImplementation(((...args: Parameters<typeof fs.readFileSync>) => {
+      if (String(args[0]).replace(/\\/g, '/').endsWith('server-functions/index.json')) indexReads += 1;
+      return original.apply(fs, args);
+    }) as typeof fs.readFileSync);
+    try {
+      expect(getManagedFunctionIndexUpdatedAt()).toBe(first);
+      expect(indexReads).toBe(0);
+      insertManagedFunctionToStore({
+        ...baseInput,
+        name: 'other',
+        path: '/api/custom/other',
+      });
+      expect(getManagedFunctionIndexUpdatedAt()).not.toBe('');
+      expect(indexReads).toBeGreaterThan(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

@@ -38,8 +38,10 @@ export { DEFAULT_IDEA_ICON, resolveIdeaIconRef } from '../../shared/api/contract
 
 export type IdeaOptionCard = {
   value: string;
-  title: string;
-  description: string;
+  /** Culture key of the option name. */
+  labelKey: string;
+  /** Culture key of the two-line explanation on the wizard card. */
+  descriptionKey?: string;
   icon: LucideIcon;
   tone: AppSurfaceBoxTone;
 };
@@ -47,29 +49,25 @@ export type IdeaOptionCard = {
 export const IDEA_MATURITY_OPTIONS: readonly IdeaOptionCard[] = [
   {
     value: 'defining',
-    title: 'Defining',
-    description: 'The problem is still being named. Who it is for, why it hurts, and what a first slice would change are not settled. Nothing is being built yet — this is the brief.',
+    labelKey: 'ideaFoundry.maturity.defining',
     icon: Pencil,
     tone: 'slate',
   },
   {
     value: 'cooking-idea',
-    title: 'Cooking Idea',
-    description: 'The idea is on the stove. Approaches, surfaces, and trade-offs are being worked through, and what does not belong is being dropped. Shape it here before production work starts.',
+    labelKey: 'ideaFoundry.maturity.cookingIdea',
     icon: Flame,
     tone: 'amber',
   },
   {
     value: 'in-production',
-    title: 'In Production',
-    description: 'Build is underway. The package or slice is being implemented and wired, but it is not yet something operators or customers can run day to day.',
+    labelKey: 'ideaFoundry.maturity.inProduction',
     icon: Hammer,
     tone: 'cyan',
   },
   {
     value: 'ready-to-use',
-    title: 'Ready to Use',
-    description: 'It is live. Operators or customers can use this as a package or as part of one. Remaining work is care and growth, not first delivery.',
+    labelKey: 'ideaFoundry.maturity.readyToUse',
     icon: CheckCircle2,
     tone: 'emerald',
   },
@@ -85,29 +83,29 @@ export const IDEA_MATURITY_LABEL: Record<IdeaMaturity, string> = {
 export const IDEA_IMPORTANCE_OPTIONS: readonly IdeaOptionCard[] = [
   {
     value: 'low',
-    title: 'Low',
-    description: 'Keep an eye on it. Do not stall other work.\nIt can wait if the board is already full.',
+    labelKey: 'ideaFoundry.importance.low',
+    descriptionKey: 'ideaFoundry.importance.low.hint',
     icon: CircleDot,
     tone: 'slate',
   },
   {
     value: 'medium',
-    title: 'Medium',
-    description: 'Worth a dedicated slice this quarter.\nProtect a real slot, but do not drop other bets.',
+    labelKey: 'ideaFoundry.importance.medium',
+    descriptionKey: 'ideaFoundry.importance.medium.hint',
     icon: Lightbulb,
     tone: 'cyan',
   },
   {
     value: 'high',
-    title: 'High',
-    description: 'Pulls people this cycle. Protect the time.\nOther work yields when this idea needs a hand.',
+    labelKey: 'ideaFoundry.importance.high',
+    descriptionKey: 'ideaFoundry.importance.high.hint',
     icon: Flame,
     tone: 'amber',
   },
   {
     value: 'critical',
-    title: 'Critical',
-    description: 'Drop other work. This is the bet.\nIf it stalls, the rest of the board waits.',
+    labelKey: 'ideaFoundry.importance.critical',
+    descriptionKey: 'ideaFoundry.importance.critical.hint',
     icon: Zap,
     tone: 'rose',
   },
@@ -123,36 +121,36 @@ export const IDEA_IMPORTANCE_LABEL: Record<IdeaImportance, string> = {
 export const IDEA_SCALE_OPTIONS: readonly IdeaOptionCard[] = [
   {
     value: 'spark',
-    title: 'Spark',
-    description: 'A thin slice. One person, a few days.\nEnough to prove the pitch, not a product line.',
+    labelKey: 'ideaFoundry.scale.spark',
+    descriptionKey: 'ideaFoundry.scale.spark.hint',
     icon: Sparkles,
     tone: 'slate',
   },
   {
     value: 'small',
-    title: 'Small',
-    description: 'A contained slice a small team can finish.\nOne surface, a short path, a clear done.',
+    labelKey: 'ideaFoundry.scale.small',
+    descriptionKey: 'ideaFoundry.scale.small.hint',
     icon: Leaf,
     tone: 'emerald',
   },
   {
     value: 'medium',
-    title: 'Medium',
-    description: 'A real package slice with several surfaces.\nFront office and back office both move.',
+    labelKey: 'ideaFoundry.scale.medium',
+    descriptionKey: 'ideaFoundry.scale.medium.hint',
     icon: Mountain,
     tone: 'cyan',
   },
   {
     value: 'large',
-    title: 'Large',
-    description: 'A substantial package or a new vertical.\nSeveral teams will live in this idea.',
+    labelKey: 'ideaFoundry.scale.large',
+    descriptionKey: 'ideaFoundry.scale.large.hint',
     icon: Rocket,
     tone: 'indigo',
   },
   {
     value: 'epic',
-    title: 'Epic',
-    description: 'A multi-team product line.\nThis is the bet that names a whole catalog row.',
+    labelKey: 'ideaFoundry.scale.epic',
+    descriptionKey: 'ideaFoundry.scale.epic.hint',
     icon: Sun,
     tone: 'violet',
   },
@@ -169,15 +167,15 @@ export const IDEA_SCALE_LABEL: Record<IdeaScale, string> = {
 export const IDEA_TARGET_KIND_OPTIONS: readonly IdeaOptionCard[] = [
   {
     value: 'new-package',
-    title: 'New package',
-    description: 'This idea is a package that does not exist yet.\nYou will name it later. Core Studio pages are out of scope — this is a vertical package of its own.',
+    labelKey: 'ideaFoundry.home.newPackage',
+    descriptionKey: 'ideaFoundry.home.newPackage.hint',
     icon: Boxes,
     tone: 'indigo',
   },
   {
     value: 'existing-package',
-    title: 'Existing package',
-    description: 'This idea belongs to a package already in the catalog.\nPick that package below. The idea attaches to the whole package, not a Core Studio page.',
+    labelKey: 'ideaFoundry.home.existingPackage',
+    descriptionKey: 'ideaFoundry.home.existingPackage.hint',
     icon: Package,
     tone: 'emerald',
   },
@@ -486,7 +484,7 @@ export const resolveIdeaModelProviderChrome = (
   if (haystack.includes('gpt') || haystack.includes('openai')) return IDEA_PROVIDER_CHROME.openai;
   if (haystack.includes('claude') || haystack.includes('anthropic')) return IDEA_PROVIDER_CHROME.anthropic;
   if (haystack.includes('llama') || haystack.includes('ollama')) return IDEA_PROVIDER_CHROME.ollama;
-  return { label: model.providerLabel?.trim() || 'Model', icon: Bot, tone: 'slate' };
+  return { label: model.providerLabel?.trim() || '', icon: Bot, tone: 'slate' };
 };
 
 export const toIdeaWriteInput = (idea: ProductIdeaRecord): CreateProductIdeaInput | null => {

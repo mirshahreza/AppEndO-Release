@@ -408,8 +408,21 @@ export const pivotSequelizeDataset = async (
     return col(field);
   };
 
+  /** A field with a date grain is selected, grouped and ordered by the truncated date, not by every timestamp. */
+  const axes = [...input.spec.rows, ...input.spec.columns].map(({ field, grain }) => {
+    if (!grain) {
+      return { select: field, by: field };
+    }
+    const extraction = input.jsonExtractions?.find((item) => item.outputField === field);
+    const expr = extraction
+      ? compileJsonExtractionSql(extraction, input.dialect)
+      : quoteSqlIdentifier(input.ModelCtor.rawAttributes?.[field]?.field ?? field, input.dialect);
+    const truncated = literal(dateTruncSql(expr, grain, input.dialect));
+    return { select: [truncated, field] as [unknown, string], by: truncated };
+  });
+
   const attributes: Array<[unknown, string] | string> = [
-    ...groupFields,
+    ...axes.map((axis) => axis.select),
     ...input.spec.measures.map((measure, index) => [
       sequelizeAggregation(measure.aggregation, resolveExpr(measure.field)),
       `m${index}`,
@@ -438,9 +451,9 @@ export const pivotSequelizeDataset = async (
   const loadRows = async () => input.ModelCtor.findAll({
     where: input.where,
     attributes: attributes as never,
-    group: isGrouped ? groupFields : undefined,
+    group: isGrouped ? axes.map((axis) => axis.by) as never : undefined,
     // Model defaultScope / LIMIT otherwise ORDER BY the PK, which SQL Server rejects on aggregates.
-    order: isGrouped ? groupFields.map((field) => [field, 'ASC']) : [],
+    order: isGrouped ? axes.map((axis) => [axis.by, 'ASC'] as [never, string]) : [],
     ...(isGrouped ? { limit: cellCap + 1 } : {}),
     raw: true,
   }) as unknown as Array<Record<string, unknown>>;

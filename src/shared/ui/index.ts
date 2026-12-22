@@ -877,7 +877,7 @@ export {
   isSpreadsheetFillHeight,
   resolveSpreadsheetHeightStyle,
   resolveSpreadsheetHostStyle,
-  resolveUiSpreadsheetWorkbookSettings,
+  resolveUiSpreadsheetSettings,
   resolveUiSpreadsheetHostStatBar,
   resolveUiSpreadsheetDirection,
   isSpreadsheetRtlRowGutter,

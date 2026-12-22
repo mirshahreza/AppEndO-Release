@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import { AppButton } from './AppButton';
 import { AppDialogShell } from './dialog/AppDialogShell';
 import { AppSearchBox } from './AppSearchBox';
+import { NativeButton } from './NativeButton';
+import { TEXT_MUTED_CLASS, TEXT_STRONG_CLASS } from './neutralTones';
 import { UiKbd } from './UiKbd';
 
 export type UiCommandPaletteItem = {
@@ -26,8 +29,8 @@ export type UiCommandPaletteProps = {
 /** Quick command search overlay — trigger button plus Ctrl+K. */
 export const UiCommandPalette: React.FC<UiCommandPaletteProps> = ({
   items,
-  placeholder = 'Search commands…',
-  triggerLabel = 'Open commands',
+  placeholder: placeholderProp,
+  triggerLabel: triggerLabelProp,
   open: openProp,
   defaultOpen = false,
   onOpenChange,
@@ -35,6 +38,9 @@ export const UiCommandPalette: React.FC<UiCommandPaletteProps> = ({
   contained = true,
   className,
 }) => {
+  const t = useOptionalCultureT();
+  const placeholder = placeholderProp ?? t('commandPalette.searchPlaceholder');
+  const triggerLabel = triggerLabelProp ?? t('commandPalette.open');
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const [query, setQuery] = useState('');
   const open = openProp ?? uncontrolledOpen;
@@ -88,7 +94,7 @@ export const UiCommandPalette: React.FC<UiCommandPaletteProps> = ({
         open={open}
         contained={contained}
         size="lg"
-        ariaLabel="Command palette"
+        ariaLabel={t('commandPalette.title')}
         onClose={() => setOpen(false)}
         shellClassName="w-full max-w-lg p-3"
       >
@@ -97,27 +103,28 @@ export const UiCommandPalette: React.FC<UiCommandPaletteProps> = ({
             value={query}
             onChange={setQuery}
             placeholder={placeholder}
-            ariaLabel="Search commands"
+            ariaLabel={t('commandPalette.search')}
             autoComplete="off"
           />
           <ul className="max-h-64 overflow-auto">
             {filtered.length === 0 ? (
-              <li className="px-2 py-4 text-sm text-slate-500">No commands match this query.</li>
+              <li className="px-2 py-4 text-sm text-slate-500">{t('commandPalette.noMatch')}</li>
             ) : filtered.map((item) => (
               <li key={item.id}>
-                <AppButton
-                  type="button"
-                  intent="utility"
-                  size="sm"
-                  className="w-full justify-between px-2.5"
+                <NativeButton
+                  className={cn(
+                    'flex w-full items-center justify-between rounded-md px-2.5 py-2 text-start text-sm transition-colors',
+                    'hover:bg-indigo-50 active:bg-indigo-100 focus-visible:bg-indigo-50 focus-visible:outline-none',
+                    'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-200',
+                  )}
                   onClick={() => {
                     onAction?.(item.id);
                     setOpen(false);
                   }}
                 >
-                  <span className="truncate text-slate-800">{item.label}</span>
-                  {item.hint ? <span className="ms-3 shrink-0 text-[11px] text-indigo-600">{item.hint}</span> : null}
-                </AppButton>
+                  <span className={cn('min-w-0 truncate', TEXT_STRONG_CLASS)}><bdi>{item.label}</bdi></span>
+                  {item.hint ? <span className={cn('ms-3 shrink-0 text-xs', TEXT_MUTED_CLASS)}><bdi>{item.hint}</bdi></span> : null}
+                </NativeButton>
               </li>
             ))}
           </ul>

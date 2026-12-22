@@ -258,6 +258,8 @@ installable zip package, not a raw-SQL sandbox." Close the `</div>`.
 ## Final self-check before writing the file
 
 - [ ] Every `*_code` column has a matching Base Info category and a wired `belongsTo`.
+- [ ] Every entity has a "My" ownership level with a reason (`docs/standards/my-ownership.md`). This skill
+      does not stop to ask, so an undecided level is marked `assumed` and listed for the operator.
 - [ ] Every FK the domain cares about appears in the association catalog with an explicit `as`.
 - [ ] No `db.query` anywhere in the API-shape or server-layer prose.
 - [ ] No mention of Package Manager zip install as a build path.

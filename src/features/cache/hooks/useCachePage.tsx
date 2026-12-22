@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { formatQueryError } from '../../../shared/api/client';
+import { assertMutationAccepted, formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { mapGridQueryToCacheEntriesListQuery } from '../../../shared/api/contracts/cache/listQuery';
 import {
   fetchCacheEntryValue,
@@ -64,16 +65,25 @@ export function useCachePage() {
   const [viewItem, setViewItem] = useState<CacheEntryRecord | null>(null);
   const [viewValue, setViewValue] = useState<string | null>(null);
   const [isViewLoading, setIsViewLoading] = useState(false);
+  const [viewFailed, setViewFailed] = useState(false);
   const [showFlushConfirm, setShowFlushConfirm] = useState(false);
+  const [flushError, setFlushError] = useState<string | null>(null);
 
   const handleViewItem = useCallback(async (item: CacheEntryRecord) => {
     setViewItem(item);
     setViewValue(null);
+    setViewFailed(false);
     setIsViewLoading(true);
 
-    const result = await fetchCacheEntryValue(item.cacheKey);
-    setViewValue(result.error ?? result.value);
-    setIsViewLoading(false);
+    try {
+      const result = await fetchCacheEntryValue(item.cacheKey);
+      setViewValue(result.value);
+      setViewFailed(Boolean(result.error));
+    } catch {
+      setViewFailed(true);
+    } finally {
+      setIsViewLoading(false);
+    }
   }, []);
 
   const handleEvictItem = useCallback(async (key: string) => {
@@ -164,16 +174,14 @@ export function useCachePage() {
   }, [entriesQuery, statusQuery]);
 
   const handleEvictAll = useCallback(async () => {
-    setActionError(null);
+    setFlushError(null);
     try {
       const { data, response } = await flushMutation.mutateAsync();
-      if (!response.ok || !data.success) {
-        setActionError(t(operationsKey('cache.flushFailed')));
-        return;
-      }
+      assertMutationAccepted(data, response, 'Failed to flush cache.');
+      setActionError(null);
       setShowFlushConfirm(false);
-    } catch {
-      setActionError(t(operationsKey('cache.flushNetworkError')));
+    } catch (error) {
+      setFlushError(formatDeleteErrorMessage(error, t, operationsKey('cache.flushFailed')));
     }
   }, [flushMutation, t]);
 
@@ -184,6 +192,7 @@ export function useCachePage() {
   }, []);
 
   const openFlushConfirm = useCallback(() => {
+    setFlushError(null);
     setShowFlushConfirm(true);
   }, []);
 
@@ -221,11 +230,14 @@ export function useCachePage() {
     showFlushConfirm,
     openFlushConfirm,
     closeFlushConfirm,
+    flushError,
+    isFlushing: flushMutation.isPending,
     handleEvictAll,
     handleEvictItem,
     viewItem,
     viewValue,
     isViewLoading,
+    viewFailed,
     handleViewItem,
     closeViewModal,
   };

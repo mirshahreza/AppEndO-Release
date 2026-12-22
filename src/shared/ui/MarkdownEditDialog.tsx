@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { EditorContent } from '@tiptap/react';
-import { Save, X } from 'lucide-react';
+import { FileText, Save, X } from 'lucide-react';
 import { EnglishOnlyCultureScope } from '../../core/culture/EnglishOnlyCultureScope';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { AppButton } from './AppButton';
 import { CreateEditModalShell, type CreateEditModalSize } from './CreateEditModalShell';
 import {
@@ -49,11 +50,13 @@ const MarkdownEditDialogBody: React.FC<MarkdownEditDialogProps> = ({
   onClose,
   size = CONTENT_EDITOR_DIALOG_DEFAULT_SIZE,
   shellClassName,
-  placeholder = 'Write in Markdown…',
+  placeholder: placeholderProp,
   readOnly = false,
   dir = 'auto',
   toolbarProps,
 }) => {
+  const t = useOptionalCultureT();
+  const placeholder = placeholderProp ?? t('contentEditor.markdownPlaceholder');
   const [draft, setDraft] = useState(initialValue);
   const [bodyNode, setBodyNode] = useState<HTMLDivElement | null>(null);
   const editorRef = useRef<ReturnType<typeof useMarkdownWysiwygEditor>['editor']>(null);
@@ -209,8 +212,9 @@ const MarkdownEditDialogBody: React.FC<MarkdownEditDialogProps> = ({
     <CreateEditModalShell
       size={size}
       title={title}
+      icon={<FileText />}
       subtitle={editor ? (
-        <EnglishOnlyCultureScope>
+        <EnglishOnlyCultureScope className="w-full min-w-0">
           <DesignerRichTextToolbar
             editor={editor}
             toolbar={toolbar}
@@ -219,7 +223,7 @@ const MarkdownEditDialogBody: React.FC<MarkdownEditDialogProps> = ({
           />
         </EnglishOnlyCultureScope>
       ) : null}
-      subtitleClassName="!p-0 text-inherit"
+      subtitleClassName="relative z-10 !overflow-visible !p-0 text-inherit"
       gradient={false}
       onClose={onClose}
       onBackdropClick={onClose}
@@ -227,16 +231,16 @@ const MarkdownEditDialogBody: React.FC<MarkdownEditDialogProps> = ({
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden !p-0"
       shellClassName={resolveContentEditorDialogShellClass(size, shellClassName)}
       footer={(
-        <div className="flex justify-end gap-2">
-          <AppButton intent="secondary" size="sm" onClick={onClose}>
-            <X className="h-3.5 w-3.5" />
-            Close
+        <>
+          <AppButton intent="cancel" size="sm" onClick={onClose}>
+            <X className="h-3.5 w-3.5" aria-hidden />
+            {t('actions.cancel')}
           </AppButton>
           <AppButton intent="primary" size="sm" onClick={handleSave} disabled={readOnly}>
-            <Save className="h-3.5 w-3.5" />
-            Save
+            <Save className="h-3.5 w-3.5" aria-hidden />
+            {t('actions.save')}
           </AppButton>
-        </div>
+        </>
       )}
     >
       {assistGate.shouldAssistContextMenu ? (

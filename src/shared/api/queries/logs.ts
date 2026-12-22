@@ -7,6 +7,7 @@ import {
 } from '../contracts/logs/mappers';
 import type { LogDetailItem, LogSummaryItem, LogsListParams } from '../contracts/logs/types';
 import { apiDelete, apiGet, apiPost, type ApiListResponse, type ApiMutationResponse } from '../client';
+import { refusedError } from '../mutationErrorMessage';
 import { RECORDS_LIST_QUERY_OPTIONS } from './recordsListQueryOptions';
 
 type LogsListResponse = ApiListResponse & {
@@ -86,14 +87,11 @@ async function fetchLogsList(
   const { data, response } = await apiGet<LogsListResponse>(`/api/logs?${searchParams.toString()}`, { signal });
 
   if (!response.ok) {
-    const message = typeof data?.error === 'string'
-      ? data.error
-      : `Unable to load logs (HTTP ${response.status}).`;
-    throw new Error(message);
+    throw refusedError(data, `Unable to load logs (HTTP ${response.status}).`);
   }
 
   if (data && data.success === false) {
-    throw new Error(typeof data.error === 'string' ? data.error : 'Unable to load logs.');
+    throw refusedError(data, 'Unable to load logs.');
   }
 
   return {
@@ -128,7 +126,7 @@ async function saveLoggingMethodConfigs(
 ): Promise<void> {
   const { data, response } = await apiPost<ApiMutationResponse>('/api/logs/config', { methodConfigs });
   if (!response.ok || data?.success === false) {
-    throw new Error(typeof data?.error === 'string' ? data.error : 'Failed to save logging method settings.');
+    throw refusedError(data, 'Failed to save logging method settings.');
   }
 }
 

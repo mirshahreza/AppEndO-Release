@@ -1,9 +1,8 @@
 import React from 'react';
+import { useOptionalCulture, useOptionalCultureT } from '../../core/culture/CultureContext';
 import {
-  CRUD_SET_LIST_MODE_LABELS,
   CRUD_SET_LIST_MODES,
   CRUD_SET_PAGE_SIZES,
-  CRUD_SET_PAGING_PATTERN_LABELS,
   CRUD_SET_PAGING_PATTERNS,
   crudSetPagingDefaultListMode,
   crudSetPagingDefaultPageSize,
@@ -42,6 +41,8 @@ export const CrudSetPagingFields: React.FC<CrudSetPagingFieldsProps> = ({
   fieldClassName,
   selectClassName,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   const spec = { paging };
   const pattern = crudSetPagingPattern(spec);
   const pageSizes = crudSetPagingPageSizes(spec);
@@ -52,7 +53,7 @@ export const CrudSetPagingFields: React.FC<CrudSetPagingFieldsProps> = ({
 
   return (
     <>
-      <FormField label="Paging pattern" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.paging.pagingPattern')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -63,14 +64,14 @@ export const CrudSetPagingFields: React.FC<CrudSetPagingFieldsProps> = ({
               patch({ pattern: next });
             }
           }}
-          ariaLabel="CRUD Set paging pattern"
+          ariaLabel={t('crudSet.fields.paging.pagingPattern')}
         >
           {CRUD_SET_PAGING_PATTERNS.map((item) => (
-            <option key={item} value={item}>{CRUD_SET_PAGING_PATTERN_LABELS[item]}</option>
+            <option key={item} value={item}>{t(`crudSet.fields.option.pagingPattern.${item}`)}</option>
           ))}
         </UiSelect>
       </FormField>
-      <FormField label="Page sizes" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.paging.pageSizes')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           multiple
@@ -89,27 +90,27 @@ export const CrudSetPagingFields: React.FC<CrudSetPagingFieldsProps> = ({
               defaultPageSize: nextSizes.includes(defaultPageSize) ? defaultPageSize : nextSizes[0],
             });
           }}
-          ariaLabel="CRUD Set page sizes"
+          ariaLabel={t('crudSet.fields.paging.pageSizes')}
         >
           {CRUD_SET_PAGE_SIZES.map((size) => (
-            <option key={size} value={String(size)}>{size}</option>
+            <option key={size} value={String(size)}>{size.toLocaleString(locale)}</option>
           ))}
         </UiSelect>
       </FormField>
-      <FormField label="Default page size" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.paging.defaultPageSize')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
           value={String(defaultPageSize)}
           onChange={(event) => patch({ defaultPageSize: Number(event.target.value) })}
-          ariaLabel="CRUD Set default page size"
+          ariaLabel={t('crudSet.fields.paging.defaultPageSize')}
         >
           {pageSizes.map((size) => (
-            <option key={size} value={String(size)}>{size}</option>
+            <option key={size} value={String(size)}>{size.toLocaleString(locale)}</option>
           ))}
         </UiSelect>
       </FormField>
-      <FormField label="Default list mode" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.paging.defaultListMode')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -120,15 +121,15 @@ export const CrudSetPagingFields: React.FC<CrudSetPagingFieldsProps> = ({
               patch({ defaultListMode: next });
             }
           }}
-          ariaLabel="CRUD Set default list mode"
+          ariaLabel={t('crudSet.fields.paging.defaultListMode')}
         >
           {CRUD_SET_LIST_MODES.map((item) => (
-            <option key={item} value={item}>{CRUD_SET_LIST_MODE_LABELS[item]}</option>
+            <option key={item} value={item}>{t(`crudSet.fields.option.listMode.${item}`)}</option>
           ))}
         </UiSelect>
       </FormField>
       <CrudSetConfigCheckbox
-        label="Range summary"
+        label={t('crudSet.fields.paging.rangeSummary')}
         checked={crudSetPagingSummaryEnabled(spec)}
         fieldClassName={fieldClassName}
         selectClassName={selectClassName}
@@ -136,7 +137,7 @@ export const CrudSetPagingFields: React.FC<CrudSetPagingFieldsProps> = ({
       />
       {pattern === 'numbered' ? (
         <CrudSetConfigCheckbox
-          label="First/last"
+          label={t('crudSet.fields.paging.firstLast')}
           checked={crudSetPagingFirstLastEnabled(spec)}
           fieldClassName={fieldClassName}
           selectClassName={selectClassName}
@@ -144,7 +145,7 @@ export const CrudSetPagingFields: React.FC<CrudSetPagingFieldsProps> = ({
         />
       ) : null}
       <CrudSetConfigCheckbox
-        label="List mode switch"
+        label={t('crudSet.fields.paging.listModeSwitch')}
         checked={listModeSwitch}
         fieldClassName={fieldClassName}
         selectClassName={selectClassName}
@@ -152,7 +153,7 @@ export const CrudSetPagingFields: React.FC<CrudSetPagingFieldsProps> = ({
       />
       {footerSort ? (
         <CrudSetConfigCheckbox
-          label="Footer sort"
+          label={t('crudSet.fields.paging.footerSort')}
           checked={footerSort.enabled}
           fieldClassName={fieldClassName}
           selectClassName={selectClassName}

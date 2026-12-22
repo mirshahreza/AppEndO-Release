@@ -11,7 +11,7 @@ import { DEFAULT_LIST_SEARCH_DEBOUNCE_MS } from '../lib/useDebouncedValue';
 import { useSearchInputFilterBehavior } from './useSearchInputFilterBehavior';
 
 export const TOOLBAR_SEARCH_INPUT_CLASS =
-  'font-medium text-slate-800 placeholder:text-slate-400';
+  'font-medium text-slate-800 placeholder:text-slate-500';
 
 export type ToolbarSearchInputProps = {
   value: string;

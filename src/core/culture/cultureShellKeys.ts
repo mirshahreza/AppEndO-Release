@@ -90,6 +90,7 @@ export const CULTURE_ACTION_FALLBACK_LABELS: Record<string, string> = {
   'actions.create': 'Create',
   'actions.edit': 'Edit',
   'actions.delete': 'Delete',
+  'actions.deleting': 'Deleting…',
   'actions.confirm': 'Confirm',
   'actions.close': 'Close',
   'actions.refresh': 'Refresh',

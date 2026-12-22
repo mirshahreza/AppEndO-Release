@@ -1,11 +1,11 @@
 import React, { useEffect } from 'react';
-import { Bold, Copy, Italic, Trash2, Type, Upload, X } from 'lucide-react';
+import { Bold, Copy, Italic, Trash2, Type, Upload } from 'lucide-react';
 import { formatQueryError } from '../../../../shared/api/client';
 import { loadCultureFonts } from '../../../../core/culture/cultureFontLoader';
 import {
-  AppButton,
   AppToast,
-  CreateEditModalShell,
+  ConfirmDialogShell,
+  DestructiveConfirmBody,
   QueryErrorPanel,
   ToolbarActionGroupWithRefresh,
   ToolbarSearchInput,
@@ -17,6 +17,7 @@ import {
   PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
   PAGE_TOOLBAR_SINGLE_ROW_CLASS,
 } from '../../../../shared/ui';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import { cn } from '../../../../lib/utils';
 import { ListPageToolbarScrollHost } from '../../../../shared/ui/list-page/listPageToolbarChrome';
 import { useListPageToolbarScroll } from '../../../../shared/lib/useListPageToolbarScroll';
@@ -319,6 +320,7 @@ const WebFontCard: React.FC<{
 );
 
 export const WebFontsSection: React.FC<Props> = ({ page }) => {
+  const t = useSettingsFormT();
   const { listToolbarCollapsed, handleGridScroll } = useListPageToolbarScroll();
   const typo = getSettingsTypography('web-fonts');
   const loadError = page.fontsQuery.isError ? page.fontsQuery.error : null;
@@ -436,33 +438,23 @@ export const WebFontsSection: React.FC<Props> = ({ page }) => {
       </div>
 
       {page.deleteTargetId ? (
-        <CreateEditModalShell
+        <ConfirmDialogShell
           size="md"
-          title="Delete Web Font"
-          onClose={() => page.setDeleteTargetId(null)}
-          onBackdropClick={() => page.setDeleteTargetId(null)}
-          footer={(
-            <div className="flex justify-end gap-2">
-              <AppButton intent="cancel" onClick={() => page.setDeleteTargetId(null)} disabled={page.isDeleting}>
-                <X className="h-3.5 w-3.5" />
-                Cancel
-              </AppButton>
-              <AppButton
-                intent="destructive"
-                size="sm"
-                onClick={() => { void page.confirmDelete(); }}
-                disabled={page.isDeleting}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete
-              </AppButton>
-            </div>
-          )}
+          title={t('settings.webFonts.delete.title')}
+          icon={<Trash2 className="h-4 w-4" />}
+          onClose={page.closeDelete}
+          onConfirm={() => { void page.confirmDelete(); }}
+          confirmLabel={t('settings.webFonts.delete.title')}
+          confirmingLabel={t('actions.deleting')}
+          error={page.deleteError}
+          isConfirming={page.isDeleting}
         >
-          <p className="text-sm text-slate-600">
-            Delete this uploaded font? Cultures that use it will fall back to the bundle default on next save.
-          </p>
-        </CreateEditModalShell>
+          <DestructiveConfirmBody
+            question={t('settings.webFonts.delete.question')}
+            entityName={page.fontsQuery.data?.find((font) => font.id === page.deleteTargetId)?.label ?? page.deleteTargetId}
+            warning={t('settings.webFonts.delete.warning')}
+          />
+        </ConfirmDialogShell>
       ) : null}
 
       {page.toast ? (

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -133,11 +133,13 @@ let tmpDir = '';
 let origCwd = '';
 
 describe('packageApiRuntime.service', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'package-api-runtime-'));
     origCwd = process.cwd();
     process.chdir(tmpDir);
     fs.mkdirSync('packages-storage', { recursive: true });
+    const { invalidatePackageApiRouteCache } = await import('../packageApiRuntime.service');
+    invalidatePackageApiRouteCache();
   });
 
   afterEach(() => {
@@ -181,8 +183,46 @@ describe('packageApiRuntime.service', () => {
     const installState = JSON.parse(fs.readFileSync(installStatePath, 'utf8')) as { enabled: boolean };
     installState.enabled = false;
     fs.writeFileSync(installStatePath, JSON.stringify(installState, null, 2));
+    const { invalidatePackageApiRouteCache } = await import('../packageApiRuntime.service');
+    invalidatePackageApiRouteCache();
 
     expect(resolvePackageApiRoute('GET', '/api/packages/health')).toBeNull();
+  });
+
+  it('keeps compiled routes in memory until an install-state change', async () => {
+    const manifest = seedInstalledPackage('demo-package', '1.0.0', true);
+    const {
+      extractPackageApiRuntime,
+      resolvePackageApiRoute,
+      invalidatePackageApiRouteCache,
+    } = await import('../packageApiRuntime.service');
+    extractPackageApiRuntime('demo-package', '1.0.0', manifest);
+
+    const original = fs.readdirSync;
+    let reads = 0;
+    const spy = vi.spyOn(fs, 'readdirSync').mockImplementation(((...args: Parameters<typeof fs.readdirSync>) => {
+      reads += 1;
+      return original.apply(fs, args);
+    }) as typeof fs.readdirSync);
+    try {
+      expect(resolvePackageApiRoute('GET', '/api/packages/health')?.packageId).toBe('demo-package');
+      const afterFirst = reads;
+      expect(resolvePackageApiRoute('GET', '/api/packages/health')?.packageId).toBe('demo-package');
+      expect(reads).toBe(afterFirst);
+      invalidatePackageApiRouteCache();
+      expect(resolvePackageApiRoute('GET', '/api/packages/health')?.packageId).toBe('demo-package');
+      expect(reads).toBeGreaterThan(afterFirst);
+    } finally {
+      spy.mockRestore();
+    }
+
+    const { recordEventRequestAls } = await import('../../../domain/client-context/requestAls');
+    const req = {};
+    recordEventRequestAls.run({ req: req as never }, () => {
+      const first = resolvePackageApiRoute('GET', '/api/packages/health');
+      invalidatePackageApiRouteCache();
+      expect(resolvePackageApiRoute('GET', '/api/packages/health')).toBe(first);
+    });
   });
 
   it('executes a package API handler through the sandbox', async () => {

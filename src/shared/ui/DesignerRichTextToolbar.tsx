@@ -173,7 +173,8 @@ const TextColorToolbarPicker: React.FC<TextColorToolbarPickerProps> = ({ editor 
   };
 
   return (
-    <div ref={rootRef} className="relative">
+    // On phones the button row scrolls sideways; the panel then anchors to the toolbar, or the row would clip it.
+    <div ref={rootRef} className="md:relative">
       <AppButton
         type="button"
         intent={hasCustomColor || open ? 'toggle-on' : 'toggle-off'}
@@ -422,6 +423,7 @@ export const DesignerRichTextToolbar: React.FC<DesignerRichTextToolbarProps> = (
   return (
     <div
       className={cn(
+        'max-md:relative',
         inlineLayout
           ? 'flex min-w-0 flex-1 flex-col gap-2'
           : 'flex flex-col gap-2 px-2 py-2',
@@ -432,7 +434,7 @@ export const DesignerRichTextToolbar: React.FC<DesignerRichTextToolbarProps> = (
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex items-center gap-1 max-md:overflow-x-auto max-md:[&>*]:shrink-0 md:flex-wrap">
         {hasToolbarFeatures && !readOnly ? (
           <>
         {isFeatureEnabled('undoRedo') ? (

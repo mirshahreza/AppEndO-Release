@@ -1,8 +1,11 @@
 import React from 'react';
-import { AppButton, FormField, UiCheckbox, UiInput } from '../../../shared/ui';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
+import { AppButton, FormField, SectionEmptyState, UiCheckbox, UiInput } from '../../../shared/ui';
+import { BORDER_DEFAULT_CLASS, TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS, TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
 import type { EdgeModelAssociation } from '../../../shared/api/contracts/data-api';
 import {
-  associationKindLabel,
+  associationKindLabelKey,
   isBelongsToManyAssociation,
 } from '../lib/edgeModelAssociations';
 import type { ConfigureDataApiIncludeConfig } from '../lib/configureDataApiTypes';
@@ -11,12 +14,11 @@ const isCollectionAssociationKind = (kind: EdgeModelAssociation['kind']): boolea
   kind === 'hasMany' || kind === 'belongsToMany'
 );
 
-const associationMetaLine = (association: EdgeModelAssociation): string => {
-  if (isBelongsToManyAssociation(association)) {
-    return `${associationKindLabel(association.kind)} · through ${association.throughModelId} · ${association.foreignKey}/${association.otherKey}`;
-  }
-  return `${associationKindLabel(association.kind)} · FK ${association.foreignKey}`;
-};
+const associationKeyColumns = (association: EdgeModelAssociation): string => (
+  isBelongsToManyAssociation(association)
+    ? `${association.foreignKey} / ${association.otherKey}`
+    : association.foreignKey
+);
 
 type DataApiIncludesEditorProps = {
   includeConfigs: ConfigureDataApiIncludeConfig[];
@@ -44,12 +46,10 @@ export const DataApiIncludesEditor: React.FC<DataApiIncludesEditorProps> = ({
   associations,
   onChange,
 }) => {
+  const t = useOptionalCultureT();
   if (associations.length === 0) {
     return (
-      <p className="text-[11px] text-slate-500">
-        No logical relations are defined on this Edge model. Add them on the Relations diagram by
-        connecting tables.
-      </p>
+      <SectionEmptyState>{t('dataStudio.dataApi.includes.empty')}</SectionEmptyState>
     );
   }
 
@@ -67,13 +67,7 @@ export const DataApiIncludesEditor: React.FC<DataApiIncludesEditorProps> = ({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[11px] text-slate-500">
-        Configure eager-loaded relations. For hasMany / belongsToMany collections with a limit, keep
-        {' '}
-        <strong>Separate query</strong>
-        {' '}
-        enabled so the limit applies per parent row.
-      </p>
+      <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.dataApi.includes.intro')}</p>
 
       {associations.map((association) => {
         const config = getConfig(association.as);
@@ -81,32 +75,39 @@ export const DataApiIncludesEditor: React.FC<DataApiIncludesEditorProps> = ({
         return (
           <div
             key={association.id}
-            className="rounded-lg border border-slate-200 bg-white p-3"
+            className={cn('border-b pb-3', BORDER_DEFAULT_CLASS)}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-semibold text-slate-800">{association.as}</p>
-                <p className="text-[10px] text-slate-500">
-                  {associationMetaLine(association)}
+              <div className="min-w-0">
+                <p className={cn('break-all font-mono text-sm font-semibold', TEXT_STRONG_CLASS)}>
+                  <bdi>{association.as}</bdi>
+                </p>
+                <p className={cn('text-xs', TEXT_MUTED_CLASS)}>
+                  {t(associationKindLabelKey(association.kind))}
+                  {' · '}
+                  <bdi dir="ltr" className="font-mono">{associationKeyColumns(association)}</bdi>
                 </p>
               </div>
               <UiCheckbox
                 size="sm"
-                isSelected={config.enabled}
-                onChange={(checked) => onChange(upsertConfig(includeConfigs, association.as, { enabled: checked }))}
+                checked={config.enabled}
+                onChange={(event) => onChange(upsertConfig(includeConfigs, association.as, {
+                  enabled: event.target.checked,
+                }))}
               >
-                Include in response
+                {t('dataStudio.dataApi.includes.include')}
               </UiCheckbox>
             </div>
 
             {config.enabled ? (
-              <div className="mt-3 grid gap-3 md:grid-cols-2">
-                <FormField label="Limit">
+              <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                <FormField label={t('dataStudio.dataApi.includes.limit')}>
                   <UiInput
                     size="sm"
                     type="number"
                     value={config.limit?.toString() ?? ''}
-                    placeholder="No limit"
+                    ariaLabel={t('dataStudio.dataApi.includes.limit')}
+                    placeholder={t('dataStudio.dataApi.includes.noLimit')}
                     onChange={(event) => {
                       const parsed = Number(event.target.value);
                       onChange(upsertConfig(includeConfigs, association.as, {
@@ -115,21 +116,27 @@ export const DataApiIncludesEditor: React.FC<DataApiIncludesEditorProps> = ({
                     }}
                   />
                 </FormField>
-                <FormField label="Order">
+                <FormField label={t('dataStudio.dataApi.includes.order')} hint={t('dataStudio.dataApi.includes.orderHint')}>
                   <UiInput
                     size="sm"
                     value={config.order ?? ''}
+                    autoDir={false}
+                    dir="ltr"
+                    ariaLabel={t('dataStudio.dataApi.includes.order')}
                     placeholder="-createdAt"
                     onChange={(event) => onChange(upsertConfig(includeConfigs, association.as, {
                       order: event.target.value.trim() || undefined,
                     }))}
                   />
                 </FormField>
-                <FormField label="Child fields (comma-separated)">
+                <FormField label={t('dataStudio.dataApi.includes.fields')} hint={t('dataStudio.dataApi.includes.commaHint')}>
                   <UiInput
                     size="sm"
                     value={(config.fields ?? []).join(', ')}
-                    placeholder="All fields"
+                    autoDir={false}
+                    dir="ltr"
+                    ariaLabel={t('dataStudio.dataApi.includes.fields')}
+                    placeholder={t('dataStudio.dataApi.includes.allFields')}
                     onChange={(event) => onChange(upsertConfig(includeConfigs, association.as, {
                       fields: event.target.value
                         .split(',')
@@ -138,10 +145,13 @@ export const DataApiIncludesEditor: React.FC<DataApiIncludesEditorProps> = ({
                     }))}
                   />
                 </FormField>
-                <FormField label="Nested includes (comma-separated)">
+                <FormField label={t('dataStudio.dataApi.includes.nested')} hint={t('dataStudio.dataApi.includes.commaHint')}>
                   <UiInput
                     size="sm"
                     value={(config.nestedIncludes ?? []).join(', ')}
+                    autoDir={false}
+                    dir="ltr"
+                    ariaLabel={t('dataStudio.dataApi.includes.nested')}
                     placeholder="items"
                     onChange={(event) => onChange(upsertConfig(includeConfigs, association.as, {
                       nestedIncludes: event.target.value
@@ -154,12 +164,12 @@ export const DataApiIncludesEditor: React.FC<DataApiIncludesEditorProps> = ({
                 <div className="md:col-span-2">
                   <UiCheckbox
                     size="sm"
-                    isSelected={config.separate === true}
-                    onChange={(checked) => onChange(upsertConfig(includeConfigs, association.as, {
-                      separate: checked,
+                    checked={config.separate === true}
+                    onChange={(event) => onChange(upsertConfig(includeConfigs, association.as, {
+                      separate: event.target.checked,
                     }))}
                   >
-                    Separate query (recommended for hasMany + limit)
+                    {t('dataStudio.dataApi.includes.separate')}
                   </UiCheckbox>
                 </div>
               </div>
@@ -180,7 +190,7 @@ export const DataApiIncludesEditor: React.FC<DataApiIncludesEditorProps> = ({
           })),
         )}
       >
-        Enable all includes
+        {t('dataStudio.dataApi.includes.enableAll')}
       </AppButton>
     </div>
   );

@@ -1,6 +1,14 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Check, Settings2 } from 'lucide-react';
+import { Check, Loader2, Settings2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { AppButton, CreateEditModalShell, WorkspaceVerticalSplitHandle, useWorkspaceVerticalSplitPanel, WORKSPACE_SPLIT_PANEL_KEYS } from '../../../shared/ui';
+import {
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 import { cn } from '../../../lib/utils';
 import { kindColor } from './GraphCanvas';
 import { NODE_KINDS_WITH_FORM } from './NodeKindForm';
@@ -22,8 +30,8 @@ const JsonPreviewBlock: React.FC<{ label: string; value: unknown }> = ({ label, 
   const text = value === undefined ? '—' : JSON.stringify(value, null, 2);
   return (
     <div className="flex min-w-0 flex-col gap-[2px]">
-      <span className="ps-[4px] text-[10px] font-semibold uppercase tracking-wide text-slate-500">{label}</span>
-      <pre className="max-h-full overflow-auto rounded border border-slate-200 bg-slate-50 p-2 font-mono text-[11px] leading-relaxed text-slate-700">
+      <span className={cn('ps-1 text-xs font-semibold', TEXT_MUTED_CLASS)}>{label}</span>
+      <pre dir="ltr" className={cn('max-h-full overflow-auto rounded border bg-slate-50 p-2 text-start font-mono text-xs leading-relaxed', BORDER_DEFAULT_CLASS, TEXT_DEFAULT_CLASS)}>
         {text}
       </pre>
     </div>
@@ -53,14 +61,15 @@ const findPredecessorNodeKeys = (model: WorkflowModel, nodeKey: string): string[
 };
 
 const NoLiveDataNotice: React.FC<{ text: string }> = ({ text }) => (
-  <p className="px-2 py-3 text-[11px] text-slate-400">{text}</p>
+  <p className={cn('px-2 py-3 text-xs', TEXT_MUTED_CLASS)}>{text}</p>
 );
 
 const PredecessorOutputColumn: React.FC<{ model: WorkflowModel; nodeKey: string; dataFlowState: DataFlowState | null }> = ({ model, nodeKey, dataFlowState }) => {
+  const t = useOptionalCultureT();
   const predecessorKeys = useMemo(() => findPredecessorNodeKeys(model, nodeKey), [model, nodeKey]);
 
   if (predecessorKeys.length === 0) {
-    return <NoLiveDataNotice text="This is a start node — no incoming node feeds it." />;
+    return <NoLiveDataNotice text={t('workflows.node.noInput')} />;
   }
 
   return (
@@ -69,11 +78,11 @@ const PredecessorOutputColumn: React.FC<{ model: WorkflowModel; nodeKey: string;
         const step = findLatestNodeStep(dataFlowState?.steps, predKey);
         return (
           <div key={predKey} className="flex flex-col gap-1">
-            <span className="truncate text-xs font-semibold text-slate-800">{predKey}</span>
+            <bdi className={cn('truncate font-mono text-xs font-semibold', TEXT_STRONG_CLASS)}>{predKey}</bdi>
             {step ? (
-              <JsonPreviewBlock label="Output" value={step.produced} />
+              <JsonPreviewBlock label={t('workflows.node.output')} value={step.produced} />
             ) : (
-              <NoLiveDataNotice text="Run Execute (simulation) to see this node's real output here." />
+              <NoLiveDataNotice text={t('workflows.node.runToSee')} />
             )}
           </div>
         );
@@ -120,6 +129,7 @@ export const NodePropertiesFloatingPanel: React.FC<{
   busy,
   readOnly = false,
 }) => {
+  const t = useOptionalCultureT();
   const [view, setView] = useState<NodeEditorViewMode>('form');
   const editorRef = useRef<NodeEditorPanelHandle>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -139,7 +149,10 @@ export const NodePropertiesFloatingPanel: React.FC<{
     return null;
   }
 
-  const titleLabel = selectedNode ? `${selectedNode.key} (${selectedNode.kind})` : 'Node properties';
+  const title = t('workflows.node.title');
+  const kindKey = selectedNode ? `workflows.nodeKind.${selectedNode.kind}` : '';
+  const kindText = kindKey ? t(kindKey) : '';
+  const kindLabel = kindText === kindKey ? selectedNode?.kind : kindText;
 
   return (
     <CreateEditModalShell
@@ -151,29 +164,45 @@ export const NodePropertiesFloatingPanel: React.FC<{
             style={{ color: selectedNode ? kindColor(selectedNode.kind) : undefined }}
             aria-hidden
           />
-          <span className="truncate">{titleLabel}</span>
+          <span className="truncate">{title}</span>
         </span>
       )}
+      ariaLabel={title}
+      subtitle={selectedNode ? (
+        <span className="inline-flex min-w-0 items-center gap-2 text-xs">
+          <bdi className={cn('truncate font-mono font-semibold', TEXT_STRONG_CLASS)}>{selectedNode.key}</bdi>
+          <span className={TEXT_MUTED_CLASS}>{kindLabel}</span>
+        </span>
+      ) : undefined}
       gradient={false}
       shellClassName="flex min-h-0 flex-col overflow-hidden"
       bodyOuterClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden !min-h-0 !p-0"
-      footerClassName="!mt-0 !justify-center"
+      footerClassName="!mt-0"
       onClose={onClose}
-      onBackdropClick={onClose}
-      footer={selectedNode ? (
-        <AppButton
-          intent="primary"
-          size="sm"
-          className="!px-[37px]"
-          disabled={busy || readOnly}
-          title={readOnly ? 'Unpublish workflow to edit' : undefined}
-          onClick={() => { void editorRef.current?.save(); }}
-        >
-          <Check className="h-3.5 w-3.5" />
-          Apply Changes
-        </AppButton>
-      ) : undefined}
+      closeOnEscape={!busy}
+      showCloseButton={!busy}
+      onBackdropClick={busy ? undefined : onClose}
+      footer={(
+        <>
+          <AppButton intent="cancel" size="sm" onClick={onClose} disabled={busy}>
+            <X className="h-3.5 w-3.5" />
+            {t(selectedNode && !readOnly ? 'actions.cancel' : 'actions.close')}
+          </AppButton>
+          {selectedNode ? (
+            <AppButton
+              intent="primary"
+              size="sm"
+              disabled={busy || readOnly}
+              title={readOnly ? t('workflows.editor.unpublishToEdit') : undefined}
+              onClick={() => { void editorRef.current?.save(); }}
+            >
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+              {busy ? t('actions.saving') : t('actions.apply')}
+            </AppButton>
+          ) : null}
+        </>
+      )}
     >
       <div
         ref={containerRef}
@@ -183,11 +212,11 @@ export const NodePropertiesFloatingPanel: React.FC<{
         )}
       >
         <div
-          className="hidden min-h-0 shrink-0 flex-col overflow-y-auto border-e border-slate-200 bg-white xl:flex"
+          className={cn('hidden min-h-0 shrink-0 flex-col overflow-y-auto border-e xl:flex', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}
           style={{ width: `${leftSplit.size}px` }}
         >
-          <div className="border-b border-slate-200 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-            Input — from previous node
+          <div className={cn('border-b px-2 py-1.5 text-xs font-semibold', BORDER_DEFAULT_CLASS, TEXT_MUTED_CLASS)}>
+            {t('workflows.node.input')}
           </div>
           {selectedNode ? (
             <PredecessorOutputColumn model={model} nodeKey={selectedNode.key} dataFlowState={dataFlowState} />

@@ -17,6 +17,12 @@ import {
   type FileIconKind,
 } from '../../../shared/lib/fileFieldUtils';
 import { cn } from '../../../lib/utils';
+import {
+  BORDER_DEFAULT_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SUBTLE_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 const IMAGE_PREVIEW_MAX_PX = 150;
 const IMAGE_TILE_HEIGHT_PX = 104;
@@ -89,7 +95,7 @@ export const FeedbackSubmitAttachmentsPreview: React.FC<FeedbackSubmitAttachment
             {images.map((item) => (
               <div
                 key={item.id}
-                className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200/90 bg-slate-50/60"
+                className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-slate-50/60 ${BORDER_DEFAULT_CLASS}`}
                 style={{
                   height: IMAGE_TILE_HEIGHT_PX,
                   maxWidth: IMAGE_PREVIEW_MAX_PX,
@@ -104,13 +110,13 @@ export const FeedbackSubmitAttachmentsPreview: React.FC<FeedbackSubmitAttachment
                     style={{ maxHeight: IMAGE_TILE_HEIGHT_PX, maxWidth: IMAGE_PREVIEW_MAX_PX }}
                   />
                 ) : (
-                  <span className="px-2 text-[10px] text-slate-400">{item.fileName}</span>
+                  <span className={`px-2 text-xs ${TEXT_MUTED_CLASS}`}><bdi>{item.fileName}</bdi></span>
                 )}
                 <div className="absolute end-1 top-1 flex flex-row items-center gap-0.5">
                   {onEditImage && item.previewUrl ? (
                     <button
                       type="button"
-                      className="rounded-full bg-white/90 p-0.5 text-slate-500 shadow-sm transition-colors hover:bg-white hover:text-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      className={`rounded-full bg-white/90 p-0.5 transition-colors hover:bg-white hover:text-primary-700 disabled:cursor-not-allowed disabled:opacity-50 ${TEXT_MUTED_CLASS}`}
                       disabled={editImageDisabled}
                       onClick={() => onEditImage(item.id)}
                       aria-label={editImageAriaLabel}
@@ -120,7 +126,7 @@ export const FeedbackSubmitAttachmentsPreview: React.FC<FeedbackSubmitAttachment
                   ) : null}
                   <button
                     type="button"
-                    className="rounded-full bg-white/90 p-0.5 text-slate-500 shadow-sm transition-colors hover:bg-white hover:text-rose-600"
+                    className={`rounded-full bg-white/90 p-0.5 transition-colors hover:bg-white hover:text-rose-600 ${TEXT_MUTED_CLASS}`}
                     onClick={() => onRemove(item.id)}
                     aria-label={removeAriaLabel}
                   >
@@ -144,16 +150,16 @@ export const FeedbackSubmitAttachmentsPreview: React.FC<FeedbackSubmitAttachment
               return (
                 <div
                   key={item.id}
-                  className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 py-1.5"
+                  className={`inline-flex max-w-full items-center gap-2 rounded-lg border bg-slate-50/80 px-2.5 py-1.5 ${BORDER_DEFAULT_CLASS}`}
                   title={item.fileName}
                 >
                   <Icon className={cn('h-4 w-4 shrink-0', iconClass)} aria-hidden />
-                  <span className="max-w-[10rem] truncate text-xs font-medium text-slate-700">
-                    {item.fileName}
+                  <span className={`max-w-[10rem] truncate text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                    <bdi>{item.fileName}</bdi>
                   </span>
                   <button
                     type="button"
-                    className="shrink-0 rounded-full p-0.5 text-slate-400 transition-colors hover:bg-black/5 hover:text-rose-600"
+                    className={`shrink-0 rounded-full p-0.5 transition-colors hover:bg-black/5 hover:text-rose-600 ${TEXT_SUBTLE_CLASS}`}
                     onClick={() => onRemove(item.id)}
                     aria-label={removeAriaLabel}
                   >

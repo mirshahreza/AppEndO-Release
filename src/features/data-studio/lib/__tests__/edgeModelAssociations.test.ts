@@ -116,7 +116,7 @@ describe('edgeModelAssociations', () => {
         foreignKeyOptions: ['customer_id'],
         targetModelIds: new Set(['m2']),
       },
-    )).toMatch(/Alias must start/i);
+    )).toEqual({ key: 'dataStudio.relation.error.aliasRule', field: 'alias' });
 
     expect(validateAssociationDraft(
       {
@@ -131,7 +131,11 @@ describe('edgeModelAssociations', () => {
         foreignKeyOptions: ['customer_id'],
         targetModelIds: new Set(['m2']),
       },
-    )).toMatch(/already used/i);
+    )).toEqual({
+      key: 'dataStudio.relation.error.aliasUsed',
+      params: { alias: 'customer' },
+      field: 'alias',
+    });
   });
 
   it('validates and builds belongsToMany associations with through keys', () => {
@@ -171,7 +175,7 @@ describe('edgeModelAssociations', () => {
         targetModelIds: new Set(['m_roles']),
         throughModelIds: new Set(['m_users']),
       },
-    )).toMatch(/different from the source/i);
+    )).toEqual({ key: 'dataStudio.relation.error.throughSame' });
 
     const built = buildManualAssociation({
       kind: 'belongsToMany',

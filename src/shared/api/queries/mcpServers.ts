@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { assertMutationAccepted } from '../mutationErrorMessage';
 import { apiDelete, apiGet, apiPost, apiPut } from '../client';
 import type { AiMcpServerConfig, AiMcpServerPublicConfig } from '../contracts/ai/types';
 import { aiModelsQueryKeys } from './aiModels';
@@ -71,7 +72,10 @@ export function useUpdateMcpServerMutation() {
 export function useDeleteMcpServerMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => apiDelete(`/api/ai/mcp-servers/${id}`),
+    mutationFn: async (id: string) => {
+      const { data, response } = await apiDelete(`/api/ai/mcp-servers/${id}`);
+      assertMutationAccepted(data, response, 'Failed to delete MCP server.');
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: mcpServersQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: aiModelsQueryKeys.all });

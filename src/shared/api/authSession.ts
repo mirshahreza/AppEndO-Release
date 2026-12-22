@@ -10,6 +10,10 @@
  * Locked by: `authSession.restore.test.ts` · `docs/standards/dev-auth.md` ·
  * `projectStandards.ts` (`auth.session.browser-restore`).
  */
+import { attachIdentityClientHeader } from '../lib/clientContext';
+import { recordPageLoadProfileFromResponse } from '../lib/pageLoadProfile/recordFromResponse';
+import { isPageLoadProfilingEnabled } from '../lib/pageLoadProfile/store';
+
 const ACCESS_TOKEN_STORAGE_KEY = 'access_token';
 
 type AuthFailureListener = () => void;
@@ -41,6 +45,10 @@ let refreshPromise: Promise<boolean> | null = null;
 const REFRESH_LOCK_STORAGE_KEY = 'appendo.auth.refresh.lock';
 const REFRESH_CHANNEL_NAME = 'appendo-auth-refresh';
 const REFRESH_LOCK_TTL_MS = 20_000;
+/** Exclusive cross-tab refresh wait. Longer than a single slow round trip, short of a multi-minute hang. */
+export const AUTH_REFRESH_LOCK_TIMEOUT_MS = 15_000;
+/** Default client abort when the caller does not pass a signal or opt out. */
+export const DEFAULT_API_FETCH_TIMEOUT_MS = 30_000;
 
 type RefreshLockRecord = { owner: string; startedAt: number };
 type RefreshBroadcast = { type: 'done'; owner: string; ok: boolean };
@@ -115,7 +123,7 @@ const waitForPeerRefresh = (timeoutMs: number): Promise<boolean | null> => new P
 const refreshAccessTokenAcrossTabs = async (): Promise<boolean> => {
   if (typeof navigator !== 'undefined' && navigator.locks?.request) {
     const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
-      ? AbortSignal.timeout(5_000)
+      ? AbortSignal.timeout(AUTH_REFRESH_LOCK_TIMEOUT_MS)
       : undefined;
     try {
       return await navigator.locks.request(
@@ -216,15 +224,20 @@ export const isAuthExemptEndpoint = (url: string): boolean => (
   || /\/api\/platform\/cultures(?:\?|$)/.test(url)
   || /\/api\/platform\/culture-translations\/bundle\/[^/]+(?:\?|$)/.test(url)
   || /\/api\/boot(?:\?|$)/.test(url)
-  || /\/api\/workbooks\/[^/?#]+\/open(?:\?|$)/.test(url)
 );
 
 async function refreshAccessToken(): Promise<boolean> {
-  const response = await invokeFetch('/api/auth/refresh', {
-    method: 'POST',
-    credentials: 'include',
-    cache: 'no-store',
-  });
+  let response: Response;
+  try {
+    response = await invokeFetchWithTimeout('/api/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+    }, DEFAULT_API_FETCH_TIMEOUT_MS);
+  } catch (error) {
+    if (error instanceof ApiTimeoutError) return false;
+    throw error;
+  }
 
   if (!response.ok) {
     return false;
@@ -246,13 +259,20 @@ export async function refreshAccessTokenWithLock(): Promise<boolean> {
 const AUTH_ME_PATH = '/api/auth/me';
 
 const fetchAuthMe = async (): Promise<{ response: Response; data: AuthMePayload }> => {
-  const response = await invokeFetch(AUTH_ME_PATH, {
-    method: 'GET',
-    credentials: 'include',
-    cache: 'no-store',
-  });
-  const data = await response.json().catch(() => ({})) as AuthMePayload;
-  return { response, data };
+  try {
+    const response = await invokeFetchWithTimeout(AUTH_ME_PATH, {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    }, DEFAULT_API_FETCH_TIMEOUT_MS);
+    const data = await response.json().catch(() => ({})) as AuthMePayload;
+    return { response, data };
+  } catch (error) {
+    if (error instanceof ApiTimeoutError) {
+      return { response: new Response(null, { status: 401 }), data: {} };
+    }
+    throw error;
+  }
 };
 
 const isAuthenticatedMePayload = (
@@ -310,39 +330,92 @@ export class SessionExpiredError extends Error {
   }
 }
 
-export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+export class ApiTimeoutError extends Error {
+  constructor() {
+    super('Request timed out.');
+    this.name = 'ApiTimeoutError';
+  }
+}
+
+export type ApiFetchInit = RequestInit & {
+  /** `null` skips the default client timeout. A caller-supplied `signal` also opts out. */
+  timeoutMs?: number | null;
+};
+
+const isFormDataBody = (body: BodyInit | null | undefined): boolean => (
+  typeof FormData !== 'undefined' && body instanceof FormData
+);
+
+/** Streams, uploads, downloads, and exports outlive the default click timeout. */
+const skipsDefaultApiTimeout = (url: string, init: ApiFetchInit): boolean => {
+  if (init.signal || init.timeoutMs === null || isFormDataBody(init.body)) return true;
+  const path = url.split('?')[0] || url;
+  return /\/api\/ai\/(?:chat(?:\/|$)|files(?:\/|$)|agent\/(?:run|runs)(?:\/|$))/.test(path)
+    || /\/(?:upload|attachments)(?:\/|$)/.test(path)
+    || /\/export(?:\/|$)/.test(path)
+    || /\/download(?:\/|$)/.test(path)
+    || /\/api\/component-designer\/import-tabular(?:\/|$)/.test(path);
+};
+
+const resolveApiFetchTimeoutMs = (url: string, init: ApiFetchInit): number | null => {
+  if (skipsDefaultApiTimeout(url, init)) return null;
+  if (typeof init.timeoutMs === 'number' && Number.isFinite(init.timeoutMs) && init.timeoutMs > 0) {
+    return init.timeoutMs;
+  }
+  return DEFAULT_API_FETCH_TIMEOUT_MS;
+};
+
+const isTimeoutError = (error: unknown): boolean => (
+  error instanceof Error && error.name === 'TimeoutError'
+);
+
+const invokeFetchWithTimeout = (
+  input: RequestInfo | URL,
+  init: RequestInit,
+  timeoutMs: number | null,
+): Promise<Response> => {
+  if (timeoutMs == null || typeof AbortSignal === 'undefined' || !('timeout' in AbortSignal)) {
+    return invokeFetch(input, init);
+  }
+  return invokeFetch(input, { ...init, signal: AbortSignal.timeout(timeoutMs) }).catch((error: unknown) => {
+    if (isTimeoutError(error)) throw new ApiTimeoutError();
+    throw error;
+  });
+};
+
+export async function apiFetch(input: RequestInfo | URL, init: ApiFetchInit = {}): Promise<Response> {
+  const requestInit: RequestInit = { ...init };
+  delete (requestInit as ApiFetchInit).timeoutMs;
   const url = resolveRequestUrl(input);
   const isApi = isApiRequestUrl(url);
   const isAuthExempt = isAuthExemptEndpoint(url);
-  const method = String(init.method ?? 'GET').toUpperCase();
+  const method = String(requestInit.method ?? 'GET').toUpperCase();
   const mutating = method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE';
-  const headers = new Headers(init.headers ?? undefined);
+  const headers = new Headers(requestInit.headers ?? undefined);
   let profileStartedAtMs: number | null = null;
   if (isApi && typeof window !== 'undefined') {
     profileStartedAtMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const { isPageLoadProfilingEnabled } = await import('../lib/pageLoadProfile/store');
     if (isPageLoadProfilingEnabled() && !headers.has('X-AppEndO-Page-Profile')) {
       headers.set('X-AppEndO-Page-Profile', '1');
     }
   }
   if (isApi && mutating && typeof window !== 'undefined' && !headers.has('X-AppEndO-Client')) {
-    const { attachIdentityClientHeader } = await import('../lib/clientContext');
     attachIdentityClientHeader(headers);
   }
 
   const cacheableGet = apiGetUsesBrowserCache(url, method);
   const fetchOptions: RequestInit = {
-    ...init,
+    ...requestInit,
     headers,
-    credentials: init.credentials ?? 'include',
-    cache: init.cache ?? (cacheableGet ? 'default' : (isApi ? 'no-store' : 'default')),
+    credentials: requestInit.credentials ?? 'include',
+    cache: requestInit.cache ?? (cacheableGet ? 'default' : (isApi ? 'no-store' : 'default')),
   };
+  const timeoutMs = resolveApiFetchTimeoutMs(url, init);
 
-  const response = await invokeFetch(input, fetchOptions);
+  const response = await invokeFetchWithTimeout(input, fetchOptions, timeoutMs);
 
-  const finishProfileCapture = async (finalResponse: Response): Promise<Response> => {
+  const finishProfileCapture = (finalResponse: Response): Response => {
     if (profileStartedAtMs != null) {
-      const { recordPageLoadProfileFromResponse } = await import('../lib/pageLoadProfile/recordFromResponse');
       const finishedAtMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
       recordPageLoadProfileFromResponse(url, finalResponse, profileStartedAtMs, finishedAtMs);
     }
@@ -360,11 +433,11 @@ export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {})
     throw new SessionExpiredError(response);
   }
 
-  const retried = await invokeFetch(input, {
-    ...init,
+  const retried = await invokeFetchWithTimeout(input, {
+    ...requestInit,
     headers,
-    credentials: init.credentials ?? 'include',
-    cache: init.cache ?? (isApi ? 'no-store' : 'default'),
-  });
+    credentials: requestInit.credentials ?? 'include',
+    cache: requestInit.cache ?? (isApi ? 'no-store' : 'default'),
+  }, timeoutMs);
   return finishProfileCapture(retried);
 }

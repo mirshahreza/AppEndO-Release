@@ -70,6 +70,15 @@ describe('37.1 — type-specific ChartFieldMapping + Inspector gauge fields', ()
     }
   });
 
+  it('does not add up ids, dates or flags', () => {
+    const bar = buildDefaultChartFieldMapping(['id', 'customerId', 'createdAt', 'order_date', 'isActive', 'orderCount', 'paid_amount'], 'bar');
+    expect(bar.chartType === 'bar' ? [bar.categoryField, bar.valueFields.map((entry) => entry.field)] : null)
+      .toEqual(['createdAt', ['orderCount', 'paid_amount']]);
+    const names = buildDefaultChartFieldMapping(['id', 'name'], 'bar');
+    expect(names.chartType === 'bar' ? names.valueFields.map((entry) => [entry.field, entry.aggregation]) : null)
+      .toEqual([['id', 'count']]);
+  });
+
   it('migrates legacy {categoryField,series} JSON and round-trips new union', () => {
     const legacy = parseDesignerChartFieldMapping({
       categoryField: 'month',

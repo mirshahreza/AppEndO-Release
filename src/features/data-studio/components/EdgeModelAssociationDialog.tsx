@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check,
   CircleDot,
-  GitBranchPlus,
   Layers,
   Link2,
+  Loader2,
+  Lock,
   Plus,
   Share2,
   Trash2,
+  X,
 } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import type {
   EdgeModelAssociation,
   EdgeModelColumn,
@@ -21,9 +23,11 @@ import {
   FormField,
   UiCombobox,
   UiInput,
+  UiOptionCardGroup,
   UiSelect,
-  UiTooltip,
 } from '../../../shared/ui';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
+import { formatActionError, formatDialogMessage } from '../lib/dialogMessage';
 import {
   ASSOCIATION_KIND_OPTIONS,
   buildManualAssociation,
@@ -35,21 +39,25 @@ import {
   suggestForeignKeyColumn,
   supportsPhysicalNatureConversion,
   validateAssociationDraft,
+  type AssociationDraftIssue,
   type AssociationDraftInput,
   type AssociationKind,
 } from '../lib/edgeModelAssociations';
+import { DialogErrorText, DialogHeaderTitle, ignoreClose } from './DialogParts';
 import { RelationsConvertHeaderAction } from './RelationsConvertHeaderAction';
 import {
   RelationsCreateThroughTableDialog,
   type CreatedThroughTableResult,
 } from './RelationsCreateThroughTableDialog';
 
-const KIND_BUTTON_ICONS: Record<AssociationKind, React.ReactNode> = {
-  belongsTo: <Link2 className="h-3.5 w-3.5" />,
-  hasOne: <CircleDot className="h-3.5 w-3.5" />,
-  hasMany: <Layers className="h-3.5 w-3.5" />,
-  belongsToMany: <Share2 className="h-3.5 w-3.5" />,
+const KIND_ICONS: Record<AssociationKind, React.ComponentType<{ className?: string }>> = {
+  belongsTo: Link2,
+  hasOne: CircleDot,
+  hasMany: Layers,
+  belongsToMany: Share2,
 };
+
+const READ_ONLY_CLASS = 'w-full min-w-0';
 
 const formatPeerModelLabel = (
   model: Pick<EdgeModelDefinition, 'objectName' | 'labels'>,
@@ -59,7 +67,7 @@ const formatPeerModelLabel = (
   if (title && title !== objectName) {
     return `${title} (${objectName})`;
   }
-  return objectName || title || 'Unknown model';
+  return objectName || title || model.objectName;
 };
 
 type EdgeModelAssociationDialogProps = {
@@ -85,7 +93,8 @@ type EdgeModelAssociationDialogProps = {
   locked?: boolean;
   /** Raise above floating Relations panels. */
   elevated?: boolean;
-  onSave: (association: EdgeModelAssociation) => void;
+  /** A rejection keeps the dialog open and shows the reason. */
+  onSave: (association: EdgeModelAssociation) => Promise<void>;
   onDelete?: () => void;
   /** Edit mode: offer conversion to a database foreign-key constraint. */
   onConvertToPhysical?: () => void;
@@ -137,14 +146,22 @@ export const EdgeModelAssociationDialog: React.FC<EdgeModelAssociationDialogProp
   onConvertToLogical,
   onThroughTableCreated,
 }) => {
+  const t = useOptionalCultureT();
   const [draft, setDraft] = useState<AssociationDraftInput>(() => emptyDraft());
-  const [error, setError] = useState<string | null>(null);
+  const [issue, setIssue] = useState<AssociationDraftIssue | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [createdThroughLabel, setCreatedThroughLabel] = useState<string | null>(null);
   const [createThroughOpen, setCreateThroughOpen] = useState(false);
   const wasOpenRef = useRef(false);
   /** Once the user edits Include alias, stop auto-refilling from FK/target. */
   const aliasManuallyEditedRef = useRef(false);
+
+  const clearErrors = () => {
+    setIssue(null);
+    setSaveError(null);
+  };
 
   useEffect(() => {
     if (!open) {
@@ -189,7 +206,7 @@ export const EdgeModelAssociationDialog: React.FC<EdgeModelAssociationDialogProp
         otherKey: initialDraft?.otherKey ?? '',
       });
     }
-    setError(null);
+    clearErrors();
     setNotice(null);
     setCreatedThroughLabel(null);
   }, [existing, initial, initialDraft, open, peerModels, sourceModelId, targetDisplayName]);
@@ -344,14 +361,14 @@ export const EdgeModelAssociationDialog: React.FC<EdgeModelAssociationDialogProp
   }, [draft.throughModelId, peerModels, sourceModelId]);
 
   const selectedKindOption = ASSOCIATION_KIND_OPTIONS.find((option) => option.value === draft.kind)
-    ?? ASSOCIATION_KIND_OPTIONS[0];
+    ?? ASSOCIATION_KIND_OPTIONS[0]!;
 
   const fkOwner = foreignKeyOwnerForKind(draft.kind);
-  const fkOwnerLabel = fkOwner === 'source'
-    ? `Column on ${sourceObjectName}`
-    : fkOwner === 'target'
-      ? `Column on ${targetModel?.objectName ?? 'target model'}`
-      : `Through column pointing at ${sourceObjectName}`;
+  const targetName = targetModel?.objectName ?? t('dataStudio.relation.targetModel');
+  const keyHint = (key: string, name: string) => formatDialogMessage(t, { key, params: { name } });
+  const fkOwnerLabel = fkOwner === 'through'
+    ? keyHint('dataStudio.relation.throughColumnTo', sourceObjectName)
+    : keyHint('dataStudio.relation.columnOn', fkOwner === 'source' ? sourceObjectName : targetName);
 
   // Edit opens as a read-only summary — only convert / delete (or platform lock).
   const fieldsReadOnly = mode === 'edit' || locked;
@@ -366,14 +383,13 @@ export const EdgeModelAssociationDialog: React.FC<EdgeModelAssociationDialogProp
     && Boolean(onConvertToLogical)
     && !locked;
   const showCreateThroughAction = mode === 'create' && !fieldsReadOnly && isManyToMany;
-  const canOpenCreateThrough = showCreateThroughAction && Boolean(targetModel);
 
   const handleOpenCreateThrough = () => {
     if (!targetModel) {
-      setError('Select a target model first, then create the through table.');
+      setIssue({ key: 'dataStudio.relation.error.selectTarget' });
       return;
     }
-    setError(null);
+    clearErrors();
     setCreateThroughOpen(true);
   };
 
@@ -386,10 +402,11 @@ export const EdgeModelAssociationDialog: React.FC<EdgeModelAssociationDialogProp
       otherKey: result.otherKey,
     }));
     setCreatedThroughLabel(result.throughObjectName);
-    setNotice(
-      `Through table "${result.throughObjectName}" created. Review the fields below, then click Add relation.`,
-    );
-    setError(null);
+    setNotice(formatDialogMessage(t, {
+      key: 'dataStudio.relation.throughCreated',
+      params: { name: result.throughObjectName },
+    }));
+    clearErrors();
     onThroughTableCreated?.(result);
   };
 
@@ -437,7 +454,7 @@ export const EdgeModelAssociationDialog: React.FC<EdgeModelAssociationDialogProp
             : ''),
       };
     });
-    setError(null);
+    clearErrors();
   };
 
   const handleTargetChange = (targetModelId: string) => {
@@ -486,7 +503,7 @@ export const EdgeModelAssociationDialog: React.FC<EdgeModelAssociationDialogProp
             : current.as),
       };
     });
-    setError(null);
+    clearErrors();
   };
 
   const handleForeignKeyChange = (foreignKey: string) => {
@@ -511,7 +528,7 @@ export const EdgeModelAssociationDialog: React.FC<EdgeModelAssociationDialogProp
             : current.as),
       };
     });
-    setError(null);
+    clearErrors();
   };
 
   const handleThroughChange = (throughModelId: string) => {
@@ -526,17 +543,17 @@ export const EdgeModelAssociationDialog: React.FC<EdgeModelAssociationDialogProp
       foreignKey: suggestForeignKeyColumn(throughColumns, sourceObjectName),
       otherKey: suggestForeignKeyColumn(throughColumns, targetModel?.objectName ?? ''),
     }));
-    setError(null);
+    clearErrors();
   };
 
-  const handleSave = () => {
-    if (fieldsReadOnly) {
+  const handleSave = async () => {
+    if (fieldsReadOnly || isSaving) {
       return;
     }
 
     const targetModelId = resolvedTargetModelId || draft.targetModelId.trim();
     if (!targetModelId) {
-      setError('Select a target model.');
+      setIssue({ key: 'dataStudio.relation.error.selectTarget' });
       return;
     }
 
@@ -547,7 +564,7 @@ export const EdgeModelAssociationDialog: React.FC<EdgeModelAssociationDialogProp
       otherKey: draft.kind === 'belongsToMany' ? draft.otherKey : undefined,
     };
 
-    const validationError = validateAssociationDraft(normalizedDraft, {
+    const draftIssue = validateAssociationDraft(normalizedDraft, {
       sourceModelId,
       existing,
       editingId: initial?.id,
@@ -556,349 +573,294 @@ export const EdgeModelAssociationDialog: React.FC<EdgeModelAssociationDialogProp
       targetModelIds,
       throughModelIds,
     });
-    if (validationError) {
-      setError(validationError);
+    if (draftIssue) {
+      setIssue(draftIssue);
       return;
     }
 
-    onSave(buildManualAssociation(normalizedDraft, initial?.id));
-    onClose();
+    clearErrors();
+    setIsSaving(true);
+    try {
+      await onSave(buildManualAssociation(normalizedDraft, initial?.id));
+      onClose();
+    } catch (error) {
+      setSaveError(formatActionError(error, t, 'dataStudio.relation.saveFailed'));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   if (!open) {
     return null;
   }
 
+  const title = t(mode === 'edit' ? 'dataStudio.relation.titleEdit' : 'dataStudio.relation.titleCreate');
+  const introKey = mode === 'create'
+    ? 'dataStudio.relation.introCreate'
+    : (isManyToMany ? 'dataStudio.relation.introEditMany' : 'dataStudio.relation.introEdit');
+  const columnPlaceholder = (hasColumns: boolean) => {
+    if (hasColumns) {
+      return t('dataStudio.relation.selectColumn');
+    }
+    if (isManyToMany ? throughModel : targetModel) {
+      return t('dataStudio.relation.noColumns');
+    }
+    return t(isManyToMany ? 'dataStudio.relation.selectThroughFirst' : 'dataStudio.relation.selectTargetFirst');
+  };
+  const renderReadOnlyValue = (value: string, ariaLabel: string, isCode = false) => (
+    <UiInput
+      size="sm"
+      dir={isCode ? 'ltr' : undefined}
+      readOnly
+      value={value}
+      ariaLabel={ariaLabel}
+      className={READ_ONLY_CLASS}
+    />
+  );
+  const foreignKeyLabel = t(isManyToMany ? 'dataStudio.relation.foreignKeySource' : 'dataStudio.relation.foreignKey');
+  const closeDialog = isSaving ? ignoreClose : onClose;
+
   return (
     <>
-    <CreateEditModalShell
-      size="3xl"
-      title={mode === 'edit' ? 'Logical relation' : 'Add logical relation'}
-      subtitle={(
-        <div className="flex w-full min-w-0 items-center justify-between gap-2">
-          <span className="min-w-0 truncate font-medium text-slate-700">{sourceObjectName}</span>
-          {showConvertToLogical && onConvertToLogical ? (
-            <RelationsConvertHeaderAction
-              label="Convert to logical"
-              onClick={onConvertToLogical}
-            />
-          ) : null}
-          {showConvertToPhysical && onConvertToPhysical ? (
-            <RelationsConvertHeaderAction
-              label="Convert to physical"
-              onClick={onConvertToPhysical}
-            />
-          ) : null}
-        </div>
-      )}
-      subtitleTone="muted"
-      subtitleClassName="!py-1"
-      onClose={onClose}
-      onBackdropClick={onClose}
-      closeOnEscape
-      showCloseButton
-      backdropClassName={elevated ? '!z-[500]' : undefined}
-      footer={
-        mode === 'create' ? (
-          <AppButton intent="primary" size="sm" onClick={handleSave}>
-            <Check className="h-3.5 w-3.5" />
-            Add relation
-          </AppButton>
-        ) : onDelete && !locked ? (
-          <AppButton
-            intent="cancel"
-            size="sm"
-            className="me-auto !border-transparent !bg-transparent !text-slate-500 hover:!border-rose-200 hover:!bg-rose-50 hover:!text-rose-600"
-            onClick={onDelete}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Delete
-          </AppButton>
-        ) : undefined
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <p className="ps-[4px] text-[11px] text-slate-500">
-          {mode === 'edit'
-            ? (isManyToMany
-              ? 'Logical many-to-many details. Nature convert is not available for junction relations in this version.'
-              : 'Logical relation details. Use convert to change nature, or delete to remove the association.')
-            : 'Logical relations are stored in Edge model metadata only. They power Data API includes and do not create database foreign-key constraints.'}
-        </p>
-
-        {notice ? (
-          <p className="rounded-md border border-teal-100 bg-teal-50/70 px-3 py-2 text-[11px] font-medium text-teal-900">
-            {notice}
-          </p>
-        ) : null}
-
-        <FormField
-          label="Relation kind"
-          hint={selectedKindOption.description}
-        >
-          <div
-            className={cn(
-              'flex min-h-8 w-full min-w-0 flex-wrap overflow-hidden rounded-[6px] border border-slate-300 bg-white shadow-sm',
-              fieldsReadOnly && 'bg-slate-50',
-            )}
-            role="group"
-            aria-label="Relation kind"
-          >
-            {ASSOCIATION_KIND_OPTIONS.map((option, index) => {
-              const selected = draft.kind === option.value;
-              return (
-                <UiTooltip
-                  key={option.value}
-                  className="min-w-[25%] flex-1 outline-none"
-                  placement="top"
-                  contentClassName="z-[9999] max-w-[18rem] px-3 py-2 text-start text-[11px] font-medium leading-snug"
-                  content={option.description}
-                >
-                    <AppButton
-                      type="button"
-                      size="sm"
-                      intent={selected ? 'secondary' : 'cancel'}
-                      disabled={fieldsReadOnly}
-                      aria-pressed={selected}
-                      className={cn(
-                        'w-full min-w-0 justify-start !h-8 !rounded-none !border-y-0 !border-e-0',
-                        index === 0 ? '!border-s-0' : '!border-s !border-slate-200',
-                        fieldsReadOnly && 'disabled:!cursor-default disabled:!opacity-100',
-                        selected
-                          ? fieldsReadOnly
-                            ? '!bg-slate-100 !text-slate-800 disabled:!bg-slate-100 disabled:!text-slate-800'
-                            : undefined
-                          : fieldsReadOnly
-                            ? '!bg-transparent !text-slate-600 disabled:!bg-transparent disabled:!text-slate-600'
-                            : '!bg-transparent !text-slate-400 hover:!bg-slate-50 hover:!text-slate-500',
-                      )}
-                      onClick={() => handleKindChange(option.value)}
-                    >
-                      {KIND_BUTTON_ICONS[option.value]}
-                      <span className="min-w-0 truncate">{option.label}</span>
-                      {selected ? (
-                        <Check
-                          className={cn(
-                            'ms-auto h-3.5 w-3.5 shrink-0',
-                            fieldsReadOnly ? 'text-emerald-700' : 'text-emerald-600',
-                          )}
-                          aria-hidden
-                        />
-                      ) : null}
-                    </AppButton>
-                </UiTooltip>
-              );
-            })}
-          </div>
-        </FormField>
-
-        <FormField
-          label="Target model"
-          hint={
-            showFixedTarget
-              ? (lockTarget ? 'Set from the diagram connection.' : 'Target model for this relation.')
-              : 'Type to filter Edge models on the same data source.'
-          }
-        >
-          {showFixedTarget ? (
-            <UiInput
-              size="sm"
-              autoDir={false}
-              value={resolvedTargetLabel || 'Unknown model'}
-              readOnly
-              className="w-full min-w-0 !bg-slate-50 !text-slate-800"
-            />
-          ) : selectablePeers.length === 0 ? (
-            <p className="ps-[4px] text-[11px] text-slate-500">
-              No other Edge models are available on this data source. Import or sync models first.
-            </p>
-          ) : fieldsReadOnly ? (
-            <UiInput
-              size="sm"
-              autoDir={false}
-              value={resolvedTargetLabel || draft.targetModelId}
-              readOnly
-              className="w-full min-w-0 !bg-slate-50 !text-slate-800"
-            />
-          ) : (
-            <UiCombobox
-              size="sm"
-              value={draft.targetModelId}
-              items={targetModelItems}
-              autoDir={false}
-              placeholder="Type to filter target model…"
-              menuTrigger="focus"
-              className="min-w-0 w-full text-[11px]"
-              onChange={(event) => handleTargetChange(event.target.value)}
-            />
-          )}
-        </FormField>
-
-        {isManyToMany ? (
-          <FormField
-            label="Through model"
-            hint="Junction Edge model that stores both foreign-key columns. Use Create through table to generate it automatically."
-          >
-            <div className="flex flex-col gap-2">
-              {fieldsReadOnly ? (
-                <UiInput
-                  size="sm"
-                  autoDir={false}
-                  value={resolvedThroughLabel || draft.throughModelId || '—'}
-                  readOnly
-                  className="w-full min-w-0 !bg-slate-50 !text-slate-800"
-                />
-              ) : (
-                <>
-                  {throughModelItems.length > 0 ? (
-                    <UiCombobox
-                      size="sm"
-                      value={draft.throughModelId ?? ''}
-                      items={throughModelItems}
-                      autoDir={false}
-                      placeholder="Type to filter through model…"
-                      menuTrigger="focus"
-                      className="min-w-0 w-full text-[11px]"
-                      onChange={(event) => handleThroughChange(event.target.value)}
-                    />
-                  ) : (
-                    <p className="ps-[4px] text-[11px] text-slate-500">
-                      No junction table yet. Select a target model, then create the through table — names and key columns are suggested for you.
-                    </p>
-                  )}
-                  {showCreateThroughAction ? (
-                    <AppButton
-                      type="button"
-                      intent="primary"
-                      size="sm"
-                      className="self-start"
-                      onClick={handleOpenCreateThrough}
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Create through table…
-                    </AppButton>
-                  ) : null}
-                  {showCreateThroughAction && !canOpenCreateThrough ? (
-                    <p className="ps-[4px] text-[10px] text-slate-500">
-                      Select a target model first to unlock automatic through-table creation.
-                    </p>
-                  ) : null}
-                </>
-              )}
-            </div>
-          </FormField>
-        ) : null}
-
-        <FormField
-          label={isManyToMany ? 'Foreign key (source side)' : 'Foreign-key column'}
-          hint={fkOwnerLabel}
-        >
-          {fieldsReadOnly ? (
-            <UiInput
-              size="sm"
-              autoDir={false}
-              value={draft.foreignKey}
-              readOnly
-              className="w-full min-w-0 font-mono !bg-slate-50 !text-slate-800"
-            />
-          ) : (
-            <UiSelect
-              size="sm"
-              value={draft.foreignKey}
-              disabled={foreignKeyOptions.length === 0}
-              placeholder={
-                foreignKeyOptions.length === 0
-                  ? (isManyToMany
-                    ? (throughModel ? 'No columns available…' : 'Select a through model first…')
-                    : (targetModel ? 'No columns available…' : 'Select a target model first…'))
-                  : 'Select column…'
-              }
-              className="h-8 min-w-0 w-full text-[11px]"
-              onChange={(event) => handleForeignKeyChange(event.target.value)}
-            >
-              {foreignKeyOptions.map((columnName) => (
-                <option key={columnName} value={columnName}>
-                  {columnName}
-                </option>
-              ))}
-            </UiSelect>
-          )}
-        </FormField>
-
-        {isManyToMany ? (
-          <FormField
-            label="Other key (target side)"
-            hint={`Through column pointing at ${targetModel?.objectName ?? 'target model'}`}
-          >
-            {fieldsReadOnly ? (
-              <UiInput
-                size="sm"
-                autoDir={false}
-                value={draft.otherKey ?? ''}
-                readOnly
-                className="w-full min-w-0 font-mono !bg-slate-50 !text-slate-800"
+      <CreateEditModalShell
+        size="3xl"
+        ariaLabel={title}
+        title={<DialogHeaderTitle icon={Share2} iconClassName="text-teal-600" title={title} />}
+        subtitle={(
+          <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
+            <bdi className={cn('min-w-0 truncate font-mono text-xs font-semibold', TEXT_DEFAULT_CLASS)}>
+              {sourceObjectName}
+            </bdi>
+            {showConvertToLogical && onConvertToLogical ? (
+              <RelationsConvertHeaderAction
+                label={t('dataStudio.relation.convertToLogical')}
+                onClick={onConvertToLogical}
               />
+            ) : null}
+            {showConvertToPhysical && onConvertToPhysical ? (
+              <RelationsConvertHeaderAction
+                label={t('dataStudio.relation.convertToPhysical')}
+                onClick={onConvertToPhysical}
+              />
+            ) : null}
+          </div>
+        )}
+        subtitleTone="muted"
+        subtitleClassName="!py-1"
+        onClose={closeDialog}
+        onBackdropClick={closeDialog}
+        closeOnEscape={!isSaving && !createThroughOpen}
+        showCloseButton={!isSaving}
+        backdropClassName={elevated ? '!z-[500]' : undefined}
+        footer={(
+          <>
+            {mode === 'edit' && onDelete && !locked ? (
+              <AppButton intent="destructive-soft" size="sm" className="me-auto" onClick={onDelete}>
+                <Trash2 className="h-3.5 w-3.5" />
+                {t('actions.delete')}
+              </AppButton>
+            ) : null}
+            <AppButton intent="cancel" size="sm" disabled={isSaving} onClick={onClose}>
+              <X className="h-3.5 w-3.5" />
+              {t(mode === 'create' ? 'actions.cancel' : 'actions.close')}
+            </AppButton>
+            {mode === 'create' ? (
+              <AppButton intent="primary" size="sm" disabled={isSaving} onClick={() => { void handleSave(); }}>
+                {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                {t(isSaving ? 'actions.saving' : 'dataStudio.relation.add')}
+              </AppButton>
+            ) : null}
+          </>
+        )}
+      >
+        <div className="flex flex-col gap-4">
+          <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t(introKey)}</p>
+
+          {notice ? <p role="status" className="text-xs text-emerald-700">{notice}</p> : null}
+
+          <div className="flex flex-col gap-1">
+            {fieldsReadOnly ? (
+              <FormField label={t('dataStudio.relation.kindLabel')}>
+                {renderReadOnlyValue(t(selectedKindOption.labelKey), t('dataStudio.relation.kindLabel'))}
+              </FormField>
             ) : (
+              <UiOptionCardGroup
+                label={t('dataStudio.relation.kindLabel')}
+                ariaLabel={t('dataStudio.relation.kindLabel')}
+                density="compact"
+                columns={4}
+                value={draft.kind}
+                disabled={isSaving}
+                options={ASSOCIATION_KIND_OPTIONS.map((option) => ({
+                  value: option.value,
+                  title: t(option.labelKey),
+                  icon: KIND_ICONS[option.value],
+                }))}
+                onChange={(kind) => handleKindChange(kind as AssociationKind)}
+              />
+            )}
+            <p className={cn('text-xs', TEXT_MUTED_CLASS)}>{t(selectedKindOption.hintKey)}</p>
+          </div>
+
+          <FormField
+            label={t('dataStudio.relation.targetModel')}
+            hint={showFixedTarget
+              ? (lockTarget ? t('dataStudio.relation.targetLockedHint') : undefined)
+              : t('dataStudio.relation.targetHint')}
+          >
+            {showFixedTarget || fieldsReadOnly ? (
+              renderReadOnlyValue(
+                resolvedTargetLabel || t('dataStudio.relation.unknownModel'),
+                t('dataStudio.relation.targetModel'),
+              )
+            ) : selectablePeers.length === 0 ? (
+              <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.relation.targetEmpty')}</p>
+            ) : (
+              <UiCombobox
+                size="sm"
+                value={draft.targetModelId}
+                items={targetModelItems}
+                ariaLabel={t('dataStudio.relation.targetModel')}
+                placeholder={t('dataStudio.relation.targetPlaceholder')}
+                menuTrigger="focus"
+                className="w-full min-w-0"
+                onChange={(event) => handleTargetChange(event.target.value)}
+              />
+            )}
+          </FormField>
+
+          {isManyToMany ? (
+            <FormField label={t('dataStudio.relation.throughModel')} hint={t('dataStudio.relation.throughHint')}>
+              <div className="flex flex-col gap-2">
+                {fieldsReadOnly ? (
+                  renderReadOnlyValue(
+                    resolvedThroughLabel || draft.throughModelId || t('dataStudio.relation.unknownModel'),
+                    t('dataStudio.relation.throughModel'),
+                  )
+                ) : (
+                  <>
+                    {throughModelItems.length > 0 ? (
+                      <UiCombobox
+                        size="sm"
+                        value={draft.throughModelId ?? ''}
+                        items={throughModelItems}
+                        ariaLabel={t('dataStudio.relation.throughModel')}
+                        placeholder={t('dataStudio.relation.targetPlaceholder')}
+                        menuTrigger="focus"
+                        className="w-full min-w-0"
+                        onChange={(event) => handleThroughChange(event.target.value)}
+                      />
+                    ) : (
+                      <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.relation.throughEmpty')}</p>
+                    )}
+                    {showCreateThroughAction ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <AppButton
+                          type="button"
+                          intent="secondary"
+                          size="sm"
+                          disabled={!targetModel || isSaving}
+                          onClick={handleOpenCreateThrough}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          {t('dataStudio.relation.createThrough')}
+                        </AppButton>
+                        {!targetModel ? (
+                          <span className={cn('text-xs', TEXT_MUTED_CLASS)}>
+                            {t('dataStudio.relation.throughNeedsTarget')}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            </FormField>
+          ) : null}
+
+          <FormField label={foreignKeyLabel} hint={fkOwnerLabel}>
+            {fieldsReadOnly ? renderReadOnlyValue(draft.foreignKey, foreignKeyLabel, true) : (
               <UiSelect
                 size="sm"
-                value={draft.otherKey ?? ''}
-                disabled={otherKeyOptions.length === 0}
-                placeholder={
-                  otherKeyOptions.length === 0
-                    ? (throughModel ? 'No columns available…' : 'Select a through model first…')
-                    : 'Select column…'
-                }
-                className="h-8 min-w-0 w-full text-[11px]"
-                onChange={(event) => {
-                  setDraft((current) => ({ ...current, otherKey: event.target.value }));
-                  setError(null);
-                }}
+                value={draft.foreignKey}
+                disabled={foreignKeyOptions.length === 0 || isSaving}
+                ariaLabel={foreignKeyLabel}
+                placeholder={columnPlaceholder(foreignKeyOptions.length > 0)}
+                className="w-full min-w-0"
+                onChange={(event) => handleForeignKeyChange(event.target.value)}
               >
-                {otherKeyOptions.map((columnName) => (
-                  <option key={columnName} value={columnName}>
-                    {columnName}
-                  </option>
+                {foreignKeyOptions.map((columnName) => (
+                  <option key={columnName} value={columnName}>{columnName}</option>
                 ))}
               </UiSelect>
             )}
           </FormField>
-        ) : null}
 
-        <FormField
-          label="Include alias"
-          hint="Name used in Data API includes and association registration."
-          invalid={Boolean(error && error.toLowerCase().includes('alias'))}
-          error={error && error.toLowerCase().includes('alias') ? error : undefined}
-        >
-          <UiInput
-            size="sm"
-            autoDir={false}
-            value={draft.as}
-            readOnly={fieldsReadOnly}
-            className={cn(
-              'w-full min-w-0 font-mono',
-              fieldsReadOnly && '!bg-slate-50 !text-slate-800',
+          {isManyToMany ? (
+            <FormField
+              label={t('dataStudio.relation.otherKey')}
+              hint={keyHint('dataStudio.relation.throughColumnTo', targetName)}
+            >
+              {fieldsReadOnly ? renderReadOnlyValue(draft.otherKey ?? '', t('dataStudio.relation.otherKey'), true) : (
+                <UiSelect
+                  size="sm"
+                  value={draft.otherKey ?? ''}
+                  disabled={otherKeyOptions.length === 0 || isSaving}
+                  ariaLabel={t('dataStudio.relation.otherKey')}
+                  placeholder={columnPlaceholder(otherKeyOptions.length > 0)}
+                  className="w-full min-w-0"
+                  onChange={(event) => {
+                    setDraft((current) => ({ ...current, otherKey: event.target.value }));
+                    clearErrors();
+                  }}
+                >
+                  {otherKeyOptions.map((columnName) => (
+                    <option key={columnName} value={columnName}>{columnName}</option>
+                  ))}
+                </UiSelect>
+              )}
+            </FormField>
+          ) : null}
+
+          <FormField
+            label={t('dataStudio.relation.alias')}
+            hint={t('dataStudio.relation.aliasHint')}
+            invalid={issue?.field === 'alias'}
+            error={issue?.field === 'alias' ? formatDialogMessage(t, issue) : undefined}
+          >
+            {fieldsReadOnly ? renderReadOnlyValue(draft.as, t('dataStudio.relation.alias'), true) : (
+              <UiInput
+                size="sm"
+                autoDir={false}
+                dir="ltr"
+                value={draft.as}
+                // On the input only: on FormField it would show the same message a second time.
+                feedbackPlacement="below"
+                disabled={isSaving}
+                ariaLabel={t('dataStudio.relation.alias')}
+                className="w-full min-w-0 font-mono"
+                onChange={(event) => {
+                  aliasManuallyEditedRef.current = true;
+                  setDraft((current) => ({ ...current, as: event.target.value }));
+                  clearErrors();
+                }}
+              />
             )}
-            onChange={(event) => {
-              aliasManuallyEditedRef.current = true;
-              setDraft((current) => ({ ...current, as: event.target.value }));
-              setError(null);
-            }}
-          />
-        </FormField>
+          </FormField>
 
-        {error && !error.toLowerCase().includes('alias') ? (
-          <p className="ps-[4px] text-xs font-semibold text-rose-600">{error}</p>
-        ) : null}
+          {issue && issue.field !== 'alias' ? (
+            <DialogErrorText>{formatDialogMessage(t, issue)}</DialogErrorText>
+          ) : null}
+          {saveError ? <DialogErrorText>{saveError}</DialogErrorText> : null}
 
-        {locked ? (
-          <p className="inline-flex items-center gap-1.5 ps-[4px] text-[11px] font-medium text-amber-700">
-            <GitBranchPlus className="h-3.5 w-3.5" />
-            Platform relations cannot be reshaped.
-          </p>
-        ) : null}
-      </div>
-    </CreateEditModalShell>
+          {locked ? (
+            <p className="inline-flex items-center gap-1.5 text-xs text-amber-700">
+              <Lock className="h-3.5 w-3.5" aria-hidden />
+              {t('dataStudio.relation.locked')}
+            </p>
+          ) : null}
+        </div>
+      </CreateEditModalShell>
 
     {showCreateThroughAction && targetModel ? (
       <RelationsCreateThroughTableDialog

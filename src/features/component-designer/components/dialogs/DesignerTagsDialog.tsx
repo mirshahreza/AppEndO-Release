@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { Tags } from 'lucide-react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
+import { SURFACE_BG_CLASS } from '../../../../shared/ui/neutralTones';
 import { DesignerDialog, DESIGNER_DIALOG_BODY_CLASS } from './DesignerDialog';
 import { CatalogTagsField, type CatalogTagsFieldHandle } from '../../../../shared/ui';
 
@@ -22,6 +24,7 @@ export const DesignerTagsDialog: React.FC<DesignerTagsDialogProps> = ({
   onTagsChange,
   onClose,
 }) => {
+  const t = useOptionalCultureT();
   const tagsFieldRef = React.useRef<CatalogTagsFieldHandle>(null);
 
   const handleClose = React.useCallback(() => {
@@ -31,30 +34,34 @@ export const DesignerTagsDialog: React.FC<DesignerTagsDialogProps> = ({
 
   return (
     <DesignerDialog
-      title="Tags"
+      title={t('designer.tags.title')}
       titleExtra={componentName ? (
-        <span className="min-w-0 truncate text-sm font-semibold text-indigo-700" title={componentName}>
+        <bdi className="min-w-0 truncate text-sm font-semibold text-indigo-700" title={componentName}>
           {componentName}
-        </span>
+        </bdi>
       ) : null}
       titleIcon={<Tags className="h-4 w-4 text-indigo-600" />}
       open={open}
       onClose={handleClose}
-      band="Type a tag and press Enter to create it. Changes save as you add or remove a tag."
-      surfaceClassName="flex max-w-4xl min-h-[32rem] flex-col"
-      bodyClassName={`${DESIGNER_DIALOG_BODY_CLASS} flex-1`}
+      band={t('designer.tags.hint')}
+      surfaceClassName="max-w-4xl"
+      bodyClassName={DESIGNER_DIALOG_BODY_CLASS}
     >
       {open ? (
-        <div className="flex h-full min-h-[26rem] flex-col bg-white p-[15px]">
+        <div
+          className={`flex flex-col gap-2 p-[15px] ${SURFACE_BG_CLASS}`}
+          data-dialog-initial-focus=""
+        >
           <CatalogTagsField
             ref={tagsFieldRef}
             label=""
-            ariaLabel="Tags"
+            ariaLabel={t('designer.tags.title')}
+            placeholder={t('designer.tags.placeholder')}
             value={tags}
             onChange={onTagsChange}
             suggestions={suggestions}
           />
-          {error ? <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p> : null}
+          {error ? <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p> : null}
         </div>
       ) : null}
     </DesignerDialog>

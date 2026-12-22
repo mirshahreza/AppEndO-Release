@@ -1,14 +1,10 @@
 import React from 'react';
+import { useOptionalCulture, useOptionalCultureT } from '../../core/culture/CultureContext';
 import {
-  CRUD_SET_KANBAN_COLUMN_LAYOUT_LABELS,
   CRUD_SET_KANBAN_COLUMN_LAYOUTS,
-  CRUD_SET_KANBAN_COLUMN_WIDTH_LABELS,
   CRUD_SET_KANBAN_COLUMN_WIDTHS,
   CRUD_SET_KANBAN_DENSITIES,
-  CRUD_SET_KANBAN_DENSITY_LABELS,
-  CRUD_SET_KANBAN_HEIGHT_LABELS,
   CRUD_SET_KANBAN_HEIGHTS,
-  CRUD_SET_KANBAN_TONE_LABELS,
   CRUD_SET_KANBAN_TONES,
   crudSetKanbanColoredColumns,
   crudSetKanbanColumnLayout,
@@ -34,6 +30,7 @@ import {
   type CrudSetKanbanStatusColumn,
   type CrudSetSpec,
 } from '../../domain/component-designer/crudSetSpec';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 import { FormField } from './FormSection';
 import { AppButton } from './AppButton';
 import { CrudSetConfigCheckbox } from './CrudSetConfigCheckbox';
@@ -58,6 +55,12 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
   fieldClassName,
   selectClassName,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
+  const numbered = (key: string, index: number) => interpolateOperationsTemplate(
+    t(key),
+    { number: (index + 1).toLocaleString(locale) },
+  );
   const spec = { kanban, columns };
   const options = fieldOptions?.length
     ? [...fieldOptions]
@@ -68,13 +71,13 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
 
   return (
     <>
-      <FormField label="Status field" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.kanban.statusField')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
           value={crudSetKanbanStatusField(spec)}
           onChange={(event) => patch({ statusField: event.target.value })}
-          ariaLabel="CRUD Set kanban status field"
+          ariaLabel={t('crudSet.fields.kanban.statusField')}
         >
           {options.map((field) => (
             <option key={field} value={field}>{field}</option>
@@ -82,8 +85,8 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
         </UiSelect>
       </FormField>
       <FormField
-        label="Status columns"
-        hint="Board columns in left-to-right order. The status field is not shown as a toolbar filter in kanban."
+        label={t('crudSet.fields.kanban.statusColumns')}
+        hint={t('crudSet.fields.kanban.statusColumnsHint')}
         className={fieldClassName}
         reserveHintSlot={false}
       >
@@ -100,8 +103,8 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
                   next[index] = { ...column, value: event.target.value };
                   patch({ statusColumns: next });
                 }}
-                ariaLabel={`Kanban status column ${index + 1} value`}
-                placeholder="Value"
+                ariaLabel={numbered('crudSet.fields.kanban.columnValueNamed', index)}
+                placeholder={t('crudSet.fields.kanban.columnValue')}
               />
               <UiInput
                 size="sm"
@@ -113,19 +116,20 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
                   next[index] = { ...column, label: event.target.value };
                   patch({ statusColumns: next });
                 }}
-                ariaLabel={`Kanban status column ${index + 1} label`}
-                placeholder="Label"
+                ariaLabel={numbered('crudSet.fields.kanban.columnLabelNamed', index)}
+                placeholder={t('crudSet.fields.kanban.columnLabel')}
               />
               <AppButton
                 type="button"
                 size="xs"
                 intent="ghost"
+                aria-label={numbered('crudSet.fields.kanban.removeColumnNamed', index)}
                 onClick={() => {
                   const next = (kanban.statusColumns ?? []).filter((_, itemIndex) => itemIndex !== index);
                   patch({ statusColumns: next });
                 }}
               >
-                Remove
+                {t('crudSet.fields.kanban.removeColumn')}
               </AppButton>
             </div>
           ))}
@@ -141,37 +145,37 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
               patch({ statusColumns: next });
             }}
           >
-            Add column
+            {t('crudSet.columns.add')}
           </AppButton>
         </div>
       </FormField>
-      <FormField label="Card title field" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.kanban.cardTitleField')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
           value={crudSetKanbanTitleField(spec)}
           onChange={(event) => patch({ titleField: event.target.value })}
-          ariaLabel="CRUD Set kanban title field"
+          ariaLabel={t('crudSet.fields.kanban.cardTitleField')}
         >
           {options.map((field) => (
             <option key={field} value={field}>{field}</option>
           ))}
         </UiSelect>
       </FormField>
-      <FormField label="Card description field" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.kanban.cardDescriptionField')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
           value={crudSetKanbanDescriptionField(spec)}
           onChange={(event) => patch({ descriptionField: event.target.value })}
-          ariaLabel="CRUD Set kanban description field"
+          ariaLabel={t('crudSet.fields.kanban.cardDescriptionField')}
         >
           {options.map((field) => (
             <option key={field} value={field}>{field}</option>
           ))}
         </UiSelect>
       </FormField>
-      <FormField label="Height" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.kanban.height')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -181,14 +185,14 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
               patch({ height: event.target.value });
             }
           }}
-          ariaLabel="CRUD Set kanban height"
+          ariaLabel={t('crudSet.fields.kanban.height')}
         >
           {CRUD_SET_KANBAN_HEIGHTS.map((item) => (
-            <option key={item} value={item}>{CRUD_SET_KANBAN_HEIGHT_LABELS[item]}</option>
+            <option key={item} value={item}>{t(`crudSet.fields.option.kanbanHeight.${item}`)}</option>
           ))}
         </UiSelect>
       </FormField>
-      <FormField label="Column width" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.kanban.columnWidth')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -198,14 +202,14 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
               patch({ columnWidth: event.target.value });
             }
           }}
-          ariaLabel="CRUD Set kanban column width"
+          ariaLabel={t('crudSet.fields.kanban.columnWidth')}
         >
           {CRUD_SET_KANBAN_COLUMN_WIDTHS.map((item) => (
-            <option key={item} value={item}>{CRUD_SET_KANBAN_COLUMN_WIDTH_LABELS[item]}</option>
+            <option key={item} value={item}>{t(`crudSet.fields.option.kanbanColumnWidth.${item}`)}</option>
           ))}
         </UiSelect>
       </FormField>
-      <FormField label="Column layout" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.kanban.columnLayout')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -215,14 +219,14 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
               patch({ columnLayout: event.target.value });
             }
           }}
-          ariaLabel="CRUD Set kanban column layout"
+          ariaLabel={t('crudSet.fields.kanban.columnLayout')}
         >
           {CRUD_SET_KANBAN_COLUMN_LAYOUTS.map((item) => (
-            <option key={item} value={item}>{CRUD_SET_KANBAN_COLUMN_LAYOUT_LABELS[item]}</option>
+            <option key={item} value={item}>{t(`crudSet.fields.option.kanbanColumnLayout.${item}`)}</option>
           ))}
         </UiSelect>
       </FormField>
-      <FormField label="Density" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.kanban.density')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -232,36 +236,36 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
               patch({ density: event.target.value });
             }
           }}
-          ariaLabel="CRUD Set kanban density"
+          ariaLabel={t('crudSet.fields.kanban.density')}
         >
           {CRUD_SET_KANBAN_DENSITIES.map((item) => (
-            <option key={item} value={item}>{CRUD_SET_KANBAN_DENSITY_LABELS[item]}</option>
+            <option key={item} value={item}>{t(`crudSet.fields.option.kanbanDensity.${item}`)}</option>
           ))}
         </UiSelect>
       </FormField>
       <CrudSetConfigCheckbox
-        label="Card count"
+        label={t('crudSet.fields.kanban.cardCount')}
         checked={crudSetKanbanShowCardCount(spec)}
         fieldClassName={fieldClassName}
         selectClassName={selectClassName}
         onChange={(checked) => patch({ showCardCount: checked })}
       />
       <CrudSetConfigCheckbox
-        label="Descriptions"
+        label={t('crudSet.fields.kanban.descriptions')}
         checked={crudSetKanbanShowDescriptions(spec)}
         fieldClassName={fieldClassName}
         selectClassName={selectClassName}
         onChange={(checked) => patch({ showDescriptions: checked })}
       />
       <CrudSetConfigCheckbox
-        label="Colored columns"
+        label={t('crudSet.fields.kanban.coloredColumns')}
         checked={coloredColumns}
         fieldClassName={fieldClassName}
         selectClassName={selectClassName}
         onChange={(checked) => patch({ coloredColumns: checked })}
       />
       {!coloredColumns ? (
-        <FormField label="Column tone" className={fieldClassName} reserveHintSlot={false}>
+        <FormField label={t('crudSet.fields.kanban.columnTone')} className={fieldClassName} reserveHintSlot={false}>
           <UiSelect
             size="sm"
             className={selectClassName}
@@ -271,23 +275,23 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
                 patch({ tone: event.target.value });
               }
             }}
-            ariaLabel="CRUD Set kanban column tone"
+            ariaLabel={t('crudSet.fields.kanban.columnTone')}
           >
             {CRUD_SET_KANBAN_TONES.map((item) => (
-              <option key={item} value={item}>{CRUD_SET_KANBAN_TONE_LABELS[item]}</option>
+              <option key={item} value={item}>{t(`crudSet.fields.option.kanbanTone.${item}`)}</option>
             ))}
           </UiSelect>
         </FormField>
       ) : null}
       <CrudSetConfigCheckbox
-        label="Hide empty"
+        label={t('crudSet.fields.kanban.hideEmpty')}
         checked={crudSetKanbanHideEmptyColumns(spec)}
         fieldClassName={fieldClassName}
         selectClassName={selectClassName}
         onChange={(checked) => patch({ hideEmptyColumns: checked })}
       />
       <CrudSetConfigCheckbox
-        label="Drag cards"
+        label={t('crudSet.fields.kanban.dragCards')}
         checked={interactive}
         fieldClassName={fieldClassName}
         selectClassName={selectClassName}
@@ -295,14 +299,14 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
       />
       {interactive ? (
         <CrudSetConfigCheckbox
-          label="Keyboard move"
+          label={t('crudSet.fields.kanban.keyboardMove')}
           checked={crudSetKanbanEnableKeyboardMove(spec)}
           fieldClassName={fieldClassName}
           selectClassName={selectClassName}
           onChange={(checked) => patch({ enableKeyboardMove: checked })}
         />
       ) : null}
-      <FormField label="WIP limit per column" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.kanban.wipLimitPerColumn')} className={fieldClassName} reserveHintSlot={false}>
         <UiInput
           size="sm"
           autoDir={false}
@@ -311,7 +315,7 @@ export const CrudSetKanbanFields: React.FC<CrudSetKanbanFieldsProps> = ({
             const parsed = Number(event.target.value);
             patch({ wipLimit: Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0 });
           }}
-          ariaLabel="CRUD Set kanban WIP limit"
+          ariaLabel={t('crudSet.fields.kanban.wipLimitPerColumn')}
         />
       </FormField>
     </>

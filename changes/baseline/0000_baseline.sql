@@ -1365,21 +1365,6 @@ IF OBJECT_ID(N'dbo.base_work_items', N'U') IS NULL
     CONSTRAINT [base_work_items_node_instance_id_key] UNIQUE NONCLUSTERED ([node_instance_id])
   );
 
-IF OBJECT_ID(N'dbo.base_workbooks', N'U') IS NULL
-  CREATE TABLE dbo.[base_workbooks] (
-    [id] nvarchar(36) NOT NULL,
-    [name] nvarchar(255) NOT NULL,
-    [note] nvarchar(max) NULL,
-    [sheets_json] nvarchar(max) NOT NULL,
-    [owner_user_id] bigint NOT NULL DEFAULT ((0)),
-    [access_control] nvarchar(max) NULL,
-    [access_permission] nvarchar(16) NULL,
-    [created_at] datetimeoffset(7) NULL,
-    [created_by] bigint NULL,
-    [updated_at] datetimeoffset(7) NULL,
-    [updated_by] bigint NULL,
-    PRIMARY KEY CLUSTERED ([id])
-  );
 
 IF OBJECT_ID(N'dbo.base_workflow_branch_tokens', N'U') IS NULL
   CREATE TABLE dbo.[base_workflow_branch_tokens] (

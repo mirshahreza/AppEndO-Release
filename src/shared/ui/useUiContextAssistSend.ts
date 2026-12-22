@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { refusedError } from '../api/mutationErrorMessage';
 
 import { apiFetch } from '../api/client';
 import type { UiContextChatCommand } from './UiContextChatPanel';
@@ -22,7 +23,7 @@ export async function postUiContextAssist(
   });
   const data = (await response.json().catch(() => ({}))) as UiContextAssistApiResponse;
   if (!response.ok || !data.success) {
-    throw new Error(data.error || response.statusText || failureMessage);
+    throw refusedError(data, failureMessage);
   }
   return data;
 }

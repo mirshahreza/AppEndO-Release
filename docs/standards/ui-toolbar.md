@@ -51,6 +51,8 @@ One rule set for every toolbar: list and grid toolbars, editor and canvas toolba
 - When one or more rows are selected, a **batch bar** replaces the toolbar's action cluster in the same `lg:h-14` band.
 - It shows the selected count ("3 selected"), actions that apply to every selected row (labeled, same order rules), and **Clear selection** at the end.
 - Deselecting the last row or pressing Escape returns to the normal toolbar. Per-row actions stay available; bulk actions never act on hidden rows without saying so.
+- Show only actions that fit **every** selected row (deleted items: restore / delete permanently; others: mark read / move to Deleted). On phone the count and Clear take the first row, the actions the second.
+- Card presentation shows the same checkbox at the start of each card, so selection works on phone. Reference: `PersonalInboxWorkspace.tsx`.
 
 **Hidden vs disabled:**
 

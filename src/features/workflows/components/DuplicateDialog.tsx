@@ -76,7 +76,7 @@ export const DuplicateDialog: React.FC<{ source: WorkflowDuplicateSource; onClos
           />
           <label>
             New key
-            <UiInput size="sm" autoDir={false} className="mt-0.5 w-full" value={targetKey} onChange={(e) => setTargetKey(e.target.value)} />
+            <UiInput size="sm" autoDir={false} dir="ltr" className="mt-0.5 w-full" value={targetKey} onChange={(e) => setTargetKey(e.target.value)} />
           </label>
           <label>
             New name (optional)

@@ -344,7 +344,7 @@ async function main(): Promise<void> {
       'core.inbox.moveToFolder', 'core.notifications.markAllRead', 'core.messages.start', 'core.workflowRuns.start',
       'core.jobs.retry', 'core.scheduler.updateTask', 'core.logs.list', 'core.recordEvents.list',
       // Wave 2
-      'core.feedback.setStatus', 'core.workbooks.share', 'core.profile.setField', 'core.recordPolicy.explain',
+      'core.feedback.setStatus', 'core.profile.setField', 'core.recordPolicy.explain',
       'core.settings.attributes', 'core.workflows.publish', 'core.dataApi.publish', 'core.httpConnections.call',
       'core.messageDispatches.all', 'core.messageDispatches.send', 'core.dbEnrichment.questions',
     ];

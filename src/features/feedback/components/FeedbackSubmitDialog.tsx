@@ -4,6 +4,8 @@ import { AppButton } from '../../../shared/ui/AppButton';
 import { AppToast } from '../../../shared/ui/AppToast';
 import { HeaderHintTooltip } from '../../../shared/ui/SideHintTooltip';
 import { useFeedbackAccess } from '../hooks/useFeedbackAccess';
+import { useFeedbackFabHidden } from '../hooks/feedbackFabVisibility';
+import { useViewportTier } from '../../../shared/lib/useViewportTier';
 import { cn } from '../../../lib/utils';
 import { PAGE_GUIDE_EN } from '../../../core/culture/translations/pageGuideEn';
 import { pageGuideChromeProps } from '../../../shared/ui/shell/pageGuide/pageGuideChrome';
@@ -39,6 +41,8 @@ export const FeedbackEntryButton: React.FC<FeedbackEntryButtonProps> = ({
   const culture = useOptionalCulture();
   const t = useOptionalCultureT();
   const access = useFeedbackAccess(pageKey);
+  const viewportTier = useViewportTier();
+  const fabHidden = useFeedbackFabHidden(variant === 'fab' && viewportTier === 'phone', pageKey);
   const [open, setOpen] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
@@ -86,6 +90,7 @@ export const FeedbackEntryButton: React.FC<FeedbackEntryButtonProps> = ({
         variant === 'fab'
           ? 'fixed bottom-6 end-6 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-slate-900 text-white shadow-lg transition hover:bg-slate-800 max-md:bottom-[calc(env(safe-area-inset-bottom)+6rem)] max-md:end-[max(1.5rem,calc(env(safe-area-inset-right)+0.75rem))]'
           : ADMIN_SHELL_HEADER_ICON_BUTTON_CLASS,
+        fabHidden && 'invisible opacity-0',
       )}
     >
       <MessageSquarePlusIcon className="h-5 w-5" />

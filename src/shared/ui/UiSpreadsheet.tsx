@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Columns3 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import {
-  resolveUiSpreadsheetWorkbookSettings,
+  resolveUiSpreadsheetSettings,
   resolveUiSpreadsheetDirection,
   UI_SPREADSHEET_ROW_GROW_BATCH,
   UI_SPREADSHEET_ROW_GROW_REMAINING_PX,
@@ -11,7 +11,7 @@ import {
   resolveUiSpreadsheetHostStatBar,
   type UiSpreadsheetDirection,
   type UiSpreadsheetSettingsInput,
-  type UiSpreadsheetWorkbookSettings,
+  type UiSpreadsheetResolvedSettings,
 } from './uiSpreadsheetSettings';
 import './uiSpreadsheetHost.css';
 
@@ -24,11 +24,11 @@ export type {
   UiSpreadsheetCurrency,
   UiSpreadsheetStatBar,
   UiSpreadsheetDirection,
-  UiSpreadsheetWorkbookSettings,
+  UiSpreadsheetResolvedSettings,
   UiSpreadsheetSettingsInput,
 } from './uiSpreadsheetSettings';
 export {
-  resolveUiSpreadsheetWorkbookSettings,
+  resolveUiSpreadsheetSettings,
   resolveUiSpreadsheetHostStatBar,
   resolveUiSpreadsheetDirection,
   UI_SPREADSHEET_DIRECTIONS,
@@ -100,7 +100,7 @@ export type UiSpreadsheetSheetInfo = {
 
 export type UiSpreadsheetMergeType = 'merge-all' | 'merge-horizontal' | 'merge-vertical';
 
-/** Curated FortuneSheet WorkbookInstance actions used by product code. */
+/** Curated FortuneSheet runtime actions used by product code. */
 export type UiSpreadsheetHandle = {
   getCellValue: (row: number, column: number) => unknown;
   setCellValue: (row: number, column: number, value: unknown) => void;
@@ -253,7 +253,7 @@ export const createDemoSpreadsheetSheets = (): UiSpreadsheetSheet[] => [
     column: 12,
     celldata: [
       textCell(0, 0, 'Note', HEADER),
-      textCell(1, 0, 'UiSpreadsheet wraps FortuneSheet Workbook.'),
+      textCell(1, 0, 'UiSpreadsheet wraps FortuneSheet.'),
       textCell(2, 0, 'Use the action API for sheets, cells, freeze, and merge.'),
     ],
   },
@@ -369,7 +369,7 @@ export const summarizeSpreadsheetSheets = (sheets: UiSpreadsheetSheet[]): string
     return cells.length > 0 ? cells : [`${sheet.name}: empty`];
   });
 
-type FortuneWorkbookApi = {
+type FortuneSheetRuntimeApi = {
   getCellValue: (row: number, column: number) => unknown;
   setCellValue: (row: number, column: number, value: unknown) => void;
   clearCell: (row: number, column: number) => void;
@@ -406,8 +406,8 @@ type FortuneCustomToolbarItem = {
   onClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
 };
 
-type FortuneWorkbookProps = Omit<
-  UiSpreadsheetWorkbookSettings,
+type FortuneSheetRuntimeProps = Omit<
+  UiSpreadsheetResolvedSettings,
   'devicePixelRatio' | 'addColumns' | 'showAddColumns' | 'statBar'
 > & {
   data: UiSpreadsheetSheet[];
@@ -416,23 +416,23 @@ type FortuneWorkbookProps = Omit<
   devicePixelRatio?: number;
 };
 
-type FortuneWorkbookComponent = React.ForwardRefExoticComponent<
-  FortuneWorkbookProps & React.RefAttributes<FortuneWorkbookApi>
+type FortuneSheetRuntimeComponent = React.ForwardRefExoticComponent<
+  FortuneSheetRuntimeProps & React.RefAttributes<FortuneSheetRuntimeApi>
 >;
 
-let fortuneWorkbookPromise: Promise<FortuneWorkbookComponent | null> | null = null;
+let fortuneSheetHostPromise: Promise<FortuneSheetRuntimeComponent | null> | null = null;
 
-const loadFortuneWorkbook = async (): Promise<FortuneWorkbookComponent | null> => {
+const loadFortuneSheetHost = async (): Promise<FortuneSheetRuntimeComponent | null> => {
   if (!isBrowserSpreadsheetAvailable()) {
     return null;
   }
-  fortuneWorkbookPromise ??= import('./fortuneSheetRuntime')
-    .then((mod) => (mod.Workbook as FortuneWorkbookComponent | undefined) ?? null)
+  fortuneSheetHostPromise ??= import('./fortuneSheetRuntime')
+    .then((mod) => (mod.FortuneSheetHost as FortuneSheetRuntimeComponent | undefined) ?? null)
     .catch((error: unknown) => {
-      fortuneWorkbookPromise = null;
+      fortuneSheetHostPromise = null;
       throw error;
     });
-  return fortuneWorkbookPromise;
+  return fortuneSheetHostPromise;
 };
 
 export const isSpreadsheetRtlRowGutter = (
@@ -537,9 +537,9 @@ const SpreadsheetRtlRowGutter: React.FC<{
   );
 };
 
-const toFortuneWorkbookProps = (
-  settings: UiSpreadsheetWorkbookSettings,
-): Omit<UiSpreadsheetWorkbookSettings, 'devicePixelRatio' | 'addColumns' | 'showAddColumns' | 'statBar'> & {
+const toFortuneSheetRuntimeProps = (
+  settings: UiSpreadsheetResolvedSettings,
+): Omit<UiSpreadsheetResolvedSettings, 'devicePixelRatio' | 'addColumns' | 'showAddColumns' | 'statBar'> & {
   devicePixelRatio?: number;
 } => {
   const {
@@ -613,7 +613,7 @@ const SpreadsheetFallback: React.FC<{
   );
 };
 
-const resolveSelection = (api: FortuneWorkbookApi | null): UiSpreadsheetSelection[] => {
+const resolveSelection = (api: FortuneSheetRuntimeApi | null): UiSpreadsheetSelection[] => {
   const selection = api?.getSelection();
   if (selection && selection.length > 0) {
     return selection;
@@ -636,9 +636,9 @@ export const UiSpreadsheet = React.forwardRef<UiSpreadsheetHandle, UiSpreadsheet
     ref,
   ) {
     const direction = resolveUiSpreadsheetDirection(directionInput);
-    const settings = resolveUiSpreadsheetWorkbookSettings(settingsInput);
+    const settings = resolveUiSpreadsheetSettings(settingsInput);
     const showRtlRowGutter = isSpreadsheetRtlRowGutter(direction, settings.rowHeaderWidth);
-    const workbookSettings = toFortuneWorkbookProps(
+    const fortuneHostProps = toFortuneSheetRuntimeProps(
       showRtlRowGutter ? { ...settings, rowHeaderWidth: 0 } : settings,
     );
     const sheets = applySpreadsheetMinimumGrid(
@@ -656,9 +656,9 @@ export const UiSpreadsheet = React.forwardRef<UiSpreadsheetHandle, UiSpreadsheet
       onChangeRef.current?.(toPersistedSpreadsheetSheets(next));
     }, []);
     const hostRef = React.useRef<HTMLDivElement | null>(null);
-    const workbookRef = React.useRef<FortuneWorkbookApi | null>(null);
+    const sheetRuntimeRef = React.useRef<FortuneSheetRuntimeApi | null>(null);
     const growingRowsRef = React.useRef(false);
-    const [runtime, setRuntime] = React.useState<{ Workbook: FortuneWorkbookComponent } | null>(null);
+    const [runtime, setRuntime] = React.useState<{ SheetHost: FortuneSheetRuntimeComponent } | null>(null);
     const [phase, setPhase] = React.useState<'loading' | 'ready' | 'fallback'>(
       isBrowserSpreadsheetAvailable() ? 'loading' : 'fallback',
     );
@@ -674,7 +674,7 @@ export const UiSpreadsheet = React.forwardRef<UiSpreadsheetHandle, UiSpreadsheet
 
     React.useEffect(() => {
       let cancelled = false;
-      void loadFortuneWorkbook()
+      void loadFortuneSheetHost()
         .then((component) => {
           if (cancelled) {
             return;
@@ -683,7 +683,7 @@ export const UiSpreadsheet = React.forwardRef<UiSpreadsheetHandle, UiSpreadsheet
             failSpreadsheet();
             return;
           }
-          setRuntime({ Workbook: component });
+          setRuntime({ SheetHost: component });
           setPhase('ready');
         })
         .catch((error: unknown) => {
@@ -697,107 +697,107 @@ export const UiSpreadsheet = React.forwardRef<UiSpreadsheetHandle, UiSpreadsheet
     }, [failSpreadsheet]);
 
     React.useImperativeHandle(ref, () => ({
-      getCellValue: (cellRow, cellColumn) => workbookRef.current?.getCellValue(cellRow, cellColumn),
+      getCellValue: (cellRow, cellColumn) => sheetRuntimeRef.current?.getCellValue(cellRow, cellColumn),
       setCellValue: (cellRow, cellColumn, value) => {
-        workbookRef.current?.setCellValue(cellRow, cellColumn, value);
+        sheetRuntimeRef.current?.setCellValue(cellRow, cellColumn, value);
       },
       clearCell: (cellRow, cellColumn) => {
-        workbookRef.current?.clearCell(cellRow, cellColumn);
+        sheetRuntimeRef.current?.clearCell(cellRow, cellColumn);
       },
       setCellFormat: (cellRow, cellColumn, attr, value) => {
-        workbookRef.current?.setCellFormat(cellRow, cellColumn, attr, value);
+        sheetRuntimeRef.current?.setCellFormat(cellRow, cellColumn, attr, value);
       },
-      getSelection: () => workbookRef.current?.getSelection(),
-      getSelectionCoordinates: () => workbookRef.current?.getSelectionCoordinates() ?? [],
+      getSelection: () => sheetRuntimeRef.current?.getSelection(),
+      getSelectionCoordinates: () => sheetRuntimeRef.current?.getSelectionCoordinates() ?? [],
       setSelection: (rowStart, rowEnd, columnStart, columnEnd) => {
-        workbookRef.current?.setSelection([{ row: [rowStart, rowEnd], column: [columnStart, columnEnd] }]);
+        sheetRuntimeRef.current?.setSelection([{ row: [rowStart, rowEnd], column: [columnStart, columnEnd] }]);
       },
       getHtmlByRange: () => {
-        const api = workbookRef.current;
+        const api = sheetRuntimeRef.current;
         if (!api) {
           return null;
         }
         return api.getHtmlByRange(resolveSelection(api));
       },
       getSheets: () =>
-        (workbookRef.current?.getAllSheets() ?? []).map((sheet) => ({ id: sheet.id, name: sheet.name })),
-      getSheet: () => workbookRef.current?.getSheet(),
-      getPersistedSheets: () => toPersistedSpreadsheetSheets(workbookRef.current?.getAllSheets() ?? []),
+        (sheetRuntimeRef.current?.getAllSheets() ?? []).map((sheet) => ({ id: sheet.id, name: sheet.name })),
+      getSheet: () => sheetRuntimeRef.current?.getSheet(),
+      getPersistedSheets: () => toPersistedSpreadsheetSheets(sheetRuntimeRef.current?.getAllSheets() ?? []),
       addSheet: () => {
-        workbookRef.current?.addSheet();
+        sheetRuntimeRef.current?.addSheet();
       },
       deleteSheet: (id) => {
-        workbookRef.current?.deleteSheet(id ? { id } : undefined);
+        sheetRuntimeRef.current?.deleteSheet(id ? { id } : undefined);
       },
       activateSheet: (id) => {
-        workbookRef.current?.activateSheet({ id });
+        sheetRuntimeRef.current?.activateSheet({ id });
       },
       setSheetName: (name) => {
-        workbookRef.current?.setSheetName(name);
+        sheetRuntimeRef.current?.setSheetName(name);
       },
       insertRows: (index = 0, count = 1) => {
-        workbookRef.current?.insertRowOrColumn('row', index, count);
+        sheetRuntimeRef.current?.insertRowOrColumn('row', index, count);
       },
       insertColumns: (index = 0, count = 1) => {
-        workbookRef.current?.insertRowOrColumn('column', index, count);
+        sheetRuntimeRef.current?.insertRowOrColumn('column', index, count);
       },
       deleteRows: (start = 0, end = start) => {
-        workbookRef.current?.deleteRowOrColumn('row', start, end);
+        sheetRuntimeRef.current?.deleteRowOrColumn('row', start, end);
       },
       deleteColumns: (start = 0, end = start) => {
-        workbookRef.current?.deleteRowOrColumn('column', start, end);
+        sheetRuntimeRef.current?.deleteRowOrColumn('column', start, end);
       },
       hideRows: (rows = [0]) => {
-        workbookRef.current?.hideRowOrColumn(rows.map(String), 'row');
+        sheetRuntimeRef.current?.hideRowOrColumn(rows.map(String), 'row');
       },
       hideColumns: (columns = [0]) => {
-        workbookRef.current?.hideRowOrColumn(columns.map(String), 'column');
+        sheetRuntimeRef.current?.hideRowOrColumn(columns.map(String), 'column');
       },
       showRows: (rows = [0]) => {
-        workbookRef.current?.showRowOrColumn(rows.map(String), 'row');
+        sheetRuntimeRef.current?.showRowOrColumn(rows.map(String), 'row');
       },
       showColumns: (columns = [0]) => {
-        workbookRef.current?.showRowOrColumn(columns.map(String), 'column');
+        sheetRuntimeRef.current?.showRowOrColumn(columns.map(String), 'column');
       },
       setRowHeight: (cellRow, rowHeight) => {
-        workbookRef.current?.setRowHeight({ [String(cellRow)]: rowHeight });
+        sheetRuntimeRef.current?.setRowHeight({ [String(cellRow)]: rowHeight });
       },
       setColumnWidth: (cellColumn, columnWidth) => {
-        workbookRef.current?.setColumnWidth({ [String(cellColumn)]: columnWidth });
+        sheetRuntimeRef.current?.setColumnWidth({ [String(cellColumn)]: columnWidth });
       },
       freeze: (type, freezeRow = 0, freezeColumn = 0) => {
-        workbookRef.current?.freeze(type, { row: freezeRow, column: freezeColumn });
+        sheetRuntimeRef.current?.freeze(type, { row: freezeRow, column: freezeColumn });
       },
       mergeCells: (type = 'merge-all') => {
-        const api = workbookRef.current;
+        const api = sheetRuntimeRef.current;
         if (!api) {
           return;
         }
         api.mergeCells(resolveSelection(api), type);
       },
       unmergeCells: () => {
-        const api = workbookRef.current;
+        const api = sheetRuntimeRef.current;
         if (!api) {
           return;
         }
         api.cancelMerge(resolveSelection(api));
       },
       scrollTo: (cellRow, cellColumn) => {
-        workbookRef.current?.scroll({ targetRow: cellRow, targetColumn: cellColumn });
+        sheetRuntimeRef.current?.scroll({ targetRow: cellRow, targetColumn: cellColumn });
       },
       undo: () => {
-        workbookRef.current?.handleUndo();
+        sheetRuntimeRef.current?.handleUndo();
       },
       redo: () => {
-        workbookRef.current?.handleRedo();
+        sheetRuntimeRef.current?.handleRedo();
       },
       calculateFormula: () => {
-        workbookRef.current?.calculateFormula();
+        sheetRuntimeRef.current?.calculateFormula();
       },
     }), []);
 
     const insertAtEnd = React.useCallback((type: 'row' | 'column', count: number) => {
-      const api = workbookRef.current;
+      const api = sheetRuntimeRef.current;
       if (!api) {
         return;
       }
@@ -812,7 +812,7 @@ export const UiSpreadsheet = React.forwardRef<UiSpreadsheetHandle, UiSpreadsheet
     }, []);
 
     const readRtlRowCount = React.useCallback((): number => {
-      const sheet = workbookRef.current?.getSheet();
+      const sheet = sheetRuntimeRef.current?.getSheet();
       return sheet?.row ?? sheet?.data?.length ?? settings.row;
     }, [settings.row]);
 
@@ -908,10 +908,10 @@ export const UiSpreadsheet = React.forwardRef<UiSpreadsheetHandle, UiSpreadsheet
 
     const box = resolveSpreadsheetHeightStyle(height);
     const hostStyle = resolveSpreadsheetHostStyle(height, style);
-    const Workbook = runtime?.Workbook;
-    const showLoadingFallback = phase !== 'fallback' && (phase === 'loading' || !Workbook);
+    const SheetHost = runtime?.SheetHost;
+    const showLoadingFallback = phase !== 'fallback' && (phase === 'loading' || !SheetHost);
 
-    if (phase === 'fallback' || !Workbook) {
+    if (phase === 'fallback' || !SheetHost) {
       return (
         <SpreadsheetFallback
           sheets={sheets}
@@ -943,11 +943,11 @@ export const UiSpreadsheet = React.forwardRef<UiSpreadsheetHandle, UiSpreadsheet
         data-spreadsheet-stat={resolveUiSpreadsheetHostStatBar(settings.statBar, settings.showSheetTabs)}
       >
         <SpreadsheetRuntimeBoundary onError={failSpreadsheet}>
-          <Workbook
-            ref={workbookRef}
+          <SheetHost
+            ref={sheetRuntimeRef}
             data={initialSheetsRef.current}
             onChange={emitChange}
-            {...workbookSettings}
+            {...fortuneHostProps}
             customToolbarItems={customToolbarItems}
           />
         </SpreadsheetRuntimeBoundary>

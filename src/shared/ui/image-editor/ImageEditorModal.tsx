@@ -1,6 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Pencil, X, XCircle } from 'lucide-react';
+import { Check, Image as ImageIcon, Loader2, Pencil, X, XCircle } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../api/mutationErrorMessage';
 import { AppButton } from '../AppButton';
 import { ConfirmDialogShell } from '../ConfirmDialogShell';
 import { CreateEditModalShell } from '../CreateEditModalShell';
@@ -18,7 +20,6 @@ import {
   ImageEditorToolsRail,
 } from './ImageEditorPanels';
 import { useAiSettingsQuery } from '../../api/queries/aiModels';
-import { EnglishOnlyCultureScope } from '../../../core/culture/EnglishOnlyCultureScope';
 import { isAiGloballyEnabled } from '../../lib/aiAccess';
 import { useImageEditorState, type ImageEditorTool } from './useImageEditorState';
 import { DIALOG_DEEP_NESTED_BACKDROP_Z_CLASS } from '../surfaceClasses';
@@ -38,7 +39,7 @@ export type ImageEditorModalProps = {
 
 export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   open,
-  title = 'Image Editor',
+  title,
   initialSrc,
   initialFileName = 'image.jpg',
   exportFormat = 'image/jpeg',
@@ -48,6 +49,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   onConfirm,
   onReplaceImage,
 }) => {
+  const t = useOptionalCultureT();
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -66,9 +68,15 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
   useEffect(() => {
     if (editor.activeTool === 'resize') {
-      void editor.initResizeFromImage();
+      editor.initResizeFromImage().catch(() => setError(t('imageEditor.editFailed')));
     }
   }, [editor.activeTool, editor.currentDataUrl]);
+
+  /** Canvas work can fail (unreadable or cross-origin image); say so instead of doing nothing. */
+  const runEdit = (edit: Promise<unknown>) => {
+    setError(null);
+    void edit.catch(() => setError(t('imageEditor.editFailed')));
+  };
 
   const handleSelectTool = (tool: ImageEditorTool) => {
     editor.setActiveTool(tool);
@@ -130,7 +138,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       await onConfirm(file);
       onClose();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Failed to save image.');
+      setError(formatDeleteErrorMessage(saveError, t, 'imageEditor.saveFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -157,7 +165,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       await onConfirm(file);
       onClose();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Failed to save image.');
+      setError(formatDeleteErrorMessage(saveError, t, 'imageEditor.saveFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -175,12 +183,15 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     if (!file) return;
 
     const objectUrl = URL.createObjectURL(file);
+    setError(null);
     try {
+      // Read it first, so a broken file never replaces the image being edited.
+      await dataUrlToCanvas(objectUrl);
       editor.resetFromDataUrl(objectUrl, file.name);
       onReplaceImage?.(objectUrl, file.name);
     } catch {
       URL.revokeObjectURL(objectUrl);
-      setError('Failed to load uploaded image.');
+      setError(t('imageEditor.uploadFailed'));
     }
   };
 
@@ -192,11 +203,12 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
-    <EnglishOnlyCultureScope>
     <CreateEditModalShell
-      title={title}
+      title={title ?? t('imageEditor.title')}
+      icon={<ImageIcon />}
       size="maximized"
       onClose={onClose}
+      closeDisabled={isSaving}
       onBackdropClick={onClose}
       backdropClassName={`!${DIALOG_DEEP_NESTED_BACKDROP_Z_CLASS}`}
       bodyOuterClassName="flex-1 min-h-0 overflow-hidden"
@@ -204,18 +216,20 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       footerClassName="!mt-0"
       footer={(
         <>
-          {error ? <p className="me-auto text-xs text-rose-600">{error}</p> : null}
+          {error ? <p role="alert" className="me-auto text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p> : null}
           <AppButton intent="cancel" onClick={onClose} disabled={isSaving}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
+            <X className="h-3.5 w-3.5" aria-hidden />
+            {t('actions.cancel')}
           </AppButton>
           <AppButton
             intent="primary"
             onClick={() => void handleFooterApplyClick()}
             disabled={isSaving || !editor.canFooterApply}
           >
-            <Check className="h-3.5 w-3.5" />
-            {isSaving ? 'Saving...' : 'Apply'}
+            {isSaving
+              ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              : <Check className="h-3.5 w-3.5" aria-hidden />}
+            {t(isSaving ? 'actions.saving' : 'actions.apply')}
           </AppButton>
         </>
       )}
@@ -227,9 +241,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             activeTool={editor.activeTool}
             onSelectTool={handleSelectTool}
             onUpload={() => uploadInputRef.current?.click()}
-            onRotate={() => void editor.applyRotate(90)}
-            onFlipHorizontal={() => void editor.applyFlip(true)}
-            onFlipVertical={() => void editor.applyFlip(false)}
+            onRotate={() => runEdit(editor.applyRotate(90))}
+            onFlipHorizontal={() => runEdit(editor.applyFlip(true))}
+            onFlipVertical={() => runEdit(editor.applyFlip(false))}
             expanded={expanded}
             onToggleExpanded={() => setExpanded((value) => !value)}
           />
@@ -247,7 +261,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             activeTool={editor.activeTool}
             cropRect={editor.cropRect}
             onCropRectChange={editor.setCropRect}
-            onApplyCrop={(rect) => void editor.applyCrop(rect)}
+            onApplyCrop={(rect) => runEdit(editor.applyCrop(rect))}
             onCancelCrop={handleCancelCrop}
             resizeWidth={editor.resizeWidth}
             resizeHeight={editor.resizeHeight}
@@ -256,7 +270,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             onResizeHeightChange={handleResizeHeightChange}
             onLockAspectRatioChange={editor.setLockAspectRatio}
             onResizeDimensionsChange={handleResizeDimensionsChange}
-            onApplyResize={() => void editor.applyResize(editor.resizeWidth, editor.resizeHeight)}
+            onApplyResize={() => runEdit(editor.applyResize(editor.resizeWidth, editor.resizeHeight))}
             onCancelResize={handleCancelResize}
             expanded={expanded}
             strokeColor={editor.strokeColor}
@@ -267,10 +281,10 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             onStrokeWidthChange={editor.setStrokeWidth}
             onStrokeLineStyleChange={editor.setStrokeLineStyle}
             onTextFontSizeChange={handleTextFontSizeChange}
-            onDrawLine={(from, to) => void editor.applyDrawLine(from, to)}
-            onDrawRectangle={(rect) => void editor.applyDrawRectangle(rect)}
-            onDrawEllipse={(rect) => void editor.applyDrawEllipse(rect)}
-            onDrawText={(point, text) => void editor.applyDrawText(point, text)}
+            onDrawLine={(from, to) => runEdit(editor.applyDrawLine(from, to))}
+            onDrawRectangle={(rect) => runEdit(editor.applyDrawRectangle(rect))}
+            onDrawEllipse={(rect) => runEdit(editor.applyDrawEllipse(rect))}
+            onDrawText={(point, text) => runEdit(editor.applyDrawText(point, text))}
           />
 
           {showAi ? (
@@ -292,7 +306,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
       <ConfirmDialogShell
         open={pendingEditsPrompt}
-        title="Unapplied edits"
+        title={t('imageEditor.pending.title')}
         tone="default"
         size="xl"
         onClose={() => setPendingEditsPrompt(false)}
@@ -306,7 +320,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               disabled={isSaving}
             >
               <Pencil className="h-3.5 w-3.5" />
-              Keep editing
+              {t('imageEditor.pending.keepEditing')}
             </AppButton>
             <AppButton
               intent="secondary"
@@ -315,7 +329,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               disabled={isSaving}
             >
               <XCircle className="h-3.5 w-3.5" />
-              Reject changes
+              {t('imageEditor.pending.saveWithout')}
             </AppButton>
             <AppButton
               intent="primary"
@@ -324,19 +338,16 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               disabled={isSaving}
             >
               <Check className="h-3.5 w-3.5" />
-              {isSaving ? 'Saving...' : 'Apply'}
+              {t('imageEditor.pending.applyAndSave')}
             </AppButton>
           </>
         )}
       >
         <p className="text-sm text-slate-600">
-          {editor.hasPendingCrop
-            ? 'You have crop changes that have not been applied yet. Apply them before saving, or save the image without those changes.'
-            : 'You have resize changes that have not been applied yet. Apply them before saving, or save the image without those changes.'}
+          {t(editor.hasPendingCrop ? 'imageEditor.pending.crop' : 'imageEditor.pending.resize')}
         </p>
       </ConfirmDialogShell>
-    </CreateEditModalShell>
-    </EnglishOnlyCultureScope>,
+    </CreateEditModalShell>,
     document.body,
   );
 };

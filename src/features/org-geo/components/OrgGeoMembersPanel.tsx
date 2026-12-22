@@ -102,14 +102,14 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
     <section className="mt-3 border-t border-slate-100 pt-3">
       <div className="mb-2 flex items-center gap-1.5">
         <Users className="h-3.5 w-3.5 text-slate-400" aria-hidden />
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
           {t('orgGeo.members.people')}
         </h3>
-        <span className="ms-auto font-mono text-[10px] text-slate-400">{items.length}</span>
+        <span className="ms-auto font-mono text-[10px] text-slate-500">{items.length}</span>
       </div>
 
       {membershipsQuery.isLoading ? (
-        <p className="flex items-center gap-1.5 text-xs text-slate-400">
+        <p className="flex items-center gap-1.5 text-xs text-slate-500">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           {t('orgGeo.members.loadingPeople')}
         </p>
@@ -124,7 +124,7 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
       ) : null}
 
       {!membershipsQuery.isLoading && items.length === 0 ? (
-        <p className="mb-2 text-xs text-slate-400">{t('orgGeo.members.noPeople')}</p>
+        <p className="mb-2 text-xs text-slate-500">{t('orgGeo.members.noPeople')}</p>
       ) : null}
 
       <ul className="mb-2 space-y-1.5">
@@ -179,14 +179,14 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
       <div className="mt-3 border-t border-slate-100 pt-3">
         <div className="mb-2 flex items-center gap-1.5">
           <Shield className="h-3.5 w-3.5 text-slate-400" aria-hidden />
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
             {t('orgGeo.members.roles')}
           </h3>
-          <span className="ms-auto font-mono text-[10px] text-slate-400">{roleItems.length}</span>
+          <span className="ms-auto font-mono text-[10px] text-slate-500">{roleItems.length}</span>
         </div>
 
         {roleMembershipsQuery.isLoading ? (
-          <p className="flex items-center gap-1.5 text-xs text-slate-400">
+          <p className="flex items-center gap-1.5 text-xs text-slate-500">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             {t('orgGeo.members.loadingRoles')}
           </p>
@@ -201,7 +201,7 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
         ) : null}
 
         {!roleMembershipsQuery.isLoading && roleItems.length === 0 ? (
-          <p className="mb-2 text-xs text-slate-400">{t('orgGeo.members.noRoles')}</p>
+          <p className="mb-2 text-xs text-slate-500">{t('orgGeo.members.noRoles')}</p>
         ) : null}
 
         <ul className="mb-2 space-y-1.5">
@@ -261,24 +261,24 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
           aria-expanded={historyOpen}
         >
           <History className="h-3.5 w-3.5 text-slate-400" aria-hidden />
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
             {t('orgGeo.members.history')}
           </span>
-          <span className="ms-auto text-[10px] font-medium text-slate-400">
+          <span className="ms-auto text-[10px] font-medium text-slate-500">
             {t(historyOpen ? 'orgGeo.members.hide' : 'orgGeo.members.show')}
           </span>
         </button>
 
         {historyOpen ? (
           eventsQuery.isLoading || roleEventsQuery.isLoading ? (
-            <p className="flex items-center gap-1.5 text-xs text-slate-400">
+            <p className="flex items-center gap-1.5 text-xs text-slate-500">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               {t('orgGeo.members.loadingHistory')}
             </p>
           ) : eventsQuery.isError || roleEventsQuery.isError ? (
             <p className="text-xs text-rose-600">{t('orgGeo.members.loadHistoryFailed')}</p>
           ) : events.length === 0 && roleEvents.length === 0 ? (
-            <p className="text-xs text-slate-400">{t('orgGeo.members.noHistory')}</p>
+            <p className="text-xs text-slate-500">{t('orgGeo.members.noHistory')}</p>
           ) : (
             <ul className="space-y-2">
               {[
@@ -302,7 +302,7 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
                     className="rounded-md border border-slate-100 bg-white px-2 py-1.5"
                   >
                     <p className="text-xs font-medium text-slate-700">{event.title}</p>
-                    <p className="mt-0.5 text-[10px] leading-snug text-slate-400">{event.meta}</p>
+                    <p className="mt-0.5 text-[10px] leading-snug text-slate-500">{event.meta}</p>
                   </li>
                 ))}
             </ul>

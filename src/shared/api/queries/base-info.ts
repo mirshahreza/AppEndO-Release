@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { assertMutationAccepted, refusedError } from '../mutationErrorMessage';
 import { useCulture } from '../../../core/culture/CultureContext';
 import { resolveBaseInfoCultureId } from '../../lib/baseInfoCultureTranslations';
 import type { BaseInfoLocaleTexts } from '../../lib/baseInfoCultureTranslations';
@@ -74,10 +75,10 @@ export const formatBaseInfoTreeLabel = (node: {
 
 const assertListSuccess = (data: ApiListResponse, response: Response, fallback: string) => {
   if (!response.ok) {
-    throw new Error(`Server returned ${response.status} for children endpoint.`);
+    throw refusedError(data, `${fallback} (HTTP ${response.status})`);
   }
   if (!data.success) {
-    throw new Error(typeof data.error === 'string' ? data.error : fallback);
+    throw refusedError(data, fallback);
   }
 };
 
@@ -87,7 +88,7 @@ const assertMutationSuccess = (
   fallback: string,
 ) => {
   if (!response.ok || !data.success) {
-    throw new Error(typeof data.error === 'string' ? data.error : `${fallback} (HTTP ${response.status}).`);
+    throw refusedError(data, `${fallback} (HTTP ${response.status}).`);
   }
 };
 
@@ -152,7 +153,7 @@ export async function fetchBaseInfoNode(id: string): Promise<BaseInfoNodeDetail 
 
   if (response.status === 404) return null;
   if (!response.ok || !data.success) {
-    throw new Error(typeof data.error === 'string' ? data.error : 'Failed to load node.');
+    throw refusedError(data, 'Failed to load node.');
   }
 
   const item = data.items;
@@ -186,7 +187,7 @@ export async function fetchBaseInfoAncestorPath(id: string): Promise<BaseInfoNod
 export async function createBaseInfoNode(body: BaseInfoNodePayload): Promise<ApiMutationResponse> {
   const { data, response } = await apiPost<ApiMutationResponse>('/api/base-info', body);
   if (!response.ok || !data.success) {
-    throw new Error(typeof data.error === 'string' ? data.error : 'Failed to create node.');
+    throw refusedError(data, 'Failed to create node.');
   }
   return data;
 }
@@ -194,14 +195,14 @@ export async function createBaseInfoNode(body: BaseInfoNodePayload): Promise<Api
 export async function updateBaseInfoNode(id: string, body: BaseInfoNodePayload): Promise<ApiMutationResponse> {
   const { data, response } = await apiPut<ApiMutationResponse>(`/api/base-info/${encodeURIComponent(id)}`, body);
   if (!response.ok || !data.success) {
-    throw new Error(typeof data.error === 'string' ? data.error : 'Failed to update node.');
+    throw refusedError(data, 'Failed to update node.');
   }
   return data;
 }
 
 async function deleteBaseInfoNode(id: string): Promise<void> {
   const { data, response } = await apiDelete<ApiMutationResponse>(`/api/base-info/${encodeURIComponent(id)}`);
-  assertMutationSuccess(data, response, 'Failed to delete node');
+  assertMutationAccepted(data, response, 'Failed to delete node.');
 }
 
 async function moveBaseInfoNode(id: string, body: BaseInfoMovePayload): Promise<void> {

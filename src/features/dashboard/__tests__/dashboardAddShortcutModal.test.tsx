@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DashboardMyShortcuts } from '../components/DashboardMyShortcuts';
 import type { DashboardShortcutTarget } from '../dashboardShortcutPicker';
 
-vi.mock('../../../core/culture/CultureContext', () => ({
-  useCultureT: () => (key: string) => {
+vi.mock('../../../core/culture/CultureContext', () => {
+  const translate = (key: string) => {
     const labels: Record<string, string> = {
       'actions.cancel': 'Cancel',
       'dashboard.myShortcuts.addLink': 'Add link',
@@ -32,9 +32,9 @@ vi.mock('../../../core/culture/CultureContext', () => ({
       'dashboard.myShortcuts.title': 'My Shortcuts',
     };
     return labels[key] ?? key;
-  },
-  useOptionalCultureT: () => (key: string) => key,
-}));
+  };
+  return { useCultureT: () => translate, useOptionalCultureT: () => translate };
+});
 
 const addHomeShortcut = vi.fn(() => true);
 

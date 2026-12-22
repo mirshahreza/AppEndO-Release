@@ -1,13 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Plus, Trash2, X } from 'lucide-react';
+import { Check, GitMerge, Plus, Trash2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import {
   AppButton,
   AppSelectionToggle,
   APP_SELECTION_TOGGLE_WRAP_CLASS,
   CreateEditModalShell,
   FormField,
+  NativeButton,
+  SectionEmptyState,
   UiSelect,
 } from '../../../shared/ui';
+import {
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+} from '../../../shared/ui/neutralTones';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { cn } from '../../../lib/utils';
 import type { EdgeModelDefinition } from '../../../shared/api/contracts/data-api';
 import type { SchemaFieldInfo } from '../../../shared/api/queries/data-sources';
@@ -23,6 +33,8 @@ import {
   resetDialogStateForJoinTable,
   toggleDialogSelectedField,
 } from '../lib/dataApiFieldEnrichmentUi';
+import { DialogErrorText, DialogHeaderTitle } from './DialogParts';
+
 type DataApiFieldEnrichmentDialogProps = {
   open: boolean;
   columnName: string;
@@ -42,6 +54,7 @@ const DataApiFieldEnrichmentDialog: React.FC<DataApiFieldEnrichmentDialogProps> 
   onClose,
   onSave,
 }) => {
+  const t = useOptionalCultureT();
   const resolvedJoinTableOptions = useMemo(() => (
     joinTableOptions.length > 0
       ? joinTableOptions
@@ -81,8 +94,6 @@ const DataApiFieldEnrichmentDialog: React.FC<DataApiFieldEnrichmentDialogProps> 
     [state.selectedFieldNames],
   );
 
-  const isBaseInfoJoin = selectedJoinOption?.source !== 'edge_model';
-
   const handleSave = () => {
     const next = buildEnrichmentFromDialogState(
       columnName,
@@ -93,11 +104,9 @@ const DataApiFieldEnrichmentDialog: React.FC<DataApiFieldEnrichmentDialogProps> 
     );
 
     if (!next) {
-      setError(state.selectedFieldNames.length === 0
-        ? (isBaseInfoJoin
-          ? 'Select at least one field from base_info.'
-          : 'Select at least one field from the join table.')
-        : 'Unable to build enrichment for the selected join table.');
+      setError(t(state.selectedFieldNames.length === 0
+        ? 'dataStudio.enrichment.selectField'
+        : 'dataStudio.enrichment.buildFailed'));
       return;
     }
 
@@ -117,11 +126,8 @@ const DataApiFieldEnrichmentDialog: React.FC<DataApiFieldEnrichmentDialogProps> 
   return (
     <CreateEditModalShell
       size="lg"
-      title="Join & enrich field"
-      subtitle={(
-        <span className="font-mono text-[11px] text-slate-600">{columnName}</span>
-      )}
-      subtitleTone="muted"
+      ariaLabel={t('dataStudio.enrichment.title')}
+      title={<DialogHeaderTitle icon={GitMerge} title={t('dataStudio.enrichment.title')} name={columnName} />}
       onClose={onClose}
       onBackdropClick={onClose}
       closeOnEscape
@@ -129,38 +135,31 @@ const DataApiFieldEnrichmentDialog: React.FC<DataApiFieldEnrichmentDialogProps> 
       footer={(
         <>
           {enrichment ? (
-            <AppButton intent="cancel" onClick={handleRemove}>
+            <AppButton intent="destructive-soft" size="sm" className="me-auto" onClick={handleRemove}>
               <Trash2 className="h-3.5 w-3.5" />
-              Remove
+              {t('dataStudio.enrichment.remove')}
             </AppButton>
-          ) : (
-            <AppButton intent="cancel" onClick={onClose}>
-              <X className="h-3.5 w-3.5" />
-              Cancel
-            </AppButton>
-          )}
-          <AppButton intent="primary" onClick={handleSave}>
+          ) : null}
+          <AppButton intent="cancel" size="sm" onClick={onClose}>
+            <X className="h-3.5 w-3.5" />
+            {t('actions.cancel')}
+          </AppButton>
+          <AppButton intent="primary" size="sm" onClick={handleSave}>
             <Check className="h-3.5 w-3.5" />
-            Save
+            {t('actions.apply')}
           </AppButton>
         </>
       )}
     >
       <div className="flex flex-col gap-4">
-        <p className="text-[11px] text-slate-500">
-          Join another table on this field value and attach extra columns to the API response.
-          Default join table is
-          {' '}
-          <code className="font-mono text-[10px]">base_info</code>
-          {' '}
-          for title lookup.
-        </p>
+        <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.enrichment.intro')}</p>
 
-        <FormField label="Join table">
+        <FormField label={t('dataStudio.enrichment.table')}>
           <UiSelect
             size="sm"
             value={state.joinTableId || BASE_INFO_JOIN_TABLE_ID}
-            className="h-8 min-w-0 w-full text-[11px]"
+            ariaLabel={t('dataStudio.enrichment.table')}
+            className="w-full min-w-0"
             onChange={(event) => {
               setState(resetDialogStateForJoinTable(
                 event.target.value,
@@ -179,11 +178,11 @@ const DataApiFieldEnrichmentDialog: React.FC<DataApiFieldEnrichmentDialogProps> 
           </UiSelect>
         </FormField>
 
-        <FormField label="Fields">
+        <FormField label={t('dataStudio.enrichment.fields')}>
           {fieldOptions.length === 0 ? (
-            <p className="ps-[4px] text-[10px] text-slate-400">No fields available for this table.</p>
+            <SectionEmptyState>{t('dataStudio.enrichment.noFields')}</SectionEmptyState>
           ) : (
-            <div className={APP_SELECTION_TOGGLE_WRAP_CLASS} role="group" aria-label="Join field selection">
+            <div className={APP_SELECTION_TOGGLE_WRAP_CLASS} role="group" aria-label={t('dataStudio.enrichment.fields')}>
               {fieldOptions.map((field) => {
                 const selected = selectedFieldSet.has(field.name);
 
@@ -196,7 +195,7 @@ const DataApiFieldEnrichmentDialog: React.FC<DataApiFieldEnrichmentDialogProps> 
                       setError(null);
                     }}
                   >
-                    <span className="font-mono">{field.label}</span>
+                    <bdi className="font-mono">{field.label}</bdi>
                   </AppSelectionToggle>
                 );
               })}
@@ -204,7 +203,7 @@ const DataApiFieldEnrichmentDialog: React.FC<DataApiFieldEnrichmentDialogProps> 
           )}
         </FormField>
 
-        {error ? <p className="text-xs font-semibold text-rose-600">{error}</p> : null}
+        {error ? <DialogErrorText>{error}</DialogErrorText> : null}
       </div>
     </CreateEditModalShell>
   );
@@ -231,7 +230,7 @@ const findEnrichmentForOutputColumn = (
 );
 
 const OUTPUT_FIELD_CHIP_PLUS_BUTTON_CLASS =
-  'absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition-opacity hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 disabled:pointer-events-none disabled:opacity-0';
+  'absolute -end-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border hover:border-indigo-200 hover:text-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-500';
 
 type DataApiOutputFieldsWithEnrichmentEditorProps = {
   outputFields: string[];
@@ -258,6 +257,7 @@ export const DataApiOutputFieldsWithEnrichmentEditor: React.FC<
   onChange,
   onEnrichmentsChange,
 }) => {
+  const t = useOptionalCultureT();
   const [dialogColumn, setDialogColumn] = useState<string | null>(null);
   const selectedSet = new Set(outputFields);
 
@@ -285,44 +285,43 @@ export const DataApiOutputFieldsWithEnrichmentEditor: React.FC<
   };
 
   if (isColumnOptionsLoading) {
-    return <p className="text-[10px] text-slate-400">Loading column names...</p>;
+    return <p role="status" className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('dataStudio.enrichment.columnsLoading')}</p>;
   }
 
   if (columnOptions.length === 0) {
-    return <p className="text-[10px] text-slate-400">No columns available.</p>;
+    return <p className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('dataStudio.enrichment.columnsEmpty')}</p>;
   }
 
   return (
     <>
-      <div className={APP_SELECTION_TOGGLE_WRAP_CLASS} role="group" aria-label="Output field selection">
+      <div className={APP_SELECTION_TOGGLE_WRAP_CLASS} role="group" aria-label={t('dataStudio.dataApi.outputFields')}>
         {rows.map((row) => (
-          <div key={row.column.name} className="group relative">
+          <div key={row.column.name} className="relative">
             <AppSelectionToggle
               selected={row.selected}
               disabled={disabled}
               className="pe-4"
               onClick={() => toggleColumn(row.column.name, row.selected)}
             >
-              <span className="font-mono">{row.column.name}</span>
+              <bdi className="font-mono">{row.column.name}</bdi>
             </AppSelectionToggle>
-            <button
-              type="button"
-              aria-label={`Join and enrich ${row.column.name}`}
-              disabled={disabled || !row.selected}
-              className={cn(
-                OUTPUT_FIELD_CHIP_PLUS_BUTTON_CLASS,
-                row.enrichment
-                  ? 'opacity-100 border-indigo-200 bg-indigo-50 text-indigo-600'
-                  : 'opacity-0 group-hover:opacity-100',
-              )}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                setDialogColumn(row.column.name);
-              }}
-            >
-              <Plus className="h-3 w-3" />
-            </button>
+            {row.selected ? (
+              <NativeButton
+                type="button"
+                aria-label={interpolateOperationsTemplate(t('dataStudio.enrichment.openFor'), { name: row.column.name })}
+                title={interpolateOperationsTemplate(t('dataStudio.enrichment.openFor'), { name: row.column.name })}
+                disabled={disabled}
+                className={cn(
+                  OUTPUT_FIELD_CHIP_PLUS_BUTTON_CLASS,
+                  row.enrichment
+                    ? 'border-indigo-200 bg-indigo-50 text-indigo-600'
+                    : cn(BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS, TEXT_SECONDARY_CLASS),
+                )}
+                onClick={() => setDialogColumn(row.column.name)}
+              >
+                <Plus className="h-3 w-3" />
+              </NativeButton>
+            ) : null}
           </div>
         ))}
       </div>

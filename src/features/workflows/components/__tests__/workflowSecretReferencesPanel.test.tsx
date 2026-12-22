@@ -65,11 +65,7 @@ describe('WorkflowSecretReferencesPanel', () => {
     expect(screen.getByText('not set here')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTitle('Delete'));
-    // The row's icon-only trigger also carries a native `title="Delete"` (browser accessible-name
-    // fallback), so it matches the same role/name query as the confirm dialog's "Delete" button —
-    // the confirm button is the one that appears after the dialog opens.
-    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' });
-    fireEvent.click(deleteButtons[deleteButtons.length - 1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete secret reference' }));
 
     await waitFor(() => expect(deleteSecretReference).toHaveBeenCalledWith(7));
     await waitFor(() => expect(screen.getByText('No secret references registered yet.')).toBeInTheDocument());

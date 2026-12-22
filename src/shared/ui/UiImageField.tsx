@@ -237,7 +237,7 @@ export const UiImageField: React.FC<UiImageFieldProps> = ({
               <div className="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center">
                 <Upload className="h-5 w-5 text-slate-400" />
                 {isProcessing || emptyHint ? (
-                  <span className="text-[10px] font-semibold text-slate-500">
+                  <span className="text-xs font-semibold text-slate-500">
                     {isProcessing ? t('ui.controls.imageUpload.processing') : resolvedEmptyHint}
                   </span>
                 ) : null}
@@ -306,7 +306,7 @@ export const UiImageField: React.FC<UiImageFieldProps> = ({
 
         {showFileName ? (
           <span
-            className="block h-[14px] max-w-full truncate text-[10px] font-medium leading-[14px] text-slate-600"
+            className="block h-4 max-w-full truncate text-xs font-medium text-slate-600"
             title={displayName && showImagePreview ? displayName : undefined}
           >
             {displayName && showImagePreview ? displayName : '\u00a0'}

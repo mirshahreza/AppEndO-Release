@@ -127,6 +127,7 @@ export const DataStudioPage: React.FC<DataStudioPageProps> = ({ renderRecordPoli
         />
         <DeleteDataApiDialog
           target={page.deleteApiTarget}
+          error={page.deleteApiError}
           isSubmitting={page.isDeletingApi}
           onCancel={page.handleCloseDeleteApiDialog}
           onConfirm={() => { void page.handleConfirmDeleteApi(); }}
@@ -135,6 +136,7 @@ export const DataStudioPage: React.FC<DataStudioPageProps> = ({ renderRecordPoli
           target={page.deleteObjectTarget}
           dataSourceId={page.resolveExplorerRowDataSourceId(page.deleteObjectTarget)}
           isSubmitting={page.isDeletingObject}
+          error={page.deleteObjectError}
           onCancel={page.handleCloseDeleteObjectDialog}
           onConfirm={() => { void page.handleConfirmDeleteObject(); }}
         />
@@ -197,6 +199,7 @@ export const DataStudioPage: React.FC<DataStudioPageProps> = ({ renderRecordPoli
         target={page.deleteObjectTarget}
         dataSourceId={page.resolveExplorerRowDataSourceId(page.deleteObjectTarget)}
         isSubmitting={page.isDeletingObject}
+        error={page.deleteObjectError}
         onCancel={page.handleCloseDeleteObjectDialog}
         onConfirm={() => { void page.handleConfirmDeleteObject(); }}
       />
@@ -210,6 +213,7 @@ export const DataStudioPage: React.FC<DataStudioPageProps> = ({ renderRecordPoli
         objectKind={page.createObjectDialog.objectKind}
         dataSourceName={page.selectedDataSource?.name ?? null}
         isSubmitting={page.isExecutingSchemaObjectSql}
+        error={page.createObjectError}
         onClose={page.handleCloseCreateObjectDialog}
         onSubmit={(objectName) => { void page.handleCreateObject(objectName); }}
       />

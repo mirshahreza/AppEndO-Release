@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost, apiPut } from '../client';
+import { refusedError } from '../mutationErrorMessage';
 import type {
   CreateProductIdeaInput,
   IdeaPackageHome,
@@ -33,7 +34,7 @@ export const useProductIdeaQuery = (id: string | null) => useQuery({
   queryFn: async () => {
     const { data } = await apiGet<ItemResponse>(`/api/idea-foundry/${encodeURIComponent(id ?? '')}`);
     if (!data.item) {
-      throw new Error(data.error || 'Idea not found.');
+      throw refusedError(data, 'Idea not found.');
     }
     return data.item;
   },
@@ -57,7 +58,7 @@ export const useCreateProductIdeaMutation = () => {
         maturity: DEFAULT_IDEA_MATURITY,
       });
       if (!data.item) {
-        throw new Error(data.error || 'Failed to register idea.');
+        throw refusedError(data, 'Failed to register idea.');
       }
       return data.item;
     },
@@ -73,7 +74,7 @@ export const useUpdateProductIdeaMutation = () => {
     mutationFn: async ({ id, input }: { id: string; input: CreateProductIdeaInput }) => {
       const { data, response } = await apiPut<ItemResponse>(`/api/idea-foundry/${encodeURIComponent(id)}`, input);
       if (!response.ok || !data.item) {
-        throw new Error(data.error || 'Failed to reconfigure idea.');
+        throw refusedError(data, 'Failed to reconfigure idea.');
       }
       return data.item;
     },

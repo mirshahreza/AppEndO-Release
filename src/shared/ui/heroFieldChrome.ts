@@ -131,7 +131,7 @@ export const resolveHeroUiNativeSelectClass = ({
     HEROUI_FIELD_RADIUS_CLASS,
     HEROUI_FIELD_BOX_CLASS,
     HEROUI_FIELD_SURFACE_CLASS,
-    isInvalid && 'focus:!border-rose-400',
+    isInvalid && 'focus:!border-rose-600',
     className,
   );
 };

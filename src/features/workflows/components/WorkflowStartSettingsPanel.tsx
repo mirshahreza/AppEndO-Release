@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, RefreshCw, Rocket, Save, X } from 'lucide-react';
 import { FloatingPanelShell } from '../../../shared/ui/FloatingPanelShell';
-import { AppButton, ConfirmDialogShell, UiInput, UiSelect } from '../../../shared/ui';
+import { AppButton, ConfirmDialogShell, DestructiveConfirmBody, UiInput, UiSelect } from '../../../shared/ui';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { workflowRuntimeApi, WorkflowRuntimeApiError } from '../api/workflowRuntimeApi';
 import type { WorkflowDesignerProjection } from '../types';
 
@@ -42,6 +44,7 @@ export const WorkflowStartSettingsPanel: React.FC<{
   const [rawToken, setRawToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const t = useOptionalCultureT();
   const [confirmRegenerateOpen, setConfirmRegenerateOpen] = useState(false);
 
   useEffect(() => {
@@ -80,7 +83,7 @@ export const WorkflowStartSettingsPanel: React.FC<{
       setConfirmRegenerateOpen(false);
       await loadStatus();
     } catch (e) {
-      setStatusError(e instanceof WorkflowRuntimeApiError ? e.message : 'Failed to generate webhook secret.');
+      setStatusError(formatDeleteErrorMessage(e, t, 'workflows.confirm.webhook.failed'));
     } finally {
       setBusy(false);
     }
@@ -153,6 +156,7 @@ export const WorkflowStartSettingsPanel: React.FC<{
               size="sm"
               aiAssist={false}
               autoDir={false}
+              dir="ltr"
               className="text-xs"
               placeholder="e.g. order.created"
               value={eventName}
@@ -169,6 +173,7 @@ export const WorkflowStartSettingsPanel: React.FC<{
               size="sm"
               aiAssist={false}
               autoDir={false}
+              dir="ltr"
               className="text-xs font-mono"
               placeholder="e.g. */15 * * * *"
               value={cron}
@@ -213,7 +218,14 @@ export const WorkflowStartSettingsPanel: React.FC<{
                   intent="secondary"
                   size="sm"
                   disabled={busy}
-                  onClick={() => (status?.configured ? setConfirmRegenerateOpen(true) : void generate())}
+                  onClick={() => {
+                    if (status?.configured) {
+                      setStatusError(null);
+                      setConfirmRegenerateOpen(true);
+                      return;
+                    }
+                    void generate();
+                  }}
                 >
                   <RefreshCw className="h-3.5 w-3.5" /> {status?.configured ? 'Regenerate' : 'Generate'} webhook URL
                 </AppButton>
@@ -240,16 +252,20 @@ export const WorkflowStartSettingsPanel: React.FC<{
 
       <ConfirmDialogShell
         open={confirmRegenerateOpen}
-        title="Regenerate webhook URL?"
+        size="md"
+        title={t('workflows.confirm.webhook.title')}
+        icon={<RefreshCw className="h-4 w-4" />}
         onClose={() => setConfirmRegenerateOpen(false)}
         onConfirm={() => void generate()}
-        confirmLabel="Regenerate"
-        confirmIntent="destructive"
+        confirmLabel={t('workflows.confirm.webhook.confirm')}
+        confirmIcon={<RefreshCw className="h-3.5 w-3.5" />}
         isConfirming={busy}
+        error={statusError}
       >
-        <p className="text-sm text-slate-700">
-          The current URL will stop working immediately — any external system already using it must be updated with the new one.
-        </p>
+        <DestructiveConfirmBody
+          question={t('workflows.confirm.webhook.question')}
+          warning={t('workflows.confirm.webhook.warning')}
+        />
       </ConfirmDialogShell>
     </FloatingPanelShell>
   );

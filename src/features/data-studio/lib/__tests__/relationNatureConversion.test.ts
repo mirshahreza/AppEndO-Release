@@ -158,7 +158,7 @@ describe('relationNatureConversion', () => {
       focusModel,
       targetModel: customerModel,
     });
-    expect(plan).toMatchObject({ error: expect.stringMatching(/logical/i) });
+    expect(plan).toMatchObject({ error: { key: 'dataStudio.relation.error.manyStaysLogical' } });
     expect(physicalMatchesAssociation({
       association,
       focusObjectName: 'orders',

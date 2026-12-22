@@ -92,6 +92,9 @@ export function assertNotDistTarget(value: string): void {
 
 export function loadPackageRepos(configPath?: string): PackageRepoEntry[] {
   const file = configPath ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '../package-repos.json');
+  if (!fs.existsSync(file)) {
+    throw new CliError(`No package list at ${file}. It names private repositories, so it stays out of git: copy package-repos.example.json to package-repos.json and fill it in.`);
+  }
   const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as { packages?: PackageRepoEntry[] };
   const packages = parsed.packages ?? [];
   if (packages.length === 0) throw new CliError(`No packages in ${file}.`);

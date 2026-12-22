@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 
+import { lookupEmbeddedEnglish } from '../../../../../core/culture/embeddedTranslationBundles';
 import { DesignerDeleteComponentDialog } from '../DesignerDeleteComponentDialog';
 import { DesignerDraftDialog } from '../DesignerDraftDialog';
 import { DesignerTagsDialog } from '../DesignerTagsDialog';
@@ -142,9 +143,9 @@ describe('Designer duplicate/delete dialogs', () => {
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
     expect(screen.queryByText('Tags', { selector: 'label' })).not.toBeInTheDocument();
     expect(screen.getByText('hero-section')).toHaveClass('text-indigo-700');
-    expect(screen.getByText('Type a tag and press Enter to create it. Changes save as you add or remove a tag.')).toBeInTheDocument();
+    expect(screen.getByText(lookupEmbeddedEnglish('designer.tags.hint'))).toBeInTheDocument();
 
-    const input = screen.getByRole('combobox', { name: 'Tags' });
+    const input = screen.getByRole('combobox', { name: lookupEmbeddedEnglish('designer.tags.title') });
     fireEvent.change(input, { target: { value: 'crm' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 

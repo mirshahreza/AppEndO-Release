@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { EdgeModelColumn, EdgeModelDefinition } from '../../../shared/api/contracts/data-api';
-import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { formatActionError } from '../lib/dialogMessage';
 import {
   useEdgeModelQuery,
   useImportEdgeModelMutation,
@@ -34,12 +36,17 @@ type DesignerToast = { type: 'success' | 'error'; text: string } | null;
 
 export function useEdgeModelDesignerInstance(context: EdgeModelDesignerLaunchContext) {
   const queryClient = useQueryClient();
+  const t = useOptionalCultureT();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const locale = useOptionalCulture()?.locale ?? 'en-US';
   const isControlPlaneObject = context.row.isControlPlaneLocked;
   const [draftColumns, setDraftColumns] = useState<EdgeModelColumn[]>([]);
   const [protectedColumnNames, setProtectedColumnNames] = useState<ReadonlySet<string>>(() => new Set());
   const [resolvedModelId, setResolvedModelId] = useState<string | null>(null);
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const [bootstrapAttempt, setBootstrapAttempt] = useState(0);
   const [toast, setToast] = useState<DesignerToast>(null);
   const protectedColumnNamesRef = useRef<ReadonlySet<string>>(new Set());
 
@@ -115,7 +122,7 @@ export function useEdgeModelDesignerInstance(context: EdgeModelDesignerLaunchCon
 
         if (!modelId) {
           if (!importType) {
-            throw new Error('This object type cannot be designed.');
+            throw new Error(tRef.current('dataStudio.tableDesigner.unsupported'));
           }
 
           const imported = await importModelRef.current({
@@ -131,10 +138,7 @@ export function useEdgeModelDesignerInstance(context: EdgeModelDesignerLaunchCon
         }
       } catch (error) {
         if (!cancelled) {
-          const message = isApiError(error)
-            ? formatApiErrorMessage(error)
-            : (error instanceof Error ? error.message : 'Could not open table designer.');
-          setBootstrapError(message);
+          setBootstrapError(formatActionError(error, tRef.current, 'dataStudio.tableDesigner.loadFailed'));
         }
       } finally {
         if (!cancelled) {
@@ -154,6 +158,7 @@ export function useEdgeModelDesignerInstance(context: EdgeModelDesignerLaunchCon
     context.row.id,
     context.row.name,
     context.row.objectKind,
+    bootstrapAttempt,
   ]);
 
   useEffect(() => {
@@ -166,7 +171,8 @@ export function useEdgeModelDesignerInstance(context: EdgeModelDesignerLaunchCon
   }, [modelQuery.data, syncProtectedFromModel]);
 
   useEffect(() => {
-    if (!toast) {
+    // A failure stays until the next action, so its reason is not missed.
+    if (toast?.type !== 'success') {
       return;
     }
 
@@ -313,27 +319,29 @@ export function useEdgeModelDesignerInstance(context: EdgeModelDesignerLaunchCon
       return;
     }
 
+    setToast(null);
     try {
       const refreshed = await refreshModelMutation.mutateAsync(resolvedModelId);
       syncProtectedFromModel(refreshed);
       setDraftColumns(refreshed.columns.map((column) => ({ ...column })));
       setToast({
         type: 'success',
-        text: 'Model columns refreshed from the database.',
+        text: t('dataStudio.tableDesigner.synced'),
       });
     } catch (error) {
-      const message = isApiError(error)
-        ? formatApiErrorMessage(error)
-        : (error instanceof Error ? error.message : 'Refresh failed.');
-      setToast({ type: 'error', text: message });
+      setToast({ type: 'error', text: formatActionError(error, t, 'dataStudio.tableDesigner.syncFailed') });
     }
-  }, [refreshModelMutation, resolvedModelId, syncProtectedFromModel]);
+  }, [refreshModelMutation, resolvedModelId, syncProtectedFromModel, t]);
 
   const saveDesigner = useCallback(async () => {
-    if (!resolvedModelId || draftColumns.length === 0 || modelQuery.data?.readOnly) {
+    // Without the loaded model the draft holds only new columns; saving it would drop the rest.
+    if (!resolvedModelId || draftColumns.length === 0 || !modelQuery.data || modelQuery.data.readOnly) {
       return;
     }
 
+    const countText = (key: string, count: number) => (
+      interpolateOperationsTemplate(t(key), { count: count.toLocaleString(locale) })
+    );
     const newColumnNames = draftColumns
       .filter((column) => !liveFields.some((field) => field.name === column.name))
       .map((column) => column.name);
@@ -341,6 +349,7 @@ export function useEdgeModelDesignerInstance(context: EdgeModelDesignerLaunchCon
       .filter((field) => !draftColumns.some((column) => column.name === field.name))
       .map((field) => field.name);
 
+    setToast(null);
     try {
       const saved = await patchModelMutation.mutateAsync({
         modelId: resolvedModelId,
@@ -356,35 +365,45 @@ export function useEdgeModelDesignerInstance(context: EdgeModelDesignerLaunchCon
         ),
       });
 
-      const parts: string[] = ['Table model saved.'];
+      const parts: string[] = [t('dataStudio.tableDesigner.saved')];
       if (newColumnNames.length > 0) {
-        parts.push(`Added ${newColumnNames.length} column(s) to the database.`);
+        parts.push(countText('dataStudio.tableDesigner.columnsAdded', newColumnNames.length));
       }
       if (removedColumnNames.length > 0) {
-        parts.push(`Dropped ${removedColumnNames.length} column(s) from the database.`);
+        parts.push(countText('dataStudio.tableDesigner.columnsDropped', removedColumnNames.length));
       }
       setToast({
         type: 'success',
         text: parts.join(' '),
       });
     } catch (error) {
-      const message = isApiError(error)
-        ? formatApiErrorMessage(error)
-        : (error instanceof Error ? error.message : 'Save failed.');
-      setToast({ type: 'error', text: message });
+      setToast({ type: 'error', text: formatActionError(error, t, 'dataStudio.tableDesigner.saveFailed') });
     }
   }, [
     context.dataSourceId,
     context.row.name,
     draftColumns,
     liveFields,
-    modelQuery.data?.readOnly,
+    locale,
+    modelQuery.data,
     objectType,
     patchModelMutation,
     queryClient,
     resolvedModelId,
     syncProtectedFromModel,
+    t,
   ]);
+
+  const modelError = modelQuery.isError && !modelQuery.data
+    ? formatActionError(modelQuery.error, t, 'dataStudio.tableDesigner.loadFailed')
+    : null;
+  const retryLoad = () => {
+    if (bootstrapError) {
+      setBootstrapAttempt((current) => current + 1);
+      return;
+    }
+    void modelQuery.refetch();
+  };
 
   return {
     context,
@@ -395,7 +414,9 @@ export function useEdgeModelDesignerInstance(context: EdgeModelDesignerLaunchCon
     draftColumns,
     nativeTypeOptions,
     availableDbFields,
-    bootstrapError,
+    loadError: bootstrapError ?? modelError,
+    retryLoad,
+    isRetryingLoad: isBootstrapping || modelQuery.isFetching,
     isBootstrapping,
     isLoading: isBootstrapping || modelQuery.isLoading || liveFieldsQuery.isLoading,
     isSaving: patchModelMutation.isPending,

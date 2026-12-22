@@ -109,6 +109,11 @@ export const dashboardCanvasPersonalizationSchema = z.object({
     w: z.number().int().positive(),
     h: z.number().int().positive(),
   }).strict()).default({}),
+  /** Where the user dragged each widget (grid columns and rows). */
+  positions: z.record(z.string(), z.object({
+    x: z.number().int().nonnegative(),
+    y: z.number().int().nonnegative(),
+  }).strict()).default({}),
   variantSelections: z.record(z.string(), z.string()).default({}),
   userWidgets: z.array(dashboardUserWidgetSchema).default([]),
   savedViews: z.array(dashboardSavedViewSchema).default([]),
@@ -121,6 +126,7 @@ export const emptyDashboardCanvasPersonalization = (): DashboardCanvasPersonaliz
   hiddenNodeIds: [],
   order: [],
   sizes: {},
+  positions: {},
   variantSelections: {},
   userWidgets: [],
   savedViews: [],

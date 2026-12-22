@@ -271,7 +271,7 @@ const BASE_COMPONENTS_SECTION_GUIDE_HINTS: Record<SectionId, string> = {
   'edit-view': 'Record create, edit, and view forms: main fields plus an optional side panel (inspector wash, ghost splitter, placement, pin, title). Dialog header and footer chrome is configurable. View is read-only with no submit. CRUD Set dialogs can point at a designed Edit / View.',
   chart: 'Chart host for numeric series on dashboards and reports.',
   kanban: 'Board columns and cards for status workflows.',
-  spreadsheet: 'Excel-like workbook host with sheets, formulas, and a curated action API.',
+  spreadsheet: 'Excel-like spreadsheet host with sheets, formulas, and a curated action API.',
   map: 'Map host for geographic points and regions.',
   codes: 'QR and barcode display and scan samples.',
   'media-players': 'Audio and video playback hosts.',

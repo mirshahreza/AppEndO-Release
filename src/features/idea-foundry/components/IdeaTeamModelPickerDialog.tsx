@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bot, Check, Plus, X } from 'lucide-react';
+import { Bot, Plus, X } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import type { IdeaTeamModel } from '../../../shared/api/contracts/idea-foundry/types';
 import {
   AppButton,
@@ -7,7 +9,14 @@ import {
   DIALOG_NESTED_BACKDROP_Z_CLASS,
 } from '../../../shared/ui';
 import { cn } from '../../../lib/utils';
+import { PickerSelectRow } from '../../../shared/ui/PickerSelectRow';
 import { ideaToneChipClass, resolveIdeaModelProviderChrome } from '../ideaFoundryCatalog';
+import {
+  BORDER_DEFAULT_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type IdeaTeamModelPickerDialogProps = {
   open: boolean;
@@ -20,12 +29,15 @@ type IdeaTeamModelPickerDialogProps = {
 
 export const IdeaTeamModelPickerDialog: React.FC<IdeaTeamModelPickerDialogProps> = ({
   open,
-  title = 'Select models',
+  title,
   multiple = true,
   models,
   onClose,
   onPick,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
+  const dialogTitle = title ?? t('ideaFoundry.picker.addModels');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -64,10 +76,11 @@ export const IdeaTeamModelPickerDialog: React.FC<IdeaTeamModelPickerDialogProps>
     <CreateEditModalShell
       size="lg"
       backdropClassName={DIALOG_NESTED_BACKDROP_Z_CLASS}
+      ariaLabel={dialogTitle}
       title={(
         <span className="flex min-w-0 items-center gap-2">
-          <Bot className="h-3.5 w-3.5 text-slate-500" aria-hidden />
-          <span className="truncate">{title}</span>
+          <Bot className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden />
+          <span className="truncate">{dialogTitle}</span>
         </span>
       )}
       onClose={onClose}
@@ -76,25 +89,25 @@ export const IdeaTeamModelPickerDialog: React.FC<IdeaTeamModelPickerDialogProps>
         <>
           <AppButton intent="cancel" size="sm" onClick={onClose}>
             <X className="h-3.5 w-3.5" />
-            Cancel
+            {t('actions.cancel')}
           </AppButton>
           {multiple ? (
             <AppButton intent="primary" size="sm" disabled={selectedIds.size === 0} onClick={handleAdd}>
               <Plus className="h-3.5 w-3.5" />
-              Add{selectedIds.size > 0 ? ` (${selectedIds.size})` : ''}
+              {selectedIds.size > 0
+                ? interpolateOperationsTemplate(t('ideaFoundry.picker.addCount'), { count: selectedIds.size.toLocaleString(locale) })
+                : t('ideaFoundry.picker.add')}
             </AppButton>
           ) : null}
         </>
       )}
     >
       {sorted.length === 0 ? (
-        <div className="flex h-40 items-center justify-center text-sm text-slate-500">
-          {multiple
-            ? 'Every enabled model is already on this idea.'
-            : 'No other models to choose as lead.'}
+        <div className={cn('flex h-40 items-center justify-center text-sm', TEXT_MUTED_CLASS)}>
+          {t(multiple ? 'ideaFoundry.picker.allModelsAdded' : 'ideaFoundry.picker.noLeadModels')}
         </div>
       ) : (
-        <ul className="max-h-[22rem] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+        <ul className={cn('max-h-[22rem] divide-y overflow-y-auto rounded-md border', DIVIDE_SUBTLE_CLASS, BORDER_DEFAULT_CLASS)}>
           {sorted.map((model) => {
             const selected = selectedIds.has(model.id);
             const chrome = resolveIdeaModelProviderChrome(model);
@@ -102,30 +115,16 @@ export const IdeaTeamModelPickerDialog: React.FC<IdeaTeamModelPickerDialogProps>
             const version = model.modelId?.trim() || null;
             return (
               <li key={model.id}>
-                <button
-                  type="button"
-                  onClick={() => toggle(model.id)}
-                  className={cn(
-                    'flex w-full items-center gap-3 px-3 py-2.5 text-start transition-colors',
-                    selected ? 'bg-indigo-50/80' : 'hover:bg-slate-50',
-                  )}
+                <PickerSelectRow
+                  multiple={multiple}
+                  selected={selected}
+                  label={model.name}
+                  onToggle={() => toggle(model.id)}
+                  className="px-3"
                 >
-                  {multiple ? (
-                    <span
-                      className={cn(
-                        'flex h-5 w-5 shrink-0 items-center justify-center rounded border',
-                        selected
-                          ? 'border-indigo-500 bg-indigo-500 text-white'
-                          : 'border-slate-300 bg-white text-transparent',
-                      )}
-                      aria-hidden
-                    >
-                      <Check className="h-3 w-3" />
-                    </span>
-                  ) : null}
                   <span
                     className={cn(
-                      'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border',
+                      'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border',
                       ideaToneChipClass(chrome.tone),
                     )}
                     aria-hidden
@@ -133,12 +132,12 @@ export const IdeaTeamModelPickerDialog: React.FC<IdeaTeamModelPickerDialogProps>
                     <Icon className="h-4 w-4" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-slate-800">{model.name}</span>
-                    <span className="mt-0.5 block truncate text-xs text-slate-500">
-                      {chrome.label}{version ? ` · ${version}` : ''}
+                    <span className={cn('block truncate text-sm font-semibold', TEXT_STRONG_CLASS)}><bdi>{model.name}</bdi></span>
+                    <span className={cn('mt-0.5 block truncate text-xs', TEXT_MUTED_CLASS)}>
+                      <bdi>{chrome.label}{version ? ` · ${version}` : ''}</bdi>
                     </span>
                   </span>
-                </button>
+                </PickerSelectRow>
               </li>
             );
           })}

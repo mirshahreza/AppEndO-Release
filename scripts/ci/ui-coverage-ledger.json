@@ -6,1327 +6,3473 @@
       "id": "confirm:src/components/endo-panel/ChatHistoryPanel.tsx",
       "kind": "confirm",
       "source": "src/components/endo-panel/ChatHistoryPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-h-w2-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-h-w2-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-h-w2-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/base-components/confirm/ConfirmBaseComponentsWorkspace.tsx",
       "kind": "confirm",
       "source": "src/features/base-components/confirm/ConfirmBaseComponentsWorkspace.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/base-component-samples/confirm-r1-1280.png",
+          "phone": "workspace/ui-review/screenshots/base-component-samples/confirm-r1-375.png",
+          "ir": "workspace/ui-review/screenshots/base-component-samples/confirm-r1-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/base-info/components/BaseInfoDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/base-info/components/BaseInfoDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-h-w2-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-h-w2-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-h-w2-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/cache/components/CacheFlushConfirmModal.tsx",
       "kind": "confirm",
       "source": "src/features/cache/components/CacheFlushConfirmModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-h-w2-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-h-w2-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-h-w2-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/chat-history/components/ChatHistoryDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/chat-history/components/ChatHistoryDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-delete-r5-1207-live-refused.png",
+          "phone": "workspace/ui-review/screenshots/confirm-delete-r5-375-ir-a.png",
+          "ir": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-a.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/data-sources/components/DataSourceDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/data-sources/components/DataSourceDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-h-w2-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-h-w2-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-h-w2-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/data-studio/components/DeleteDataApiDialog.tsx",
       "kind": "confirm",
       "source": "src/features/data-studio/components/DeleteDataApiDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-b.png",
+          "phone": "workspace/ui-review/screenshots/confirm-delete-r5-375-ir-d.png",
+          "ir": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-b.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/data-studio/components/DeleteSchemaObjectDialog.tsx",
       "kind": "confirm",
       "source": "src/features/data-studio/components/DeleteSchemaObjectDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-a.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-a.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-a.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/data-studio/components/EdgeModelDatasheetPanel.tsx",
       "kind": "confirm",
       "source": "src/features/data-studio/components/EdgeModelDatasheetPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-j-w3-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-j-w3-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-j-w3-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/data-studio/components/EdgeModelRelationsPanel.tsx",
       "kind": "confirm",
       "source": "src/features/data-studio/components/EdgeModelRelationsPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-j-w3-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-j-w3-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-j-w3-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/data-studio/components/TruncateTableDialog.tsx",
       "kind": "confirm",
       "source": "src/features/data-studio/components/TruncateTableDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-b.png",
+          "phone": "workspace/ui-review/screenshots/confirm-delete-r5-375-ir-e.png",
+          "ir": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-b.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/db-enrichment/components/DbEnrichmentVerifiedQueriesPanel.tsx",
       "kind": "confirm",
       "source": "src/features/db-enrichment/components/DbEnrichmentVerifiedQueriesPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/db-enrichment/verified-delete-1280.png",
+          "phone": "workspace/ui-review/screenshots/db-enrichment/route-375.png",
+          "ir": "workspace/ui-review/screenshots/db-enrichment/route-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/jobs/components/JobCancelModal.tsx",
       "kind": "confirm",
       "source": "src/features/jobs/components/JobCancelModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-h-w2-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-h-w2-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-h-w2-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
-      "id": "confirm:src/features/libraries/components/LibrariesPageView.tsx",
+      "id": "confirm:src/features/libraries/components/LibraryUninstallModal.tsx",
       "kind": "confirm",
-      "source": "src/features/libraries/components/LibrariesPageView.tsx",
-      "status": "open"
+      "source": "src/features/libraries/components/LibraryUninstallModal.tsx",
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-b.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-e.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-b.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/org-geo/components/OrgGeoDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/org-geo/components/OrgGeoDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-a.png",
+          "phone": "workspace/ui-review/screenshots/confirm-delete-r5-375-ir-a.png",
+          "ir": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-a.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/packages/components/PackageDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/packages/components/PackageDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-a.png",
+          "phone": "workspace/ui-review/screenshots/confirm-delete-r5-375-ir-a.png",
+          "ir": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-a.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/packages/components/PackageFailureDialog.tsx",
       "kind": "confirm",
       "source": "src/features/packages/components/PackageFailureDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-h-w2-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-h-w2-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-h-w2-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/packages/components/PackageUninstallModal.tsx",
       "kind": "confirm",
       "source": "src/features/packages/components/PackageUninstallModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-b.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-f.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-failures.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/platform-portals/components/PortalDeleteConfirmModal.tsx",
       "kind": "confirm",
       "source": "src/features/platform-portals/components/PortalDeleteConfirmModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-a.png",
+          "phone": "workspace/ui-review/screenshots/confirm-delete-r5-375-ir-b.png",
+          "ir": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-a.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/record-policy/components/RecordPolicyNameDialog.tsx",
       "kind": "confirm",
       "source": "src/features/record-policy/components/RecordPolicyNameDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-b.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-g.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r3-1500-ir-fixes.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/roles/components/RoleDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/roles/components/RoleDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-a.png",
+          "phone": "workspace/ui-review/screenshots/confirm-delete-r5-375-ir-b.png",
+          "ir": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-a.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/scheduled-tasks/components/ScheduledTaskDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/scheduled-tasks/components/ScheduledTaskDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-h-w2-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-h-w2-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-h-w2-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/server-functions/components/ServerFunctionDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/server-functions/components/ServerFunctionDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-b.png",
+          "phone": "workspace/ui-review/screenshots/confirm-delete-r5-375-ir-b.png",
+          "ir": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-b.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/settings/components/PwaApplyIconScopeDialog.tsx",
       "kind": "confirm",
       "source": "src/features/settings/components/PwaApplyIconScopeDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-h-w2-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-h-w2-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-h-w2-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/settings/components/aiModels/AiModelDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/settings/components/aiModels/AiModelDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-c.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-h.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-c.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/settings/components/aiModels/AiProviderDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/settings/components/aiModels/AiProviderDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-b.png",
+          "phone": "workspace/ui-review/screenshots/confirm-delete-r5-375-ir-c.png",
+          "ir": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-b.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/settings/components/cultures/CultureDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/settings/components/cultures/CultureDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-b.png",
+          "phone": "workspace/ui-review/screenshots/confirm-delete-r5-375-ir-d.png",
+          "ir": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-b.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/settings/components/mcpServers/McpServerDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/settings/components/mcpServers/McpServerDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-c.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-h.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-c.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/settings/components/messaging/ChannelDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/settings/components/messaging/ChannelDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-h-w2-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-h-w2-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-h-w2-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/settings/components/platformTransfer/PlatformTransferSettingsSection.tsx",
       "kind": "confirm",
       "source": "src/features/settings/components/platformTransfer/PlatformTransferSettingsSection.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-h-w2-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-h-w2-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-h-w2-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/settings/components/settingsAttributes/SettingsAttributeDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/settings/components/settingsAttributes/SettingsAttributeDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-b.png",
+          "phone": "workspace/ui-review/screenshots/confirm-delete-r5-375-ir-c.png",
+          "ir": "workspace/ui-review/screenshots/confirm-delete-r3-1656-ir-b.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
+    },
+    {
+      "id": "confirm:src/features/settings/components/webFonts/WebFontsSection.tsx",
+      "kind": "confirm",
+      "source": "src/features/settings/components/webFonts/WebFontsSection.tsx",
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-h-w2-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-h-w2-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-h-w2-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/sql-console/SqlConsoleSidebar.tsx",
       "kind": "confirm",
       "source": "src/features/sql-console/SqlConsoleSidebar.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-h-w2-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-h-w2-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-h-w2-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/users/components/UserDeleteConfirmModal.tsx",
       "kind": "confirm",
       "source": "src/features/users/components/UserDeleteConfirmModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-c.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-g.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-c.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/users/components/UserLockConfirmModal.tsx",
       "kind": "confirm",
       "source": "src/features/users/components/UserLockConfirmModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-c.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-g.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-c.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/work-items/components/PersonalInboxFolderManageDialog.tsx",
       "kind": "confirm",
       "source": "src/features/work-items/components/PersonalInboxFolderManageDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-i-w1-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-i-w1-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-i-w1-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/work-items/components/PersonalInboxItemDeleteButton.tsx",
       "kind": "confirm",
       "source": "src/features/work-items/components/PersonalInboxItemDeleteButton.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-i-w1-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-i-w1-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-i-w1-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/work-items/components/PersonalInboxWorkspace.tsx",
       "kind": "confirm",
       "source": "src/features/work-items/components/PersonalInboxWorkspace.tsx",
-      "status": "open"
-    },
-    {
-      "id": "confirm:src/features/workbooks/components/WorkbooksWorkspace.tsx",
-      "kind": "confirm",
-      "source": "src/features/workbooks/components/WorkbooksWorkspace.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/my-inbox-bulk/confirm-r1-1280.png",
+          "phone": "workspace/ui-review/screenshots/my-inbox-bulk/confirm-r2-375.png",
+          "ir": "workspace/ui-review/screenshots/my-inbox-bulk/confirm-r1-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/workflows/components/ValidationPublishPanel.tsx",
       "kind": "confirm",
       "source": "src/features/workflows/components/ValidationPublishPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-b.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-d.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r3-1500-ir-fixes.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/workflows/components/WorkflowDeadLettersPanel.tsx",
       "kind": "confirm",
       "source": "src/features/workflows/components/WorkflowDeadLettersPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-a.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-c.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-a.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/workflows/components/WorkflowDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/features/workflows/components/WorkflowDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-a.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-b.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-a.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/workflows/components/WorkflowEditorWorkspace.tsx",
       "kind": "confirm",
       "source": "src/features/workflows/components/WorkflowEditorWorkspace.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-i-w1-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-i-w1-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-i-w1-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/workflows/components/WorkflowInstanceInspectPanel.tsx",
       "kind": "confirm",
       "source": "src/features/workflows/components/WorkflowInstanceInspectPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-i-w1-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-i-w1-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-i-w1-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/workflows/components/WorkflowPublishedSwitch.tsx",
       "kind": "confirm",
       "source": "src/features/workflows/components/WorkflowPublishedSwitch.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-a.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-d.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-failures.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/workflows/components/WorkflowSecretReferencesPanel.tsx",
       "kind": "confirm",
       "source": "src/features/workflows/components/WorkflowSecretReferencesPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-a.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-c.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-a.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/features/workflows/components/WorkflowStartSettingsPanel.tsx",
       "kind": "confirm",
       "source": "src/features/workflows/components/WorkflowStartSettingsPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-a.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-c.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-a.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/shared/platform-navigations/NavigationDeleteModal.tsx",
       "kind": "confirm",
       "source": "src/shared/platform-navigations/NavigationDeleteModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/confirm-group2-r2-1500-us-c.png",
+          "phone": "workspace/ui-review/screenshots/confirm-group2-r2-390-ir-h.png",
+          "ir": "workspace/ui-review/screenshots/confirm-group2-r2-1500-ir-c.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/shared/ui/UiContextChatPanel.tsx",
       "kind": "confirm",
       "source": "src/shared/ui/UiContextChatPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-j-w3-us-7.png",
+          "phone": "workspace/ui-review/screenshots/dlg-j-w3-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-j-w3-ir-7.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/shared/ui/ai-field-assist/AiCustomPromptDialog.tsx",
       "kind": "confirm",
       "source": "src/shared/ui/ai-field-assist/AiCustomPromptDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-j-w3-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-j-w3-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-j-w3-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/shared/ui/ai-field-assist/AiEditPreviewDialog.tsx",
       "kind": "confirm",
       "source": "src/shared/ui/ai-field-assist/AiEditPreviewDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-j-w3-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-j-w3-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-j-w3-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "confirm:src/shared/ui/ai-field-assist/AiFormFillDialog.tsx",
       "kind": "confirm",
       "source": "src/shared/ui/ai-field-assist/AiFormFillDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-j-w3-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-j-w3-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-j-w3-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/app/platform/ProductPortalEditorDialog.tsx",
       "kind": "dialog",
       "source": "src/app/platform/ProductPortalEditorDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app3-r5-us-8.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app3-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app3-r5-ir-8.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/components/AboutAppModal.tsx",
       "kind": "dialog",
       "source": "src/components/AboutAppModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/components/about/AboutChangelogDialog.tsx",
       "kind": "dialog",
       "source": "src/components/about/AboutChangelogDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/components/endo-panel/ChatConfirmModals.tsx",
       "kind": "dialog",
       "source": "src/components/endo-panel/ChatConfirmModals.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/components/profile/ProfileAccountModals.tsx",
       "kind": "dialog",
       "source": "src/components/profile/ProfileAccountModals.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/components/profile/ProfileActiveSessions.tsx",
       "kind": "dialog",
       "source": "src/components/profile/ProfileActiveSessions.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/components/profile/ProfilePreferencesModal.tsx",
       "kind": "dialog",
       "source": "src/components/profile/ProfilePreferencesModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app3-r5-us-8.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app3-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app3-r5-ir-8.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/domain/component-designer/DesignerRuntimeDashboardCanvas.tsx",
       "kind": "dialog",
       "source": "src/domain/component-designer/DesignerRuntimeDashboardCanvas.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/domain/component-designer/runtimeRenderer.tsx",
       "kind": "dialog",
       "source": "src/domain/component-designer/runtimeRenderer.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-n-r8-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-n-r8-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-n-r8-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/access-assistant/components/PageLoadProfileDialog.tsx",
       "kind": "dialog",
       "source": "src/features/access-assistant/components/PageLoadProfileDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/access-assistant/inlineTranslation/InlineTranslationEditDialog.tsx",
       "kind": "dialog",
       "source": "src/features/access-assistant/inlineTranslation/InlineTranslationEditDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/api-talk/ApiTalkModals.tsx",
       "kind": "dialog",
       "source": "src/features/api-talk/ApiTalkModals.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/base-components/components/BaseComponentsConfigDialog.tsx",
       "kind": "dialog",
       "source": "src/features/base-components/components/BaseComponentsConfigDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/base-components/components/BaseComponentsUsageButton.tsx",
       "kind": "dialog",
       "source": "src/features/base-components/components/BaseComponentsUsageButton.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/base-components/create-edit/CreateEditBaseComponentsWorkspace.tsx",
       "kind": "dialog",
       "source": "src/features/base-components/create-edit/CreateEditBaseComponentsWorkspace.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/base-component-samples/create-edit-r1-1280.png",
+          "phone": "workspace/ui-review/screenshots/base-component-samples/create-edit-r1-375.png",
+          "ir": "workspace/ui-review/screenshots/base-component-samples/create-edit-r1-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/base-components/dialog/DialogBaseComponentsWorkspace.tsx",
       "kind": "dialog",
       "source": "src/features/base-components/dialog/DialogBaseComponentsWorkspace.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/base-component-samples/dialog-r2-1280.png",
+          "phone": "workspace/ui-review/screenshots/base-component-samples/dialog-r2-375.png",
+          "ir": "workspace/ui-review/screenshots/base-component-samples/dialog-r2-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/base-components/edit-view/EditViewBaseComponentsWorkspace.tsx",
       "kind": "dialog",
       "source": "src/features/base-components/edit-view/EditViewBaseComponentsWorkspace.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/base-component-samples/edit-view-r2-1280.png",
+          "phone": "workspace/ui-review/screenshots/base-component-samples/edit-view-r2-375.png",
+          "ir": "workspace/ui-review/screenshots/base-component-samples/edit-view-r2-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/base-info/components/BaseInfoFormModal.tsx",
       "kind": "dialog",
       "source": "src/features/base-info/components/BaseInfoFormModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/cache/components/CacheViewModal.tsx",
       "kind": "dialog",
       "source": "src/features/cache/components/CacheViewModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/chat-history/components/ChatHistoryViewModal.tsx",
       "kind": "dialog",
       "source": "src/features/chat-history/components/ChatHistoryViewModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/chat-history/components/ProposalOutcomesModal.tsx",
       "kind": "dialog",
       "source": "src/features/chat-history/components/ProposalOutcomesModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/component-designer/components/InspectorPropDialogField.tsx",
       "kind": "dialog",
       "source": "src/features/component-designer/components/InspectorPropDialogField.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/component-designer/components/dialogs/DesignerDeleteComponentDialog.tsx",
       "kind": "dialog",
       "source": "src/features/component-designer/components/dialogs/DesignerDeleteComponentDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/component-designer/components/dialogs/DesignerDraftDialog.tsx",
       "kind": "dialog",
       "source": "src/features/component-designer/components/dialogs/DesignerDraftDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/component-designer/components/dialogs/DesignerTagsDialog.tsx",
       "kind": "dialog",
       "source": "src/features/component-designer/components/dialogs/DesignerTagsDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/component-designer/components/dialogs/DesignerUnsavedChangesDialog.tsx",
       "kind": "dialog",
       "source": "src/features/component-designer/components/dialogs/DesignerUnsavedChangesDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/component-designer/components/dialogs/DesignerUnusedComponentsDialog.tsx",
       "kind": "dialog",
       "source": "src/features/component-designer/components/dialogs/DesignerUnusedComponentsDialog.tsx",
-      "status": "open"
-    },
-    {
-      "id": "dialog:src/features/component-designer/components/dialogs/NewLayoutDialog.tsx",
-      "kind": "dialog",
-      "source": "src/features/component-designer/components/dialogs/NewLayoutDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/dashboard/components/DashboardAddShortcutModal.tsx",
       "kind": "dialog",
       "source": "src/features/dashboard/components/DashboardAddShortcutModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app3-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app3-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app3-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-sources/components/DataSourceFormModal.tsx",
       "kind": "dialog",
       "source": "src/features/data-sources/components/DataSourceFormModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/ConfigureDataApiDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/ConfigureDataApiDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/ConfigureFunctionApiDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/ConfigureFunctionApiDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/CreateSchemaObjectDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/CreateSchemaObjectDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/DataApiFieldEnrichmentDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/DataApiFieldEnrichmentDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/EdgeModelAssociationDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/EdgeModelAssociationDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-8.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-8.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/EdgeModelBelongsToAttachedFieldsEditor.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/EdgeModelBelongsToAttachedFieldsEditor.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/EdgeModelColumnNamePromptDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/EdgeModelColumnNamePromptDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/EdgeModelModelerDependenciesDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/EdgeModelModelerDependenciesDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/EdgeModelModelerGeneralEditDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/EdgeModelModelerGeneralEditDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/EdgeModelModelerIdentityDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/EdgeModelModelerIdentityDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/EdgeModelModelerQuerySurfacesDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/EdgeModelModelerQuerySurfacesDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/EdgeModelSemanticDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/EdgeModelSemanticDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/QuerySurfacePresetEditDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/QuerySurfacePresetEditDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-7.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-7.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/RelationsConvertNatureDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/RelationsConvertNatureDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-8.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-8.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/RelationsCreateThroughTableDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/RelationsCreateThroughTableDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-8.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-8.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/RelationsPhysicalRelationDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/RelationsPhysicalRelationDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-9.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-9.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/RelationsPhysicalRulesDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/RelationsPhysicalRulesDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-9.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-9.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/SyncModelsDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/SyncModelsDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-9.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-6.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-9.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/data-studio/components/VerifiedQueriesDialog.tsx",
       "kind": "dialog",
       "source": "src/features/data-studio/components/VerifiedQueriesDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-9.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-6.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-9.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/db-enrichment/components/DataEnrichmentModal.tsx",
       "kind": "dialog",
       "source": "src/features/db-enrichment/components/DataEnrichmentModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/db-enrichment/enrich-1280.png",
+          "phone": "workspace/ui-review/screenshots/db-enrichment/route-375.png",
+          "ir": "workspace/ui-review/screenshots/db-enrichment/enrich-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/db-enrichment/components/DataEnrichmentQuestionsPanel.tsx",
       "kind": "dialog",
       "source": "src/features/db-enrichment/components/DataEnrichmentQuestionsPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/db-enrichment/questions-answer-1280.png",
+          "phone": "workspace/ui-review/screenshots/db-enrichment/route-375.png",
+          "ir": "workspace/ui-review/screenshots/db-enrichment/route-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/db-enrichment/components/DataSourceConfidenceGuideModal.tsx",
       "kind": "dialog",
       "source": "src/features/db-enrichment/components/DataSourceConfidenceGuideModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/db-enrichment/confidence-1280.png",
+          "phone": "workspace/ui-review/screenshots/db-enrichment/route-375.png",
+          "ir": "workspace/ui-review/screenshots/db-enrichment/route-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/db-enrichment/components/DbEnrichmentDomainDialog.tsx",
       "kind": "dialog",
       "source": "src/features/db-enrichment/components/DbEnrichmentDomainDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/db-enrichment/domain-1280.png",
+          "phone": "workspace/ui-review/screenshots/db-enrichment/route-375.png",
+          "ir": "workspace/ui-review/screenshots/db-enrichment/route-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/db-enrichment/components/DbEnrichmentQuerySuggestions.tsx",
       "kind": "dialog",
       "source": "src/features/db-enrichment/components/DbEnrichmentQuerySuggestions.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/db-enrichment/suggestion-1280.png",
+          "phone": "workspace/ui-review/screenshots/db-enrichment/route-375.png",
+          "ir": "workspace/ui-review/screenshots/db-enrichment/route-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/db-enrichment/components/DbEnrichmentSettingsModal.tsx",
       "kind": "dialog",
       "source": "src/features/db-enrichment/components/DbEnrichmentSettingsModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/db-enrichment/settings-1280.png",
+          "phone": "workspace/ui-review/screenshots/db-enrichment/route-375.png",
+          "ir": "workspace/ui-review/screenshots/db-enrichment/route-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/db-enrichment/components/DbEnrichmentTermDialog.tsx",
       "kind": "dialog",
       "source": "src/features/db-enrichment/components/DbEnrichmentTermDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/db-enrichment/term-1280.png",
+          "phone": "workspace/ui-review/screenshots/db-enrichment/route-375.png",
+          "ir": "workspace/ui-review/screenshots/db-enrichment/route-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/db-enrichment/components/GenerateDocumentationModal.tsx",
       "kind": "dialog",
       "source": "src/features/db-enrichment/components/GenerateDocumentationModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/db-enrichment/docs-1280.png",
+          "phone": "workspace/ui-review/screenshots/db-enrichment/route-375.png",
+          "ir": "workspace/ui-review/screenshots/db-enrichment/route-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/direct-messages/components/DirectMessageComposeDialog.tsx",
       "kind": "dialog",
       "source": "src/features/direct-messages/components/DirectMessageComposeDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/endo/components/ConnectionErrorDetailModal.tsx",
       "kind": "dialog",
       "source": "src/features/endo/components/ConnectionErrorDetailModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/endo/components/MyAssistantMemoryDialog.tsx",
       "kind": "dialog",
       "source": "src/features/endo/components/MyAssistantMemoryDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/feedback/components/FeedbackInboxFocusPanel.tsx",
       "kind": "dialog",
       "source": "src/features/feedback/components/FeedbackInboxFocusPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-i-w1-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-i-w1-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-i-w1-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/feedback/components/FeedbackPageCommentsDialog.tsx",
       "kind": "dialog",
       "source": "src/features/feedback/components/FeedbackPageCommentsDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app3-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app3-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app3-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/feedback/components/FeedbackTextTools.tsx",
       "kind": "dialog",
       "source": "src/features/feedback/components/FeedbackTextTools.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-i-w1-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-i-w1-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-i-w1-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/feedback/components/FeedbackTriageTools.tsx",
       "kind": "dialog",
       "source": "src/features/feedback/components/FeedbackTriageTools.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-i-w1-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-i-w1-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-i-w1-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/file-manager/components/FileManagerModals.tsx",
       "kind": "dialog",
       "source": "src/features/file-manager/components/FileManagerModals.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/file-manager/components/FileManagerStorageRootsDialog.tsx",
       "kind": "dialog",
       "source": "src/features/file-manager/components/FileManagerStorageRootsDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/idea-foundry/components/IdeaPersonPickerDialog.tsx",
       "kind": "dialog",
       "source": "src/features/idea-foundry/components/IdeaPersonPickerDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/idea-foundry/components/IdeaTeamModelPickerDialog.tsx",
       "kind": "dialog",
       "source": "src/features/idea-foundry/components/IdeaTeamModelPickerDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/in-app-notifications/components/InAppNotificationsPageView.tsx",
       "kind": "dialog",
       "source": "src/features/in-app-notifications/components/InAppNotificationsPageView.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/install/InstallProgressDialog.tsx",
       "kind": "dialog",
       "source": "src/features/install/InstallProgressDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/jobs/components/JobEnqueueModal.tsx",
       "kind": "dialog",
       "source": "src/features/jobs/components/JobEnqueueModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/libraries/components/LibraryInstallModal.tsx",
       "kind": "dialog",
       "source": "src/features/libraries/components/LibraryInstallModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/logs/components/LogDetailModal.tsx",
       "kind": "dialog",
       "source": "src/features/logs/components/LogDetailModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/my-apis/components/MyApiTestModal.tsx",
       "kind": "dialog",
       "source": "src/features/my-apis/components/MyApiTestModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/org-geo/components/OrgGeoChartSettingsDialog.tsx",
       "kind": "dialog",
       "source": "src/features/org-geo/components/OrgGeoChartSettingsDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/org-geo/components/OrgGeoFormModal.tsx",
       "kind": "dialog",
       "source": "src/features/org-geo/components/OrgGeoFormModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/org-geo/components/OrgGeoPersonPickerDialog.tsx",
       "kind": "dialog",
       "source": "src/features/org-geo/components/OrgGeoPersonPickerDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/org-geo/components/OrgGeoRolePickerDialog.tsx",
       "kind": "dialog",
       "source": "src/features/org-geo/components/OrgGeoRolePickerDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/packages/components/PackageBuilderModal.tsx",
       "kind": "dialog",
       "source": "src/features/packages/components/PackageBuilderModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app3-r5-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app3-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app3-r5-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/packages/components/PackageDeploymentProposalModal.tsx",
       "kind": "dialog",
       "source": "src/features/packages/components/PackageDeploymentProposalModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/packages/components/PackageDetailModal.tsx",
       "kind": "dialog",
       "source": "src/features/packages/components/PackageDetailModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/packages/components/PackageInstallModal.tsx",
       "kind": "dialog",
       "source": "src/features/packages/components/PackageInstallModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/packages/components/PackageRepackDiffModal.tsx",
       "kind": "dialog",
       "source": "src/features/packages/components/PackageRepackDiffModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/packages/components/PackageRepairModal.tsx",
       "kind": "dialog",
       "source": "src/features/packages/components/PackageRepairModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/platform-navigations/components/NavigationsPageView.tsx",
       "kind": "dialog",
       "source": "src/features/platform-navigations/components/NavigationsPageView.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/platform-navigations/components/dialogs/NavigationComponentPickerDialog.tsx",
       "kind": "dialog",
       "source": "src/features/platform-navigations/components/dialogs/NavigationComponentPickerDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/platform-portals/components/PortalsPageView.tsx",
       "kind": "dialog",
       "source": "src/features/platform-portals/components/PortalsPageView.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app3-r5-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app3-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app3-r5-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/record-events/components/RecordEventDetailModal.tsx",
       "kind": "dialog",
       "source": "src/features/record-events/components/RecordEventDetailModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/record-policy/EdgeModelModelerRecordPoliciesDialog.tsx",
       "kind": "dialog",
       "source": "src/features/record-policy/EdgeModelModelerRecordPoliciesDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-7.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-7.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/roles/components/RoleAttributesModal.tsx",
       "kind": "dialog",
       "source": "src/features/roles/components/RoleAttributesModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/roles/components/RoleCreateModal.tsx",
       "kind": "dialog",
       "source": "src/features/roles/components/RoleCreateModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/roles/components/RoleEditModal.tsx",
       "kind": "dialog",
       "source": "src/features/roles/components/RoleEditModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/roles/components/RoleMcpAccessModal.tsx",
       "kind": "dialog",
       "source": "src/features/roles/components/RoleMcpAccessModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/scheduled-tasks/components/CronDesignerDialog.tsx",
       "kind": "dialog",
       "source": "src/features/scheduled-tasks/components/CronDesignerDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/scheduled-tasks/components/ScheduledTaskFormModal.tsx",
       "kind": "dialog",
       "source": "src/features/scheduled-tasks/components/ScheduledTaskFormModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-6.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/server-functions/components/ServerFunctionUnusedDialog.tsx",
       "kind": "dialog",
       "source": "src/features/server-functions/components/ServerFunctionUnusedDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-6.png",
+          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/server-functions/components/ServerFunctionsPageView.tsx",
       "kind": "dialog",
       "source": "src/features/server-functions/components/ServerFunctionsPageView.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app3-r5-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app3-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app3-r5-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/PwaIconPackPickerModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/PwaIconPackPickerModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/aiModels/AiAgentPreferencesModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/aiModels/AiAgentPreferencesModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/aiModels/AiBudgetsModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/aiModels/AiBudgetsModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/aiModels/AiChatPreferencesModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/aiModels/AiChatPreferencesModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/aiModels/AiCostDashboardModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/aiModels/AiCostDashboardModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/aiModels/AiModelFormModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/aiModels/AiModelFormModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/aiModels/AiModelPickerModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/aiModels/AiModelPickerModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/aiModels/AiProviderFormModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/aiModels/AiProviderFormModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/apiCatalog/ApiCatalogQuotasPanel.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/apiCatalog/ApiCatalogQuotasPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/cultures/CultureFormModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/cultures/CultureFormModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/cultures/CultureTranslationsModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/cultures/CultureTranslationsModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/identityProviders/IdentityProviderFormModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/identityProviders/IdentityProviderFormModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/mcpServers/McpBuiltinPackModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/mcpServers/McpBuiltinPackModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/mcpServers/McpHttpModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/mcpServers/McpHttpModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/mcpServers/McpInboundHostModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/mcpServers/McpInboundHostModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/mcpServers/McpServerFormModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/mcpServers/McpServerFormModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/mcpServers/McpWebSearchModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/mcpServers/McpWebSearchModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/messaging/ChannelEditorDialog.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/messaging/ChannelEditorDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/messaging/MessagingTestModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/messaging/MessagingTestModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/messaging/SmsRoutingModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/messaging/SmsRoutingModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/settings/components/settingsAttributes/SettingsAttributeFormModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/settingsAttributes/SettingsAttributeFormModal.tsx",
-      "status": "open"
-    },
-    {
-      "id": "dialog:src/features/settings/components/webFonts/WebFontsSection.tsx",
-      "kind": "dialog",
-      "source": "src/features/settings/components/webFonts/WebFontsSection.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-settings-r4-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-settings-r4-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-settings-r4-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/sql-console/SqlConsoleModals.tsx",
       "kind": "dialog",
       "source": "src/features/sql-console/SqlConsoleModals.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-data-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-data-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-data-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/users/components/UserAttributesModal.tsx",
       "kind": "dialog",
       "source": "src/features/users/components/UserAttributesModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/users/components/UserFormModal.tsx",
       "kind": "dialog",
       "source": "src/features/users/components/UserFormModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/users/components/UserRolesModal.tsx",
       "kind": "dialog",
       "source": "src/features/users/components/UserRolesModal.tsx",
-      "status": "open"
-    },
-    {
-      "id": "dialog:src/features/workbooks/components/WorkbookCreateModal.tsx",
-      "kind": "dialog",
-      "source": "src/features/workbooks/components/WorkbookCreateModal.tsx",
-      "status": "open"
-    },
-    {
-      "id": "dialog:src/features/workbooks/components/WorkbookSharePanel.tsx",
-      "kind": "dialog",
-      "source": "src/features/workbooks/components/WorkbookSharePanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/workflows/components/NodePropertiesFloatingPanel.tsx",
       "kind": "dialog",
       "source": "src/features/workflows/components/NodePropertiesFloatingPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/workflows/components/WorkflowDossierDialog.tsx",
       "kind": "dialog",
       "source": "src/features/workflows/components/WorkflowDossierDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/workflows/components/WorkflowExecuteFixtureDialog.tsx",
       "kind": "dialog",
       "source": "src/features/workflows/components/WorkflowExecuteFixtureDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/features/workflows/components/WorkflowsListPanel.tsx",
       "kind": "dialog",
       "source": "src/features/workflows/components/WorkflowsListPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-packages-r5-us-7.png",
+          "phone": "workspace/ui-review/screenshots/dlg-packages-r5-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-packages-r5-ir-7.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/notifications/SendMessageDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/notifications/SendMessageDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/packages/PackageWorkspaceAssetsPickerDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/packages/PackageWorkspaceAssetsPickerDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/personal-inbox/PersonalInboxCorrespondenceDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/personal-inbox/PersonalInboxCorrespondenceDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/server-functions/ServerFunctionPickerDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/server-functions/ServerFunctionPickerDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/AccessControlModal.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/AccessControlModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/AccessEntityPickerDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/AccessEntityPickerDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/ChangeReasonVocabManager.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/ChangeReasonVocabManager.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/ChatImageLightbox.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/ChatImageLightbox.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/CrudSet.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/CrudSet.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-8.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-8.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/CrudSetColumnList.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/CrudSetColumnList.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-j-w3-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-j-w3-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-j-w3-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/EntityFunctionAccessModal.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/EntityFunctionAccessModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-2.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-2.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/FormHelpEditDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/FormHelpEditDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/MarkdownEditDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/MarkdownEditDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/NavigationIconPickerDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/NavigationIconPickerDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/RecordEventHistoryDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/RecordEventHistoryDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-7.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-7.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/ServerFunctionHooksModal.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/ServerFunctionHooksModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/UiCommandPalette.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/UiCommandPalette.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-8.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-8.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/UiTreeSelect.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/UiTreeSelect.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-8.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-8.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/ai-field-assist/ContextVocabSemanticEditDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/ai-field-assist/ContextVocabSemanticEditDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/form-widgets/RelationFormWidgetControls.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/form-widgets/RelationFormWidgetControls.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-8.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-8.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/html-editor/HtmlEditDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/html-editor/HtmlEditDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/image-editor/ImageEditorModal.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/image-editor/ImageEditorModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/list-filter/ListFilterDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/list-filter/ListFilterDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-7.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-7.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/recordSubjectTimeline/RecordSubjectTimelineEventDetailDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/recordSubjectTimeline/RecordSubjectTimelineEventDetailDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-7.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-7.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/retention-control/RetentionControlDialog.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/retention-control/RetentionControlDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-7.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-7.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/shared/ui/userAdminPasswordModals.tsx",
       "kind": "dialog",
       "source": "src/shared/ui/userAdminPasswordModals.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-shared-r5-us-8.png",
+          "phone": "workspace/ui-review/screenshots/dlg-shared-r5-phone-5.png",
+          "ir": "workspace/ui-review/screenshots/dlg-shared-r5-ir-8.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "dialog:src/widgets/portal-navigations/PortalNavigationsModal.tsx",
       "kind": "dialog",
       "source": "src/widgets/portal-navigations/PortalNavigationsModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "inspector:src/features/idea-foundry/components/IdeaFoundryView.tsx",
       "kind": "inspector",
       "source": "src/features/idea-foundry/components/IdeaFoundryView.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-k-w3-us-13.png",
+          "phone": "workspace/ui-review/screenshots/dlg-k-w3-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-k-w3-ir-13.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/features/base-components/components/BaseComponentsConfigAccordion.tsx",
       "kind": "panel",
       "source": "src/features/base-components/components/BaseComponentsConfigAccordion.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/base-component-samples/dialog-r2-1280.png",
+          "phone": "workspace/ui-review/screenshots/base-component-samples/dialog-r2-375.png",
+          "ir": "workspace/ui-review/screenshots/base-component-samples/dialog-r2-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/features/base-components/floating-panel/FloatingPanelBaseComponentsWorkspace.tsx",
       "kind": "panel",
       "source": "src/features/base-components/floating-panel/FloatingPanelBaseComponentsWorkspace.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/base-component-samples/floating-panel-r1-1280.png",
+          "phone": "workspace/ui-review/screenshots/base-component-samples/floating-panel-r1-375.png",
+          "ir": "workspace/ui-review/screenshots/base-component-samples/floating-panel-r1-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/features/dashboard/components/DashboardWidgetCatalog.tsx",
       "kind": "panel",
       "source": "src/features/dashboard/components/DashboardWidgetCatalog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-i-w1-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-i-w1-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-i-w1-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/features/data-studio/components/EdgeModelDesignerPanel.tsx",
       "kind": "panel",
       "source": "src/features/data-studio/components/EdgeModelDesignerPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-j-w3-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-j-w3-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-j-w3-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/features/data-studio/components/EdgeModelModelerColumnDialog.tsx",
       "kind": "panel",
       "source": "src/features/data-studio/components/EdgeModelModelerColumnDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/modeler-properties/column-r2-1280.png",
+          "phone": "workspace/ui-review/screenshots/modeler-properties/column-r2-375.png",
+          "ir": "workspace/ui-review/screenshots/modeler-properties/column-r1-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/features/data-studio/components/EdgeModelModelerRelationDialog.tsx",
       "kind": "panel",
       "source": "src/features/data-studio/components/EdgeModelModelerRelationDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/modeler-properties/relation-r2-1280.png",
+          "phone": "workspace/ui-review/screenshots/modeler-properties/relation-r1-375.png",
+          "ir": "workspace/ui-review/screenshots/modeler-properties/relation-r1-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/features/data-studio/components/RelationsAddTablePanel.tsx",
       "kind": "panel",
       "source": "src/features/data-studio/components/RelationsAddTablePanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-j-w3-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-j-w3-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-j-w3-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/features/data-studio/components/SchemaObjectRunPanel.tsx",
       "kind": "panel",
       "source": "src/features/data-studio/components/SchemaObjectRunPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-j-w3-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-j-w3-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-j-w3-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/features/data-studio/components/SchemaObjectSqlPanel.tsx",
       "kind": "panel",
       "source": "src/features/data-studio/components/SchemaObjectSqlPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-j-w3-us-5.png",
+          "phone": "workspace/ui-review/screenshots/dlg-j-w3-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-j-w3-ir-5.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/features/feedback/components/FeedbackSubmitDialogForm.tsx",
       "kind": "panel",
       "source": "src/features/feedback/components/FeedbackSubmitDialogForm.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-i-w1-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-i-w1-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-i-w1-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/features/workflows/components/WorkflowExecutePanel.tsx",
       "kind": "panel",
       "source": "src/features/workflows/components/WorkflowExecutePanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-i-w1-us-3.png",
+          "phone": "workspace/ui-review/screenshots/dlg-i-w1-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-i-w1-ir-3.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/features/workflows/components/WorkflowSlaViolationsPanel.tsx",
       "kind": "panel",
       "source": "src/features/workflows/components/WorkflowSlaViolationsPanel.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-i-w1-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-i-w1-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-i-w1-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "panel:src/shared/ui/ToolboxPanelShell.tsx",
       "kind": "panel",
       "source": "src/shared/ui/ToolboxPanelShell.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-j-w3-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-j-w3-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-j-w3-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "route:/studio",
@@ -1388,7 +3534,17 @@
       "source": "src/config/platform-registry/route-bindings/24.json",
       "pageKey": "base-components",
       "route": "/studio/base-components/*",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/base-components/base-components-r3-1280.png",
+          "phone": "workspace/ui-review/screenshots/base-components/base-components-r2-375.png",
+          "ir": "workspace/ui-review/screenshots/base-components/base-components-r3-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "route:/studio/base-info",
@@ -1504,7 +3660,17 @@
       "source": "src/config/platform-registry/route-bindings/214.json",
       "pageKey": "db-enrichment",
       "route": "/studio/db-enrichment",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/db-enrichment/route-1280.png",
+          "phone": "workspace/ui-review/screenshots/db-enrichment/route-375.png",
+          "ir": "workspace/ui-review/screenshots/db-enrichment/route-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "route:/studio/dev-reference",
@@ -1512,7 +3678,17 @@
       "source": "src/config/platform-registry/route-bindings/35.json",
       "pageKey": "dev-reference",
       "route": "/studio/dev-reference",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dev-reference/dev-reference-r2-1280.png",
+          "phone": "workspace/ui-review/screenshots/dev-reference/dev-reference-r2-375.png",
+          "ir": "workspace/ui-review/screenshots/dev-reference/dev-reference-r2-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "route:/studio/feedback",
@@ -1628,7 +3804,17 @@
       "source": "src/config/platform-registry/route-bindings/85.json",
       "pageKey": "studio-insights-ops",
       "route": "/studio/insights/operations",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/insights-operations/insights-operations-r3-1280.png",
+          "phone": "workspace/ui-review/screenshots/insights-operations/insights-operations-r2-375.png",
+          "ir": "workspace/ui-review/screenshots/insights-operations/insights-operations-r3-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "route:/studio/insights/people",
@@ -1636,7 +3822,17 @@
       "source": "src/config/platform-registry/route-bindings/87.json",
       "pageKey": "studio-insights-people",
       "route": "/studio/insights/people",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/insights-people/insights-people-r2-1280.png",
+          "phone": "workspace/ui-review/screenshots/insights-people/insights-people-r2-375.png",
+          "ir": "workspace/ui-review/screenshots/insights-people/insights-people-r2-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "route:/studio/insights/work",
@@ -1644,7 +3840,17 @@
       "source": "src/config/platform-registry/route-bindings/86.json",
       "pageKey": "studio-insights-work",
       "route": "/studio/insights/work",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/insights-work/insights-work-r3-1280.png",
+          "phone": "workspace/ui-review/screenshots/insights-work/insights-work-r3-375-charts.png",
+          "ir": "workspace/ui-review/screenshots/insights-work/insights-work-r3-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "route:/studio/jobs",
@@ -1752,42 +3958,6 @@
         "critic": "STOP",
         "rubricVersion": 1,
         "date": "2026-12-20"
-      }
-    },
-    {
-      "id": "route:/studio/my-workbooks",
-      "kind": "route",
-      "source": "src/config/platform-registry/route-bindings/82.json",
-      "pageKey": "my-workbooks",
-      "route": "/studio/my-workbooks",
-      "status": "passed",
-      "evidence": {
-        "screenshots": {
-          "desktop": "workspace/ui-review/screenshots/my-workbooks/my-workbooks-r2-desktop.png",
-          "phone": "workspace/ui-review/screenshots/my-workbooks/my-workbooks-r2-phone.png",
-          "ir": "workspace/ui-review/screenshots/my-workbooks/my-workbooks-r2-ir.png"
-        },
-        "critic": "STOP",
-        "rubricVersion": 1,
-        "date": "2026-12-20"
-      }
-    },
-    {
-      "id": "route:/studio/my-workbooks/edit/*",
-      "kind": "route",
-      "source": "src/config/platform-registry/route-bindings/83.json",
-      "pageKey": "my-workbooks",
-      "route": "/studio/my-workbooks/edit/*",
-      "status": "passed",
-      "evidence": {
-        "screenshots": {
-          "desktop": "workspace/ui-review/screenshots/my-workbooks-edit/my-workbooks-edit-r1-desktop.png",
-          "phone": "workspace/ui-review/screenshots/my-workbooks-edit/my-workbooks-edit-r1-phone.png",
-          "ir": "workspace/ui-review/screenshots/my-workbooks-edit/my-workbooks-edit-r1-ir.png"
-        },
-        "critic": "STOP",
-        "rubricVersion": 1,
-        "date": "2026-12-21"
       }
     },
     {
@@ -1940,7 +4110,17 @@
       "source": "src/config/platform-registry/route-bindings/8.json",
       "pageKey": "scheduled-tasks",
       "route": "/studio/scheduled-tasks",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/jobs/jobs-r2-1280.png",
+          "phone": "workspace/ui-review/screenshots/jobs/jobs-r2-375.png",
+          "ir": "workspace/ui-review/screenshots/jobs/jobs-r3-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "route:/studio/server-functions/*",
@@ -2015,42 +4195,6 @@
       }
     },
     {
-      "id": "route:/studio/workbooks/*",
-      "kind": "route",
-      "source": "src/config/platform-registry/route-bindings/65.json",
-      "pageKey": "workbooks",
-      "route": "/studio/workbooks/*",
-      "status": "passed",
-      "evidence": {
-        "screenshots": {
-          "desktop": "workspace/ui-review/screenshots/workbooks/workbooks-r1-desktop.png",
-          "phone": "workspace/ui-review/screenshots/workbooks/workbooks-r1-phone.png",
-          "ir": "workspace/ui-review/screenshots/workbooks/workbooks-r1-ir.png"
-        },
-        "critic": "STOP",
-        "rubricVersion": 1,
-        "date": "2026-12-20"
-      }
-    },
-    {
-      "id": "route:/studio/workbooks/edit/*",
-      "kind": "route",
-      "source": "src/config/platform-registry/route-bindings/66.json",
-      "pageKey": "workbooks",
-      "route": "/studio/workbooks/edit/*",
-      "status": "passed",
-      "evidence": {
-        "screenshots": {
-          "desktop": "workspace/ui-review/screenshots/workbooks-edit/workbooks-edit-r1-desktop.png",
-          "phone": "workspace/ui-review/screenshots/workbooks-edit/workbooks-edit-r1-phone.png",
-          "ir": "workspace/ui-review/screenshots/workbooks-edit/workbooks-edit-r1-ir.png"
-        },
-        "critic": "STOP",
-        "rubricVersion": 1,
-        "date": "2026-12-21"
-      }
-    },
-    {
       "id": "route:/studio/workflows",
       "kind": "route",
       "source": "src/config/platform-registry/route-bindings/27.json",
@@ -2090,79 +4234,209 @@
       "id": "wizard:src/features/access-assistant/components/AccessAssistantWizard.tsx",
       "kind": "wizard",
       "source": "src/features/access-assistant/components/AccessAssistantWizard.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-k-w3-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-k-w3-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-k-w3-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/base-components/wizard/WizardBaseComponentsWorkspace.tsx",
       "kind": "wizard",
       "source": "src/features/base-components/wizard/WizardBaseComponentsWorkspace.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/base-component-samples/wizard-r2-1280.png",
+          "phone": "workspace/ui-review/screenshots/base-component-samples/wizard-r2-375.png",
+          "ir": "workspace/ui-review/screenshots/base-component-samples/wizard-r2-1280-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/component-designer/components/BindingChartWizardDialog.tsx",
       "kind": "wizard",
       "source": "src/features/component-designer/components/BindingChartWizardDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-l-w3-us-8.png",
+          "phone": "workspace/ui-review/screenshots/dlg-l-w3-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-l-w3-ir-8.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/component-designer/components/BindingFormWizardDialog.tsx",
       "kind": "wizard",
       "source": "src/features/component-designer/components/BindingFormWizardDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-l-w3-us-1.png",
+          "phone": "workspace/ui-review/screenshots/dlg-l-w3-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-l-w3-ir-1.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/component-designer/components/BindingGridDetailWizardDialog.tsx",
       "kind": "wizard",
       "source": "src/features/component-designer/components/BindingGridDetailWizardDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-l-w3-us-6.png",
+          "phone": "workspace/ui-review/screenshots/dlg-l-w3-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-l-w3-ir-6.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/component-designer/components/BindingGridWizardDialog.tsx",
       "kind": "wizard",
       "source": "src/features/component-designer/components/BindingGridWizardDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-l-w3-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-l-w3-phone-1.png",
+          "ir": "workspace/ui-review/screenshots/dlg-l-w3-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/component-designer/components/BindingRepeaterWizardDialog.tsx",
       "kind": "wizard",
       "source": "src/features/component-designer/components/BindingRepeaterWizardDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-l-w3-us-13.png",
+          "phone": "workspace/ui-review/screenshots/dlg-l-w3-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-l-w3-ir-13.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/component-designer/components/BindingVizWizardDialog.tsx",
       "kind": "wizard",
       "source": "src/features/component-designer/components/BindingVizWizardDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-l-w3-us-10.png",
+          "phone": "workspace/ui-review/screenshots/dlg-l-w3-phone-3.png",
+          "ir": "workspace/ui-review/screenshots/dlg-l-w3-ir-10.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/component-designer/components/create-wizard/CreateComponentWizardDialog.tsx",
       "kind": "wizard",
       "source": "src/features/component-designer/components/create-wizard/CreateComponentWizardDialog.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-l-w3-us-14.png",
+          "phone": "workspace/ui-review/screenshots/dlg-l-w3-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-l-w3-ir-14.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/idea-foundry/components/IdeaCreateWizardModal.tsx",
       "kind": "wizard",
       "source": "src/features/idea-foundry/components/IdeaCreateWizardModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-k-w3-us-7.png",
+          "phone": "workspace/ui-review/screenshots/dlg-k-w3-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-k-w3-ir-7.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/install/InstallWizardPage.tsx",
       "kind": "wizard",
       "source": "src/features/install/InstallWizardPage.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-k-w3-us-14.png",
+          "phone": "workspace/ui-review/screenshots/dlg-k-w3-phone-4.png",
+          "ir": "workspace/ui-review/screenshots/dlg-k-w3-ir-14.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/packages/components/PackageRepackModal.tsx",
       "kind": "wizard",
       "source": "src/features/packages/components/PackageRepackModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-k-w3-us-17.png",
+          "phone": "workspace/ui-review/screenshots/dlg-k-w3-phone-6.png",
+          "ir": "workspace/ui-review/screenshots/dlg-k-w3-ir-17.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     },
     {
       "id": "wizard:src/features/users/components/UserCreateWizardModal.tsx",
       "kind": "wizard",
       "source": "src/features/users/components/UserCreateWizardModal.tsx",
-      "status": "open"
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/dlg-k-w3-us-4.png",
+          "phone": "workspace/ui-review/screenshots/dlg-k-w3-phone-2.png",
+          "ir": "workspace/ui-review/screenshots/dlg-k-w3-ir-4.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-21"
+      }
     }
   ]
 }

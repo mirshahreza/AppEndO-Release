@@ -1,6 +1,8 @@
 import React from 'react';
 import { Braces, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { AppButton, CreateEditModalShell } from '../../../shared/ui';
+import { BORDER_DEFAULT_CLASS, TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 import { MonacoEditorPanel } from '../../../shared/ui/MonacoEditorPanel';
 
 const FIXTURE_MONACO_OPTIONS = {
@@ -32,16 +34,20 @@ export const WorkflowExecuteFixtureDialog: React.FC<WorkflowExecuteFixtureDialog
   onChange,
   documentKey,
 }) => {
+  const t = useOptionalCultureT();
   if (!open) return null;
+
+  const title = t('workflows.editor.outputSchema');
 
   return (
     <CreateEditModalShell
       title={(
         <span className="inline-flex items-center gap-2">
           <Braces className="h-4 w-4 shrink-0 text-cyan-600" aria-hidden="true" />
-          <span>Output Schema</span>
+          <span>{title}</span>
         </span>
       )}
+      ariaLabel={title}
       size="maximized"
       gradient={false}
       shellClassName="flex min-h-0 flex-col"
@@ -51,17 +57,17 @@ export const WorkflowExecuteFixtureDialog: React.FC<WorkflowExecuteFixtureDialog
       footer={(
         <AppButton intent="cancel" size="sm" onClick={onClose}>
           <X className="h-3.5 w-3.5" />
-          Close
+          {t('actions.close')}
         </AppButton>
       )}
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="shrink-0 border-b border-slate-200 bg-slate-50 px-4 py-2">
-          <p className="text-xs text-slate-600">
-            Simulated node outcomes for execute runs — human tasks, waits, subflows, and non-PURE actions. Edit outcome keys to test different branches.
+        <div className={`shrink-0 border-b px-4 py-2 ${BORDER_DEFAULT_CLASS}`}>
+          <p className={`text-xs ${TEXT_SECONDARY_CLASS}`}>
+            {t('workflows.editor.outputSchemaHint')}
           </p>
         </div>
-        <div className="min-h-0 flex-1 overflow-hidden" data-floating-panel-drag-exclude>
+        <div className="flex min-h-0 w-full flex-1 overflow-hidden" data-floating-panel-drag-exclude>
           <MonacoEditorPanel
             documentKey={documentKey}
             defaultLanguage="json"

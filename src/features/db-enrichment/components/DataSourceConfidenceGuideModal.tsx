@@ -3,7 +3,15 @@ import { HelpCircle, X } from 'lucide-react';
 import type { DataSourceRecord } from '../../../shared/api/contracts/data-sources/types';
 import { DEFAULT_DB_ENRICHMENT_SETTINGS } from '../../../shared/api/contracts/db-enrichment';
 import { useDbEnrichmentSettingsQuery } from '../../../shared/api/queries/dbEnrichment';
-import { AppButton, CreateEditModalShell, FormSection } from '../../../shared/ui';
+import {
+  AppButton,
+  CreateEditModalShell,
+  FormSection,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+  TYPE_CAPTION_CLASS,
+  TYPE_EYEBROW_CLASS,
+} from '../../../shared/ui';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { useDataSourceEnrichmentStats } from '../hooks/useDataSourceEnrichmentStats';
 
@@ -79,12 +87,12 @@ export const DataSourceConfidenceGuideModal: React.FC<DataSourceConfidenceGuideM
       metaBand={(
         <div className="grid w-full min-w-0 flex-1 grid-cols-3 gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-600">{t('dbEnrichment.confidence.current')}</p>
-            <p className="truncate text-sm font-semibold text-slate-800">{confidenceLabel}</p>
+            <p className={`${TYPE_EYEBROW_CLASS} text-emerald-700`}>{t('dbEnrichment.confidence.current')}</p>
+            <p className={`truncate text-sm font-semibold ${TEXT_STRONG_CLASS}`}>{confidenceLabel}</p>
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-violet-500">{t('dbEnrichment.confidence.coverage')}</p>
-            <p className="truncate text-sm font-semibold text-slate-800">
+            <p className={`${TYPE_EYEBROW_CLASS} text-violet-700`}>{t('dbEnrichment.confidence.coverage')}</p>
+            <p className={`truncate text-sm font-semibold ${TEXT_STRONG_CLASS}`}>
               {stats.itemsTotal > 0
                 ? t('dbEnrichment.confidence.coverageValue')
                   .replace('{described}', String(stats.itemsDescribed))
@@ -93,8 +101,8 @@ export const DataSourceConfidenceGuideModal: React.FC<DataSourceConfidenceGuideM
             </p>
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-600">{t('dbEnrichment.confidence.openQuestions')}</p>
-            <p className="truncate text-sm font-semibold text-slate-800">{stats.isReady ? stats.openQuestionCount : '—'}</p>
+            <p className={`${TYPE_EYEBROW_CLASS} text-amber-700`}>{t('dbEnrichment.confidence.openQuestions')}</p>
+            <p className={`truncate text-sm font-semibold ${TEXT_STRONG_CLASS}`}>{stats.isReady ? stats.openQuestionCount : '—'}</p>
           </div>
         </div>
       )}
@@ -108,7 +116,6 @@ export const DataSourceConfidenceGuideModal: React.FC<DataSourceConfidenceGuideM
       <div className="flex flex-col gap-1">
         <FormSection
           title={t('dbEnrichment.confidence.score.title')}
-          ink="accent"
           hint={t('dbEnrichment.confidence.score.hint')}
         >
           <p className="text-sm leading-relaxed text-slate-600">
@@ -118,7 +125,6 @@ export const DataSourceConfidenceGuideModal: React.FC<DataSourceConfidenceGuideM
 
         <FormSection
           title={t('dbEnrichment.confidence.evidence.title')}
-          ink="complement"
           divided
           hint={t('dbEnrichment.confidence.evidence.hint')}
         >
@@ -139,7 +145,6 @@ export const DataSourceConfidenceGuideModal: React.FC<DataSourceConfidenceGuideM
 
         <FormSection
           title={t('dbEnrichment.confidence.next.title')}
-          ink="contrast"
           divided
           hint={t('dbEnrichment.confidence.next.hint')}
         >
@@ -161,7 +166,7 @@ export const DataSourceConfidenceGuideModal: React.FC<DataSourceConfidenceGuideM
                 </AppButton>
               </div>
             ) : (
-              <p className="text-xs font-medium text-slate-500">
+              <p className={`${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>
                 {t('dbEnrichment.confidence.next.enrichHint')}
               </p>
             )}

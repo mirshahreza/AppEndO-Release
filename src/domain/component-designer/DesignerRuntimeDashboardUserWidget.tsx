@@ -11,6 +11,7 @@ import {
   buildWidgetPivotSpec,
   collectPivotFilters,
   dashboardChartRowsAreEmpty,
+  DASHBOARD_SERIES_COLOR,
   dashboardKpiValueClass,
   mergeComboPivotResults,
   parseDashboardWidgetFieldMapping,
@@ -29,6 +30,8 @@ import {
   DesignerVizPieChart,
 } from './DesignerRuntimeCharts';
 import { DesignerUniversalStatTrend } from './DesignerRuntimeUniversalWidgets';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { translateDashboardCanvasText, translateDashboardCanvasValue } from './dashboardCanvasText';
 
 type QueuedDashboardPivot = {
   pageId: string;
@@ -100,8 +103,11 @@ type DesignerRuntimeDashboardUserWidgetProps = {
   config: DashboardCanvasPageConfig;
   query: DashboardCanvasQueryState;
   refreshNonce?: number;
+  /** Height of the widget body, so a chart fills its card. */
+  chartHeight?: number;
   onResult: (widgetId: string, result: PivotResult | null) => void;
-  onDataPoint: (widget: DashboardUserWidget, category: string) => void;
+  /** `member` is the stored value ('' when it cannot be filtered), `label` the shown one. */
+  onDataPoint: (widget: DashboardUserWidget, member: string, label: string) => void;
 };
 
 export const DesignerRuntimeDashboardUserWidget: React.FC<DesignerRuntimeDashboardUserWidgetProps> = ({
@@ -110,9 +116,11 @@ export const DesignerRuntimeDashboardUserWidget: React.FC<DesignerRuntimeDashboa
   config,
   query,
   refreshNonce = 0,
+  chartHeight = 280,
   onResult,
   onDataPoint,
 }) => {
+  const t = useOptionalCultureT();
   const mapping = React.useMemo(() => parseDashboardWidgetFieldMapping(widget.fieldMapping), [widget.fieldMapping]);
   const viz = React.useMemo(() => parseDashboardWidgetVizConfig(widget.vizConfig), [widget.vizConfig]);
   const [result, setResult] = React.useState<PivotResult | null>(null);
@@ -207,13 +215,16 @@ export const DesignerRuntimeDashboardUserWidget: React.FC<DesignerRuntimeDashboa
   const handlePointClick = (event: Event) => {
     const payload = resolveChartDataPointClickPayload(event);
     if (payload?.category) {
-      onDataPoint(widget, payload.category);
+      const shown = String(payload.category);
+      const row = (result ? pivotResultToChartRows(result) : [])
+        .find((entry) => translateDashboardCanvasValue(t, String(entry.label ?? '')) === shown);
+      onDataPoint(widget, String(row?.member ?? ''), String(row?.label ?? shown));
     }
   };
 
   if (widget.kind === 'text') {
     return (
-      <p className="whitespace-pre-wrap text-sm text-slate-700">{viz.text || 'Notes widget'}</p>
+      <p className="whitespace-pre-wrap text-sm text-slate-700">{viz.text || t('dashboardCanvas.widget.notes')}</p>
     );
   }
 
@@ -224,27 +235,34 @@ export const DesignerRuntimeDashboardUserWidget: React.FC<DesignerRuntimeDashboa
   );
 
   if (loading) {
-    return emptyNote('Loading widget data…');
+    return emptyNote(t('dashboardCanvas.widget.loading'));
   }
   if (error) {
     return (
       <p className="flex h-full min-h-[4.5rem] items-center justify-center px-3 text-center text-sm text-rose-600">
-        Unable to load this widget.
+        {t('dashboardCanvas.widget.failed')}
       </p>
     );
   }
   if (!result) {
     if (mapping.metric || mapping.title) {
-      return emptyNote(viz.emptyText || 'No rows in this date range.');
+      return emptyNote(translateDashboardCanvasText(t, viz.emptyText) || t('dashboardCanvas.widget.empty'));
     }
-    return emptyNote('Pick a metric to query this domain.');
+    return emptyNote(t('dashboardCanvas.widget.noMetric'));
   }
 
   const chartRows = pivotResultToChartRows(result);
   if (widget.kind !== 'kpi' && dashboardChartRowsAreEmpty(chartRows)) {
-    return emptyNote(viz.emptyText || 'No rows in this date range.');
+    return emptyNote(translateDashboardCanvasText(t, viz.emptyText) || t('dashboardCanvas.widget.empty'));
   }
-  const lined = applyReferenceLineToRows(chartRows, viz.referenceLine);
+  // Members are shown translated; a click still reports the stored member. Only status colors carry meaning in a bar chart.
+  const shownRows = chartRows.map((row): Record<string, unknown> => {
+    const member = String(row.label ?? '');
+    const shown = translateDashboardCanvasValue(t, member);
+    const color = mapping.chartKind === 'pie' ? row.color : (resolveDashboardSliceColor(member) ?? DASHBOARD_SERIES_COLOR);
+    return { ...row, label: shown, storedLabel: member, ...(row.color ? { color } : {}) };
+  });
+  const lined = applyReferenceLineToRows(shownRows, viz.referenceLine);
   const firstValue = result.cells[0]?.values[0];
   const seriesKeyList = lined.seriesKeys.split(',').map((key) => key.trim()).filter(Boolean);
   const singleSeries = widget.kind !== 'combo' && seriesKeyList.length <= 1;
@@ -260,7 +278,7 @@ export const DesignerRuntimeDashboardUserWidget: React.FC<DesignerRuntimeDashboa
   if (widget.kind === 'kpi') {
     const empty = result.cells.length === 0;
     const display = empty
-      ? (mapping.aggregation === 'count' || mapping.aggregation === 'countDistinct' ? '0' : (viz.emptyText || '—'))
+      ? (mapping.aggregation === 'count' || mapping.aggregation === 'countDistinct' ? '0' : (translateDashboardCanvasText(t, viz.emptyText) || '—'))
       : (firstValue == null ? '—' : String(firstValue));
     return (
       <DesignerUniversalStatTrend
@@ -275,13 +293,13 @@ export const DesignerRuntimeDashboardUserWidget: React.FC<DesignerRuntimeDashboa
     const columns = [
       {
         id: 'label',
-        label: 'Member',
+        label: t('dashboardCanvas.drill.member'),
         renderCell: (row: Record<string, unknown>) => String(row.label ?? ''),
         isRowHeader: true,
       },
       {
         id: 'value',
-        label: 'Count',
+        label: t('dashboardCanvas.drill.value'),
         renderCell: (row: Record<string, unknown>) => (row.value == null ? '—' : String(row.value)),
       },
     ];
@@ -291,13 +309,21 @@ export const DesignerRuntimeDashboardUserWidget: React.FC<DesignerRuntimeDashboa
         fillHeight={false}
         scrollOwner="panel"
         columns={columns}
-        rows={chartRows}
+        rows={shownRows}
         getRowKey={(row) => String(row.label ?? '')}
-        ariaLabel="Dashboard table widget"
-        onRowClick={(row) => onDataPoint(widget, String(row.label ?? ''))}
+        ariaLabel={translateDashboardCanvasText(t, mapping.title) || t('dashboardCanvas.kind.table')}
+        onRowClick={(row) => onDataPoint(widget, String(row.member ?? ''), String(row.storedLabel ?? ''))}
       />
     );
   }
+
+  // Many or long names do not fit under vertical bars: lay the bars down so every name has its own row.
+  const barsLieDown = mapping.chartKind === 'bar'
+    && (shownRows.length > 8 || shownRows.some((row) => String(row.label ?? '').length > 24));
+  // Long names in one list usually share their start, so the middle is what gets cut.
+  const shortName = (name: string) => (name.length > 22 ? `${name.slice(0, 10)}…${name.slice(-11)}` : name);
+  const nameAxisLabel = { color: '#475569', fontSize: 12, hideOverlap: true, overflow: 'truncate' as const };
+  const valueAxis = { minInterval: 1, axisLabel: { color: '#475569', fontSize: 12 } };
 
   const chartProps = {
     data: lined.rows,
@@ -305,13 +331,14 @@ export const DesignerRuntimeDashboardUserWidget: React.FC<DesignerRuntimeDashboa
       ? result.measures.map((measure) => `${measure.field}_${measure.aggregation}`).join(',')
       : lined.seriesKeys,
     xAxisKey: 'label',
-    height: 280,
+    height: chartHeight,
     chartListBound: true,
     chartListLoading: loading,
     chartListError: error,
     showLegend: mapping.chartKind === 'pie' || !singleSeries,
     showLabels: mapping.chartKind === 'pie',
-    seriesLabels: singleSeries ? { value: mapping.title || 'Count' } : undefined,
+    seriesLabels: singleSeries ? { value: translateDashboardCanvasText(t, mapping.title) || t('dashboardCanvas.drill.value') }
+      : Object.fromEntries(seriesKeyList.map((key) => [key, translateDashboardCanvasValue(t, key)])),
     seriesColors: Object.keys(seriesColors).length > 0 ? seriesColors : undefined,
     showMarkLine: lined.showMarkLine,
     showMarkPoint: lined.showMarkPoint,
@@ -321,8 +348,9 @@ export const DesignerRuntimeDashboardUserWidget: React.FC<DesignerRuntimeDashboa
       ? { aria: { enabled: true, decal: { show: false } } }
       : {
         aria: { enabled: true, decal: { show: false } },
-        yAxis: { minInterval: 1, axisLabel: { color: '#475569', fontSize: 12 } },
-        xAxis: { axisLabel: { color: '#475569', fontSize: 12, hideOverlap: true } },
+        ...(barsLieDown
+          ? { grid: { left: 168 }, xAxis: valueAxis, yAxis: { inverse: true, axisLabel: { ...nameAxisLabel, width: 156, formatter: shortName } } }
+          : { yAxis: valueAxis, xAxis: { axisLabel: { ...nameAxisLabel, width: 96 } } }),
       },
     seriesOption: mapping.chartKind === 'bar' ? { barMaxWidth: 72 } : undefined,
   };
@@ -333,5 +361,5 @@ export const DesignerRuntimeDashboardUserWidget: React.FC<DesignerRuntimeDashboa
   if (mapping.chartKind === 'pie') {
     return <DesignerVizPieChart {...chartProps} />;
   }
-  return <DesignerVizBarChart {...chartProps} />;
+  return <DesignerVizBarChart {...chartProps} orientation={barsLieDown ? 'horizontal' : 'vertical'} />;
 };

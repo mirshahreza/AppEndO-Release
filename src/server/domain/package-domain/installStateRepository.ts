@@ -3,6 +3,7 @@ import { atomicWriteText, packageDirs, readInstallState } from '../../../core/pa
 import { installStatePath } from './storage';
 import type { InstallHistoryEntry, InstallStateV1 } from './types';
 import { MAX_HISTORY_ITEMS } from './types';
+import { bumpPackageApiRouteCache } from './packageApiRouteCacheStamp';
 
 export function readInstallStateV1(packageId: string): InstallStateV1 | null {
   const state = readInstallState(packageId);
@@ -13,6 +14,7 @@ export function readInstallStateV1(packageId: string): InstallStateV1 | null {
 export function writeInstallState(state: InstallStateV1): void {
   fs.mkdirSync(packageDirs.installed, { recursive: true });
   atomicWriteText(installStatePath(state.packageId), JSON.stringify(state, null, 2));
+  bumpPackageApiRouteCache();
 }
 
 export function appendStateHistory(

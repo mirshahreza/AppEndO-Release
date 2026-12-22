@@ -1,4 +1,6 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Shapes } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import {
   formatNavigationIconRef,
   parseNavigationIconRef,
@@ -28,6 +30,7 @@ export const NavigationIconPickerDialog: React.FC<NavigationIconPickerDialogProp
   onClose,
   onSelect,
 }) => {
+  const t = useOptionalCultureT();
   const parsedSelectedIcon = useMemo(
     () => parseNavigationIconRef(selectedIcon),
     [selectedIcon],
@@ -108,20 +111,23 @@ export const NavigationIconPickerDialog: React.FC<NavigationIconPickerDialogProp
     <CreateEditModalShell
       size="5xl"
       backdropClassName={DIALOG_NESTED_BACKDROP_Z_CLASS}
-      bodyOuterClassName="-mb-[15px]"
+      bodyOuterClassName="-mb-[15px] flex min-h-0 flex-1 flex-col !overflow-hidden"
+      bodyClassName="flex min-h-0 flex-1 flex-col !overflow-hidden"
       subtitleClassName="!overflow-visible !py-2 !text-inherit"
-      title="Select icon"
+      title={t('iconPicker.title')}
+      icon={<Shapes />}
       onClose={handleClose}
       onBackdropClick={handleClose}
       subtitle={(
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <label className="shrink-0 ps-[4px] text-sm text-slate-600">Pack</label>
+            <label className="shrink-0 ps-[4px] text-xs text-slate-600">{t('iconPicker.pack')}</label>
             <div className="min-w-0 flex-1">
               <UiSelect
                 size="sm"
                 className="!h-8 !min-h-8 w-full"
                 value={packId}
+                ariaLabel={t('iconPicker.pack')}
                 onChange={(event) => setPackId(event.target.value as NavigationIconPackId)}
               >
                 {NAVIGATION_ICON_PACKS.map((pack) => (
@@ -132,13 +138,14 @@ export const NavigationIconPickerDialog: React.FC<NavigationIconPickerDialogProp
           </div>
 
           <div className="flex min-w-0 items-center gap-2">
-            <label className="shrink-0 ps-[4px] text-sm text-slate-600">Search</label>
+            <label className="shrink-0 ps-[4px] text-xs text-slate-600">{t('picker.search')}</label>
             <div className="min-w-0 flex-1">
               <UiInput
                 size="sm"
                 className="!h-8 !min-h-8 w-full"
                 value={search}
-                placeholder="Icon name…"
+                placeholder={t('iconPicker.searchPlaceholder')}
+                ariaLabel={t('picker.search')}
                 onChange={(event) => setSearch(event.target.value)}
               />
             </div>
@@ -146,14 +153,14 @@ export const NavigationIconPickerDialog: React.FC<NavigationIconPickerDialogProp
         </div>
       )}
     >
-      <div ref={scrollContainerRef} className="h-[min(60vh,560px)] overflow-auto">
+      <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-auto lg:h-[min(60vh,560px)] lg:flex-none">
         {isLoading ? (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
-            Loading icons…
+            {t('settings.forms.pwa.iconPicker.loading')}
           </div>
         ) : loadError ? (
-          <div className="flex h-full items-center justify-center px-4 text-center text-sm text-rose-600">
-            {loadError}
+          <div role="alert" className="flex h-full items-center justify-center px-4 text-center text-sm text-rose-600">
+            {t('iconPicker.loadFailed')}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
@@ -166,8 +173,12 @@ export const NavigationIconPickerDialog: React.FC<NavigationIconPickerDialogProp
                 <button
                   key={name}
                   type="button"
+                  // Icon names are English identifiers: left to right keeps the start of a long one visible.
+                  dir="ltr"
+                  title={name}
+                  aria-pressed={isSelected}
                   className={cn(
-                    'flex items-center gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors',
+                    'flex items-center gap-2 rounded-md border px-3 py-2 text-start text-sm transition-colors',
                     isSelected
                       ? 'border-indigo-300 bg-indigo-50 text-indigo-900'
                       : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50',
@@ -175,18 +186,18 @@ export const NavigationIconPickerDialog: React.FC<NavigationIconPickerDialogProp
                   onClick={() => handleSelect(name)}
                 >
                   <NavigationIcon iconRef={iconRef} className="h-4 w-4 shrink-0 text-slate-600" />
-                  <span className="truncate font-mono text-[11px]">{name}</span>
+                  <span className="line-clamp-2 min-w-0 break-all font-mono text-xs">{name}</span>
                 </button>
               );
             })}
             {filteredIconNames.length === 0 ? (
               <p className="col-span-full py-8 text-center text-sm text-slate-400">
-                No matching icons.
+                {t('iconPicker.noMatch')}
               </p>
             ) : null}
             {hasMoreIcons ? (
               <p className="col-span-full py-2 text-center text-xs text-slate-400">
-                Scroll to load more icons…
+                {t('iconPicker.scrollForMore')}
               </p>
             ) : null}
           </div>

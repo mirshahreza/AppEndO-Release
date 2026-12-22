@@ -439,7 +439,4 @@ Run `node scripts/ci/doc-0-inventory.mjs` to refresh. Dispositions: `scripts/ci/
 | `specs/vibe-coding/01-spec.md` | keep | — | Feature specs |
 | `specs/vibe-coding/02-zed-acp-mapping.md` | keep | — | Feature specs |
 | `specs/vibe-coding/03-implementation-roadmap.md` | keep | — | Feature specs |
-| `specs/workbooks/plan.md` | keep | — | Feature specs |
-| `specs/workbooks/spec.md` | keep | — | Feature specs |
-| `specs/workbooks/tasks.md` | keep | — | Feature specs |
 

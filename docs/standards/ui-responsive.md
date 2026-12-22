@@ -55,7 +55,7 @@ Do **not** add parallel breakpoint constants — map guidance to **`viewportToke
 - Ship **studio route nav** without `minViewport: 'desktop'` on core pageKeys (Users, Git, Data Studio, File Manager, hubs, …). Optional `minViewport` on a **single** custom binding may hide that nav item and gate deep links — see `filterAdminShellNavByViewport` / `DesktopOnlyGate`.
 - List pages: `AppTableGrid` **`presentation="auto"`** and **`cardBelow="tablet"`** by default — see [`ui-grid.md`](./ui-grid.md).
 - Page toolbars: **`PAGE_TOOLBAR_SINGLE_ROW_CLASS`** (stacks below `lg`) + **`ToolbarActionGroup`** for dense actions.
-- Modals on compact chrome: **`AppDialogShell`** near-fullscreen on phone **and** tablet (`isCompactChromeTier`), except `size="full"` / `contained` — see [`ui-dialog.md`](./ui-dialog.md).
+- Modals on compact chrome: **`AppDialogShell`** near-fullscreen on phone **and** tablet (`isCompactChromeTier`), except `size="full"` / `contained` and short confirms (`ConfirmDialogShell` size `auto` / `sm` / `md`), which stay a centered card — see [`ui-dialog.md`](./ui-dialog.md).
 - Overlay motion: **`overlayMotionPanelProps`** / directional enter from trigger edge — [`ui-core.md`](./ui-core.md) §Overlay motion; respect `prefers-reduced-motion`.
 - **Safe areas:** header uses `env(safe-area-inset-top)` as **extra** inset above the 52px compact band; pinned footers / composers add `env(safe-area-inset-bottom)` — do not let fixed chrome sit under the home indicator.
 - Prefer **shared primitives** (`ShellResponsiveDrawer`, `ShellResponsivePopover`, `ToolbarActionGroup`, grid `compact.*`) over page-level `hidden lg:block` forests.

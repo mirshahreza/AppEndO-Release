@@ -5,11 +5,15 @@ import { useCultureT } from '../../../core/culture/CultureContext';
 import { operationsKey } from '../../../core/culture/translations/cultureKeyHelpers';
 
 type CacheFlushConfirmModalProps = {
+  isFlushing?: boolean;
+  error?: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 };
 
 export const CacheFlushConfirmModal: React.FC<CacheFlushConfirmModalProps> = ({
+  isFlushing = false,
+  error = null,
   onCancel,
   onConfirm,
 }) => {
@@ -22,7 +26,10 @@ export const CacheFlushConfirmModal: React.FC<CacheFlushConfirmModalProps> = ({
       icon={<Trash2 className="h-4 w-4" />}
       onClose={onCancel}
       onConfirm={onConfirm}
-      confirmLabel={t(operationsKey('cache.flush'))}
+      confirmLabel={t(operationsKey('cache.flushTitle'))}
+      confirmingLabel={t(operationsKey('cache.flushing'))}
+      isConfirming={isFlushing}
+      error={error}
     >
       <DestructiveConfirmBody
         question={t(operationsKey('cache.flushConfirm'))}

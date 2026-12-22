@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 
 import { useQueryClient } from "@tanstack/react-query";
 
-import { formatApiErrorMessage, isApiError } from "../../../shared/api/client";
 
 import type { NavigationManifest, NavigationManifestSummary } from "../../../shared/api/contracts/platform/navigation";
 
@@ -161,7 +161,10 @@ export function usePlatformNavigationsPage() {
   const rowHandlers = useMemo(
     () => ({
       onEdit: (row: NavigationManifestSummary) => openEditor(row.id),
-      onDelete: (row: NavigationManifestSummary) => setDeleteTargetId(row.id),
+      onDelete: (row: NavigationManifestSummary) => {
+        setFormError(null);
+        setDeleteTargetId(row.id);
+      },
     }),
     [openEditor],
   );
@@ -372,11 +375,7 @@ export function usePlatformNavigationsPage() {
 
       await detailQuery.refetch();
     } catch (caught) {
-      setFormError(
-        isApiError(caught)
-          ? formatApiErrorMessage(caught)
-          : "Failed to save navigation manifest.",
-      );
+      setFormError(formatDeleteErrorMessage(caught, t, "navigations.saveFailed"));
 
       throw caught;
     } finally {
@@ -390,6 +389,7 @@ export function usePlatformNavigationsPage() {
     isEditorReadOnly,
     jsonText,
     setWorkingManifest,
+    t,
     workingManifest,
   ]);
 
@@ -397,7 +397,7 @@ export function usePlatformNavigationsPage() {
     const id = createIdInput.trim();
 
     if (!id) {
-      setFormError("Navigation id is required.");
+      setFormError(t("navigations.idRequired"));
 
       return;
     }
@@ -425,17 +425,13 @@ export function usePlatformNavigationsPage() {
 
       openEditor(id);
     } catch (caught) {
-      setFormError(
-        isApiError(caught)
-          ? formatApiErrorMessage(caught)
-          : "Failed to create navigation manifest.",
-      );
+      setFormError(formatDeleteErrorMessage(caught, t, "navigations.createFailed"));
 
       throw caught;
     } finally {
       setIsSaving(false);
     }
-  }, [createIdInput, invalidateAfterMutation, openEditor]);
+  }, [createIdInput, invalidateAfterMutation, openEditor, t]);
 
   const removeManifest = useCallback(
     async (id: string) => {
@@ -454,18 +450,14 @@ export function usePlatformNavigationsPage() {
 
         await invalidateAfterMutation();
       } catch (caught) {
-        setFormError(
-          isApiError(caught)
-            ? formatApiErrorMessage(caught)
-            : "Failed to delete navigation manifest.",
-        );
+        setFormError(formatDeleteErrorMessage(caught, t));
 
         throw caught;
       } finally {
         setIsSaving(false);
       }
     },
-    [closeEditor, editorId, invalidateAfterMutation],
+    [closeEditor, editorId, invalidateAfterMutation, t],
   );
 
   const updateDraftItem = useCallback(

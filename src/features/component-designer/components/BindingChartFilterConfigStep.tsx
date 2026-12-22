@@ -7,10 +7,10 @@ import {
   resolveChartFilterStorePrefix,
 } from '../../../domain/component-designer/designerChartToolbarConfig';
 import { AppButton } from '../../../shared/ui/AppButton';
-import { UiCheckboxChoice, UiInput, UiSelect } from '../../../shared/ui';
-import { DesignerFieldRow } from './DesignerFieldRow';
+import { FormField, FormSection, UiCheckboxChoice, UiInput, UiSelect } from '../../../shared/ui';
+import { TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 import { BindingDataFlowHint } from './BindingDataFlowHint';
-import { NESTED_LAYER_DIVIDER_CLASS } from '../../../shared/ui/surfaceClasses';
+import { useWizardText } from './bindingWizardParts';
 
 type BindingChartFilterConfigStepProps = {
   nodeId: string;
@@ -27,7 +27,7 @@ const buildParamOptions = (availableFields: string[]): string[] => {
   return Array.from(merged);
 };
 
-const createSelectFilter = (nodeId: string, index: number, availableFields: string[]): DesignerChartToolbarSelectFilterConfig => {
+const createSelectFilter = (nodeId: string, index: number, availableFields: string[], allLabel: string): DesignerChartToolbarSelectFilterConfig => {
   const prefix = resolveChartFilterStorePrefix(nodeId);
   const suggestedParam = availableFields[index] ?? availableFields[0] ?? `filter${index + 1}`;
   // Bug found: `id` used to reuse `suggestedParam` directly — once `index >= availableFields.length`,
@@ -44,7 +44,7 @@ const createSelectFilter = (nodeId: string, index: number, availableFields: stri
     apiParam: suggestedParam,
     storePath: `${prefix}.${id}`,
     options: [],
-    placeholder: 'All',
+    placeholder: allLabel,
   };
 };
 
@@ -54,7 +54,8 @@ export const BindingChartFilterConfigStep: React.FC<BindingChartFilterConfigStep
   onChange,
   availableFields = [],
 }) => {
-  const normalized = normalizeDesignerChartToolbarConfig(config.enabled === true ? config : buildDefaultChartToolbarConfig(nodeId), nodeId);
+  const { t, text } = useWizardText();
+  const normalized = normalizeDesignerChartToolbarConfig(config.enabled === true ? config : buildDefaultChartToolbarConfig(nodeId, t('designer.binding.chartFilters.searchPlaceholder')), nodeId);
   const paramOptions = buildParamOptions(availableFields);
 
   const update = (patch: Partial<DesignerChartToolbarConfig>) => {
@@ -87,48 +88,53 @@ export const BindingChartFilterConfigStep: React.FC<BindingChartFilterConfigStep
   return (
     <div className="space-y-3">
       <BindingDataFlowHint
-        sourceLabel="User filters"
-        targetLabel="API query"
-        description="When end users change a filter, the value is sent as a query parameter on your list endpoint and the chart reloads automatically. Pick param names that your API already supports."
+        sourceLabel={t('designer.binding.chartFilters.hint.source')}
+        targetLabel={t('designer.binding.chartFilters.hint.target')}
+        description={t('designer.binding.chartFilters.hint.description')}
       />
 
-      <DesignerFieldRow label="Runtime filters">
+      <FormSection title={t('designer.binding.chartFilters.behavior')} divided>
         <UiCheckboxChoice
           size="sm"
           checked={normalized.runtimeEnabled === true}
           onChange={(checked) => update({ runtimeEnabled: checked })}
         >
-          Allow end users to change filters at runtime
+          {t('designer.binding.chartFilters.runtimeEnabled')}
         </UiCheckboxChoice>
-      </DesignerFieldRow>
+        <UiCheckboxChoice
+          size="sm"
+          checked={normalized.refresh?.enabled === true}
+          onChange={(checked) => update({ refresh: checked ? { enabled: true } : undefined })}
+        >
+          {t('designer.binding.chartFilters.showRefreshButton')}
+        </UiCheckboxChoice>
+      </FormSection>
 
-      <div className={`rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-white p-2 space-y-2`}>
-        <DesignerFieldRow label="Search filter">
-          <UiCheckboxChoice
-            size="sm"
-            checked={normalized.search?.enabled === true}
-            onChange={(checked) => update({
-              search: checked
-                ? {
-                  enabled: true,
-                  placeholder: normalized.search?.placeholder ?? '…',
-                  storePath: normalized.search?.storePath,
-                  apiParam: normalized.search?.apiParam ?? 'search',
-                  debounceMs: normalized.search?.debounceMs ?? 300,
-                }
-                : undefined,
-            })}
-          >
-            Enable text search
-          </UiCheckboxChoice>
-        </DesignerFieldRow>
+      <FormSection title={t('designer.binding.chartFilters.searchFilter')} divided>
+        <UiCheckboxChoice
+          size="sm"
+          checked={normalized.search?.enabled === true}
+          onChange={(checked) => update({
+            search: checked
+              ? {
+                enabled: true,
+                placeholder: normalized.search?.placeholder ?? t('designer.binding.chartFilters.searchPlaceholder'),
+                storePath: normalized.search?.storePath,
+                apiParam: normalized.search?.apiParam ?? 'search',
+                debounceMs: normalized.search?.debounceMs ?? 300,
+              }
+              : undefined,
+          })}
+        >
+          {t('designer.binding.chartFilters.enableTextSearch')}
+        </UiCheckboxChoice>
 
         {normalized.search?.enabled ? (
-          <div className="grid grid-cols-2 gap-2">
-            <DesignerFieldRow label="Query param name">
+          <div className="grid gap-2 sm:grid-cols-3">
+            <FormField label={t('designer.binding.chartFilters.queryParam')}>
               <UiSelect
                 size="sm"
-                nested
+                ariaLabel={t('designer.binding.chartFilters.queryParam')}
                 value={normalized.search.apiParam ?? 'search'}
                 onChange={(event) => update({ search: { ...normalized.search!, apiParam: event.target.value } })}
               >
@@ -136,22 +142,25 @@ export const BindingChartFilterConfigStep: React.FC<BindingChartFilterConfigStep
                   <option key={param} value={param}>{param}</option>
                 ))}
               </UiSelect>
-            </DesignerFieldRow>
-            <DesignerFieldRow label="Placeholder text">
+            </FormField>
+            <FormField label={t('designer.binding.chartFilters.placeholderText')}>
               <UiInput
                 size="sm"
-                nested
+                ariaLabel={t('designer.binding.chartFilters.placeholderText')}
                 value={normalized.search.placeholder ?? ''}
                 onChange={(event) => update({ search: { ...normalized.search!, placeholder: event.target.value } })}
-                placeholder="chart data…"
+                placeholder={t('designer.binding.chartFilters.searchPlaceholder')}
               />
-            </DesignerFieldRow>
-            <DesignerFieldRow label="Debounce (ms)">
+            </FormField>
+            <FormField
+              label={t('designer.binding.chartFilters.debounce')}
+              hint={t('designer.binding.chartFilters.debounceHint')}
+            >
               <UiInput
                 size="sm"
-                nested
                 type="number"
                 autoDir={false}
+                ariaLabel={t('designer.binding.chartFilters.debounce')}
                 value={normalized.search.debounceMs ?? 300}
                 onChange={(event) => update({
                   search: {
@@ -161,153 +170,37 @@ export const BindingChartFilterConfigStep: React.FC<BindingChartFilterConfigStep
                 })}
                 placeholder="300"
               />
-            </DesignerFieldRow>
+            </FormField>
           </div>
         ) : null}
-      </div>
+      </FormSection>
 
-      <div className={`rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-white p-2 space-y-2`}>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">Dropdown filters</p>
-            <p className="ps-[4px] text-[10px] text-slate-500">Fixed choices the user picks from (e.g. status, region).</p>
-          </div>
-          <AppButton
-            type="button"
-            intent="secondary"
-            size="sm"
-            className="h-7 shrink-0 px-2 text-[11px]"
-            onClick={() => update({
-              selectFilters: [...(normalized.selectFilters ?? []), createSelectFilter(nodeId, (normalized.selectFilters ?? []).length, availableFields)],
-            })}
-          >
-            <Plus className="mr-1 h-3 w-3" strokeWidth={2} />
-            Add filter
-          </AppButton>
-        </div>
-
-        {(normalized.selectFilters ?? []).map((filter, filterIndex) => (
-          <div key={filter.id} className="space-y-2 border-t border-slate-100 pt-2">
-            <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-              <DesignerFieldRow label="Filter label">
-                <UiInput
-                  size="sm"
-                  nested
-                  value={filter.label}
-                  onChange={(event) => updateSelectFilter(filterIndex, { label: event.target.value })}
-                  placeholder="Status"
-                />
-              </DesignerFieldRow>
-              <DesignerFieldRow label="Query param">
-                <UiSelect
-                  size="sm"
-                  nested
-                  value={filter.apiParam}
-                  onChange={(event) => updateSelectFilter(filterIndex, { apiParam: event.target.value })}
-                >
-                  {paramOptions.map((param) => (
-                    <option key={`${filter.id}-${param}`} value={param}>{param}</option>
-                  ))}
-                </UiSelect>
-              </DesignerFieldRow>
-              <AppButton
-                type="button"
-                intent="destructive"
-                size="sm"
-                className="mb-[1px] h-8 w-8 px-0"
-                onClick={() => update({
-                  selectFilters: (normalized.selectFilters ?? []).filter((_, entryIndex) => entryIndex !== filterIndex),
-                })}
-              >
-                <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-              </AppButton>
-            </div>
-
-            <div className="space-y-1.5 rounded-md bg-slate-50 p-2">
-              <div className="flex items-center justify-between">
-                <p className="text-[10px] font-medium text-slate-600">Options</p>
-                <AppButton
-                  type="button"
-                  intent="secondary"
-                  size="sm"
-                  className="h-6 px-2 text-[10px]"
-                  onClick={() => updateSelectFilter(filterIndex, {
-                    options: [...filter.options, { value: '', label: '' }],
-                  })}
-                >
-                  <Plus className="mr-0.5 h-3 w-3" strokeWidth={2} />
-                  Add option
-                </AppButton>
-              </div>
-              {filter.options.length === 0 ? (
-                <p className="ps-[4px] text-[10px] text-slate-500">Add at least one value and label (e.g. active → Active).</p>
-              ) : null}
-              {filter.options.map((option, optionIndex) => (
-                <div key={`${filter.id}-opt-${optionIndex}`} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-                  <DesignerFieldRow label="Value (sent to API)">
-                    <UiInput
-                      size="sm"
-                      nested
-                      value={option.value}
-                      onChange={(event) => updateSelectFilterOption(filterIndex, optionIndex, { value: event.target.value })}
-                      placeholder="active"
-                    />
-                  </DesignerFieldRow>
-                  <DesignerFieldRow label="Label (shown to user)">
-                    <UiInput
-                      size="sm"
-                      nested
-                      value={option.label}
-                      onChange={(event) => updateSelectFilterOption(filterIndex, optionIndex, { label: event.target.value })}
-                      placeholder="Active"
-                    />
-                  </DesignerFieldRow>
-                  <AppButton
-                    type="button"
-                    intent="destructive"
-                    size="sm"
-                    className="mb-[1px] h-8 w-8 px-0"
-                    onClick={() => updateSelectFilter(filterIndex, {
-                      options: filter.options.filter((_, i) => i !== optionIndex),
-                    })}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={2} />
-                  </AppButton>
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className={`rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-white p-2 space-y-2`}>
-        <DesignerFieldRow label="Date range filter">
-          <UiCheckboxChoice
-            size="sm"
-            checked={normalized.dateRange?.enabled === true}
-            onChange={(checked) => update({
-              dateRange: checked
-                ? {
-                  enabled: true,
-                  label: normalized.dateRange?.label ?? 'Date range',
-                  fromApiParam: normalized.dateRange?.fromApiParam ?? 'from',
-                  toApiParam: normalized.dateRange?.toApiParam ?? 'to',
-                  fromStorePath: normalized.dateRange?.fromStorePath,
-                  toStorePath: normalized.dateRange?.toStorePath,
-                }
-                : undefined,
-            })}
-          >
-            Enable date range
-          </UiCheckboxChoice>
-        </DesignerFieldRow>
+      <FormSection title={t('designer.binding.chartFilters.dateRangeFilter')} divided>
+        <UiCheckboxChoice
+          size="sm"
+          checked={normalized.dateRange?.enabled === true}
+          onChange={(checked) => update({
+            dateRange: checked
+              ? {
+                enabled: true,
+                label: normalized.dateRange?.label ?? t('designer.binding.chartFilters.dateRangeLabel'),
+                fromApiParam: normalized.dateRange?.fromApiParam ?? 'from',
+                toApiParam: normalized.dateRange?.toApiParam ?? 'to',
+                fromStorePath: normalized.dateRange?.fromStorePath,
+                toStorePath: normalized.dateRange?.toStorePath,
+              }
+              : undefined,
+          })}
+        >
+          {t('designer.binding.chartFilters.enableDateRange')}
+        </UiCheckboxChoice>
 
         {normalized.dateRange?.enabled ? (
-          <div className="grid grid-cols-2 gap-2">
-            <DesignerFieldRow label="From param">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <FormField label={t('designer.binding.chartFilters.fromParam')}>
               <UiSelect
                 size="sm"
-                nested
+                ariaLabel={t('designer.binding.chartFilters.fromParam')}
                 value={normalized.dateRange.fromApiParam ?? 'from'}
                 onChange={(event) => update({ dateRange: { ...normalized.dateRange!, fromApiParam: event.target.value } })}
               >
@@ -315,11 +208,11 @@ export const BindingChartFilterConfigStep: React.FC<BindingChartFilterConfigStep
                   <option key={`from-${param}`} value={param}>{param}</option>
                 ))}
               </UiSelect>
-            </DesignerFieldRow>
-            <DesignerFieldRow label="To param">
+            </FormField>
+            <FormField label={t('designer.binding.chartFilters.toParam')}>
               <UiSelect
                 size="sm"
-                nested
+                ariaLabel={t('designer.binding.chartFilters.toParam')}
                 value={normalized.dateRange.toApiParam ?? 'to'}
                 onChange={(event) => update({ dateRange: { ...normalized.dateRange!, toApiParam: event.target.value } })}
               >
@@ -327,20 +220,129 @@ export const BindingChartFilterConfigStep: React.FC<BindingChartFilterConfigStep
                   <option key={`to-${param}`} value={param}>{param}</option>
                 ))}
               </UiSelect>
-            </DesignerFieldRow>
+            </FormField>
           </div>
         ) : null}
-      </div>
+      </FormSection>
 
-      <DesignerFieldRow label="Refresh button">
-        <UiCheckboxChoice
-          size="sm"
-          checked={normalized.refresh?.enabled === true}
-          onChange={(checked) => update({ refresh: checked ? { enabled: true } : undefined })}
+      {(normalized.selectFilters ?? []).map((filter, filterIndex) => (
+        <FormSection
+          key={filter.id}
+          title={text('designer.binding.chartFilters.dropdownNumber', { number: filterIndex + 1 })}
+          divided
+          headerExtra={(
+            <AppButton
+              type="button"
+              intent="destructive-soft"
+              size="icon-sm"
+              aria-label={text('designer.binding.chartFilters.removeFilter', { name: filter.label || filterIndex + 1 })}
+              onClick={() => update({
+                selectFilters: (normalized.selectFilters ?? []).filter((_, entryIndex) => entryIndex !== filterIndex),
+              })}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            </AppButton>
+          )}
         >
-          Show manual refresh button
-        </UiCheckboxChoice>
-      </DesignerFieldRow>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <FormField label={t('designer.binding.chartFilters.filterLabel')}>
+              <UiInput
+                size="sm"
+                ariaLabel={t('designer.binding.chartFilters.filterLabel')}
+                value={filter.label}
+                onChange={(event) => updateSelectFilter(filterIndex, { label: event.target.value })}
+                placeholder={t('designer.binding.chartFilters.filterLabelPlaceholder')}
+              />
+            </FormField>
+            <FormField label={t('designer.binding.chartFilters.queryParam')}>
+              <UiSelect
+                size="sm"
+                ariaLabel={t('designer.binding.chartFilters.queryParam')}
+                value={filter.apiParam}
+                onChange={(event) => updateSelectFilter(filterIndex, { apiParam: event.target.value })}
+              >
+                {paramOptions.map((param) => (
+                  <option key={`${filter.id}-${param}`} value={param}>{param}</option>
+                ))}
+              </UiSelect>
+            </FormField>
+          </div>
+
+          {filter.options.length === 0 ? (
+            <p className={`ps-[4px] text-sm ${TEXT_SECONDARY_CLASS}`}>{t('designer.binding.chartFilters.optionsEmpty')}</p>
+          ) : null}
+          {filter.options.map((option, optionIndex) => (
+            <div key={`${filter.id}-opt-${optionIndex}`} className="flex items-end gap-2">
+              <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+                <FormField label={t('designer.binding.chartFilters.optionValue')}>
+                  <UiInput
+                    size="sm"
+                    ariaLabel={t('designer.binding.chartFilters.optionValue')}
+                    autoDir={false}
+                    dir="ltr"
+                    value={option.value}
+                    onChange={(event) => updateSelectFilterOption(filterIndex, optionIndex, { value: event.target.value })}
+                    placeholder="active"
+                  />
+                </FormField>
+                <FormField label={t('designer.binding.chartFilters.optionLabel')}>
+                  <UiInput
+                    size="sm"
+                    ariaLabel={t('designer.binding.chartFilters.optionLabel')}
+                    value={option.label}
+                    onChange={(event) => updateSelectFilterOption(filterIndex, optionIndex, { label: event.target.value })}
+                    placeholder={t('designer.binding.chartFilters.optionLabelPlaceholder')}
+                  />
+                </FormField>
+              </div>
+              <AppButton
+                type="button"
+                intent="destructive-soft"
+                size="icon-sm"
+                aria-label={text('designer.binding.chartFilters.removeOption', { name: option.label || option.value || optionIndex + 1 })}
+                onClick={() => updateSelectFilter(filterIndex, {
+                  options: filter.options.filter((_, i) => i !== optionIndex),
+                })}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              </AppButton>
+            </div>
+          ))}
+          <div>
+            <AppButton
+              type="button"
+              intent="secondary"
+              size="sm"
+              onClick={() => updateSelectFilter(filterIndex, {
+                options: [...filter.options, { value: '', label: '' }],
+              })}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              {t('designer.binding.chartFilters.addOption')}
+            </AppButton>
+          </div>
+        </FormSection>
+      ))}
+
+      <FormSection
+        title={t('designer.binding.chartFilters.dropdownFilters')}
+        hint={t('designer.binding.chartFilters.dropdownHint')}
+        divided
+      >
+        <div>
+          <AppButton
+            type="button"
+            intent="secondary"
+            size="sm"
+            onClick={() => update({
+              selectFilters: [...(normalized.selectFilters ?? []), createSelectFilter(nodeId, (normalized.selectFilters ?? []).length, availableFields, t('designer.catalog.all'))],
+            })}
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            {t('designer.binding.chartFilters.addFilter')}
+          </AppButton>
+        </div>
+      </FormSection>
     </div>
   );
 };

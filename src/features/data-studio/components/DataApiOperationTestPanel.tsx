@@ -1,19 +1,39 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Play, XCircle } from 'lucide-react';
-import { AppButton, UiInput, UiSelect } from '../../../shared/ui';
-import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
+import { CheckCircle2, Loader2, Play, XCircle } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
+import { AppButton, FormField, FormSection, QueryErrorPanel, UiInput, UiSelect } from '../../../shared/ui';
+import {
+  BORDER_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 import { useTryEdgeApiDefinitionMutation } from '../../../shared/api/queries/data-api';
 import { useRolesListQuery } from '../../../shared/api/queries/roles';
 import { useUsersListQuery, type UserRecord } from '../../../shared/api/queries/users';
 import type { RoleRecord } from '../../../shared/api/contracts/roles/types';
 import { evaluateApiCallFixture, type ApiCallFixture } from '../../../shared/lib/apiCallFixtureMatch';
 import { MonacoEditorPanel } from '../../../shared/ui/MonacoEditorPanel';
+import { formatActionError, formatDialogMessage, isolateParams } from '../lib/dialogMessage';
+import { describeFixtureFailure } from '../lib/fixtureFailureReasons';
+import { DialogErrorText } from './DialogParts';
 
 type DataApiOperationTestPanelProps = {
   definitionId: string;
   method: string;
   path: string;
 };
+
+const JSON_EDITOR_OPTIONS = {
+  fontSize: 12,
+  minimap: { enabled: false },
+  lineNumbers: 'off',
+  scrollBeyondLastLine: false,
+  automaticLayout: true,
+  tabSize: 2,
+  wordWrap: 'on',
+} as const;
 
 type ActorMode = 'anonymous' | 'role' | 'user';
 
@@ -24,6 +44,7 @@ export const DataApiOperationTestPanel: React.FC<DataApiOperationTestPanelProps>
   method,
   path,
 }) => {
+  const t = useOptionalCultureT();
   const rolesQuery = useRolesListQuery();
   const usersQuery = useUsersListQuery({});
   const tryMutation = useTryEdgeApiDefinitionMutation();
@@ -49,12 +70,6 @@ export const DataApiOperationTestPanel: React.FC<DataApiOperationTestPanelProps>
 
   const fixtureVerdict = useMemo(() => evaluateApiCallFixture(output, fixture), [output, fixture]);
 
-  const actorSummary = actorMode === 'anonymous'
-    ? 'Anonymous (no record policy actor)'
-    : actorMode === 'role'
-      ? (selectedRole ? `Role: ${selectedRole}` : 'Pick a role')
-      : (selectedUser ? `${selectedUser.username} (${selectedUser.roles.join(', ') || 'no roles'})` : 'Pick a user');
-
   const handleRun = async () => {
     setError(null);
     setOutput(null);
@@ -64,13 +79,13 @@ export const DataApiOperationTestPanel: React.FC<DataApiOperationTestPanelProps>
     try {
       parsedQuery = queryJson.trim() ? JSON.parse(queryJson) : {};
     } catch {
-      setError('Query JSON is invalid.');
+      setError(t('dataStudio.dataApi.test.queryInvalid'));
       return;
     }
     try {
       parsedBody = bodyJson.trim() ? JSON.parse(bodyJson) : undefined;
     } catch {
-      setError('Body JSON is invalid.');
+      setError(t('dataStudio.dataApi.test.bodyInvalid'));
       return;
     }
 
@@ -99,40 +114,71 @@ export const DataApiOperationTestPanel: React.FC<DataApiOperationTestPanelProps>
       });
       setOutput({ ...data, _httpStatus: response.status });
     } catch (runError) {
-      const message = isApiError(runError)
-        ? formatApiErrorMessage(runError)
-        : (runError instanceof Error ? runError.message : 'Failed to run.');
-      setError(message);
+      setError(formatActionError(runError, t, 'dataStudio.dataApi.test.failed'));
     }
   };
 
+  const hasMissingActor = (actorMode === 'role' && !selectedRole) || (actorMode === 'user' && !selectedUser);
+  const actorQuery = actorMode === 'role' ? rolesQuery : actorMode === 'user' ? usersQuery : null;
+
+  const renderJsonField = (labelKey: string, value: string, onChange: (next: string) => void) => (
+    <FormField label={t(labelKey)}>
+      <div dir="ltr" className={cn('h-28 overflow-hidden rounded-lg border', BORDER_DEFAULT_CLASS)}>
+        <MonacoEditorPanel
+          defaultLanguage="json"
+          language="json"
+          value={value}
+          onChange={(next) => onChange(next ?? '')}
+          options={JSON_EDITOR_OPTIONS}
+        />
+      </div>
+    </FormField>
+  );
+
+  const renderOutput = () => {
+    if (tryMutation.isPending) {
+      return <p role="status" className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.dataApi.test.running')}</p>;
+    }
+    if (error) {
+      return <DialogErrorText className="whitespace-pre-wrap break-words">{error}</DialogErrorText>;
+    }
+    if (output) {
+      return (
+        <pre
+          dir="ltr"
+          className={cn('whitespace-pre-wrap break-words text-start font-mono text-xs', TEXT_STRONG_CLASS)}
+        >
+          {JSON.stringify(output, null, 2)}
+        </pre>
+      );
+    }
+    return <p className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('dataStudio.dataApi.test.noResponse')}</p>;
+  };
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1">
-      <div className="rounded-lg border border-slate-200 bg-white p-3">
-        <span className="mb-2 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-          Test as
-        </span>
+    <div className="flex flex-col gap-4">
+      <FormSection title={t('dataStudio.dataApi.test.actor')}>
         <div className="flex flex-wrap items-center gap-2">
           <UiSelect
             value={actorMode}
             onChange={(event) => setActorMode(event.target.value as ActorMode)}
             size="sm"
-            ariaLabel="Test actor mode"
-            className="w-40"
+            ariaLabel={t('dataStudio.dataApi.test.actor')}
+            className="w-44"
           >
-            <option value="anonymous">Anonymous</option>
-            <option value="role">Role</option>
-            <option value="user">User</option>
+            <option value="anonymous">{t('dataStudio.dataApi.test.anonymous')}</option>
+            <option value="role">{t('dataStudio.dataApi.test.role')}</option>
+            <option value="user">{t('dataStudio.dataApi.test.user')}</option>
           </UiSelect>
           {actorMode === 'role' ? (
             <UiSelect
               value={selectedRole}
               onChange={(event) => setSelectedRole(event.target.value)}
               size="sm"
-              ariaLabel="Test role"
-              className="max-w-xs"
+              ariaLabel={t('dataStudio.dataApi.test.role')}
+              placeholder={t('dataStudio.dataApi.test.pickRole')}
+              className="min-w-0 max-w-xs flex-1"
             >
-              <option value="">Pick a role…</option>
               {roles.map((role) => (
                 <option key={role.name} value={role.name}>{role.name}</option>
               ))}
@@ -143,125 +189,109 @@ export const DataApiOperationTestPanel: React.FC<DataApiOperationTestPanelProps>
               value={selectedUserId}
               onChange={(event) => setSelectedUserId(event.target.value)}
               size="sm"
-              ariaLabel="Test user"
-              className="max-w-xs"
+              ariaLabel={t('dataStudio.dataApi.test.user')}
+              placeholder={t('dataStudio.dataApi.test.pickUser')}
+              className="min-w-0 max-w-xs flex-1"
             >
-              <option value="">Pick a user…</option>
               {users.map((user) => (
-                <option key={user.id} value={user.id}>{user.username || user.email || `User #${user.id}`}</option>
+                <option key={user.id} value={user.id}>{user.username || user.email || `#${user.id}`}</option>
               ))}
             </UiSelect>
           ) : null}
         </div>
-        <p className="mt-2 text-[11px] text-slate-500">{actorSummary}</p>
-      </div>
+        {actorQuery?.isError ? (
+          <QueryErrorPanel
+            message={formatActionError(actorQuery.error, t, 'dataStudio.dataApi.test.actorsFailed')}
+            onRetry={() => { void actorQuery.refetch(); }}
+            isRetrying={actorQuery.isFetching}
+          />
+        ) : null}
+      </FormSection>
 
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-        <div className="rounded-lg border border-slate-200 bg-white">
-          <span className="block border-b border-slate-200 bg-slate-50/70 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Query params (JSON)
-          </span>
-          <div className="h-[110px]">
-            <MonacoEditorPanel
-              defaultLanguage="json"
-              language="json"
-              value={queryJson}
-              onChange={(value) => setQueryJson(value ?? '')}
-              options={{ fontSize: 11, minimap: { enabled: false }, lineNumbers: 'off', scrollBeyondLastLine: false, automaticLayout: true, tabSize: 2, wordWrap: 'on' }}
-            />
-          </div>
+      <FormSection title={t('dataStudio.dataApi.test.request')} divided>
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          {renderJsonField('dataStudio.dataApi.test.query', queryJson, setQueryJson)}
+          {renderJsonField('dataStudio.dataApi.test.body', bodyJson, setBodyJson)}
         </div>
-        <div className="rounded-lg border border-slate-200 bg-white">
-          <span className="block border-b border-slate-200 bg-slate-50/70 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Body (JSON)
-          </span>
-          <div className="h-[110px]">
-            <MonacoEditorPanel
-              defaultLanguage="json"
-              language="json"
-              value={bodyJson}
-              onChange={(value) => setBodyJson(value ?? '')}
-              options={{ fontSize: 11, minimap: { enabled: false }, lineNumbers: 'off', scrollBeyondLastLine: false, automaticLayout: true, tabSize: 2, wordWrap: 'on' }}
-            />
-          </div>
-        </div>
-      </div>
+      </FormSection>
 
-      <div className="rounded-lg border border-slate-200 bg-white p-3">
-        <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-          Expected result (fixture)
-          {fixtureVerdict.state === 'pass' ? (
-            <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 normal-case">
-              <CheckCircle2 className="h-3 w-3" /> PASS
-            </span>
-          ) : fixtureVerdict.state === 'fail' ? (
-            <span className="inline-flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 text-[9px] font-bold text-red-600 normal-case">
-              <XCircle className="h-3 w-3" /> FAIL
-            </span>
-          ) : null}
-        </div>
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[120px_minmax(0,1fr)]">
-          <div className="min-w-0">
-            <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Expected status</span>
+      <FormSection
+        title={t('dataStudio.dataApi.test.expected')}
+        divided
+        headerExtra={output && fixtureVerdict.state !== 'unset' ? (
+          <span
+            role="status"
+            className={cn(
+              'inline-flex items-center gap-1 text-xs font-semibold',
+              fixtureVerdict.state === 'pass' ? 'text-emerald-700' : 'text-rose-700',
+            )}
+          >
+            {fixtureVerdict.state === 'pass'
+              ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+              : <XCircle className="h-3.5 w-3.5" aria-hidden />}
+            {t(fixtureVerdict.state === 'pass'
+              ? 'dataStudio.dataApi.test.matches'
+              : 'dataStudio.dataApi.test.differs')}
+          </span>
+        ) : null}
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <FormField label={t('dataStudio.dataApi.test.status')}>
             <UiInput
               value={expectedStatus}
               onChange={(event) => setExpectedStatus(event.target.value.replace(/[^0-9]/g, ''))}
               size="sm"
-              placeholder="e.g. 200"
-              ariaLabel="Expected HTTP status"
+              autoDir={false}
+              dir="ltr"
+              placeholder="200"
+              ariaLabel={t('dataStudio.dataApi.test.status')}
             />
-          </div>
-          <div className="min-w-0">
-            <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              Expected body keys (partial match, JSON object)
-            </span>
+          </FormField>
+          <FormField
+            label={t('dataStudio.dataApi.test.bodyKeys')}
+            hint={t('dataStudio.dataApi.test.bodyKeysHint')}
+            className="sm:col-span-2"
+          >
             <UiInput
               value={expectedBodyJson}
               onChange={(event) => setExpectedBodyJson(event.target.value)}
               size="sm"
-              placeholder='e.g. {"count":0}'
-              ariaLabel="Expected response body keys"
-              className="font-mono"
+              autoDir={false}
+              dir="ltr"
+              placeholder='{"count":0}'
+              ariaLabel={t('dataStudio.dataApi.test.bodyKeys')}
+              className="w-full min-w-0 font-mono"
             />
-          </div>
+          </FormField>
         </div>
-        {fixtureVerdict.state === 'fail' ? (
-          <ul className="mt-2 list-disc space-y-1 ps-4 text-[11px] text-red-700">
-            {fixtureVerdict.reasons.map((reason) => (
-              <li key={reason}>{reason}</li>
+        {output && fixtureVerdict.state === 'fail' ? (
+          <ul className="mt-2 list-disc space-y-1 ps-4 text-xs text-rose-700">
+            {describeFixtureFailure(output, fixture).map((reason) => (
+              <li key={`${reason.key}:${reason.params?.name ?? ''}`} className="break-words">
+                {formatDialogMessage(t, isolateParams(reason))}
+              </li>
             ))}
           </ul>
         ) : null}
-      </div>
+      </FormSection>
 
-      <div>
-        <AppButton
-          type="button"
-          intent="primary"
-          size="sm"
-          disabled={tryMutation.isPending}
-          onClick={() => { void handleRun(); }}
-        >
-          <Play className="h-3.5 w-3.5" />
-          Run test
-        </AppButton>
-      </div>
+      <AppButton
+        type="button"
+        intent="secondary"
+        size="sm"
+        className="self-start"
+        disabled={tryMutation.isPending || hasMissingActor}
+        onClick={() => { void handleRun(); }}
+      >
+        {tryMutation.isPending
+          ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          : <Play className="h-3.5 w-3.5 text-emerald-600" />}
+        {t(tryMutation.isPending ? 'dataStudio.dataApi.test.running' : 'dataStudio.dataApi.test.run')}
+      </AppButton>
 
-      <div className="min-h-[140px] flex-1 rounded-lg border border-slate-200 bg-slate-50/40 p-3">
-        {tryMutation.isPending ? (
-          <p className="text-[11px] text-slate-500">Running…</p>
-        ) : error ? (
-          <pre className="whitespace-pre-wrap break-words rounded border border-rose-200 bg-rose-50 p-2 font-mono text-[11px] text-rose-700">
-            {error}
-          </pre>
-        ) : output ? (
-          <pre className="whitespace-pre-wrap break-words font-mono text-[11px] text-slate-800">
-            {JSON.stringify(output, null, 2)}
-          </pre>
-        ) : (
-          <p className="text-[11px] text-slate-400">Run the operation to see its response here.</p>
-        )}
-      </div>
+      <FormSection title={t('dataStudio.dataApi.test.response')} divided>
+        {renderOutput()}
+      </FormSection>
     </div>
   );
 };

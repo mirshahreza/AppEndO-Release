@@ -3,6 +3,8 @@ import type { OnMount } from '@monaco-editor/react';
 import { Calendar, DateField, DatePicker, I18nProvider, Label, TimeField } from '@heroui/react';
 import { CalendarDays } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { TEXT_MUTED_CLASS } from './neutralTones';
 import type { EuaAssistSurface } from '../api/contracts/ai/euaFieldAssist';
 import { UiColorField } from '../../components/ui/UiColorField';
 import { UiInput } from './ai-field-assist/AiAssistInput';
@@ -174,6 +176,10 @@ type DesignerMonacoFieldProps = {
   fieldLabel?: string;
 };
 
+/** Where Monaco starts the first character, so the example text sits where typing begins and off the line number. */
+const MONACO_TEXT_LEFT_PX = 12;
+const MONACO_TEXT_LEFT_WITH_LINE_NUMBERS_PX = 36;
+
 const DesignerMonacoField: React.FC<DesignerMonacoFieldProps> = ({
   label,
   value,
@@ -203,6 +209,7 @@ const DesignerMonacoField: React.FC<DesignerMonacoFieldProps> = ({
   aiAssistSurface = 'admin',
   fieldLabel,
 }) => {
+  const t = useOptionalCultureT();
   const initialValue = value ?? defaultValue ?? '';
   const [draft, setDraft] = React.useState(initialValue);
   const [monacoEditor, setMonacoEditor] = useState<MonacoEditorLike | null>(null);
@@ -266,15 +273,18 @@ const DesignerMonacoField: React.FC<DesignerMonacoFieldProps> = ({
         onMouseDown={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
       >
-        {draft.length === 0 && placeholder ? (
-          <p className="pointer-events-none absolute inset-inline-start-0 top-0 z-10 px-3 py-2 text-left text-xs text-default-400">
+        {monacoEditor && draft.length === 0 && placeholder ? (
+          <p
+            className={cn('pointer-events-none absolute top-[10px] z-10 pe-3 text-left font-mono', TEXT_MUTED_CLASS)}
+            style={{ left: lineNumbers ? MONACO_TEXT_LEFT_WITH_LINE_NUMBERS_PX : MONACO_TEXT_LEFT_PX, fontSize, lineHeight: `${DESIGNER_MONACO_LINE_HEIGHT}px` }}
+          >
             {placeholder}
           </p>
         ) : null}
         <Suspense
           fallback={(
-            <div className="flex items-center justify-center text-xs text-default-400" style={{ height }}>
-              Loading editor…
+            <div className={`flex items-center justify-center text-xs ${TEXT_MUTED_CLASS}`} style={{ height }}>
+              <bdi>{t('sharedUi.codeEditor.loading')}</bdi>
             </div>
           )}
         >
@@ -282,6 +292,7 @@ const DesignerMonacoField: React.FC<DesignerMonacoFieldProps> = ({
             height={height}
             language={language}
             theme={theme}
+            loading={<span className={`text-xs ${TEXT_MUTED_CLASS}`}><bdi>{t('sharedUi.codeEditor.loading')}</bdi></span>}
             value={draft}
             onChange={handleChange}
             onMount={handleMount}
@@ -493,6 +504,9 @@ export const DesignerDatePickerField: React.FC<DesignerDatePickerFieldProps> = (
     isReadOnly: readOnlyState,
     autoFocus,
     granularity,
+    hideTimeZone,
+    shouldForceLeadingZeros,
+    ...(hourCycle !== 'auto' ? { hourCycle: Number(hourCycle) } : {}),
     className: 'w-full min-w-0',
     ...(timeZone?.trim() ? { timeZone: timeZone.trim() } : {}),
     ...(parsedMinValue ? { minValue: parsedMinValue } : {}),
@@ -523,10 +537,6 @@ export const DesignerDatePickerField: React.FC<DesignerDatePickerFieldProps> = (
       {label ? <HLabel className="sr-only">{label}</HLabel> : null}
       <HDateField.Group
         fullWidth
-        granularity={granularity}
-        hideTimeZone={hideTimeZone}
-        shouldForceLeadingZeros={shouldForceLeadingZeros}
-        {...(hourCycle !== 'auto' ? { hourCycle: Number(hourCycle) } : {})}
         className={cn(
           'flex w-full items-stretch overflow-hidden !bg-white',
           sizeTokens.controlHeightClass,
@@ -538,7 +548,8 @@ export const DesignerDatePickerField: React.FC<DesignerDatePickerFieldProps> = (
         )}
       >
         <HDateField.Input
-          dir={textDirection}
+          // Segments keep the order of their own locale, also inside a page of the other direction.
+          dir={textDirection ?? 'ltr'}
           className={cn(
             'flex h-full min-h-0 min-w-0 flex-1 items-center justify-center px-2 py-0 tabular-nums text-slate-800',
             sizeTokens.textClass,
@@ -593,7 +604,7 @@ export const DesignerDatePickerField: React.FC<DesignerDatePickerFieldProps> = (
                 }}
               >
                 <HTimeField.Group variant="secondary" className={DESIGNER_DATE_PICKER_TIME_GROUP_CLASS}>
-                  <HTimeField.Input dir={textDirection} className="flex items-center">
+                  <HTimeField.Input dir={textDirection ?? 'ltr'} className="flex items-center">
                     {(segment: unknown) => (
                       <HTimeField.Segment segment={segment} className={DESIGNER_DATE_PICKER_SEGMENT_CLASS} />
                     )}

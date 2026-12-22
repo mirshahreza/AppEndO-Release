@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Loader2, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Loader2, Pencil, Play, Plus, Trash2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import type { ScheduledTaskGridRow } from '../../shared/api/contracts/scheduler/types';
 import {
@@ -24,16 +24,21 @@ type ScheduledTasksPageModel = ReturnType<typeof useScheduledTasksPage>;
 
 type ScheduledTasksSchedulesRailProps = {
   page: ScheduledTasksPageModel;
+  /** Below lg the rail stacks under the runs: it starts as one header row that opens on request. */
+  compact?: boolean;
   selectedTaskId: string | null;
   onSelectTask: (taskId: string) => void;
 };
 
 export const ScheduledTasksSchedulesRail: React.FC<ScheduledTasksSchedulesRailProps> = ({
   page,
+  compact = false,
   selectedTaskId,
   onSelectTask,
 }) => {
   const t = useCultureT();
+  const [opened, setOpened] = React.useState(false);
+  const showBody = !compact || opened;
   const tasks = page.presentation.displayItems as ScheduledTaskGridRow[];
 
   return (
@@ -41,18 +46,34 @@ export const ScheduledTasksSchedulesRail: React.FC<ScheduledTasksSchedulesRailPr
       data-testid="background-tasks-schedules-rail"
       className={cn(INSPECTOR_RAIL_ASIDE_CLASS, 'h-full min-h-0 w-full max-w-full')}
     >
-      <div className={cn(INSPECTOR_RAIL_INNER_CLASS, 'flex min-h-0 flex-1 flex-col')}>
+      <div className={cn(INSPECTOR_RAIL_INNER_CLASS, 'flex min-h-0 flex-1 flex-col !space-y-3')}>
         <div className="flex flex-col gap-2">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <h2 className={INSPECTOR_RAIL_TITLE_CLASS}>{t('nav.scheduled-tasks')}</h2>
-            <AppButton intent="create" size="sm" onClick={page.openCreateModal}>
-              <Plus className="h-3.5 w-3.5" aria-hidden />
-              {t('actions.create')}
-            </AppButton>
+            <span className="flex shrink-0 items-center gap-2">
+              <AppButton intent={compact ? 'secondary' : 'create'} size="sm" onClick={page.openCreateModal}>
+                <Plus className="h-3.5 w-3.5" aria-hidden />
+                {t(operationsKey('scheduler.createSchedule'))}
+              </AppButton>
+              {compact ? (
+                <AppButton
+                  intent="utility"
+                  size="icon-md"
+                  aria-expanded={opened}
+                  aria-label={t('nav.scheduled-tasks')}
+                  title={t('nav.scheduled-tasks')}
+                  onClick={() => setOpened((value) => !value)}
+                >
+                  <ChevronDown className={cn('h-4 w-4 transition-transform', !opened && 'rotate-180')} aria-hidden />
+                </AppButton>
+              ) : null}
+            </span>
           </div>
-          <p className="text-xs text-slate-500">{t('nav.scheduled-tasks.description')}</p>
+          {showBody ? <p className="text-xs text-slate-500">{t('nav.scheduled-tasks.description')}</p> : null}
         </div>
 
+        {showBody ? (
+          <>
         <ToolbarSearchInput
           value={page.searchInput}
           onChange={page.setSearchInput}
@@ -103,6 +124,8 @@ export const ScheduledTasksSchedulesRail: React.FC<ScheduledTasksSchedulesRailPr
             />
           ))}
         </div>
+          </>
+        ) : null}
       </div>
 
       <ScheduledTaskFormModal
@@ -121,6 +144,7 @@ export const ScheduledTasksSchedulesRail: React.FC<ScheduledTasksSchedulesRailPr
       <ScheduledTaskDeleteModal
         task={page.deleteTarget}
         deleteError={page.deleteError}
+        isDeleting={page.isDeleting}
         onCancel={() => page.setDeleteTarget(null)}
         onConfirm={() => { void page.confirmDelete(); }}
       />

@@ -68,6 +68,8 @@ When instructions conflict, this order wins:
 
 20. **Every API is described for chat.** Every API always carries enough description for the assistant to match it to what a user asks in chat (Persian and English): summary, purpose, every input field, en/fa/ar title and example prompts, output fields for reads, and risk. A new platform route ships with its description in the same change (or is listed in `nonOperationRoutes.ts` with a reason). Package operations and APIs made at runtime meet the same bar next. Shard: [`ai-mcp.md`](docs/standards/ai-mcp.md) §API descriptions for chat matching · ID `ai.api-catalog.descriptions-required` · guard `apiCatalogCoverage.test.ts`.
 
+21. **Ask the "My" question before building.** Before a new entity, package, user-started automation, or the first list page of an entity, remind the operator and ask once: should this have a personal "My" side, or skip? Give the levels (`none`, `my-view`, `owned`, `owned-shareable`) with your suggestion first, and record the answer in the spec, plan or issue. In an unattended run do not stop: record your suggestion as `assumed`. No question for fixes, styling, refactors, vocabularies or logs. Shard: [`my-ownership.md`](docs/standards/my-ownership.md) · ID `platform.my-ownership.decide-before-build`.
+
 Domain rules (deep links, record policy, workflow-engine testing, package UI) are **not** always-on. Load their shard when the task hits that surface.
 
 ## Platform git (`dev-mohsen` → `main`)
@@ -132,6 +134,7 @@ The AppEndO **monolith** (`mirshahreza/AppEndO`) still uses issue + sibling work
 | `base_` tables, slugs, note vs description, control-plane DB (SQL Server default, locked after setup) | [`data-model.md`](docs/standards/data-model.md) |
 | Individual / Company profile | [`identity-profile.md`](docs/standards/identity-profile.md) |
 | Record Policy (Capability vs Scope) | [`record-policy.md`](docs/standards/record-policy.md) |
+| "My" ownership: personal side of an entity or package, owner rules | [`my-ownership.md`](docs/standards/my-ownership.md) |
 | Record event log / timeline / client metadata | [`record-event-log.md`](docs/standards/record-event-log.md) |
 | Package lists / editors / Phase 3 | [`package-ui.md`](docs/standards/package-ui.md) |
 | Package Base Info vocab forms | [`package-base-info-vocab.md`](docs/standards/package-base-info-vocab.md) |

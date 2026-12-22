@@ -1,14 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Loader2, Search, UserPlus, Users, X } from 'lucide-react';
+import { Loader2, UserPlus, Users, X } from 'lucide-react';
 import { resolveListUserAvatarSrc } from '../../../shared/api/contracts/users/avatar';
 import { fetchUsersList, type UserRecord } from '../../../shared/api/queries/users';
 import {
   AppButton,
+  AppSearchBox,
   CreateEditModalShell,
-  UiInput,
+  QueryErrorPanel,
 } from '../../../shared/ui';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { cn } from '../../../lib/utils';
+import { PickerSelectRow } from '../../../shared/ui/PickerSelectRow';
+import { CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS } from '../../../shared/ui/surfaceClasses';
 import { OrgGeoPersonAvatar } from './OrgGeoPersonAvatar';
+import {
+  BORDER_DEFAULT_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type OrgGeoPersonPickerDialogProps = {
   open: boolean;
@@ -30,9 +42,13 @@ export const OrgGeoPersonPickerDialog: React.FC<OrgGeoPersonPickerDialogProps> =
   onClose,
   onAdd,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   const [search, setSearch] = useState('');
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
@@ -48,6 +64,7 @@ export const OrgGeoPersonPickerDialog: React.FC<OrgGeoPersonPickerDialogProps> =
     let cancelled = false;
     const timer = window.setTimeout(() => {
       setIsLoading(true);
+      setLoadFailed(false);
       void fetchUsersList({ search: search.trim() || undefined, pageSize: 80, page: 1 })
         .then((result) => {
           if (cancelled) return;
@@ -61,7 +78,9 @@ export const OrgGeoPersonPickerDialog: React.FC<OrgGeoPersonPickerDialogProps> =
           );
         })
         .catch(() => {
-          if (!cancelled) setUsers([]);
+          if (cancelled) return;
+          setUsers([]);
+          setLoadFailed(true);
         })
         .finally(() => {
           if (!cancelled) setIsLoading(false);
@@ -72,7 +91,7 @@ export const OrgGeoPersonPickerDialog: React.FC<OrgGeoPersonPickerDialogProps> =
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, search, excludedUserIds]);
+  }, [open, search, excludedUserIds, reloadCount]);
 
   const selectedCount = selectedIds.size;
 
@@ -92,10 +111,7 @@ export const OrgGeoPersonPickerDialog: React.FC<OrgGeoPersonPickerDialogProps> =
   };
 
   const handleAdd = async () => {
-    if (selectedCount === 0) {
-      setError('Select at least one person.');
-      return;
-    }
+    if (selectedCount === 0 || busy) return;
     setError(null);
     const ids = Array.from(selectedIds)
       .map((id) => Number(id))
@@ -104,38 +120,31 @@ export const OrgGeoPersonPickerDialog: React.FC<OrgGeoPersonPickerDialogProps> =
       await onAdd(ids);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add people.');
+      setError(formatDeleteErrorMessage(err, t, 'orgGeo.picker.addPeopleFailed'));
     }
   };
 
   return (
     <CreateEditModalShell
       size="maximized"
+      ariaLabel={t('orgGeo.picker.addPeople')}
       title={(
         <span className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-violet-200 bg-violet-50 text-violet-600">
-            <Users className="h-3.5 w-3.5" aria-hidden />
-          </span>
-          <span className="truncate">Add people</span>
+          <Users className="h-4 w-4 shrink-0 text-violet-600" aria-hidden />
+          <span className="truncate">{t('orgGeo.picker.addPeople')}</span>
         </span>
       )}
-      subtitle={(
-        <span className="text-xs text-slate-500">
-          Search and select people to assign to this node.
-          {selectedCount > 0 ? ` · ${selectedCount} selected` : ''}
-        </span>
-      )}
-      onClose={onClose}
-      onBackdropClick={busy ? undefined : onClose}
+      subtitle={<span className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('orgGeo.picker.peopleHint')}</span>}
+      onClose={busy ? () => undefined : onClose}
       closeOnEscape={!busy}
-      shellClassName="flex flex-col overflow-hidden"
+      shellClassName={CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS}
       bodyOuterClassName="flex min-h-0 flex-1 flex-col"
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden !p-0"
       footer={(
         <>
           <AppButton intent="cancel" size="sm" disabled={busy} onClick={onClose}>
             <X className="h-3.5 w-3.5" />
-            Cancel
+            {t('actions.cancel')}
           </AppButton>
           <AppButton
             intent="primary"
@@ -148,83 +157,71 @@ export const OrgGeoPersonPickerDialog: React.FC<OrgGeoPersonPickerDialogProps> =
             ) : (
               <UserPlus className="h-3.5 w-3.5" />
             )}
-            Add {selectedCount > 0 ? `(${selectedCount})` : ''}
+            {busy
+              ? t('orgGeo.picker.adding')
+              : selectedCount > 0
+                ? interpolateOperationsTemplate(t('orgGeo.picker.addCount'), { count: selectedCount.toLocaleString(locale) })
+                : t('orgGeo.picker.add')}
           </AppButton>
         </>
       )}
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="shrink-0 space-y-2 border-b border-slate-200 bg-slate-50/80 px-[15px] py-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <UiInput
-              size="sm"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by name or username…"
-              ariaLabel="Search people"
-              className="!ps-8"
-              autoFocus
-              aiAssist={false}
-            />
-          </div>
-          {error ? <p className="text-xs text-rose-600">{error}</p> : null}
+        <div className={cn('shrink-0 space-y-2 border-b px-[15px] py-3', BORDER_DEFAULT_CLASS)}>
+          <AppSearchBox
+            value={search}
+            onChange={setSearch}
+            placeholder={t('orgGeo.picker.searchPeoplePlaceholder')}
+            ariaLabel={t('orgGeo.picker.searchPeople')}
+          />
+          {error ? <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p> : null}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-[12rem] flex-1 overflow-y-auto">
           {isLoading ? (
-            <div className="flex h-full min-h-[12rem] items-center justify-center gap-2 text-sm text-slate-500">
+            <div className={cn('flex h-full min-h-[12rem] items-center justify-center gap-2 text-sm', TEXT_MUTED_CLASS)}>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Searching…
+              {t('orgGeo.picker.searching')}
             </div>
+          ) : loadFailed ? (
+            <QueryErrorPanel
+              message={t('orgGeo.members.loadPeopleFailed')}
+              onRetry={() => setReloadCount((count) => count + 1)}
+            />
           ) : sortedUsers.length === 0 ? (
-            <div className="flex h-full min-h-[12rem] items-center justify-center px-4 text-sm text-slate-500">
-              {search.trim() ? 'No matching people.' : 'No people available to add.'}
+            <div className={cn('flex h-full min-h-[12rem] items-center justify-center px-4 text-sm', TEXT_MUTED_CLASS)}>
+              {t(search.trim() ? 'orgGeo.picker.noMatches' : 'orgGeo.picker.noPeople')}
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className={cn('divide-y', DIVIDE_SUBTLE_CLASS)}>
               {sortedUsers.map((user) => {
                 const id = String(user.id);
                 const selected = selectedIds.has(id);
                 const label = personLabel(user);
                 return (
                   <li key={id}>
-                    <button
-                      type="button"
+                    <PickerSelectRow
+                      selected={selected}
                       disabled={busy}
-                      onClick={() => toggle(id)}
-                      className={cn(
-                        'flex w-full items-center gap-3 px-[15px] py-2.5 text-start transition-colors',
-                        selected ? 'bg-violet-50/80' : 'hover:bg-slate-50',
-                        busy && 'opacity-60',
-                      )}
+                      label={label}
+                      onToggle={() => toggle(id)}
+                      className="px-[15px]"
                     >
-                      <span
-                        className={cn(
-                          'flex h-5 w-5 shrink-0 items-center justify-center rounded border',
-                          selected
-                            ? 'border-violet-500 bg-violet-500 text-white'
-                            : 'border-slate-300 bg-white text-transparent',
-                        )}
-                        aria-hidden
-                      >
-                        <Check className="h-3 w-3" />
-                      </span>
                       <OrgGeoPersonAvatar
                         size="md"
                         src={user.avatar_url}
                         label={label}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-slate-800">
-                          {label}
+                        <span className={cn('block truncate text-sm font-semibold', TEXT_STRONG_CLASS)}>
+                          <bdi>{label}</bdi>
                         </span>
-                        <span className="mt-0.5 block truncate text-xs text-slate-500">
-                          @{user.username}
-                          {user.email ? ` · ${user.email}` : ''}
+                        <span className={cn('mt-0.5 block truncate text-xs', TEXT_MUTED_CLASS)}>
+                          <bdi>@{user.username}</bdi>
+                          {user.email ? <> · <bdi>{user.email}</bdi></> : null}
                         </span>
                       </span>
-                    </button>
+                    </PickerSelectRow>
                   </li>
                 );
               })}

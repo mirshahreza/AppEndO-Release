@@ -79,7 +79,6 @@ export const ChatDescriptionSection: React.FC<ChatDescriptionSectionProps> = ({
     <FormSection
       title={t('chatDescription.title')}
       hint={t('chatDescription.hint')}
-      ink="accent"
       headerExtra={(
         <AppButton
           intent="secondary"

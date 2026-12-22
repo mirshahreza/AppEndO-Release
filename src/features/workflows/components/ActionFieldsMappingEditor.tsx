@@ -1,10 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { Lock, Plus, X } from 'lucide-react';
-import { UiInput, UiSelect } from '../../../shared/ui';
+import { Lock, Plus, Trash2 } from 'lucide-react';
+import { cn } from '../../../lib/utils';
+import { ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS } from '../../../shared/ui/surfaceClasses';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import type { TranslationFn } from '../../../core/culture/TranslationRuntime';
+import { AppButton, UiCheckbox, UiInput, UiSelect } from '../../../shared/ui';
 import { ExpressionField } from './ExpressionField';
 import { MappingFieldsEditor } from './MappingFieldsEditor';
-import { workflowsApi, WorkflowsApiError } from '../api/workflowsApi';
+import { workflowsApi } from '../api/workflowsApi';
+import { actionFieldDescription, actionFieldLabel } from '../lib/actionCatalogText';
 import type { ActionJsonSchema, ActionJsonSchemaProperty, CanonicalExpression, CanonicalMapping, CanonicalMappingValue, DynamicOption, WorkflowDataSourceOption, WorkflowEdgeApiOption, WorkflowRecordFieldDescriptor, WorkflowSecretReference } from '../types';
+import {
+  BORDER_SUBTLE_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_MUTED_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 /** p-99/WFT-2 — generic live dropdown for any field declaring `format: 'dynamic-options'`, fetched
  * once per mount from the Action-agnostic `/api/workflows/dynamic-options/:source` endpoint. Falls
@@ -15,31 +27,32 @@ const DynamicOptionsSelect: React.FC<{
   value: string;
   onPick: (value: string) => void;
 }> = ({ source, value, onPick }) => {
+  const t = useOptionalCultureT();
   const [options, setOptions] = useState<DynamicOption[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setOptions(null);
-    setError(null);
+    setFailed(false);
     workflowsApi.getDynamicOptions(source)
       .then((result) => { if (!cancelled) setOptions(result.options); })
-      .catch((e) => { if (!cancelled) setError(e instanceof WorkflowsApiError ? e.message : 'Failed to load options.'); });
+      .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
   }, [source]);
 
-  if (error) return <p className="text-[10px] font-normal text-amber-600">{error}</p>;
-  if (!options) return <p className="text-[10px] font-normal text-slate-400">Loading options…</p>;
+  if (failed) return <p role="alert" className="text-xs font-normal text-amber-700">{t('workflows.form.optionsFailed')}</p>;
+  if (!options) return <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.optionsLoading')}</p>;
   if (options.length === 0) return null;
 
   return (
     <UiSelect
       size="sm"
-      ariaLabel="Dynamic options"
+      ariaLabel={t('workflows.form.optionsAria')}
       value={value}
       onChange={(e) => { if (e.target.value) onPick(e.target.value); }}
     >
-      <option value="">Pick a value…</option>
+      <option value="">{t('workflows.form.pickValue')}</option>
       {options.map((opt) => (
         <option key={opt.value} value={opt.value}>{opt.label}</option>
       ))}
@@ -61,24 +74,25 @@ const DynamicRecordFieldsEditor: React.FC<{
   getOutputFieldNames?: (nodeKey: string) => string[];
   getOutputFieldPaths?: (nodeKey: string) => string[][];
 }> = ({ apiKey, definitionId, value, onChange, context, getOutputFieldNames, getOutputFieldPaths }) => {
+  const t = useOptionalCultureT();
   const [fieldsList, setFieldsList] = useState<WorkflowRecordFieldDescriptor[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setFieldsList(null);
-    setError(null);
+    setFailed(false);
     if (!apiKey) return;
     workflowsApi.getRecordFieldsForEdgeApiKey(apiKey)
       .then((result) => { if (!cancelled) setFieldsList(result.fields); })
-      .catch((e) => { if (!cancelled) setError(e instanceof WorkflowsApiError ? e.message : 'Failed to load record fields.'); });
+      .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
   }, [apiKey]);
 
-  if (!apiKey) return <p className="text-[10px] font-normal text-amber-600">Pick a Data API above first.</p>;
-  if (error) return <p className="text-[10px] font-normal text-amber-600">{error}</p>;
-  if (!fieldsList) return <p className="text-[10px] font-normal text-slate-400">Loading columns…</p>;
-  if (fieldsList.length === 0) return <p className="text-[10px] font-normal text-slate-400">This Data API's Model has no writable columns.</p>;
+  if (!apiKey) return <p className="text-xs font-normal text-amber-600">{t('workflows.form.pickApiFirst')}</p>;
+  if (failed) return <p role="alert" className="text-xs font-normal text-amber-700">{t('workflows.form.columnsFailed')}</p>;
+  if (!fieldsList) return <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.columnsLoading')}</p>;
+  if (fieldsList.length === 0) return <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.noColumns')}</p>;
 
   const columnValues = value?.type === 'OBJECT' ? value.fields : {};
 
@@ -87,7 +101,7 @@ const DynamicRecordFieldsEditor: React.FC<{
   };
 
   return (
-    <div className="flex flex-col gap-1.5 rounded border border-slate-100 p-1.5">
+    <div className={`flex flex-col gap-1.5 rounded border p-1.5 ${BORDER_SUBTLE_CLASS}`}>
       {fieldsList.map((col) => {
         const currentValue = columnValues[col.field];
         const currentExpression = currentValue?.type === 'EXPRESSION' ? currentValue.expression : undefined;
@@ -115,12 +129,12 @@ const humanizeFieldName = (name: string): string =>
     .replace(/[_-]+/g, ' ')
     .replace(/^./, (c) => c.toUpperCase());
 
-const fieldHint = (prop: ActionJsonSchemaProperty): string | undefined => {
+const fieldHint = (prop: ActionJsonSchemaProperty, description: string | undefined, t: TranslationFn): string | undefined => {
   const parts: string[] = [];
-  if (prop.description) parts.push(prop.description);
-  if (prop.enum && prop.enum.length > 0) parts.push(`One of: ${prop.enum.join(', ')}`);
-  if (prop.default !== undefined) parts.push(`Default: ${JSON.stringify(prop.default)}`);
-  return parts.length > 0 ? parts.join(' — ') : undefined;
+  if (description) parts.push(description);
+  if (prop.enum && prop.enum.length > 0) parts.push(interpolateOperationsTemplate(t('workflows.form.oneOf'), { values: prop.enum.join(', ') }));
+  if (prop.default !== undefined) parts.push(interpolateOperationsTemplate(t('workflows.form.default'), { value: JSON.stringify(prop.default) }));
+  return parts.length > 0 ? parts.join(' · ') : undefined;
 };
 
 const isLiteralOf = (expression: CanonicalExpression | undefined, value: unknown): boolean =>
@@ -139,6 +153,8 @@ const isLiteralOf = (expression: CanonicalExpression | undefined, value: unknown
  */
 export const ActionFieldsMappingEditor: React.FC<{
   label: string;
+  /** The Action these fields belong to; its translated field texts win over the texts in the schema. */
+  actionKey?: string;
   definitionId: number;
   schema: ActionJsonSchema | null;
   mapping: CanonicalMapping;
@@ -169,7 +185,8 @@ export const ActionFieldsMappingEditor: React.FC<{
    * one mapping (e.g. `input.fields`) can resolve its `dynamicRecordFieldsSource` (e.g. `'apiKey'`)
    * against a value literally set in the *other* mapping. See `extractLiteralConfigValues`. */
   siblingConfigValues?: Record<string, string>;
-}> = ({ label, definitionId, schema, mapping, onChange, context, secretFieldNames, getOutputFieldNames, getOutputFieldPaths, secretReferences, dataSources, edgeApis, siblingConfigValues }) => {
+}> = ({ label, actionKey, definitionId, schema, mapping, onChange, context, secretFieldNames, getOutputFieldNames, getOutputFieldPaths, secretReferences, dataSources, edgeApis, siblingConfigValues }) => {
+  const t = useOptionalCultureT();
   const [newFieldName, setNewFieldName] = useState('');
 
   if (!schema) {
@@ -204,27 +221,28 @@ export const ActionFieldsMappingEditor: React.FC<{
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-[11px] font-semibold text-slate-700">{label}</span>
+      <span className={`text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>{label}</span>
       {declaredNames.map((fieldName) => {
         const prop = schema.properties?.[fieldName] ?? {};
         const required = requiredNames.has(fieldName);
         const isSecret = secretFieldNames?.has(fieldName) ?? false;
-        const fieldLabel = `${prop.title ?? humanizeFieldName(fieldName)}${required ? ' *' : ''}`;
+        const fieldLabel = `${actionFieldLabel(t, actionKey, fieldName, prop.title ?? humanizeFieldName(fieldName))}${required ? ' *' : ''}`;
+        const hint = fieldHint(prop, actionFieldDescription(t, actionKey, fieldName, prop.description), t);
         const currentValue = fields[fieldName];
         const currentExpression = currentValue?.type === 'EXPRESSION' ? currentValue.expression : undefined;
         return (
-          <div key={fieldName} className={`flex flex-col gap-1 rounded border p-1.5 ${isSecret ? 'border-amber-200 bg-amber-50/50' : 'border-slate-100'}`}>
+          <div key={fieldName} className={`flex flex-col gap-1 rounded border p-1.5 ${BORDER_SUBTLE_CLASS}`}>
             {isSecret ? (
-              <div className="flex items-center gap-1 text-[10px] font-medium text-amber-700">
+              <div className="flex items-center gap-1 text-xs font-semibold text-amber-700">
                 <Lock className="h-3 w-3 shrink-0" />
-                Secret reference — enter the NAME of a server environment variable, not the secret value itself.
+                {t('workflows.form.secretHint')}
               </div>
             ) : null}
             {isSecret && secretReferences && secretReferences.length > 0 ? (
               <UiSelect
                 size="sm"
-                ariaLabel="Secret reference"
-                placeholder="Pick a registered secret reference…"
+                ariaLabel={t('workflows.form.secretAria')}
+                placeholder={t('workflows.form.secretPick')}
                 value=""
                 onChange={(e) => {
                   if (e.target.value) setFieldExpression(fieldName, { op: 'LITERAL', value: e.target.value });
@@ -241,8 +259,8 @@ export const ActionFieldsMappingEditor: React.FC<{
               dataSources && dataSources.length > 0 ? (
                 <UiSelect
                   size="sm"
-                  ariaLabel="Data source"
-                  placeholder="Pick a configured Data Source…"
+                  ariaLabel={t('workflows.form.dataSource')}
+                  placeholder={t('workflows.form.dataSourcePick')}
                   value={currentExpression?.op === 'LITERAL' && typeof (currentExpression as { value: unknown }).value === 'string' ? (currentExpression as { value: string }).value : ''}
                   onChange={(e) => {
                     if (e.target.value) setFieldExpression(fieldName, { op: 'LITERAL', value: e.target.value });
@@ -255,15 +273,15 @@ export const ActionFieldsMappingEditor: React.FC<{
                   ))}
                 </UiSelect>
               ) : (
-                <p className="text-[10px] font-normal text-amber-600">No Data Sources are configured yet — add one under Settings → Data Sources.</p>
+                <p className="text-xs font-normal text-amber-600">{t('workflows.form.dataSourceNone')}</p>
               )
             ) : null}
             {prop.format === 'edge-api-key' ? (
               edgeApis && edgeApis.length > 0 ? (
                 <UiSelect
                   size="sm"
-                  ariaLabel="Data API"
-                  placeholder="Pick a published Data API…"
+                  ariaLabel={t('workflows.form.dataApi')}
+                  placeholder={t('workflows.form.dataApiPick')}
                   value={currentExpression?.op === 'LITERAL' && typeof (currentExpression as { value: unknown }).value === 'string' ? (currentExpression as { value: string }).value : ''}
                   onChange={(e) => {
                     if (e.target.value) setFieldExpression(fieldName, { op: 'LITERAL', value: e.target.value });
@@ -276,7 +294,7 @@ export const ActionFieldsMappingEditor: React.FC<{
                   ))}
                 </UiSelect>
               ) : (
-                <p className="text-[10px] font-normal text-amber-600">No published Data APIs yet — publish one in Data Studio.</p>
+                <p className="text-xs font-normal text-amber-600">{t('workflows.form.dataApiNone')}</p>
               )
             ) : null}
             {prop.format === 'dynamic-options' && prop.dynamicOptionsSource ? (
@@ -288,7 +306,7 @@ export const ActionFieldsMappingEditor: React.FC<{
             ) : null}
             {prop.format === 'dynamic-record-fields' && prop.dynamicRecordFieldsSource ? (
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] font-medium text-slate-600">{fieldLabel}</span>
+                <span className={`text-xs font-semibold ${TEXT_SECONDARY_CLASS}`}>{fieldLabel}</span>
                 {currentValue?.type === 'EXPRESSION' ? (
                   <>
                     <ExpressionField
@@ -297,11 +315,11 @@ export const ActionFieldsMappingEditor: React.FC<{
                       value={currentExpression}
                       onChange={(expression) => setFieldExpression(fieldName, expression)}
                       context={context}
-                      placeholder={fieldHint(prop)}
+                      placeholder={hint}
                       getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
                     />
-                    <button type="button" onClick={() => setFieldValue(fieldName, { type: 'OBJECT', fields: {} })} className="self-start text-[10px] text-primary-700 underline">
-                      Switch to per-column fields
+                    <button type="button" onClick={() => setFieldValue(fieldName, { type: 'OBJECT', fields: {} })} className="self-start text-xs text-primary-700 underline">
+                      {t('workflows.form.perColumn')}
                     </button>
                   </>
                 ) : (
@@ -314,8 +332,8 @@ export const ActionFieldsMappingEditor: React.FC<{
                       context={context}
                       getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
                     />
-                    <button type="button" onClick={() => setFieldExpression(fieldName, { op: 'LITERAL', value: {} })} className="self-start text-[10px] text-slate-400 underline hover:text-slate-600">
-                      Advanced: use a raw expression instead
+                    <button type="button" onClick={() => setFieldExpression(fieldName, { op: 'LITERAL', value: {} })} className="self-start text-xs text-primary-700 underline">
+                      {t('workflows.form.rawExpression')}
                     </button>
                   </>
                 )}
@@ -327,7 +345,7 @@ export const ActionFieldsMappingEditor: React.FC<{
                 value={currentExpression}
                 onChange={(expression) => setFieldExpression(fieldName, expression)}
                 context={context}
-                placeholder={fieldHint(prop)}
+                placeholder={hint}
                 getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
               />
             )}
@@ -350,13 +368,13 @@ export const ActionFieldsMappingEditor: React.FC<{
               </div>
             ) : null}
             {prop.type === 'boolean' ? (
-              <label className="flex items-center gap-1.5 text-[10px] text-slate-600">
-                <input
-                  type="checkbox"
+              <label className={`flex items-center gap-1.5 text-xs ${TEXT_SECONDARY_CLASS}`}>
+                <UiCheckbox
+                  size="sm"
                   checked={isLiteralOf(currentExpression, true)}
                   onChange={(e) => setFieldExpression(fieldName, { op: 'LITERAL', value: e.target.checked })}
                 />
-                Quick-set true / false
+                {t('workflows.form.quickBool')}
               </label>
             ) : null}
           </div>
@@ -364,18 +382,24 @@ export const ActionFieldsMappingEditor: React.FC<{
       })}
 
       {extraNames.length > 0 ? (
-        <div className="flex flex-col gap-1.5 border-t border-slate-100 pt-1.5">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Extra fields (not in the Action's schema)</span>
+        <div className={`flex flex-col gap-1.5 border-t pt-1.5 ${BORDER_SUBTLE_CLASS}`}>
+          <span className={`text-xs font-semibold ${TEXT_MUTED_CLASS}`}>{t('workflows.form.extraFields')}</span>
           {extraNames.map((fieldName) => {
             const currentValue = fields[fieldName];
             const currentExpression = currentValue?.type === 'EXPRESSION' ? currentValue.expression : undefined;
             return (
-            <div key={fieldName} className="flex items-end gap-1.5 rounded border border-slate-100 p-1.5">
+            <div key={fieldName} className={`flex items-end gap-1.5 rounded border p-1.5 ${BORDER_SUBTLE_CLASS}`}>
               <div className="flex-1">
                 <ExpressionField label={fieldName} definitionId={definitionId} value={currentExpression} onChange={(expression) => setFieldExpression(fieldName, expression)} context={context} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
               </div>
-              <button type="button" onClick={() => removeField(fieldName)} className="mb-0.5 text-slate-400 hover:text-rose-600" title="Remove field">
-                <X className="h-3.5 w-3.5" />
+              <button
+                type="button"
+                className={cn(ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS)}
+                onClick={() => removeField(fieldName)}
+                title={t('workflows.form.removeField')}
+                aria-label={t('workflows.form.removeField')}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden />
               </button>
             </div>
             );
@@ -390,12 +414,13 @@ export const ActionFieldsMappingEditor: React.FC<{
           value={newFieldName}
           onChange={(e) => setNewFieldName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addExtraField(); } }}
-          placeholder="Add an extra field not listed above…"
+          placeholder={t('workflows.form.extraFieldName')}
           className="flex-1 text-xs"
         />
-        <button type="button" onClick={addExtraField} disabled={!newFieldName.trim()} className="flex items-center gap-1 rounded bg-slate-900 px-2 py-1 text-[11px] text-white disabled:opacity-40">
-          <Plus className="h-3 w-3" /> Add
-        </button>
+        <AppButton type="button" intent="secondary" size="sm" onClick={addExtraField} disabled={!newFieldName.trim()}>
+          <Plus className="h-3.5 w-3.5" aria-hidden />
+          {t('workflows.form.add')}
+        </AppButton>
       </div>
     </div>
   );

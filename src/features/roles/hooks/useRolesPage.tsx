@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState, type UIEvent } from 'react';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { useCollapsingListToolbar } from '../../../shared/lib/useCollapsingListToolbar';
 import {
   useCreateRoleMutation,
@@ -16,7 +17,7 @@ import {
 } from '../../../shared/api/queries/aiMcpAccess';
 import { useEntityFunctionAccessModalState } from '../../../shared/ui/EntityFunctionAccessModal';
 import type { RoleMcpGrantInput } from '../../../shared/api/contracts/ai/mcpAccess';
-import { formatApiErrorMessage, formatQueryError, isApiError } from '../../../shared/api/client';
+import { formatQueryError } from '../../../shared/api/client';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys';
 import { usePersistedListFilters } from '../../../shared/lib/usePersistedListPreferences';
 import {
@@ -56,7 +57,7 @@ export function useRolesPage() {
   const isLoading = rolesQuery.isLoading;
   const isError = rolesQuery.isError;
   const error = isError
-    ? formatQueryError(rolesQuery.error, 'Failed to load roles.')
+    ? formatQueryError(rolesQuery.error, t('roles.list.loadError'))
     : null;
 
   const retryLoadRoles = useCallback(() => {
@@ -86,6 +87,7 @@ export function useRolesPage() {
   const [attributesRole, setAttributesRole] = useState<RoleRecord | null>(null);
   const [attributeValues, setAttributeValues] = useState<Record<number, unknown>>({});
   const [attributesError, setAttributesError] = useState<string | null>(null);
+  const [isSavingAttributes, setIsSavingAttributes] = useState(false);
   const updateRoleAttributesMutation = useUpdateRoleAttributesMutation();
 
   const [mcpAccessRole, setMcpAccessRole] = useState<RoleRecord | null>(null);
@@ -115,7 +117,7 @@ export function useRolesPage() {
     open: openRoleFunctionAccess,
     modalProps: roleFunctionAccessModalProps,
   } = useEntityFunctionAccessModalState('role', {
-    onPersisted: () => showToast('success', 'Role server function access updated.'),
+    onPersisted: () => showToast('success', t('roles.toast.functionAccessSaved')),
   });
 
   const openCreateModal = () => {
@@ -126,7 +128,7 @@ export function useRolesPage() {
 
   const handleCreate = async () => {
     if (!form.name.trim()) {
-      setFormError('Role name is required.');
+      setFormError(t('roles.form.nameRequired'));
       return;
     }
 
@@ -136,16 +138,16 @@ export function useRolesPage() {
         name: form.name.trim(),
         note: form.note.trim() || undefined,
       });
-      const mutationError = getMutationError(data, 'Failed to create role.');
+      const mutationError = getMutationError(data, t('roles.form.createFailed'));
       if (mutationError) {
         setFormError(mutationError);
         return;
       }
       setForm(EMPTY_ROLE_FORM);
       setShowCreateModal(false);
-      showToast('success', 'Role created successfully.');
+      showToast('success', t('roles.toast.created'));
     } catch (caught) {
-      setFormError(isApiError(caught) ? formatApiErrorMessage(caught) : 'Network error.');
+      setFormError(formatDeleteErrorMessage(caught, t, 'roles.form.createFailed'));
     }
   };
 
@@ -171,15 +173,15 @@ export function useRolesPage() {
         roleId: editingRole.id,
         payload: { note: editForm.note.trim() || null },
       });
-      const mutationError = getMutationError(data, 'Failed to update role.');
+      const mutationError = getMutationError(data, t('roles.form.saveFailed'));
       if (mutationError) {
         setEditError(mutationError);
         return;
       }
       cancelEdit();
-      showToast('success', 'Role updated successfully.');
+      showToast('success', t('roles.toast.updated'));
     } catch (caught) {
-      setEditError(isApiError(caught) ? formatApiErrorMessage(caught) : 'Network error.');
+      setEditError(formatDeleteErrorMessage(caught, t, 'roles.form.saveFailed'));
     }
   };
 
@@ -197,9 +199,10 @@ export function useRolesPage() {
   };
 
   const saveRoleAttributes = async () => {
-    if (!attributesRole) return;
+    if (!attributesRole || isSavingAttributes) return;
 
     setAttributesError(null);
+    setIsSavingAttributes(true);
     try {
       const roleId = Number(attributesRole.id);
       const attributesData = await fetchRoleAttributes(roleId);
@@ -207,15 +210,17 @@ export function useRolesPage() {
         roleId,
         payload: buildAttributeValuesPayload(attributesData.items, attributeValues),
       });
-      const mutationError = getMutationError(data, 'Failed to update role attributes.');
+      const mutationError = getMutationError(data, t('roles.attributes.saveFailed'));
       if (mutationError) {
         setAttributesError(mutationError);
         return;
       }
       cancelAttributesEdit();
-      showToast('success', 'Role attributes updated successfully.');
+      showToast('success', t('feedback.attributesUpdated'));
     } catch (caught) {
-      setAttributesError(isApiError(caught) ? formatApiErrorMessage(caught) : (caught instanceof Error ? caught.message : 'Network error.'));
+      setAttributesError(formatDeleteErrorMessage(caught, t, 'roles.attributes.saveFailed'));
+    } finally {
+      setIsSavingAttributes(false);
     }
   };
 
@@ -242,13 +247,9 @@ export function useRolesPage() {
         payload: { grants: mcpAccessGrants },
       });
       cancelMcpAccessEdit();
-      showToast('success', 'Role MCP access updated successfully.');
+      showToast('success', t('roles.toast.mcpAccessSaved'));
     } catch (caught) {
-      setMcpAccessError(
-        isApiError(caught)
-          ? formatApiErrorMessage(caught)
-          : (caught instanceof Error ? caught.message : 'Network error.'),
-      );
+      setMcpAccessError(formatDeleteErrorMessage(caught, t, 'roles.mcpAccess.saveFailed'));
     }
   };
 
@@ -273,15 +274,15 @@ export function useRolesPage() {
     setDeleteError(null);
     try {
       const { data } = await deleteRoleMutation.mutateAsync(deleteRole.id);
-      const mutationError = getMutationError(data, 'Could not delete role.');
+      const mutationError = getMutationError(data, t('confirmDelete.failed'));
       if (mutationError) {
         setDeleteError(mutationError);
         return;
       }
       setDeleteRole(null);
-      showToast('success', 'Role deleted successfully.');
+      showToast('success', t('roles.toast.deleted'));
     } catch (caught) {
-      setDeleteError(isApiError(caught) ? formatApiErrorMessage(caught) : 'Network error.');
+      setDeleteError(formatDeleteErrorMessage(caught, t));
     }
   };
 
@@ -367,7 +368,7 @@ export function useRolesPage() {
     attributesError,
     cancelAttributesEdit,
     saveRoleAttributes,
-    isSavingAttributes: updateRoleAttributesMutation.isPending,
+    isSavingAttributes,
     mcpAccessRole,
     mcpAccessGrants,
     setMcpAccessGrants,

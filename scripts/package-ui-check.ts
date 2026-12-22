@@ -19,6 +19,7 @@ import { pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 import { parse } from '@babel/parser';
 import { UI_STYLE_GUARD_PATTERNS } from './ci/uiStyleGuards';
+import { findUndefinedNames } from './package-undefined-names';
 
 export type PackageUiPage = { pageKey: string; entry: string };
 
@@ -70,6 +71,11 @@ export const VISIBLE_TEXT_PROPS: ReadonlySet<string> = new Set([
   'confirmText',
   'cancelText',
 ]);
+
+export const UNDEFINED_NAME_RULE_ID = 'undefined-name';
+
+const UNDEFINED_NAME_MESSAGE =
+  'A name that is not imported or declared throws ReferenceError when the page runs: import it or remove it.';
 
 const HAS_LETTER = /\p{L}/u;
 
@@ -165,6 +171,49 @@ const isPackageSourceFile = (relative: string) =>
   && !/\.(test|spec|stories)\.(ts|tsx|js|jsx)$/.test(relative)
   && !relative.endsWith('.d.ts');
 
+const MODULE_CANDIDATE_SUFFIXES = ['', '.ts', '.tsx', '.js', '.jsx', '/index.ts', '/index.tsx', '/index.js'];
+
+const isFile = (candidate: string) => fs.existsSync(candidate) && fs.statSync(candidate).isFile();
+
+/**
+ * Relative imports resolve as `appendo-platform build` resolves them (tools/platform-package/bin/appendo-platform.mjs):
+ * a file that moved out of the platform is looked up in the repo's `platform-mirror/`, and one the mirror does not hold
+ * is the platform's own module, not package source. Without a mirror a missing file stays an error.
+ */
+function packageRelativeImportPlugin(repoDir: string): esbuild.Plugin {
+  const mirrorRoot = path.join(repoDir, 'platform-mirror');
+  return {
+    name: 'appendo-package-relative-imports',
+    setup(build) {
+      if (!fs.existsSync(mirrorRoot)) return;
+      build.onResolve({ filter: /^\.{1,2}\// }, (args) => {
+        if (!args.importer) return undefined;
+        const resolved = path.resolve(path.dirname(args.importer), args.path);
+        if (MODULE_CANDIDATE_SUFFIXES.some((suffix) => isFile(`${resolved}${suffix}`))) return undefined;
+        const normalized = resolved.split(path.sep).join('/');
+        for (const marker of ['/src/', '/scripts/', '/public/']) {
+          const index = normalized.lastIndexOf(marker);
+          if (index < 0) continue;
+          const relative = normalized.slice(index + 1);
+          const mirrored = ['', '.ts', '.tsx', '.js'].map((suffix) => path.join(mirrorRoot, `${relative}${suffix}`)).find(isFile);
+          if (!mirrored) return { path: relative, external: true };
+          const text = fs.readFileSync(mirrored, 'utf8');
+          const forwarded = text.includes('Implementation lives in the') ? text.match(/from ['"](\.[^'"]+)['"]/) : null;
+          const target = forwarded ? path.resolve(path.dirname(mirrored), forwarded[1]) : null;
+          return { path: target && isFile(target) ? target : mirrored };
+        }
+        return undefined;
+      });
+    },
+  };
+}
+
+/** Assets a page may import; the check reads only code, so their content does not matter. */
+const ASSET_LOADERS = Object.fromEntries(
+  ['.woff', '.woff2', '.ttf', '.eot', '.otf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg']
+    .map((extension) => [extension, 'empty' as const]),
+);
+
 /** Repo files the `uiPages` entries bundle (repo-relative, forward slashes, sorted). */
 export async function collectPackageUiSources(repoDir: string, pages: readonly PackageUiPage[]): Promise<string[]> {
   if (pages.length === 0) return [];
@@ -180,7 +229,8 @@ export async function collectPackageUiSources(repoDir: string, pages: readonly P
     jsx: 'automatic',
     packages: 'external',
     logLevel: 'silent',
-    plugins: [{
+    loader: ASSET_LOADERS,
+    plugins: [packageRelativeImportPlugin(repoDir), {
       name: 'appendo-ui-host-external',
       setup(build) {
         build.onResolve({ filter: /^appendo-ui-host:/ }, (args) => ({ path: args.path, external: true }));
@@ -199,7 +249,20 @@ export type PackageUiCheckResult = { ok: boolean; files: string[]; findings: Pac
 
 export async function checkPackageUiPages(repoDir: string, pages: readonly PackageUiPage[]): Promise<PackageUiCheckResult> {
   const files = await collectPackageUiSources(repoDir, pages);
-  const findings = files.flatMap((file) => checkPackageUiSource(file, fs.readFileSync(path.join(repoDir, file), 'utf8')));
+  const undefinedNames = findUndefinedNames(repoDir, files);
+  const findings = files.flatMap((file) => {
+    const text = fs.readFileSync(path.join(repoDir, file), 'utf8');
+    return [
+      ...checkPackageUiSource(file, text),
+      ...undefinedNames.filter((finding) => finding.file === file).map((finding) => ({
+        rule: UNDEFINED_NAME_RULE_ID,
+        file,
+        line: finding.line,
+        excerpt: `${finding.name}: ${excerptAt(text, finding.line)}`,
+        message: UNDEFINED_NAME_MESSAGE,
+      })),
+    ];
+  });
   return { ok: findings.length === 0, files, findings };
 }
 

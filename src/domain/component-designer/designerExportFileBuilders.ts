@@ -40,7 +40,7 @@ export type DesignerXlsxBuildOptions = {
   includeHeader?: boolean;
 };
 
-/** Real OOXML workbook via ExcelJS (single sheet). */
+/** Real OOXML spreadsheet (.xlsx) via ExcelJS (single sheet). */
 export const buildDesignerXlsxArrayBuffer = async (
   rows: ReadonlyArray<Record<string, unknown>>,
   columns?: ReadonlyArray<DesignerExportColumn>,
@@ -48,9 +48,9 @@ export const buildDesignerXlsxArrayBuffer = async (
 ): Promise<ArrayBuffer> => {
   const includeHeader = options.includeHeader !== false;
   const resolved = resolveDesignerExportColumns(rows, columns);
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'AppEndO';
-  const sheet = workbook.addWorksheet('Export', {
+  const xlsxFile = new ExcelJS.Workbook();
+  xlsxFile.creator = 'AppEndO';
+  const sheet = xlsxFile.addWorksheet('Export', {
     views: includeHeader ? [{ state: 'frozen', ySplit: 1 }] : undefined,
   });
 
@@ -71,7 +71,7 @@ export const buildDesignerXlsxArrayBuffer = async (
     sheet.getColumn(index + 1).width = Math.min(40, Math.max(10, maxLen + 2));
   });
 
-  const buffer = await workbook.xlsx.writeBuffer();
+  const buffer = await xlsxFile.xlsx.writeBuffer();
   if (buffer instanceof ArrayBuffer) {
     return buffer;
   }

@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen } from 'lucide-react';
-import { AppSearchBox } from '../../../shared/ui';
+import { BookOpen, ClipboardPaste } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { QueryErrorPanel } from '../../../shared/ui/QueryErrorPanel';
+import { AppButton, AppSearchBox } from '../../../shared/ui';
 import { cn } from '../../../lib/utils';
 import { useServerFunctionsCatalogQuery } from '../../../shared/api/queries/server-functions';
 import { isCatalogHiddenServerFunction } from '../../../shared/api/contracts/server-functions/reservedFunctions';
@@ -17,6 +20,16 @@ import {
   serverFunctionDocSummary,
 } from './internalApiCallFormUtils';
 import type { CanonicalExpression, CanonicalMapping } from '../types';
+import {
+  BORDER_DEFAULT_CLASS,
+  BORDER_SUBTLE_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type Ctx = {
   consumerNodeKey: string | null;
@@ -41,6 +54,7 @@ export const InternalApiCallActionForm: React.FC<{
   getOutputFieldNames?: (nodeKey: string) => string[];
   getOutputFieldPaths?: (nodeKey: string) => string[][];
 }> = ({ definitionId, input, onChangeInput, context, getOutputFieldNames, getOutputFieldPaths }) => {
+  const t = useOptionalCultureT();
   const [query, setQuery] = useState('');
   const catalogQuery = useServerFunctionsCatalogQuery();
 
@@ -97,22 +111,28 @@ export const InternalApiCallActionForm: React.FC<{
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-semibold text-slate-700">Server function</span>
+        <span className={`text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>{t('workflows.form.serverFunction')}</span>
         <AppSearchBox
           value={query}
           onChange={setQuery}
-          placeholder="Search functions, paths, docs…"
-          ariaLabel="Search server functions"
+          placeholder={t('workflows.form.functionSearch')}
+          ariaLabel={t('workflows.form.functionSearchAria')}
         />
-        <div className="max-h-48 overflow-y-auto rounded border border-slate-200 bg-white">
+        <div className={`max-h-48 overflow-y-auto rounded border ${BORDER_DEFAULT_CLASS} ${SURFACE_BG_CLASS}`}>
           {catalogQuery.isLoading ? (
-            <p className="px-3 py-4 text-center text-[11px] text-slate-500">Loading server functions…</p>
+            <p className={`px-3 py-4 text-center text-xs ${TEXT_MUTED_CLASS}`}>{t('workflows.form.functionsLoading')}</p>
+          ) : catalogQuery.isError && !catalogQuery.data ? (
+            <QueryErrorPanel
+              message={t('workflows.form.functionsFailed')}
+              isRetrying={catalogQuery.isFetching}
+              onRetry={() => { void catalogQuery.refetch(); }}
+            />
           ) : matches.length === 0 ? (
-            <p className="px-3 py-4 text-center text-[11px] text-slate-500">
-              {query.trim() ? `No server functions match “${query.trim()}”.` : 'No server functions are available.'}
+            <p className={`px-3 py-4 text-center text-xs ${TEXT_MUTED_CLASS}`}>
+              {query.trim() ? interpolateOperationsTemplate(t('workflows.form.functionsNoMatch'), { query: query.trim() }) : t('workflows.form.functionsNone')}
             </p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className={`divide-y ${DIVIDE_SUBTLE_CLASS}`}>
               {matches.map((fn) => {
                 const isSelected = fn.id === selectedId;
                 return (
@@ -121,16 +141,16 @@ export const InternalApiCallActionForm: React.FC<{
                       type="button"
                       onClick={() => selectFunction(fn)}
                       className={cn(
-                        'flex w-full flex-col items-start px-2.5 py-1.5 text-left',
+                        'flex w-full flex-col items-start px-2.5 py-1.5 text-start',
                         isSelected ? 'bg-indigo-50' : 'hover:bg-slate-50',
                       )}
                     >
-                      <span className="truncate text-[11px] font-medium text-slate-800">{fn.id}</span>
-                      <span className="truncate font-mono text-[10px] text-slate-500">
+                      <span className={`truncate text-xs font-semibold ${TEXT_STRONG_CLASS}`}>{fn.id}</span>
+                      <bdi className={`truncate font-mono text-xs ${TEXT_MUTED_CLASS}`}>
                         {fn.method} {fn.path}
-                      </span>
+                      </bdi>
                       {serverFunctionDocSummary(fn) ? (
-                        <span className="mt-0.5 line-clamp-1 text-[10px] text-slate-400">{serverFunctionDocSummary(fn)}</span>
+                        <span className={`mt-0.5 line-clamp-1 text-xs ${TEXT_MUTED_CLASS}`}>{serverFunctionDocSummary(fn)}</span>
                       ) : null}
                     </button>
                   </li>
@@ -142,58 +162,55 @@ export const InternalApiCallActionForm: React.FC<{
       </div>
 
       <ExpressionField
-        label="Function id"
+        label={t('workflows.form.functionId')}
         definitionId={definitionId}
         value={functionIdExpression}
         onChange={(expression) => setInputField('functionId', expression)}
         context={context}
-        placeholder="Or type a function id / @ reference"
+        placeholder={t('workflows.form.functionIdHint')}
         getOutputFieldNames={getOutputFieldNames}
         getOutputFieldPaths={getOutputFieldPaths}
       />
 
       {selected ? (
-        <div className="flex flex-col gap-1.5 rounded border border-slate-100 bg-slate-50/80 p-2">
-          <span className="text-[11px] font-semibold text-slate-700">
-            {selected.method} {selected.path}
+        <div className={`flex flex-col gap-1.5 rounded border bg-slate-50/80 p-2 ${BORDER_SUBTLE_CLASS}`}>
+          <span className={`text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+            <bdi className="font-mono">{selected.method} {selected.path}</bdi>
           </span>
-          {summary ? <p className="text-[11px] text-slate-600">{summary}</p> : null}
+          {summary ? <p className={`text-xs ${TEXT_SECONDARY_CLASS}`}>{summary}</p> : null}
           {description && description !== summary ? (
-            <p className="text-[10px] leading-snug text-slate-500">{description}</p>
+            <p className={`text-xs leading-snug ${TEXT_MUTED_CLASS}`}>{description}</p>
           ) : null}
           {validationFields.length > 0 ? (
-            <p className="text-[10px] text-slate-500">
-              Fields: {validationFields.join(', ')}
+            <p className={`text-xs ${TEXT_MUTED_CLASS}`}>
+              {interpolateOperationsTemplate(t('workflows.form.functionFields'), { fields: validationFields.join(', ') })}
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2 pt-0.5">
-            <button
+            <AppButton type="button" intent="utility" size="sm" onClick={applySample} disabled={!sample}>
+              <ClipboardPaste className="h-3.5 w-3.5" aria-hidden />
+              {t('workflows.form.useSample')}
+            </AppButton>
+            <AppButton
               type="button"
-              onClick={applySample}
-              disabled={!sample}
-              className="text-[10px] font-semibold text-primary-600 hover:underline disabled:text-slate-400 disabled:no-underline"
-            >
-              Use sample payload
-            </button>
-            <button
-              type="button"
+              intent="utility"
+              size="sm"
               onClick={() => openServerFunctionDocUrl(buildServerFunctionSwaggerUrl('function', selected.id))}
-              className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary-600 hover:underline"
             >
-              <BookOpen className="h-3 w-3" />
-              Open documentation
-            </button>
+              <BookOpen className="h-3.5 w-3.5" aria-hidden />
+              {t('workflows.form.openDocs')}
+            </AppButton>
           </div>
         </div>
       ) : null}
 
       <ExpressionField
-        label="Payload"
+        label={t('workflows.form.payload')}
         definitionId={definitionId}
         value={input.fields?.payload?.expression}
         onChange={(expression) => setInputField('payload', expression)}
         context={context}
-        placeholder='{"body":{…}} or a flat JSON object — same as the Test Console sample'
+        placeholder={t('workflows.form.payloadHint')}
         getOutputFieldNames={getOutputFieldNames}
         getOutputFieldPaths={getOutputFieldPaths}
       />

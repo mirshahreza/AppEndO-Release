@@ -542,6 +542,7 @@ const WhereValueControl: React.FC<{
           isDisabled={isDisabled}
           isInvalid={isInvalid}
           autoDir={false}
+          dir={kind === 'context' ? 'ltr' : undefined}
           placeholder={kind === 'context' ? 'user.id' : labels.valuePlaceholderList}
           className={kind === 'context' ? 'font-mono' : undefined}
           endContent={dropdown}
@@ -689,12 +690,13 @@ const WhereConditionRow: React.FC<{
   };
 
   return (
-    <div className={cn('flex min-w-0 items-start gap-2', stacked ? 'flex-col' : 'flex-row')}>
+    <div className={cn('flex min-w-0 items-start gap-2', stacked ? 'flex-col' : '@container flex-row')}>
       <div className={cn(
         'min-w-0 flex-1',
         stacked
           ? 'grid grid-cols-1 gap-1'
-          : 'grid grid-cols-[minmax(8rem,1fr)_minmax(8rem,1fr)_minmax(9rem,1.3fr)] items-start gap-2',
+          // One column until the row itself is wide enough, so the value and the remove button stay in view.
+          : 'grid grid-cols-1 items-start gap-1 @min-[31rem]:grid-cols-[minmax(8rem,1fr)_minmax(8rem,1fr)_minmax(9rem,1.3fr)] @min-[31rem]:gap-2',
       )}
       >
         <WhereMenuDropdown
@@ -799,6 +801,7 @@ const WhereManualRow: React.FC<{
           isDisabled={isDisabled}
           isInvalid={isInvalid}
           autoDir={false}
+          dir="ltr"
           placeholder={labels.manualPlaceholder}
           className="font-mono"
           onChange={(event) => onChange(event.target.value)}
@@ -1070,6 +1073,15 @@ export const UiWhereBuilder: React.FC<UiWhereBuilderProps> = ({
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
+  const dragAccessibility = useMemo(() => ({
+    screenReaderInstructions: { draggable: labels.dragToMove },
+    announcements: {
+      onDragStart: () => labels.dragStarted,
+      onDragOver: () => undefined,
+      onDragEnd: () => labels.dragEnded,
+      onDragCancel: () => labels.dragCancelled,
+    },
+  }), [labels]);
   const handleDragEnd = useCallback((event: DragEndEvent) => {
     const { active, over } = event;
     if (!over) {
@@ -1117,6 +1129,7 @@ export const UiWhereBuilder: React.FC<UiWhereBuilderProps> = ({
         {dragEnabled ? (
           <DndContext
             sensors={sensors}
+            accessibility={dragAccessibility}
             collisionDetection={whereCollisionDetection}
             onDragEnd={handleDragEnd}
           >
@@ -1124,7 +1137,7 @@ export const UiWhereBuilder: React.FC<UiWhereBuilderProps> = ({
           </DndContext>
         ) : tree}
         {showPreview ? (
-          <p className="mt-3 font-mono text-[11px] leading-relaxed text-slate-500">
+          <p dir="ltr" className="mt-3 break-words font-mono text-xs leading-relaxed text-slate-500 rtl:text-right">
             {preview}
           </p>
         ) : null}

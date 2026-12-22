@@ -25,6 +25,8 @@ import {
   UiTextarea,
   showAppFeedbackToast,
   TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+  TYPE_CAPTION_CLASS,
 } from '../../../shared/ui';
 import { DbEnrichmentLimitFields } from './DbEnrichmentLimitFields';
 import { BoundedNumberInput } from './DbEnrichmentBoundedNumberInput';
@@ -201,10 +203,10 @@ export const DbEnrichmentSettingsModal: React.FC<DbEnrichmentSettingsModalProps>
                 />
               </div>
             </div>
-            <p className="mt-1 text-[11px] text-slate-500">{t('dbEnrichment.settings.sendRowDataHint')}</p>
+            <p className={`mt-1 ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{t('dbEnrichment.settings.sendRowDataHint')}</p>
             <div className="mt-3">
-              <p className="text-xs font-medium text-slate-700">{t('dbEnrichment.settings.allowedModels')}</p>
-              <p className="text-[11px] text-slate-500">{t('dbEnrichment.settings.allowedModelsHint')}</p>
+              <p className={`text-xs font-semibold ${TEXT_STRONG_CLASS}`}>{t('dbEnrichment.settings.allowedModels')}</p>
+              <p className={`${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{t('dbEnrichment.settings.allowedModelsHint')}</p>
               {chatModels.length === 0 ? (
                 <p className="mt-1 text-xs text-amber-700">{t('dbEnrichment.enrich.noChatModel')}</p>
               ) : (
@@ -294,7 +296,7 @@ export const DbEnrichmentSettingsModal: React.FC<DbEnrichmentSettingsModalProps>
                 aria-label={t('dbEnrichment.settings.probesEnabled')}
               />
             </div>
-            <p className="mt-1 text-[11px] text-slate-500">{t('dbEnrichment.settings.probesHint')}</p>
+            <p className={`mt-1 ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{t('dbEnrichment.settings.probesHint')}</p>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FormField label={t('dbEnrichment.settings.minInclusion')} hint={t('dbEnrichment.settings.minInclusionHint')} reserveHintSlot={false}>
                 <BoundedNumberInput
@@ -495,7 +497,7 @@ export const DbEnrichmentSettingsModal: React.FC<DbEnrichmentSettingsModalProps>
           </FormSection>
 
           <FormSection title={t('dbEnrichment.settings.section.limits')} tone="rose">
-            <p className="mb-2 text-[11px] text-slate-500">{t('dbEnrichment.settings.limitsHint')}</p>
+            <p className={`mb-2 ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{t('dbEnrichment.settings.limitsHint')}</p>
             <DbEnrichmentLimitFields
               limits={settings.limits}
               onChange={(limits) => update((current) => ({ ...current, limits }))}
@@ -503,7 +505,7 @@ export const DbEnrichmentSettingsModal: React.FC<DbEnrichmentSettingsModalProps>
           </FormSection>
 
           <FormSection title={t('dbEnrichment.settings.section.estimate')} tone="cyan">
-            <p className="mb-2 text-[11px] text-slate-500">{t('dbEnrichment.settings.estimateHint')}</p>
+            <p className={`mb-2 ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{t('dbEnrichment.settings.estimateHint')}</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {([
                 ['promptTokensPerCall', 'dbEnrichment.settings.estimate.promptTokensPerCall', 0, 100_000],
@@ -602,7 +604,7 @@ export const DbEnrichmentSettingsModal: React.FC<DbEnrichmentSettingsModalProps>
           <DbEnrichmentSqlConsoleSettingsSection settings={settings} update={update} />
 
           <FormSection title={t('dbEnrichment.settings.section.readiness')} tone="emerald">
-            <p className="text-[11px] text-slate-500">{t('dbEnrichment.settings.readinessHint')}</p>
+            <p className={`${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{t('dbEnrichment.settings.readinessHint')}</p>
             <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {readinessField('usableCoverage', 'dbEnrichment.settings.usableCoverage')}
               {readinessField('usableConfidence', 'dbEnrichment.settings.usableConfidence')}

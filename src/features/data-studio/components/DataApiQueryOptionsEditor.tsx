@@ -1,5 +1,8 @@
 import React from 'react';
-import { FormField, UiCheckbox, UiInput, UiSelect } from '../../../shared/ui';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
+import { FormField, FormSection, UiCheckbox, UiInput, UiSelect } from '../../../shared/ui';
+import { TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 import type { ConfigureDataApiQueryOptions } from '../lib/configureDataApiTypes';
 
 type PresetOption = { id: string; label: string };
@@ -9,6 +12,22 @@ type DataApiQueryOptionsEditorProps = {
   supportsPaging: boolean;
   presetOptions?: readonly PresetOption[];
   onChange: (queryOptions: ConfigureDataApiQueryOptions) => void;
+};
+
+/** The parameter keeps its own left-to-right order, and never breaks, inside a right-to-left label. */
+const LangParamLabel: React.FC<{ text: string }> = ({ text }) => {
+  const [before, after] = text.split('{param}');
+  return (
+    <span>
+      {before}
+      {after === undefined ? null : (
+        <>
+          <bdi dir="ltr" className="whitespace-nowrap font-mono">?lang=</bdi>
+          {after}
+        </>
+      )}
+    </span>
+  );
 };
 
 const toggleId = (ids: string[], id: string, checked: boolean): string[] => {
@@ -26,145 +45,153 @@ export const DataApiQueryOptionsEditor: React.FC<DataApiQueryOptionsEditorProps>
   supportsPaging,
   presetOptions = [],
   onChange,
-}) => (
-  <div className="grid gap-3 md:grid-cols-2">
-    <div className="md:col-span-2 flex flex-col gap-2">
-      <UiCheckbox
-        size="sm"
-        isSelected={queryOptions.allowFilter}
-        onChange={(checked) => onChange({ ...queryOptions, allowFilter: checked })}
-      >
-        Allow filter query params
-      </UiCheckbox>
-      <UiCheckbox
-        size="sm"
-        isSelected={queryOptions.allowSort}
-        onChange={(checked) => onChange({ ...queryOptions, allowSort: checked })}
-      >
-        Allow sort query param
-      </UiCheckbox>
-      <UiCheckbox
-        size="sm"
-        isSelected={queryOptions.allowLangParam}
-        onChange={(checked) => onChange({ ...queryOptions, allowLangParam: checked })}
-      >
-        Allow ?lang= for Base Info title enrichment
-      </UiCheckbox>
-    </div>
+}) => {
+  const t = useOptionalCultureT();
 
-    {supportsPaging ? (
-      <>
-        <FormField label="Default page size">
-          <UiInput
-            size="sm"
-            type="number"
-            value={String(queryOptions.defaultPageSize)}
-            onChange={(event) => {
-              const parsed = Number(event.target.value);
-              onChange({
-                ...queryOptions,
-                defaultPageSize: Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 20,
-              });
-            }}
-          />
-        </FormField>
-        <FormField label="Max page size">
-          <UiInput
-            size="sm"
-            type="number"
-            value={String(queryOptions.maxPageSize)}
-            onChange={(event) => {
-              const parsed = Number(event.target.value);
-              onChange({
-                ...queryOptions,
-                maxPageSize: Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 100,
-              });
-            }}
-          />
-        </FormField>
-        <FormField
-          label="List total count (COUNT)"
-          hint="Controls whether list responses run an exact Sequelize COUNT. Designer grids send includeCount=false by default."
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="md:col-span-2 flex flex-col gap-2">
+        <UiCheckbox
+          size="sm"
+          checked={queryOptions.allowFilter}
+          onChange={(event) => onChange({ ...queryOptions, allowFilter: event.target.checked })}
         >
-          <UiSelect
-            size="sm"
-            value={queryOptions.listCountMode}
-            onChange={(event) => {
-              const value = event.target.value as typeof queryOptions.listCountMode;
-              onChange({
-                ...queryOptions,
-                listCountMode: value,
-              });
-            }}
-          >
-            <option value="inherit">Platform default (exact count)</option>
-            <option value="query">Respect ?includeCount query param</option>
-            <option value="none">Never count</option>
-            <option value="exact">Always count</option>
-          </UiSelect>
-        </FormField>
-        {queryOptions.listCountMode === 'query' ? (
-          <div className="md:col-span-2">
-            <UiCheckbox
-              size="sm"
-              isSelected={queryOptions.defaultIncludeCountWhenQuery}
-              onChange={(checked) => onChange({
-                ...queryOptions,
-                defaultIncludeCountWhenQuery: checked,
-              })}
-            >
-              Include exact count when the client omits ?includeCount
-            </UiCheckbox>
-          </div>
-        ) : null}
-      </>
-    ) : null}
-
-    {presetOptions.length > 0 ? (
-      <div className="md:col-span-2 flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-        <p className="text-sm font-medium text-slate-800">Predefined query presets</p>
-        <p className="text-xs text-slate-600">
-          Forced presets always apply on this list API. Client presets limit which optional chips appear in UI.
-        </p>
-        <FormField label="Always apply (forced)">
-          <div className="flex flex-col gap-1.5">
-            {presetOptions.map((preset) => (
-              <UiCheckbox
-                key={`forced-${preset.id}`}
-                size="sm"
-                isSelected={queryOptions.forcedPresetIds.includes(preset.id)}
-                onChange={(checked) => onChange({
-                  ...queryOptions,
-                  forcedPresetIds: toggleId(queryOptions.forcedPresetIds, preset.id, checked),
-                })}
-              >
-                {preset.label}
-                <span className="ms-1 font-mono text-[11px] text-slate-500">{preset.id}</span>
-              </UiCheckbox>
-            ))}
-          </div>
-        </FormField>
-        <FormField
-          label="Optional in client UI"
-          hint="Leave all unchecked to expose every optional preset defined on the model."
+          {t('dataStudio.dataApi.query.allowFilter')}
+        </UiCheckbox>
+        <UiCheckbox
+          size="sm"
+          checked={queryOptions.allowSort}
+          onChange={(event) => onChange({ ...queryOptions, allowSort: event.target.checked })}
         >
-          <div className="flex flex-col gap-1.5">
-            {presetOptions.map((preset) => (
-              <UiCheckbox
-                key={`client-${preset.id}`}
-                size="sm"
-                isSelected={queryOptions.clientPresetIds.includes(preset.id)}
-                onChange={(checked) => onChange({
-                  ...queryOptions,
-                  clientPresetIds: toggleId(queryOptions.clientPresetIds, preset.id, checked),
-                })}
-              >
-                {preset.label}
-              </UiCheckbox>
-            ))}
-          </div>
-        </FormField>
+          {t('dataStudio.dataApi.query.allowSort')}
+        </UiCheckbox>
+        <UiCheckbox
+          size="sm"
+          checked={queryOptions.allowLangParam}
+          onChange={(event) => onChange({ ...queryOptions, allowLangParam: event.target.checked })}
+        >
+          <LangParamLabel text={t('dataStudio.dataApi.query.allowLang')} />
+        </UiCheckbox>
       </div>
-    ) : null}
-  </div>
-);
+
+      {supportsPaging ? (
+        <>
+          <FormField label={t('dataStudio.dataApi.query.pageSize')}>
+            <UiInput
+              size="sm"
+              type="number"
+              ariaLabel={t('dataStudio.dataApi.query.pageSize')}
+              value={String(queryOptions.defaultPageSize)}
+              onChange={(event) => {
+                const parsed = Number(event.target.value);
+                onChange({
+                  ...queryOptions,
+                  defaultPageSize: Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 20,
+                });
+              }}
+            />
+          </FormField>
+          <FormField label={t('dataStudio.dataApi.query.maxPageSize')}>
+            <UiInput
+              size="sm"
+              type="number"
+              ariaLabel={t('dataStudio.dataApi.query.maxPageSize')}
+              value={String(queryOptions.maxPageSize)}
+              onChange={(event) => {
+                const parsed = Number(event.target.value);
+                onChange({
+                  ...queryOptions,
+                  maxPageSize: Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 100,
+                });
+              }}
+            />
+          </FormField>
+          <FormField
+            label={t('dataStudio.dataApi.query.count')}
+            hint={t('dataStudio.dataApi.query.countHint')}
+          >
+            <UiSelect
+              size="sm"
+              ariaLabel={t('dataStudio.dataApi.query.count')}
+              value={queryOptions.listCountMode}
+              onChange={(event) => {
+                const value = event.target.value as typeof queryOptions.listCountMode;
+                onChange({
+                  ...queryOptions,
+                  listCountMode: value,
+                });
+              }}
+            >
+              <option value="inherit">{t('dataStudio.dataApi.query.count.inherit')}</option>
+              <option value="query">{t('dataStudio.dataApi.query.count.query')}</option>
+              <option value="none">{t('dataStudio.dataApi.query.count.none')}</option>
+              <option value="exact">{t('dataStudio.dataApi.query.count.exact')}</option>
+            </UiSelect>
+          </FormField>
+          {queryOptions.listCountMode === 'query' ? (
+            <div className="md:col-span-2">
+              <UiCheckbox
+                size="sm"
+                checked={queryOptions.defaultIncludeCountWhenQuery}
+                onChange={(event) => onChange({
+                  ...queryOptions,
+                  defaultIncludeCountWhenQuery: event.target.checked,
+                })}
+              >
+                {t('dataStudio.dataApi.query.countWhenMissing')}
+              </UiCheckbox>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {presetOptions.length > 0 ? (
+        <FormSection title={t('dataStudio.listAccess.definitions.presets')} divided className="md:col-span-2">
+          <div className="flex flex-col gap-3">
+          <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.dataApi.query.presetsHint')}</p>
+          <FormField label={t('dataStudio.dataApi.query.forced')}>
+            <div className="flex flex-col gap-1.5">
+              {presetOptions.map((preset) => (
+                <UiCheckbox
+                  key={`forced-${preset.id}`}
+                  size="sm"
+                  checked={queryOptions.forcedPresetIds.includes(preset.id)}
+                  onChange={(event) => onChange({
+                    ...queryOptions,
+                    forcedPresetIds: toggleId(queryOptions.forcedPresetIds, preset.id, event.target.checked),
+                  })}
+                >
+                  <span className="inline-flex flex-wrap items-baseline gap-x-2">
+                    <bdi>{preset.label}</bdi>
+                    <bdi className={cn('font-mono text-xs', TEXT_MUTED_CLASS)}>{preset.id}</bdi>
+                  </span>
+                </UiCheckbox>
+              ))}
+            </div>
+          </FormField>
+          <FormField
+            label={t('dataStudio.dataApi.query.optional')}
+            hint={t('dataStudio.dataApi.query.optionalHint')}
+          >
+            <div className="flex flex-col gap-1.5">
+              {presetOptions.map((preset) => (
+                <UiCheckbox
+                  key={`client-${preset.id}`}
+                  size="sm"
+                  checked={queryOptions.clientPresetIds.includes(preset.id)}
+                  onChange={(event) => onChange({
+                    ...queryOptions,
+                    clientPresetIds: toggleId(queryOptions.clientPresetIds, preset.id, event.target.checked),
+                  })}
+                >
+                  {preset.label}
+                </UiCheckbox>
+              ))}
+            </div>
+          </FormField>
+          </div>
+        </FormSection>
+      ) : null}
+    </div>
+  );
+};

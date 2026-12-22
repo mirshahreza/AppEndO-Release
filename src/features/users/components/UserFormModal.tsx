@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, MessageSquare, Send, X } from 'lucide-react';
+import { Check, Loader2, MessageSquare, Pencil, Save, Send, X } from 'lucide-react';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { buildDataUrlFromBase64 } from '../../../shared/lib/fileFieldUtils';
 import { resolveUserAvatarXsSrc } from '../../../shared/api/contracts/users/avatar';
@@ -22,6 +22,7 @@ import {
   emptyChangeReason,
   type ChangeReasonValue,
 } from '../../../shared/ui';
+import { TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
 import type { EditUserForm } from '../types';
 import {
   USER_PROFILE_HISTORY_FIELD_MAP,
@@ -92,57 +93,64 @@ export const UserFormModal: React.FC<UserFormModalProps> = (props) => {
   const layoutPersonTypeCode = props.editingUser.person_type_code?.trim()
     || props.editForm.personTypeCode.trim()
     || '';
-  const editingUserId = String(props.editingUser.id);
   const editTitle = isCompanyPersonType(layoutPersonTypeCode)
-    ? t('users.modal.editCompanyProfile').replaceAll('{id}', editingUserId)
+    ? t('users.modal.editCompanyTitle')
     : isIndividualPersonType(layoutPersonTypeCode)
-      ? t('users.modal.editIndividualProfile').replaceAll('{id}', editingUserId)
-      : t('users.modal.editProfile').replaceAll('{id}', editingUserId);
+      ? t('users.modal.editIndividualTitle')
+      : t('users.modal.editTitle');
 
   return (
     <>
       <CreateEditModalShell
         size="xl"
+        icon={<Pencil />}
         title={editTitle}
+        ariaLabel={editTitle}
+        subtitle={(
+          <bdi className={`text-xs font-semibold ${TEXT_STRONG_CLASS}`}>
+            {`${props.editingUser.email ?? props.editingUser.username} · #${props.editingUser.id}`}
+          </bdi>
+        )}
         onClose={props.onClose}
+        closeOnEscape={!props.isSaving && !reasonOpen && !history.dialogOpen}
+        showCloseButton={!props.isSaving}
         headerExtra={recordEventHistoryFieldChromeToggle(history)}
         footer={(
           <>
             {props.onDirectMessage || props.onSendMessage ? (
-              <div className="me-auto flex items-center gap-2">
+              <div className="me-auto flex flex-wrap items-center gap-2">
                 {props.onDirectMessage ? (
-                  <AppButton intent="utility" onClick={props.onDirectMessage}>
+                  <AppButton intent="utility" size="sm" onClick={props.onDirectMessage} disabled={props.isSaving}>
                     <MessageSquare className="h-3.5 w-3.5" />
                     {t('users.actions.directMessage')}
                   </AppButton>
                 ) : null}
                 {props.onSendMessage ? (
-                  <AppButton intent="utility" onClick={props.onSendMessage}>
+                  <AppButton intent="utility" size="sm" onClick={props.onSendMessage} disabled={props.isSaving}>
                     <Send className="h-3.5 w-3.5" />
                     {t('users.actions.sendMessage')}
                   </AppButton>
                 ) : null}
               </div>
             ) : null}
-            <AppButton intent="cancel" onClick={props.onClose}>
+            <AppButton intent="cancel" size="sm" onClick={props.onClose} disabled={props.isSaving}>
               <X className="h-3.5 w-3.5" />
               {t('actions.cancel')}
             </AppButton>
             <AppButton
               intent="primary"
+              size="sm"
               onClick={submitOrAskReason}
               disabled={props.isSaving}
             >
-              <Check className="w-3.5 h-3.5" />
+              {props.isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               {props.isSaving ? t('actions.saving') : t('actions.save')}
             </AppButton>
           </>
         )}
       >
         {errorMessage ? (
-          <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            {errorMessage}
-          </div>
+          <p role="alert" className="mb-3 text-xs font-semibold text-rose-600"><bdi>{errorMessage}</bdi></p>
         ) : null}
 
         <UserProfileFields
@@ -181,9 +189,12 @@ export const UserFormModal: React.FC<UserFormModalProps> = (props) => {
 
       <ConfirmDialogShell
         open={reasonOpen}
-        title="Confirm profile save"
+        title={t('users.modal.confirmProfileSave')}
+        icon={<Check className="h-4 w-4" />}
+        iconToneClassName="text-indigo-600"
         onClose={() => setReasonOpen(false)}
         confirmIntent="primary"
+        confirmDisabled={!canConfirm}
         confirmLabel={t('actions.save')}
         onConfirm={() => {
           if (!canConfirm) return;

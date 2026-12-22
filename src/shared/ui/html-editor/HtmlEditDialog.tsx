@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Save, X } from 'lucide-react';
+import { Code2, Save, X } from 'lucide-react';
 import { sanitizeDesignerHtml } from '../../../domain/component-designer/sanitizeDesignerHtml';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { AppButton } from '../AppButton';
 import { CreateEditModalShell, type CreateEditModalSize } from '../CreateEditModalShell';
 import {
@@ -30,10 +31,12 @@ const HtmlEditDialogBody: React.FC<HtmlEditDialogProps> = ({
   onClose,
   size = CONTENT_EDITOR_DIALOG_DEFAULT_SIZE,
   shellClassName,
-  placeholder = 'Write HTML…',
+  placeholder: placeholderProp,
   defaultMode = 'visual',
   defaultPreviewDevice = 'fluid',
 }) => {
+  const t = useOptionalCultureT();
+  const placeholder = placeholderProp ?? t('contentEditor.htmlPlaceholder');
   const [draft, setDraft] = useState(initialValue);
 
   useEffect(() => {
@@ -49,6 +52,7 @@ const HtmlEditDialogBody: React.FC<HtmlEditDialogProps> = ({
     <CreateEditModalShell
       size={size}
       title={title}
+      icon={<Code2 />}
       gradient={false}
       onClose={onClose}
       onBackdropClick={onClose}
@@ -56,16 +60,16 @@ const HtmlEditDialogBody: React.FC<HtmlEditDialogProps> = ({
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden !p-0"
       shellClassName={resolveContentEditorDialogShellClass(size, shellClassName)}
       footer={(
-        <div className="flex justify-end gap-2">
-          <AppButton intent="secondary" size="sm" onClick={onClose}>
-            <X className="h-3.5 w-3.5" />
-            Close
+        <>
+          <AppButton intent="cancel" size="sm" onClick={onClose}>
+            <X className="h-3.5 w-3.5" aria-hidden />
+            {t('actions.cancel')}
           </AppButton>
           <AppButton intent="primary" size="sm" onClick={handleSave}>
-            <Save className="h-3.5 w-3.5" />
-            Save
+            <Save className="h-3.5 w-3.5" aria-hidden />
+            {t('actions.save')}
           </AppButton>
-        </div>
+        </>
       )}
     >
       <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden p-2" data-floating-panel-drag-exclude>

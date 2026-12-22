@@ -330,6 +330,21 @@ type ListenResult = {
   server: Server;
 };
 
+export const HTTP_KEEP_ALIVE_TIMEOUT_MS = 65_000;
+export const HTTP_HEADERS_TIMEOUT_MS = 66_000;
+/**
+ * How long Node waits to receive the request (headers and body). This does not
+ * limit SSE or other response streams. Kept at Node's 5 minute default because
+ * package artifacts may be up to 512 MB; a 120s cap would abort those uploads.
+ */
+export const HTTP_REQUEST_TIMEOUT_MS = 300_000;
+
+export const applyHttpServerTimeouts = (server: Server): void => {
+  server.keepAliveTimeout = HTTP_KEEP_ALIVE_TIMEOUT_MS;
+  server.headersTimeout = HTTP_HEADERS_TIMEOUT_MS;
+  server.requestTimeout = HTTP_REQUEST_TIMEOUT_MS;
+};
+
 
 export const listenOnAvailablePort = async (
   app: Express,
@@ -349,6 +364,7 @@ export const listenOnAvailablePort = async (
       host: bindHost,
       ipv6Only: false,
     });
+    applyHttpServerTimeouts(server);
 
     server.once('listening', () => {
       const elapsedMs = Math.round(process.uptime() * 1000);

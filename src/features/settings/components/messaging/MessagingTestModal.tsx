@@ -1,10 +1,12 @@
 import React from 'react';
-import { CheckCircle2, Send, X, XCircle } from 'lucide-react';
+import { CheckCircle2, Send, XCircle } from 'lucide-react';
 import { messagingChannelKey } from '../../../../shared/api/contracts/messaging/normalizers';
 import type { MessagingChannelKind } from '../../../../shared/api/contracts/messaging/types';
 import { MessagingChannelTreePicker } from '../../../../shared/notifications/MessagingChannelTreePicker';
-import { AppButton, CreateEditModalShell } from '../../../../shared/ui';
+import { CreateEditModalShell } from '../../../../shared/ui';
 import { UiInput, UiTextarea } from '../../../../shared/ui/HeroFieldControls';
+import { BORDER_SUBTLE_CLASS, DIVIDE_SUBTLE_CLASS, TEXT_SECONDARY_CLASS, TEXT_STRONG_CLASS } from '../../../../shared/ui/neutralTones';
+import { useOptionalCulture } from '../../../../core/culture/CultureContext';
 import { cn } from '../../../../lib/utils';
 import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import {
@@ -12,6 +14,13 @@ import {
   SETTINGS_FORM_GROUP_BODY_STACK_CLASS,
   SettingsField,
 } from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 import type { MessagingChannelsSectionModel } from './useMessagingChannelsSection';
 
 const kindSlug = (kind: MessagingChannelKind): string => (kind === 'IN_APP' ? 'inApp' : kind.toLowerCase());
@@ -23,39 +32,37 @@ const kindSlug = (kind: MessagingChannelKind): string => (kind === 'IN_APP' ? 'i
  */
 export const MessagingTestModal: React.FC<{ page: MessagingChannelsSectionModel }> = ({ page }) => {
   const t = useSettingsFormT();
+  const locale = useOptionalCulture()?.locale;
   if (!page.testOpen) return null;
   const draft = page.testDraft;
   const outcomes = page.testOutcomes;
+  const title = t('settings.forms.messaging.test.heading');
 
   return (
     <CreateEditModalShell
       size="2xl"
       shellClassName="flex min-h-0 flex-col overflow-hidden"
-      title={t('settings.forms.messaging.test.heading')}
-      onClose={page.closeTest}
-      onBackdropClick={page.closeTest}
+      title={<SettingsDialogTitle icon={<Send className="h-4 w-4 text-cyan-600" />}>{title}</SettingsDialogTitle>}
+      ariaLabel={title}
+      {...settingsDialogCloseProps(page.isTesting, page.closeTest)}
+      onBackdropClick={page.isTesting ? undefined : page.closeTest}
       footer={(
-        <div className="flex justify-end gap-2">
-          <AppButton intent="cancel" onClick={page.closeTest} disabled={page.isTesting}>
-            <X className="h-3.5 w-3.5" />
-            {t('settings.forms.messaging.close')}
-          </AppButton>
-          <AppButton
-            intent="primary"
+        <>
+          <SettingsDialogCancelButton onClick={page.closeTest} disabled={page.isTesting} label={t('actions.close')} />
+          <SettingsDialogSubmitButton
             onClick={() => { void page.runTest(); }}
-            disabled={page.isTesting || draft.channels.length === 0}
-          >
-            <Send className="h-3.5 w-3.5" />
-            {page.isTesting ? t('settings.forms.messaging.test.sending') : t('settings.forms.messaging.test.send')}
-          </AppButton>
-        </div>
+            isBusy={page.isTesting}
+            busyLabel={t('settings.forms.messaging.test.sending')}
+            disabled={draft.channels.length === 0}
+            icon={<Send className="h-3.5 w-3.5" aria-hidden />}
+            label={t('settings.forms.messaging.test.send')}
+          />
+        </>
       )}
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
-        <p className="text-xs text-slate-600">{t('settings.forms.messaging.test.realNote')}</p>
-        {page.testError ? (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{page.testError}</div>
-        ) : null}
+        <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('settings.forms.messaging.test.realNote')}</p>
+        <SettingsDialogError message={page.testError} />
         <SettingsField label={t('settings.forms.messaging.test.channels')} labelBand={false}>
           <MessagingChannelTreePicker
             idPrefix="messaging-test-channel"
@@ -89,28 +96,29 @@ export const MessagingTestModal: React.FC<{ page: MessagingChannelsSectionModel 
         </SettingsField>
 
         {outcomes ? (
-          <ul className="flex flex-col gap-2">
+          <ul aria-live="polite" className={cn('divide-y border-t', BORDER_SUBTLE_CLASS, DIVIDE_SUBTLE_CLASS)}>
             {outcomes.map((outcome) => {
               const ok = outcome.result?.ok === true;
+              const details = [
+                t(ok ? 'settings.forms.messaging.test.ok' : 'settings.forms.messaging.test.notOk'),
+                outcome.result?.status ? t('settings.forms.messaging.test.httpStatus', { status: outcome.result.status }) : null,
+                outcome.result ? t('settings.forms.messaging.test.duration', { count: outcome.result.durationMs.toLocaleString(locale) }) : null,
+              ].filter(Boolean).join(' · ');
               return (
                 <li
                   key={outcome.channel}
-                  className={cn('rounded-lg border px-3 py-2 text-xs', ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800')}
+                  className={cn('py-2 text-xs', TEXT_SECONDARY_CLASS)}
                 >
-                  <div className="flex items-center gap-1.5 font-semibold">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {ok
                       ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
                       : <XCircle className="h-4 w-4 shrink-0 text-rose-600" aria-hidden />}
-                    <span>{outcome.name}</span>
-                    <span className="font-normal">
-                      {ok ? t('settings.forms.messaging.test.ok') : t('settings.forms.messaging.test.notOk')}
-                      {outcome.result?.status ? ` · HTTP ${outcome.result.status}` : ''}
-                      {outcome.result ? ` · ${outcome.result.durationMs} ms` : ''}
-                    </span>
+                    <bdi className={cn('font-semibold', TEXT_STRONG_CLASS)}>{outcome.name}</bdi>
+                    <span className={ok ? 'text-emerald-700' : 'text-rose-700'}>{details}</span>
                   </div>
-                  {outcome.error || outcome.result?.error ? <div className="mt-1">{outcome.error ?? outcome.result?.error}</div> : null}
+                  {outcome.error || outcome.result?.error ? <p className="mt-1 text-rose-700"><bdi>{outcome.error ?? outcome.result?.error}</bdi></p> : null}
                   {outcome.result?.responseSnippet ? (
-                    <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] text-slate-700" dir="ltr">{outcome.result.responseSnippet}</pre>
+                    <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-xs" dir="ltr">{outcome.result.responseSnippet}</pre>
                   ) : null}
                 </li>
               );

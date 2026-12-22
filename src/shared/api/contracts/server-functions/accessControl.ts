@@ -348,7 +348,7 @@ export const canAccessManagedFunction = (
 
 /**
  * Same rules as `canAccessManagedFunction` with no admin or bypass-role shortcut.
- * For per-user private records (workbooks) that only their sharing list may open.
+ * For per-user private records that only their sharing list may open.
  */
 export const canAccessManagedFunctionWithoutBypass = (
   principal: ManagedFunctionAccessPrincipal,

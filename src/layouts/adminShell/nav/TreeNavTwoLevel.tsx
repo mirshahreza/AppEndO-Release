@@ -39,6 +39,7 @@ import {
   filterAdminShellNavByQuery,
   splitNavGroupsAtSearchSlot,
 } from '../../../shared/lib/filterAdminShellNavByQuery';
+import { isVerticalPortalPath } from '../../../app/platform/clientVerticalExtension';
 import { usePlatformConfig } from '../../../app/platform/PlatformConfigProvider';
 import { getPageModuleByKey } from '../../../app/platform/platformConfigHelpers';
 import { preloadStudioPageChunk, scheduleIdleStudioPageWarmup } from '../../../app/routes/studioPageChunkPreload';
@@ -152,7 +153,7 @@ const NavTreeItemLink = memo(function NavTreeItemLink({
   }
 
   const warmPageChunk = useCallback(() => {
-    if (typeof window !== 'undefined' && window.location.pathname.includes('/private-vertical/')) {
+    if (typeof window !== 'undefined' && isVerticalPortalPath(window.location.pathname)) {
       return;
     }
     preloadStudioPageChunk(config, version, item.pageKey);
@@ -526,7 +527,7 @@ const CollapsedNavGroupFlyout = memo(function CollapsedNavGroupFlyout({
                     data-active={isActive ? 'true' : undefined}
                   >
                     <NavigationIcon iconRef={groupIcon} className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{resolveNavGroupDisplayLabel(group.heading)}</span>
+                    <span className="min-w-0 truncate text-ink-room">{resolveNavGroupDisplayLabel(group.heading)}</span>
                   </div>
                 ) : null}
                 <div
@@ -1016,7 +1017,7 @@ export const TreeNavTwoLevel: React.FC<NavRendererProps> = ({
           >
             <span className="flex min-w-0 items-center gap-2">
               <NavigationIcon iconRef={groupIcon} className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{resolveNavGroupDisplayLabel(group.heading)}</span>
+              <span className="min-w-0 truncate text-ink-room">{resolveNavGroupDisplayLabel(group.heading)}</span>
             </span>
             <ChevronRight
               className={cn(

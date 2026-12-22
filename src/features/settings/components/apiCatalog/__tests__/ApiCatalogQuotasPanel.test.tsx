@@ -80,7 +80,7 @@ describe('Settings → API catalog → Call quotas', () => {
 
   it('refuses a bad pattern without calling the API', () => {
     renderPanel();
-    fireEvent.click(screen.getByLabelText('Edit quota'));
+    fireEvent.click(screen.getByLabelText(/^Edit quota: /));
     fireEvent.change(screen.getByLabelText('Pattern'), { target: { value: 'core.*.users' } });
     fireEvent.click(screen.getByTestId('api-catalog-quota-save'));
     expect(saveMutate).not.toHaveBeenCalled();
@@ -89,7 +89,7 @@ describe('Settings → API catalog → Call quotas', () => {
 
   it('edits an existing rule by id', () => {
     renderPanel();
-    fireEvent.click(screen.getByLabelText('Edit quota'));
+    fireEvent.click(screen.getByLabelText(/^Edit quota: /));
     fireEvent.change(screen.getByLabelText('Max calls'), { target: { value: '75' } });
     fireEvent.click(screen.getByTestId('api-catalog-quota-save'));
     expect(saveMutate.mock.calls[0][0]).toEqual({
@@ -100,7 +100,7 @@ describe('Settings → API catalog → Call quotas', () => {
 
   it('asks before deleting and deletes on confirm', () => {
     renderPanel();
-    fireEvent.click(screen.getByLabelText('Delete'));
+    fireEvent.click(screen.getByLabelText(/^Delete call quota: /));
     expect(screen.getByText('Delete this quota rule?')).toBeTruthy();
     expect(deleteMutate).not.toHaveBeenCalled();
     const dialogButtons = screen.getAllByRole('button', { name: /Delete/ });

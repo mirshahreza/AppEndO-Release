@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiGet, apiPut } from '../client';
+import { refusedError } from '../mutationErrorMessage';
 import {
   compareEntityFunctionAccessEntries,
   sortEntityFunctionAccessEntries,
@@ -20,15 +21,6 @@ const entityKindPath = (entityKind: FunctionAccessEntityKind): string => (
   entityKind === 'user' ? 'users' : 'roles'
 );
 
-const getLoadErrorMessage = (data: unknown, fallback: string): string => {
-  if (!data || typeof data !== 'object') {
-    return fallback;
-  }
-
-  const payload = data as { error?: string };
-  return typeof payload.error === 'string' && payload.error.trim() ? payload.error : fallback;
-};
-
 async function fetchEntityFunctionAccess(
   entityKind: FunctionAccessEntityKind,
   entityKey: string,
@@ -41,11 +33,11 @@ async function fetchEntityFunctionAccess(
   );
 
   if (!response.ok) {
-    throw new Error(getLoadErrorMessage(data, `Failed to load function access (HTTP ${response.status}).`));
+    throw refusedError(data, `Failed to load function access (HTTP ${response.status}).`);
   }
 
   if (!data.success || !Array.isArray(data.entries)) {
-    throw new Error(getLoadErrorMessage(data, 'Failed to load function access.'));
+    throw refusedError(data, 'Failed to load function access.');
   }
 
   return {
@@ -86,7 +78,7 @@ export function useReplaceEntityFunctionAccessMutation() {
       );
 
       if (!response.ok || !data.success) {
-        throw new Error(getLoadErrorMessage(data, `Failed to update function access (HTTP ${response.status}).`));
+        throw refusedError(data, `Failed to update function access (HTTP ${response.status}).`);
       }
 
       return data;

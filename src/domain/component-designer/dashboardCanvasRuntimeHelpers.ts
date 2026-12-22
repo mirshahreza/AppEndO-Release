@@ -148,6 +148,9 @@ export const developerNodeToDashboardWidget = (
     mapping.title = node.props.title;
   }
   if (options.drillBy) {
+    if (options.drillBy !== mapping.dimension) {
+      delete mapping.dimensionGrain;
+    }
     mapping.dimension = options.drillBy;
   }
   const domainEntryId = inferDomainEntryId(node, config, mapping);

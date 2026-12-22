@@ -524,15 +524,14 @@ describe('ai-chat-panel option liveness', () => {
 });
 
 describe('transfer-list option liveness', () => {
-  it('maps compact, tone, and empty states to production list props', async () => {
+  it('maps compact and empty states to production list props', async () => {
     const { resolveTransferListOptionLiveness } = await import('../transfer-list/TransferListBaseComponentsWorkspace');
     expect(resolveTransferListOptionLiveness({
       compact: true,
-      tone: 'indigo',
       state: 'empty-left',
     })).toMatchObject({
-      visibleOptions: ['compact', 'tone', 'state'],
-      listProps: { compact: true, tone: 'indigo', leftEmpty: true, rightEmpty: false },
+      visibleOptions: ['compact', 'state'],
+      listProps: { compact: true, leftEmpty: true, rightEmpty: false },
     });
   });
 });

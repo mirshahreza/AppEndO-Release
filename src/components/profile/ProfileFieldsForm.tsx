@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { UiInput, UiSelect } from '../../components/ui/HeroFieldControls';
 import type { ProfileFieldValueItem } from '../../shared/api/contracts/profile/profileFieldSettings';
 import { isProfileFieldValueItemEditable } from '../../shared/api/queries/profileFieldValues';
@@ -9,6 +9,7 @@ import {
   PROFILE_IMAGE_ACCEPT,
   type ProfileImageFieldValue,
 } from '../../shared/lib/profileImageField';
+import { FormField, FormSection } from '../../shared/ui/FormSection';
 import { UiImageField } from '../../shared/ui/UiImageField';
 import { useCultureT } from '../../core/culture/CultureContext';
 import { groupProfileFieldItemsBySection } from './profileFormSections';
@@ -62,6 +63,7 @@ const ProfileFieldControl: React.FC<{
   const options = optionsQuery.data ?? [];
   const fieldDisabled = disabled || readOnly;
   const selectPlaceholder = t('users.common.select');
+  const [imageFailed, setImageFailed] = useState(false);
 
   if (item.dataType === 'image') {
     const previewSrc = resolveProfileImagePreviewSrc(value);
@@ -71,10 +73,8 @@ const ProfileFieldControl: React.FC<{
       : null) ?? 'image/jpeg';
 
     return (
-      <div className={`flex flex-col gap-[2px] ${className ?? ''}`}>
-        <label className="text-[10px] font-normal uppercase text-slate-500 tracking-wider ps-[4px]">
-          {fieldLabel}
-        </label>
+      <FormField label={fieldLabel} className={className}>
+        <div className="flex flex-col gap-1">
         <UiImageField
           accept={PROFILE_IMAGE_ACCEPT}
           previewSrc={previewSrc}
@@ -83,8 +83,9 @@ const ProfileFieldControl: React.FC<{
           ariaLabel={fieldLabel}
           editorTitle={t('users.profile.imageEditorTitle')}
           emptyHint={t('users.profile.imageEmptyHint')}
-          onError={() => undefined}
+          onError={() => setImageFailed(true)}
           onChange={async (file) => {
+            setImageFailed(false);
             if (!file) {
               onValueChange(item.profileField, null);
               return;
@@ -93,18 +94,20 @@ const ProfileFieldControl: React.FC<{
             onValueChange(item.profileField, await encodeProfileImageFieldFromFile(file));
           }}
         />
-      </div>
+        {imageFailed ? (
+          <p role="alert" className="text-xs font-semibold text-rose-600">{t('users.profile.imageFailed')}</p>
+        ) : null}
+        </div>
+      </FormField>
     );
   }
 
   if (baseInfoRootId) {
     return (
-      <div className={`flex flex-col gap-[2px] ${className ?? ''}`}>
-        <label className="text-[10px] font-normal uppercase text-slate-500 tracking-wider ps-[4px]">
-          {fieldLabel}
-        </label>
+      <FormField label={fieldLabel} className={className}>
         <UiSelect
           size="sm"
+          ariaLabel={fieldLabel}
           value={value === null || value === undefined ? '' : String(value)}
           disabled={fieldDisabled || optionsQuery.isLoading}
           onChange={(e) => onValueChange(item.profileField, e.target.value || null)}
@@ -114,15 +117,12 @@ const ProfileFieldControl: React.FC<{
             <option key={option.id} value={option.id}>{option.label}</option>
           ))}
         </UiSelect>
-      </div>
+      </FormField>
     );
   }
 
   return (
-    <div className={`flex flex-col gap-[2px] ${className ?? ''}`}>
-      <label className="text-[10px] font-normal uppercase text-slate-500 tracking-wider ps-[4px]">
-        {fieldLabel}
-      </label>
+    <FormField label={fieldLabel} className={className}>
       <UiInput
         size="sm"
         value={value === null || value === undefined ? '' : String(value)}
@@ -133,7 +133,7 @@ const ProfileFieldControl: React.FC<{
         phoneContactActions={item.profileField === 'phone'}
         aria-label={fieldLabel}
       />
-    </div>
+    </FormField>
   );
 };
 
@@ -177,14 +177,11 @@ export const ProfileFieldsForm: React.FC<ProfileFieldsFormProps> = ({
   const sections = groupProfileFieldItemsBySection(visibleItems, t);
 
   return (
-    <div className="space-y-3">
-      {sections.map((section) => (
-        <section key={section.title} className="rounded-lg border border-slate-200 p-3 space-y-3">
-          <p className="text-[10px] font-normal uppercase text-slate-500 tracking-wider ps-[4px]">
-            {section.title}
-          </p>
+    <div className="flex flex-col gap-1">
+      {sections.map((section, index) => (
+        <FormSection key={section.title} title={section.title} divided={index > 0}>
           {section.layout === 'profile-image' ? (
-            <div className="flex justify-center">
+            <div className="flex justify-start">
               {section.items.map((item) => renderProfileFieldControl(item, valuesByProfileField, onValueChange, disabled, 'max-w-xs w-full'))}
             </div>
           ) : section.layout === 'birth-date' ? (
@@ -202,7 +199,7 @@ export const ProfileFieldsForm: React.FC<ProfileFieldsFormProps> = ({
               ))}
             </div>
           )}
-        </section>
+        </FormSection>
       ))}
     </div>
   );

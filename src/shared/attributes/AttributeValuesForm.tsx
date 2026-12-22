@@ -1,12 +1,15 @@
 import React, { useMemo } from 'react';
 import { cn } from '../../lib/utils';
 import { FormField, UiCheckboxChoice, UiInput, UiSelect, UiTextarea } from '../ui/index';
+import { TEXT_DEFAULT_CLASS } from '../ui/neutralTones';
 import { isAttributeValueItemEditable } from '../api/contracts/attributes/editPolicy';
 import { isSystemManagedUserAttributeKey } from '../api/contracts/attributes/builtInAttributes';
 import type { AttributeValueItem } from '../api/contracts/attributes/types';
 import { getAttributeFieldLabel } from '../api/queries/attributeValues';
 import { useBaseInfoOptionsQuery } from '../api/queries/base-info';
-import { useCultureT } from '../../core/culture/CultureContext';
+import { useOptionalCulture, useOptionalCultureT } from '../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 
 const toStringValue = (value: unknown): string => {
   if (value === null || value === undefined) return '';
@@ -56,7 +59,8 @@ const AttributeField: React.FC<AttributeFieldProps> = ({
   readOnly = false,
   onValueChange,
 }) => {
-  const t = useCultureT();
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   const definition = item.settingsAttribute;
   const label = getAttributeFieldLabel(item, t);
   const requiredMark = definition.is_required ? ' *' : '';
@@ -64,20 +68,30 @@ const AttributeField: React.FC<AttributeFieldProps> = ({
   const optionsQuery = useBaseInfoOptionsQuery(baseInfoRootId);
   const options = optionsQuery.data ?? [];
   const fieldDisabled = disabled || readOnly;
+  const labelWithMax = definition.max_selections === null
+    ? label
+    : interpolateOperationsTemplate(t('sharedUi.attributes.labelWithMax'), {
+      label,
+      max: definition.max_selections.toLocaleString(locale),
+    });
+  const optionsError = optionsQuery.isError
+    ? formatDeleteErrorMessage(optionsQuery.error, t, 'sharedUi.attributes.optionsLoadFailed')
+    : null;
 
   if (baseInfoRootId) {
     if (definition.cardinality === 'multi') {
       const selected = toStringArray(value);
       const max = definition.max_selections;
       const atMax = max !== null && selected.length >= max;
-      const maxHint = max !== null ? ` (max ${max})` : '';
 
       return (
-        <FormField label={`${label}${maxHint}`} required={definition.is_required}>
+        <FormField label={labelWithMax} required={definition.is_required}>
           {optionsQuery.isLoading ? (
-            <p className="text-xs text-slate-400 ps-[4px]">Loading options...</p>
+            <p className="text-xs text-slate-400 ps-[4px]">{t('sharedUi.attributes.loadingOptions')}</p>
+          ) : optionsError ? (
+            <p role="alert" className="text-xs font-semibold text-rose-600 ps-[4px]"><bdi>{optionsError}</bdi></p>
           ) : options.length === 0 ? (
-            <p className="text-xs text-slate-400 ps-[4px]">No options available.</p>
+            <p className="text-xs text-slate-400 ps-[4px]">{t('sharedUi.attributes.noOptions')}</p>
           ) : (
             <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
               {options.map((option) => {
@@ -95,10 +109,9 @@ const AttributeField: React.FC<AttributeFieldProps> = ({
                       onValueChange(definition.id, next);
                     }}
                     className={cn(
-                      'rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
-                      checked
-                        ? 'bg-violet-50/80 text-violet-800'
-                        : 'text-slate-700 hover:bg-slate-50',
+                      'rounded-md px-2 py-1.5 text-sm transition-colors',
+                      TEXT_DEFAULT_CLASS,
+                      checked ? 'bg-indigo-50/80' : 'hover:bg-surface-panel-muted',
                       optionDisabled && 'cursor-not-allowed opacity-60',
                     )}
                   >
@@ -113,14 +126,16 @@ const AttributeField: React.FC<AttributeFieldProps> = ({
     }
 
     return (
-      <FormField label={label} required={definition.is_required}>
+      <FormField label={label} required={definition.is_required} error={optionsError}>
         <UiSelect
           size="sm"
           value={toStringValue(value)}
           disabled={fieldDisabled || optionsQuery.isLoading}
           onChange={(e) => onValueChange(definition.id, e.target.value || null)}
         >
-          <option value="">{optionsQuery.isLoading ? 'Loading...' : `Select ${label.toLowerCase()}...`}</option>
+          <option value="">{optionsQuery.isLoading
+            ? t('grid.loadingEllipsis')
+            : interpolateOperationsTemplate(t('sharedUi.attributes.select'), { label })}</option>
           {options.map((option) => (
             <option key={option.id} value={option.id}>{option.label}</option>
           ))}
@@ -131,18 +146,16 @@ const AttributeField: React.FC<AttributeFieldProps> = ({
 
   if (definition.cardinality === 'multi') {
     const selected = toStringArray(value);
-    const max = definition.max_selections;
-    const maxHint = max !== null ? ` (max ${max})` : '';
 
     return (
-      <FormField label={`${label}${maxHint}`} required={definition.is_required}>
+      <FormField label={labelWithMax} required={definition.is_required}>
         <UiTextarea
           size="sm"
           autoDir={false}
           rows={3}
           disabled={fieldDisabled}
           value={selected.join('\n')}
-          placeholder="One value per line"
+          placeholder={t('sharedUi.attributes.oneValuePerLine')}
           className="font-mono"
           onChange={(e) => {
             const lines = e.target.value
@@ -167,10 +180,9 @@ const AttributeField: React.FC<AttributeFieldProps> = ({
         disabled={fieldDisabled}
         onChange={(checked) => onValueChange(definition.id, checked)}
         className={cn(
-          'rounded-md px-2 py-1.5 text-sm font-medium transition-colors',
-          toBooleanValue(value)
-            ? 'bg-emerald-50/80 text-emerald-800'
-            : 'text-slate-700 hover:bg-slate-50',
+          'rounded-md px-2 py-1.5 text-sm transition-colors',
+          TEXT_DEFAULT_CLASS,
+          toBooleanValue(value) ? 'bg-indigo-50/80' : 'hover:bg-surface-panel-muted',
           fieldDisabled && 'cursor-not-allowed opacity-60',
         )}
       >
@@ -203,7 +215,7 @@ const AttributeField: React.FC<AttributeFieldProps> = ({
         type={definition.data_type === 'number' ? 'number' : 'text'}
         disabled={fieldDisabled}
         value={toStringValue(value)}
-        placeholder={`Enter ${label.toLowerCase()}...`}
+        placeholder={interpolateOperationsTemplate(t('sharedUi.attributes.enter'), { label })}
         onChange={(e) => {
           const next = e.target.value;
           if (definition.data_type === 'number') {
@@ -230,6 +242,7 @@ export const AttributeValuesForm: React.FC<AttributeValuesFormProps> = ({
   onValueChange,
   disabled = false,
 }) => {
+  const t = useOptionalCultureT();
   const sortedItems = useMemo(
     () => [...items]
       .filter((item) => !isSystemManagedUserAttributeKey(item.settingsAttribute.key))
@@ -243,8 +256,8 @@ export const AttributeValuesForm: React.FC<AttributeValuesFormProps> = ({
 
   if (sortedItems.length === 0) {
     return (
-      <p className="text-xs font-medium leading-relaxed text-slate-500 ps-[4px]">
-        No active attribute definitions configured in Settings.
+      <p className="text-xs leading-relaxed text-slate-500 ps-[4px]">
+        {t('sharedUi.attributes.none')}
       </p>
     );
   }

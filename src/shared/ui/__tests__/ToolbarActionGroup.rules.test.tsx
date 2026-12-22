@@ -197,6 +197,21 @@ describe('ToolbarBatchBar (ui.toolbar.batch-bar)', () => {
     fireEvent.keyDown(clear, { key: 'Escape' });
     expect(onClear).toHaveBeenCalledTimes(1);
   });
+
+  it('folds actions into ⋯ but keeps one toolbar', () => {
+    renderAtTier(
+      'phone',
+      <ToolbarBatchBar
+        selectedCount={1}
+        selectionLabel="1 selected"
+        actions={[action('read'), action('restore'), action('delete', { priority: 'always' })]}
+        onClearSelection={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByRole('toolbar')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /Label delete/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Label read/ })).toBeNull();
+  });
 });
 
 describe('DialogFooter (ui.dialog.footers)', () => {

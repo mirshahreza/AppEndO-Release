@@ -14,13 +14,12 @@ export const resolveChartPalette = (palette?: UiChartPaletteId): readonly string
   UI_CHART_PALETTES[palette ?? 'categorical'];
 
 export const echartsTextStyle = {
-  fontFamily: 'inherit',
   color: ECHARTS_AXIS_MUTED,
-  fontSize: 11,
+  fontSize: 12,
 } as const;
 
 export const cartesianAxis = (showGrid: boolean) => ({
-  axisLabel: { color: ECHARTS_AXIS_MUTED, fontSize: 11 },
+  axisLabel: { color: ECHARTS_AXIS_MUTED, fontSize: 12 },
   axisLine: { lineStyle: { color: ECHARTS_AXIS_LINE } },
   axisTick: { show: false },
   splitLine: {
@@ -50,6 +49,7 @@ export const buildChartChrome = (
     legend: {
       show: chrome.showLegend !== false,
       bottom: 0,
+      itemGap: 20,
       textStyle: echartsTextStyle,
     },
   };

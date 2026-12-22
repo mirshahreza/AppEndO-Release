@@ -1,6 +1,5 @@
 import type { WorkflowDefinitionDossier } from '../types';
 import type { WorkflowDeleteImpact } from '../api/workflowsApi';
-import { WorkflowsApiError } from '../api/workflowsApi';
 
 export type WorkflowDeletePreview = {
   canDelete: boolean;
@@ -42,16 +41,3 @@ export const buildWorkflowDeletePreviewFromImpact = (impact: WorkflowDeleteImpac
   blockerMessage: impact.blockerMessage,
   subflowReferencers: impact.subflowReferencers,
 });
-
-export const formatWorkflowsApiError = (error: unknown, fallback: string): string => {
-  if (error instanceof WorkflowsApiError) {
-    if (error.message.includes('API route not found')) {
-      return 'Delete API is unavailable. Restart the development server (npm run dev) and try again.';
-    }
-    return error.code ? `${error.code}: ${error.message}` : error.message;
-  }
-  if (error instanceof Error) {
-    return error.message || fallback;
-  }
-  return fallback;
-};

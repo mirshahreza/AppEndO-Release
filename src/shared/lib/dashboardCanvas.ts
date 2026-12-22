@@ -253,6 +253,12 @@ export const sanitizeCanvasPersonalization = (
       sizes[id] = size;
     }
   }
+  const positions: DashboardCanvasPersonalization['positions'] = {};
+  for (const [id, position] of Object.entries(parsed.positions)) {
+    if (knownIds.has(id)) {
+      positions[id] = position;
+    }
+  }
   const variantSelections: Record<string, string> = {};
   for (const [id, key] of Object.entries(parsed.variantSelections)) {
     if (developerNodeIds.has(id)) {
@@ -266,6 +272,7 @@ export const sanitizeCanvasPersonalization = (
     hiddenNodeIds,
     order,
     sizes,
+    positions,
     variantSelections,
     userWidgets,
     savedViews,
@@ -374,28 +381,43 @@ export const applyPivotTableCalculation = (
   };
 };
 
-const DASHBOARD_SLICE_COLORS: Record<string, string> = {
-  error: '#e11d48',
-  failed: '#e11d48',
-  fail: '#e11d48',
+/** One hue per meaning; every status word below maps to one of them. */
+const STATUS_HUE = {
+  bad: '#e11d48',
   warn: '#d97706',
-  warning: '#d97706',
-  info: '#64748b',
-  success: '#059669',
-  completed: '#059669',
-  running: '#0284c7',
-  pending: '#64748b',
-  blocked: '#e11d48',
-  locked: '#e11d48',
-  login_success: '#059669',
-  login_failed: '#e11d48',
-  refresh_success: '#059669',
-  refresh_failed: '#e11d48',
-  login_blocked: '#e11d48',
-  login_rate_limited: '#d97706',
+  neutral: '#64748b',
+  good: '#059669',
+  active: '#0284c7',
+} as const;
+
+const DASHBOARD_SLICE_COLORS: Record<string, string> = {
+  error: STATUS_HUE.bad,
+  failed: STATUS_HUE.bad,
+  fail: STATUS_HUE.bad,
+  warn: STATUS_HUE.warn,
+  warning: STATUS_HUE.warn,
+  info: STATUS_HUE.neutral,
+  success: STATUS_HUE.good,
+  completed: STATUS_HUE.good,
+  running: STATUS_HUE.active,
+  pending: STATUS_HUE.neutral,
+  cancelled: STATUS_HUE.neutral,
+  canceled: STATUS_HUE.neutral,
+  open: STATUS_HUE.active,
+  blocked: STATUS_HUE.bad,
+  locked: STATUS_HUE.bad,
+  login_success: STATUS_HUE.good,
+  login_failed: STATUS_HUE.bad,
+  refresh_success: STATUS_HUE.good,
+  refresh_failed: STATUS_HUE.bad,
+  login_blocked: STATUS_HUE.bad,
+  login_rate_limited: STATUS_HUE.warn,
 };
 
 const DASHBOARD_CATEGORY_COLORS = ['#0ea5e9', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#6366f1'] as const;
+
+/** One hue for a single-series chart whose members carry no status color. */
+export const DASHBOARD_SERIES_COLOR = DASHBOARD_CATEGORY_COLORS[0];
 
 const BOOLEAN_FIELD_LABELS: Record<string, Record<string, string>> = {
   locked: { '0': 'Open', '1': 'Locked', false: 'Open', true: 'Locked' },
@@ -516,6 +538,47 @@ const assignDashboardRowColor = (
   row.color = sliceColor;
 };
 
+/** The stored value behind a chart row, for filters; '' when it cannot be filtered (no value, a total or a number bin). */
+const pivotRowMemberValue = (member: { key: string; labels: unknown[] } | undefined): string => (
+  !member || member.key.startsWith('bin:') || member.key === '__total__' ? '' : String(member.labels[0] ?? '')
+);
+
+const CROSS_FILTER_GRAIN_RE = /^(month|day|hour):(\d{4})-(\d{2})(?:-(\d{2})(?:[T ](\d{2}))?)?/;
+
+/** A clicked chart member as a filter value. A date group keeps its grain, because it stands for a range. */
+export const encodeDashboardCrossFilter = (member: string, grain?: DashboardDateGrain): string => {
+  const encoded = grain ? `${grain}:${member}` : member;
+  return grain && !CROSS_FILTER_GRAIN_RE.test(encoded) ? member : encoded;
+};
+
+const dashboardCrossFilterOperators = (value: string): Record<string, string> => {
+  const match = value.match(CROSS_FILTER_GRAIN_RE);
+  if (!match) {
+    return { eq: value };
+  }
+  const [, grain, year, month, day = '01', hour = '00'] = match;
+  const parts = [Number(year), Number(month) - 1, grain === 'month' ? 1 : Number(day), grain === 'hour' ? Number(hour) : 0] as const;
+  const start = Date.UTC(...parts);
+  const end = grain === 'month'
+    ? Date.UTC(parts[0], parts[1] + 1, 1)
+    : start + (grain === 'day' ? 24 : 1) * 3_600_000;
+  return { gte: new Date(start).toISOString(), lt: new Date(end).toISOString() };
+};
+
+/** The clicked member as shown to the user. */
+export const formatDashboardCrossFilterLabel = (field: string, value: string): string => {
+  const match = value.match(CROSS_FILTER_GRAIN_RE);
+  if (!match) {
+    return formatDashboardChartMemberLabel(value, field) || value;
+  }
+  const [, grain, year, month, day = '01', hour = '00'] = match;
+  if (grain === 'month') {
+    return `${year}-${month}`;
+  }
+  const date = formatDashboardChartMemberLabel(`${year}-${month}-${day}`, field);
+  return grain === 'hour' ? `${date} ${hour}:00` : date;
+};
+
 export const pivotResultToChartRows = (result: PivotResult): Array<Record<string, unknown>> => {
   if (isWidePivotResult(result)) {
     const seriesByColKey = new Map(
@@ -533,7 +596,7 @@ export const pivotResultToChartRows = (result: PivotResult): Array<Record<string
       seen.add(rowKey);
       const rowMember = result.rowAxis.members.find((member) => member.key === rowKey);
       const label = formatPivotMemberCaption(result.rowAxis.fields, rowMember?.labels ?? []) || rowKey;
-      const row: Record<string, unknown> = { label };
+      const row: Record<string, unknown> = { label, member: pivotRowMemberValue(rowMember) };
       for (const cell of result.cells) {
         if (cell.rowKey !== rowKey) {
           continue;
@@ -567,7 +630,7 @@ export const pivotResultToChartRows = (result: PivotResult): Array<Record<string
       .filter((label) => label != null && String(label).length > 0)
       .join(' / ') || cell.rowKey;
     const label = labelParts.join(' / ') || formatDashboardChartAxisLabel(rawJoined) || 'Unknown';
-    const row: Record<string, unknown> = { label };
+    const row: Record<string, unknown> = { label, member: pivotRowMemberValue(rowMember) };
     assignDashboardRowColor(row, label, index, String(rawJoined));
     result.measures.forEach((measure, measureIndex) => {
       row[`${measure.field}_${measure.aggregation}`] = cell.values[measureIndex];
@@ -709,6 +772,15 @@ export const scopeDashboardFilters = (
   });
 };
 
+/**
+ * A picked day as an instant, `days` later; undefined for any other text. In UTC, as the "per day" groups are:
+ * a bare date would be read in the server's time zone.
+ */
+const utcDayStart = (value: string, days = 0): string | undefined => {
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(`${value}T00:00:00Z`) : Number.NaN;
+  return Number.isNaN(time) ? undefined : new Date(time + days * 24 * 3_600_000).toISOString();
+};
+
 export const collectPivotFilters = (
   config: DashboardCanvasPageConfig,
   widget: { id: string; domainEntryId?: string; fieldMapping?: unknown },
@@ -737,8 +809,16 @@ export const collectPivotFilters = (
     if (declaration.controlType === 'numericRange' || declaration.controlType === 'dateRange') {
       const [min, max] = raw.split('..').map((item) => item.trim());
       const ops: Record<string, string | number | boolean | string[]> = {};
-      if (min) ops.gte = declaration.controlType === 'numericRange' ? Number(min) : min;
-      if (max) ops.lte = declaration.controlType === 'numericRange' ? Number(max) : max;
+      if (declaration.controlType === 'numericRange') {
+        if (min) ops.gte = Number(min);
+        if (max) ops.lte = Number(max);
+      } else {
+        if (min) ops.gte = utcDayStart(min) ?? min;
+        // The last day counts in full: `<= 2026-12-21` would stop at its midnight.
+        const afterLastDay = max ? utcDayStart(max, 1) : undefined;
+        if (afterLastDay) ops.lt = afterLastDay;
+        else if (max) ops.lte = max;
+      }
       if (Object.keys(ops).length > 0) {
         filters[declaration.field] = ops;
       }
@@ -756,8 +836,9 @@ export const collectPivotFilters = (
   if (crossFilter && widget.domainEntryId) {
     const entry = domainEntryById(config, widget.domainEntryId);
     for (const [field, value] of Object.entries(crossFilter)) {
-      if (entry?.exposedFields.includes(field) && value) {
-        filters[field] = { eq: value };
+      // A field the widget itself fixes ("Failed jobs") stays fixed.
+      if (entry?.exposedFields.includes(field) && value && !baked?.[field]) {
+        filters[field] = dashboardCrossFilterOperators(value);
       }
     }
   }
@@ -786,7 +867,7 @@ export const buildWidgetPivotSpec = (
   const aggregation: PivotAggregation = mapping.aggregation ?? 'sum';
   const rowAxis = widget.kind === 'kpi' || !dimension
     ? []
-    : [{ field: dimension, ...(mapping.dimensionGrain ? { grain: mapping.dimensionGrain } : {}) }];
+    : [{ field: dimension, ...(mapping.dimensionGrain && dimension === mapping.dimension ? { grain: mapping.dimensionGrain } : {}) }];
   const colAxis = mapping.dimensionB
     ? [{ field: mapping.dimensionB }]
     : [];
@@ -831,7 +912,7 @@ export const buildDrillDownPivotSpec = (
     measures: base.measures,
     filters: {
       ...(base.filters ?? {}),
-      [clickedField]: { eq: clickedValue },
+      [clickedField]: dashboardCrossFilterOperators(clickedValue),
     },
   };
 };

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Minus, Square, SquareStack, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { PAGE_GUIDE_EN } from '../../core/culture/translations/pageGuideEn';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { pageGuideLocalProps } from './shell/pageGuide/pageGuideChrome';
 import { AppButton } from './AppButton';
 import {
@@ -59,6 +59,9 @@ const RESIZE_HANDLE = (
 
 const WINDOW_CHROME_ICON_CLASS = 'h-[18px] w-[18px]';
 const WINDOW_CLOSE_ICON_CLASS = 'h-5 w-5';
+/** On phone a workspace window fills the screen, like every dialog; narrow toolboxes keep floating. */
+const PHONE_FULL_SCREEN_CLASS = 'max-sm:inset-0! max-sm:h-dvh! max-sm:w-full! max-sm:rounded-none!';
+const PHONE_FULL_SCREEN_MIN_WIDTH = 360;
 
 export type FloatingPanelShellProps = {
   open: boolean;
@@ -196,6 +199,7 @@ export const FloatingPanelShell = React.forwardRef<FloatingPanelShellHandle, Flo
   contained = false,
   onKeyDownCapture,
 }, ref) => {
+  const t = useOptionalCultureT();
   const panel = useFloatingPanel({
     open,
     bounds,
@@ -265,6 +269,8 @@ export const FloatingPanelShell = React.forwardRef<FloatingPanelShellHandle, Flo
     [colorSource, customColorHex, tone],
   );
 
+  const fillsPhone = !contained && showCloseButton && !panel.isPanelMinimized && defaultWidth >= PHONE_FULL_SCREEN_MIN_WIDTH;
+
   const enterMotion = enterScale
     ? { initial: { opacity: 0, scale: 0.95 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 0.95 } }
     : { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } };
@@ -284,6 +290,9 @@ export const FloatingPanelShell = React.forwardRef<FloatingPanelShellHandle, Flo
     <AnimatePresence>
       {open ? (
         <motion.aside
+          role="dialog"
+          aria-modal={false}
+          aria-label={title.trim() || t('sharedUi.dialog.defaultLabel')}
           {...(shellMarker ? { 'data-floating-panel-marker': shellMarker } : {})}
           {...{ [INLINE_TRANSLATION_SCAN_ROOT_ATTR]: true }}
           initial={enterMotion.initial}
@@ -299,6 +308,7 @@ export const FloatingPanelShell = React.forwardRef<FloatingPanelShellHandle, Flo
             borderClassName ?? FLOATING_PANEL_SHELL_CHROME_BORDER_CLASS,
             borderClassName ?? chrome.shell,
             shellClassName,
+            fillsPhone && PHONE_FULL_SCREEN_CLASS,
           )}
           style={{
             ...(contained
@@ -345,7 +355,7 @@ export const FloatingPanelShell = React.forwardRef<FloatingPanelShellHandle, Flo
               <span
                 className={cn('pointer-events-none min-w-0', PAGE_HEADER_ICON_TITLE_CLUSTER_CLASS)}
                 {...(typeof title === 'string' && title.trim()
-                  ? pageGuideLocalProps(title.trim(), PAGE_GUIDE_EN['pageGuide.page.panel.hint'], 15)
+                  ? pageGuideLocalProps(title.trim(), t('pageGuide.page.panel.hint'), 15)
                   : {})}
               >
                 {titleIcon ? (
@@ -353,7 +363,7 @@ export const FloatingPanelShell = React.forwardRef<FloatingPanelShellHandle, Flo
                     {titleIcon}
                   </span>
                 ) : null}
-                <span className={cn('truncate font-semibold tracking-tight', titleClassName ?? 'text-[15px]', chrome.title)}>
+                <span className={cn('truncate font-semibold tracking-tight', titleClassName ?? 'text-base', chrome.title)}>
                   {title}
                 </span>
               </span>
@@ -380,9 +390,9 @@ export const FloatingPanelShell = React.forwardRef<FloatingPanelShellHandle, Flo
                   <AppButton
                     type="button"
                     size="icon-sm"
-                    className={cn(ICON_ACTION_BUTTON_BASE_CLASS, 'h-7 w-7', ICON_ACTION_CANCEL_CLASS)}
-                    aria-label={panel.isPanelMaximized ? 'Restore floating window' : 'Maximize floating window'}
-                    title={panel.isPanelMaximized ? 'Restore' : 'Maximize'}
+                    className={cn(ICON_ACTION_BUTTON_BASE_CLASS, 'h-7 w-7', ICON_ACTION_CANCEL_CLASS, fillsPhone && 'max-sm:hidden')}
+                    aria-label={t(panel.isPanelMaximized ? 'floatingPanel.restoreWindow' : 'floatingPanel.maximizeWindow')}
+                    title={t(panel.isPanelMaximized ? 'floatingPanel.restore' : 'floatingPanel.maximize')}
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={panel.togglePanelMaximize}
                   >
@@ -400,8 +410,8 @@ export const FloatingPanelShell = React.forwardRef<FloatingPanelShellHandle, Flo
                       type="button"
                       size="icon-sm"
                       className={cn(ICON_ACTION_BUTTON_BASE_CLASS, 'h-7 w-7', ICON_ACTION_CANCEL_CLASS)}
-                      aria-label="Restore floating window"
-                      title="Restore"
+                      aria-label={t('floatingPanel.restoreWindow')}
+                      title={t('floatingPanel.restore')}
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={panel.restorePanel}
                     >
@@ -412,8 +422,8 @@ export const FloatingPanelShell = React.forwardRef<FloatingPanelShellHandle, Flo
                       type="button"
                       size="icon-sm"
                       className={cn(ICON_ACTION_BUTTON_BASE_CLASS, 'h-7 w-7', ICON_ACTION_CANCEL_CLASS)}
-                      aria-label="Minimize floating window"
-                      title="Minimize"
+                      aria-label={t('floatingPanel.minimizeWindow')}
+                      title={t('floatingPanel.minimize')}
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={panel.minimizePanel}
                     >
@@ -428,7 +438,7 @@ export const FloatingPanelShell = React.forwardRef<FloatingPanelShellHandle, Flo
                     className="h-7 w-7"
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={onClose}
-                    aria-label="Close floating window"
+                    aria-label={t('floatingPanel.closeWindow')}
                   >
                     <X className={WINDOW_CLOSE_ICON_CLASS} strokeWidth={2.25} />
                   </AppButton>
@@ -471,7 +481,7 @@ export const FloatingPanelShell = React.forwardRef<FloatingPanelShellHandle, Flo
           {enableResize && !panel.isPanelMaximized && !panel.isPanelMinimized ? (
             <div
               data-panel-resize
-              className="absolute bottom-0 right-0 z-10 h-4 w-4 touch-none cursor-se-resize"
+              className={cn('absolute bottom-0 right-0 z-10 h-4 w-4 touch-none cursor-se-resize', fillsPhone && 'max-sm:hidden')}
               onPointerDown={panel.startResize}
               aria-hidden
             >

@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
 import type {
   ColumnFilterRole,
   EdgeModelDefinition,
@@ -13,11 +15,23 @@ import { humanizeColumnFieldName } from '../lib/resolveColumnDisplayName';
 import {
   AppButton,
   FormSection,
+  SectionEmptyState,
   UiSelect,
 } from '../../../shared/ui';
+import {
+  BORDER_DEFAULT_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { MODELER_CAPTION_CLASS } from '../../../shared/data-studio/modelerChipStyles';
 import type { WhereField } from '../../../shared/ui/where-builder/whereBuilderModel';
-import { QuerySurfacePresetEditDialog } from './QuerySurfacePresetEditDialog';
+import {
+  QuerySurfacePresetEditDialog,
+  presetApplicationLabelKey,
+  presetVisibilityLabelKey,
+} from './QuerySurfacePresetEditDialog';
 
 type QuerySurfaceDefinitionsPanelProps = {
   model: EdgeModelDefinition;
@@ -26,6 +40,8 @@ type QuerySurfaceDefinitionsPanelProps = {
   columnFilterRoles: Record<string, ColumnFilterRole>;
   onUpdateColumnFilterRole: (columnName: string, role: ColumnFilterRole) => void;
   whereFields: readonly WhereField[];
+  /** True while the preset dialog is open above the host dialog. */
+  onEditingChange?: (isEditing: boolean) => void;
 };
 
 const resolveFilterRole = (
@@ -40,7 +56,10 @@ export const QuerySurfaceDefinitionsPanel: React.FC<QuerySurfaceDefinitionsPanel
   columnFilterRoles,
   onUpdateColumnFilterRole,
   whereFields,
+  onEditingChange,
 }) => {
+  const t = useOptionalCultureT();
+  const named = (key: string, name: string) => interpolateOperationsTemplate(t(key), { name });
   const [editingPreset, setEditingPreset] = useState<QueryPresetDefinition | null | 'new'>(null);
 
   const sortedPresets = useMemo(
@@ -57,144 +76,104 @@ export const QuerySurfaceDefinitionsPanel: React.FC<QuerySurfaceDefinitionsPanel
     [columnFilterRoles, model.columns],
   );
 
-  const filterRoleOptions = COLUMN_FILTER_ROLE_OPTIONS.map((option) => ({
-    value: option.value,
-    label: option.label,
-  }));
+  const setEditing = (next: QueryPresetDefinition | null | 'new') => {
+    setEditingPreset(next);
+    onEditingChange?.(next !== null);
+  };
 
   return (
     <div className="flex min-h-0 flex-col gap-4">
-      <div className="rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2.5 text-sm text-slate-700">
-        <p className="font-medium text-slate-800">Where query surfaces live on this model</p>
-        <ul className="mt-1.5 list-inside list-disc space-y-1 text-[13px] text-slate-600">
-          <li>
-            <strong>Quick search</strong> — column properties → Search role (`basic` / `advanced` / `none`).
-          </li>
-          <li>
-            <strong>List filter fields</strong> — table below (or Columns → List filter). Drives List Where builder.
-          </li>
-          <li>
-            <strong>Named presets</strong> — saved on this model as <code className="text-xs">extensions.querySurfaces</code> (chips on grids).
-          </li>
-        </ul>
-      </div>
+      <p className={MODELER_CAPTION_CLASS}>{t('dataStudio.listAccess.definitions.intro')}</p>
 
       <FormSection
-        title="Named query presets"
-        ink="indigo"
+        title={t('dataStudio.listAccess.definitions.presets')}
         count={sortedPresets.length}
         headerExtra={(
-          <AppButton
-            type="button"
-            intent="create"
-            size="sm"
-            onClick={() => setEditingPreset('new')}
-          >
+          <AppButton type="button" intent="secondary" size="sm" onClick={() => setEditing('new')}>
             <Plus className="h-3.5 w-3.5" />
-            Add preset
+            {t('dataStudio.listAccess.preset.add')}
           </AppButton>
         )}
       >
         {sortedPresets.length === 0 ? (
-          <p className={MODELER_CAPTION_CLASS}>
-            No named presets yet. Add one for lifecycle views (Published, Drafts) or domain slices (Active members).
-          </p>
+          <SectionEmptyState>{t('dataStudio.listAccess.definitions.presetsEmpty')}</SectionEmptyState>
         ) : (
-          <div className="overflow-hidden rounded-lg border border-slate-200">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                <tr>
-                  <th className="px-3 py-2 text-start">Label</th>
-                  <th className="px-3 py-2 text-start">Id</th>
-                  <th className="px-3 py-2 text-start">Application</th>
-                  <th className="px-3 py-2 text-start">Visibility</th>
-                  <th className="px-3 py-2 text-end">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedPresets.map((preset) => (
-                  <tr key={preset.id} className="border-t border-slate-100">
-                    <td className="px-3 py-2 font-medium text-slate-800">{preset.label}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-slate-600">{preset.id}</td>
-                    <td className="px-3 py-2 text-slate-600">{preset.application}</td>
-                    <td className="px-3 py-2 text-slate-600">
-                      {preset.visibility === 'restricted' ? (
-                        <span className="text-amber-800">Restricted</span>
-                      ) : (
-                        'Public'
-                      )}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex justify-end gap-1">
-                        <AppButton
-                          type="button"
-                          intent="utility"
-                          size="sm"
-                          ariaLabel={`Edit ${preset.label}`}
-                          onClick={() => setEditingPreset(preset)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </AppButton>
-                        <AppButton
-                          type="button"
-                          intent="danger"
-                          size="sm"
-                          ariaLabel={`Delete ${preset.label}`}
-                          onClick={() => {
-                            onPresetsChange(presets.filter((row) => row.id !== preset.id));
-                          }}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </AppButton>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className={cn('flex flex-col divide-y rounded-lg border', BORDER_DEFAULT_CLASS, DIVIDE_SUBTLE_CLASS)}>
+            {sortedPresets.map((preset) => (
+              <li key={preset.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                <div className="min-w-0">
+                  <p className={cn('break-words text-sm font-semibold', TEXT_STRONG_CLASS)}>
+                    <bdi>{preset.label}</bdi>
+                  </p>
+                  <p className={cn('flex flex-wrap gap-x-3 gap-y-0.5 text-xs', TEXT_MUTED_CLASS)}>
+                    <bdi className="font-mono">{preset.id}</bdi>
+                    <span>{t(presetApplicationLabelKey(preset.application))}</span>
+                    <span className={preset.visibility === 'restricted' ? 'text-amber-800' : undefined}>
+                      {t(presetVisibilityLabelKey(preset.visibility))}
+                    </span>
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  <AppButton
+                    type="button"
+                    intent="secondary"
+                    size="icon-sm"
+                    aria-label={named('dataStudio.listAccess.preset.editNamed', preset.label)}
+                    title={named('dataStudio.listAccess.preset.editNamed', preset.label)}
+                    onClick={() => setEditing(preset)}
+                  >
+                    <Pencil className="h-3.5 w-3.5 text-indigo-600" />
+                  </AppButton>
+                  <AppButton
+                    type="button"
+                    intent="secondary"
+                    size="icon-sm"
+                    aria-label={named('dataStudio.listAccess.preset.removeNamed', preset.label)}
+                    title={named('dataStudio.listAccess.preset.removeNamed', preset.label)}
+                    onClick={() => {
+                      onPresetsChange(presets.filter((row) => row.id !== preset.id));
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                  </AppButton>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </FormSection>
 
-      <FormSection title="List filter columns" ink="slate" count={listFilterColumns.length}>
-        <p className={MODELER_CAPTION_CLASS}>
-          Controls which columns appear in List Where. Restricted columns are configured under Role access.
-        </p>
-        <div
-          className="overflow-auto rounded-lg border border-slate-200"
-          style={{ maxHeight: 'min(40vh, 20rem)' }}
-        >
-          <table className="w-full min-w-[32rem] text-sm">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-              <tr>
-                <th className="px-3 py-2 text-start">Column</th>
-                <th className="px-3 py-2 text-start">List filter</th>
-              </tr>
-            </thead>
-            <tbody>
-              {listFilterColumns.map((row) => (
-                <tr key={row.name} className="border-t border-slate-100">
-                  <td className="px-3 py-2">
-                    <span className="font-medium text-slate-800">{row.label}</span>
-                    <span className="ms-2 font-mono text-xs text-slate-500">{row.name}</span>
-                  </td>
-                  <td className="px-3 py-2">
-                    <UiSelect
-                      value={row.role}
-                      options={filterRoleOptions}
-                      onChange={(event) => {
-                        onUpdateColumnFilterRole(row.name, event.target.value as ColumnFilterRole);
-                      }}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className={MODELER_CAPTION_CLASS}>
-          List filter column changes are part of the model draft — use <strong>Sync Model</strong> on the modeler toolbar to persist.
-        </p>
+      <FormSection
+        title={t('dataStudio.listAccess.definitions.columns')}
+        divided
+        count={listFilterColumns.length}
+      >
+        <p className={MODELER_CAPTION_CLASS}>{t('dataStudio.listAccess.definitions.columnsHint')}</p>
+        <ul className={cn('flex flex-col divide-y rounded-lg border', BORDER_DEFAULT_CLASS, DIVIDE_SUBTLE_CLASS)}>
+          {listFilterColumns.map((row) => (
+            <li key={row.name} className="grid grid-cols-1 items-center gap-2 px-3 py-2 sm:grid-cols-2">
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                <span className={cn('text-sm font-semibold', TEXT_STRONG_CLASS)}>{row.label}</span>
+                <bdi className={cn('break-all font-mono text-xs', TEXT_MUTED_CLASS)}>{row.name}</bdi>
+              </span>
+              <UiSelect
+                size="sm"
+                value={row.role}
+                ariaLabel={named('dataStudio.listAccess.definitions.roleFor', row.name)}
+                onChange={(event) => {
+                  onUpdateColumnFilterRole(row.name, event.target.value as ColumnFilterRole);
+                }}
+              >
+                {COLUMN_FILTER_ROLE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {t(`dataStudio.listAccess.filterRole.${option.value}`)}
+                  </option>
+                ))}
+              </UiSelect>
+            </li>
+          ))}
+        </ul>
+        <p className={MODELER_CAPTION_CLASS}>{t('dataStudio.listAccess.definitions.columnsSaveHint')}</p>
       </FormSection>
 
       <QuerySurfacePresetEditDialog
@@ -202,7 +181,7 @@ export const QuerySurfaceDefinitionsPanel: React.FC<QuerySurfaceDefinitionsPanel
         initial={editingPreset === 'new' ? null : editingPreset}
         existingIds={presets.map((preset) => preset.id)}
         whereFields={whereFields}
-        onClose={() => setEditingPreset(null)}
+        onClose={() => setEditing(null)}
         onSave={(preset) => {
           const without = presets.filter((row) => row.id !== preset.id);
           onPresetsChange([...without, { ...preset, sortOrder: preset.sortOrder ?? (without.length + 1) * 10 }]);

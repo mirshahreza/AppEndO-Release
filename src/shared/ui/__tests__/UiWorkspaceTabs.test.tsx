@@ -112,9 +112,9 @@ describe('UiWorkspaceTabs', () => {
     expect(screen.getByLabelText('Pinned')).toBeTruthy();
     expect(screen.getByLabelText('Unsaved changes')).toBeTruthy();
     expect(screen.getByRole('tablist').parentElement).toHaveClass(
-      '[&>.tabs__list-container__scroller]:w-full',
-      '[&>.tabs__list-container__scroller]:[scrollbar-width:none]',
-      '[&>.tabs__list-container__scroller::-webkit-scrollbar]:hidden',
+      '[&>div]:w-full',
+      '[&>div]:![scrollbar-width:none]',
+      '[&>div::-webkit-scrollbar]:!hidden',
       '!rounded-none',
       '!bg-transparent',
     );

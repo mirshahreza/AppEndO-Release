@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Loader2, Search, Shield, User } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import type { FunctionAccessEntityKind } from '../../../shared/api/contracts/server-functions/entityAccess';
 import { resolveListUserAvatarSrc } from '../../../shared/api/contracts/users/avatar';
 import { fetchUsersList, type UserRecord } from '../../../shared/api/queries/users';
@@ -11,7 +12,14 @@ import {
   isFunctionAccessAclSubjectUserExcluded,
 } from '../../../shared/lib/server-functions/functionAccessBypass';
 import { cn } from '../../../lib/utils';
-import { UiAvatar, UiInput } from '../../../shared/ui';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { QueryErrorPanel, UiAvatar, UiInput } from '../../../shared/ui';
+import {
+  NEUTRAL_BADGE_TONE_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 import {
   ACCESS_ASSISTANT_FIELD_LABEL_CLASS,
   ACCESS_ASSISTANT_PICKER_LIST_CLASS,
@@ -30,8 +38,8 @@ type AccessAssistantSubjectStepProps = {
 
 type SubjectTypeOption = {
   value: FunctionAccessEntityKind;
-  title: string;
-  description: string;
+  titleKey: string;
+  descriptionKey: string;
   icon: React.ComponentType<{ className?: string }>;
 };
 
@@ -43,7 +51,7 @@ const SubjectSearchField: React.FC<{
 }> = ({ value, onChange, placeholder, ariaLabel }) => (
   <div className="relative shrink-0">
     <Search
-      className="pointer-events-none absolute start-2.5 top-1/2 z-[1] h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+      className={cn('pointer-events-none absolute start-2.5 top-1/2 z-[1] h-3.5 w-3.5 -translate-y-1/2', TEXT_MUTED_CLASS)}
       aria-hidden
     />
     <UiInput
@@ -58,17 +66,23 @@ const SubjectSearchField: React.FC<{
   </div>
 );
 
+/** Loading and empty lines share one centered, unboxed line. */
+const PICKER_STATUS_CLASS = cn(
+  'flex min-h-40 flex-1 items-center justify-center gap-2 px-4 text-center text-sm',
+  TEXT_MUTED_CLASS,
+);
+
 const SUBJECT_TYPE_OPTIONS: readonly SubjectTypeOption[] = [
   {
     value: 'user',
-    title: 'User',
-    description: 'Direct access for one account',
+    titleKey: 'accessAssistant.subject.user',
+    descriptionKey: 'accessAssistant.subject.userDescription',
     icon: User,
   },
   {
     value: 'role',
-    title: 'Role',
-    description: 'Access shared by everyone in the role',
+    titleKey: 'accessAssistant.subject.role',
+    descriptionKey: 'accessAssistant.subject.roleDescription',
     icon: Shield,
   },
 ];
@@ -76,10 +90,13 @@ const SUBJECT_TYPE_OPTIONS: readonly SubjectTypeOption[] = [
 const SubjectTypeCards: React.FC<{
   value: FunctionAccessEntityKind | null;
   onChange: (value: FunctionAccessEntityKind) => void;
-}> = ({ value, onChange }) => (
+}> = ({ value, onChange }) => {
+  const t = useOptionalCultureT();
+
+  return (
   <div className="flex shrink-0 flex-col gap-2">
-    <p className={ACCESS_ASSISTANT_FIELD_LABEL_CLASS}>Subject type</p>
-    <div className={ACCESS_ASSISTANT_SUBJECT_TYPE_GRID_CLASS} role="radiogroup" aria-label="Subject type">
+    <p className={ACCESS_ASSISTANT_FIELD_LABEL_CLASS}>{t('accessAssistant.subject.type')}</p>
+    <div className={ACCESS_ASSISTANT_SUBJECT_TYPE_GRID_CLASS} role="radiogroup" aria-label={t('accessAssistant.subject.type')}>
       {SUBJECT_TYPE_OPTIONS.map((option) => {
         const selected = value === option.value;
         const Icon = option.icon;
@@ -104,13 +121,13 @@ const SubjectTypeCards: React.FC<{
               <Icon
                 className={cn(
                   'h-5 w-5',
-                  selected ? 'text-primary-700' : 'text-slate-500',
+                  selected ? 'text-primary-700' : TEXT_MUTED_CLASS,
                 )}
                 aria-hidden
               />
               <div>
-                <p className="text-base font-semibold text-slate-900">{option.title}</p>
-                <p className="mt-1 text-xs leading-snug text-slate-600">{option.description}</p>
+                <p className={cn('text-base font-semibold', TEXT_STRONG_CLASS)}>{t(option.titleKey)}</p>
+                <p className={cn('mt-1 text-xs leading-snug', TEXT_SECONDARY_CLASS)}>{t(option.descriptionKey)}</p>
               </div>
             </div>
           </button>
@@ -118,13 +135,15 @@ const SubjectTypeCards: React.FC<{
       })}
     </div>
   </div>
-);
+  );
+};
 
 const UserSubjectPicker: React.FC<{
   wizardOpen: boolean;
   selectedKey: string | null;
   onSelect: (key: string, label: string) => void;
 }> = ({ wizardOpen, selectedKey, onSelect }) => {
+  const t = useOptionalCultureT();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
@@ -180,27 +199,33 @@ const UserSubjectPicker: React.FC<{
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <p className={ACCESS_ASSISTANT_FIELD_LABEL_CLASS}>Select user</p>
+      <p className={ACCESS_ASSISTANT_FIELD_LABEL_CLASS}>{t('accessAssistant.user.select')}</p>
       <SubjectSearchField
         value={search}
         onChange={setSearch}
-        placeholder="Search user by name or email…"
-        ariaLabel="Search users"
+        placeholder={t('accessAssistant.user.searchPlaceholder')}
+        ariaLabel={t('accessAssistant.user.search')}
       />
       {usersQuery.isLoading ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-slate-500">
+        <div className={PICKER_STATUS_CLASS} role="status">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          Loading users…
+          {t('accessAssistant.user.loading')}
         </div>
+      ) : usersQuery.isError && !usersQuery.data ? (
+        <QueryErrorPanel
+          message={formatDeleteErrorMessage(usersQuery.error, t, 'accessAssistant.user.loadFailed')}
+          onRetry={() => void usersQuery.refetch()}
+          isRetrying={usersQuery.isFetching}
+        />
       ) : sortedUsers.length === 0 ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed border-slate-200 px-4 text-center text-sm text-slate-500">
-          {search.trim() ? 'No users match your search.' : 'No users available.'}
+        <div className={PICKER_STATUS_CLASS}>
+          {t(debouncedSearch ? 'accessAssistant.user.noMatch' : 'accessAssistant.user.empty')}
         </div>
       ) : (
         <ul
           className={cn(ACCESS_ASSISTANT_PICKER_LIST_CLASS, 'min-h-0 flex-1 overflow-y-auto')}
           role="listbox"
-          aria-label="Users"
+          aria-label={t('accessAssistant.user.list')}
         >
           {sortedUsers.map((user) => {
             const key = String(user.id);
@@ -224,8 +249,8 @@ const UserSubjectPicker: React.FC<{
                     fallback={displayName.slice(0, 1).toUpperCase()}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-slate-800">{displayName}</span>
-                    <span className="mt-0.5 block truncate text-xs text-slate-500">{secondary}</span>
+                    <span className={cn('block truncate text-sm font-semibold', TEXT_STRONG_CLASS)}><bdi>{displayName}</bdi></span>
+                    <span className={cn('mt-0.5 block truncate text-xs', TEXT_MUTED_CLASS)}><bdi dir="ltr">{secondary}</bdi></span>
                   </span>
                   {selected ? (
                     <Check className="h-4 w-4 shrink-0 text-primary-600" aria-hidden />
@@ -244,6 +269,7 @@ const RoleSubjectPicker: React.FC<{
   selectedKey: string | null;
   onSelect: (key: string, label: string) => void;
 }> = ({ selectedKey, onSelect }) => {
+  const t = useOptionalCultureT();
   const rolesQuery = useRolesListQuery();
   const [search, setSearch] = useState('');
 
@@ -259,27 +285,33 @@ const RoleSubjectPicker: React.FC<{
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <p className={ACCESS_ASSISTANT_FIELD_LABEL_CLASS}>Select role</p>
+      <p className={ACCESS_ASSISTANT_FIELD_LABEL_CLASS}>{t('accessAssistant.role.select')}</p>
       <SubjectSearchField
         value={search}
         onChange={setSearch}
-        placeholder="Search role by name…"
-        ariaLabel="Search roles"
+        placeholder={t('accessAssistant.role.searchPlaceholder')}
+        ariaLabel={t('accessAssistant.role.search')}
       />
       {rolesQuery.isLoading ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-slate-500">
+        <div className={PICKER_STATUS_CLASS} role="status">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          Loading roles…
+          {t('accessAssistant.role.loading')}
         </div>
+      ) : rolesQuery.isError && !rolesQuery.data ? (
+        <QueryErrorPanel
+          message={formatDeleteErrorMessage(rolesQuery.error, t, 'accessAssistant.role.loadFailed')}
+          onRetry={() => void rolesQuery.refetch()}
+          isRetrying={rolesQuery.isFetching}
+        />
       ) : filteredRoles.length === 0 ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed border-slate-200 px-4 text-center text-sm text-slate-500">
-          {search.trim() ? 'No roles match your search.' : 'No roles available.'}
+        <div className={PICKER_STATUS_CLASS}>
+          {t(search.trim() ? 'accessAssistant.role.noMatch' : 'accessAssistant.role.empty')}
         </div>
       ) : (
         <ul
           className={cn(ACCESS_ASSISTANT_PICKER_LIST_CLASS, 'min-h-0 flex-1 overflow-y-auto')}
           role="listbox"
-          aria-label="Roles"
+          aria-label={t('accessAssistant.role.list')}
         >
           {filteredRoles.map((role) => {
             const selected = selectedKey === role.name;
@@ -297,16 +329,16 @@ const RoleSubjectPicker: React.FC<{
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-md border',
                       selected
                         ? 'border-primary-200 bg-primary-subtle/60 text-primary-700'
-                        : 'border-slate-200 bg-slate-50 text-slate-500',
+                        : NEUTRAL_BADGE_TONE_CLASS,
                     )}
                     aria-hidden
                   >
                     <Shield className="h-4 w-4" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-slate-800">{role.name}</span>
+                    <span className={cn('block truncate text-sm font-semibold', TEXT_STRONG_CLASS)}><bdi>{role.name}</bdi></span>
                     {role.note?.trim() ? (
-                      <span className="mt-0.5 block truncate text-xs text-slate-500">{role.note}</span>
+                      <span className={cn('mt-0.5 block truncate text-xs', TEXT_MUTED_CLASS)}><bdi>{role.note}</bdi></span>
                     ) : null}
                   </span>
                   {selected ? (
@@ -328,7 +360,10 @@ export const AccessAssistantSubjectStep: React.FC<AccessAssistantSubjectStepProp
   onEntityKindChange,
   entityKey,
   onEntitySelect,
-}) => (
+}) => {
+  const t = useOptionalCultureT();
+
+  return (
   <div className="flex min-h-0 flex-1 flex-col gap-6">
     <SubjectTypeCards
       value={entityKind}
@@ -350,9 +385,8 @@ export const AccessAssistantSubjectStep: React.FC<AccessAssistantSubjectStepProp
     ) : null}
 
     {!entityKind ? (
-      <p className="text-center text-sm text-slate-500">
-        Choose User or Role above to pick who receives access on this page.
-      </p>
+      <p className={cn('text-center text-sm', TEXT_MUTED_CLASS)}>{t('accessAssistant.subject.empty')}</p>
     ) : null}
   </div>
-);
+  );
+};

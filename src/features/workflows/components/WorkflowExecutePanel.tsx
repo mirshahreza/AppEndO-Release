@@ -8,6 +8,10 @@ import {
   WORKSPACE_SPLIT_PANEL_KEYS,
   useWorkspaceHorizontalSplitPanel,
 } from '../../../shared/ui';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 import { MonacoEditorPanel } from '../../../shared/ui/MonacoEditorPanel';
 import { workflowsApi, WorkflowsApiError } from '../api/workflowsApi';
 import { buildDefaultWorkflowInputJson } from '../lib/buildDefaultWorkflowInput';
@@ -48,13 +52,13 @@ const WORKFLOW_INPUT_MONACO_OPTIONS = {
 
 const EXECUTE_PANEL_BOUNDS = { minWidth: 420, maxWidth: 960, minHeight: 360, maximizeInset: 24 };
 
-function formatRunError(err: unknown): string {
-  if (err instanceof WorkflowsApiError) {
-    return err.code && !err.code.startsWith('HTTP_') ? `${err.code}: ${err.message}` : err.message;
-  }
-  if (err instanceof Error) return err.message;
-  return 'Invalid JSON or workflow execution error.';
-}
+/** Server code of a refused run, for support and search; plain HTTP failures have none. */
+const runErrorCode = (err: unknown): string | null => (
+  err instanceof WorkflowsApiError && err.code && !err.code.startsWith('HTTP_') ? err.code : null
+);
+
+const PANE_TITLE_CLASS = `shrink-0 px-3 py-2 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`;
+const CODE_BLOCK_CLASS = 'whitespace-pre-wrap break-words font-mono text-xs';
 
 type WorkflowExecutePanelProps = {
   open: boolean;
@@ -77,6 +81,8 @@ export const WorkflowExecutePanel: React.FC<WorkflowExecutePanelProps> = ({
   onExecutionVisualChange,
   onDataFlowChange,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   const panelRef = useRef<FloatingPanelShellHandle>(null);
   const autoMinimizedRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -88,7 +94,7 @@ export const WorkflowExecutePanel: React.FC<WorkflowExecutePanelProps> = ({
   const [outcome, setOutcome] = useState<unknown>(null);
   const [evidence, setEvidence] = useState<WorkflowExecuteEvidenceEntry[]>([]);
   const [missing, setMissing] = useState<Array<{ nodeKey: string; resolvedActionRef?: { actionKey: string; actionVersion: string } }>>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; code: string | null } | null>(null);
 
   const inputHeightSplit = useWorkspaceHorizontalSplitPanel({
     panelKey: WORKSPACE_SPLIT_PANEL_KEYS.workflowExecuteInputHeight,
@@ -164,6 +170,20 @@ export const WorkflowExecutePanel: React.FC<WorkflowExecutePanelProps> = ({
   }, [onDataFlowChange, onExecutionVisualChange]);
 
   const run = useCallback(async () => {
+    let workflowInput: unknown;
+    let fixtureSet: unknown;
+    try {
+      workflowInput = JSON.parse(workflowInputJson);
+    } catch {
+      setError({ message: t('workflows.execute.inputInvalid'), code: null });
+      return;
+    }
+    try {
+      fixtureSet = JSON.parse(fixturesJson);
+    } catch {
+      setError({ message: t('workflows.execute.fixturesInvalid'), code: null });
+      return;
+    }
     setBusy(true);
     setIsReplaying(false);
     setError(null);
@@ -173,8 +193,6 @@ export const WorkflowExecutePanel: React.FC<WorkflowExecutePanelProps> = ({
     onExecutionVisualChange?.(null);
     onDataFlowChange?.(null);
     try {
-      const workflowInput = JSON.parse(workflowInputJson);
-      const fixtureSet = JSON.parse(fixturesJson);
       const result = await workflowsApi.runWorkflowExecute({
         source: { type: 'DRAFT', workflowDefinitionId: definitionId, expectedDraftVersion: draftVersion },
         mode: { type: 'FULL', workflowInput },
@@ -186,13 +204,13 @@ export const WorkflowExecutePanel: React.FC<WorkflowExecutePanelProps> = ({
       setMissing(result.missingFixturePaths as typeof missing);
       replayEvidence(nextEvidence, result.outcome, workflowInput);
     } catch (err) {
-      setError(formatRunError(err));
+      setError({ message: formatDeleteErrorMessage(err, t, 'workflows.execute.failed'), code: runErrorCode(err) });
       onExecutionVisualChange?.(null);
       onDataFlowChange?.(null);
     } finally {
       setBusy(false);
     }
-  }, [definitionId, draftVersion, fixturesJson, onDataFlowChange, onExecutionVisualChange, replayEvidence, workflowInputJson]);
+  }, [definitionId, draftVersion, fixturesJson, onDataFlowChange, onExecutionVisualChange, replayEvidence, t, workflowInputJson]);
 
   const isRunning = busy || isReplaying;
 
@@ -229,7 +247,7 @@ export const WorkflowExecutePanel: React.FC<WorkflowExecutePanelProps> = ({
         autoMinimizedRef.current = false;
         onClose();
       }}
-      title="Execute"
+      title={t('workflows.editor.execute')}
       titleIcon={<Play className="h-4 w-4 text-indigo-600" />}
       headerExtra={isRunning ? <Loader2 className="ms-2 h-3.5 w-3.5 animate-spin text-indigo-600" aria-hidden /> : undefined}
       bounds={EXECUTE_PANEL_BOUNDS}
@@ -239,13 +257,13 @@ export const WorkflowExecutePanel: React.FC<WorkflowExecutePanelProps> = ({
       minimizedAnchor="bottom-left"
       zIndexClassName="z-[91]"
       headerClassName="h-10 px-3"
-      titleClassName="text-sm font-semibold text-slate-800"
+      titleClassName="text-sm font-semibold"
       dragFromHeaderOnly
       footer={(
         <div className="flex justify-end px-3 py-2">
           <AppButton intent="primary" size="sm" disabled={busy} onClick={() => { void run(); }}>
-            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
-            Execute Workflow
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}
+            {busy ? t('workflows.execute.running') : t('workflows.execute.run')}
           </AppButton>
         </div>
       )}
@@ -255,12 +273,10 @@ export const WorkflowExecutePanel: React.FC<WorkflowExecutePanelProps> = ({
         className={`flex h-full min-h-0 flex-col overflow-hidden ${inputHeightSplit.isResizing ? 'select-none' : ''}`}
       >
         <section
-          className="flex min-h-0 flex-col overflow-hidden border-b border-slate-200"
+          className="flex min-h-0 flex-col overflow-hidden"
           style={{ height: `${inputHeightSplit.size}px` }}
         >
-          <div className="flex shrink-0 items-center border-b border-slate-100 bg-slate-50 px-3 py-1.5">
-            <span className="ps-[4px] text-xs font-semibold text-slate-700">Workflow input (JSON)</span>
-          </div>
+          <h3 className={PANE_TITLE_CLASS}>{t('workflows.execute.input')}</h3>
           <div className="min-h-0 flex-1 overflow-hidden" data-floating-panel-drag-exclude>
             <MonacoEditorPanel
               documentKey={`workflow-input-${definitionId}-${draftVersion}`}
@@ -276,34 +292,55 @@ export const WorkflowExecutePanel: React.FC<WorkflowExecutePanelProps> = ({
         <WorkspaceHorizontalSplitHandle
           {...inputHeightSplit.splitHandleProps}
           displayClassName="block"
-          title="Drag to resize input and output panes"
+          title={t('workflows.execute.resize')}
         />
 
         <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="flex shrink-0 items-center border-b border-slate-100 bg-slate-50 px-3 py-1.5">
-            <span className="ps-[4px] text-xs font-semibold text-slate-700">Output</span>
-          </div>
-          <div className="flex min-h-0 flex-1 select-text flex-col gap-2 overflow-y-auto p-3 pt-2">
+          <h3 className={PANE_TITLE_CLASS}>{t('workflows.execute.output')}</h3>
+          <div className="flex min-h-0 flex-1 select-text flex-col gap-3 overflow-y-auto px-3 pb-3">
             {error ? (
-              <pre className="whitespace-pre-wrap break-words rounded border border-red-200 bg-red-50 p-2 font-mono text-xs text-red-700">{error}</pre>
+              <div role="alert" className="text-xs text-rose-600">
+                <p className="font-semibold"><bdi>{error.message}</bdi></p>
+                {error.code ? <p className="mt-1 font-mono"><bdi>{error.code}</bdi></p> : null}
+              </div>
             ) : null}
 
             {missing.length > 0 ? (
-              <pre className="whitespace-pre-wrap break-words rounded border border-amber-300 bg-amber-50 p-2 font-mono text-xs text-amber-800">
-                {`Missing fixtures: ${missing.map((entry) => `${entry.nodeKey}${entry.resolvedActionRef ? ` (${entry.resolvedActionRef.actionKey}@${entry.resolvedActionRef.actionVersion})` : ''}`).join(', ')}`}
-              </pre>
+              <div className="text-xs text-amber-800">
+                <p className="font-semibold">
+                  {interpolateOperationsTemplate(t('workflows.execute.missingFixtures'), {
+                    count: missing.length.toLocaleString(locale),
+                  })}
+                </p>
+                <p className="mt-0.5">{t('workflows.execute.missingFixturesHint')}</p>
+                <ul className="mt-1 space-y-0.5 font-mono">
+                  {missing.map((entry) => (
+                    <li key={entry.nodeKey}>
+                      <bdi>
+                        {entry.nodeKey}
+                        {entry.resolvedActionRef ? ` (${entry.resolvedActionRef.actionKey}@${entry.resolvedActionRef.actionVersion})` : ''}
+                      </bdi>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
 
             {outcome ? (
-              <pre className="whitespace-pre-wrap break-words rounded border border-slate-200 bg-slate-50 p-2 font-mono text-xs">{JSON.stringify(outcome, null, 2)}</pre>
+              <pre dir="ltr" className={`${CODE_BLOCK_CLASS} ${TEXT_DEFAULT_CLASS}`}>{JSON.stringify(outcome, null, 2)}</pre>
+            ) : busy ? (
+              <p role="status" className={`flex items-center gap-2 text-xs ${TEXT_MUTED_CLASS}`}>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                {t('workflows.execute.running')}
+              </p>
             ) : !error ? (
-              <p className="text-xs text-slate-500">Execute the workflow to see the outcome here.</p>
+              <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{t('workflows.execute.outputEmpty')}</p>
             ) : null}
 
             {evidence.length > 0 ? (
               <div>
-                <div className="text-xs font-semibold text-slate-700">Execution trace</div>
-                <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-[11px] text-slate-600">
+                <h4 className={`text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>{t('workflows.execute.trace')}</h4>
+                <pre dir="ltr" className={`mt-1 ${CODE_BLOCK_CLASS} ${TEXT_SECONDARY_CLASS}`}>
                   {evidence.map((entry) => `#${entry.sequence} ${entry.type}${entry.nodeKey ? ` [${entry.nodeKey}]` : ''}`).join('\n')}
                 </pre>
               </div>

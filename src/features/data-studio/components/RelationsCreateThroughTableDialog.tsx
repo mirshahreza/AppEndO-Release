@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Loader2, Table2 } from 'lucide-react';
+import { Loader2, Plus, Table2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
 import type { EdgeModelDefinition } from '../../../shared/api/contracts/data-api';
 import { useImportEdgeModelMutation, usePatchEdgeModelMutation } from '../../../shared/api/queries/data-api';
 import {
@@ -15,12 +17,15 @@ import {
   UiCheckbox,
   UiInput,
 } from '../../../shared/ui';
+import { TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
+import { formatActionError, formatDialogMessage, type DialogMessage } from '../lib/dialogMessage';
 import { createEdgeModelColumnFromNativeType } from '../lib/edgeModelColumnUtils';
 import {
   preferredForeignKeyColumnName,
   resolveModelPrimaryKey,
   suggestThroughTableName,
 } from '../lib/edgeModelAssociations';
+import { DialogErrorText, DialogHeaderTitle, ignoreClose } from './DialogParts';
 
 export type CreatedThroughTableResult = {
   throughModelId: string;
@@ -41,6 +46,15 @@ type RelationsCreateThroughTableDialogProps = {
   onCreated: (result: CreatedThroughTableResult) => void;
 };
 
+const nameIssue = (name: string): DialogMessage | null => {
+  if (!validateSchemaObjectName(name)) {
+    return null;
+  }
+  return {
+    key: name.startsWith('base_') ? 'dataStudio.create.nameReserved' : 'dataStudio.create.nameRule',
+  };
+};
+
 export const RelationsCreateThroughTableDialog: React.FC<RelationsCreateThroughTableDialogProps> = ({
   open,
   onClose,
@@ -52,6 +66,7 @@ export const RelationsCreateThroughTableDialog: React.FC<RelationsCreateThroughT
   elevated = false,
   onCreated,
 }) => {
+  const t = useOptionalCultureT();
   const createTableMutation = useCreateSchemaObjectMutation();
   const importModelMutation = useImportEdgeModelMutation();
   const patchModelMutation = usePatchEdgeModelMutation();
@@ -69,6 +84,9 @@ export const RelationsCreateThroughTableDialog: React.FC<RelationsCreateThroughT
   const [foreignKey, setForeignKey] = useState('');
   const [otherKey, setOtherKey] = useState('');
   const [createPhysicalFks, setCreatePhysicalFks] = useState(true);
+  /** Name of the table that exists although a later step failed; creating it again would fail. */
+  const [createdTable, setCreatedTable] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -83,6 +101,7 @@ export const RelationsCreateThroughTableDialog: React.FC<RelationsCreateThroughT
     setForeignKey(preferredForeignKeyColumnName(sourceModel.objectName));
     setOtherKey(preferredForeignKeyColumnName(targetModel.objectName));
     setCreatePhysicalFks(canCreatePhysicalFks);
+    setCreatedTable(null);
     setError(null);
   }, [
     canCreatePhysicalFks,
@@ -96,38 +115,44 @@ export const RelationsCreateThroughTableDialog: React.FC<RelationsCreateThroughT
     return null;
   }
 
-  const isSubmitting = createTableMutation.isPending
-    || importModelMutation.isPending
-    || patchModelMutation.isPending
-    || addFkMutation.isPending;
-
-  const tableNameError = validateSchemaObjectName(tableName);
-  const foreignKeyError = validateSchemaObjectName(foreignKey, { fieldLabel: 'Foreign key' });
-  const otherKeyError = validateSchemaObjectName(otherKey, { fieldLabel: 'Other key' });
+  const issueText = (issue: DialogMessage | null) => (issue ? formatDialogMessage(t, issue) : null);
+  const tableNameError = issueText(
+    existingObjectNames.has(tableName.trim())
+      ? { key: 'dataStudio.relation.through.nameUsed', params: { name: tableName.trim() } }
+      : nameIssue(tableName),
+  );
+  const foreignKeyError = issueText(nameIssue(foreignKey));
+  const otherKeyError = issueText(
+    foreignKey.trim() && foreignKey.trim() === otherKey.trim()
+      ? { key: 'dataStudio.relation.error.sameKeys' }
+      : nameIssue(otherKey),
+  );
+  const keylessModel = !sourcePk ? sourceModel : !targetPk ? targetModel : null;
+  const canSubmit = !isSubmitting
+    && !createdTable
+    && !keylessModel
+    && !tableNameError
+    && !foreignKeyError
+    && !otherKeyError;
+  const fieldsDisabled = isSubmitting || Boolean(createdTable);
+  const title = t('dataStudio.relation.through.title');
+  const pointsAt = (
+    objectName: string,
+    key: { columnName: string; dataType: string } | null,
+  ) => (key
+    ? formatDialogMessage(t, {
+      key: 'dataStudio.relation.through.pointsAt',
+      params: { name: `${objectName}.${key.columnName}`, type: key.dataType },
+    })
+    : undefined);
 
   const handleConfirm = async () => {
+    if (!canSubmit || !sourcePk || !targetPk) {
+      return;
+    }
     setError(null);
-
-    if (!sourcePk) {
-      setError(`Source model ${sourceModel.objectName} has no primary key.`);
-      return;
-    }
-    if (!targetPk) {
-      setError(`Target model ${targetModel.objectName} has no primary key.`);
-      return;
-    }
-    if (tableNameError || foreignKeyError || otherKeyError) {
-      setError(tableNameError || foreignKeyError || otherKeyError);
-      return;
-    }
-    if (existingObjectNames.has(tableName.trim())) {
-      setError(`A table or Edge model named "${tableName.trim()}" already exists.`);
-      return;
-    }
-    if (foreignKey.trim() === otherKey.trim()) {
-      setError('Foreign key and other key must be different columns.');
-      return;
-    }
+    setIsSubmitting(true);
+    let tableExists = false;
 
     try {
       const objectName = tableName.trim();
@@ -136,6 +161,7 @@ export const RelationsCreateThroughTableDialog: React.FC<RelationsCreateThroughT
         objectName,
         objectType: 'TABLE',
       });
+      tableExists = true;
 
       const imported = await importModelMutation.mutateAsync({
         dataSourceId,
@@ -188,96 +214,101 @@ export const RelationsCreateThroughTableDialog: React.FC<RelationsCreateThroughT
       });
       onClose();
     } catch (createError) {
-      setError(
-        createError instanceof Error
-          ? createError.message
-          : 'Failed to create the through table.',
-      );
+      const reason = formatActionError(createError, t, 'dataStudio.relation.through.failed');
+      if (tableExists) {
+        setCreatedTable(tableName.trim());
+      }
+      setError(tableExists
+        ? formatDialogMessage(t, {
+          key: 'dataStudio.relation.through.partial',
+          params: { name: tableName.trim() },
+        })
+        : reason);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   return (
     <CreateEditModalShell
       size="lg"
-      title="Create through table"
-      subtitle={`${sourceModel.objectName} ↔ ${targetModel.objectName}`}
+      ariaLabel={title}
+      title={<DialogHeaderTitle icon={Table2} title={title} />}
+      subtitle={<bdi dir="ltr" className="font-mono">{`${sourceModel.objectName} ↔ ${targetModel.objectName}`}</bdi>}
       subtitleTone="muted"
-      onClose={isSubmitting ? () => undefined : onClose}
-      onBackdropClick={isSubmitting ? () => undefined : onClose}
+      onClose={isSubmitting ? ignoreClose : onClose}
+      onBackdropClick={isSubmitting ? ignoreClose : onClose}
       closeOnEscape={!isSubmitting}
-      showCloseButton
+      showCloseButton={!isSubmitting}
       backdropClassName={elevated ? '!z-[540]' : undefined}
       footer={(
-        <AppButton
-          intent="primary"
-          size="sm"
-          disabled={isSubmitting || Boolean(tableNameError || foreignKeyError || otherKeyError)}
-          onClick={() => { void handleConfirm(); }}
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Creating…
-            </>
-          ) : (
-            <>
-              <Check className="h-3.5 w-3.5" />
-              Create table
-            </>
-          )}
-        </AppButton>
+        <>
+          <AppButton intent="cancel" size="sm" disabled={isSubmitting} onClick={onClose}>
+            <X className="h-3.5 w-3.5" />
+            {t(createdTable ? 'actions.close' : 'actions.cancel')}
+          </AppButton>
+          <AppButton intent="primary" size="sm" disabled={!canSubmit} onClick={() => { void handleConfirm(); }}>
+            {isSubmitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+            {t(isSubmitting ? 'dataStudio.create.creating' : 'dataStudio.relation.through.submit')}
+          </AppButton>
+        </>
       )}
     >
       <div className="flex flex-col gap-4">
-        <p className="ps-[4px] text-[11px] text-slate-500">
-          Create a junction table for this Belongs to many relation. Review the suggested names,
-          change them if needed, then confirm. After the table is created, the relation form is
-          filled so you can review and add the logical relation.
-        </p>
+        <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.relation.through.intro')}</p>
 
         <FormField
-          label="Table name"
-          hint="New database table / Edge model for the junction."
+          label={t('dataStudio.relation.through.tableName')}
+          required
+          hint={t('dataStudio.relation.through.tableNameHint')}
           invalid={Boolean(tableNameError)}
-          error={tableNameError ?? undefined}
+          error={tableNameError}
         >
           <UiInput
             size="sm"
             autoDir={false}
+            dir="ltr"
             value={tableName}
-            disabled={isSubmitting}
+            disabled={fieldsDisabled}
+            ariaLabel={t('dataStudio.relation.through.tableName')}
             className="w-full min-w-0 font-mono"
             onChange={(event) => setTableName(sanitizeSchemaObjectNameInput(event.target.value))}
           />
         </FormField>
 
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField
-            label="Foreign key (source side)"
-            hint={`Points at ${sourceModel.objectName}.${sourcePk?.columnName ?? 'id'} (${sourcePk?.dataType ?? '…'})`}
+            label={t('dataStudio.relation.foreignKeySource')}
+            required
+            hint={pointsAt(sourceModel.objectName, sourcePk)}
             invalid={Boolean(foreignKeyError)}
-            error={foreignKeyError ?? undefined}
+            error={foreignKeyError}
           >
             <UiInput
               size="sm"
               autoDir={false}
+              dir="ltr"
               value={foreignKey}
-              disabled={isSubmitting}
+              disabled={fieldsDisabled}
+              ariaLabel={t('dataStudio.relation.foreignKeySource')}
               className="w-full min-w-0 font-mono"
               onChange={(event) => setForeignKey(sanitizeSchemaObjectNameInput(event.target.value))}
             />
           </FormField>
           <FormField
-            label="Other key (target side)"
-            hint={`Points at ${targetModel.objectName}.${targetPk?.columnName ?? 'id'} (${targetPk?.dataType ?? '…'})`}
+            label={t('dataStudio.relation.otherKey')}
+            required
+            hint={pointsAt(targetModel.objectName, targetPk)}
             invalid={Boolean(otherKeyError)}
-            error={otherKeyError ?? undefined}
+            error={otherKeyError}
           >
             <UiInput
               size="sm"
               autoDir={false}
+              dir="ltr"
               value={otherKey}
-              disabled={isSubmitting}
+              disabled={fieldsDisabled}
+              ariaLabel={t('dataStudio.relation.otherKey')}
               className="w-full min-w-0 font-mono"
               onChange={(event) => setOtherKey(sanitizeSchemaObjectNameInput(event.target.value))}
             />
@@ -288,19 +319,24 @@ export const RelationsCreateThroughTableDialog: React.FC<RelationsCreateThroughT
           <UiCheckbox
             size="sm"
             checked={createPhysicalFks}
-            disabled={isSubmitting}
+            disabled={fieldsDisabled}
             onChange={(event) => setCreatePhysicalFks(event.target.checked)}
           >
-            Also create physical foreign-key constraints on the through table
+            {t('dataStudio.relation.through.physical')}
           </UiCheckbox>
         ) : (
-          <p className="inline-flex items-center gap-1.5 ps-[4px] text-[11px] text-slate-500">
-            <Table2 className="h-3.5 w-3.5" />
-            Physical foreign-key constraints are not available on this data source; columns only will be created.
-          </p>
+          <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.relation.through.noPhysical')}</p>
         )}
 
-        {error ? <p className="ps-[4px] text-xs font-semibold text-rose-600">{error}</p> : null}
+        {keylessModel ? (
+          <DialogErrorText>
+            {formatDialogMessage(t, {
+              key: 'dataStudio.relation.error.noPrimaryKey',
+              params: { name: keylessModel.objectName },
+            })}
+          </DialogErrorText>
+        ) : null}
+        {error ? <DialogErrorText>{error}</DialogErrorText> : null}
       </div>
     </CreateEditModalShell>
   );

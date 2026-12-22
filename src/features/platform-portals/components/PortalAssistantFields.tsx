@@ -54,7 +54,6 @@ export const PortalAssistantFields: React.FC<PortalAssistantFieldsProps> = ({
     <FormSection
       title={labels.section}
       hint={labels.helper}
-      ink="complement"
       divided
       className={disabled ? 'opacity-60' : undefined}
     >

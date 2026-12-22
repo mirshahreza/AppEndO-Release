@@ -2,14 +2,14 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { CultureProvider } from '../../../app/platform/CultureContext';
 import { PlatformMountProvider } from '../../../app/platform/PlatformMountContext';
 import { ShellHeaderOverrideProvider } from '../../../layouts/adminShell/ShellHeaderOverrideContext';
-import { DataSourcesWorkspace } from '..';
+import { DataSourcesWorkspace } from '../components/DataSourcesWorkspace';
 import { DataSourceType } from '../../../shared/api/contracts/data-sources/types';
 
 const testMount = {
@@ -240,9 +240,26 @@ describe('DataSources Page', () => {
     const deleteButtons = screen.getAllByLabelText('Delete');
     fireEvent.click(deleteButtons[0]);
 
-    expect(screen.getByText('Delete data source')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete data source' })).toBeInTheDocument();
     expect(screen.getByText(/This action cannot be undone/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
   });
 
+  it('keeps the delete confirm open with the reason when the server refuses', async () => {
+    renderDataSources();
+    await screen.findByText('Customer Service Legacy');
+    fireEvent.click(screen.getAllByLabelText('Delete')[0]);
+
+    const listFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => (
+      init?.method === 'DELETE'
+        ? new Response(JSON.stringify({ success: false, error: 'Two models use this data source.' }), { status: 409 })
+        : listFetch(input, init)
+    )));
+    const dialog = screen.getByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete data source' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Two models use this data source.');
+    expect(within(dialog).getByRole('button', { name: 'Delete data source' })).toBeEnabled();
+  });
 });

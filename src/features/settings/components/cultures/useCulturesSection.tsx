@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { formatQueryError } from '../../../../shared/api/client';
+import { formatDeleteErrorMessage } from '../../../../shared/api/mutationErrorMessage';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
+import { isolateText } from '../form/SettingsDialogParts';
 import {
   compareCulturePackDisplayOrder,
   CULTURE_PACK_ID_PATTERN,
@@ -108,11 +110,13 @@ export function validateCulturesDraft(
   return null;
 }
 
+type CultureFormIssue = { key: string; params?: Record<string, string> };
+
 function validateCultureForm(
   form: PlatformCulturePack,
   mode: CultureFormMode,
   existingPackIds: string[],
-): string | null {
+): CultureFormIssue | null {
   const locale = form.locale.trim();
   const preservedId = mode === 'edit' ? form.id.trim() : undefined;
   const reservedIds = mode === 'create'
@@ -122,26 +126,26 @@ function validateCultureForm(
   const id = deriveCultureId(locale, form.calendar, reservedIds, preservedId);
 
   if (!locale) {
-    return 'Locale is required.';
+    return { key: 'settings.cultures.form.localeRequired' };
   }
 
   if (!id || !CULTURE_PACK_ID_PATTERN.test(id)) {
-    return 'Could not derive a valid culture id from locale.';
+    return { key: 'settings.cultures.form.localeInvalid' };
   }
 
   if (mode === 'create' && existingPackIds.includes(id)) {
-    return `Culture for locale "${locale}" already exists.`;
+    return { key: 'settings.cultures.form.exists', params: { locale: isolateText(locale) } };
   }
 
-  const typographyError = validateCultureTypographyOverride(translationBundleId, form.typography);
-  if (typographyError) {
-    return typographyError;
+  if (validateCultureTypographyOverride(translationBundleId, form.typography)) {
+    return { key: 'settings.cultures.form.fontInvalid' };
   }
 
   return null;
 }
 
 export function useCulturesSection(options?: { enabled?: boolean }) {
+  const t = useSettingsFormT();
   const enabled = options?.enabled ?? true;
   const culturesQuery = usePlatformCulturesQuery(enabled);
   const updateMutation = useUpdatePlatformCulturesMutation();
@@ -161,6 +165,7 @@ export function useCulturesSection(options?: { enabled?: boolean }) {
   const [form, setForm] = useState<PlatformCulturePack>(EMPTY_CULTURE_PACK);
   const [formModalError, setFormModalError] = useState<string | null>(null);
 
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PlatformCulturePackSummary | null>(null);
 
   const savedDraftRef = useRef(savedDraft);
@@ -216,7 +221,7 @@ export function useCulturesSection(options?: { enabled?: boolean }) {
 
   const persistDraft = useCallback(async (
     nextDraft: CulturesDraftState,
-    successMessage = 'Culture settings saved.',
+    successMessage = t('settings.cultures.toast.saved'),
   ): Promise<boolean> => {
     const payload = normalizeDraft(nextDraft);
     const packIds = payload.packs.map((pack) => pack.id);
@@ -235,10 +240,10 @@ export function useCulturesSection(options?: { enabled?: boolean }) {
       setToast({ type: 'success', text: successMessage });
       return true;
     } catch (error) {
-      setFormError(formatQueryError(error, 'Failed to save culture settings.'));
+      setFormError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
       return false;
     }
-  }, [updateMutation]);
+  }, [t, updateMutation]);
 
   const save = useCallback(async () => persistDraft(draft), [draft, persistDraft]);
 
@@ -253,8 +258,8 @@ export function useCulturesSection(options?: { enabled?: boolean }) {
       defaultCultureId: packId,
     });
     setDraft(nextDraft);
-    void persistDraft(nextDraft, 'Default culture updated.');
-  }, [persistDraft]);
+    void persistDraft(nextDraft, t('settings.cultures.toast.defaultSet'));
+  }, [persistDraft, t]);
 
   const openCreateModal = useCallback(() => {
     setFormMode('create');
@@ -289,7 +294,11 @@ export function useCulturesSection(options?: { enabled?: boolean }) {
     setFormModalError(null);
   }, []);
 
+  // The dialog stays open until the save answers; a failed save keeps the form and the saved list.
   const applyFormToDraft = useCallback(async () => {
+    if (!culturesQuery.data) {
+      return false;
+    }
     const current = draftRef.current;
     const existingPackIds = current.packs.map((pack) => pack.id);
     const validationError = validateCultureForm(
@@ -298,7 +307,7 @@ export function useCulturesSection(options?: { enabled?: boolean }) {
       formMode === 'create' ? existingPackIds : existingPackIds.filter((id) => id !== form.id.trim()),
     );
     if (validationError) {
-      setFormModalError(validationError);
+      setFormModalError(t(validationError.key, validationError.params));
       return false;
     }
 
@@ -314,43 +323,73 @@ export function useCulturesSection(options?: { enabled?: boolean }) {
       ? [...current.packs, normalized].sort((left, right) => compareCulturePackDisplayOrder(left.id, right.id))
       : current.packs.map((pack) => (pack.id === normalized.id ? normalized : pack));
 
-    const nextDraft = normalizeDraft({
+    const payload = normalizeDraft({
       ...current,
       packs,
     });
+    if (validateCulturesDraft(payload, payload.packs.map((pack) => pack.id))) {
+      setFormModalError(t('settings.cultures.form.listInvalid'));
+      return false;
+    }
 
-    setDraft(nextDraft);
     setFormModalError(null);
-    setFormOpen(false);
+    try {
+      await updateMutation.mutateAsync(payload);
+      setSavedDraft(payload);
+      setDraft(payload);
+      setFormError(null);
+      setFormOpen(false);
+      setToast({
+        type: 'success',
+        text: t(formMode === 'create' ? 'settings.cultures.toast.created' : 'settings.cultures.toast.updated'),
+      });
+      return true;
+    } catch (error) {
+      setFormModalError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
+      return false;
+    }
+  }, [culturesQuery.data, form, formMode, t, updateMutation]);
 
-    const successMessage = formMode === 'create'
-      ? 'Culture created.'
-      : 'Culture updated.';
-    return persistDraft(nextDraft, successMessage);
-  }, [form, formMode, persistDraft]);
+  const requestDelete = useCallback((pack: PlatformCulturePackSummary) => {
+    setDeleteError(null);
+    setDeleteTarget(pack);
+  }, []);
 
+  const cancelDelete = useCallback(() => {
+    setDeleteTarget(null);
+    setDeleteError(null);
+  }, []);
+
+  // The dialog stays open until the save answers; a failed save keeps the culture in the list.
   const confirmDelete = useCallback(async () => {
     const target = deleteTarget;
-    if (!target || target.id === draftRef.current.defaultCultureId) {
-      return false;
-    }
-
     const current = draftRef.current;
-    if (current.packs.length <= 1) {
-      setFormError('At least one culture pack must remain configured.');
+    if (!target || target.id === current.defaultCultureId) {
       return false;
     }
 
-    const nextDraft = normalizeDraft({
+    const payload = normalizeDraft({
       ...current,
       packs: current.packs.filter((pack) => pack.id !== target.id),
     });
+    if (payload.packs.length === 0 || validateCulturesDraft(payload, payload.packs.map((pack) => pack.id))) {
+      setDeleteError(t('confirmDelete.failed'));
+      return false;
+    }
 
-    setDraft(nextDraft);
-    setDeleteTarget(null);
-    setFormError(null);
-    return persistDraft(nextDraft, 'Culture deleted.');
-  }, [deleteTarget, persistDraft]);
+    setDeleteError(null);
+    try {
+      await updateMutation.mutateAsync(payload);
+      setSavedDraft(payload);
+      setDraft(payload);
+      setDeleteTarget(null);
+      setToast({ type: 'success', text: t('settings.cultures.toast.deleted') });
+      return true;
+    } catch (error) {
+      setDeleteError(formatDeleteErrorMessage(error, t));
+      return false;
+    }
+  }, [t, deleteTarget, updateMutation]);
 
   useSettingsCulturesOverlayDeepLink({
     formOpen,
@@ -381,7 +420,9 @@ export function useCulturesSection(options?: { enabled?: boolean }) {
     closeFormModal,
     applyFormToDraft,
     deleteTarget,
-    setDeleteTarget,
+    deleteError,
+    requestDelete,
+    cancelDelete,
     confirmDelete,
     translationsModal,
   };

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { assertMutationAccepted } from '../mutationErrorMessage';
 import type {
   CreatePlatformMountPayload,
   CreatePlatformPageModulePayload,
@@ -337,9 +338,7 @@ async function updatePlatformCultures(
     payload,
   );
 
-  if (!response.ok || data.success === false) {
-    throw new Error(getLoadErrorMessage(data, 'Failed to update platform cultures.'));
-  }
+  assertMutationAccepted(data, response, 'Failed to update platform cultures.');
 }
 
 export function useUpdatePlatformCulturesMutation() {

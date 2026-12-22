@@ -1,8 +1,23 @@
 import React from 'react';
-import { Save, X } from 'lucide-react';
+import { Save, Send } from 'lucide-react';
 import { UiTextarea } from '../../../../shared/ui';
-import { AppButton } from '../../../../shared/ui/AppButton';
 import { CreateEditModalShell } from '../../../../shared/ui/CreateEditModalShell';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
+import { TEXT_SECONDARY_CLASS } from '../../../../shared/ui/neutralTones';
+import { cn } from '../../../../lib/utils';
+import {
+  SETTINGS_CONTROL_CLASS,
+  SETTINGS_FORM_GROUP_BODY_STACK_CLASS,
+  SettingsField,
+} from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  isolateText,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 
 type McpHttpDraft = {
   allowedHostnamesText: string;
@@ -18,8 +33,6 @@ type McpHttpModalProps = {
   onDraftChange: (next: McpHttpDraft) => void;
 };
 
-const fieldLabelClass = 'block text-sm font-semibold text-slate-700 ps-[4px]';
-
 export const McpHttpModal: React.FC<McpHttpModalProps> = ({
   open,
   draft,
@@ -29,48 +42,52 @@ export const McpHttpModal: React.FC<McpHttpModalProps> = ({
   onSubmit,
   onDraftChange,
 }) => {
+  const t = useSettingsFormT();
   if (!open) return null;
+
+  const title = t('settings.mcp.http.title');
 
   return (
     <CreateEditModalShell
-      size="3xl"
-      title="API Call — appendo-http"
-      onClose={onClose}
+      size="xl"
+      title={<SettingsDialogTitle icon={<Send className="h-4 w-4 text-sky-600" />}>{title}</SettingsDialogTitle>}
+      ariaLabel={title}
+      {...settingsDialogCloseProps(isSaving, onClose)}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose} disabled={isSaving}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
-          </AppButton>
-          <AppButton intent="primary" onClick={onSubmit} disabled={isSaving}>
-            <Save className="h-3.5 w-3.5" />
-            {isSaving ? 'Saving...' : 'Save'}
-          </AppButton>
+          <SettingsDialogCancelButton onClick={onClose} disabled={isSaving} />
+          <SettingsDialogSubmitButton
+            onClick={onSubmit}
+            isBusy={isSaving}
+            icon={<Save className="h-3.5 w-3.5" aria-hidden />}
+            label={t('actions.save')}
+          />
         </>
       )}
     >
-      <div className="flex flex-col gap-5">
-        <p className="text-xs text-slate-500">
-          Allowlist hostnames for the <code className="text-[11px]">http_request</code> agent tool.
-          Requests to other hosts are rejected. SSRF protection still blocks loopback and private addresses.
+      <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
+        <p className={cn('text-xs leading-relaxed', TEXT_SECONDARY_CLASS)}>
+          {t('settings.mcp.http.description', { tool: isolateText('http_request') })}
         </p>
 
-        {formError ? <p className="text-xs font-semibold text-rose-600">{formError}</p> : null}
+        <SettingsDialogError message={formError} />
 
-        <div className="flex flex-col gap-[2px]">
-          <label className={fieldLabelClass}>Allowed hostnames</label>
+        <SettingsField label={t('settings.mcp.http.hostnames.label')} hint={t('settings.mcp.http.hostnames.hint')}>
           <UiTextarea
             size="sm"
             rows={6}
+            dir="ltr"
+            aiAssist={false}
+            className={cn(SETTINGS_CONTROL_CLASS, 'font-mono')}
             value={draft.allowedHostnamesText}
+            ariaLabel={t('settings.mcp.http.hostnames.label')}
             onChange={(event) => onDraftChange({
               ...draft,
               allowedHostnamesText: event.target.value,
             })}
             placeholder={'api.example.com\nhooks.example.com'}
           />
-          <p className="ps-[4px] text-xs text-slate-500">One hostname per line or comma-separated. No protocol or path.</p>
-        </div>
+        </SettingsField>
       </div>
     </CreateEditModalShell>
   );

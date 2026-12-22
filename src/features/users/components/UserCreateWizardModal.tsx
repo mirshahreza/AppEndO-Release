@@ -9,7 +9,7 @@ import {
 } from '../../../shared/ui';
 import type { StepWizardStepDef } from '../../../shared/ui/StepWizardShell';
 import type { NewUserForm } from '../types';
-import { isValidEmail, validateMembershipForm } from '../userFormValidation';
+import { USER_PASSWORD_MIN_LENGTH, isValidEmail, validateMembershipForm } from '../userFormValidation';
 import { isCompanyPersonType, isIndividualPersonType } from '../../../shared/profile/personType';
 import { roleSelectionIncludes } from '../utils';
 import { UserProfileFields } from './UserProfileFields';
@@ -54,6 +54,7 @@ export const UserCreateWizardModal: React.FC<UserCreateWizardModalProps> = ({
   const t = useCultureT();
   const [step, setStep] = useState(0);
   const [emailTouched, setEmailTouched] = useState(false);
+  const [passwordTouched, setPasswordTouched] = useState(false);
 
   const profileStepDescription = isCompanyPersonType(layoutPersonTypeCode)
     ? t('users.wizard.profileDescriptionCompany')
@@ -92,6 +93,7 @@ export const UserCreateWizardModal: React.FC<UserCreateWizardModalProps> = ({
     if (!open) return;
     setStep(0);
     setEmailTouched(false);
+    setPasswordTouched(false);
     onFormError(null);
   }, [open, onFormError]);
 
@@ -102,9 +104,15 @@ export const UserCreateWizardModal: React.FC<UserCreateWizardModalProps> = ({
     return null;
   }, [emailTouched, form.email, t]);
 
+  const passwordTooShort = form.password.length < USER_PASSWORD_MIN_LENGTH;
+  const passwordError = passwordTouched && form.password && passwordTooShort
+    ? t('users.validation.passwordMinLength')
+    : null;
+
   const handleNext = (): boolean => {
     if (step === 0) {
       setEmailTouched(true);
+      setPasswordTouched(true);
       const validationError = validateMembershipForm(form);
       if (validationError) {
         onFormError(t(validationError));
@@ -117,6 +125,7 @@ export const UserCreateWizardModal: React.FC<UserCreateWizardModalProps> = ({
 
   const handleSubmit = () => {
     setEmailTouched(true);
+    setPasswordTouched(true);
     const validationError = validateMembershipForm(form);
     if (validationError) {
       onFormError(t(validationError));
@@ -147,9 +156,10 @@ export const UserCreateWizardModal: React.FC<UserCreateWizardModalProps> = ({
         setStep(nextStep);
       }}
       onClose={onClose}
+      isBusy={isSaving}
       onNext={handleNext}
       finalStepAction={{
-        label: isSaving ? t('actions.saving') : t('actions.create'),
+        label: t('users.modal.createUser'),
         icon: <Check className="w-3.5 h-3.5" />,
         disabled: isSaving,
         onClick: handleSubmit,
@@ -157,28 +167,29 @@ export const UserCreateWizardModal: React.FC<UserCreateWizardModalProps> = ({
       bodyInnerClassName="!overflow-auto"
     >
       {formError ? (
-        <div className="mb-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-          {formError}
+        <div role="alert" className="mb-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+          <bdi>{formError}</bdi>
         </div>
       ) : null}
 
       {step === 0 ? (
         <UserFormSection
           title={t(profileKey('sections.accountAccess'))}
-          tone="indigo"
           description={t('users.wizard.accountAccessDescription')}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <UserFormField
               label={t(profileKey('fields.email'))}
               required
+              invalid={!isValidEmail(form.email)}
               error={emailError}
-              hint="Sign-in address for this user. Must be unique."
+              hint={t('users.wizard.emailHint')}
               className="sm:col-span-2"
             >
               <UiInput
                 size="sm"
                 type="email"
+                dir="ltr"
                 value={form.email}
                 onChange={(e) => {
                   onFormChange((p) => ({ ...p, email: e.target.value }));
@@ -191,17 +202,21 @@ export const UserCreateWizardModal: React.FC<UserCreateWizardModalProps> = ({
             <UserFormField
               label={t(authPublicKey('password'))}
               required
-              hint="Initial password. The user can change it after first sign-in."
+              invalid={passwordTooShort || !form.password.trim()}
+              error={passwordError}
+              hint={t('users.wizard.passwordHint')}
               className="sm:col-span-2"
             >
               <UiInput
                 size="sm"
                 type="password"
+                dir="ltr"
                 value={form.password}
                 onChange={(e) => {
                   onFormChange((p) => ({ ...p, password: e.target.value }));
                   if (formError) onFormError(null);
                 }}
+                onBlur={() => setPasswordTouched(true)}
                 placeholder={t('users.wizard.passwordPlaceholder')}
               />
             </UserFormField>
@@ -226,7 +241,6 @@ export const UserCreateWizardModal: React.FC<UserCreateWizardModalProps> = ({
       {step === 2 ? (
         <UserFormSection
           title={t(columnCommonKey('roles'))}
-          tone="violet"
           description={t('users.wizard.rolesSectionDescription')}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">

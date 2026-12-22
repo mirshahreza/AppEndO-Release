@@ -6,6 +6,8 @@ import { SettingsAttributeDeleteModal } from './SettingsAttributeDeleteModal';
 import { SettingsAttributeFormModal } from './SettingsAttributeFormModal';
 import { SettingsAttributesTableGrid } from './SettingsAttributesTableGrid';
 import { SettingsAttributesToast } from './SettingsAttributesToast';
+import { displayLabel } from './utils';
+import { isolateText } from '../form/SettingsDialogParts';
 import { SettingsAttributesToolbar } from './SettingsAttributesToolbar';
 import type { SettingsAttributesSectionProps } from './types';
 import { useSettingsAttributesSection } from './useSettingsAttributesSection';
@@ -13,6 +15,7 @@ import { useSettingsAttributesSection } from './useSettingsAttributesSection';
 export const SettingsAttributesSection: React.FC<SettingsAttributesSectionProps> = ({ scope, title }) => {
   const t = useCultureT();
   const page = useSettingsAttributesSection(scope);
+  const deleteTarget = page.orderedDefinitions.find((definition) => definition.id === page.deleteId);
   const scopeLabel = title.replace(/ Attributes$/, '');
 
   return (
@@ -48,7 +51,7 @@ export const SettingsAttributesSection: React.FC<SettingsAttributesSectionProps>
 
       <SettingsAttributeFormModal
         open={page.showCreateModal}
-        title={interpolateDesignerTemplate(attributeText('modal.createScoped', t), { scope: scopeLabel })}
+        title={t(scope === 'USER' ? 'settings.attributes.modal.createUser' : 'settings.attributes.modal.createRole')}
         submitLabel={t('settings.ui.create')}
         form={page.form}
         onFormChange={page.setForm}
@@ -62,7 +65,7 @@ export const SettingsAttributesSection: React.FC<SettingsAttributesSectionProps>
       <SettingsAttributeFormModal
         open={Boolean(page.editingRecord)}
         title={page.editingRecord
-          ? interpolateDesignerTemplate(attributeText('modal.editWithId', t), { id: String(page.editingRecord.id) })
+          ? interpolateDesignerTemplate(attributeText('modal.editNamed', t), { name: isolateText(displayLabel(page.editingRecord, t)) })
           : attributeText('modal.editTitle', t)}
         submitLabel={attributeText('modal.saveSubmit', t)}
         form={page.editForm}
@@ -78,7 +81,9 @@ export const SettingsAttributesSection: React.FC<SettingsAttributesSectionProps>
 
       <SettingsAttributeDeleteModal
         deleteId={page.deleteId}
+        attributeName={deleteTarget?.label?.trim() || deleteTarget?.key}
         deleteError={page.deleteError}
+        isDeleting={page.isDeleting}
         onCancel={page.cancelDelete}
         onConfirm={() => void page.confirmDelete()}
       />

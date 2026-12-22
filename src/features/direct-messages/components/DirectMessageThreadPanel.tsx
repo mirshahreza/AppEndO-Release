@@ -15,6 +15,7 @@ import {
   directMessagesApi,
   type DirectMessageThreadDto,
 } from '../../../shared/api/directMessagesApi';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import type { PersonalInboxItem } from '../../../shared/api/contracts/personal-inbox/types';
 import type { PersonalInboxItemDetailEnvelope } from '../../../shared/api/contracts/personal-inbox/envelopeTypes';
 import {
@@ -88,12 +89,12 @@ export const DirectMessageThreadPanel: React.FC<DirectMessageThreadPanelProps> =
       await directMessagesApi.markRead(threadId);
       const { summary } = await personalInboxApi.dismissAttention(`direct_message:${threadId}`);
       await notifyPersonalInboxChangedWithFallback(summary);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load conversation.');
+    } catch {
+      setError(t('shell.inbox.directMessage.loadFailed'));
     } finally {
       setIsLoading(false);
     }
-  }, [threadId]);
+  }, [t, threadId]);
 
   useEffect(() => {
     void load();
@@ -111,7 +112,7 @@ export const DirectMessageThreadPanel: React.FC<DirectMessageThreadPanelProps> =
       setDraft('');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to send message.');
+      setError(formatDeleteErrorMessage(err, t, 'shell.inbox.directMessage.sendFailed'));
     } finally {
       setBusy(false);
     }
@@ -176,11 +177,11 @@ export const DirectMessageThreadPanel: React.FC<DirectMessageThreadPanelProps> =
       <div className={cn(PERSONAL_INBOX_MESSAGE_DETAIL_PAGE_CLASS, 'gap-4 pb-6')}>
         <div className={PERSONAL_INBOX_MESSAGE_DETAIL_THREAD_CLASS}>
           {isLoading && !envelope ? (
-            <p className="text-sm text-slate-500">Loading…</p>
+            <p className="text-sm text-slate-500">{t('shell.inbox.directMessage.threadLoading')}</p>
           ) : envelope && envelope.messages.length > 0 ? (
             <PersonalInboxEnvelopeMessageBlock messages={envelope.messages} />
           ) : (
-            <p className="text-sm text-slate-500">No messages yet.</p>
+            <p className="text-sm text-slate-500">{t('shell.inbox.directMessage.threadEmpty')}</p>
           )}
         </div>
         <div className="flex shrink-0 flex-col gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-end">

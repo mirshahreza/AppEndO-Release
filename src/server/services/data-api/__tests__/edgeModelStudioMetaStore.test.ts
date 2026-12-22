@@ -117,7 +117,6 @@ describe('edgeModelStudioMetaStore schema identity', () => {
     const required = [
       'base_idea_cards',
       'base_product_ideas',
-      'base_workbooks',
       'base_user_notification_digest_items',
       'base_user_notification_preferences',
       'base_sample_mock_statuses',

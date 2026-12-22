@@ -87,20 +87,6 @@ export const SqlConsolePage = lazyNamed(
   'SqlConsolePage',
 );
 
-export const WorkbooksPage = lazyNamed(
-  () => import('../../features/workbooks/WorkbooksPage'),
-  'WorkbooksPage',
-);
-
-export const MyWorkbooksPage = lazyNamed(
-  () => import('../../features/workbooks/MyWorkbooksPage'),
-  'MyWorkbooksPage',
-);
-
-export const SharedWorkbookPage = lazyNamed(
-  () => import('../../features/workbooks/SharedWorkbookPage'),
-  'SharedWorkbookPage',
-);
 
 export const DashboardSnapshotPage = lazyNamed(
   () => import('../../features/dashboard-canvas/DashboardSnapshotPage'),

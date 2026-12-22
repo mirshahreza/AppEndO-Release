@@ -7,9 +7,16 @@ export function serializeNavigationManifest(manifest: NavigationManifest): strin
   return JSON.stringify(manifest, null, 2);
 }
 
+/** `code` picks the translated text; `error` holds the English detail. */
+export type NavigationManifestJsonFailure = {
+  ok: false;
+  code: 'empty' | 'syntax' | 'invalid' | 'idChanged';
+  error: string;
+};
+
 type NavigationManifestJsonParseResult =
   | { ok: true; manifest: NavigationManifest }
-  | { ok: false; error: string };
+  | NavigationManifestJsonFailure;
 
 export function parseNavigationManifestJson(
   text: string,
@@ -17,25 +24,26 @@ export function parseNavigationManifestJson(
 ): NavigationManifestJsonParseResult {
   const trimmed = text.trim();
   if (!trimmed) {
-    return { ok: false, error: 'Navigation manifest JSON cannot be empty.' };
+    return { ok: false, code: 'empty', error: 'Navigation manifest JSON cannot be empty.' };
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(trimmed);
   } catch {
-    return { ok: false, error: 'Invalid JSON syntax.' };
+    return { ok: false, code: 'syntax', error: 'Invalid JSON syntax.' };
   }
 
   const validation = validateNavigationManifest(parsed);
   if (!validation.valid) {
-    return { ok: false, error: validation.errors.join('\n') };
+    return { ok: false, code: 'invalid', error: validation.errors.join('\n') };
   }
 
   const normalizedId = expectedId?.trim();
   if (normalizedId && validation.manifest.id !== normalizedId) {
     return {
       ok: false,
+      code: 'idChanged',
       error: `Manifest id must remain "${normalizedId}".`,
     };
   }

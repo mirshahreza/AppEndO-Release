@@ -1,5 +1,5 @@
 /**
- * Phase 51 — parse first sheet of an OOXML (.xlsx) workbook into row objects.
+ * Phase 51 — parse first sheet of an OOXML (.xlsx) spreadsheet into row objects.
  * Complements client-side CSV parsing in `csvExcelImport.ts`.
  */
 

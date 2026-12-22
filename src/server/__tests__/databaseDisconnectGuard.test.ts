@@ -20,6 +20,14 @@ describe('isTransientDatabaseConnectionError', () => {
     expect(isTransientDatabaseConnectionError(wrapped)).toBe(true);
   });
 
+  it('finds a dead socket on Sequelize parent/original', () => {
+    const wrapped = Object.assign(new Error('ConnectionError'), {
+      name: 'SequelizeConnectionError',
+      parent: { code: 'ECONNCLOSED' },
+    });
+    expect(isTransientDatabaseConnectionError(wrapped)).toBe(true);
+  });
+
   it('lets every other rejection end the process', () => {
     expect(isTransientDatabaseConnectionError(new TypeError('x is undefined'))).toBe(false);
     expect(isTransientDatabaseConnectionError(Object.assign(new Error('login failed'), { code: 'ELOGIN' }))).toBe(false);

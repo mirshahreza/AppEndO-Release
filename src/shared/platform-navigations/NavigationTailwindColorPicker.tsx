@@ -1,10 +1,11 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import {
   normalizeNavColor,
-  resolveNavigationColorLabel,
+  resolveNavigationColorLabelKey,
   resolveNavigationColorOptions,
 } from './navigationTailwindColorOptions';
 import { TailwindColorSwatch } from './NavigationGroupedField';
@@ -31,6 +32,7 @@ export const NavigationTailwindColorPicker: React.FC<NavigationTailwindColorPick
   ariaLabel,
   variant = 'labeled',
 }) => {
+  const t = useOptionalCultureT();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -38,7 +40,7 @@ export const NavigationTailwindColorPicker: React.FC<NavigationTailwindColorPick
   const isSwatchOnly = variant === 'swatch';
 
   const options = useMemo(() => resolveNavigationColorOptions(value), [value]);
-  const selectedLabel = resolveNavigationColorLabel(value);
+  const selectedLabel = t(resolveNavigationColorLabelKey(value));
 
   const updateMenuPosition = () => {
     const trigger = triggerRef.current;
@@ -121,7 +123,7 @@ export const NavigationTailwindColorPicker: React.FC<NavigationTailwindColorPick
           'transition-colors focus-visible:outline-none focus-visible:bg-slate-50',
           isSwatchOnly
             ? 'inline-flex h-6 w-6 items-center justify-center rounded text-slate-700 hover:bg-slate-100'
-            : 'flex h-8 w-[9.5rem] items-center gap-2 px-2.5 text-left text-xs text-slate-700 hover:bg-slate-50',
+            : 'flex h-8 w-[9.5rem] items-center gap-2 px-2.5 text-start text-xs text-slate-700 hover:bg-slate-50',
         )}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
@@ -164,7 +166,7 @@ export const NavigationTailwindColorPicker: React.FC<NavigationTailwindColorPick
                     type="button"
                     role="option"
                     aria-selected={isSelected}
-                    aria-label={option.label}
+                    aria-label={t(option.labelKey)}
                     className={cn(
                       'transition-colors hover:bg-indigo-50',
                       isSwatchOnly
@@ -173,7 +175,7 @@ export const NavigationTailwindColorPicker: React.FC<NavigationTailwindColorPick
                           isSelected && 'bg-indigo-50 ring-1 ring-indigo-300',
                         )
                         : cn(
-                          'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs',
+                          'flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-xs',
                           isSelected && 'bg-indigo-50 text-indigo-700',
                         ),
                     )}
@@ -183,7 +185,7 @@ export const NavigationTailwindColorPicker: React.FC<NavigationTailwindColorPick
                     {!isSwatchOnly ? (
                       <>
                         <span className="min-w-0 flex-1 truncate font-medium text-slate-700">
-                          {option.label}
+                          {t(option.labelKey)}
                         </span>
                         {isSelected ? (
                           <Check className="h-3.5 w-3.5 shrink-0 text-indigo-600" aria-hidden />

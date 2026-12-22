@@ -73,7 +73,7 @@ describe('ActionFieldsMappingEditor — dynamic-record-fields field', () => {
     await waitFor(() => expect(screen.getByText('title *')).toBeInTheDocument());
     expect(screen.getByText('body')).toBeInTheDocument();
 
-    const titleField = screen.getAllByPlaceholderText('type @ for references…')[0] as HTMLInputElement;
+    const titleField = screen.getAllByPlaceholderText('Type a value, or @ to pick one')[0] as HTMLInputElement;
     fireEvent.change(titleField, { target: { value: 'Hello world' } });
 
     expect(onChange).toHaveBeenCalledWith({
@@ -96,6 +96,6 @@ describe('ActionFieldsMappingEditor — dynamic-record-fields field', () => {
         siblingConfigValues={{ apiKey: 'shop-contents' }}
       />,
     );
-    expect(screen.getByText('Advanced: use a raw expression instead')).toBeInTheDocument();
+    expect(screen.getByText('Advanced: use one expression instead')).toBeInTheDocument();
   });
 });

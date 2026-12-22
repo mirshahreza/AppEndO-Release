@@ -1,3 +1,5 @@
+import type { DialogMessage } from './dialogMessage';
+
 /** Locale suffixes used by base_info (and similar) localized columns. */
 const BASE_INFO_LOCALE_CODES = ['en', 'fa', 'ar'] as const;
 
@@ -31,17 +33,17 @@ export const suggestAttachedFieldAsName = (
 export const validateRelationAttachedFields = (
   fields: ReadonlyArray<RelationAttachedField>,
   foreignKey = '',
-): string | null => {
+): DialogMessage | null => {
   const normalized = normalizeRelationAttachedFields(fields, foreignKey);
   if (normalized.some((item) => !item.as.trim())) {
-    return 'Each selected field needs an as name.';
+    return { key: 'dataStudio.attachedFields.error.nameRequired' };
   }
   const asNames = normalized.map((item) => item.as.trim().toLowerCase());
   if (new Set(asNames).size !== asNames.length) {
-    return 'As names must be unique.';
+    return { key: 'dataStudio.attachedFields.error.nameUnique' };
   }
   if (normalized.some((item) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(item.as.trim()))) {
-    return 'As names must start with a letter or underscore and use only letters, digits, and underscores.';
+    return { key: 'dataStudio.attachedFields.error.nameRule' };
   }
   return null;
 };

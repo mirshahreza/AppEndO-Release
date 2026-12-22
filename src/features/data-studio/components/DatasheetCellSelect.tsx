@@ -26,6 +26,8 @@ type DatasheetCellSelectProps = {
   onChange: (value: string) => void;
   disabled?: boolean;
   ariaLabel: string;
+  /** Shown when `value` is not one of the options. */
+  placeholder?: string;
 };
 
 export const DatasheetCellSelect: React.FC<DatasheetCellSelectProps> = ({
@@ -34,6 +36,7 @@ export const DatasheetCellSelect: React.FC<DatasheetCellSelectProps> = ({
   onChange,
   disabled = false,
   ariaLabel,
+  placeholder,
 }) => (
   <UiSelectMenu
     ariaLabel={ariaLabel}
@@ -45,11 +48,17 @@ export const DatasheetCellSelect: React.FC<DatasheetCellSelectProps> = ({
       disabled && '!opacity-100 data-[disabled=true]:!opacity-100',
     )}
     triggerClassName={TRIGGER_CLASS}
-    valueClassName={cn(
-      'min-w-0 flex-1 truncate font-semibold leading-tight text-slate-800',
-      SIZE_TOKENS.textClass,
-      HERO_UI_FIELD_TEXT_ALIGN_CLASS,
-      disabled && '!opacity-100 !text-slate-800',
+    // The built-in value slot ignores `placeholder` and falls back to English text.
+    renderValue={(selected) => (
+      <span
+        className={cn(
+          'min-w-0 flex-1 truncate font-semibold leading-tight text-slate-800',
+          SIZE_TOKENS.textClass,
+          HERO_UI_FIELD_TEXT_ALIGN_CLASS,
+        )}
+      >
+        <bdi>{selected?.textValue ?? placeholder}</bdi>
+      </span>
     )}
     indicatorClassName={cn(
       'shrink-0 text-slate-500',

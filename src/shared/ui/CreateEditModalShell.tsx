@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import {
   AppDialogShell,
@@ -8,6 +9,7 @@ import {
   DialogPrimaryHeader,
 } from './dialog';
 import type { CreateEditModalSize, DialogBandTone, DialogBackdropBlur, DialogBackdropTint, DialogBackdropTransparency } from './surfaceClasses';
+import { ICON_LABEL_ROW_CLASS } from './surfaceClasses';
 import type { DialogBackdropProfile } from './dialog';
 import type { SurfaceChromeProps } from './SurfaceChromeContext';
 import {
@@ -19,9 +21,15 @@ export type { CreateEditModalSize };
 
 export type CreateEditModalShellProps = SurfaceChromeProps & {
   title: React.ReactNode;
+  /** Icon before the title. Pass the bare icon; the shell sizes and colours it. */
+  icon?: React.ReactNode;
   onClose: () => void;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** Auxiliary actions pinned to the logical start of the action footer (Delete in edit, Reset). */
+  footerStart?: React.ReactNode;
+  /** While a request runs: the close button, Escape and the backdrop stay off so its result is never missed. */
+  closeDisabled?: boolean;
   /** Optional band between body and action footer (e.g. override policy). */
   auxiliaryFooter?: React.ReactNode;
   /** Optional band between auxiliary footer and action footer (e.g. repack summary note). */
@@ -86,9 +94,12 @@ export type CreateEditModalShellProps = SurfaceChromeProps & {
 
 export const CreateEditModalShell: React.FC<CreateEditModalShellProps> = ({
   title,
+  icon,
   onClose,
   children,
   footer,
+  footerStart,
+  closeDisabled = false,
   auxiliaryFooter,
   intermediateFooter,
   subtitle,
@@ -132,6 +143,7 @@ export const CreateEditModalShell: React.FC<CreateEditModalShellProps> = ({
   backdropBlur,
   backdropTransparency,
 }) => {
+  const t = useOptionalCultureT();
   const resolvedSurfaceKey = feedbackSurfaceKey?.trim()
     || (typeof title === 'string' ? `modal:${title.trim()}` : ariaLabel ? `modal:${ariaLabel.trim()}` : '');
   const resolvedSurfaceLabel = feedbackSurfaceLabel
@@ -145,15 +157,16 @@ export const CreateEditModalShell: React.FC<CreateEditModalShellProps> = ({
     backdrop={backdrop}
     size={size}
     onClose={onClose}
-    onBackdropClick={onBackdropClick}
-    closeOnEscape={closeOnEscape}
+    onBackdropClick={closeDisabled ? undefined : onBackdropClick}
+    closeOnEscape={closeOnEscape && !closeDisabled}
+    closeOnBackdrop={!closeDisabled}
     backdropClassName={backdropClassName}
     shellClassName={shellClassName}
     shellDirection={shellDirection}
     colorSource={colorSource}
     tone={tone}
     customColorHex={customColorHex}
-    ariaLabel={ariaLabel ?? (typeof title === 'string' ? title : 'Dialog')}
+    ariaLabel={ariaLabel ?? (typeof title === 'string' ? title : t('sharedUi.dialog.defaultLabel'))}
     contained={contained}
     backdropTint={backdropTint}
     backdropBlur={backdropBlur}
@@ -168,9 +181,15 @@ export const CreateEditModalShell: React.FC<CreateEditModalShellProps> = ({
     />
     {showHeader ? (
       <DialogPrimaryHeader
-        title={title}
+        title={icon ? (
+          <span className={ICON_LABEL_ROW_CLASS}>
+            <span className="inline-flex shrink-0 text-indigo-600 [&_svg]:h-4 [&_svg]:w-4" aria-hidden>{icon}</span>
+            <span className="min-w-0 truncate">{title}</span>
+          </span>
+        ) : title}
         onClose={onClose}
         showCloseButton={showCloseButton}
+        closeDisabled={closeDisabled}
         headerExtra={headerExtra}
         showStudioToolsMenu={showStudioToolsMenu}
         showFeedbackButton={showFeedbackButton}
@@ -226,10 +245,11 @@ export const CreateEditModalShell: React.FC<CreateEditModalShellProps> = ({
         {intermediateFooter}
       </DialogFooter>
     ) : null}
-    {footer != null ? (
+    {footer != null || footerStart != null ? (
       <DialogFooter
         variant="action"
         stacked={auxiliaryFooter != null || intermediateFooter != null}
+        start={footerStart}
         className={footerClassName}
       >
         {footer}

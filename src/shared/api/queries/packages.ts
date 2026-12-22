@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { assertMutationAccepted, refusedError } from '../mutationErrorMessage';
 import { buildPackageRows } from '../contracts/package-manifest/mappers';
 import type {
   DependencyGraph,
@@ -217,7 +218,7 @@ export async function installPackage(packageId: string, payload: InstallPackageP
   );
   if (!response.ok || !data.success) {
     const details: string[] = Array.isArray((data as UploadPackageResponse).details) ? (data as UploadPackageResponse).details! : [];
-    const error = new Error(getErrorMessage(data, 'Install failed.'));
+    const error = refusedError(data, 'Install failed.');
     (error as Error & { details?: string[] }).details = details;
     throw error;
   }
@@ -268,9 +269,7 @@ async function deletePackage(packageId: string, version: string): Promise<void> 
   const { data, response } = await apiDelete<ApiMutationResponse>(
     `/api/packages/${encodeURIComponent(packageId)}${query}`,
   );
-  if (!response.ok || !data.success) {
-    throw new Error(getErrorMessage(data, 'Delete failed.'));
-  }
+  assertMutationAccepted(data, response, 'Delete failed.');
 }
 
 async function reinstallPackage(
@@ -288,7 +287,7 @@ async function reinstallPackage(
   );
   if (!response.ok || !data.success) {
     const details: string[] = Array.isArray((data as UploadPackageResponse).details) ? (data as UploadPackageResponse).details! : [];
-    const error = new Error(getErrorMessage(data, 'Reinstall failed.'));
+    const error = refusedError(data, 'Reinstall failed.');
     (error as Error & { details?: string[] }).details = details;
     throw error;
   }

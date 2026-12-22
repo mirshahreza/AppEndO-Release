@@ -25,6 +25,7 @@ export const sanitizeGridDetailFlowConfig = (value: unknown): GridDetailFlowConf
     detailModalNodeId,
     detailRegionNodeId,
     rowActionId: String(value.rowActionId ?? GRID_DETAIL_ACTION_ID).trim() || GRID_DETAIL_ACTION_ID,
-    rowActionLabel: String(value.rowActionLabel ?? 'Details').trim() || 'Details',
+    // Empty when the document has none; the wizard and the grid fill in their own default.
+    rowActionLabel: String(value.rowActionLabel ?? '').trim(),
   };
 };

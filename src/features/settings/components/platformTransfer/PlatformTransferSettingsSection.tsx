@@ -4,6 +4,7 @@ import { AppButton, UiCheckboxChoice, UiSegmentedControl } from '../../../../sha
 import { ConfirmDialogShell } from '../../../../shared/ui/ConfirmDialogShell';
 import { cn } from '../../../../lib/utils';
 import { useCultureT } from '../../../../core/culture/CultureContext';
+import { TEXT_DEFAULT_CLASS } from '../../../../shared/ui/neutralTones';
 import type { PlatformTransferCatalogEntry, PlatformTransferGroupId, PlatformTransferSectionKey } from '../../../../shared/api/contracts/settings/platformTransfer';
 import {
   SETTINGS_PANEL_PADDING_X_CLASS,
@@ -62,6 +63,9 @@ export const PlatformTransferSettingsSection: React.FC = () => {
     }
     return groups;
   }, [page.importPreviewEntries]);
+
+  /** The import sends the selected sections only, so the confirm names exactly those. */
+  const confirmEntries = page.importPreviewEntries.filter((entry) => page.selectedSet.has(entry.key));
 
   const renderEntryBody = (entry: TransferEntryCopy) => (
     <span className="min-w-0 flex-1 text-start">
@@ -260,30 +264,39 @@ export const PlatformTransferSettingsSection: React.FC = () => {
 
       <ConfirmDialogShell
         open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
+        size="md"
+        onClose={() => {
+          setConfirmOpen(false);
+          page.clearImportError();
+        }}
+        icon={<Upload className="h-4 w-4" />}
         title={t('platformTransfer.confirmImportTitle')}
         tone="danger"
         confirmIntent="destructive"
-        confirmLabel={t('platformTransfer.import')}
+        confirmLabel={t('platformTransfer.importSettings')}
+        confirmIcon={<Upload className="h-3.5 w-3.5" />}
+        error={page.importError}
         isConfirming={page.isImporting}
         confirmingLabel={t('platformTransfer.importing')}
         onConfirm={() => {
-          setConfirmOpen(false);
-          void page.handleImport();
+          void page.handleImport().then((done) => {
+            if (done) setConfirmOpen(false);
+          });
         }}
       >
-        <div className="space-y-3 text-sm text-slate-700">
+        <div className={cn('space-y-3 text-start text-sm', TEXT_DEFAULT_CLASS)}>
           <p>
             {t('platformTransfer.confirmImportBody')}
           </p>
           <ul className="list-disc space-y-1 ps-5">
-            {page.importPreviewEntries.map((entry) => (
+            {confirmEntries.map((entry) => (
               <li key={entry.key}>{localizeEntry(entry).label}</li>
             ))}
           </ul>
-          {page.hasSensitiveImport ? (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
-              {t('platformTransfer.confirmSensitiveWarning')}
+          {confirmEntries.some((entry) => entry.sensitive) ? (
+            <p className="flex items-start gap-1.5 text-xs text-amber-800">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
+              <span>{t('platformTransfer.confirmSensitiveWarning')}</span>
             </p>
           ) : null}
         </div>

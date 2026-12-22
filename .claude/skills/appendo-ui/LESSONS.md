@@ -368,7 +368,6 @@ Format for each entry:
 ### STOP (code)
 - File manager browser: `ToolbarActionGroupWithRefresh` (upload/mkdir/delete), grid scroll collapse.
 - Git: right cluster commit + connect remote in group; refresh in ⋯; changes panel `onScroll`.
-- Workbooks / my-workbooks: shared `WorkbooksListPanel` — create in group + catalog scroll merge.
 - Workflows: create in group; Dead letters / SLA stay as toggle buttons (watch phone overflow).
 - Work items: inbox refresh group + list scroll collapse.
 

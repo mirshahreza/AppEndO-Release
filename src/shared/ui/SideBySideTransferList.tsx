@@ -13,8 +13,20 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
+import { Minus, Plus } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
-import type { AppSurfaceBoxTone } from './surfaceClasses';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
+import { AppButton } from './AppButton';
+import {
+  BORDER_DEFAULT_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+} from './neutralTones';
+import { APP_TABLE_GRID_ROW_CLASS } from './surfaceClasses';
+import { TYPE_EYEBROW_CLASS } from './typographyRoles';
 
 export type SideBySideTransferColumn = {
   key: string;
@@ -25,6 +37,8 @@ export type SideBySideTransferColumn = {
 export type SideBySideTransferItem = {
   id: string;
   cells: React.ReactNode[];
+  /** The row has to stay in its panel, so it gets no move button. */
+  locked?: boolean;
 };
 
 export type SideBySideTransferListProps = {
@@ -40,7 +54,6 @@ export type SideBySideTransferListProps = {
   onMoveToLeft: (id: string) => void;
   leftEmptyMessage?: string;
   rightEmptyMessage?: string;
-  tone?: AppSurfaceBoxTone;
   className?: string;
   /** Shorter panels for height-constrained wizard steps. */
   compact?: boolean;
@@ -48,29 +61,31 @@ export type SideBySideTransferListProps = {
 
 type TransferPanel = 'left' | 'right';
 
-const PANEL_HEADER_TONE_CLASS: Record<AppSurfaceBoxTone, string> = {
-  cyan: 'bg-cyan-50/80 text-cyan-900 border-cyan-100',
-  violet: 'bg-violet-50/80 text-violet-900 border-violet-100',
-  emerald: 'bg-emerald-50/80 text-emerald-900 border-emerald-100',
-  indigo: 'bg-indigo-50/80 text-indigo-900 border-indigo-100',
-  amber: 'bg-amber-50/80 text-amber-900 border-amber-100',
-  rose: 'bg-rose-50/80 text-rose-900 border-rose-100',
-  slate: 'bg-slate-50 text-slate-700 border-slate-200',
+/** The visible text of a cell, to name the row in its button label. */
+const readNodeText = (node: React.ReactNode): string => {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(readNodeText).join('');
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) return readNodeText(node.props.children);
+  return '';
 };
+
+/** Keeps a press on the button from starting a row drag. */
+const stopPropagation = (event: React.SyntheticEvent) => event.stopPropagation();
 
 type TransferRowProps = {
   item: SideBySideTransferItem;
   columns: SideBySideTransferColumn[];
   panel: TransferPanel;
-  onDoubleClick: () => void;
+  onMoveOut: () => void;
 };
 
 function TransferRow({
   item,
   columns,
   panel,
-  onDoubleClick,
+  onMoveOut,
 }: TransferRowProps) {
+  const t = useOptionalCultureT();
   const {
     attributes,
     listeners,
@@ -82,6 +97,13 @@ function TransferRow({
     data: { panel, item },
   });
 
+  const name = item.cells.map((cell) => readNodeText(cell).trim()).filter(Boolean).join(' ') || item.id;
+  const moveLabel = interpolateOperationsTemplate(
+    t(panel === 'left' ? 'sharedUi.transfer.add' : 'sharedUi.transfer.remove'),
+    { name },
+  );
+  const MoveIcon = panel === 'left' ? Plus : Minus;
+
   const style = {
     transform: CSS.Transform.toString(transform),
   };
@@ -91,15 +113,19 @@ function TransferRow({
       ref={setNodeRef}
       style={style}
       className={cn(
-        'cursor-pointer select-none hover:bg-slate-50',
+        'group cursor-pointer select-none',
+        APP_TABLE_GRID_ROW_CLASS,
         isDragging && 'opacity-40',
       )}
-      onDoubleClick={onDoubleClick}
+      onDoubleClick={onMoveOut}
       {...attributes}
+      // The row holds a button, so it stays a plain table row for screen readers.
+      role={undefined}
+      aria-roledescription={undefined}
       {...listeners}
     >
       {item.cells.map((cell, index) => (
-        <td key={`${item.id}-${index}`} className="px-2 py-1.5 text-slate-700">
+        <td key={`${item.id}-${index}`} className={cn('px-2 py-1.5', TEXT_DEFAULT_CLASS)}>
           {cell}
         </td>
       ))}
@@ -108,6 +134,24 @@ function TransferRow({
           <td key={`${item.id}-pad-${index}`} className="px-2 py-1.5" />
         ))
         : null}
+      <td className={cn('sticky end-0 w-px py-0.5 pe-1.5 ps-1 text-end', SURFACE_BG_CLASS)}>
+        {item.locked ? null : (
+          <AppButton
+            type="button"
+            intent="cancel"
+            size="icon-sm"
+            className="h-6 min-h-6 w-6"
+            title={moveLabel}
+            aria-label={moveLabel}
+            onPointerDown={stopPropagation}
+            onKeyDown={stopPropagation}
+            onDoubleClick={stopPropagation}
+            onClick={onMoveOut}
+          >
+            <MoveIcon className="h-3.5 w-3.5" aria-hidden />
+          </AppButton>
+        )}
+      </td>
     </tr>
   );
 }
@@ -118,7 +162,6 @@ type TransferPanelProps = {
   title: string;
   hint?: string;
   count: number;
-  tone: AppSurfaceBoxTone;
   columns: SideBySideTransferColumn[];
   items: SideBySideTransferItem[];
   emptyMessage: string;
@@ -132,24 +175,24 @@ function TransferPanel({
   title,
   hint,
   count,
-  tone,
   columns,
   items,
   emptyMessage,
   onMoveOut,
   compact = false,
 }: TransferPanelProps) {
+  const t = useOptionalCultureT();
   const { setNodeRef, isOver } = useDroppable({ id: droppableId });
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className={cn('rounded-t-md border border-b-0 px-3 py-2', PANEL_HEADER_TONE_CLASS[tone])}>
+      <div className={cn('rounded-t-md border border-b-0 px-3 py-2 bg-slate-50', BORDER_DEFAULT_CLASS, TEXT_DEFAULT_CLASS)}>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider">{title}</span>
-          <span className="text-[11px] font-semibold tabular-nums opacity-80">{count}</span>
+          <span className={TYPE_EYEBROW_CLASS}>{title}</span>
+          <span className="text-xs tabular-nums">{count}</span>
         </div>
         {hint ? (
-          <p className="mt-[2px] text-[11px] font-normal normal-case tracking-normal opacity-80 ps-[4px]">
+          <p className="mt-[2px] text-xs font-normal ps-[4px]">
             {hint}
           </p>
         ) : null}
@@ -157,40 +200,46 @@ function TransferPanel({
       <div
         ref={setNodeRef}
         className={cn(
-          'flex-1 overflow-auto rounded-b-md border border-slate-200 bg-white transition-colors',
+          'flex-1 overflow-auto rounded-b-md border transition-colors',
+          BORDER_DEFAULT_CLASS,
+          SURFACE_BG_CLASS,
           compact ? 'min-h-0' : 'min-h-[10rem]',
           isOver && 'border-slate-400 bg-slate-50/80 ring-1 ring-slate-300/60',
         )}
       >
         {items.length === 0 ? (
           <div className={cn(
-            'flex h-full items-center justify-center px-4 py-4 text-center text-xs text-slate-500',
+            'flex h-full items-center justify-center px-4 py-4 text-center text-xs',
+            TEXT_MUTED_CLASS,
             compact ? 'min-h-[5rem]' : 'min-h-[10rem]',
           )}>
             {emptyMessage}
           </div>
         ) : (
           <table className="w-full text-xs">
-            <thead className="sticky top-0 border-b border-slate-200 bg-slate-50">
+            <thead className={cn('sticky top-0 border-b bg-slate-50', BORDER_DEFAULT_CLASS)}>
               <tr>
                 {columns.map((column) => (
                   <th
                     key={column.key}
-                    className={column.className ?? 'px-2 py-2 text-start font-bold text-[10px] uppercase tracking-wider text-slate-500'}
+                    className={column.className ?? `px-2 py-2 text-start ${TYPE_EYEBROW_CLASS} ${TEXT_MUTED_CLASS}`}
                   >
                     {column.label}
                   </th>
                 ))}
+                <th className="w-px">
+                  <span className="sr-only">{t('sharedUi.transfer.action')}</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className={cn('divide-y', DIVIDE_SUBTLE_CLASS)}>
               {items.map((item) => (
                 <TransferRow
                   key={item.id}
                   item={item}
                   columns={columns}
                   panel={panel}
-                  onDoubleClick={() => onMoveOut(item.id)}
+                  onMoveOut={() => onMoveOut(item.id)}
                 />
               ))}
             </tbody>
@@ -212,12 +261,12 @@ export function SideBySideTransferList({
   rightItems,
   onMoveToRight,
   onMoveToLeft,
-  leftEmptyMessage = 'No items.',
-  rightEmptyMessage = 'No items.',
-  tone = 'slate',
+  leftEmptyMessage,
+  rightEmptyMessage,
   className,
   compact = false,
 }: SideBySideTransferListProps) {
+  const t = useOptionalCultureT();
   const [activeItem, setActiveItem] = useState<SideBySideTransferItem | null>(null);
 
   const leftDroppableId = `${listId}-left`;
@@ -282,10 +331,9 @@ export function SideBySideTransferList({
           title={leftTitle}
           hint={leftHint}
           count={leftItems.length}
-          tone={tone}
           columns={columns}
           items={leftItems}
-          emptyMessage={leftEmptyMessage}
+          emptyMessage={leftEmptyMessage ?? t('sharedUi.transfer.empty')}
           onMoveOut={onMoveToRight}
           compact={compact}
         />
@@ -295,10 +343,9 @@ export function SideBySideTransferList({
           title={rightTitle}
           hint={rightHint}
           count={rightItems.length}
-          tone={tone}
           columns={columns}
           items={rightItems}
-          emptyMessage={rightEmptyMessage}
+          emptyMessage={rightEmptyMessage ?? t('sharedUi.transfer.empty')}
           onMoveOut={onMoveToLeft}
           compact={compact}
         />
@@ -306,8 +353,8 @@ export function SideBySideTransferList({
 
       <DragOverlay dropAnimation={null}>
         {activeItem ? (
-          <div className="cursor-pointer rounded-md border border-slate-300 bg-white px-3 py-2 text-xs shadow-md">
-            <span className="truncate text-slate-700">{activeItem.cells[0] ?? activeItem.id}</span>
+          <div className={cn('cursor-pointer rounded-md border px-3 py-2 text-xs shadow-md', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
+            <span className={cn('truncate', TEXT_DEFAULT_CLASS)}>{activeItem.cells[0] ?? activeItem.id}</span>
           </div>
         ) : null}
       </DragOverlay>

@@ -129,7 +129,6 @@ export const RelationFormWidgetGallery: React.FC<RelationFormWidgetGalleryProps>
   return (
     <FormSection
       title={resolvedTitle}
-      tone="violet"
       className={className}
       hint={resolvedHint}
     >

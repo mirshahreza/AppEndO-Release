@@ -26,8 +26,8 @@ export const BaseComponentsHeader: React.FC<BaseComponentsHeaderProps> = ({ page
       titleClassName={BASE_COMPONENTS_TITLE_CLASS}
       description={getBaseComponentsSectionGuideHint(page.activeSection)}
       actions={(
-        <span className="flex flex-wrap items-center gap-2">
-          <CatalogSpecimenCodeBadge code={sectionSpecimenCode} />
+        <span className="flex flex-wrap items-center gap-2 max-lg:[&>[aria-hidden]]:hidden">
+          <span className="max-lg:hidden"><CatalogSpecimenCodeBadge code={sectionSpecimenCode} /></span>
           <BaseComponentsUsageButton sectionId={page.activeSection} sectionLabel={sectionLabel} />
           {actions}
         </span>

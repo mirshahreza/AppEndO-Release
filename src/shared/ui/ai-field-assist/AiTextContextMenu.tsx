@@ -1,7 +1,9 @@
 import React, { useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2, Sparkles } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
+import { formatDeleteErrorMessage } from '../../api/mutationErrorMessage';
 import type { EuaAssistSurface, EuaFieldKind, EuaTransformAction } from '../../api/contracts/ai/euaFieldAssist';
 import { transformFieldText } from '../../api/queries/euaFieldAssist';
 import {
@@ -14,31 +16,31 @@ import { AiEditPreviewDialog } from './AiEditPreviewDialog';
 
 type MenuAction = {
   id: string;
-  label: string;
+  labelKey: string;
   action: EuaTransformAction;
   targetLanguage?: string;
 };
 
 const MULTILINE_TEXT_ACTIONS: MenuAction[] = [
-  { id: 'expand', label: 'Expand Text', action: 'expand' },
-  { id: 'summarize', label: 'Summarize', action: 'summarize' },
-  { id: 'formal', label: 'Make formal', action: 'formal' },
-  { id: 'casual', label: 'Make casual', action: 'casual' },
-  { id: 'spell', label: 'Fix spelling & grammar', action: 'spell-grammar' },
-  { id: 'markdown', label: 'Format as markdown', action: 'markdown-format' },
+  { id: 'expand', labelKey: 'aiAssist.menu.expand', action: 'expand' },
+  { id: 'summarize', labelKey: 'aiAssist.menu.summarize', action: 'summarize' },
+  { id: 'formal', labelKey: 'aiAssist.menu.formal', action: 'formal' },
+  { id: 'casual', labelKey: 'aiAssist.menu.casual', action: 'casual' },
+  { id: 'spell', labelKey: 'aiAssist.menu.spell', action: 'spell-grammar' },
+  { id: 'markdown', labelKey: 'aiAssist.menu.markdown', action: 'markdown-format' },
 ];
 
 const SINGLE_LINE_TEXT_ACTIONS: MenuAction[] = [
-  { id: 'expand', label: 'Expand Text', action: 'expand' },
-  { id: 'spell', label: 'Fix spelling & grammar', action: 'spell-grammar' },
-  { id: 'formal', label: 'Make formal', action: 'formal' },
-  { id: 'casual', label: 'Make casual', action: 'casual' },
+  { id: 'expand', labelKey: 'aiAssist.menu.expand', action: 'expand' },
+  { id: 'spell', labelKey: 'aiAssist.menu.spell', action: 'spell-grammar' },
+  { id: 'formal', labelKey: 'aiAssist.menu.formal', action: 'formal' },
+  { id: 'casual', labelKey: 'aiAssist.menu.casual', action: 'casual' },
 ];
 
 const TRANSLATE_ACTIONS: MenuAction[] = [
-  { id: 'translate-en', label: 'Translate to English', action: 'translate', targetLanguage: 'English' },
-  { id: 'translate-fa', label: 'Translate to Persian', action: 'translate', targetLanguage: 'Persian' },
-  { id: 'translate-ar', label: 'Translate to Arabic', action: 'translate', targetLanguage: 'Arabic' },
+  { id: 'translate-en', labelKey: 'aiAssist.menu.translateEn', action: 'translate', targetLanguage: 'English' },
+  { id: 'translate-fa', labelKey: 'aiAssist.menu.translateFa', action: 'translate', targetLanguage: 'Persian' },
+  { id: 'translate-ar', labelKey: 'aiAssist.menu.translateAr', action: 'translate', targetLanguage: 'Arabic' },
 ];
 
 export type AiTextContextMenuProps = {
@@ -92,13 +94,14 @@ export const AiTextContextMenu: React.FC<AiTextContextMenuProps> = ({
   onRedoAiEdit,
   menuVariant = 'multiline',
 }) => {
+  const t = useOptionalCultureT();
   const fieldKind: EuaFieldKind | undefined = menuVariant === 'single-line' ? 'singleLine' : undefined;
   const textActions = menuVariant === 'single-line' ? SINGLE_LINE_TEXT_ACTIONS : MULTILINE_TEXT_ACTIONS;
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const menuRef = useSplitButtonMenu(menuOpen, setMenuOpen);
 
-  const [previewTitle, setPreviewTitle] = useState('AI edit preview');
+  const [previewTitle, setPreviewTitle] = useState('');
   const [customPromptOpen, setCustomPromptOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [beforeText, setBeforeText] = useState('');
@@ -126,7 +129,7 @@ export const AiTextContextMenu: React.FC<AiTextContextMenuProps> = ({
 
   const runTransform = useCallback(async (transform: PendingTransform) => {
     if (!canRunActions || !defaultModelId) {
-      setError('No chat-capable AI model is configured. Enable a chat model in Settings → AI Models.');
+      setError(t('aiAssist.noModel'));
       setPreviewTitle(transform.title);
       setPreviewOpen(true);
       return;
@@ -137,7 +140,7 @@ export const AiTextContextMenu: React.FC<AiTextContextMenuProps> = ({
     const sourceSelection = selection?.text?.trim() ? selection.text : undefined;
 
     if (!fullText.trim() && !sourceSelection?.trim()) {
-      setError('Enter some text before using AI assist.');
+      setError(t('aiAssist.menu.empty'));
       setPreviewTitle(transform.title);
       setBeforeText('');
       setAfterText('');
@@ -167,25 +170,24 @@ export const AiTextContextMenu: React.FC<AiTextContextMenuProps> = ({
       setAfterText(normalizeFieldText(response.text, fieldKind));
       setPreviewOpen(true);
     } catch (transformError) {
-      const message = transformError instanceof Error ? transformError.message : 'AI transform failed.';
-      setError(message);
+      setError(formatDeleteErrorMessage(transformError, t, 'aiAssist.menu.failed'));
       setPreviewOpen(true);
     } finally {
       setIsRunning(false);
       setCustomPromptOpen(false);
     }
-  }, [canRunActions, defaultModelId, fieldKind, fieldLabel, getSelection, getText, surface]);
+  }, [canRunActions, defaultModelId, fieldKind, fieldLabel, getSelection, getText, surface, t]);
 
   const handleMenuAction = useCallback((item: MenuAction) => {
     closeMenu();
     const transform: PendingTransform = {
       action: item.action,
       targetLanguage: item.targetLanguage,
-      title: item.label,
+      title: t(item.labelKey),
     };
-    setPreviewTitle(item.label);
+    setPreviewTitle(t(item.labelKey));
     void runTransform(transform);
-  }, [closeMenu, runTransform]);
+  }, [closeMenu, runTransform, t]);
 
   const renderMenuItem = (item: MenuAction) => (
     <button
@@ -199,7 +201,7 @@ export const AiTextContextMenu: React.FC<AiTextContextMenuProps> = ({
         handleMenuAction(item);
       }}
     >
-      {item.label}
+      {t(item.labelKey)}
     </button>
   );
 
@@ -207,11 +209,11 @@ export const AiTextContextMenu: React.FC<AiTextContextMenuProps> = ({
     const transform: PendingTransform = {
       action: 'custom',
       customPrompt: prompt,
-      title: 'Custom AI edit',
+      title: t('aiAssist.menu.customTitle'),
     };
     setPreviewTitle(transform.title);
     void runTransform(transform);
-  }, [runTransform]);
+  }, [runTransform, t]);
 
   const handleApplyPreview = useCallback(() => {
     if (!afterText.trim() || beforeText === afterText) {
@@ -232,15 +234,15 @@ export const AiTextContextMenu: React.FC<AiTextContextMenuProps> = ({
         className={cn(SPLIT_BUTTON_MENU_PANEL_FIXED_CLASS, 'min-w-[12rem]')}
         style={{ left: menuPosition.x, top: menuPosition.y }}
       >
-        <div className="border-b border-slate-100 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-600">
+        <div className="border-b border-slate-100 px-2.5 py-1.5 text-xs font-semibold text-indigo-600">
           <span className="inline-flex items-center gap-1.5">
             <Sparkles className="h-3 w-3" aria-hidden />
-            AI assistant
+            {t('aiAssist.menu.title')}
           </span>
         </div>
         {!canRunActions ? (
-          <div className="px-2.5 py-1.5 text-[10px] leading-snug text-slate-500">
-            No chat-capable AI model is configured. Check Settings → AI Models.
+          <div className="px-2.5 py-1.5 text-start text-xs leading-snug text-slate-500">
+            {t('aiAssist.noModel')}
           </div>
         ) : null}
         {textActions.map(renderMenuItem)}
@@ -258,7 +260,7 @@ export const AiTextContextMenu: React.FC<AiTextContextMenuProps> = ({
             setCustomPromptOpen(true);
           }}
         >
-          Edit with prompt…
+          {t('aiAssist.menu.editPrompt')}
         </button>
         {canUndoAiEdit || canRedoAiEdit ? (
           <>
@@ -274,7 +276,7 @@ export const AiTextContextMenu: React.FC<AiTextContextMenuProps> = ({
                 onUndoAiEdit?.();
               }}
             >
-              Undo AI edit
+              {t('aiAssist.menu.undo')}
             </button>
             <button
               type="button"
@@ -287,7 +289,7 @@ export const AiTextContextMenu: React.FC<AiTextContextMenuProps> = ({
                 onRedoAiEdit?.();
               }}
             >
-              Redo AI edit
+              {t('aiAssist.menu.redo')}
             </button>
           </>
         ) : null}
@@ -301,7 +303,7 @@ export const AiTextContextMenu: React.FC<AiTextContextMenuProps> = ({
       <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/10">
         <div className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-lg">
           <Loader2 className="h-4 w-4 animate-spin text-indigo-600" aria-hidden />
-          Running AI edit…
+          {t('aiAssist.menu.running')}
         </div>
       </div>,
       document.body,

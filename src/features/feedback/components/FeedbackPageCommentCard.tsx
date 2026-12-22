@@ -4,6 +4,16 @@ import type { FeedbackTicketDto } from '../../../shared/api/contracts/feedback/t
 import type { TranslationFn } from '../../../core/culture/TranslationRuntime';
 import { AppButton, DirectionalText, MarkdownPreview } from '../../../shared/ui';
 import { cn } from '../../../lib/utils';
+import {
+  BORDER_DEFAULT_CLASS,
+  BORDER_SUBTLE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+  TEXT_SUBTLE_CLASS,
+} from '../../../shared/ui/neutralTones';
 import { navLabelKey, resolveCultureLabel } from '../../../core/culture/cultureShellKeys';
 import { resolveFeedbackSubjectLabel } from '../feedbackSubjectLabel';
 import { feedbackStatusLabel, formatFeedbackDateTime } from '../feedbackDisplayLabels';
@@ -23,8 +33,8 @@ type FeedbackPageCommentCardProps = {
 };
 
 const metaPillClass = (tone: 'slate' | 'sky' | 'emerald') => cn(
-  'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold',
-  tone === 'slate' && 'bg-slate-100 text-slate-700',
+  'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold',
+  tone === 'slate' && cn('bg-slate-100', TEXT_DEFAULT_CLASS),
   tone === 'sky' && 'bg-sky-50 text-sky-800',
   tone === 'emerald' && 'bg-emerald-50 text-emerald-900',
 );
@@ -43,7 +53,7 @@ export const FeedbackPageCommentCard: React.FC<FeedbackPageCommentCardProps> = (
 }) => {
   const author = item.submitterDisplayName?.trim() || t('feedback.pageComments.anonymous');
   const subjectLabel = resolveFeedbackSubjectLabel(t, item.subjectId, item.subjectLabel);
-  const messageCountLabel = t('feedback.pageComments.messageCount').replace('{count}', String(item.messageCount));
+  const messageCountLabel = t('feedback.pageComments.messageCount').replace('{count}', item.messageCount.toLocaleString(locale));
   const pageLabel = item.pageKey?.trim()
     ? resolveCultureLabel(t, navLabelKey(item.pageKey), item.pageKey)
     : null;
@@ -51,20 +61,21 @@ export const FeedbackPageCommentCard: React.FC<FeedbackPageCommentCardProps> = (
   return (
     <article
       className={cn(
-        'w-full rounded-xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/50',
-        'px-4 py-3 shadow-sm transition-shadow hover:shadow-md',
+        'w-full rounded-xl border px-4 py-3',
+        BORDER_DEFAULT_CLASS,
+        SURFACE_BG_CLASS,
       )}
     >
-      <header className="flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-start sm:justify-between">
+      <header className={`flex flex-col gap-2 border-b pb-3 sm:flex-row sm:items-start sm:justify-between ${BORDER_SUBTLE_CLASS}`}>
         <div className="min-w-0 flex-1 space-y-1">
-          <DirectionalText as="h3" text={item.title} className="text-base font-semibold text-slate-900" />
-          <p className="text-xs text-slate-500">
-            {t('feedback.pageComments.author').replace('{name}', author)}
+          <DirectionalText as="h3" text={item.title} className={`text-base font-semibold ${TEXT_STRONG_CLASS}`} />
+          <p className={`text-xs ${TEXT_MUTED_CLASS}`}>
+            <bdi>{t('feedback.pageComments.author').replace('{name}', `\u2068${author}\u2069`)}</bdi>
             {' · '}
-            {subjectLabel}
-            {showPageKey && pageLabel ? ` · ${pageLabel}` : ''}
+            <bdi>{subjectLabel}</bdi>
+            {showPageKey && pageLabel ? <>{' · '}<bdi>{pageLabel}</bdi></> : null}
             {' · '}
-            {formatFeedbackDateTime(item.submittedAt, locale)}
+            <bdi>{formatFeedbackDateTime(item.submittedAt, locale)}</bdi>
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5 sm:justify-end">
@@ -74,12 +85,12 @@ export const FeedbackPageCommentCard: React.FC<FeedbackPageCommentCardProps> = (
       </header>
 
       {item.lastMessagePreview?.trim() ? (
-        <div className="mt-3 rounded-lg border border-slate-200/80 bg-white p-3 shadow-xs">
+        <div className="mt-3">
           <MarkdownPreview
             content={item.lastMessagePreview}
             dir="auto"
             tone="user"
-            contentClassName="text-sm leading-relaxed text-slate-800"
+            contentClassName={`text-sm leading-relaxed ${TEXT_STRONG_CLASS}`}
           />
         </div>
       ) : null}
@@ -87,8 +98,8 @@ export const FeedbackPageCommentCard: React.FC<FeedbackPageCommentCardProps> = (
       <footer className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <FeedbackPageVoteButton ticket={item} t={t} canVote={canVote} busy={voteBusy} onToggle={onVote} />
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
-            <MessageSquare className="h-3.5 w-3.5 text-slate-400" aria-hidden />
+          <span className={`inline-flex items-center gap-1 text-xs font-semibold ${TEXT_SECONDARY_CLASS}`}>
+            <MessageSquare className={`h-3.5 w-3.5 ${TEXT_SUBTLE_CLASS}`} aria-hidden />
             {messageCountLabel}
           </span>
         </div>

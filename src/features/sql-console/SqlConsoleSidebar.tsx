@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, FolderPlus, Loader2, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, FolderPlus, Trash2 } from 'lucide-react';
 import { useCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import {
@@ -31,6 +31,7 @@ import {
   type SqlConsoleFolder,
   type SqlConsoleScript,
 } from '../../shared/api/queries/sql-console';
+import { formatDeleteErrorMessage } from '../../shared/api/mutationErrorMessage';
 import { isSqlConsoleGeneralCollection } from '../../shared/api/contracts/sql-console';
 
 type PendingDelete =
@@ -287,6 +288,7 @@ export const SqlConsoleSidebar: React.FC<SqlConsoleSidebarProps> = ({
 
   const confirmDelete = async () => {
     if (!pendingDelete) return;
+    setDeleteError(null);
     try {
       if (pendingDelete.kind === 'script') {
         await deleteScriptMutation.mutateAsync({ id: pendingDelete.id, collectionId: pendingDelete.collectionId });
@@ -297,7 +299,7 @@ export const SqlConsoleSidebar: React.FC<SqlConsoleSidebarProps> = ({
       }
       setPendingDelete(null);
     } catch (error) {
-      setDeleteError(error instanceof Error && error.message ? error.message : t('sqlConsole.delete.failed'));
+      setDeleteError(formatDeleteErrorMessage(error, t, 'sqlConsole.delete.failed'));
     }
   };
 
@@ -391,24 +393,15 @@ export const SqlConsoleSidebar: React.FC<SqlConsoleSidebarProps> = ({
           title={t(deleteTitleKey)}
           icon={<Trash2 className="h-4 w-4" />}
           onClose={closeDelete}
-          closeOnEscape={!isDeleting}
+          onConfirm={() => { void confirmDelete(); }}
+          confirmLabel={t(deleteTitleKey)}
+          confirmingLabel={t('actions.deleting')}
+          isConfirming={isDeleting}
           error={deleteError}
-          footer={(
-            <>
-              <AppButton intent="cancel" size="sm" onClick={closeDelete} disabled={isDeleting}>
-                <X className="h-3.5 w-3.5" />
-                {t('actions.cancel')}
-              </AppButton>
-              <AppButton intent="destructive" size="sm" disabled={isDeleting} onClick={() => void confirmDelete()}>
-                {isDeleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                {t('actions.delete')}
-              </AppButton>
-            </>
-          )}
         >
           <DestructiveConfirmBody
             question={t(deleteQuestionKey)}
-            warning={t('sqlConsole.delete.cannotBeUndone')}
+            warning={t('confirmDelete.cannotUndo')}
             entityName={pendingDelete.name}
           />
         </ConfirmDialogShell>

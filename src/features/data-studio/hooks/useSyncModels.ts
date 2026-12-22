@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import {
   useImportEdgeModelMutation,
   useRefreshEdgeModelMutation,
@@ -10,6 +10,7 @@ import {
   type SyncModelsState,
   type SyncModelTarget,
 } from '../types/syncModels';
+import { formatActionError } from '../lib/dialogMessage';
 
 const sortTargetsForSync = (targets: SyncModelTarget[]): SyncModelTarget[] => (
   [...targets].sort((left, right) => {
@@ -33,6 +34,7 @@ const toPendingItems = (targets: SyncModelTarget[]): SyncModelItem[] => (
 );
 
 export function useSyncModels() {
+  const t = useOptionalCultureT();
   const importModelMutation = useImportEdgeModelMutation();
   const refreshModelMutation = useRefreshEdgeModelMutation();
   const [state, setState] = useState<SyncModelsState>(createInitialSyncModelsState);
@@ -85,15 +87,12 @@ export function useSyncModels() {
         return { started: true, empty: false };
       }
 
-      const runningMessage = target.edgeModelId
-        ? 'Refreshing from database…'
-        : 'Creating model from database…';
-      updateItem(key, { status: 'running', message: runningMessage });
+      updateItem(key, { status: 'running' });
 
       try {
         if (target.edgeModelId) {
           await refreshModelMutation.mutateAsync(target.edgeModelId);
-          updateItem(key, { status: 'done', message: 'refreshed' });
+          updateItem(key, { status: 'done' });
         } else {
           const created = await importModelMutation.mutateAsync({
             dataSourceId,
@@ -102,15 +101,14 @@ export function useSyncModels() {
           });
           updateItem(key, {
             status: 'done',
-            message: 'created',
             edgeModelId: created.id,
           });
         }
       } catch (error) {
-        const message = isApiError(error)
-          ? formatApiErrorMessage(error)
-          : (error instanceof Error ? error.message : 'Sync failed.');
-        updateItem(key, { status: 'error', message });
+        updateItem(key, {
+          status: 'error',
+          message: formatActionError(error, t, 'dataStudio.sync.itemFailed'),
+        });
       }
     }
 
@@ -125,7 +123,7 @@ export function useSyncModels() {
     }));
 
     return { started: true, empty: false };
-  }, [importModelMutation, refreshModelMutation, updateItem]);
+  }, [importModelMutation, refreshModelMutation, t, updateItem]);
 
   const completedCount = state.items.filter((item) => (
     item.status === 'done' || item.status === 'stale' || item.status === 'error'

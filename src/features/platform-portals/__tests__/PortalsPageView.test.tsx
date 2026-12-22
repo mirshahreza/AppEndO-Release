@@ -277,7 +277,7 @@ describe('PortalsPageView', () => {
     });
   });
 
-  it('shows save errors as a top-center toast instead of inline in the dialog', async () => {
+  it('shows a failed save once, inside the dialog', async () => {
     const page = buildPageModel();
     page.formError = 'segment "home" is duplicated.';
     page.savePortal = vi.fn().mockRejectedValue(new Error('segment "home" is duplicated.'));
@@ -534,7 +534,7 @@ describe('PortalsPageView', () => {
 
     fireEvent.click(within(customRow!).getByLabelText(/Configure access control/));
     fireEvent.click(screen.getByRole('radio', { name: /Public/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Access' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
 
     await waitFor(() => {
       expect(page.savePortal).toHaveBeenCalledWith(
@@ -560,11 +560,11 @@ describe('PortalsPageView', () => {
     expect(customRow).toBeDefined();
 
     fireEvent.click(within(customRow!).getByLabelText(/Configure access control/));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Access' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
 
     await waitFor(() => {
       expect(screen.getByText('Access save blocked.')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: 'Save Access' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save access' })).toBeInTheDocument();
   });
 });

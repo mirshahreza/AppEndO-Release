@@ -11,7 +11,7 @@ import { resolveOrgChartLevelTitle } from '../lib/orgChartRootConfig';
 import { resolveGeoNodeTypeLabel } from '../lib/orgGeoNodeKind';
 import { OrgGeoMembersPanel } from './OrgGeoMembersPanel';
 import { useCultureT } from '../../../core/culture/CultureContext';
-import { TEXT_SUBTLE_CLASS } from '../../../shared/ui/neutralTones';
+import { TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 import { cn } from '../../../lib/utils';
 
 type OrgGeoInspectorProps = {
@@ -36,11 +36,11 @@ const InspectorHeader: React.FC<{ title: string; typeLabel: string; nodeId: stri
   return (
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0">
-        <p className={cn('text-[11px] font-semibold uppercase tracking-[0.14em]', TEXT_SUBTLE_CLASS)}>
+        <p className={cn('text-[11px] font-semibold uppercase tracking-[0.14em]', TEXT_MUTED_CLASS)}>
           {typeLabel}
         </p>
         <h2 className="truncate text-sm font-semibold text-slate-800" title={title}>{title || '—'}</h2>
-        <p className={cn('font-mono text-[11px]', TEXT_SUBTLE_CLASS)} dir="ltr">{nodeId}</p>
+        <p className={cn('font-mono text-[11px]', TEXT_MUTED_CLASS)} dir="ltr">{nodeId}</p>
       </div>
       <AppButton
         type="button"
@@ -118,7 +118,7 @@ export const OrgGeoInspector: React.FC<OrgGeoInspectorProps> = ({ page, config, 
         onClose={onClose}
       />
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <InspectorLucideIconPickerField
           label=""
           compact
@@ -128,7 +128,7 @@ export const OrgGeoInspector: React.FC<OrgGeoInspectorProps> = ({ page, config, 
           ariaLabel={t(config.iconPickerAriaLabelKey)}
           fallbackIcon={config.fallbackIcon}
         />
-        <div className="w-[7.5rem] shrink-0">
+        <div className="w-[9.5rem] shrink-0">
           <UiColorField
             value={uiColor}
             onChange={setUiColor}
@@ -139,7 +139,6 @@ export const OrgGeoInspector: React.FC<OrgGeoInspectorProps> = ({ page, config, 
           />
         </div>
         <UiInput
-          className="min-w-0 flex-1"
           size="sm"
           value={titleEn}
           ariaLabel={t('orgGeo.inspector.title')}

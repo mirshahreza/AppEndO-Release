@@ -218,7 +218,7 @@
   "endo.proposalOutcomes.reasons": "أسباب الرفض",
   "endo.proposalOutcomes.recent": "أحدث حالات الرفض",
   "endo.proposalOutcomes.rejected": "تم التراجع عنه بعد التطبيق",
-  "endo.proposalOutcomes.session": "المحادثة #{id}",
+  "endo.proposalOutcomes.session": "المحادثة {id}",
   "endo.proposalOutcomes.title": "نتائج مقترحات AppEndO",
   "endo.proposalOutcomes.window": "الفترة",
   "endo.proposalReject.menuTrigger": "رفض مع ذكر السبب",

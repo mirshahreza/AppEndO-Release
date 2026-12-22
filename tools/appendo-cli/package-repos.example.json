@@ -1,0 +1,16 @@
+{
+  "packages": [
+    {
+      "id": "shop",
+      "repo": "mirshahreza/AppEndO-Pkg-Shop",
+      "devBranch": "shop-dev-mohsen",
+      "stagingDir": "package-staging/AppEndO-Pkg-Shop"
+    },
+    {
+      "id": "blog",
+      "repo": "mirshahreza/AppEndO-Pkg-Blog",
+      "devBranch": "blog-dev-mohsen",
+      "stagingDir": "package-staging/AppEndO-Pkg-Blog"
+    }
+  ]
+}

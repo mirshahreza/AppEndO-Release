@@ -1,7 +1,15 @@
 import * as React from 'react';
 import type { RequestPreviewSummary } from '../../../domain/component-designer/bindingPayloadPreview';
 import { formatPayloadPreviewJson } from '../../../domain/component-designer/bindingPayloadPreview';
-import { NESTED_LAYER_DIVIDER_CLASS } from '../../../shared/ui/surfaceClasses';
+import { cn } from '../../../lib/utils';
+import {
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
+import { SubmitTarget, useWizardText, WizardCode } from './bindingWizardParts';
 
 type BindingRequestPreviewProps = {
   summary: RequestPreviewSummary | null;
@@ -9,28 +17,35 @@ type BindingRequestPreviewProps = {
 };
 
 export const BindingRequestPreview: React.FC<BindingRequestPreviewProps> = ({ summary, className }) => {
+  const { t } = useWizardText();
+
   if (!summary) {
     return null;
   }
 
   return (
-    <div className={`rounded-lg ${NESTED_LAYER_DIVIDER_CLASS} bg-slate-50/80 p-2.5 text-[11px] text-slate-700 ${className ?? ''}`}>
-      <p className="font-semibold text-slate-800">Request preview</p>
-      <p className="mt-1">
-        <span className="font-medium">Method:</span> {summary.method}
-      </p>
-      <p className="mt-0.5 font-mono text-[10px]">{summary.endpoint}</p>
+    <div className={cn('ps-[4px] text-xs', TEXT_DEFAULT_CLASS, className)}>
+      <p className={cn('font-semibold', TEXT_STRONG_CLASS)}>{t('designer.binding.formWizard.requestPreview')}</p>
+      <p className="mt-1">{summary.createEndpoint ? <SubmitTarget method={summary.method} endpoint={summary.endpoint} createEndpoint={summary.createEndpoint} /> : <WizardCode>{summary.method} {summary.endpoint}</WizardCode>}</p>
       {summary.bodyEntries.length > 0 ? (
         <>
-          <p className="mt-2 font-medium text-slate-800">Payload</p>
-          <pre className={`mt-1 max-h-32 overflow-auto rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-white p-2 font-mono text-[10px] text-slate-600`}>
+          <p className={cn('mt-2 font-semibold', TEXT_STRONG_CLASS)}>{t('designer.binding.preview.body')}</p>
+          <pre
+            dir="ltr"
+            className={cn(
+              'mt-1 max-h-32 overflow-auto rounded-md border p-2 font-mono text-xs',
+              BORDER_DEFAULT_CLASS,
+              SURFACE_BG_CLASS,
+              TEXT_SECONDARY_CLASS,
+            )}
+          >
             {formatPayloadPreviewJson(summary.bodyEntries)}
           </pre>
         </>
       ) : null}
       {summary.onSuccess ? (
         <p className="mt-2 text-emerald-800">
-          <span className="font-medium">On success:</span> {summary.onSuccess}
+          {t('designer.binding.preview.onSuccess')}{' '}{summary.onSuccess}
         </p>
       ) : null}
     </div>

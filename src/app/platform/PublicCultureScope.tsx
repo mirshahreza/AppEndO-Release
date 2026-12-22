@@ -17,7 +17,11 @@ function resolvePublicCultureId(defaultCultureId: string, returnPath: string | n
   return cultureId || fallback;
 }
 
-export const PublicCultureScope: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const PublicCultureScope: React.FC<{
+  /** Package pages need the installed packages' keys, which only the public bundle endpoint has. */
+  withPackageTranslations?: boolean;
+  children: React.ReactNode;
+}> = ({ withPackageTranslations = false, children }) => {
   const { data } = useAppBootQuery();
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
@@ -35,11 +39,14 @@ export const PublicCultureScope: React.FC<{ children: React.ReactNode }> = ({ ch
     if (hasCulturePrefix) {
       return resolveCultureFromPathname(pathname).cultureId?.trim() || 'us';
     }
-    return resolvePublicCultureId(data?.cultures.defaultCultureId ?? 'us', returnPath);
-  }, [data?.cultures.defaultCultureId, pathname, returnPath]);
+    return resolvePublicCultureId(data?.cultures?.defaultCultureId ?? 'us', returnPath);
+  }, [data?.cultures?.defaultCultureId, pathname, returnPath]);
 
   return (
-    <CultureProvider cultureId={cultureId} translationBundleSource="embedded">
+    <CultureProvider
+      cultureId={cultureId}
+      translationBundleSource={withPackageTranslations ? 'remote' : 'embedded'}
+    >
       {children}
     </CultureProvider>
   );

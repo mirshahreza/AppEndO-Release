@@ -59,7 +59,7 @@
   "auth.public.passwordStrength.rule.upper": "حرف بزرگ لاتین (A–Z)",
   "auth.public.passwordStrength.rule.digit": "عدد (0–9)",
   "auth.public.passwordStrength.rule.symbol": "نماد (!@#$…)",
-  "auth.public.passwordStrength.notStrongEnough": "رمز عبور باید همه‌ی شرط‌های قدرت را داشته باشد.",
+  "auth.public.passwordStrength.notStrongEnough": "رمز عبور باید همهٔ شرط‌های قدرت را داشته باشد.",
   "auth.public.passwordResetSuccess": "رمز عبور با موفقیت بازنشانی شد.",
   "auth.public.unableToResetPassword": "امکان بازنشانی رمز عبور وجود ندارد.",
   "auth.public.unableToResetPasswordRetry": "امکان بازنشانی رمز عبور وجود ندارد. دوباره تلاش کنید.",

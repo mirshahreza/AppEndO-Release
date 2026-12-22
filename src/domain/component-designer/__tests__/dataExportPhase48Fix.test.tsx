@@ -6,7 +6,7 @@
  * Fixed in designerDataExport.ts / designerGridToolbarConfig.ts / bindingDynamicActions* /
  * DesignerRuntimeAppTableGrid.tsx / exportDataFiles.ts / component-designer export route:
  * CSV/xlsx/pdf POST the queried row set to `/api/component-designer/export`;
- * xlsx is a real ExcelJS workbook.
+ * xlsx is a real ExcelJS spreadsheet file.
  */
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -352,7 +352,7 @@ describe('Phase 48 — Excel/PDF endpoint contract', () => {
     expect((await buildDesignerXlsxBuffer(SAMPLE_ROWS)).byteLength).toBeGreaterThan(100);
   });
 
-  it('ExcelJS workbook preserves numbers and neutralizes formula cells', async () => {
+  it('ExcelJS xlsx preserves numbers and neutralizes formula cells', async () => {
     const buffer = await buildDesignerXlsxBuffer(
       [{ id: 1, name: '=HYPERLINK("http://evil.example","click")' }],
       [
@@ -360,9 +360,9 @@ describe('Phase 48 — Excel/PDF endpoint contract', () => {
         { key: 'name', label: 'Name' },
       ],
     );
-    const workbook = new Workbook();
-    await workbook.xlsx.load(buffer);
-    const sheet = workbook.worksheets[0];
+    const xlsxFile = new Workbook();
+    await xlsxFile.xlsx.load(buffer);
+    const sheet = xlsxFile.worksheets[0];
     expect(sheet.getRow(1).getCell(1).value).toBe('ID');
     expect(sheet.getRow(2).getCell(1).value).toBe(1);
     expect(String(sheet.getRow(2).getCell(2).value)).toContain("'=HYPERLINK");

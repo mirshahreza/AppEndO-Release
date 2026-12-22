@@ -1,10 +1,9 @@
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../core/culture/CultureContext';
 import {
   CRUD_SET_FILTER_BAR_CONTROL_TYPES,
-  CRUD_SET_FILTER_BAR_CONTROL_TYPE_LABELS,
   CRUD_SET_FILTER_OPTIONS_FROM,
-  CRUD_SET_FILTER_OPTIONS_FROM_LABELS,
   crudSetFilterOptionsFrom,
   isCrudSetFilterBarControlType,
   isCrudSetFilterOptionsFrom,
@@ -18,10 +17,15 @@ import { CrudSetConfigCheckbox } from './CrudSetConfigCheckbox';
 import { UiSelect } from './HeroFieldControls';
 import { UiInput } from './ai-field-assist/AiAssistInput';
 import { cn } from '../../lib/utils';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
+import { TEXT_MUTED_CLASS } from './neutralTones';
 import {
-  ICON_ACTION_BUTTON_BASE_CLASS,
+  ICON_ACTION_BUTTON_MD_CLASS,
   ICON_ACTION_DELETE_CLASS,
 } from './surfaceClasses';
+
+/** Larger hit area on touch screens (ui-responsive, touch targets). */
+const TOUCH_TARGET_CLASS = 'shrink-0 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11';
 
 export type CrudSetFilterBarFilterFieldsProps = {
   filter: CrudSetFilterBarFilter;
@@ -39,6 +43,17 @@ export const CrudSetFilterBarFilterFields: React.FC<CrudSetFilterBarFilterFields
   fieldOptions,
   fieldClassName,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
+  const filterName = filter.label?.trim() || filter.id;
+  const named = (labelKey: string, name: string) => interpolateOperationsTemplate(
+    t('crudSet.fields.named'),
+    { label: t(labelKey), name },
+  );
+  const numbered = (key: string, index: number) => interpolateOperationsTemplate(
+    t(key),
+    { number: (index + 1).toLocaleString(locale), name: filterName },
+  );
   const patch = (partial: Partial<CrudSetFilterBarFilter>) => onChange({ ...filter, ...partial });
   const updateOption = (index: number, partial: Partial<CrudSetFilterBarOption>) => {
     patch({
@@ -50,13 +65,13 @@ export const CrudSetFilterBarFilterFields: React.FC<CrudSetFilterBarFilterFields
 
   return (
     <>
-      <FormField label="Field" required className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.filter.field')} required className={fieldClassName} reserveHintSlot={false}>
         {fieldOptions && fieldOptions.length > 0 ? (
           <UiSelect
             size="sm"
             value={filter.field}
             onChange={(event) => patch({ field: event.target.value })}
-            ariaLabel={`Filter field for ${filter.id}`}
+            ariaLabel={named('crudSet.fields.filter.field', filterName)}
           >
             {fieldOptions.map((field) => (
               <option key={field} value={field}>{field}</option>
@@ -68,20 +83,20 @@ export const CrudSetFilterBarFilterFields: React.FC<CrudSetFilterBarFilterFields
             autoDir={false}
             value={filter.field}
             onChange={(event) => patch({ field: event.target.value })}
-            ariaLabel={`Filter field for ${filter.id}`}
+            ariaLabel={named('crudSet.fields.filter.field', filterName)}
           />
         )}
       </FormField>
-      <FormField label="Label" required className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.filter.label')} required className={fieldClassName} reserveHintSlot={false}>
         <UiInput
           size="sm"
           autoDir={false}
           value={filter.label}
           onChange={(event) => patch({ label: event.target.value })}
-          ariaLabel={`Filter label for ${filter.id}`}
+          ariaLabel={named('crudSet.fields.filter.label', filterName)}
         />
       </FormField>
-      <FormField label="Control" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.filter.control')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           value={filter.controlType}
@@ -91,16 +106,16 @@ export const CrudSetFilterBarFilterFields: React.FC<CrudSetFilterBarFilterFields
               : 'select';
             patch({ controlType });
           }}
-          ariaLabel={`Filter control for ${filter.id}`}
+          ariaLabel={named('crudSet.fields.filter.control', filterName)}
         >
           {CRUD_SET_FILTER_BAR_CONTROL_TYPES.map((type) => (
-            <option key={type} value={type}>{CRUD_SET_FILTER_BAR_CONTROL_TYPE_LABELS[type]}</option>
+            <option key={type} value={type}>{t(`crudSet.fields.option.filterBarControlType.${type}`)}</option>
           ))}
         </UiSelect>
       </FormField>
       <FormField
-        label="Options from"
-        hint="Static uses the list below. Distinct values fill the control from the current rows."
+        label={t('crudSet.fields.filter.optionsFrom')}
+        hint={t('crudSet.fields.filter.optionsFromHint')}
         className={fieldClassName}
         reserveHintSlot={false}
       >
@@ -110,15 +125,15 @@ export const CrudSetFilterBarFilterFields: React.FC<CrudSetFilterBarFilterFields
           onChange={(event) => patch({
             optionsFrom: isCrudSetFilterOptionsFrom(event.target.value) ? event.target.value : 'static',
           })}
-          ariaLabel={`Options from for ${filter.id}`}
+          ariaLabel={named('crudSet.fields.filter.optionsFrom', filterName)}
         >
           {CRUD_SET_FILTER_OPTIONS_FROM.map((source) => (
-            <option key={source} value={source}>{CRUD_SET_FILTER_OPTIONS_FROM_LABELS[source]}</option>
+            <option key={source} value={source}>{t(`crudSet.fields.option.filterOptionsFrom.${source}`)}</option>
           ))}
         </UiSelect>
       </FormField>
       {filter.controlType === 'checkbox-group' ? (
-        <FormField label="Match logic" className={fieldClassName} reserveHintSlot={false}>
+        <FormField label={t('crudSet.fields.filter.matchLogic')} className={fieldClassName} reserveHintSlot={false}>
           <UiSelect
             size="sm"
             value={filter.matchLogic === 'and' ? 'and' : 'or'}
@@ -126,23 +141,30 @@ export const CrudSetFilterBarFilterFields: React.FC<CrudSetFilterBarFilterFields
               const matchLogic: CrudSetFilterMatchLogic = event.target.value === 'and' ? 'and' : 'or';
               patch({ matchLogic });
             }}
-            ariaLabel={`Match logic for ${filter.id}`}
+            ariaLabel={named('crudSet.fields.filter.matchLogic', filterName)}
           >
-            <option value="or">OR (any)</option>
-            <option value="and">AND (all)</option>
+            <option value="or">{t('crudSet.fields.option.matchLogic.or')}</option>
+            <option value="and">{t('crudSet.fields.option.matchLogic.and')}</option>
           </UiSelect>
         </FormField>
       ) : null}
       {filter.controlType === 'select' ? (
         <CrudSetConfigCheckbox
-          label="Multiple"
+          label={t('crudSet.fields.filter.multiple')}
           checked={filter.multiple === true}
           fieldClassName={fieldClassName}
           onChange={(checked) => patch({ multiple: checked })}
         />
       ) : null}
       <div className="flex flex-col gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Options</p>
+        <p className={cn('text-xs font-semibold', TEXT_MUTED_CLASS)}>{t('crudSet.fields.filter.options')}</p>
+        {filter.options.length > 0 ? (
+          <div className={cn('flex items-center gap-2 text-xs', TEXT_MUTED_CLASS)} aria-hidden>
+            <span className="min-w-0 flex-1">{t('crudSet.fields.filter.optionValueHeading')}</span>
+            <span className="min-w-0 flex-1">{t('crudSet.fields.filter.optionLabelHeading')}</span>
+            <span className="w-7 shrink-0" />
+          </div>
+        ) : null}
         {filter.options.map((option, index) => (
           <div key={`${filter.id}-option-${index}`} className="flex items-center gap-2">
             <UiInput
@@ -150,20 +172,19 @@ export const CrudSetFilterBarFilterFields: React.FC<CrudSetFilterBarFilterFields
               autoDir={false}
               value={option.value}
               onChange={(event) => updateOption(index, { value: event.target.value })}
-              ariaLabel={`Option value ${index + 1} for ${filter.id}`}
+              ariaLabel={numbered('crudSet.fields.filter.optionValue', index)}
             />
             <UiInput
               size="sm"
               autoDir={false}
               value={option.label}
               onChange={(event) => updateOption(index, { label: event.target.value })}
-              ariaLabel={`Option label ${index + 1} for ${filter.id}`}
+              ariaLabel={numbered('crudSet.fields.filter.optionLabel', index)}
             />
             <AppButton
               type="button"
-              size="icon-sm"
-              className={cn(ICON_ACTION_BUTTON_BASE_CLASS, ICON_ACTION_DELETE_CLASS)}
-              aria-label={`Remove option ${index + 1} from ${filter.label}`}
+              className={cn(ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS, TOUCH_TARGET_CLASS)}
+              aria-label={numbered('crudSet.fields.filter.removeOption', index)}
               onClick={() => patch({
                 options: filter.options.filter((_, optionIndex) => optionIndex !== index),
               })}
@@ -174,11 +195,12 @@ export const CrudSetFilterBarFilterFields: React.FC<CrudSetFilterBarFilterFields
         ))}
         <AppButton
           size="sm"
-          intent="utility"
+          intent="secondary"
+          className="self-start"
           onClick={() => patch({ options: [...filter.options, emptyOption()] })}
         >
           <Plus className="h-3.5 w-3.5" />
-          Add option
+          {t('crudSet.fields.filter.addOption')}
         </AppButton>
       </div>
     </>

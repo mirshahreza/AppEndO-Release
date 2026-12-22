@@ -435,7 +435,8 @@ export const UiCombobox: React.FC<UiComboboxProps> = ({
           variant="secondary"
           className="w-full min-w-0"
         >
-          <HeroComboBox.InputGroup className={inputGroupClassName}>
+          {/* The arrow follows the page direction, the text its own: the group keeps the room for the arrow. */}
+          <HeroComboBox.InputGroup className={cn(inputGroupClassName, '!pe-8')}>
             <HeroInput
               placeholder={placeholder}
               disabled={isControlDisabled}

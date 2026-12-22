@@ -1,4 +1,5 @@
 import React from 'react';
+import { isVerticalPortalPath } from '../../../app/platform/clientVerticalExtension';
 import { useOptionalPlatformConfig } from '../../../app/platform/PlatformConfigProvider';
 import {
   prefetchDesignerPageDraftByPageKey,
@@ -41,7 +42,7 @@ export const NavItemLink: React.FC<NavItemLinkProps> = ({
     if (!platform || !pageKey) {
       return;
     }
-    if (typeof window !== 'undefined' && window.location.pathname.includes('/private-vertical/')) {
+    if (typeof window !== 'undefined' && isVerticalPortalPath(window.location.pathname)) {
       warmVerticalProductDesignerPublishedPageChunk();
       prefetchDesignerPageDraftByPageKey(platform.config, pageKey);
       return;

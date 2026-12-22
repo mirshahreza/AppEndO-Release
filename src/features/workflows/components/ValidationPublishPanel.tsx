@@ -1,16 +1,33 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRightCircle, CheckCircle2, Loader2, UploadCloud, XCircle } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { workflowsApi, WorkflowsApiError } from '../api/workflowsApi';
 import type { WorkflowDesignerProjection, WorkflowInstanceMigrationImpact } from '../types';
-import { AppButton, ConfirmDialogShell } from '../../../shared/ui';
+import { ConfirmDialogShell } from '../../../shared/ui';
 import { cn } from '../../../lib/utils';
 
-const MIGRATION_BLOCK_REASON_LABELS: Record<string, string> = {
-  VARIABLES_CHANGED: 'workflow variables changed',
-  POLICIES_CHANGED: 'workflow policies changed',
-  NODE_REMOVED: 'a node it still needs was removed',
-  NODE_CHANGED: 'a node it still needs changed',
-  EDGES_CHANGED: "a node's outgoing routing changed",
+const MIGRATION_BLOCK_REASON_KEYS: Record<string, string> = {
+  VARIABLES_CHANGED: 'workflows.publish.reason.variables',
+  POLICIES_CHANGED: 'workflows.publish.reason.policies',
+  NODE_REMOVED: 'workflows.publish.reason.nodeRemoved',
+  NODE_CHANGED: 'workflows.publish.reason.nodeChanged',
+  EDGES_CHANGED: 'workflows.publish.reason.edgesChanged',
+};
+
+const BLOCKED_PREVIEW_LIMIT = 8;
+
+const usePublishText = () => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale ?? 'en-US';
+  return (key: string, params: Record<string, string | number> = {}) => interpolateOperationsTemplate(
+    t(`workflows.publish.${key}`),
+    Object.fromEntries(Object.entries(params).map(([name, value]) => [
+      name,
+      typeof value === 'number' ? value.toLocaleString(locale) : value,
+    ])),
+  );
 };
 
 /**
@@ -22,59 +39,50 @@ const MIGRATION_BLOCK_REASON_LABELS: Record<string, string> = {
  */
 const PostPublishMigrationOffer: React.FC<{
   impact: WorkflowInstanceMigrationImpact;
-  migrating: boolean;
   migratedCount: number | null;
-  error: string | null;
-  onMigrate: () => void;
-  onDone: () => void;
-}> = ({ impact, migrating, migratedCount, error, onMigrate, onDone }) => {
+}> = ({ impact, migratedCount }) => {
+  const t = useOptionalCultureT();
+  const text = usePublishText();
   const blocked = impact.items.filter((item) => !item.safe);
 
   return (
-    <div className="flex w-full flex-col gap-3 p-4">
-      <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
-        <CheckCircle2 className="h-4 w-4 shrink-0" />
-        Published successfully.
-      </div>
-
-      <p className="text-sm text-slate-700">
-        {impact.totalConsidered} in-flight instance{impact.totalConsidered === 1 ? '' : 's'} {impact.totalConsidered === 1 ? 'was' : 'were'} still running on the previous revision.{' '}
-        {impact.migratableCount > 0
-          ? `${impact.migratableCount} can be safely migrated to this new revision.`
-          : 'None of them can be safely migrated — every one is executing through a part of the graph that changed.'}
+    <div className="flex w-full flex-col gap-3 text-start text-xs text-slate-700">
+      <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
+        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+        {text('done')}
       </p>
 
+      <div className="flex flex-col gap-1">
+        <p>{text('inFlight', { count: impact.totalConsidered })}</p>
+        <p>
+          {impact.migratableCount > 0
+            ? text('canMigrate', { count: impact.migratableCount })
+            : text('noneMigrate')}
+        </p>
+      </div>
+
       {blocked.length > 0 ? (
-        <div className="rounded border border-amber-200 bg-amber-50/60 p-2">
-          <p className="text-xs font-semibold text-amber-800">{blocked.length} instance{blocked.length === 1 ? '' : 's'} left untouched:</p>
-          <ul className="mt-1 space-y-0.5 text-xs text-amber-700">
-            {blocked.slice(0, 8).map((item) => (
+        <div className="text-start text-xs text-amber-800">
+          <p className="font-semibold">{text('leftUntouched', { count: blocked.length })}</p>
+          <ul className="mt-1 list-disc space-y-0.5 ps-5">
+            {blocked.slice(0, BLOCKED_PREVIEW_LIMIT).map((item) => (
               <li key={item.instanceId}>
-                Instance #{item.instanceId} — {item.reason ? (MIGRATION_BLOCK_REASON_LABELS[item.reason.code] ?? item.reason.code) : 'unknown reason'}
+                {text('runReason', {
+                  id: item.instanceId,
+                  reason: t(MIGRATION_BLOCK_REASON_KEYS[item.reason?.code ?? ''] ?? 'workflows.publish.reason.unknown'),
+                })}
               </li>
             ))}
-            {blocked.length > 8 ? <li>…and {blocked.length - 8} more.</li> : null}
+            {blocked.length > BLOCKED_PREVIEW_LIMIT ? (
+              <li>{text('more', { count: blocked.length - BLOCKED_PREVIEW_LIMIT })}</li>
+            ) : null}
           </ul>
         </div>
       ) : null}
 
       {migratedCount !== null ? (
-        <p className="text-sm font-semibold text-emerald-700">{migratedCount} instance{migratedCount === 1 ? '' : 's'} migrated to the new revision.</p>
+        <p role="status" className="font-semibold text-emerald-700">{text('migrated', { count: migratedCount })}</p>
       ) : null}
-
-      {error ? <p className="text-sm font-medium text-rose-600">{error}</p> : null}
-
-      <div className="flex items-center justify-end gap-2 pt-1">
-        <AppButton intent="secondary" size="sm" onClick={onDone} disabled={migrating}>
-          Done
-        </AppButton>
-        {impact.migratableCount > 0 && migratedCount === null ? (
-          <AppButton intent="primary" size="sm" onClick={onMigrate} disabled={migrating}>
-            {migrating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowRightCircle className="h-3.5 w-3.5" />}
-            Migrate {impact.migratableCount} now
-          </AppButton>
-        ) : null}
-      </div>
     </div>
   );
 };
@@ -98,62 +106,54 @@ const PublishDiffSection: React.FC<{
   phase: LoadPhase;
   diff: SemanticDiffResult | null;
   error: string | null;
+  isFirstPublish: boolean;
   publishedRevisionLabel: string;
-}> = ({ phase, diff, error, publishedRevisionLabel }) => {
-  const addedNodes = diff?.nodes.filter((n) => n.kind === 'ADDED').length ?? 0;
-  const removedNodes = diff?.nodes.filter((n) => n.kind === 'REMOVED').length ?? 0;
-  const changedNodes = diff?.nodes.filter((n) => n.kind !== 'ADDED' && n.kind !== 'REMOVED').length ?? 0;
-  const bindingImpact = diff?.nodes.filter((n) => n.actionBindingChanged).length ?? 0;
-  const addedEdges = diff?.edges.filter((e) => e.kind === 'ADDED').length ?? 0;
-  const removedEdges = diff?.edges.filter((e) => e.kind === 'REMOVED').length ?? 0;
-  const changedEdges = diff?.edges.filter((e) => e.kind !== 'ADDED' && e.kind !== 'REMOVED').length ?? 0;
-
-  const summaryParts: string[] = [];
-  if (addedNodes) summaryParts.push(`${addedNodes} node${addedNodes === 1 ? '' : 's'} added`);
-  if (removedNodes) summaryParts.push(`${removedNodes} node${removedNodes === 1 ? '' : 's'} removed`);
-  if (changedNodes) summaryParts.push(`${changedNodes} node${changedNodes === 1 ? '' : 's'} changed`);
-  if (addedEdges) summaryParts.push(`${addedEdges} edge${addedEdges === 1 ? '' : 's'} added`);
-  if (removedEdges) summaryParts.push(`${removedEdges} edge${removedEdges === 1 ? '' : 's'} removed`);
-  if (changedEdges) summaryParts.push(`${changedEdges} edge${changedEdges === 1 ? '' : 's'} changed`);
-  if (bindingImpact) summaryParts.push(`${bindingImpact} binding impact`);
+}> = ({ phase, diff, error, isFirstPublish, publishedRevisionLabel }) => {
+  const text = usePublishText();
+  const countKind = (items: Array<{ kind: string }> | undefined, kind: 'ADDED' | 'REMOVED' | null) => (
+    (items ?? []).filter((item) => (kind
+      ? item.kind === kind
+      : item.kind !== 'ADDED' && item.kind !== 'REMOVED')).length
+  );
+  const summary = ([
+    ['nodesAdded', countKind(diff?.nodes, 'ADDED')],
+    ['nodesRemoved', countKind(diff?.nodes, 'REMOVED')],
+    ['nodesChanged', countKind(diff?.nodes, null)],
+    ['edgesAdded', countKind(diff?.edges, 'ADDED')],
+    ['edgesRemoved', countKind(diff?.edges, 'REMOVED')],
+    ['edgesChanged', countKind(diff?.edges, null)],
+    ['bindings', diff?.nodes.filter((node) => node.actionBindingChanged).length ?? 0],
+  ] as Array<[string, number]>).filter(([, count]) => count > 0);
 
   return (
-    <div className="w-full bg-slate-50/90">
-      <div className="flex items-center justify-between gap-2 px-[15px] pt-3">
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Publish diff</div>
-        <div className="text-[10px] font-medium text-slate-500">{publishedRevisionLabel}</div>
+    <div className="flex w-full flex-col gap-1.5 text-start text-xs text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <span className="font-semibold text-slate-800">{text('changes')}</span>
+        <span className="text-slate-500">{publishedRevisionLabel}</span>
       </div>
 
-      <div className="px-[15px] pb-3 pt-2">
-        {phase === 'loading' ? (
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            Loading semantic diff…
-          </div>
-        ) : null}
+      {phase === 'loading' ? (
+        <p className="flex items-center gap-2 text-slate-500">
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
+          {text('diffLoading')}
+        </p>
+      ) : null}
 
-        {phase === 'error' ? (
-          <p className="text-xs font-medium text-rose-600">{error ?? 'Failed to load publish diff.'}</p>
-        ) : null}
+      {phase === 'error' ? (
+        <p className="font-semibold text-rose-600"><bdi>{error ?? text('diffFailed')}</bdi></p>
+      ) : null}
 
-        {phase === 'done' && diff ? (
-          <div className="space-y-1">
-            <div className="text-xs font-semibold text-slate-700">
-              {diff.identical
-                ? 'No semantic changes vs current published revision.'
-                : publishedRevisionLabel === 'Not published yet'
-                  ? 'First publish — entire draft will be published.'
-                  : 'Semantic diff vs current published revision'}
-            </div>
-            {!diff.identical && summaryParts.length > 0 ? (
-              <p className="text-xs text-slate-600">{summaryParts.join(' · ')}</p>
-            ) : null}
-            {!diff.identical && summaryParts.length === 0 ? (
-              <p className="text-xs text-slate-500">No node or edge changes detected.</p>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      {phase === 'done' && diff ? (
+        <>
+          <p>{text(diff.identical ? 'identical' : isFirstPublish ? 'first' : 'changed')}</p>
+          {!diff.identical && summary.length > 0 ? (
+            <ul className="flex list-disc flex-col gap-0.5 ps-5 text-slate-700">
+              {summary.map(([key, count]) => <li key={key}>{text(key, { count })}</li>)}
+            </ul>
+          ) : null}
+          {!diff.identical && !isFirstPublish && summary.length === 0 ? <p>{text('settingsOnly')}</p> : null}
+        </>
+      ) : null}
     </div>
   );
 };
@@ -164,47 +164,52 @@ const ValidationProgressSection: React.FC<{
   error: string | null;
   draftVersion: number;
 }> = ({ phase, report, error, draftVersion }) => {
+  const text = usePublishText();
   const issues: ValidationIssue[] = report ? (JSON.parse(report.issuesJson) as ValidationIssue[]) : [];
-  const passed = report?.status === 'PASSED';
-  const failed = phase === 'error' || (phase === 'done' && report && !passed);
-
-  const statusIcon = phase === 'loading' ? (
-    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-500" aria-hidden />
-  ) : phase === 'done' && passed ? (
-    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden />
-  ) : failed ? (
-    <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-500" aria-hidden />
-  ) : (
-    <span className="inline-flex h-3.5 w-3.5 shrink-0" aria-hidden />
-  );
+  const passed = phase === 'done' && report?.status === 'PASSED';
+  const failed = phase === 'error' || (phase === 'done' && !passed);
 
   return (
-    <div className="w-full space-y-1.5">
-      <div className="flex w-full items-center gap-2">
-        {statusIcon}
-        <div className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Validation</div>
-        <div className="ms-auto shrink-0 text-[10px] font-medium text-slate-500">draft v{draftVersion}</div>
+    <div className="flex w-full flex-col gap-1.5 text-start text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <span className="font-semibold text-slate-800">{text('validation')}</span>
+        <span className="text-slate-500">{text('draftVersion', { version: draftVersion })}</span>
       </div>
 
-      {phase === 'error' ? (
-        <p className="text-xs font-medium text-rose-600">{error ?? 'Validation failed.'}</p>
-      ) : null}
+      <p
+        role="status"
+        className={cn(
+          'flex items-center gap-2',
+          passed ? 'text-emerald-700' : failed ? 'font-semibold text-rose-600' : 'text-slate-500',
+        )}
+      >
+        {passed ? (
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        ) : failed ? (
+          <XCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        ) : (
+          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
+        )}
+        <bdi>
+          {passed
+            ? text('validationPassed')
+            : phase === 'error'
+              ? error ?? text('validationError')
+              : failed ? text('validationFailed') : text('validating')}
+        </bdi>
+      </p>
 
-      {phase === 'done' && report && !passed ? (
-        <div>
-          {issues.length > 0 ? (
-            <ul className="max-h-28 space-y-1 overflow-y-auto">
-              {issues.map((issue, index) => (
-                <li key={index} className={cn('text-xs', issue.severity === 'ERROR' ? 'text-rose-600' : 'text-amber-600')}>
-                  [{issue.code}] {issue.message}
-                  {issue.nodeKey ? ` (${issue.nodeKey})` : ''}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs font-medium text-rose-600">{report.status}</p>
-          )}
-        </div>
+      {failed && issues.length > 0 ? (
+        <ul className="max-h-32 space-y-1 overflow-y-auto py-0.5 ps-5 leading-5">
+          {issues.map((issue, index) => (
+            <li key={index} className={issue.severity === 'ERROR' ? 'text-rose-600' : 'text-amber-700'}>
+              <bdi>
+                {issue.message}
+                {issue.nodeKey ? ` (${issue.nodeKey})` : ''}
+              </bdi>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </div>
   );
@@ -221,6 +226,8 @@ export const WorkflowPublishDialog: React.FC<{
   onClose: () => void;
   onPublished: () => void;
 }> = ({ open, definitionId, projection, onClose, onPublished }) => {
+  const t = useOptionalCultureT();
+  const text = usePublishText();
   const [diff, setDiff] = useState<SemanticDiffResult | null>(null);
   const [diffPhase, setDiffPhase] = useState<LoadPhase>('idle');
   const [diffError, setDiffError] = useState<string | null>(null);
@@ -272,7 +279,7 @@ export const WorkflowPublishDialog: React.FC<{
       })
       .catch((error) => {
         if (cancelled) return;
-        setDiffError(error instanceof WorkflowsApiError ? `${error.code}: ${error.message}` : 'Failed to load publish diff.');
+        setDiffError(formatDeleteErrorMessage(error, t, 'workflows.publish.diffFailed'));
         setDiffPhase('error');
       });
 
@@ -318,7 +325,7 @@ export const WorkflowPublishDialog: React.FC<{
         })
         .catch((error) => {
           if (cancelled) return;
-          apiError = error instanceof WorkflowsApiError ? `${error.code}: ${error.message}` : 'Validation failed.';
+          apiError = formatDeleteErrorMessage(error, t, 'workflows.publish.validationError');
         })
         .finally(() => {
           if (cancelled) return;
@@ -338,6 +345,7 @@ export const WorkflowPublishDialog: React.FC<{
         validationTimersRef.current.tick = undefined;
       }
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new translation must not restart the checks
   }, [open, definitionId, projection.draftVersion]);
 
   const canPublish = validationSettled && validationPhase === 'done' && report?.status === 'PASSED';
@@ -366,9 +374,9 @@ export const WorkflowPublishDialog: React.FC<{
       onPublished();
     } catch (error) {
       if (error instanceof WorkflowsApiError && error.code === 'WF_DEF_STALE_DRAFT_VERSION') {
-        setPublishError('Draft changed since this view loaded — reload before publishing again.');
+        setPublishError(t('workflows.publish.staleDraft'));
       } else {
-        setPublishError(error instanceof WorkflowsApiError ? `${error.code}: ${error.message}` : 'Publish failed.');
+        setPublishError(formatDeleteErrorMessage(error, t, 'workflows.publish.failed'));
       }
     } finally {
       setPublishing(false);
@@ -383,7 +391,7 @@ export const WorkflowPublishDialog: React.FC<{
       const { impact } = await workflowsApi.migrateInstances(migrationRevisionIds.from, migrationRevisionIds.to);
       setMigratedCount(impact.migratedCount);
     } catch (error) {
-      setMigrationError(error instanceof WorkflowsApiError ? `${error.code}: ${error.message}` : 'Migration failed.');
+      setMigrationError(formatDeleteErrorMessage(error, t, 'workflows.publish.migrateFailed'));
     } finally {
       setMigrating(false);
     }
@@ -395,74 +403,64 @@ export const WorkflowPublishDialog: React.FC<{
   };
 
   const publishedRevisionLabel = projection.currentPublishedRevision
-    ? `Published revision #${projection.currentPublishedRevision.revisionNumber}`
-    : 'Not published yet';
+    ? text('revision', { number: projection.currentPublishedRevision.revisionNumber })
+    : text('notPublished');
 
   if (migrationOfferOpen && migrationImpact) {
+    const canMigrate = migrationImpact.migratableCount > 0 && migratedCount === null;
     return (
       <ConfirmDialogShell
         open={open}
-        title="Publish workflow"
+        title={text('title')}
         icon={<UploadCloud className="h-4 w-4" />}
         iconToneClassName="text-emerald-600"
-        tone="default"
         size="md"
         onClose={handleMigrationOfferDone}
-        closeOnEscape={!migrating}
-        onBackdropClick={migrating ? undefined : handleMigrationOfferDone}
-        bodyClassName="!p-0"
-        footer={(
-          <PostPublishMigrationOffer
-            impact={migrationImpact}
-            migrating={migrating}
-            migratedCount={migratedCount}
-            error={migrationError}
-            onMigrate={() => { void handleMigrateNow(); }}
-            onDone={handleMigrationOfferDone}
-          />
-        )}
-      />
+        cancelLabel={t('actions.close')}
+        hideConfirm={!canMigrate}
+        onConfirm={() => { void handleMigrateNow(); }}
+        confirmIntent="primary"
+        confirmLabel={text('migrate', { count: migrationImpact.migratableCount })}
+        confirmIcon={<ArrowRightCircle className="h-3.5 w-3.5 rtl:rotate-180" />}
+        isConfirming={migrating}
+        error={migrationError}
+      >
+        <PostPublishMigrationOffer impact={migrationImpact} migratedCount={migratedCount} />
+      </ConfirmDialogShell>
     );
   }
 
   return (
     <ConfirmDialogShell
       open={open}
-      title="Publish workflow"
+      title={text('title')}
       icon={<UploadCloud className="h-4 w-4" />}
       iconToneClassName="text-emerald-600"
-      tone="default"
       size="md"
       onClose={onClose}
       onConfirm={() => { void handlePublish(); }}
-      confirmLabel="Publish"
+      confirmLabel={text('confirm')}
       confirmIcon={<UploadCloud className="h-3.5 w-3.5" />}
       confirmIntent="primary"
       confirmDisabled={!canPublish}
       isConfirming={publishing}
-      confirmingLabel="Publishing…"
-      cancelDisabled={publishing}
+      confirmingLabel={text('busy')}
       error={publishError}
-      closeOnEscape={!publishing}
-      onBackdropClick={publishing ? undefined : onClose}
-      bodyClassName="flex w-full flex-col gap-0 !p-0"
-      auxiliaryFooter={(
-        <ValidationProgressSection
-          phase={validationPhase}
-          report={report}
-          error={validationError}
-          draftVersion={projection.draftVersion}
-        />
-      )}
-      auxiliaryFooterClassName="!mt-0 !flex-col !items-stretch !justify-start gap-1.5 py-2.5"
     >
+      <p className="text-start font-mono text-xs font-semibold break-words text-slate-700"><bdi>{projection.definition.key}</bdi></p>
       <PublishDiffSection
         phase={diffPhase}
         diff={diff}
         error={diffError}
+        isFirstPublish={!projection.currentPublishedRevision}
         publishedRevisionLabel={publishedRevisionLabel}
+      />
+      <ValidationProgressSection
+        phase={validationPhase}
+        report={report}
+        error={validationError}
+        draftVersion={projection.draftVersion}
       />
     </ConfirmDialogShell>
   );
 };
-

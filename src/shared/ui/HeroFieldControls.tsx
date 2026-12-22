@@ -48,6 +48,7 @@ import {
 import { UiCombobox } from './UiCombobox';
 import { FormAccessorySlot } from './formTabOrder';
 import { FORM_FIELD_LABEL_CLASS } from './FormSection';
+import { useFieldLabel } from './fieldLabelContext';
 
 export type { HeroUiFieldSize } from './heroFieldSize';
 export type { FieldTextDir } from './fieldTextDirection';
@@ -485,6 +486,7 @@ export const UiSelect: React.FC<UiSelectProps> = ({
   const forwardedDomProps = { ...pickPageGuideDomProps(rest), ...pickDataDomProps(rest) };
   const insideDesignerDialog = useDesignerDialogHost();
   const culture = useOptionalCulture();
+  const fieldLabel = useFieldLabel();
   const t = useOptionalCultureT();
   const menuDirection = resolveUiSelectMenuDirection(culture?.direction);
   const options = React.useMemo(() => toOptions(children), [children]);
@@ -553,7 +555,7 @@ export const UiSelect: React.FC<UiSelectProps> = ({
           <div className="w-full">
             {name ? <input type="hidden" name={name} value={nativeValue} readOnly /> : null}
             <select
-              aria-label={ariaLabel || label || placeholder || fieldFallbackAria(t, 'select', 'select')}
+              aria-label={ariaLabel || label || fieldLabel || placeholder || fieldFallbackAria(t, 'select', 'select')}
               aria-invalid={isInvalid || undefined}
               className={resolveHeroUiNativeSelectClass({
                 size,
@@ -587,7 +589,7 @@ export const UiSelect: React.FC<UiSelectProps> = ({
   }
 
   const heroErrorMessage = feedbackPlacement === 'below' ? errorMessage : undefined;
-  const accessibleName = ariaLabel || label || placeholder || fieldFallbackAria(t, 'select', 'select');
+  const accessibleName = ariaLabel || label || fieldLabel || placeholder || fieldFallbackAria(t, 'select', 'select');
   const popoverClassName = cn(
     HEROUI_FIELD_RADIUS_CLASS,
     (nested || clipSafePopover) && NESTED_FIELD_POPOVER_Z_CLASS,
@@ -760,6 +762,7 @@ export const UiAutocomplete: React.FC<UiAutocompleteProps> = ({
   typeable = false,
   maxVisibleItems = 5,
 }) => {
+  const fieldLabel = useFieldLabel();
   const isControlDisabled = Boolean(isDisabled ?? disabled);
   const valueClassName = resolveHeroUiFieldSelectValueClass(size);
   const triggerClassName = resolveHeroUiFieldSelectTriggerClass({
@@ -809,7 +812,7 @@ export const UiAutocomplete: React.FC<UiAutocompleteProps> = ({
           isInvalid={isInvalid}
           errorMessage={errorMessage}
           feedbackPlacement={feedbackPlacement}
-          ariaLabel={ariaLabel || label || placeholder}
+          ariaLabel={ariaLabel || label || fieldLabel || placeholder}
           isPending={Boolean(isPending ?? isLoading)}
           allowCustomValue={false}
           menuTrigger="input"
@@ -828,7 +831,7 @@ export const UiAutocomplete: React.FC<UiAutocompleteProps> = ({
       >
         <HeroAutocomplete
           name={name}
-          aria-label={ariaLabel || label || placeholder || 'autocomplete'}
+          aria-label={ariaLabel || label || fieldLabel || placeholder || 'autocomplete'}
           placeholder={placeholder}
           selectedKey={selectedKey}
           isDisabled={isControlDisabled}
@@ -990,6 +993,7 @@ export const UiInputCore: React.FC<UiInputProps> = ({
   phoneContactActions = false,
   ...rest
 }) => {
+  const fieldLabel = useFieldLabel();
   const fallbackT = useOptionalCultureT();
   const forwardedDomProps = { ...pickPageGuideDomProps(rest), ...pickDataDomProps(rest) };
   const inputWrapperClassName = className || '';
@@ -1072,7 +1076,7 @@ export const UiInputCore: React.FC<UiInputProps> = ({
       max={max}
       step={step}
       dir={resolvedDir}
-      aria-label={ariaLabel || label || placeholder || fieldFallbackAria(fallbackT, 'input', 'input')}
+      aria-label={ariaLabel || label || fieldLabel || placeholder || fieldFallbackAria(fallbackT, 'input', 'input')}
       aria-expanded={ariaExpanded}
       aria-autocomplete={ariaAutocomplete}
       list={list}
@@ -1147,6 +1151,7 @@ type UiPasswordInputProps = Omit<UiInputProps, 'type' | 'endContent' | 'startCon
 };
 
 export const UiPasswordInput: React.FC<UiPasswordInputProps> = ({ leadingAddon, leadingAddonClassName, ...props }) => {
+  const t = useOptionalCultureT();
   const [visible, setVisible] = React.useState(false);
 
   return (
@@ -1162,7 +1167,7 @@ export const UiPasswordInput: React.FC<UiPasswordInputProps> = ({ leadingAddon, 
           type="button"
           className="inline-flex h-full items-center justify-center px-2 text-slate-500 transition-colors hover:text-slate-700"
           onClick={() => setVisible((current) => !current)}
-          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-label={t(visible ? 'auth.public.hidePassword' : 'auth.public.showPassword')}
           tabIndex={-1}
         >
           <span className="relative inline-flex h-3.5 w-3.5">
@@ -1228,6 +1233,7 @@ export const UiTextareaCore: React.FC<UiTextareaProps> = ({
   nested,
   ...rest
 }) => {
+  const fieldLabel = useFieldLabel();
   const fallbackT = useOptionalCultureT();
   const forwardedDomProps = { ...pickPageGuideDomProps(rest), ...pickDataDomProps(rest) };
   const inputWrapperClassName = className || '';
@@ -1301,7 +1307,7 @@ export const UiTextareaCore: React.FC<UiTextareaProps> = ({
       pattern={pattern}
       maxLength={maxLength}
       minLength={minLength}
-      aria-label={ariaLabel || label || placeholder || fieldFallbackAria(fallbackT, 'textarea', 'textarea')}
+      aria-label={ariaLabel || label || fieldLabel || placeholder || fieldFallbackAria(fallbackT, 'textarea', 'textarea')}
       dir={resolvedDir}
       variant="secondary"
       size={size}
@@ -1365,7 +1371,7 @@ const HeroRadio = Radio as any;
 export const HERO_UI_RADIO_LABEL_NUDGE_CLASS = 'translate-y-0';
 
 /** Vertical gap between stacked checkbox/radio choice rows in boxed lists. */
-export const UI_CHOICE_STACK_GAP_CLASS = 'gap-1';
+export const UI_CHOICE_STACK_GAP_CLASS = 'gap-0.5';
 
 export type UiRadioOption = {
   value: string;
@@ -1396,7 +1402,8 @@ export const resolveUiChoiceLabelRowClass = (
 ) => {
   const tokens = resolveHeroUiFieldSizeTokens(size);
   return cn(
-    'inline-flex w-full min-w-0 cursor-pointer items-center gap-2',
+    // 24px is the smallest pointer target; touch gets a taller row.
+    'inline-flex min-h-6 w-full min-w-0 cursor-pointer items-center gap-2 [@media(pointer:coarse)]:min-h-9',
     tokens.choiceLabelClass,
     className,
   );
@@ -1421,7 +1428,7 @@ export const resolveUiChoiceOptionLabelClass = (
 };
 
 export const resolveUiRadioRowClass = (className?: string) => cn(
-  'inline-flex w-full min-w-0 cursor-pointer items-center gap-2',
+  'inline-flex w-full min-w-0 cursor-pointer items-center gap-2 min-h-6 [@media(pointer:coarse)]:min-h-9',
   className,
 );
 

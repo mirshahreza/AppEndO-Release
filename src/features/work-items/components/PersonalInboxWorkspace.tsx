@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FolderKanban,
+  ListChecks,
   Mail,
   MailOpen,
   Paperclip,
@@ -8,7 +9,6 @@ import {
   Sparkles,
   Tag,
   Trash2,
-  X,
 } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -29,9 +29,11 @@ import {
   useListPageToolbarScrollContext,
   ToolbarActionGroup,
   type ToolbarActionItem,
+  ToolbarBatchBar,
   ToolbarActionGroupWithRefresh,
 } from '../../../shared/ui';
 import { ListPageToolbarActionsEnd } from '../../../shared/ui/list-page/ListPageToolbarActionsEnd';
+import { useViewportTier } from '../../../shared/lib/useViewportTier';
 import { useListPageToolbarScroll } from '../../../shared/lib/useListPageToolbarScroll';
 import {
   notifyPersonalInboxChangedWithFallback,
@@ -48,6 +50,8 @@ import type {
   PersonalInboxUserFolder,
 } from '../../../shared/api/contracts/personal-inbox/types';
 import { cn } from '../../../lib/utils';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 import type { AppTableGridColumnDef } from '../../../shared/lib/appTableGridQuery';
 import { MountGridDateText } from '../../../app/platform/MountGridDateText';
 import { usePlatformConfig } from '../../../app/platform/PlatformConfigProvider';
@@ -293,6 +297,7 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
   const [kind, setKind] = useState<PersonalInboxKindFilter>(initialKind);
   const [folderFilter, setFolderFilter] = useState(initialFolder);
   const [userFolders, setUserFolders] = useState<PersonalInboxUserFolder[]>([]);
+  const [userFoldersFailed, setUserFoldersFailed] = useState(false);
   const [cardDeleteItem, setCardDeleteItem] = useState<PersonalInboxItem | null>(null);
   const [cardTagItem, setCardTagItem] = useState<PersonalInboxItem | null>(null);
   const [folderManageOpen, setFolderManageOpen] = useState(false);
@@ -375,10 +380,14 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
+  const viewportTier = useViewportTier();
   const [bulkSelectMode, setBulkSelectMode] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
   const [bulkActionBusy, setBulkActionBusy] = useState(false);
   const [bulkPermanentConfirmOpen, setBulkPermanentConfirmOpen] = useState(false);
+  /** Fixed while the delete runs; the selection shrinks row by row. */
+  const [bulkPermanentCount, setBulkPermanentCount] = useState(0);
+  const [bulkPermanentError, setBulkPermanentError] = useState<string | null>(null);
   useEffect(() => {
     const handle = window.setTimeout(() => setDebouncedSearch(searchInput), 250);
     return () => window.clearTimeout(handle);
@@ -411,8 +420,10 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
   const reloadFolders = useCallback(async () => {
     try {
       setUserFolders(await personalInboxApi.listFolders());
+      setUserFoldersFailed(false);
     } catch {
-      // Folder list is optional for first paint.
+      // Folder list is optional for first paint; the folder drawer shows the failure.
+      setUserFoldersFailed(true);
     }
   }, []);
 
@@ -542,10 +553,9 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
   const permanentDeleteLabel = resolveCultureLabel(t, 'shell.inbox.delete.permanent', 'Delete permanently');
   const bulkSelectEnableLabel = resolveCultureLabel(t, 'shell.inbox.bulkSelect.enable', 'Select items');
   const bulkSelectDisableLabel = resolveCultureLabel(t, 'shell.inbox.bulkSelect.disable', 'Done selecting');
-  const bulkClearSelectionLabel = resolveCultureLabel(t, 'shell.inbox.bulk.clearSelection', 'Clear selection');
   const bulkSelectedCountLabel = (count: number) => (
     resolveCultureLabel(t, 'shell.inbox.bulkSelect.selectedCount', '{count} selected')
-      .replace('{count}', String(count))
+      .replace('{count}', count.toLocaleString(culture.locale))
   );
   const markReadLabel = resolveCultureLabel(t, 'shell.inbox.markRead', 'Mark as read');
   const markUnreadLabel = resolveCultureLabel(t, 'shell.inbox.markUnread', 'Mark as unread');
@@ -694,7 +704,9 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
     targets: PersonalInboxItem[],
     action: (item: PersonalInboxItem) => Promise<boolean>,
     successToast?: { labelKey: string; fallback: string },
-  ) => {
+    /** Reports a failure in place of the toast and keeps the failed items selected. */
+    onFailed?: (failedCount: number) => void,
+  ): Promise<void> => {
     if (targets.length === 0 || bulkActionBusy) {
       return;
     }
@@ -707,7 +719,10 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
       }
     }));
     const okCount = results.filter(Boolean).length;
-    if (okCount < targets.length) {
+    const failedKeys = targets.filter((_, index) => !results[index]).map((item) => item.id);
+    if (failedKeys.length > 0 && onFailed) {
+      onFailed(failedKeys.length);
+    } else if (failedKeys.length > 0) {
       showAppFeedbackToast(
         resolveCultureLabel(t, 'shell.inbox.bulk.failed', 'Some items could not be updated.'),
         { type: 'error' },
@@ -717,14 +732,14 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
       const completedFallback = successToast?.fallback ?? 'Updated {count} items.';
       showAppFeedbackToast(
         resolveCultureLabel(t, completedKey, completedFallback)
-          .replace('{count}', String(okCount)),
+          .replace('{count}', okCount.toLocaleString(culture.locale)),
         { type: 'success' },
       );
     }
     setBulkActionBusy(false);
-    setSelectedRowKeys([]);
+    setSelectedRowKeys(onFailed ? failedKeys : []);
     void load(true);
-  }, [bulkActionBusy, load, t]);
+  }, [bulkActionBusy, culture.locale, load, t]);
 
   const bulkMarkSelectedRead = useCallback(() => {
     const targets = selectedInboxItems.filter(
@@ -837,40 +852,29 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
     );
   }, [applyBulkItemFolderUpdate, runBulkInboxAction, selectedInboxItems, t]);
 
-  const bulkPermanentDeleteConfirmTitle = resolveCultureLabel(
-    t,
-    'shell.inbox.bulk.permanentConfirmTitle',
-    'Delete permanently?',
-  );
-  const bulkPermanentDeleteConfirmQuestion = (count: number) => (
-    resolveCultureLabel(
-      t,
-      'shell.inbox.bulk.permanentConfirmQuestion',
-      'This cannot be undone. {count} item(s) will be removed from your inbox for good.',
-    ).replace('{count}', String(count))
-  );
   const bulkPermanentDeleteNoneEligibleLabel = resolveCultureLabel(
     t,
     'shell.inbox.bulk.permanentNoneEligible',
     'No selected items can be permanently deleted. Work items cannot be removed this way; other types must already be in Deleted.',
   );
-  const cancelLabel = resolveCultureLabel(t, 'actions.cancel', 'Cancel');
 
   const requestBulkPermanentDelete = useCallback(() => {
     if (bulkPermanentDeleteTargets.length === 0) {
       showAppFeedbackToast(bulkPermanentDeleteNoneEligibleLabel, { type: 'info' });
       return;
     }
+    setBulkPermanentCount(bulkPermanentDeleteTargets.length);
+    setBulkPermanentError(null);
     setBulkPermanentConfirmOpen(true);
   }, [bulkPermanentDeleteNoneEligibleLabel, bulkPermanentDeleteTargets.length]);
 
   const submitBulkPermanentDelete = useCallback(() => {
     const targets = bulkPermanentDeleteTargets;
     if (targets.length === 0 || bulkActionBusy) {
-      setBulkPermanentConfirmOpen(false);
       return;
     }
-    setBulkPermanentConfirmOpen(false);
+    setBulkPermanentError(null);
+    let failed = false;
     void runBulkInboxAction(
       targets,
       async (item) => {
@@ -889,15 +893,25 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
       },
       {
         labelKey: 'shell.inbox.bulk.permanentCompleted',
-        fallback: 'Permanently deleted {count} item(s).',
+        fallback: 'Permanently deleted: {count}',
       },
-    );
+      (failedCount) => {
+        failed = true;
+        setBulkPermanentCount(failedCount);
+        setBulkPermanentError(t('shell.inbox.bulk.permanentFailed'));
+      },
+    ).then(() => {
+      if (!failed) {
+        setBulkPermanentConfirmOpen(false);
+      }
+    });
   }, [
     applyAttentionSummary,
     bulkActionBusy,
     bulkPermanentDeleteTargets,
     handleItemRemovedFromList,
     runBulkInboxAction,
+    t,
   ]);
 
   const openItem = useCallback((item: PersonalInboxItem) => {
@@ -1385,15 +1399,24 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
     />
   );
 
-  // One group: compose is the primary (always shown, last); Manage folders is labeled from lg and folds into ⋯ below lg.
+  // One group: compose is the primary (always shown, last); the other two fold into ⋯ together below xl, so the folder filter keeps its width.
   const inboxToolbarActions: ToolbarActionItem[] = [
+    {
+      id: 'select-items',
+      label: bulkSelectMode ? bulkSelectDisableLabel : bulkSelectEnableLabel,
+      icon: <ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden />,
+      intent: 'secondary',
+      priority: 'low',
+      disabled: !bulkSelectMode && filteredItems.length === 0,
+      onClick: toggleBulkSelectMode,
+    },
     {
       id: 'manage-folders',
       label: manageFoldersLabel,
       title: manageFoldersAria,
       icon: <FolderKanban className="h-3.5 w-3.5 shrink-0" aria-hidden />,
       intent: 'secondary',
-      priority: 'high',
+      priority: 'low',
       onClick: () => setFolderManageOpen(true),
     },
     ...(composeToolbarAction ? [composeToolbarAction] : []),
@@ -1418,6 +1441,10 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
     </>
   );
 
+  const showBulkBatchBar = bulkSelectMode && selectedInboxItems.length > 0;
+  // The batch bar needs the whole phone row, so the page tools move up beside the folder filter.
+  const pageToolsBesideFilters = showBulkBatchBar && viewportTier === 'phone' && !useVerticalInboxToolbarActionsEnd;
+
   const toolbarFiltersRow = (
     <div className={PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS}>
       {legacyFilterToolbarChrome.quickSearchVisible ? (
@@ -1429,6 +1456,7 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
         />
       ) : null}
       {inboxFolderScopeSelect}
+      {pageToolsBesideFilters ? <ListPageToolbarActionsEnd separatorBefore={false} /> : null}
       {legacyFilterToolbarChrome.refreshInFiltersCluster ? (
         <VerticalMemberListToolbarRefreshControl
           listTotalCount={listToolbarCountValue}
@@ -1440,7 +1468,63 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
     </div>
   );
 
-  const toolbarActionsRow = (
+  // Selection replaces the actions cluster (`ui.toolbar.batch-bar`): only actions that apply to every selected row.
+  const bulkAllInDeleted = selectedInboxItems.every((item) => itemHasInboxSoftDeletedFolderTag(item.folderRefs ?? []));
+  const bulkPermanentAppliesToAll = bulkPermanentDeleteTargets.length === selectedInboxItems.length;
+  const bulkHasUnread = selectedInboxItems.some(inboxItemUnseen);
+  const bulkBatchActions: ToolbarActionItem[] = bulkAllInDeleted ? [
+    {
+      id: 'bulk-restore',
+      label: restoreToInboxLabel,
+      icon: <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden />,
+      priority: 'always',
+      disabled: bulkActionBusy,
+      onClick: bulkRestoreSelected,
+    },
+    {
+      id: 'bulk-delete-permanent',
+      label: permanentDeleteLabel,
+      title: bulkPermanentAppliesToAll ? undefined : t('shell.inbox.delete.workItemPermanentBlocked'),
+      icon: <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden />,
+      intent: 'destructive-soft',
+      priority: 'always',
+      disabled: bulkActionBusy || !bulkPermanentAppliesToAll,
+      onClick: requestBulkPermanentDelete,
+    },
+  ] : [
+    ...(showInboxGridPrimaryActions ? [{
+      id: 'bulk-toggle-read',
+      label: bulkHasUnread ? markReadLabel : markUnreadLabel,
+      icon: bulkHasUnread
+        ? <MailOpen className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        : <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden />,
+      priority: 'always' as const,
+      disabled: bulkActionBusy,
+      onClick: bulkHasUnread ? bulkMarkSelectedRead : bulkMarkSelectedUnread,
+    }] : []),
+    {
+      id: 'bulk-move-to-deleted',
+      label: moveToDeletedLabel,
+      icon: <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden />,
+      intent: 'destructive-soft',
+      priority: 'always',
+      disabled: bulkActionBusy,
+      onClick: bulkMoveSelectedToDeleted,
+    },
+  ];
+
+  const toolbarActionsRow = showBulkBatchBar ? (
+    <div className={PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS}>
+      <ToolbarBatchBar
+        selectedCount={selectedInboxItems.length}
+        selectionLabel={bulkSelectedCountLabel(selectedInboxItems.length)}
+        actions={bulkBatchActions}
+        onClearSelection={clearBulkSelection}
+        ariaLabel={bulkSelectEnableLabel}
+      />
+      {useVerticalInboxToolbarActionsEnd || pageToolsBesideFilters ? null : <ListPageToolbarActionsEnd separatorBefore />}
+    </div>
+  ) : (
     <div className={PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS}>
       {useVerticalInboxToolbarActionsEnd ? (
         <VerticalMemberListToolbarActionsEnd
@@ -1801,73 +1885,6 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
     restoreToInboxLabel,
   ]);
 
-  const bulkSelectionHasTargets = selectedRowKeys.length > 0;
-  const bulkSelectionBar = bulkSelectMode ? (
-    <div className="flex w-full min-w-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50/80 px-3 py-2 sm:px-5">
-      <span className="text-xs font-medium text-slate-600">{bulkSelectedCountLabel(selectedRowKeys.length)}</span>
-      <AppButton
-        type="button"
-        size="sm"
-        intent="utility"
-        disabled={bulkActionBusy || !bulkSelectionHasTargets}
-        onClick={bulkMarkSelectedRead}
-      >
-        {markReadLabel}
-      </AppButton>
-      <AppButton
-        type="button"
-        size="sm"
-        intent="utility"
-        disabled={bulkActionBusy || !bulkSelectionHasTargets}
-        onClick={bulkMarkSelectedUnread}
-      >
-        {markUnreadLabel}
-      </AppButton>
-      {isDeletedFolderView ? (
-        <AppButton
-          type="button"
-          size="sm"
-          intent="confirm"
-          disabled={bulkActionBusy || !bulkSelectionHasTargets}
-          onClick={bulkRestoreSelected}
-        >
-          <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          {restoreToInboxLabel}
-        </AppButton>
-      ) : (
-        <AppButton
-          type="button"
-          size="sm"
-          intent="destructive-soft"
-          disabled={bulkActionBusy || !bulkSelectionHasTargets}
-          onClick={bulkMoveSelectedToDeleted}
-        >
-          {moveToDeletedLabel}
-        </AppButton>
-      )}
-      <AppButton
-        type="button"
-        size="sm"
-        intent="destructive"
-        disabled={bulkActionBusy || bulkPermanentDeleteTargets.length === 0}
-        onClick={requestBulkPermanentDelete}
-      >
-        {permanentDeleteLabel}
-      </AppButton>
-      <AppButton
-        type="button"
-        size="icon-md"
-        intent="utility"
-        aria-label={bulkClearSelectionLabel}
-        title={bulkClearSelectionLabel}
-        disabled={bulkActionBusy || !bulkSelectionHasTargets}
-        onClick={clearBulkSelection}
-      >
-        <X className="h-3.5 w-3.5" aria-hidden />
-      </AppButton>
-    </div>
-  ) : null;
-
   return (
     <ListPageShell onGridScroll={handleGridScroll}>
       {toolbar}
@@ -1943,7 +1960,11 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
         open={folderManageOpen}
         onClose={() => setFolderManageOpen(false)}
         folders={userFolders}
-        onFoldersChange={setUserFolders}
+        loadFailed={userFoldersFailed}
+        onFoldersChange={(next) => {
+          setUserFolders(next);
+          setUserFoldersFailed(false);
+        }}
         activeFolderToken={folderFilter}
         onActiveFolderChange={(token) => {
           setFolderFilter(token);
@@ -1960,36 +1981,25 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
       {bulkPermanentConfirmOpen ? (
         <ConfirmDialogShell
           size="md"
-          title={bulkPermanentDeleteConfirmTitle}
-          icon={<Trash2 className="h-4 w-4 text-rose-600" aria-hidden />}
+          title={permanentDeleteLabel}
+          icon={<Trash2 className="h-4 w-4" />}
           onClose={() => setBulkPermanentConfirmOpen(false)}
-          footer={(
-            <>
-              <AppButton
-                intent="cancel"
-                size="sm"
-                onClick={() => setBulkPermanentConfirmOpen(false)}
-                disabled={bulkActionBusy}
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-                {cancelLabel}
-              </AppButton>
-              <AppButton
-                intent="destructive"
-                size="sm"
-                onClick={() => void submitBulkPermanentDelete()}
-                disabled={bulkActionBusy}
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                {permanentDeleteLabel}
-              </AppButton>
-            </>
-          )}
+          confirmLabel={permanentDeleteLabel}
+          confirmingLabel={t('actions.deleting')}
+          onConfirm={submitBulkPermanentDelete}
+          confirmDisabled={bulkPermanentDeleteTargets.length === 0}
+          isConfirming={bulkActionBusy}
+          error={bulkPermanentError}
         >
           <DestructiveConfirmBody
-            dir={culture.direction}
-            question={bulkPermanentDeleteConfirmQuestion(bulkPermanentDeleteTargets.length)}
-            warning={null}
+            question={t('shell.inbox.bulk.permanentConfirmQuestion')}
+            extra={(
+              <p className={cn('text-start text-xs', TEXT_SECONDARY_CLASS)}>
+                {interpolateOperationsTemplate(t('shell.inbox.bulk.permanentConfirmCount'), {
+                  count: bulkPermanentCount.toLocaleString(culture.locale),
+                })}
+              </p>
+            )}
           />
         </ConfirmDialogShell>
       ) : null}

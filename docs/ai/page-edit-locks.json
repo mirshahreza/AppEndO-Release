@@ -1,8 +1,8 @@
 {
   "version": "1",
-  "generatedAt": "2026-12-19T00:59:09.310Z",
+  "generatedAt": "2026-12-21T13:25:40.603Z",
   "policy": "all-locked",
-  "pageCount": 45,
+  "pageCount": 43,
   "pages": [
     {
       "pageKey": "api-talk",
@@ -249,18 +249,6 @@
       "source": "feature-graph"
     },
     {
-      "pageKey": "my-workbooks",
-      "label": "my-workbooks",
-      "routePattern": "my-workbooks",
-      "searchRoots": [
-        "src/features/workbooks",
-        "src/server/routes",
-        "src/shared/api/contracts/workbooks",
-        "src/server/services/workbooks"
-      ],
-      "source": "feature-graph"
-    },
-    {
       "pageKey": "organization-chart",
       "label": "organization-chart",
       "routePattern": "organization-chart",
@@ -432,18 +420,6 @@
         "src/server/routes",
         "src/shared/api/contracts/users",
         "src/server/services/users"
-      ],
-      "source": "feature-graph"
-    },
-    {
-      "pageKey": "workbooks",
-      "label": "Workbooks",
-      "routePattern": "workbooks",
-      "searchRoots": [
-        "src/features/workbooks",
-        "src/server/routes",
-        "src/shared/api/contracts/workbooks",
-        "src/server/services/workbooks"
       ],
       "source": "feature-graph"
     },

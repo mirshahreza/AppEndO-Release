@@ -1,10 +1,8 @@
 import React, { useMemo } from 'react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import {
-  CRUD_SET_ACTIONS_ALIGN_LABELS,
   CRUD_SET_ACTIONS_ALIGNS,
-  CRUD_SET_GRID_CHROME_LABELS,
   CRUD_SET_GRID_CHROMES,
-  CRUD_SET_GRID_DENSITY_LABELS,
   CRUD_SET_GRID_DENSITIES,
   applyCrudSetGridChrome,
   crudSetActionsAlign,
@@ -27,7 +25,6 @@ import {
   isCrudSetGridDensity,
   isCrudSetGridSelectionMode,
   isCrudSetMaxVisibleActions,
-  CRUD_SET_GRID_SELECTION_MODE_LABELS,
   CRUD_SET_GRID_SELECTION_MODES,
   type CrudSetActionsConfig,
   type CrudSetGridConfig,
@@ -63,6 +60,7 @@ export const CrudSetGridFields: React.FC<CrudSetGridFieldsProps> = ({
   fieldClassName,
   selectClassName,
 }) => {
+  const t = useOptionalCultureT();
   const spec = { listBody, grid, actions };
   const tree = listBody === 'tree-grid';
   const patchGrid = (partial: Partial<CrudSetGridConfig>) => onGridChange({ ...grid, ...partial });
@@ -79,7 +77,7 @@ export const CrudSetGridFields: React.FC<CrudSetGridFieldsProps> = ({
 
   return (
     <>
-      <FormField label="Grid chrome" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.grid.gridChrome')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -89,14 +87,14 @@ export const CrudSetGridFields: React.FC<CrudSetGridFieldsProps> = ({
               onGridChange(applyCrudSetGridChrome(grid, event.target.value));
             }
           }}
-          ariaLabel="CRUD Set grid chrome"
+          ariaLabel={t('crudSet.fields.grid.gridChrome')}
         >
           {CRUD_SET_GRID_CHROMES.map((item) => (
-            <option key={item} value={item}>{CRUD_SET_GRID_CHROME_LABELS[item]}</option>
+            <option key={item} value={item}>{t(`crudSet.fields.option.gridChrome.${item}`)}</option>
           ))}
         </UiSelect>
       </FormField>
-      <FormField label="Density" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.grid.density')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -106,22 +104,22 @@ export const CrudSetGridFields: React.FC<CrudSetGridFieldsProps> = ({
               patchGrid({ density: event.target.value });
             }
           }}
-          ariaLabel="CRUD Set grid density"
+          ariaLabel={t('crudSet.fields.grid.density')}
         >
           {CRUD_SET_GRID_DENSITIES.map((item) => (
-            <option key={item} value={item}>{CRUD_SET_GRID_DENSITY_LABELS[item]}</option>
+            <option key={item} value={item}>{t(`crudSet.fields.option.gridDensity.${item}`)}</option>
           ))}
         </UiSelect>
       </FormField>
       <CrudSetConfigCheckbox
-        label="Fill height"
+        label={t('crudSet.fields.grid.fillHeight')}
         checked={crudSetGridFillHeight(spec)}
         fieldClassName={fieldClassName}
         selectClassName={selectClassName}
         onChange={(checked) => patchGrid({ fillHeight: checked })}
       />
       <CrudSetConfigCheckbox
-        label="Sticky header"
+        label={t('crudSet.fields.grid.stickyHeader')}
         checked={crudSetGridStickyHeader(spec)}
         fieldClassName={fieldClassName}
         selectClassName={selectClassName}
@@ -137,7 +135,7 @@ export const CrudSetGridFields: React.FC<CrudSetGridFieldsProps> = ({
           useSections: false,
         }}
       />
-      <FormField label="Selection" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.grid.selection')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -147,15 +145,15 @@ export const CrudSetGridFields: React.FC<CrudSetGridFieldsProps> = ({
               patchGrid({ selection: event.target.value });
             }
           }}
-          ariaLabel="CRUD Set grid selection"
+          ariaLabel={t('crudSet.fields.grid.selection')}
         >
           {CRUD_SET_GRID_SELECTION_MODES.map((item) => (
-            <option key={item} value={item}>{CRUD_SET_GRID_SELECTION_MODE_LABELS[item]}</option>
+            <option key={item} value={item}>{t(`crudSet.fields.option.gridSelectionMode.${item}`)}</option>
           ))}
         </UiSelect>
       </FormField>
       <CrudSetConfigCheckbox
-        label="Column layout"
+        label={t('crudSet.fields.grid.columnLayout')}
         checked={crudSetGridColumnLayoutEnabled(spec)}
         fieldClassName={fieldClassName}
         selectClassName={selectClassName}
@@ -168,41 +166,41 @@ export const CrudSetGridFields: React.FC<CrudSetGridFieldsProps> = ({
       />
       {crudSetGridColumnLayoutEnabled(spec) ? (
         <CrudSetConfigCheckbox
-          label="Layout control"
+          label={t('crudSet.fields.grid.layoutControl')}
           checked={crudSetGridShowColumnLayoutControl(spec)}
           fieldClassName={fieldClassName}
           selectClassName={selectClassName}
           onChange={(checked) => patchGrid({ showColumnLayoutControl: checked })}
         />
       ) : null}
-      <FormField label="Empty message" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.grid.emptyMessage')} className={fieldClassName} reserveHintSlot={false}>
         <UiInput
           size="sm"
           autoDir={false}
           value={grid.emptyMessage ?? crudSetGridEmptyMessage(spec)}
           onChange={(event) => patchGrid({ emptyMessage: event.target.value })}
-          ariaLabel="CRUD Set empty message"
+          ariaLabel={t('crudSet.fields.grid.emptyMessage')}
         />
       </FormField>
-      <FormField label="Loading message" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.grid.loadingMessage')} className={fieldClassName} reserveHintSlot={false}>
         <UiInput
           size="sm"
           autoDir={false}
           value={grid.loadingMessage ?? crudSetGridLoadingMessage(spec)}
           onChange={(event) => patchGrid({ loadingMessage: event.target.value })}
-          ariaLabel="CRUD Set loading message"
+          ariaLabel={t('crudSet.fields.grid.loadingMessage')}
         />
       </FormField>
-      <FormField label="Accessible name" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.grid.accessibleName')} className={fieldClassName} reserveHintSlot={false}>
         <UiInput
           size="sm"
           autoDir={false}
           value={grid.ariaLabel ?? ''}
           onChange={(event) => patchGrid({ ariaLabel: event.target.value })}
-          ariaLabel="CRUD Set grid aria label"
+          ariaLabel={t('crudSet.fields.grid.accessibleName')}
         />
       </FormField>
-      <FormField label="Margin (px)" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.grid.marginPx')} className={fieldClassName} reserveHintSlot={false}>
         <UiInput
           size="sm"
           autoDir={false}
@@ -213,10 +211,10 @@ export const CrudSetGridFields: React.FC<CrudSetGridFieldsProps> = ({
             const parsed = Number(event.target.value);
             patchGrid({ margin: Number.isFinite(parsed) ? parsed : 0 });
           }}
-          ariaLabel="CRUD Set grid margin"
+          ariaLabel={t('crudSet.fields.grid.marginPx')}
         />
       </FormField>
-      <FormField label="Border width (px)" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.grid.borderWidthPx')} className={fieldClassName} reserveHintSlot={false}>
         <UiInput
           size="sm"
           autoDir={false}
@@ -227,7 +225,7 @@ export const CrudSetGridFields: React.FC<CrudSetGridFieldsProps> = ({
             const parsed = Number(event.target.value);
             patchGrid({ borderWidth: Number.isFinite(parsed) ? parsed : 0 });
           }}
-          ariaLabel="CRUD Set grid border width"
+          ariaLabel={t('crudSet.fields.grid.borderWidthPx')}
         />
       </FormField>
       <GridRowActionsFields
@@ -242,7 +240,7 @@ export const CrudSetGridFields: React.FC<CrudSetGridFieldsProps> = ({
         }}
         chrome={{ fieldClassName, selectClassName, useSections: false }}
       />
-      <FormField label="Actions align" className={fieldClassName} reserveHintSlot={false}>
+      <FormField label={t('crudSet.fields.grid.actionsAlign')} className={fieldClassName} reserveHintSlot={false}>
         <UiSelect
           size="sm"
           className={selectClassName}
@@ -252,10 +250,10 @@ export const CrudSetGridFields: React.FC<CrudSetGridFieldsProps> = ({
               patchActions({ align: event.target.value });
             }
           }}
-          ariaLabel="CRUD Set actions align"
+          ariaLabel={t('crudSet.fields.grid.actionsAlign')}
         >
           {CRUD_SET_ACTIONS_ALIGNS.map((item) => (
-            <option key={item} value={item}>{CRUD_SET_ACTIONS_ALIGN_LABELS[item]}</option>
+            <option key={item} value={item}>{t(`crudSet.fields.option.actionsAlign.${item}`)}</option>
           ))}
         </UiSelect>
       </FormField>

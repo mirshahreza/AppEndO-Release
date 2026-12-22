@@ -53,7 +53,7 @@ const BASE_COMPONENTS_SECTION_DESCRIPTIONS: Record<SectionId, string> = {
     'Record-subject spine timeline — year dividers, alternating cards, unified History icon, and maximized dialog chrome for append-only record events.',
   chart: 'UiBarChart/UiLineChart/UiPieChart/UiSparkline/UiChartGauge/UiAdvancedChart — Apache ECharts primitives. Title, legend, grid, tooltip, dataZoom, visualMap, toolbox, brush, series, animation, aria, ready templates, events, and instance ref (`UiEchartsHandle`) are public.',
   kanban: 'UiKanbanBoard — multi-column drag-and-drop board over @dnd-kit; height (auto/100%), tone, column width, density, card count, and descriptions.',
-  spreadsheet: 'UiSpreadsheet — FortuneSheet Workbook Settings (toolbar, formula bar, sheet tabs, lang, currency, rows/columns, headers, grid lines, context menus) plus cell/sheet actions.',
+  spreadsheet: 'UiSpreadsheet — FortuneSheet host settings (toolbar, formula bar, sheet tabs, lang, currency, rows/columns, headers, grid lines, context menus) plus cell/sheet actions.',
   'shell-foundation': 'All registered shell frame, region, surface, responsive, preference, and utility primitives with their core states.',
   'shell-navigation': 'Shell navigation primitives and compositions across manifest fixtures, direction, viewport, state, and keyboard examples.',
   'shell-effects': 'All registered shell effects with presets, bounded layer composition, fallback preferences, and runtime diagnostics.',

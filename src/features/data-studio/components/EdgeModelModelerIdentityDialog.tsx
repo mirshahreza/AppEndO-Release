@@ -1,34 +1,18 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { Fingerprint, X } from 'lucide-react';
 import { cn } from '../../../lib/utils';
-import {
-  AppButton,
-  CreateEditModalShell,
-  DirectionalText,
-  FORM_FIELD_LABEL_CLASS,
-} from '../../../shared/ui';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { AppButton, CreateEditModalShell } from '../../../shared/ui';
+import { TEXT_MUTED_CLASS, TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
 import type { EdgeModelDefinition } from '../../../shared/api/contracts/data-api';
+import { DialogHeaderTitle } from './DialogParts';
 
-const FIELD_LABEL_CLASS = cn(
-  FORM_FIELD_LABEL_CLASS,
-  'normal-case tracking-normal text-[11px] text-slate-500',
-);
-
-const MetaField: React.FC<{
-  label: string;
-  value: React.ReactNode;
-  mono?: boolean;
-}> = ({ label, value, mono = false }) => (
-  <div className="min-w-0 flex flex-col gap-[2px] ps-[4px]">
-    <div className={FIELD_LABEL_CLASS}>{label}</div>
-    <div
-      className={cn(
-        'break-words text-sm font-medium text-slate-800',
-        mono && 'font-mono text-[12px]',
-      )}
-    >
-      {typeof value === 'string' ? <DirectionalText as="span" text={value} /> : value}
-    </div>
+const MetaField: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <div className="flex min-w-0 flex-col gap-0.5">
+    <dt className={cn('text-xs', TEXT_MUTED_CLASS)}>{label}</dt>
+    <dd className={cn('break-words font-mono text-sm font-semibold', TEXT_STRONG_CLASS)}>
+      <bdi>{value}</bdi>
+    </dd>
   </div>
 );
 
@@ -43,6 +27,8 @@ export const EdgeModelModelerIdentityDialog: React.FC<EdgeModelModelerIdentityDi
   onClose,
   model,
 }) => {
+  const t = useOptionalCultureT();
+
   if (!open) {
     return null;
   }
@@ -51,32 +37,31 @@ export const EdgeModelModelerIdentityDialog: React.FC<EdgeModelModelerIdentityDi
     ? model.primaryKey.join(', ')
     : model.primaryKey;
   const schemaLabel = model.sequelize.schema ?? model.schema;
+  const title = t('dataStudio.identity.title');
 
   return (
     <CreateEditModalShell
-      size="sm"
-      title="Identity"
-      subtitle={model.objectName}
+      size="md"
+      ariaLabel={title}
+      title={<DialogHeaderTitle icon={Fingerprint} title={title} name={model.objectName} />}
       onClose={onClose}
       onBackdropClick={onClose}
       footer={(
-        <div className="flex justify-end">
-          <AppButton intent="secondary" size="sm" onClick={onClose}>
-            <X className="h-3.5 w-3.5" />
-            Close
-          </AppButton>
-        </div>
+        <AppButton intent="cancel" size="sm" onClick={onClose}>
+          <X className="h-3.5 w-3.5" />
+          {t('actions.close')}
+        </AppButton>
       )}
     >
-      <div className="flex flex-col gap-2.5">
-        <MetaField label="Model" value={model.sequelize.modelName} mono />
-        <MetaField label="Table" value={model.sequelize.tableName} mono />
+      <dl className="flex flex-col gap-3">
+        <MetaField label={t('dataStudio.identity.model')} value={model.sequelize.modelName} />
+        <MetaField label={t('dataStudio.identity.table')} value={model.sequelize.tableName} />
         {schemaLabel ? (
-          <MetaField label="Schema" value={schemaLabel} mono />
+          <MetaField label={t('dataStudio.identity.schema')} value={schemaLabel} />
         ) : null}
-        <MetaField label="Primary key" value={primaryKeyLabel} mono />
-        <MetaField label="Fingerprint" value={model.schemaFingerprint} mono />
-      </div>
+        <MetaField label={t('dataStudio.identity.primaryKey')} value={primaryKeyLabel} />
+        <MetaField label={t('dataStudio.identity.fingerprint')} value={model.schemaFingerprint} />
+      </dl>
     </CreateEditModalShell>
   );
 };

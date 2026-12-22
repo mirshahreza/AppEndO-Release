@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Save, X } from 'lucide-react';
+import { Loader2, Save, SquarePen, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { AppButton } from '../AppButton';
 import { CreateEditModalShell } from '../CreateEditModalShell';
 import { UiTextarea } from '../HeroFieldControls';
 import { FormField } from '../FormSection';
+import { QueryErrorPanel } from '../QueryErrorPanel';
+import { formatDeleteErrorMessage } from '../../api/mutationErrorMessage';
 import {
   fetchVocabSemanticContext,
   patchVocabSemanticContext,
@@ -27,13 +30,20 @@ export const ContextVocabSemanticEditDialog: React.FC<ContextVocabSemanticEditDi
   onClose,
   onSaved,
 }) => {
+  const t = useOptionalCultureT();
   const [userGuidance, setUserGuidance] = useState('');
   const [semanticRubric, setSemanticRubric] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  /** Record whose texts are in the form; saving anything else would overwrite stored text with blanks. */
+  const [loadedRecordId, setLoadedRecordId] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
+    setSaveError(null);
+    setLoadedRecordId(null);
     if (!open || !recordId?.trim()) {
       setUserGuidance('');
       setSemanticRubric('');
@@ -52,13 +62,13 @@ export const ContextVocabSemanticEditDialog: React.FC<ContextVocabSemanticEditDi
         }
         setUserGuidance(record.userGuidance);
         setSemanticRubric(record.semanticRubric);
+        setLoadedRecordId(recordId);
       })
       .catch((error) => {
         if (cancelled) {
           return;
         }
-        const message = error instanceof Error ? error.message : 'Could not load record.';
-        setLoadError(message);
+        setLoadError(formatDeleteErrorMessage(error, t, 'vocabGuidance.loadFailed'));
       })
       .finally(() => {
         if (!cancelled) {
@@ -69,86 +79,93 @@ export const ContextVocabSemanticEditDialog: React.FC<ContextVocabSemanticEditDi
     return () => {
       cancelled = true;
     };
-  }, [open, recordId]);
+  }, [open, recordId, reloadToken]);
 
   const handleSave = useCallback(async () => {
-    if (!recordId?.trim()) {
+    if (!recordId?.trim() || loadedRecordId !== recordId) {
       return;
     }
     setSaving(true);
+    setSaveError(null);
     try {
       await patchVocabSemanticContext(recordId, {
         userGuidance,
         semanticRubric,
         expectedParentId,
       });
-      showAppFeedbackToast('Guidance and validation rubric saved.', { type: 'success' });
+      showAppFeedbackToast(t('vocabGuidance.saved'), { type: 'success' });
       onSaved?.();
       onClose();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Save failed.';
-      showAppFeedbackToast(message, { type: 'error' });
+      setSaveError(formatDeleteErrorMessage(error, t, 'vocabGuidance.saveFailed'));
     } finally {
       setSaving(false);
     }
-  }, [expectedParentId, onClose, onSaved, recordId, semanticRubric, userGuidance]);
+  }, [expectedParentId, loadedRecordId, onClose, onSaved, recordId, semanticRubric, t, userGuidance]);
 
   if (!open) {
     return null;
   }
 
-  const title = recordTitle?.trim()
-    ? `Edit guidance — ${recordTitle.trim()}`
-    : 'Edit guidance and validation rubric';
+  const trimmedTitle = recordTitle?.trim() ?? '';
+  const canSave = Boolean(recordId?.trim()) && loadedRecordId === recordId;
 
   return (
     <CreateEditModalShell
       size="lg"
-      title={title}
+      title={t('vocabGuidance.title')}
+      icon={<SquarePen />}
+      subtitle={trimmedTitle ? <bdi>{trimmedTitle}</bdi> : undefined}
       onClose={onClose}
-      closeOnEscape={!saving}
+      closeDisabled={saving}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose} isDisabled={saving || loading}>
+          <AppButton intent="cancel" onClick={onClose} isDisabled={saving}>
             <X className="h-3.5 w-3.5" aria-hidden />
-            Cancel
+            {t('actions.cancel')}
           </AppButton>
           <AppButton
             intent="primary"
             onClick={() => {
               void handleSave();
             }}
-            isDisabled={saving || loading || !recordId?.trim()}
+            isDisabled={saving || loading || !canSave}
           >
-            <Save className="h-3.5 w-3.5" aria-hidden />
-            {saving ? 'Saving…' : 'Save'}
+            {saving
+              ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              : <Save className="h-3.5 w-3.5" aria-hidden />}
+            {t(saving ? 'actions.saving' : 'actions.save')}
           </AppButton>
         </>
       )}
     >
       {loadError ? (
-        <p className="mb-3 text-sm text-rose-700" role="alert">{loadError}</p>
-      ) : null}
-      <FormField label="User guidance (shown on the form)">
+        <QueryErrorPanel message={loadError} onRetry={() => setReloadToken((token) => token + 1)} />
+      ) : (
+      <>
+      <FormField label={t('vocabGuidance.userGuidance')}>
         <UiTextarea
           size="sm"
           rows={3}
           value={userGuidance}
-          ariaLabel="User guidance"
+          ariaLabel={t('vocabGuidance.userGuidance')}
           onChange={(event) => setUserGuidance(event.target.value)}
           isDisabled={loading || saving}
         />
       </FormField>
-      <FormField label="Semantic validation rubric (for the AI checker)">
+      <FormField label={t('vocabGuidance.rubric')}>
         <UiTextarea
           size="sm"
           rows={5}
           value={semanticRubric}
-          ariaLabel="Semantic validation rubric"
+          ariaLabel={t('vocabGuidance.rubric')}
           onChange={(event) => setSemanticRubric(event.target.value)}
           isDisabled={loading || saving}
         />
       </FormField>
+      {saveError ? <p role="alert" className="mt-3 text-xs font-semibold text-rose-600"><bdi>{saveError}</bdi></p> : null}
+      </>
+      )}
     </CreateEditModalShell>
   );
 };

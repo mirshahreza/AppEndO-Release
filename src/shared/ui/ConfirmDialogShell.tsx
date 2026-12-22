@@ -1,6 +1,9 @@
 import React from 'react';
 import { AlertTriangle, Check, Loader2, Trash2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
+import { useViewportTier } from '../lib/useViewportTier';
+import { isCompactChromeTier } from '../lib/viewportTokens';
 import { AppButton } from './AppButton';
 import type { ButtonIntent } from './buttonSemantics';
 import {
@@ -65,7 +68,7 @@ export type ConfirmDialogShellProps = {
   hideCancel?: boolean;
   hideConfirm?: boolean;
   /** Initial focus target for the default footer. Defaults to the safer cancel action. */
-  initialFocus?: 'cancel' | 'confirm';
+  initialFocus?: 'cancel' | 'confirm' | 'none';
   bodyClassName?: string;
   /** DialogBody outer slot (e.g. docked side-panel flex column). */
   bodyOuterClassName?: string;
@@ -90,6 +93,9 @@ export type ConfirmDialogShellProps = {
   showFeedbackButton?: boolean;
   feedbackSurfaceKey?: string;
 };
+
+/** Short confirms stay a centered card on phone; larger ones hold forms or previews and fill the screen. */
+const COMPACT_CARD_SIZES: readonly CreateEditModalSize[] = ['auto', 'sm', 'md'];
 
 const CONFIRM_DIALOG_BUTTON_ICON_CLASS = 'h-3.5 w-3.5';
 
@@ -129,16 +135,16 @@ export const ConfirmDialogShell: React.FC<ConfirmDialogShellProps> = ({
   children,
   error,
   footer,
-  cancelLabel = 'Cancel',
+  cancelLabel,
   cancelIcon,
-  confirmLabel = 'Confirm',
+  confirmLabel,
   confirmIcon,
   onConfirm,
   confirmIntent = 'destructive',
   cancelDisabled = false,
   confirmDisabled = false,
   isConfirming = false,
-  confirmingLabel = 'Processing…',
+  confirmingLabel,
   hideCancel = false,
   hideConfirm = false,
   initialFocus = 'cancel',
@@ -161,12 +167,28 @@ export const ConfirmDialogShell: React.FC<ConfirmDialogShellProps> = ({
   showFeedbackButton = true,
   feedbackSurfaceKey,
 }) => {
+  const viewportTier = useViewportTier();
+  const t = useOptionalCultureT();
+  const footerRef = React.useRef<HTMLDivElement>(null);
+  const wasConfirmingRef = React.useRef(false);
+
+  // The busy state disables the focused button and drops focus; a failed request puts it back on the first action.
+  React.useEffect(() => {
+    if (wasConfirmingRef.current && !isConfirming && document.activeElement === document.body) {
+      footerRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    }
+    wasConfirmingRef.current = isConfirming;
+  }, [isConfirming]);
+
   if (!open) {
     return null;
   }
 
   const resolvedTone: DialogPrimaryHeaderTone = tone ?? (confirmIntent === 'destructive' ? 'danger' : 'default');
   const isDangerHeader = resolvedTone === 'danger';
+
+  // While the request runs, close, backdrop and Escape stay off so its result is never missed.
+  const closeBlocked = isConfirming;
 
   const headerTitle = icon ? (
     <span
@@ -198,7 +220,7 @@ export const ConfirmDialogShell: React.FC<ConfirmDialogShellProps> = ({
           disabled={cancelDisabled || isConfirming}
         >
           {resolvedCancelIcon}
-          {cancelLabel}
+          {cancelLabel ?? t('actions.cancel')}
         </AppButton>
       ) : null}
       {!hideConfirm && onConfirm ? (
@@ -212,12 +234,12 @@ export const ConfirmDialogShell: React.FC<ConfirmDialogShellProps> = ({
           {isConfirming ? (
             <>
               <Loader2 className={`${CONFIRM_DIALOG_BUTTON_ICON_CLASS} animate-spin`} />
-              {confirmingLabel}
+              {confirmingLabel ?? t('actions.processing')}
             </>
           ) : (
             <>
               {resolvedConfirmIcon}
-              {confirmLabel}
+              {confirmLabel ?? t('actions.confirm')}
             </>
           )}
         </AppButton>
@@ -225,6 +247,9 @@ export const ConfirmDialogShell: React.FC<ConfirmDialogShellProps> = ({
     </>
   );
 
+  const compactPresentation = COMPACT_CARD_SIZES.includes(size) ? 'card' : 'fullscreen';
+  // On a full-screen phone or tablet dialog the body takes the free height, so the footer stays at the bottom.
+  const fillsScreen = !contained && compactPresentation === 'fullscreen' && isCompactChromeTier(viewportTier);
   const showFooter = footer != null || !hideCancel || (!hideConfirm && onConfirm != null);
   const resolvedFeedbackSurfaceKey = showFeedbackButton
     ? (feedbackSurfaceKey?.trim() || (typeof title === 'string' ? `modal:${title.trim()}` : 'modal:confirm'))
@@ -234,14 +259,15 @@ export const ConfirmDialogShell: React.FC<ConfirmDialogShellProps> = ({
     <AppDialogShell
       backdrop="admin"
       size={size}
+      compactPresentation={compactPresentation}
       onClose={onClose}
-      onBackdropClick={onBackdropClick}
-      closeOnEscape={closeOnEscape}
+      onBackdropClick={closeBlocked ? () => undefined : onBackdropClick}
+      closeOnEscape={closeOnEscape && !closeBlocked}
       backdropClassName={backdropClassName}
       colorSource={colorSource}
       tone={chromeTone}
       customColorHex={customColorHex}
-      ariaLabel={typeof title === 'string' ? title : 'Confirm'}
+      ariaLabel={typeof title === 'string' ? title : t('actions.confirm')}
       role="alertdialog"
       contained={contained}
       backdropTint={backdropTint}
@@ -259,21 +285,23 @@ export const ConfirmDialogShell: React.FC<ConfirmDialogShellProps> = ({
         title={headerTitle}
         onClose={onClose}
         tone={resolvedTone}
+        titleClassName="whitespace-normal py-1 leading-tight max-sm:text-base"
         showCloseButton={showCloseButton}
+        closeDisabled={closeBlocked}
         headerExtra={headerExtra}
         showFeedbackButton={showFeedbackButton}
       />
       {subtitle != null ? (
         <DialogBand
           tone={subtitleTone}
-          className={cn('min-w-0 overflow-hidden py-2 text-[11px] text-slate-600', subtitleClassName)}
+          className={cn('min-w-0 overflow-hidden py-2 text-xs text-slate-600', subtitleClassName)}
         >
           {subtitle}
         </DialogBand>
       ) : null}
       <DialogBody
         gradient={false}
-        fill={bodyFill}
+        fill={bodyFill || fillsScreen}
         outerClassName={bodyOuterClassName}
         innerClassName={cn('flex flex-col gap-3', bodyClassName)}
       >
@@ -285,7 +313,7 @@ export const ConfirmDialogShell: React.FC<ConfirmDialogShellProps> = ({
           )
         ) : null}
         {error != null ? (
-          <p className="text-xs font-semibold text-rose-600">{error}</p>
+          <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p>
         ) : null}
       </DialogBody>
       {auxiliaryFooter != null ? (
@@ -295,7 +323,7 @@ export const ConfirmDialogShell: React.FC<ConfirmDialogShellProps> = ({
       ) : null}
       {showFooter ? (
         <DialogFooter variant="action" stacked={auxiliaryFooter != null} className={footerClassName}>
-          {footer ?? defaultFooter}
+          <div ref={footerRef} className="contents">{footer ?? defaultFooter}</div>
         </DialogFooter>
       ) : null}
       </DialogFeedbackChromeSurfaceProvider>

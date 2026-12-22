@@ -1,12 +1,10 @@
 import React from 'react';
-import {
-  ConfirmDialogShell,
-  ListPageShell,
-} from '../../../shared/ui';
+import { ListPageShell } from '../../../shared/ui';
 import type { LibrariesPageState } from '../hooks/useLibrariesPage';
 import { LibrariesTableGrid } from './LibrariesTableGrid';
 import { LibrariesToolbar } from './LibrariesToolbar';
 import { LibraryInstallModal } from './LibraryInstallModal';
+import { LibraryUninstallModal } from './LibraryUninstallModal';
 
 type LibrariesPageViewProps = {
   page: LibrariesPageState;
@@ -52,19 +50,12 @@ export const LibrariesPageView: React.FC<LibrariesPageViewProps> = ({ page }) =>
       onSubmit={() => void page.submitInstall()}
     />
 
-    <ConfirmDialogShell
-      open={Boolean(page.deleteTarget)}
-      title="Uninstall library"
-      subtitle={page.deleteTarget?.name}
-      confirmLabel="Uninstall"
-      confirmIntent="destructive"
-      isConfirming={page.isMutating}
+    <LibraryUninstallModal
+      name={page.deleteTarget?.name ?? null}
+      error={page.deleteError}
+      isUninstalling={page.isUninstalling}
       onClose={page.cancelDelete}
       onConfirm={() => void page.confirmDelete()}
-    >
-      <p className="text-sm text-slate-600">
-        Remove {page.deleteTarget?.name} from this node? Packages that still declare it will fail until it is installed again.
-      </p>
-    </ConfirmDialogShell>
+    />
   </ListPageShell>
 );

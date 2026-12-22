@@ -77,42 +77,50 @@ export const buildWhereFromFilter = (
     }
 
     const attribute = column.field;
+    // One field can carry several operators (a range is gte + lt): keep them all.
+    const conditions: Array<[symbol, unknown]> = [];
     for (const [operator, rawValue] of Object.entries(operators)) {
       switch (operator) {
         case 'eq':
-          (where as Record<string, unknown>)[attribute] = rawValue;
+          conditions.push([Op.eq, rawValue]);
           break;
         case 'like':
         case 'contains':
-          (where as Record<string, unknown>)[attribute] = { [Op.like]: `%${rawValue}%` };
+          conditions.push([Op.like, `%${rawValue}%`]);
           break;
         case 'startsWith':
-          (where as Record<string, unknown>)[attribute] = { [Op.like]: `${rawValue}%` };
+          conditions.push([Op.like, `${rawValue}%`]);
           break;
         case 'ne':
         case 'neq':
-          (where as Record<string, unknown>)[attribute] = { [Op.ne]: rawValue };
+          conditions.push([Op.ne, rawValue]);
           break;
         case 'in':
-          (where as Record<string, unknown>)[attribute] = {
-            [Op.in]: rawValue.split(',').map((item) => item.trim()).filter(Boolean),
-          };
+          conditions.push([Op.in, rawValue.split(',').map((item) => item.trim()).filter(Boolean)]);
           break;
         case 'gte':
-          (where as Record<string, unknown>)[attribute] = { [Op.gte]: rawValue };
+          conditions.push([Op.gte, rawValue]);
           break;
         case 'lte':
-          (where as Record<string, unknown>)[attribute] = { [Op.lte]: rawValue };
+          conditions.push([Op.lte, rawValue]);
           break;
         case 'gt':
-          (where as Record<string, unknown>)[attribute] = { [Op.gt]: rawValue };
+          conditions.push([Op.gt, rawValue]);
           break;
         case 'lt':
-          (where as Record<string, unknown>)[attribute] = { [Op.lt]: rawValue };
+          conditions.push([Op.lt, rawValue]);
           break;
         default:
           break;
       }
+    }
+    if (conditions.length === 1) {
+      const [operator, value] = conditions[0];
+      (where as Record<string, unknown>)[attribute] = operator === Op.eq ? value : { [operator]: value };
+    } else if (conditions.length > 1) {
+      (where as Record<string, unknown>)[attribute] = {
+        [Op.and]: conditions.map(([operator, value]) => ({ [operator]: value })),
+      };
     }
   }
 

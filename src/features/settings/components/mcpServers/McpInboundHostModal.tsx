@@ -1,10 +1,24 @@
 import React from 'react';
-import { Save, X } from 'lucide-react';
+import { PlugZap, Save } from 'lucide-react';
 import { BASE_ROLES } from '../../../../shared/api/contracts/roles/constants';
 import { FeatureToggleField, UiInput, UiSelect } from '../../../../shared/ui';
-import { AppButton } from '../../../../shared/ui/AppButton';
 import { CreateEditModalShell } from '../../../../shared/ui/CreateEditModalShell';
-import { SETTINGS_FORM_GROUP_BODY_STACK_CLASS } from '../form/SettingsFormPrimitives';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
+import { TEXT_SECONDARY_CLASS } from '../../../../shared/ui/neutralTones';
+import { cn } from '../../../../lib/utils';
+import {
+  SETTINGS_CONTROL_CLASS,
+  SETTINGS_FORM_GROUP_BODY_STACK_CLASS,
+  SettingsField,
+} from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  isolateText,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 
 type McpInboundHostDraft = {
   enabled: boolean;
@@ -23,8 +37,6 @@ type McpInboundHostModalProps = {
   onDraftChange: (next: McpInboundHostDraft) => void;
 };
 
-const fieldLabelClass = 'block text-sm font-semibold text-slate-700 ps-[4px]';
-
 export const McpInboundHostModal: React.FC<McpInboundHostModalProps> = ({
   open,
   draft,
@@ -35,46 +47,54 @@ export const McpInboundHostModal: React.FC<McpInboundHostModalProps> = ({
   onSubmit,
   onDraftChange,
 }) => {
+  const t = useSettingsFormT();
   if (!open) return null;
+
+  const title = t('settings.mcp.inbound.title');
 
   return (
     <CreateEditModalShell
-      size="3xl"
-      title="Inbound MCP Host"
-      onClose={onClose}
+      size="xl"
+      title={<SettingsDialogTitle icon={<PlugZap className="h-4 w-4 text-emerald-600" />}>{title}</SettingsDialogTitle>}
+      ariaLabel={title}
+      {...settingsDialogCloseProps(isSaving, onClose)}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose} disabled={isSaving}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
-          </AppButton>
-          <AppButton intent="primary" onClick={onSubmit} disabled={isSaving}>
-            <Save className="h-3.5 w-3.5" />
-            {isSaving ? 'Saving...' : 'Save'}
-          </AppButton>
+          <SettingsDialogCancelButton onClick={onClose} disabled={isSaving} />
+          <SettingsDialogSubmitButton
+            onClick={onSubmit}
+            isBusy={isSaving}
+            icon={<Save className="h-3.5 w-3.5" aria-hidden />}
+            label={t('actions.save')}
+          />
         </>
       )}
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
-        <p className="text-xs text-slate-500">
-          Expose AppEndO as an MCP server at <code className="text-[11px]">GET/POST /api/mcp</code> for external MCP clients.
-          Authenticate with <code className="text-[11px]">Authorization: Bearer</code> or <code className="text-[11px]">X-API-Key</code>.
+        <p className={cn('text-xs leading-relaxed', TEXT_SECONDARY_CLASS)}>
+          {t('settings.mcp.inbound.description', {
+            path: isolateText('/api/mcp'),
+            bearer: isolateText('Authorization: Bearer'),
+            header: isolateText('X-API-Key'),
+          })}
         </p>
 
-        {formError ? <p className="text-xs font-semibold text-rose-600">{formError}</p> : null}
+        <SettingsDialogError message={formError} />
 
         <FeatureToggleField
+          id="mcp-inbound-enabled"
           checked={draft.enabled}
           onChange={(enabled) => onDraftChange({ ...draft, enabled })}
-          title="Enabled"
-          description="Allow external MCP clients to connect."
+          title={t('settings.ui.enabled')}
+          description={t('settings.mcp.inbound.enabledHint')}
         />
 
-        <div className="flex flex-col gap-[2px]">
-          <label className={fieldLabelClass}>Service role</label>
+        <SettingsField label={t('settings.mcp.inbound.role.label')} hint={t('settings.mcp.inbound.role.hint')}>
           <UiSelect
             size="sm"
+            className={SETTINGS_CONTROL_CLASS}
             value={draft.serviceRoleName}
+            ariaLabel={t('settings.mcp.inbound.role.label')}
             onChange={(event) => onDraftChange({ ...draft, serviceRoleName: event.target.value })}
             disabled={!draft.enabled}
           >
@@ -82,22 +102,22 @@ export const McpInboundHostModal: React.FC<McpInboundHostModalProps> = ({
               <option key={roleName} value={roleName}>{roleName}</option>
             ))}
           </UiSelect>
-          <span className="text-xs text-slate-500 ps-[4px]">
-            Inbound tools are limited to the intersection of default capability packs and this role&apos;s MCP grants.
-          </span>
-        </div>
+        </SettingsField>
 
-        <div className="flex flex-col gap-[2px]">
-          <label className={fieldLabelClass}>API key</label>
+        <SettingsField label={t('settings.mcp.apiKey.label')}>
           <UiInput
+            dir={draft.apiKey ? 'ltr' : undefined}
             size="sm"
             type="password"
+            autoComplete="off"
+            className={SETTINGS_CONTROL_CLASS}
             value={draft.apiKey}
+            ariaLabel={t('settings.mcp.apiKey.label')}
             onChange={(event) => onDraftChange({ ...draft, apiKey: event.target.value })}
-            placeholder={hasStoredApiKey ? 'Stored key — leave blank to keep' : 'Minimum 16 characters'}
+            placeholder={t(hasStoredApiKey ? 'settings.mcp.apiKey.stored' : 'settings.mcp.inbound.apiKeyPlaceholder')}
             disabled={!draft.enabled}
           />
-        </div>
+        </SettingsField>
       </div>
     </CreateEditModalShell>
   );

@@ -1,6 +1,7 @@
 import React from 'react';
-import { Loader2, Trash2, X } from 'lucide-react';
-import { AppButton, ConfirmDialogShell, DestructiveConfirmBody } from '../../../shared/ui';
+import { Trash2 } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { ConfirmDialogShell, DestructiveConfirmBody } from '../../../shared/ui';
 import type { RoleRecord } from '../types';
 
 type RoleDeleteModalProps = {
@@ -18,45 +19,24 @@ export const RoleDeleteModal: React.FC<RoleDeleteModalProps> = ({
   onCancel,
   onConfirm,
 }) => {
+  const t = useOptionalCultureT();
   if (!role) return null;
 
   return (
     <ConfirmDialogShell
       size="md"
-      title="Delete Role"
+      title={t('confirmDelete.role.title')}
       icon={<Trash2 className="h-4 w-4" />}
       onClose={onCancel}
       closeOnEscape={!isDeleting}
       error={deleteError}
-      footer={(
-        <>
-          <AppButton intent="cancel" size="sm" onClick={onCancel} disabled={isDeleting}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
-          </AppButton>
-          <AppButton
-            intent="destructive"
-            size="sm"
-            onClick={() => void onConfirm()}
-            disabled={isDeleting}
-          >
-            {isDeleting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Deleting…
-              </>
-            ) : (
-              <>
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete
-              </>
-            )}
-          </AppButton>
-        </>
-      )}
+      onConfirm={onConfirm}
+      confirmLabel={t('confirmDelete.role.title')}
+      isConfirming={isDeleting}
+      confirmingLabel={t('actions.deleting')}
     >
       <DestructiveConfirmBody
-        question="Are you sure you want to delete this role?"
+        question={t('confirmDelete.role.question')}
         entityName={role.name}
         entityDetail={`#${role.id}${role.note?.trim() ? ` · ${role.note.trim()}` : ''}`}
       />

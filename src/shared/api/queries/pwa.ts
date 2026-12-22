@@ -3,6 +3,7 @@ import type { PwaIconSlot } from '../../lib/pwaAssets';
 import { mapPwaSettings } from '../contracts/settings/pwaMappers';
 import { resolvePwaFaviconUrl, resolvePwaIcon192Url, type PwaSettings } from '../contracts/settings/pwa';
 import { apiFetch, apiGet } from '../client';
+import { refusedError } from '../mutationErrorMessage';
 
 export const pwaQueryKeys = {
   all: ['pwa'] as const,
@@ -59,7 +60,7 @@ export async function uploadPwaIcon(slot: PwaIconSlot, file: File): Promise<stri
   };
 
   if (!response.ok || !data?.success || !data.url) {
-    throw new Error(data?.error || 'Failed to upload PWA icon.');
+    throw refusedError(data, 'Failed to upload PWA icon.');
   }
 
   return data.url;
@@ -72,7 +73,7 @@ export async function deletePwaIcon(slot: PwaIconSlot): Promise<void> {
 
   if (!response.ok) {
     const data = await response.json().catch(() => null) as { error?: string } | null;
-    throw new Error(data?.error || 'Failed to delete PWA icon.');
+    throw refusedError(data, 'Failed to delete PWA icon.');
   }
 }
 

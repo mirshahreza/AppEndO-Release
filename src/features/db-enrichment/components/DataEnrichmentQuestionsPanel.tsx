@@ -26,6 +26,9 @@ import {
   WorkspaceBackIcon,
   showAppFeedbackToast,
   ListPageToolbarFrame,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+  TYPE_IDENTIFIER_CLASS,
 } from '../../../shared/ui';
 import { DB_ENRICHMENT_QUESTIONS_GRID_ID, DB_ENRICHMENT_QUESTIONS_LIST_KEY } from '../constants';
 import { useGridColumnLayout } from '../../../shared/lib/useGridColumnLayout';
@@ -387,8 +390,8 @@ export const DataEnrichmentQuestionsPanel: React.FC<DataEnrichmentQuestionsPanel
         >
           <div className="flex h-full min-h-0 flex-1 flex-col gap-3">
             <div className="shrink-0 space-y-3 text-sm">
-              <p className="font-medium text-slate-800">{answerTarget.question}</p>
-              <p className="font-mono text-xs text-slate-500">
+              <p className={`font-semibold ${TEXT_STRONG_CLASS}`}>{answerTarget.question}</p>
+              <p className={`${TYPE_IDENTIFIER_CLASS} ${TEXT_MUTED_CLASS}`}>
                 {answerTarget.objectName}
                 {answerTarget.columnName ? `.${answerTarget.columnName}` : ''}
                 {' · '}

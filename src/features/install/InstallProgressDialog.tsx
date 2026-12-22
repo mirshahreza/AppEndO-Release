@@ -1,9 +1,10 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Circle, Loader2, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Circle, House, Loader2, X, XCircle } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { AppButton, CreateEditModalShell } from '../../shared/ui';
 import { useCultureT } from '../../core/culture/CultureContext';
 import { installKey } from '../../core/culture/translations/cultureKeyHelpers';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS } from '../../shared/ui/neutralTones';
 
 export type InstallProgressStepStatus = 'pending' | 'running' | 'done' | 'warning' | 'error';
 
@@ -41,18 +42,36 @@ export const InstallProgressDialog: React.FC<InstallProgressDialogProps> = ({
   const isRunning = progress.steps.some((step) => step.status === 'running');
   const canDismiss = Boolean(progress.error) && !isRunning;
 
+  const title = t(installKey(
+    progress.finished
+      ? 'progress.completeTitle'
+      : progress.error ? 'progress.failedTitle' : 'progress.installingTitle',
+  ));
+
+  const footer = progress.finished ? (
+    <AppButton intent="primary" autoFocus onClick={onGoHome}>
+      <House className="h-3.5 w-3.5" aria-hidden />
+      {t(installKey('progress.goHome'))}
+    </AppButton>
+  ) : canDismiss ? (
+    <AppButton intent="cancel" onClick={onClose}>
+      <X className="h-3.5 w-3.5" aria-hidden />
+      {t(installKey('progress.close'))}
+    </AppButton>
+  ) : undefined;
+
   return (
     <CreateEditModalShell
-      title={progress.finished ? t(installKey('progress.completeTitle')) : t(installKey('progress.installingTitle'))}
+      title={title}
       backdrop="adminLight"
-      size="sm"
+      size="md"
       showCloseButton={false}
       closeOnEscape={canDismiss}
       onClose={canDismiss ? onClose : () => undefined}
       onBackdropClick={canDismiss ? onClose : () => undefined}
       backdropClassName="install-wizard-progress-backdrop-enter"
-      shellClassName="install-wizard-progress-enter max-w-[484px]"
-      bodyClassName="!p-4"
+      shellClassName="install-wizard-progress-enter"
+      footer={footer}
     >
       <div className="flex flex-col items-center gap-4">
         {!progress.finished && !progress.error ? (
@@ -64,43 +83,38 @@ export const InstallProgressDialog: React.FC<InstallProgressDialogProps> = ({
         )}
 
         {progress.finished ? (
-          <div className="space-y-3 text-center">
-            <p className="text-sm text-slate-600 leading-relaxed">
+          <div className="space-y-3 text-center" role="status">
+            <p className={`text-sm leading-relaxed ${TEXT_SECONDARY_CLASS}`}>
               {t(installKey('progress.ready'))}
             </p>
             {progress.warnings?.length ? (
               <p className="text-sm text-amber-700 leading-relaxed">
-                {progress.warnings.join(' ')}
+                <bdi>{progress.warnings.join(' ')}</bdi>
               </p>
             ) : null}
-            <AppButton intent="primary" onClick={onGoHome}>
-              {t(installKey('progress.goHome'))}
-            </AppButton>
           </div>
         ) : progress.error ? (
-          <div className="space-y-3 text-center">
-            <p className="text-sm text-rose-700 leading-relaxed">{progress.error}</p>
-            <AppButton intent="secondary" onClick={onClose}>
-              {t(installKey('progress.close'))}
-            </AppButton>
+          <div className="space-y-2 text-center" role="alert">
+            <p className="text-sm text-rose-700 leading-relaxed"><bdi>{progress.error}</bdi></p>
+            <p className={`text-xs ${TEXT_SECONDARY_CLASS}`}>{t(installKey('progress.failedHint'))}</p>
           </div>
         ) : (
-          <p className="text-center text-sm text-slate-500 leading-relaxed">
+          <p className={`text-center text-sm leading-relaxed ${TEXT_MUTED_CLASS}`} role="status">
             {t(installKey('progress.applying'))}
           </p>
         )}
 
-        <ul className="w-full space-y-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-2.5">
+        <ul className="w-full space-y-2">
           {progress.steps.map((step) => (
             <li key={step.id} className="flex items-center gap-2.5 text-xs leading-snug">
               <StepStatusIcon status={step.status} />
               <span
                 className={cn(
-                  step.status === 'done' && 'text-slate-700',
-                  step.status === 'running' && 'font-medium text-indigo-700',
+                  step.status === 'done' && TEXT_DEFAULT_CLASS,
+                  step.status === 'running' && 'font-semibold text-indigo-700',
                   step.status === 'warning' && 'text-amber-700',
                   step.status === 'error' && 'text-rose-700',
-                  step.status === 'pending' && 'text-slate-400',
+                  step.status === 'pending' && TEXT_MUTED_CLASS,
                 )}
               >
                 {step.label}

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ImageIcon, Link2, Plus, Trash2, X } from 'lucide-react';
-import { useCultureT } from '../../../core/culture/CultureContext';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import {
   normalizeDashboardHomeShortcutPath,
@@ -30,6 +30,14 @@ import {
   type DashboardShortcutTarget,
 } from '../dashboardShortcutPicker';
 import { useDashboardShortcutTargets } from '../hooks/useDashboardShortcutTargets';
+import {
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type DashboardAddShortcutModalProps = {
   open: boolean;
@@ -46,7 +54,7 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
   onClose,
   onAdd,
 }) => {
-  const t = useCultureT();
+  const t = useOptionalCultureT();
   const targets = useDashboardShortcutTargets();
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -156,7 +164,13 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
   return (
     <CreateEditModalShell
       size="maximized"
-      title={t('dashboard.myShortcuts.addLink')}
+      ariaLabel={t('dashboard.myShortcuts.addLink')}
+      title={(
+        <span className="flex items-center gap-2">
+          <Link2 className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden />
+          {t('dashboard.myShortcuts.addLink')}
+        </span>
+      )}
       gradient={false}
       shellClassName="flex min-h-0 flex-col overflow-hidden"
       bodyOuterClassName="flex min-h-0 flex-1 flex-col overflow-hidden"
@@ -165,20 +179,20 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
       onBackdropClick={resetAndClose}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={resetAndClose}>
+          <AppButton intent="cancel" size="sm" onClick={resetAndClose}>
             <X className="h-3.5 w-3.5" />
             {t('actions.cancel')}
           </AppButton>
-          <AppButton intent="primary" onClick={handleSubmit} disabled={!canSubmit}>
+          <AppButton intent="primary" size="sm" onClick={handleSubmit} disabled={!canSubmit}>
             <Plus className="h-3.5 w-3.5" />
             {t('dashboard.myShortcuts.addLink')}
           </AppButton>
         </>
       )}
     >
-      <div className="flex h-full min-h-0 flex-1">
-        <aside className="flex w-[min(22rem,38%)] shrink-0 flex-col border-e border-slate-200">
-          <div className="shrink-0 border-b border-slate-200 px-3 py-2">
+      <div className="flex h-full min-h-0 flex-1 flex-col sm:flex-row">
+        <aside className={cn('flex max-h-64 w-full shrink-0 flex-col border-b sm:max-h-none sm:w-1/3 sm:border-b-0 sm:border-e', BORDER_DEFAULT_CLASS)}>
+          <div className={cn('shrink-0 border-b px-3 py-2', BORDER_DEFAULT_CLASS)}>
             <AppSearchBox
               value={search}
               onChange={setSearch}
@@ -188,7 +202,7 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
             <div className="mb-3">
-              <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <p className={cn('px-2 pb-1 text-xs font-semibold', TEXT_MUTED_CLASS)}>
                 {t('dashboard.myShortcuts.customLink')}
               </p>
               <NativeButton
@@ -196,26 +210,26 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
                 aria-label={t('dashboard.myShortcuts.customLink')}
                 aria-pressed={isFreeForm}
                 className={cn(
-                  'flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-start transition-colors',
+                  'flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2 text-start transition-colors',
                   isFreeForm
                     ? 'bg-indigo-50 text-indigo-950'
-                    : 'text-slate-800 hover:bg-slate-50',
+                    : cn('hover:bg-slate-50', TEXT_STRONG_CLASS),
                 )}
                 onClick={selectFreeForm}
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white">
-                  <Link2 className={cn('h-4 w-4', isFreeForm ? 'text-indigo-700' : 'text-slate-600')} />
+                <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-md border', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
+                  <Link2 className={cn('h-4 w-4', isFreeForm ? 'text-indigo-700' : TEXT_SECONDARY_CLASS)} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{t('dashboard.myShortcuts.customLink')}</span>
-                  <span className="block truncate text-[10px] text-slate-500">{t('dashboard.myShortcuts.pathHint')}</span>
+                  <span className="block truncate text-sm font-normal">{t('dashboard.myShortcuts.customLink')}</span>
+                  <span className={cn('block truncate text-xs', TEXT_MUTED_CLASS)}>{t('dashboard.myShortcuts.pathHint')}</span>
                 </span>
               </NativeButton>
             </div>
             {groupedTargets.map((group) => (
               <div key={group.heading ?? '__ungrouped'} className="mb-3 last:mb-0">
                 {group.heading ? (
-                  <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <p className={cn('px-2 pb-1 text-xs font-semibold', TEXT_MUTED_CLASS)}>
                     {group.heading === DASHBOARD_SHORTCUT_OTHER_GROUP
                       ? t('dashboard.myShortcuts.otherPages')
                       : group.heading}
@@ -231,22 +245,22 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
                         aria-label={target.label}
                         aria-pressed={isSelected}
                         className={cn(
-                          'flex w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-start transition-colors',
+                          'flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2 text-start transition-colors',
                           isSelected
                             ? 'bg-indigo-50 text-indigo-950'
-                            : 'text-slate-800 hover:bg-slate-50',
+                            : cn('hover:bg-slate-50', TEXT_STRONG_CLASS),
                         )}
                         onClick={() => selectTarget(target)}
                       >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white">
+                        <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-md border', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
                           <NavigationIcon
                             iconRef={target.icon}
-                            className={cn('h-4 w-4', isSelected ? 'text-indigo-700' : 'text-slate-600')}
+                            className={cn('h-4 w-4', isSelected ? 'text-indigo-700' : TEXT_SECONDARY_CLASS)}
                           />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{target.label}</span>
-                          <span className="block truncate font-mono text-[10px] text-slate-500">{target.path}</span>
+                          <span className="block truncate text-sm font-normal">{target.label}</span>
+                          <span className={cn('block truncate font-mono text-xs', TEXT_MUTED_CLASS)}><bdi dir="ltr">{target.path}</bdi></span>
                         </span>
                       </NativeButton>
                     );
@@ -255,14 +269,14 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
               </div>
             ))}
             {filteredTargets.length === 0 ? (
-              <p className="px-2 py-10 text-center text-sm text-slate-400">
+              <p className={cn('px-2 py-10 text-center text-sm', TEXT_MUTED_CLASS)}>
                 {t('dashboard.myShortcuts.noMatchingPages')}
               </p>
             ) : null}
           </div>
         </aside>
 
-        <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-[15px]">
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4">
           {isFreeForm || selectedTarget ? (
             <form
               className="flex flex-col gap-4"
@@ -274,7 +288,6 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
               <FormSection
                 title={t('dashboard.myShortcuts.appearance')}
                 hint={t('dashboard.myShortcuts.appearanceHint')}
-                tone="indigo"
               >
                 <div className={resolveFormFieldPairGridClass(true)}>
                   <FormField
@@ -297,14 +310,14 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
                     hint={t('dashboard.myShortcuts.iconHint')}
                   >
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white">
+                      <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-md border', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
                         {icon.trim() || selectedTarget?.icon ? (
                           <NavigationIcon
                             iconRef={icon || selectedTarget?.icon}
-                            className="h-4 w-4 text-slate-700"
+                            className={cn('h-4 w-4', TEXT_DEFAULT_CLASS)}
                           />
                         ) : (
-                          <Link2 className="h-4 w-4 text-slate-500" aria-hidden />
+                          <Link2 className={cn('h-4 w-4', TEXT_MUTED_CLASS)} aria-hidden />
                         )}
                       </span>
                       <AppButton
@@ -316,7 +329,7 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
                         onClick={() => setIconPickerOpen(true)}
                       >
                         <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                        <span className="truncate font-mono text-[11px] leading-none">
+                        <span className={cn('truncate text-xs', icon.trim() && 'font-mono')}>
                           {icon.trim()
                             ? formatNavigationIconRefLabel(icon)
                             : t('dashboard.myShortcuts.chooseIcon')}
@@ -330,8 +343,6 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
               {isFreeForm ? (
                 <FormSection
                   title={t('dashboard.myShortcuts.path')}
-                  hint={t('dashboard.myShortcuts.pathHint')}
-                  tone="cyan"
                   divided
                 >
                   <FormField
@@ -345,16 +356,16 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
                       value={freePath}
                       ariaLabel={t('dashboard.myShortcuts.path')}
                       onChange={(event) => setFreePath(event.target.value)}
-                      autoDir={false}
+                      dir="ltr"
                       isInvalid={Boolean(freePath.trim() && !normalizedFreePath)}
                     />
                   </FormField>
                   {freePath.trim() && !normalizedFreePath ? (
-                    <p className="text-xs text-rose-600">{t('dashboard.myShortcuts.pathInvalid')}</p>
+                    <p role="alert" className="text-xs text-rose-600">{t('dashboard.myShortcuts.pathInvalid')}</p>
                   ) : null}
                   {normalizedFreePath ? (
                     <FormField label={t('dashboard.myShortcuts.preview')}>
-                      <p className="truncate rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-[11px] text-slate-600" dir="ltr">
+                      <p className={cn('truncate rounded-md border bg-slate-50 px-2.5 py-1.5 font-mono text-xs', BORDER_DEFAULT_CLASS, TEXT_SECONDARY_CLASS)} dir="ltr">
                         {normalizedFreePath}
                       </p>
                     </FormField>
@@ -364,7 +375,6 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
               <FormSection
                 title={t('dashboard.myShortcuts.parameters')}
                 hint={t('dashboard.myShortcuts.parametersHint')}
-                tone="cyan"
                 divided
               >
                 {selectedTarget.itemMode === 'edit' ? (
@@ -377,7 +387,7 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
                       value={itemSlug}
                       ariaLabel={t('dashboard.myShortcuts.recordKey')}
                       onChange={(event) => setItemSlug(event.target.value)}
-                      autoDir={false}
+                      dir="ltr"
                     />
                   </FormField>
                 ) : null}
@@ -391,7 +401,7 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
                       value={itemSlug}
                       ariaLabel={t('dashboard.myShortcuts.extraPath')}
                       onChange={(event) => setItemSlug(event.target.value)}
-                      autoDir={false}
+                      dir="ltr"
                     />
                   </FormField>
                 ) : null}
@@ -404,10 +414,11 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
                       <UiInput
                         size="sm"
                         value={row.key}
+                        ariaLabel={t('dashboard.myShortcuts.queryName')}
                         onChange={(event) => setQueryRows((current) => current.map((item) => (
                           item.id === row.id ? { ...item, key: event.target.value } : item
                         )))}
-                        autoDir={false}
+                        dir="ltr"
                       />
                     </FormField>
                     <FormField
@@ -417,6 +428,7 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
                       <UiInput
                         size="sm"
                         value={row.value}
+                        ariaLabel={t('dashboard.myShortcuts.queryValue')}
                         onChange={(event) => setQueryRows((current) => current.map((item) => (
                           item.id === row.id ? { ...item, value: event.target.value } : item
                         )))}
@@ -454,19 +466,19 @@ export const DashboardAddShortcutModal: React.FC<DashboardAddShortcutModalProps>
                 <FormField
                   label={t('dashboard.myShortcuts.preview')}
                 >
-                  <p className="truncate rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-[11px] text-slate-600" dir="ltr">
+                  <p className={cn('truncate rounded-md border bg-slate-50 px-2.5 py-1.5 font-mono text-xs', BORDER_DEFAULT_CLASS, TEXT_SECONDARY_CLASS)} dir="ltr">
                     {previewPath}
                   </p>
                 </FormField>
               </FormSection>
               ) : null}
-              <button type="submit" className="sr-only" disabled={!canSubmit} tabIndex={-1}>
+              <NativeButton type="submit" className="sr-only" disabled={!canSubmit} tabIndex={-1}>
                 {t('dashboard.myShortcuts.addLink')}
-              </button>
+              </NativeButton>
             </form>
           ) : (
             <div className="flex h-full min-h-[12rem] items-center justify-center">
-              <p className="max-w-sm text-center text-sm text-slate-500">
+              <p className={cn('max-w-sm text-center text-sm', TEXT_MUTED_CLASS)}>
                 {t('dashboard.myShortcuts.selectPageHint')}
               </p>
             </div>

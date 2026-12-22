@@ -203,7 +203,7 @@ export const TestConsolePanel: React.FC<TestConsolePanelProps> = ({
                 <div className={cn('space-y-1 font-mono text-[10px] text-slate-600', output ? 'border-t border-slate-200/60 pt-3' : '')}>
                   {traceLogs.map((log) => (
                     <div key={log.id} className="flex items-start gap-4">
-                      <span className="text-slate-400 leading-normal shrink-0">{log.time}</span>
+                      <span className="text-slate-500 leading-normal shrink-0">{log.time}</span>
                       <span
                         className={cn(
                           'font-semibold',

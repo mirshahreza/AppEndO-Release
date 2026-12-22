@@ -97,7 +97,6 @@ export const PortalBrandFields: React.FC<PortalBrandFieldsProps> = ({
   <FormSection
     title={labels.section}
     hint={labels.helper}
-    ink="complement"
     divided={divided}
     className={disabled ? 'opacity-60' : undefined}
   >

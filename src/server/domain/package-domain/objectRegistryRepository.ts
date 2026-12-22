@@ -2,6 +2,7 @@ import fs from 'fs';
 import { atomicWriteText, packageDirs } from '../../../core/packages/PackageFileStore';
 import { objectRegistryPath } from './storage';
 import type { PluginObjectRegistry } from './types';
+import { bumpPackageApiRouteCache } from './packageApiRouteCacheStamp';
 
 export function readObjectRegistry(packageId: string): PluginObjectRegistry | null {
   const p = objectRegistryPath(packageId);
@@ -16,6 +17,7 @@ export function readObjectRegistry(packageId: string): PluginObjectRegistry | nu
 export function writeObjectRegistry(registry: PluginObjectRegistry): void {
   fs.mkdirSync(packageDirs.objects, { recursive: true });
   atomicWriteText(objectRegistryPath(registry.packageId), JSON.stringify(registry, null, 2));
+  bumpPackageApiRouteCache();
 }
 
 export function removeObjectRegistry(packageId: string): void {
@@ -23,6 +25,7 @@ export function removeObjectRegistry(packageId: string): void {
   if (fs.existsSync(p)) {
     fs.rmSync(p, { force: true });
   }
+  bumpPackageApiRouteCache();
 }
 
 export function listInstalledObjectRegistriesForConflictScan(

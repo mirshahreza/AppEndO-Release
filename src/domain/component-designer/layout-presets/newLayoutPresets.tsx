@@ -202,7 +202,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'dashboard-kpi',
     title: 'Dashboard KPIs',
-    description: 'Alias of KPI Metrics Grid — four real stat-trend cards with export action.',
+    description: 'Four metric cards with trends and an export button.',
     icon: <ShieldCheck className="h-4 w-4" />,
     category: 'dashboard',
     categories: ['dashboard', 'app'],
@@ -210,7 +210,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'dashboard-viz-kit',
     title: 'Dashboard Kit',
-    description: 'Charts, sparkline, and kanban with sample data (CD-O37).',
+    description: 'Charts, a sparkline, and a kanban board with sample data.',
     icon: <LayoutDashboard className="h-4 w-4" />,
     category: 'dashboard',
     categories: ['dashboard', 'app'],
@@ -218,7 +218,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'pricing-cards',
     title: 'Pricing Cards',
-    description: 'Three-tier pricing plans with CTA actions.',
+    description: 'Three pricing plans, each with a button.',
     icon: <RectangleEllipsis className="h-4 w-4" />,
     category: 'landing',
   },
@@ -383,7 +383,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'command-center',
     title: 'Command Center',
-    description: 'Ops-style shell with status and action areas.',
+    description: 'Operations page with status and action areas.',
     icon: <PanelTop className="h-4 w-4" />,
     category: 'app',
   },
@@ -426,7 +426,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'social-proof-strip',
     title: 'Social Proof Strip',
-    description: 'Trusted-by logos and highlight quote row.',
+    description: 'Customer logos and a highlighted quote.',
     icon: <ShieldCheck className="h-4 w-4" />,
     category: 'landing',
   },
@@ -455,7 +455,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'mobile-app-promo',
     title: 'Mobile App Promo',
-    description: 'Phone mockup hero with store call-to-actions.',
+    description: 'Phone picture with app store buttons.',
     icon: <Smartphone className="h-4 w-4" />,
     category: 'landing',
   },
@@ -469,7 +469,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'metrics-sidebar',
     title: 'Metrics Sidebar',
-    description: 'Report view with KPI rail beside main chart.',
+    description: 'Report with a metrics column beside the main chart.',
     icon: <PanelLeft className="h-4 w-4" />,
     category: 'dashboard',
     categories: ['dashboard', 'content'],
@@ -477,7 +477,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'auth-login',
     title: 'Auth Login Form',
-    description: 'Sign-in card with email, password, remember me, and submit binding.',
+    description: 'Sign-in card with email, password, and remember me.',
     icon: <LogIn className="h-4 w-4" />,
     category: 'forms',
     categories: ['forms', 'app'],
@@ -485,7 +485,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'auth-signup',
     title: 'Auth Sign Up Form',
-    description: 'Registration form with profile fields and binding-ready submit.',
+    description: 'Registration form with profile fields.',
     icon: <UserPlus className="h-4 w-4" />,
     category: 'forms',
     categories: ['forms', 'app'],
@@ -500,7 +500,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'pricing-tier-featured',
     title: 'Featured Pricing Tier',
-    description: 'Single highlighted plan card with feature list and upgrade CTA.',
+    description: 'Single highlighted plan card with a feature list and an upgrade button.',
     icon: <BadgeDollarSign className="h-4 w-4" />,
     category: 'landing',
     categories: ['landing', 'content'],
@@ -508,7 +508,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'master-detail-header',
     title: 'Master Detail Page',
-    description: 'Header, detail form, and related records grid — binding-ready.',
+    description: 'Header, detail form, and a grid of related records.',
     icon: <LayoutDashboard className="h-4 w-4" />,
     category: 'app',
     categories: ['app', 'dashboard'],
@@ -516,7 +516,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'user-account-settings',
     title: 'User Account Settings',
-    description: 'Tabbed profile and password sections with binding-ready save form.',
+    description: 'Profile and password tabs with a save form.',
     icon: <UserCog className="h-4 w-4" />,
     category: 'forms',
     categories: ['forms', 'app'],
@@ -532,7 +532,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'crud-collection-page',
     title: 'CRUD Collection Page',
-    description: 'Binding-ready list grid with create modal form scaffold.',
+    description: 'List grid with a create form in a dialog.',
     icon: <LayoutGrid className="h-4 w-4" />,
     category: 'app',
     categories: ['app', 'forms', 'dashboard'],
@@ -540,7 +540,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'not-found-error-pages',
     title: '404 & Error Pages',
-    description: 'shell.not-found and shell.error-page layouts ready for portal wiring.',
+    description: 'Not found and error page layouts for a portal.',
     icon: <TriangleAlert className="h-4 w-4" />,
     category: 'app',
     categories: ['app', 'content'],
@@ -548,7 +548,7 @@ export const NEW_LAYOUT_PRESETS: NewLayoutPreset[] = [
   {
     id: 'advanced-search-results',
     title: 'Advanced Search Results',
-    description: 'Entity picker, filters, and data-grid results — binding-ready.',
+    description: 'Record type picker, filters, and a results grid.',
     icon: <Search className="h-4 w-4" />,
     category: 'app',
     categories: ['app', 'dashboard', 'forms'],

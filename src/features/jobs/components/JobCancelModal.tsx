@@ -1,14 +1,14 @@
 import React from 'react';
 import { Ban } from 'lucide-react';
-import { ConfirmDialogShell } from '../../../shared/ui';
+import { ConfirmDialogShell, DestructiveConfirmBody } from '../../../shared/ui';
 import type { JobGridRow } from '../../../shared/api/contracts/jobs/types';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { operationsKey } from '../../../core/culture/translations/cultureKeyHelpers';
-import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 
 type JobCancelModalProps = {
   job: JobGridRow | null;
   cancelError: string | null;
+  isCancelling?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 };
@@ -16,6 +16,7 @@ type JobCancelModalProps = {
 export const JobCancelModal: React.FC<JobCancelModalProps> = ({
   job,
   cancelError,
+  isCancelling = false,
   onCancel,
   onConfirm,
 }) => {
@@ -30,17 +31,19 @@ export const JobCancelModal: React.FC<JobCancelModalProps> = ({
       icon={<Ban className="h-4 w-4" />}
       onClose={onCancel}
       onConfirm={onConfirm}
-      cancelLabel={t(operationsKey('common.dismiss'))}
+      cancelLabel={t(operationsKey('jobs.cancel.keep'))}
       confirmLabel={t(operationsKey('jobs.cancel.confirm'))}
+      confirmIcon={<Ban className="h-3.5 w-3.5" />}
+      confirmingLabel={t(operationsKey('jobs.cancel.busy'))}
+      isConfirming={isCancelling}
       error={cancelError}
     >
-      <>
-        {interpolateOperationsTemplate(t(operationsKey('jobs.cancel.message')), {
-          id: `#${job.id}`,
-          title: job.title,
-        })}
-        {job.status === 'running' ? ` ${t(operationsKey('jobs.cancel.runningNote'))}` : null}
-      </>
+      <DestructiveConfirmBody
+        question={t(operationsKey('jobs.cancel.message'))}
+        warning={job.status === 'running' ? t(operationsKey('jobs.cancel.runningNote')) : null}
+        entityName={job.title}
+        entityDetail={`#${job.id}`}
+      />
     </ConfirmDialogShell>
   );
 };

@@ -33,8 +33,6 @@ Refresh this table from `src/config/platform-registry/navigation/studio.json` + 
 | 21 | `platform-navigations` | `/us/studio/platform-navigations` | T0–T2 | PASS | |
 | 22 | `file-manager` | `/us/studio/file-manager` | T0–T2 | PASS | |
 | 23 | `git` | `/us/studio/git` | T0–T2 | PASS | |
-| 24 | `workbooks` | `/us/studio/workbooks` | T0–T3 | PASS | T3 edit/new OK |
-| 25 | `my-workbooks` | `/us/studio/my-workbooks` | T0–T2 | PASS | |
 | 26 | `workflows` | `/us/studio/workflows` | T0–T3 | PASS | T3 edit/new OK |
 | 27 | `work-items` | `/us/studio/work-items` | T0–T2 | PASS | |
 | 28 | `idea-foundry` | `/us/studio/idea-foundry` | T0–T3 | PASS | T3 edit/new OK |

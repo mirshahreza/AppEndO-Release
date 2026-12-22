@@ -169,7 +169,10 @@ export const UiEchartsHost = React.forwardRef<UiEchartsHandle, UiEchartsHostProp
   readyRef.current = onChartReady;
   setOptionRef.current = { notMerge, replaceMerge, lazyUpdate, silent };
 
-  const applyOption = React.useCallback((instance: EChartsType, next: EChartsOption) => {
+  const applyOption = React.useCallback((instance: EChartsType, option: EChartsOption) => {
+    // Canvas text cannot inherit a CSS font, so hand the chart the font of the page around it.
+    const fontFamily = hostRef.current ? getComputedStyle(hostRef.current).fontFamily : '';
+    const next = fontFamily ? { ...option, textStyle: { fontFamily, ...option.textStyle } } : option;
     const flags = compactRecord(setOptionRef.current);
     try {
       instance.setOption(next, flags);
@@ -294,6 +297,8 @@ export const UiEchartsHost = React.forwardRef<UiEchartsHandle, UiEchartsHostProp
     <div
       ref={hostRef}
       role="img"
+      // ECharts measures and places its text left-to-right; an inherited rtl makes the legend overlap.
+      dir="ltr"
       aria-label={ariaLabel}
       data-chart-engine="echarts"
       data-chart-type={chartType}

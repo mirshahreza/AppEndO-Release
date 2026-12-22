@@ -16,8 +16,16 @@ import {
   CreateEditModalShell,
   DestructiveConfirmBody,
   FormField,
+  QueryErrorPanel,
   UiInput,
 } from '../../../shared/ui';
+import { cn } from '../../../lib/utils';
+import {
+  BORDER_DEFAULT_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 /**
  * #31 decision 22 — My assistant memory, opened from the chat panel header: what the assistant
@@ -51,6 +59,7 @@ export const MyAssistantMemoryDialog: React.FC<{ open: boolean; onClose: () => v
   const clearMutation = useClearMyAssistantMemoryMutation();
   const [draft, setDraft] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
 
   if (!open) return null;
@@ -61,7 +70,7 @@ export const MyAssistantMemoryDialog: React.FC<{ open: boolean; onClose: () => v
 
   const handleAdd = async () => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || addMutation.isPending) return;
     setMessage(null);
     try {
       await addMutation.mutateAsync(text);
@@ -73,45 +82,55 @@ export const MyAssistantMemoryDialog: React.FC<{ open: boolean; onClose: () => v
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setMessage(null);
+    setDeleteError(null);
     try {
       if (deleteTarget.kind === 'all') {
         await clearMutation.mutateAsync();
       } else {
         await deleteMutation.mutateAsync(deleteTarget.item.id);
       }
+      setDeleteTarget(null);
     } catch {
-      setMessage(t('endo.myMemory.error.deleteFailed'));
+      setDeleteError(t('endo.myMemory.error.deleteFailed'));
     }
-    setDeleteTarget(null);
   };
 
-  const closeConfirm = deleting ? () => undefined : () => setDeleteTarget(null);
+  const askDelete = (target: DeleteTarget) => {
+    setDeleteError(null);
+    setDeleteTarget(target);
+  };
 
   return (
     <>
       <CreateEditModalShell
         size="md"
-        title={t('endo.myMemory.title')}
+        ariaLabel={t('endo.myMemory.title')}
+        title={(
+          <span className="flex items-center gap-2">
+            <Brain className="h-4 w-4 shrink-0 text-violet-600" aria-hidden />
+            {t('endo.myMemory.title')}
+          </span>
+        )}
         subtitle={t('endo.myMemory.hint')}
         onClose={onClose}
         onBackdropClick={onClose}
         footer={(
-          <div className="flex items-center justify-between gap-2">
+          <>
             <AppButton
-              intent="destructive"
+              intent="destructive-soft"
               size="sm"
+              className="me-auto"
               disabled={items.length === 0 || deleting}
-              onClick={() => setDeleteTarget({ kind: 'all' })}
+              onClick={() => askDelete({ kind: 'all' })}
             >
               <Trash2 className="h-3.5 w-3.5" />
               {t('endo.myMemory.deleteAll')}
             </AppButton>
-            <AppButton intent="secondary" size="sm" onClick={onClose}>
+            <AppButton intent="cancel" size="sm" onClick={onClose}>
               <X className="h-3.5 w-3.5" />
               {t('endo.myMemory.close')}
             </AppButton>
-          </div>
+          </>
         )}
       >
         <div className="flex w-full min-w-0 flex-col gap-3">
@@ -146,23 +165,27 @@ export const MyAssistantMemoryDialog: React.FC<{ open: boolean; onClose: () => v
           </FormField>
           {message ? <p role="alert" className="text-xs text-rose-600">{message}</p> : null}
           {listQuery.isLoading ? (
-            <p className="flex items-center gap-2 text-xs text-slate-500">
+            <p className={cn('flex items-center gap-2 text-xs', TEXT_MUTED_CLASS)}>
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
               {t('endo.myMemory.loading')}
             </p>
           ) : listQuery.isError ? (
-            <p role="alert" className="text-xs text-rose-600">{t('endo.myMemory.loadFailed')}</p>
+            <QueryErrorPanel
+              message={t('endo.myMemory.loadFailed')}
+              onRetry={() => { void listQuery.refetch(); }}
+              isRetrying={listQuery.isFetching}
+            />
           ) : items.length === 0 ? (
-            <p className="flex items-center gap-2 text-xs text-slate-500">
+            <p className={cn('flex items-center gap-2 text-xs', TEXT_MUTED_CLASS)}>
               <Brain className="h-3.5 w-3.5 text-violet-500" aria-hidden />
               {t('endo.myMemory.empty')}
             </p>
           ) : (
             <>
-              <p className="text-[11px] text-slate-500">
+              <p className={cn('text-xs', TEXT_MUTED_CLASS)}>
                 {t('endo.myMemory.count').replace('{count}', String(items.length)).replace('{limit}', String(limit))}
               </p>
-              <ul className="flex flex-col divide-y divide-slate-100 rounded border border-slate-200" data-testid="my-memory-list">
+              <ul className={cn('flex flex-col divide-y rounded border', DIVIDE_SUBTLE_CLASS, BORDER_DEFAULT_CLASS)} data-testid="my-memory-list">
                 {items.map((item) => (
                   <li key={item.id} className="flex items-start gap-2 px-3 py-2" data-testid="my-memory-row">
                     {item.source === 'user' ? (
@@ -171,20 +194,20 @@ export const MyAssistantMemoryDialog: React.FC<{ open: boolean; onClose: () => v
                       <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-600" aria-hidden />
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="break-words text-sm text-slate-800" dir="auto">{item.text}</p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className={cn('break-words text-sm', TEXT_STRONG_CLASS)} dir="auto">{item.text}</p>
+                      <p className={cn('text-xs', TEXT_MUTED_CLASS)}>
                         {item.source === 'user' ? t('endo.myMemory.sourceUser') : t('endo.myMemory.sourceAssistant')}
                         {' · '}
-                        {formatDate(item.updatedAt)}
+                        <bdi dir="ltr">{formatDate(item.updatedAt)}</bdi>
                       </p>
                     </div>
                     <AppButton
                       intent="secondary"
                       size="icon-sm"
-                      aria-label={t('endo.myMemory.delete')}
+                      aria-label={t('endo.myMemory.deleteNamed').replace('{text}', () => item.text)}
                       title={t('endo.myMemory.delete')}
                       disabled={deleting}
-                      onClick={() => setDeleteTarget({ kind: 'one', item })}
+                      onClick={() => askDelete({ kind: 'one', item })}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-rose-600" />
                     </AppButton>
@@ -201,21 +224,13 @@ export const MyAssistantMemoryDialog: React.FC<{ open: boolean; onClose: () => v
           title={deleteTarget.kind === 'all' ? t('endo.myMemory.deleteAllTitle') : t('endo.myMemory.deleteTitle')}
           icon={<Trash2 className="h-4 w-4" />}
           confirmIntent="destructive"
-          closeOnEscape={!deleting}
-          onClose={closeConfirm}
-          onBackdropClick={closeConfirm}
-          footer={(
-            <>
-              <AppButton intent="cancel" size="sm" disabled={deleting} onClick={() => setDeleteTarget(null)}>
-                <X className="h-3.5 w-3.5" />
-                {t('endo.myMemory.cancel')}
-              </AppButton>
-              <AppButton intent="destructive" size="sm" disabled={deleting} onClick={() => { void handleDelete(); }}>
-                <Trash2 className="h-3.5 w-3.5" />
-                {deleteTarget.kind === 'all' ? t('endo.myMemory.deleteAll') : t('endo.myMemory.delete')}
-              </AppButton>
-            </>
-          )}
+          cancelLabel={t('endo.myMemory.cancel')}
+          confirmLabel={deleteTarget.kind === 'all' ? t('endo.myMemory.deleteAll') : t('endo.myMemory.delete')}
+          confirmingLabel={t('actions.deleting')}
+          isConfirming={deleting}
+          error={deleteError}
+          onConfirm={() => { void handleDelete(); }}
+          onClose={() => setDeleteTarget(null)}
         >
           <DestructiveConfirmBody
             question={deleteTarget.kind === 'all' ? t('endo.myMemory.deleteAllQuestion') : t('endo.myMemory.deleteQuestion')}

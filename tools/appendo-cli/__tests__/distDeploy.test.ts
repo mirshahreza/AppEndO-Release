@@ -103,7 +103,7 @@ describe('dist deployment', () => {
       distRoot: dist,
       serverRoot: server,
       version: '0.0.51',
-      migrations: [{ id: 'hawiety/0002.sql', packageId: 'hawiety', sql: '-- incompatible\nDROP TABLE members;\n' }],
+      migrations: [{ id: 'shop/0002.sql', packageId: 'shop', sql: '-- incompatible\nDROP TABLE members;\n' }],
     });
     expect(result.result).toBe('incompatible-stopped');
     expect(fs.existsSync(path.join(server, 'updating.html'))).toBe(true);
@@ -123,10 +123,10 @@ describe('dist deployment', () => {
       version: '0.0.51',
       migrations: [
         { id: 'platform/0001.sql', packageId: 'platform', sql: 'ALTER TABLE app ADD COLUMN note text;\n' },
-        { id: 'hawiety/0002.sql', packageId: 'hawiety', sql: 'ALTER TABLE members ADD COLUMN note text;\n' },
+        { id: 'shop/0002.sql', packageId: 'shop', sql: 'ALTER TABLE members ADD COLUMN note text;\n' },
       ],
       failMigration: (migration) => {
-        if (migration.id === 'hawiety/0002.sql') throw new Error('disk full');
+        if (migration.id === 'shop/0002.sql') throw new Error('disk full');
       },
     });
     expect(result.result).toBe('reactivated');
@@ -147,23 +147,23 @@ describe('dist deployment', () => {
     expect(fs.readFileSync(path.join(server, 'deployment-log.jsonl'), 'utf8')).toContain('"reactivated":false');
   });
 
-  it('installs Hawiety, CMS, Remote Hubs, and Voting on a fresh server', () => {
+  it('installs Shop, Blog, Desk, and Survey on a fresh server', () => {
     const root = makeRoot();
     const dist = path.join(root, 'dist');
     const server = path.join(root, 'server');
     writeRelease(dist, '0.0.50');
     fs.writeFileSync(path.join(dist, 'releases', '0.0.50', 'default-packages.json'), `${JSON.stringify({
-      product: 'hawiety',
+      product: 'shop',
       packages: [
-        { id: 'hawiety', version: '0.3.34' },
-        { id: 'cms', version: '0.1.0' },
-        { id: 'remote-hubs', version: '1.0.6' },
-        { id: 'voting', version: '0.1.0' },
+        { id: 'shop', version: '0.3.34' },
+        { id: 'blog', version: '0.1.0' },
+        { id: 'desk', version: '1.0.6' },
+        { id: 'survey', version: '0.1.0' },
       ],
     })}\n`);
     const result = deployDistRelease({ distRoot: dist, serverRoot: server, version: '0.0.50' });
     expect(result.result).toBe('success');
-    for (const id of ['hawiety', 'cms', 'remote-hubs', 'voting']) {
+    for (const id of ['shop', 'blog', 'desk', 'survey']) {
       const state = JSON.parse(fs.readFileSync(
         path.join(server, 'packages-storage', 'installed', `${id}.install-state.json`),
         'utf8',
@@ -177,15 +177,15 @@ describe('dist deployment', () => {
     const dist = path.join(root, 'dist');
     const server = path.join(root, 'server');
     writeRelease(dist, '0.0.51');
-    fs.writeFileSync(path.join(dist, 'releases', '0.0.51', 'default-packages.json'), '{"packages":[{"id":"voting","version":"0.1.0"}]}\n');
+    fs.writeFileSync(path.join(dist, 'releases', '0.0.51', 'default-packages.json'), '{"packages":[{"id":"survey","version":"0.1.0"}]}\n');
     seedServer(server, '0.0.50');
     fs.mkdirSync(path.join(server, 'packages-storage', 'installed'), { recursive: true });
     fs.writeFileSync(
-      path.join(server, 'packages-storage', 'installed', 'hawiety.install-state.json'),
-      '{"packageId":"hawiety","status":"installed"}\n',
+      path.join(server, 'packages-storage', 'installed', 'shop.install-state.json'),
+      '{"packageId":"shop","status":"installed"}\n',
     );
     deployDistRelease({ distRoot: dist, serverRoot: server, version: '0.0.51' });
-    expect(fs.existsSync(path.join(server, 'packages-storage', 'installed', 'voting.install-state.json'))).toBe(false);
+    expect(fs.existsSync(path.join(server, 'packages-storage', 'installed', 'survey.install-state.json'))).toBe(false);
     expect(fs.readFileSync(path.join(server, 'packages-storage', 'installed.txt'), 'utf8')).toBe('keep\n');
   });
 

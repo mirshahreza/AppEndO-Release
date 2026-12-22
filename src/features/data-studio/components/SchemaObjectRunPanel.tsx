@@ -1,13 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { OnMount } from '@monaco-editor/react';
-import { Play, Terminal } from 'lucide-react';
-import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
+import { Loader2, Play, Terminal } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { SURFACE_BG_CLASS } from '../../../shared/ui/neutralTones';
+import { MODELER_FLOATING_PANEL_HEADER_CLASS, MODELER_FLOATING_PANEL_TITLE_CLASS } from '../../../shared/data-studio/modelerChipStyles';
 import type { ExecuteDataSourceQueryResult } from '../../../shared/api/contracts/data-sources/executeQuery';
 import { cn } from '../../../lib/utils';
 import { AppButton, DIALOG_PRIMARY_HEADER_SEPARATOR_CLASS, FloatingPanelShell, ICON_ACTION_BUTTON_BASE_CLASS, ICON_ACTION_CONFIRM_CLASS, WorkspaceHorizontalSplitHandle, WORKSPACE_SPLIT_PANEL_KEYS, useWorkspaceHorizontalSplitPanel } from '../../../shared/ui';
 import { MonacoEditorPanel, setupSqlScriptEditorOnMount, SQL_SCRIPT_MONACO_OPTIONS } from '../../../shared/ui/MonacoEditorPanel';
 import { DataSourceQueryResultView } from '../../../shared/data-sources/DataSourceQueryResultView';
-import { DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS } from '../lib/explorerObjectKinds';
+import { formatActionError } from '../lib/dialogMessage';
+import { DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS } from '../lib/explorerObjectKinds';
 import { subscribeSchemaObjectRunF5, isRunPanelShortcutKeyboardEvent } from '../lib/schemaObjectRunF5Shortcut';
 import type { SchemaObjectRunPanelEntry } from '../hooks/useSchemaObjectRunPanelManager';
 
@@ -37,6 +41,7 @@ export const SchemaObjectRunPanel: React.FC<SchemaObjectRunPanelProps> = ({
   onFocus,
   onRun,
 }) => {
+  const t = useOptionalCultureT();
   const containerRef = useRef<HTMLDivElement>(null);
   const [sql, setSql] = useState(panel.context.initialSql);
   const [result, setResult] = useState<ExecuteDataSourceQueryResult | null>(null);
@@ -58,18 +63,22 @@ export const SchemaObjectRunPanel: React.FC<SchemaObjectRunPanelProps> = ({
     setError(null);
   }, [panel.context.initialSql, panel.id]);
 
-  const objectKindSingularLabel = DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS[panel.context.objectKind];
+  const objectKindSingularLabel = t(DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS[panel.context.objectKind]);
   const trimmedSql = sql.trim();
   const canRun = Boolean(trimmedSql) && !isSubmitting;
 
   const panelTitle = useMemo(
-    () => `Run ${objectKindSingularLabel.toLowerCase()} · ${panel.context.objectName} · ${panel.context.dataSourceName}`,
-    [objectKindSingularLabel, panel.context.dataSourceName, panel.context.objectName],
+    () => interpolateOperationsTemplate(t('dataStudio.sqlPanel.runTitle'), {
+      kind: objectKindSingularLabel.toLowerCase(),
+      name: `\u2068${panel.context.objectName}\u2069`,
+      source: `\u2068${panel.context.dataSourceName}\u2069`,
+    }),
+    [objectKindSingularLabel, t, panel.context.dataSourceName, panel.context.objectName],
   );
 
   const handleRun = useCallback(async () => {
     if (!trimmedSql) {
-      setError('SQL statement is required.');
+      setError(t('dataStudio.sqlPanel.sqlRequired'));
       return;
     }
 
@@ -80,12 +89,9 @@ export const SchemaObjectRunPanel: React.FC<SchemaObjectRunPanelProps> = ({
       const nextResult = await onRun(trimmedSql);
       setResult(nextResult);
     } catch (runError) {
-      const message = isApiError(runError)
-        ? formatApiErrorMessage(runError)
-        : (runError instanceof Error ? runError.message : 'Failed to run SQL.');
-      setError(message);
+      setError(formatActionError(runError, t, 'dataStudio.sqlPanel.runFailed'));
     }
-  }, [onRun, trimmedSql]);
+  }, [onRun, t, trimmedSql]);
 
   const isFrontmostRef = useRef(isFrontmost);
   const canRunRef = useRef(canRun);
@@ -113,7 +119,7 @@ export const SchemaObjectRunPanel: React.FC<SchemaObjectRunPanelProps> = ({
 
     editor.addAction({
       id: 'schema-object-run.execute',
-      label: 'Run',
+      label: t('dataStudio.sqlPanel.run'),
       keybindings: [
         monaco.KeyCode.F5,
         monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
@@ -133,7 +139,7 @@ export const SchemaObjectRunPanel: React.FC<SchemaObjectRunPanelProps> = ({
       keydownEvent.stopPropagation();
       triggerPlayFromF5();
     });
-  }, [triggerPlayFromF5]);
+  }, [t, triggerPlayFromF5]);
 
   useEffect(() => subscribeSchemaObjectRunF5({
     shouldHandle: () => {
@@ -176,8 +182,8 @@ export const SchemaObjectRunPanel: React.FC<SchemaObjectRunPanelProps> = ({
         triggerPlayFromF5();
       }}
       borderClassName="border-2 border-sky-200/80"
-      headerClassName="h-9 border-b border-sky-100/80 bg-sky-50/25 px-3"
-      titleClassName="text-xs font-semibold tracking-tight text-sky-950"
+      headerClassName={MODELER_FLOATING_PANEL_HEADER_CLASS}
+      titleClassName={MODELER_FLOATING_PANEL_TITLE_CLASS}
       headerExtra={(
         <div className="flex items-center justify-end" data-floating-panel-drag-exclude>
           <AppButton
@@ -185,12 +191,13 @@ export const SchemaObjectRunPanel: React.FC<SchemaObjectRunPanelProps> = ({
             size="icon-sm"
             className={cn(ICON_ACTION_BUTTON_BASE_CLASS, 'h-7 w-7', ICON_ACTION_CONFIRM_CLASS)}
             disabled={!canRun}
-            aria-label="Run (F5 or Ctrl+Enter)"
-            title="Run (F5 or Ctrl+Enter)"
+            aria-label={t('dataStudio.sqlPanel.runHint')}
+            aria-busy={isSubmitting || undefined}
+            title={t('dataStudio.sqlPanel.runHint')}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={() => { void handleRun(); }}
           >
-            <Play className="h-4 w-4" />
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
           </AppButton>
           <span className={DIALOG_PRIMARY_HEADER_SEPARATOR_CLASS} aria-hidden="true" />
         </div>
@@ -198,7 +205,7 @@ export const SchemaObjectRunPanel: React.FC<SchemaObjectRunPanelProps> = ({
     >
       <div
         ref={containerRef}
-        className={`flex h-full min-h-0 flex-col overflow-hidden !bg-white ${usageHeightSplit.isResizing ? 'select-none' : ''}`}
+        className={cn('flex h-full min-h-0 flex-col overflow-hidden', SURFACE_BG_CLASS, usageHeightSplit.isResizing && 'select-none')}
       >
         <section
           className="min-h-0 overflow-hidden"
@@ -222,7 +229,7 @@ export const SchemaObjectRunPanel: React.FC<SchemaObjectRunPanelProps> = ({
         <WorkspaceHorizontalSplitHandle
           {...usageHeightSplit.splitHandleProps}
           displayClassName="block"
-          title="Drag to resize usage SQL and results panes"
+          title={t('sqlConsole.editor.resizeHandle')}
         />
 
         <section className="flex min-h-0 flex-1 flex-col overflow-hidden" data-floating-panel-drag-exclude>
@@ -230,7 +237,7 @@ export const SchemaObjectRunPanel: React.FC<SchemaObjectRunPanelProps> = ({
             result={result}
             error={error}
             isSubmitting={isSubmitting}
-            idleMessage="Run the usage SQL to see results here."
+            idleMessage={t('dataStudio.sqlPanel.runIdle')}
           />
         </section>
       </div>

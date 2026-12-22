@@ -47,12 +47,16 @@ export const CachePageView: React.FC<CachePageViewProps> = ({ page }) => (
         item={page.viewItem}
         viewValue={page.viewValue}
         isViewLoading={page.isViewLoading}
+        loadFailed={page.viewFailed}
+        onRetry={() => { void page.handleViewItem(page.viewItem!); }}
         onClose={page.closeViewModal}
       />
     )}
 
     {page.showFlushConfirm && (
       <CacheFlushConfirmModal
+        isFlushing={page.isFlushing}
+        error={page.flushError}
         onCancel={page.closeFlushConfirm}
         onConfirm={page.handleEvictAll}
       />

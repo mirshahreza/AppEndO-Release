@@ -9,7 +9,7 @@ import {
   type ReadOnlyAccessTestResult,
 } from '../../../shared/api/contracts/data-sources/types';
 import { useOptionalCultureT } from '../../../core/culture/CultureContext';
-import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
+import { assertMutationAccepted, formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import {
   requestRemoveDataSourceReadOnlyAccess,
   requestSaveDataSourceReadOnlyAccess,
@@ -47,6 +47,9 @@ export type ReadOnlyAccessFormState = {
   configured: boolean;
   hasPassword: boolean;
 };
+
+/** Result of the last save or test, shown inside the data source dialog until the next attempt. */
+export type DataSourceFormFeedback = { type: 'success' | 'error'; message: string };
 
 const EMPTY_READ_ONLY_FORM: ReadOnlyAccessFormState = {
   enabled: false,
@@ -112,8 +115,10 @@ export function useDataSourcesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DataSourceRecord | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [formFeedback, setFormFeedback] = useState<DataSourceFormFeedback | null>(null);
   const [readOnlyForm, setReadOnlyForm] = useState<ReadOnlyAccessFormState>(EMPTY_READ_ONLY_FORM);
   const [readOnlyDirty, setReadOnlyDirty] = useState(false);
   const [testingReadOnly, setTestingReadOnly] = useState(false);
@@ -124,6 +129,8 @@ export function useDataSourcesPage() {
     setReadOnlyDirty(true);
     setReadOnlyTestResult(null);
   }, []);
+
+  const showFormError = (message: string) => setFormFeedback({ type: 'error', message });
 
   const resetReadOnlyForm = (next: ReadOnlyAccessFormState) => {
     setReadOnlyForm(next);
@@ -211,6 +218,7 @@ export function useDataSourcesPage() {
     resetReadOnlyForm(EMPTY_READ_ONLY_FORM);
     setError('');
     setSuccessMessage('');
+    setFormFeedback(null);
     setIsDialogOpen(true);
   };
 
@@ -220,6 +228,7 @@ export function useDataSourcesPage() {
     resetReadOnlyForm(toReadOnlyForm(item));
     setError('');
     setSuccessMessage('');
+    setFormFeedback(null);
     setIsDialogOpen(true);
   };
 
@@ -255,7 +264,7 @@ export function useDataSourcesPage() {
     if (!editingId) return;
     setTestingReadOnly(true);
     setReadOnlyTestResult(null);
-    setError('');
+    setFormFeedback(null);
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), TEST_REQUEST_TIMEOUT_MS);
     try {
@@ -269,7 +278,7 @@ export function useDataSourcesPage() {
       }
       setReadOnlyTestResult(data);
     } catch (caught) {
-      setError(getReadableErrorMessage(caught, t('dataSources.readOnlyAccess.error.test'), t));
+      showFormError(getReadableErrorMessage(caught, t('dataSources.readOnlyAccess.error.test'), t));
     } finally {
       window.clearTimeout(timeoutId);
       setTestingReadOnly(false);
@@ -278,13 +287,12 @@ export function useDataSourcesPage() {
 
   const saveDataSource = async () => {
     if (!form.name.trim()) {
-      setError(t('dataSources.error.nameRequired'));
+      showFormError(t('dataSources.error.nameRequired'));
       return;
     }
 
     setSubmitting(true);
-    setError('');
-    setSuccessMessage('');
+    setFormFeedback(null);
     try {
       const payload = buildSavePayload(form);
 
@@ -308,7 +316,7 @@ export function useDataSourcesPage() {
       setIsDialogOpen(false);
       await refreshList();
     } catch (caught) {
-      setError(isApiError(caught) ? formatApiErrorMessage(caught) : getReadableErrorMessage(caught, t('dataSources.error.save'), t));
+      showFormError(formatDeleteErrorMessage(caught, t, 'dataSources.form.saveFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -316,8 +324,7 @@ export function useDataSourcesPage() {
 
   const testDraftConnectivity = async () => {
     setTestingDraft(true);
-    setError('');
-    setSuccessMessage('');
+    setFormFeedback(null);
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), TEST_REQUEST_TIMEOUT_MS);
 
@@ -328,37 +335,18 @@ export function useDataSourcesPage() {
       }
 
       if (data?.status === 'connected') {
-        setSuccessMessage(`${t('dataSources.test.draftReachable')} ${data?.message || ''}`.trim());
+        setFormFeedback({
+          type: 'success',
+          message: `${t('dataSources.test.draftReachable')} ${data?.message || ''}`.trim(),
+        });
       } else {
-        setError(`${t('dataSources.test.draftUnreachable')} ${data?.message || ''}`.trim());
+        showFormError(`${t('dataSources.test.draftUnreachable')} ${data?.message || ''}`.trim());
       }
     } catch (caught) {
-      setError(getReadableErrorMessage(caught, t('dataSources.test.draftFailed'), t));
-      setSuccessMessage('');
+      showFormError(getReadableErrorMessage(caught, t('dataSources.test.draftFailed'), t));
     } finally {
       window.clearTimeout(timeoutId);
       setTestingDraft(false);
-    }
-  };
-
-  const remove = async (id: string) => {
-    const selected = items.find((item) => item.id === id);
-    if (selected?.isDefault) {
-      setError(t('dataSources.error.defaultCannotDelete'));
-      return;
-    }
-
-    setError('');
-    setSuccessMessage('');
-    try {
-      const { data, response } = await deleteMutation.mutateAsync(id);
-      const mutationError = getMutationError(data, t('dataSources.error.delete'));
-      if (mutationError || !response.ok) {
-        throw new Error(mutationError || t('dataSources.error.delete'));
-      }
-      await refreshList();
-    } catch (caught) {
-      setError(isApiError(caught) ? formatApiErrorMessage(caught) : getReadableErrorMessage(caught, t('dataSources.error.delete'), t));
     }
   };
 
@@ -367,13 +355,29 @@ export function useDataSourcesPage() {
       setError(t('dataSources.error.defaultCannotDelete'));
       return;
     }
+    setDeleteError(null);
     setDeleteTarget(item);
   };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
-    await remove(deleteTarget.id);
+    if (items.find((item) => item.id === deleteTarget.id)?.isDefault) {
+      setDeleteError(t('dataSources.error.defaultCannotDelete'));
+      return;
+    }
+
+    setError('');
+    setSuccessMessage('');
+    setDeleteError(null);
+    try {
+      const { data, response } = await deleteMutation.mutateAsync(deleteTarget.id);
+      assertMutationAccepted(data, response, 'Failed to delete data source.');
+    } catch (caught) {
+      setDeleteError(formatDeleteErrorMessage(caught, t, 'dataSources.error.delete'));
+      return;
+    }
     setDeleteTarget(null);
+    await refreshList();
   };
 
   const cancelDelete = () => setDeleteTarget(null);
@@ -451,7 +455,7 @@ export function useDataSourcesPage() {
   const dismissError = () => setError('');
   const dismissSuccess = () => setSuccessMessage('');
 
-    return {
+  return {
     typeOptions,
     items,
     isError,
@@ -467,8 +471,11 @@ export function useDataSourcesPage() {
     editingId,
     isDialogOpen,
     deleteTarget,
+    deleteError,
+    isDeleting: deleteMutation.isPending,
     error,
     successMessage,
+    formFeedback,
     isSqlite,
     isSqlServer,
     showHost,

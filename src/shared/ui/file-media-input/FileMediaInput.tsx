@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { FileImage, FileUp, RotateCw, Trash2, UploadCloud, X } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { AppButton } from '../AppButton';
 import { UiImageUploadField } from '../UiImageUploadField';
 
@@ -94,6 +95,12 @@ const FileMediaInputCore: React.FC<FileMediaInputProps> = ({
   showPreview = true,
   queueActions = ['remove'],
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
+  const text = (key: string, values: Record<string, number> = {}): string => Object.entries(values).reduce(
+    (line, [name, value]) => line.replace(`{${name}}`, value.toLocaleString(locale)),
+    t(`ui.controls.fileMedia.${key}`),
+  );
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string>();
 
@@ -142,7 +149,7 @@ const FileMediaInputCore: React.FC<FileMediaInputProps> = ({
 
   const chooseButton = (
     <AppButton intent="primary" size="sm" onClick={() => inputRef.current?.click()}>
-      <FileUp className="h-3.5 w-3.5" /> Choose files
+      <FileUp className="h-3.5 w-3.5" /> {text('chooseButton')}
     </AppButton>
   );
 
@@ -158,14 +165,14 @@ const FileMediaInputCore: React.FC<FileMediaInputProps> = ({
           receiveFiles(event.target.files);
           event.target.value = '';
         }}
-        aria-label="Choose local files"
+        aria-label={text('inputAria')}
       />
 
       {preset === 'button' ? (
         <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-4">
           {chooseButton}
           <span className="text-xs text-slate-500">
-            {files.length ? `${files.length} selected` : `Up to ${maxCount} files, ${maxSizeMb} MB each`}
+            {files.length ? text('selectedCount', { count: files.length }) : text('limits', { maxCount, maxSizeMb })}
           </span>
         </div>
       ) : (
@@ -185,7 +192,7 @@ const FileMediaInputCore: React.FC<FileMediaInputProps> = ({
           {showPreview && previewUrl ? (
             <img
               src={previewUrl}
-              alt="Selected local file preview"
+              alt={text('previewAlt')}
               className="mx-auto mb-4 h-32 w-48 rounded-lg object-cover"
             />
           ) : (
@@ -193,15 +200,15 @@ const FileMediaInputCore: React.FC<FileMediaInputProps> = ({
           )}
           <h2 className="text-base font-bold text-slate-900">
             {state === 'rejected'
-              ? 'Some files were rejected'
+              ? text('rejectedTitle')
               : state === 'uploading'
-                ? 'Upload in progress'
+                ? text('uploadingTitle')
                 : state === 'error'
-                  ? 'Upload failed'
-                  : 'Choose files for this record'}
+                  ? text('errorTitle')
+                  : text('chooseTitle')}
           </h2>
           <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-            Files stay in this browser preview. Nothing is uploaded. Maximum {maxCount} files, {maxSizeMb} MB each.
+            {text('limits', { maxCount, maxSizeMb })}
           </p>
           <div className="mt-4">{chooseButton}</div>
         </section>
@@ -209,7 +216,7 @@ const FileMediaInputCore: React.FC<FileMediaInputProps> = ({
 
       {preset === 'queue' && files.length === 0 ? (
         <div className="mt-3 rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-500">
-          No files selected
+          {text('empty')}
         </div>
       ) : null}
 
@@ -220,20 +227,20 @@ const FileMediaInputCore: React.FC<FileMediaInputProps> = ({
               <FileImage className="h-5 w-5 text-emerald-600" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-slate-800">{file.name}</p>
-                <p className="text-xs text-slate-500">{Math.max(1, Math.round(file.size / 1024))} KB · {state}</p>
+                <p className="text-xs text-slate-500">{text('sizeKb', { size: Math.max(1, Math.round(file.size / 1024)) })}</p>
               </div>
               {queueActions.includes('retry') ? (
-                <AppButton aria-label="Retry file" intent="utility" size="sm" onClick={() => onStateChange?.('uploading')}>
+                <AppButton aria-label={text('retry')} intent="utility" size="sm" onClick={() => onStateChange?.('uploading')}>
                   <RotateCw className="h-3.5 w-3.5" />
                 </AppButton>
               ) : null}
               {queueActions.includes('cancel') ? (
-                <AppButton aria-label="Cancel file" intent="utility" size="sm" onClick={() => removeFile(file)}>
+                <AppButton aria-label={text('cancel')} intent="utility" size="sm" onClick={() => removeFile(file)}>
                   <X className="h-3.5 w-3.5" />
                 </AppButton>
               ) : null}
               {queueActions.includes('remove') ? (
-                <AppButton aria-label="Remove file" intent="destructive-soft" size="sm" onClick={() => removeFile(file)}>
+                <AppButton aria-label={text('remove')} intent="destructive-soft" size="sm" onClick={() => removeFile(file)}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </AppButton>
               ) : null}

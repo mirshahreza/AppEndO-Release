@@ -16,7 +16,7 @@ export const ShellHeaderCompactTitleRow: React.FC<ShellHeaderCompactTitleRowProp
   return (
     <div className={ADMIN_SHELL_HEADER_TITLE_ROW_CLASS} data-testid="admin-shell-header-title-row">
       <h1
-        className="w-full truncate text-center text-[15px] font-bold leading-tight tracking-tight text-slate-800"
+        className="w-full truncate text-ink-room text-center text-[15px] font-bold leading-tight tracking-tight text-slate-800"
         title={title}
       >
         {title}

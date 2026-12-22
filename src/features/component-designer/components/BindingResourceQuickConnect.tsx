@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Cable, Link2, Loader2, Plus } from 'lucide-react';
+import { Cable, Link2, Loader2, Plus, RefreshCw } from 'lucide-react';
 import type { DataSourceDefinition, DesignerApiOperationMethod, DesignerBindingDefinitions } from '../../../domain/component-designer/types';
 import { isDefaultGridTemplateFieldList } from '../../../domain/component-designer/designerDataGridColumns';
 import {
@@ -14,11 +14,18 @@ import { fetchEndpointFormFields, fetchEndpointResponseFields } from '../../../s
 import { fetchDesignerDataConnectors } from '../../../shared/api/queries/component-designer-connectors';
 import { useAccessibleApiRoutesQuery } from '../../../shared/api/queries/my-apis';
 import { AppButton } from '../../../shared/ui/AppButton';
-import { AppSurfaceBox } from '../../../shared/ui/AppSurfaceBox';
-import { UiInput, UiSelect } from '../../../shared/ui';
-import { DesignerFieldRow } from './DesignerFieldRow';
+import { FormField, FormSection, UiInput, UiSelect } from '../../../shared/ui';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 import { BindingApiEndpointPicker } from './BindingApiEndpointPicker';
-import { NESTED_LAYER_DIVIDER_CLASS } from '../../../shared/ui/surfaceClasses';
+import {
+  fillWizardTemplate,
+  useWizardText,
+  WizardCode,
+  WizardFacts,
+  WizardLoading,
+  WizardNotice,
+} from './bindingWizardParts';
 
 type BindingResourceQuickConnectProps = {
   bindingDefinitions: DesignerBindingDefinitions;
@@ -34,7 +41,12 @@ type BindingResourceQuickConnectProps = {
   methodFilter?: readonly DesignerApiOperationMethod[];
   /** Whether Connect reads request fields (forms) or response row fields (grids). */
   fieldSource?: 'request' | 'response';
+  /** Reports the running schema request, so the wizard can block close and step changes. */
+  onBusyChange?: (busy: boolean) => void;
 };
+
+/** `error`: nothing was connected. `warning`: connected, but with older field names. */
+type ConnectMessage = { tone: 'error' | 'warning'; text: string };
 
 type ConnectSourceMode = 'internal-api' | 'workspace-connector';
 
@@ -49,7 +61,9 @@ export const BindingResourceQuickConnect: React.FC<BindingResourceQuickConnectPr
   defaultMethod = 'GET',
   methodFilter,
   fieldSource = 'request',
+  onBusyChange,
 }) => {
+  const { t } = useWizardText();
   const dataSourceOptions = React.useMemo(
     () => Object.values(getDataSources(bindingDefinitions)),
     [bindingDefinitions],
@@ -57,17 +71,19 @@ export const BindingResourceQuickConnect: React.FC<BindingResourceQuickConnectPr
 
   const [quickMethod, setQuickMethod] = React.useState<DesignerApiOperationMethod>(defaultMethod);
   const [isConnecting, setIsConnecting] = React.useState(false);
-  const [connectError, setConnectError] = React.useState<string | null>(null);
+  const [connectMessage, setConnectMessage] = React.useState<ConnectMessage | null>(null);
   const [sourceMode, setSourceMode] = React.useState<ConnectSourceMode>('internal-api');
   const [connectors, setConnectors] = React.useState<WorkspaceDataConnectorSummary[]>([]);
   const [connectorsLoading, setConnectorsLoading] = React.useState(false);
+  const [connectorsError, setConnectorsError] = React.useState<unknown>(null);
+  const [connectorsAttempt, setConnectorsAttempt] = React.useState(0);
   const [selectedConnectorId, setSelectedConnectorId] = React.useState('');
   const [connectorPath, setConnectorPath] = React.useState('');
   const routesQuery = useAccessibleApiRoutesQuery();
 
   React.useEffect(() => {
     setQuickMethod(defaultMethod);
-    setConnectError(null);
+    setConnectMessage(null);
     setIsConnecting(false);
   }, [defaultMethod]);
 
@@ -77,6 +93,7 @@ export const BindingResourceQuickConnect: React.FC<BindingResourceQuickConnectPr
     }
     let cancelled = false;
     setConnectorsLoading(true);
+    setConnectorsError(null);
     void fetchDesignerDataConnectors()
       .then((items) => {
         if (!cancelled) {
@@ -85,7 +102,7 @@ export const BindingResourceQuickConnect: React.FC<BindingResourceQuickConnectPr
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          setConnectError((error as Error).message || 'Failed to load workspace connectors.');
+          setConnectorsError(error ?? new Error());
         }
       })
       .finally(() => {
@@ -96,7 +113,7 @@ export const BindingResourceQuickConnect: React.FC<BindingResourceQuickConnectPr
     return () => {
       cancelled = true;
     };
-  }, [sourceMode]);
+  }, [connectorsAttempt, sourceMode]);
 
   const normalizedQuickPath = quickEndpoint.trim().replace(/\/+$/, '').toLowerCase();
   const matchedRoute = React.useMemo(() => {
@@ -116,12 +133,13 @@ export const BindingResourceQuickConnect: React.FC<BindingResourceQuickConnectPr
   const canConnectorConnect = Boolean(selectedConnector && onCreateResource);
 
   const handleQuickConnect = async () => {
-    if (!canQuickConnect || !onCreateResource) {
+    if (!canQuickConnect || !onCreateResource || isConnecting) {
       return;
     }
 
     setIsConnecting(true);
-    setConnectError(null);
+    onBusyChange?.(true);
+    setConnectMessage(null);
 
     try {
       const existing = inferredId ? bindingDefinitions.dataSources[inferredId] : undefined;
@@ -170,20 +188,17 @@ export const BindingResourceQuickConnect: React.FC<BindingResourceQuickConnectPr
       }
 
       if (schemaLookupFailed && resolvedFields.length === 0) {
-        setConnectError(
-          fieldSource === 'response'
-            ? 'Could not read column fields from this API. Check the path and method, then try again — or pick an existing resource below.'
-            : 'Could not read form fields from this API. Check the path and method, then try again — or pick an existing resource below.',
-        );
+        setConnectMessage({
+          tone: 'error',
+          text: t(fieldSource === 'response'
+            ? 'designer.binding.connect.schemaFailedColumns'
+            : 'designer.binding.connect.schemaFailedFields'),
+        });
         return;
       }
 
       if (schemaLookupFailed && resolvedFields.length > 0) {
-        setConnectError(
-          fieldSource === 'response'
-            ? 'Connected using saved or suggested columns — the API schema could not be refreshed.'
-            : 'Connected using saved or suggested fields — the API schema could not be refreshed.',
-        );
+        setConnectMessage({ tone: 'warning', text: t('designer.binding.connect.schemaStale') });
       }
 
       const built = buildDataSourceFromEndpoint(quickEndpoint, {
@@ -207,6 +222,7 @@ export const BindingResourceQuickConnect: React.FC<BindingResourceQuickConnectPr
       onDataSourceIdChange(dataSource.id);
     } finally {
       setIsConnecting(false);
+      onBusyChange?.(false);
     }
   };
 
@@ -214,7 +230,7 @@ export const BindingResourceQuickConnect: React.FC<BindingResourceQuickConnectPr
     if (!selectedConnector || !onCreateResource) {
       return;
     }
-    setConnectError(null);
+    setConnectMessage(null);
     const dataSource = buildDataSourceFromConnector(selectedConnector, {
       fields: suggestedFields,
       path: selectedConnector.connectorType === 'rest-external' ? connectorPath.trim() || undefined : undefined,
@@ -232,224 +248,241 @@ export const BindingResourceQuickConnect: React.FC<BindingResourceQuickConnectPr
     onDataSourceIdChange(dataSource.id);
   };
 
+  const fieldList = (fields: readonly string[]) => <WizardCode>{fields.join(', ')}</WizardCode>;
+
   return (
     <div className="flex flex-col gap-3">
-      <DesignerFieldRow label="Source type" layout="stack">
+      <FormField label={t('designer.binding.connect.sourceType')}>
         <UiSelect
           size="sm"
           value={sourceMode}
+          disabled={isConnecting}
           onChange={(event) => {
             setSourceMode(event.target.value as ConnectSourceMode);
-            setConnectError(null);
+            setConnectMessage(null);
           }}
-          aria-label="Data source connect mode"
+          ariaLabel={t('designer.binding.connect.sourceType')}
         >
-          <option value="internal-api">AppEndO internal API</option>
-          <option value="workspace-connector">Workspace connector (REST / GraphQL / file)</option>
+          <option value="internal-api">{t('designer.binding.connect.sourceInternal')}</option>
+          <option value="workspace-connector">{t('designer.binding.connect.sourceConnector')}</option>
         </UiSelect>
-      </DesignerFieldRow>
+      </FormField>
 
       {sourceMode === 'internal-api' ? (
         <>
           {routesQuery.isLoading ? (
-            <div className={`flex items-center gap-2 rounded-lg ${NESTED_LAYER_DIVIDER_CLASS} bg-slate-50 px-3 py-2 text-xs text-slate-600`}>
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" strokeWidth={2} />
-              Loading your API routes…
-            </div>
+            <WizardLoading>{t('designer.binding.connect.routesLoading')}</WizardLoading>
           ) : null}
 
           {routesQuery.isError ? (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-              Could not load your API route list. You can still type a path manually, or retry from the API picker.
-            </div>
+            <WizardNotice
+              tone="error"
+              action={(
+                <AppButton intent="secondary" size="sm" onClick={() => { void routesQuery.refetch(); }}>
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                  {t('errors.retry')}
+                </AppButton>
+              )}
+            >
+              {t('designer.binding.connect.routesFailed')}
+            </WizardNotice>
           ) : null}
-        </>
-      ) : null}
 
-      {connectError ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          {connectError}
-        </div>
-      ) : null}
-
-      {sourceMode === 'internal-api' ? (
-        <AppSurfaceBox tone="indigo" title="Quick connect" layout="panel">
-          <p className="mb-2 ps-[4px] text-xs leading-relaxed text-slate-600">
-            Pick one of your API routes (or type a path) — we create the resource
-            {fieldSource === 'response' ? ' and infer grid columns from the response schema' : ' and REST endpoints'}
-            {' '}
-            automatically.
-          </p>
-          <DesignerFieldRow label="API path" layout="stack">
-            <div className="flex flex-col gap-2">
-              <BindingApiEndpointPicker
-                value={quickEndpoint}
-                method={quickMethod}
-                methodFilter={methodFilter}
-                onChange={onQuickEndpointChange}
-                onMethodChange={setQuickMethod}
-              />
-              <AppButton
-                type="button"
-                intent="primary"
-                size="sm"
-                className="h-8 self-start px-3"
-                disabled={!canQuickConnect || !onCreateResource || isConnecting}
-                onClick={() => { void handleQuickConnect(); }}
-              >
-                {isConnecting ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" strokeWidth={2} />
-                ) : (
-                  <Link2 className="mr-1.5 h-3.5 w-3.5" strokeWidth={2} />
-                )}
-                Connect
-              </AppButton>
-            </div>
-          </DesignerFieldRow>
+          <FormField
+            label={t('designer.binding.picker.path')}
+            hint={t(fieldSource === 'response'
+              ? 'designer.binding.connect.pathHintColumns'
+              : 'designer.binding.connect.pathHintFields')}
+          >
+            <BindingApiEndpointPicker
+              value={quickEndpoint}
+              method={quickMethod}
+              methodFilter={methodFilter}
+              onChange={onQuickEndpointChange}
+              onMethodChange={setQuickMethod}
+            />
+          </FormField>
           {canQuickConnect ? (
-            <p className="mt-2 ps-[4px] text-[11px] text-slate-500">
-              Will use resource <span className="font-semibold text-slate-700">{inferredName}</span>
-              {' '}(<span className="font-mono">{inferredId}</span>) ·{' '}
-              <span className="font-mono text-slate-600">{quickMethod} {quickEndpoint.trim()}</span>
+            <p className={`ps-[4px] text-xs ${TEXT_MUTED_CLASS}`}>
+              {fillWizardTemplate(t('designer.binding.connect.willUse'), {
+                name: <bdi className="font-semibold">{inferredName}</bdi>,
+                request: <WizardCode>{quickMethod} {quickEndpoint.trim()}</WizardCode>,
+              })}
             </p>
           ) : null}
-        </AppSurfaceBox>
-      ) : (
-        <AppSurfaceBox tone="indigo" title="Workspace connector" layout="panel">
-          <p className="mb-2 ps-[4px] text-xs leading-relaxed text-slate-600">
-            Use a connector defined in the workspace Data Connectors manager. The binding endpoint points at the secure server proxy.
-          </p>
-          {connectorsLoading ? (
-            <div className="mb-2 flex items-center gap-2 text-xs text-slate-600">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Loading connectors…
-            </div>
+          {connectMessage ? (
+            <WizardNotice tone={connectMessage.tone}>{connectMessage.text}</WizardNotice>
           ) : null}
-          <DesignerFieldRow label="Connector" layout="stack">
+          <AppButton
+            type="button"
+            intent="secondary"
+            size="sm"
+            className="self-start"
+            disabled={!canQuickConnect || !onCreateResource || isConnecting}
+            aria-busy={isConnecting || undefined}
+            onClick={() => { void handleQuickConnect(); }}
+          >
+            {isConnecting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : (
+              <Link2 className="h-3.5 w-3.5" aria-hidden />
+            )}
+            {t(isConnecting ? 'designer.binding.connect.connecting' : 'designer.binding.connect.connect')}
+          </AppButton>
+        </>
+      ) : (
+        <>
+          {connectorsLoading ? (
+            <WizardLoading>{t('designer.binding.connect.connectorsLoading')}</WizardLoading>
+          ) : null}
+          {connectorsError ? (
+            <WizardNotice
+              tone="error"
+              action={(
+                <AppButton intent="secondary" size="sm" onClick={() => setConnectorsAttempt((value) => value + 1)}>
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                  {t('errors.retry')}
+                </AppButton>
+              )}
+            >
+              {formatDeleteErrorMessage(connectorsError, t, 'designer.binding.connect.connectorsFailed')}
+            </WizardNotice>
+          ) : null}
+          {!connectorsLoading && !connectorsError && connectors.length === 0 ? (
+            <WizardNotice tone="info">{t('designer.binding.connect.connectorsEmpty')}</WizardNotice>
+          ) : null}
+          <FormField
+            label={t('designer.binding.connect.connector')}
+            hint={t('designer.binding.connect.connectorHint')}
+          >
             <UiSelect
               size="sm"
-              nested
               value={selectedConnectorId}
+              disabled={connectorsLoading || connectors.length === 0}
               onChange={(event) => setSelectedConnectorId(event.target.value)}
-              aria-label="Workspace connector"
+              ariaLabel={t('designer.binding.connect.connector')}
             >
-              <option value="">Select connector…</option>
+              <option value="">{t('designer.binding.connect.selectConnector')}</option>
               {connectors.map((connector) => (
                 <option key={connector.id} value={connector.id}>
                   {connector.name} ({connector.connectorType})
                 </option>
               ))}
             </UiSelect>
-          </DesignerFieldRow>
+          </FormField>
           {selectedConnector?.connectorType === 'rest-external' ? (
-            <DesignerFieldRow label="Path override" layout="stack">
+            <FormField label={t('designer.binding.connect.pathOverride')}>
               <UiInput
                 size="sm"
-                nested
                 value={connectorPath}
                 onChange={(event) => setConnectorPath(event.target.value)}
                 placeholder={selectedConnector.defaultPath || '/v1/resource'}
+                ariaLabel={t('designer.binding.connect.pathOverride')}
                 autoDir={false}
+                dir="ltr"
               />
-            </DesignerFieldRow>
+            </FormField>
           ) : null}
           <AppButton
             type="button"
-            intent="primary"
+            intent="secondary"
             size="sm"
-            className="mt-2 h-8 self-start px-3"
+            className="self-start"
             disabled={!canConnectorConnect}
             onClick={handleConnectorConnect}
           >
-            <Cable className="mr-1.5 h-3.5 w-3.5" strokeWidth={2} />
-            Connect connector
+            <Cable className="h-3.5 w-3.5" aria-hidden />
+            {t('designer.binding.connect.connectConnector')}
           </AppButton>
-        </AppSurfaceBox>
+        </>
       )}
 
-      <AppSurfaceBox tone="slate" layout="strip" className="px-3 py-2.5">
-        <DesignerFieldRow label="Or pick existing resource" layout="stack">
-          <div className="flex items-end gap-2">
-            <UiSelect
+      <FormField
+        label={t('designer.binding.connect.existing')}
+        hint={t('designer.binding.connect.existingHint')}
+      >
+        <div className="flex items-center gap-2">
+          <UiSelect
+            size="sm"
+            className="min-w-0 flex-1"
+            value={dataSourceId}
+            disabled={isConnecting}
+            onChange={(event) => onDataSourceIdChange(event.target.value)}
+            ariaLabel={t('designer.binding.connect.existing')}
+          >
+            <option value="">{t('designer.binding.connect.selectResource')}</option>
+            {dataSourceOptions.map((dataSource) => (
+              <option key={dataSource.id} value={dataSource.id}>
+                {dataSource.name} ({dataSource.id})
+                {dataSource.connectorType && dataSource.connectorType !== 'internal-api'
+                  ? ` · ${dataSource.connectorType}`
+                  : ''}
+              </option>
+            ))}
+          </UiSelect>
+          {onCreateResource ? (
+            <AppButton
+              type="button"
+              intent="secondary"
               size="sm"
-              nested
-              className="min-w-0 flex-1"
-              placeholder="Select resource…"
-              value={dataSourceId}
-              onChange={(event) => onDataSourceIdChange(event.target.value)}
+              className="shrink-0"
+              disabled={isConnecting}
+              onClick={() => {
+                const newId = `resource_${Date.now().toString(36)}`;
+                onCreateResource({
+                  id: newId,
+                  name: t('designer.binding.connect.newResourceName'),
+                  endpoint: '/api/',
+                  fields: suggestedFields,
+                  primaryKey: 'id',
+                  connectorType: 'internal-api',
+                });
+                onDataSourceIdChange(newId);
+              }}
             >
-              <option value="">Select resource…</option>
-              {dataSourceOptions.map((dataSource) => (
-                <option key={dataSource.id} value={dataSource.id}>
-                  {dataSource.name} ({dataSource.id})
-                  {dataSource.connectorType && dataSource.connectorType !== 'internal-api'
-                    ? ` · ${dataSource.connectorType}`
-                    : ''}
-                </option>
-              ))}
-            </UiSelect>
-            {onCreateResource ? (
-              <AppButton
-                type="button"
-                intent="secondary"
-                size="sm"
-                className="h-8 shrink-0"
-                onClick={() => {
-                  const newId = `resource_${Date.now().toString(36)}`;
-                  onCreateResource({
-                    id: newId,
-                    name: 'New Resource',
-                    endpoint: '/api/',
-                    fields: suggestedFields,
-                    primaryKey: 'id',
-                    connectorType: 'internal-api',
-                  });
-                  onDataSourceIdChange(newId);
-                }}
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" strokeWidth={2} />
-                New
-              </AppButton>
-            ) : null}
-          </div>
-        </DesignerFieldRow>
-      </AppSurfaceBox>
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              {t('designer.binding.connect.newResource')}
+            </AppButton>
+          ) : null}
+        </div>
+      </FormField>
 
       {selectedDataSource ? (
-        <AppSurfaceBox tone="cyan" title="Selected resource">
-          <dl className="space-y-2 text-xs text-slate-700">
-            <div className="flex flex-col gap-[2px]">
-              <dt className="ps-[4px] font-semibold text-slate-600">Endpoint</dt>
-              <dd className="font-mono text-[11px] text-slate-800">{selectedDataSource.endpoint || '(not set)'}</dd>
-            </div>
-            <div className="flex flex-col gap-[2px]">
-              <dt className="ps-[4px] font-semibold text-slate-600">Connector</dt>
-              <dd className="font-mono text-[11px]">
-                {selectedDataSource.connectorType ?? 'internal-api'}
-                {selectedDataSource.connectorRef ? ` · ${selectedDataSource.connectorRef}` : ''}
-              </dd>
-            </div>
-            <div className="flex flex-col gap-[2px]">
-              <dt className="ps-[4px] font-semibold text-slate-600">Primary key</dt>
-              <dd>{selectedDataSource.primaryKey ?? 'id'}</dd>
-            </div>
-            <div className="flex flex-col gap-[2px]">
-              <dt className="ps-[4px] font-semibold text-slate-600">Fields</dt>
-              <dd>
-                {selectedDataSource.fields.length > 0
-                  ? selectedDataSource.fields.join(', ')
+        <FormSection title={t('designer.binding.connect.selected')} divided>
+          <WizardFacts
+            facts={[
+              {
+                label: t('designer.binding.connect.endpoint'),
+                value: selectedDataSource.endpoint
+                  ? <WizardCode>{selectedDataSource.endpoint}</WizardCode>
+                  : t('designer.binding.connect.notSet'),
+              },
+              {
+                label: t('designer.binding.connect.connector'),
+                value: (
+                  <WizardCode>
+                    {selectedDataSource.connectorType ?? 'internal-api'}
+                    {selectedDataSource.connectorRef ? ` · ${selectedDataSource.connectorRef}` : ''}
+                  </WizardCode>
+                ),
+              },
+              {
+                label: t('designer.binding.connect.primaryKey'),
+                value: <WizardCode>{selectedDataSource.primaryKey ?? 'id'}</WizardCode>,
+              },
+              {
+                label: t('designer.binding.connect.fields'),
+                value: selectedDataSource.fields.length > 0
+                  ? fieldList(selectedDataSource.fields)
                   : suggestedFields.length > 0
-                    ? `Will auto-fill: ${suggestedFields.join(', ')}`
-                    : '(auto-filled from mapped inputs on apply)'}
-              </dd>
-            </div>
-          </dl>
-        </AppSurfaceBox>
+                    ? fillWizardTemplate(t('designer.binding.connect.fieldsWillFill'), { fields: fieldList(suggestedFields) })
+                    : t('designer.binding.connect.fieldsOnApply'),
+              },
+            ]}
+          />
+        </FormSection>
       ) : dataSourceOptions.length === 0 ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-          No resources yet. Paste an API path above and click <span className="font-semibold">Connect</span>,
-          or pick a workspace connector.
-        </div>
+        <WizardNotice tone="info">{t('designer.binding.connect.empty')}</WizardNotice>
       ) : null}
     </div>
   );

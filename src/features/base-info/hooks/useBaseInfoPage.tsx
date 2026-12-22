@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 import { useCollapsingListToolbar } from '../../../shared/lib/useCollapsingListToolbar';
-import { useCulture } from '../../../core/culture/CultureContext';
+import { useCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import type { TreeDropPosition } from '../../../components/ui/BaseTreeGrid';
 import {
   fetchBaseInfoChildren,
@@ -40,6 +41,7 @@ function sanitizeBaseInfoFilters(raw: unknown): BaseInfoListFilters | null {
 
 export function useBaseInfoPage() {
   const { cultureId } = useCulture();
+  const t = useOptionalCultureT();
   const { onListBodyScroll } = useCollapsingListToolbar();
   const createMutation = useCreateBaseInfoMutation();
   const updateMutation = useUpdateBaseInfoMutation();
@@ -76,6 +78,9 @@ export function useBaseInfoPage() {
   const [deleteTarget, setDeleteTarget] = useState<BaseInfoRow | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const activeEditLoadIdRef = useRef<string | null>(null);
+  const [editDetailRow, setEditDetailRow] = useState<BaseInfoRow | null>(null);
+  const [isEditDetailLoading, setIsEditDetailLoading] = useState(false);
+  const [editDetailFailed, setEditDetailFailed] = useState(false);
 
   const mergeRows = useCallback((items: BaseInfoRow[]) => {
     setRowsById((prev) => {
@@ -192,6 +197,9 @@ export function useBaseInfoPage() {
     activeEditLoadIdRef.current = openedId;
     setEditingId(openedId);
     setSaveError(null);
+    setEditDetailRow(row);
+    setIsEditDetailLoading(true);
+    setEditDetailFailed(false);
     const rowUiHtml = typeof row.ui_html === 'string' ? row.ui_html : '';
     setEditForm({
       ...EMPTY_EDIT_FORM,
@@ -201,7 +209,12 @@ export function useBaseInfoPage() {
     });
     void fetchBaseInfoNode(openedId)
       .then((detail) => {
-        if (!detail || activeEditLoadIdRef.current !== openedId) {
+        if (activeEditLoadIdRef.current !== openedId) {
+          return;
+        }
+        setIsEditDetailLoading(false);
+        if (!detail) {
+          setEditDetailFailed(true);
           return;
         }
         setEditForm({
@@ -222,15 +235,29 @@ export function useBaseInfoPage() {
           isActive: detail.isActive !== false,
         });
       })
-      .catch((err) => {
+      .catch(() => {
         if (activeEditLoadIdRef.current !== openedId) {
           return;
         }
-        setSaveError(err instanceof Error ? err.message : 'Failed to load this record.');
+        setIsEditDetailLoading(false);
+        setEditDetailFailed(true);
       });
   };
 
+  const retryEditDetail = () => {
+    if (editDetailRow) openEditModal(editDetailRow);
+  };
+
+  /** Clears the edit-load state so it never blocks the create form. */
+  const resetEditDetail = () => {
+    activeEditLoadIdRef.current = null;
+    setEditDetailRow(null);
+    setIsEditDetailLoading(false);
+    setEditDetailFailed(false);
+  };
+
   const openCreateModal = () => {
+    resetEditDetail();
     setEditingId(null);
     setIsCreateModalOpen(true);
     setSaveError(null);
@@ -238,6 +265,7 @@ export function useBaseInfoPage() {
   };
 
   const openCreateChildModal = (row: BaseInfoRow) => {
+    resetEditDetail();
     setEditingId(null);
     setIsCreateModalOpen(true);
     setSaveError(null);
@@ -248,7 +276,7 @@ export function useBaseInfoPage() {
   };
 
   const closeModal = () => {
-    activeEditLoadIdRef.current = null;
+    resetEditDetail();
     setEditingId(null);
     setIsCreateModalOpen(false);
     setSaveError(null);
@@ -278,8 +306,7 @@ export function useBaseInfoPage() {
       setDeleteTarget(null);
       await load({ expandedById: nextExpandedById });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to delete node.';
-      setSaveError(msg);
+      setSaveError(formatDeleteErrorMessage(err, t, 'confirmDelete.failed'));
     } finally {
       setIsDeleting(false);
     }
@@ -411,7 +438,7 @@ export function useBaseInfoPage() {
   const submitEdit = async () => {
     if (!editingId) return;
     if (!editForm.title.trim()) {
-      setSaveError('Title (canonical) is required.');
+      setSaveError(t('baseInfo.validation.canonicalTitleRequired'));
       return;
     }
 
@@ -423,7 +450,7 @@ export function useBaseInfoPage() {
       await load({ expandedById });
       closeModal();
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Network error while saving changes.');
+      setSaveError(formatDeleteErrorMessage(err, t, 'baseInfo.modal.saveFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -431,7 +458,7 @@ export function useBaseInfoPage() {
 
   const submitCreate = async () => {
     if (!editForm.title.trim()) {
-      setSaveError('Title (canonical) is required.');
+      setSaveError(t('baseInfo.validation.canonicalTitleRequired'));
       return;
     }
 
@@ -446,7 +473,7 @@ export function useBaseInfoPage() {
       await load({ expandedById: nextExpandedById });
       closeModal();
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Network error while saving changes.');
+      setSaveError(formatDeleteErrorMessage(err, t, 'baseInfo.modal.saveFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -504,6 +531,9 @@ export function useBaseInfoPage() {
     editForm,
     setEditForm,
     saveError,
+    isEditDetailLoading,
+    editDetailFailed,
+    retryEditDetail,
     isCreateMode,
     parentDisplayValue,
     titlePathDisplayValue,

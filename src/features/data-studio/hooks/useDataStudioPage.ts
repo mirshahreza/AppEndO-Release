@@ -1,4 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useOptionalPortal } from '../../../app/platform/PortalContext';
@@ -27,6 +28,7 @@ import {
 import type { CreateSchemaObjectInput } from '../../../shared/api/contracts/data-sources/createSchemaObject';
 import type { EdgeApiDefinition, EdgeModelDefinition } from '../../../shared/api/contracts/data-api';
 import type { SchemaObjectDependencyItem } from '../../../shared/api/contracts/data-sources/schemaObjectDependencies';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../shared/lib/listPreferenceKeys';
 import { usePersistedListFilters } from '../../../shared/lib/usePersistedListPreferences';
 import {
@@ -35,7 +37,7 @@ import {
 } from '../lib/dataStudioListFilters';
 import {
   buildEdgeModelLookupKey,
-  DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS,
+  DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS,
   DEFAULT_DATA_STUDIO_EXPLORER_OBJECT_KIND,
   getDataStudioExplorerObjectKindLabel,
   resolveCreateSchemaObjectInput,
@@ -78,6 +80,7 @@ import {
   parseDataStudioModelerEditSlugFromPathname,
 } from '../dataStudioRoute';
 import { useDataStudioWorkspaceOverlayDeepLink } from './useDataStudioWorkspaceOverlayDeepLink';
+import { formatActionError } from '../lib/dialogMessage';
 
 type ToastState = {
   type: 'success' | 'error' | 'warning' | 'info';
@@ -213,10 +216,14 @@ export function useDataStudioPage() {
   const [deleteObjectTarget, setDeleteObjectTarget] = useState<DataStudioExplorerObjectRow | null>(null);
   const [truncateTableTarget, setTruncateTableTarget] = useState<DataStudioExplorerObjectRow | null>(null);
   const [truncateTableError, setTruncateTableError] = useState<string | null>(null);
+  const t = useOptionalCultureT();
+  const [deleteApiError, setDeleteApiError] = useState<string | null>(null);
+  const [deleteObjectError, setDeleteObjectError] = useState<string | null>(null);
   const [deleteApiTarget, setDeleteApiTarget] = useState<EdgeApiDefinition | null>(null);
   const [configureApiTarget, setConfigureApiTarget] = useState<ConfigureDataApiTarget | null>(null);
   const [configureFunctionApiTarget, setConfigureFunctionApiTarget] = useState<ConfigureFunctionApiTarget | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
+  const [createObjectError, setCreateObjectError] = useState<string | null>(null);
   const [createObjectDialog, setCreateObjectDialog] = useState<CreateObjectDialogState>({
     open: false,
     objectKind: DEFAULT_DATA_STUDIO_EXPLORER_OBJECT_KIND,
@@ -1096,6 +1103,7 @@ export function useDataStudioPage() {
   }, []);
 
   const handleOpenDeleteApiDialog = useCallback((definition: EdgeApiDefinition) => {
+    setDeleteApiError(null);
     setDeleteApiTarget(definition);
   }, []);
 
@@ -1111,6 +1119,8 @@ export function useDataStudioPage() {
       return;
     }
 
+    setDeleteApiError(null);
+
     try {
       await deleteEdgeApiMutation.mutateAsync(deleteApiTarget.id);
       setDeleteApiTarget(null);
@@ -1119,12 +1129,10 @@ export function useDataStudioPage() {
         text: `Data API "${deleteApiTarget.label}" deleted.`,
       });
     } catch (error) {
-      const message = isApiError(error)
-        ? formatApiErrorMessage(error)
-        : (error instanceof Error ? error.message : 'Failed to delete Data API.');
-      setToast({ type: 'error', text: message });
+      const message = formatActionError(error, t);
+      setDeleteApiError(message);
     }
-  }, [deleteApiTarget, deleteEdgeApiMutation]);
+  }, [deleteApiTarget, deleteEdgeApiMutation, t]);
 
   const handleSyncModels = useCallback(async () => {
     if (!selectedDataSourceId) {
@@ -1151,10 +1159,10 @@ export function useDataStudioPage() {
     if (result.empty) {
       setToast({
         type: 'error',
-        text: 'No tables or views are available to sync for the current list.',
+        text: t('dataStudio.sync.nothingToSync'),
       });
     }
-  }, [filteredRows, selectedDataSourceId, syncModels.startSyncModels]);
+  }, [filteredRows, selectedDataSourceId, syncModels.startSyncModels, t]);
 
   const handleOpenCreateObjectDialog = useCallback((kind: DataStudioExplorerObjectKind) => {
     if (!selectedDataSourceId || !selectedDataSource) {
@@ -1164,13 +1172,17 @@ export function useDataStudioPage() {
     if (usesSqlEditorForCreate(kind) && !canCreateSchemaObjectKind(selectedDataSource.type, kind)) {
       setToast({
         type: 'error',
-        text: `${DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS[kind]} creation is not supported for ${selectedDataSource.type}.`,
+        text: interpolateOperationsTemplate(t('dataStudio.create.notSupported'), {
+          kind: t(DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS[kind]),
+          type: selectedDataSource.type,
+        }),
       });
       return;
     }
 
+    setCreateObjectError(null);
     setCreateObjectDialog({ open: true, objectKind: kind });
-  }, [selectedDataSource, selectedDataSourceId]);
+  }, [selectedDataSource, selectedDataSourceId, t]);
 
   const handleCloseCreateObjectDialog = useCallback(() => {
     setCreateObjectDialog((current) => ({ ...current, open: false }));
@@ -1267,6 +1279,7 @@ export function useDataStudioPage() {
     if (row.isControlPlaneLocked) {
       return;
     }
+    setDeleteObjectError(null);
     setDeleteObjectTarget(row);
   }, []);
 
@@ -1313,9 +1326,8 @@ export function useDataStudioPage() {
 
     const dataSourceId = resolveExplorerRowDataSourceId(truncateTableTarget);
     if (!dataSourceId) {
-      const message = 'No data source is selected for this model.';
+      const message = t('confirmDelete.noDataSource');
       setTruncateTableError(message);
-      setToast({ type: 'error', text: message });
       return;
     }
 
@@ -1333,13 +1345,10 @@ export function useDataStudioPage() {
         text: `Table "${truncateTableTarget.name}" truncated.`,
       });
     } catch (error) {
-      const message = isApiError(error)
-        ? formatApiErrorMessage(error)
-        : (error instanceof Error ? error.message : 'Failed to truncate table.');
+      const message = formatActionError(error, t, 'confirmDelete.clearFailed');
       setTruncateTableError(message);
-      setToast({ type: 'error', text: message });
     }
-  }, [resolveExplorerRowDataSourceId, truncateSchemaObjectMutation, truncateTableTarget]);
+  }, [resolveExplorerRowDataSourceId, t, truncateSchemaObjectMutation, truncateTableTarget]);
 
   const handleConfirmDeleteObject = useCallback(async () => {
     if (!deleteObjectTarget || deleteObjectTarget.isControlPlaneLocked) {
@@ -1348,10 +1357,11 @@ export function useDataStudioPage() {
 
     const dataSourceId = resolveExplorerRowDataSourceId(deleteObjectTarget);
     if (!dataSourceId) {
-      setToast({ type: 'error', text: 'No data source is selected for this model.' });
+      setDeleteObjectError(t('confirmDelete.noDataSource'));
       return;
     }
 
+    setDeleteObjectError(null);
     try {
       await deleteSchemaObjectMutation.mutateAsync(
         resolveDeleteSchemaObjectInput(
@@ -1382,13 +1392,13 @@ export function useDataStudioPage() {
       setDeleteObjectTarget(null);
       setToast({
         type: 'success',
-        text: `${DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS[deleteObjectTarget.objectKind]} "${deleteObjectTarget.name}" deleted.`,
+        text: interpolateOperationsTemplate(t('dataStudio.deleteObject.deleted'), {
+          kind: t(DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS[deleteObjectTarget.objectKind]),
+          name: deleteObjectTarget.name,
+        }),
       });
     } catch (error) {
-      const message = isApiError(error)
-        ? formatApiErrorMessage(error)
-        : (error instanceof Error ? error.message : 'Failed to delete schema object.');
-      setToast({ type: 'error', text: message });
+      setDeleteObjectError(formatActionError(error, t));
     }
   }, [
     deleteObjectTarget,
@@ -1425,6 +1435,7 @@ export function useDataStudioPage() {
     }
 
     const schemaQuery = resolveExplorerSchemaQuery(createKind);
+    setCreateObjectError(null);
 
     try {
       await createSchemaObjectMutation.mutateAsync(
@@ -1443,7 +1454,10 @@ export function useDataStudioPage() {
       setSearchInput(objectName);
       setToast({
         type: 'success',
-        text: `${DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS[createKind]} "${objectName}" created.`,
+        text: interpolateOperationsTemplate(t('dataStudio.create.created'), {
+          kind: t(DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS[createKind]),
+          name: objectName,
+        }),
       });
 
       const importType = resolveEdgeModelImportType(createKind);
@@ -1473,14 +1487,12 @@ export function useDataStudioPage() {
         dataSourceType: selectedDataSource.type,
       });
     } catch (error) {
-      const message = isApiError(error)
-        ? formatApiErrorMessage(error)
-        : (error instanceof Error ? error.message : 'Failed to create schema object.');
-      setToast({ type: 'error', text: message });
+      setCreateObjectError(formatActionError(error, t, 'dataStudio.create.failed'));
     }
   }, [
     createObjectDialog,
     createSchemaObjectMutation,
+    t,
     designerManager.openDesigner,
     queryClient,
     selectedDataSource,
@@ -1583,6 +1595,9 @@ export function useDataStudioPage() {
     isDeletingObject: deleteSchemaObjectMutation.isPending,
     handleOpenModelerTruncateTableDialog,
     truncateTableTarget,
+    deleteApiError,
+    createObjectError,
+    deleteObjectError,
     truncateTableError,
     handleCloseTruncateTableDialog,
     handleConfirmTruncateTable,

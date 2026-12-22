@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { cn } from '../../lib/utils';
 import { harmonizeAccentHex, normalizeHex } from '../theme/accentColorUtils';
+import { TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS } from './neutralTones';
 import { STEP_WIZARD_HEADER_TITLE_INK_CLASS } from './surfaceClasses';
 
 export type StepWizardTabColorPreset = 'gray' | 'theme';
@@ -10,10 +11,11 @@ export type StepWizardTabColorCustom = {
   unselected: string;
 };
 
-/** Step-tab tint. Default `theme` follows the active accent. */
+/** Step-tab tint. A custom color is any CSS color: hex, `var(--…)`, `rgb(…)`. Default `theme` follows the active accent. */
 export type StepWizardTabColor = StepWizardTabColorPreset | StepWizardTabColorCustom;
 
-export type StepWizardTabState = 'selected' | 'unselected' | 'disabled';
+/** `unselected` is a step already passed; `upcoming` is one still ahead, in neutral ink. */
+export type StepWizardTabState = 'selected' | 'unselected' | 'upcoming' | 'disabled';
 
 type TabCssVars = CSSProperties & {
   '--step-tab-fill'?: string;
@@ -55,13 +57,17 @@ const THEME_UNSELECTED = {
   icon: STEP_WIZARD_HEADER_TITLE_INK_CLASS,
 };
 
-const customWash = (hex: string, percent: number): string => {
-  const normalized = normalizeHex(hex) ?? '#94A3B8';
-  return `color-mix(in srgb, ${normalized} ${percent}%, white)`;
+const customWash = (color: string, percent: number): string => {
+  const base = normalizeHex(color) ?? (color.trim() || '#94A3B8');
+  return `color-mix(in srgb, ${base} ${percent}%, white)`;
 };
 
-const customInk = (hex: string): string => {
-  const active = harmonizeAccentHex(hex, true).active;
+const customInk = (color: string): string => {
+  if (!normalizeHex(color) && color.trim()) {
+    // The hue is unknown until the browser resolves it, so mix enough black to stay readable.
+    return `color-mix(in srgb, ${color.trim()} 45%, black)`;
+  }
+  const active = harmonizeAccentHex(color, true).active;
   return `color-mix(in srgb, ${active} 64%, black)`;
 };
 
@@ -70,9 +76,16 @@ export const resolveStepWizardTabAppearance = (
   state: StepWizardTabState,
   clickable: boolean,
 ): StepWizardTabAppearance => {
-  const hoverable = clickable && state === 'unselected';
+  const hoverable = clickable && (state === 'unselected' || state === 'upcoming');
   const pointer = clickable && state !== 'disabled' ? 'cursor-pointer' : undefined;
   const mode = resolveStepWizardTabColorMode(tabColor);
+
+  if (state === 'upcoming') {
+    return {
+      className: cn(TEXT_SECONDARY_CLASS, pointer, hoverable && 'hover:bg-[color:color-mix(in_srgb,var(--app-accent-500)_8%,white)]'),
+      iconClassName: TEXT_MUTED_CLASS,
+    };
+  }
 
   if (mode === 'gray') {
     const pair = state === 'disabled'

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { AlertTriangle, Clock, Copy, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Clock, Copy, GitBranch, Loader2, Plus, Trash2, X } from 'lucide-react';
 import {
   AppButton,
   CreateEditModalShell,
@@ -9,6 +9,7 @@ import {
   DevelopmentCatalogCardGrid,
   DevelopmentCatalogCardHeader,
   DevelopmentCatalogIconAction,
+  FormField,
   GridPagingFooter,
   PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS,
   PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
@@ -223,17 +224,26 @@ export const WorkflowsListPanel: React.FC<WorkflowsListPanelProps> = ({ page, on
       {page.isCreateOpen ? (
         <CreateEditModalShell
           size="md"
-          title={t('workflows.list.createTitle')}
+          title={(
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <GitBranch className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden />
+              {t('workflows.list.createTitle')}
+            </span>
+          )}
+          ariaLabel={t('workflows.list.createTitle')}
           onClose={() => page.setIsCreateOpen(false)}
-          onBackdropClick={() => page.setIsCreateOpen(false)}
+          closeOnEscape={!page.isCreating}
+          showCloseButton={!page.isCreating}
+          onBackdropClick={page.isCreating ? undefined : () => page.setIsCreateOpen(false)}
           footer={(
             <>
-              <AppButton intent="cancel" onClick={() => page.setIsCreateOpen(false)}>
+              <AppButton intent="cancel" size="sm" onClick={() => page.setIsCreateOpen(false)} disabled={page.isCreating}>
                 <X className="h-3.5 w-3.5" />
                 {t('actions.cancel')}
               </AppButton>
               <AppButton
                 intent="primary"
+                size="sm"
                 onClick={() => { void page.handleCreateWorkflow(); }}
                 disabled={!page.newWorkflowKey.trim() || page.isCreating}
               >
@@ -245,17 +255,13 @@ export const WorkflowsListPanel: React.FC<WorkflowsListPanelProps> = ({ page, on
         >
           <div className="space-y-4">
             {page.createError ? (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                {page.createError}
-              </div>
+              <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{page.createError}</bdi></p>
             ) : null}
-            <div className="space-y-[2px]">
-              <label className="block ps-[4px] text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                {t('workflows.list.nameLabel')}
-              </label>
+            <FormField label={t('workflows.list.nameLabel')}>
               <UiInput
                 size="sm"
                 autoDir={false}
+                dir={page.newWorkflowKey ? 'ltr' : undefined}
                 value={page.newWorkflowKey}
                 onChange={(event) => page.setNewWorkflowKey(event.target.value)}
                 onKeyDown={(event) => {
@@ -273,7 +279,7 @@ export const WorkflowsListPanel: React.FC<WorkflowsListPanelProps> = ({ page, on
                 className="font-mono"
                 autoFocus
               />
-            </div>
+            </FormField>
           </div>
         </CreateEditModalShell>
       ) : null}

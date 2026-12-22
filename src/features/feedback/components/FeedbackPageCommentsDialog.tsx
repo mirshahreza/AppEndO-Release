@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CreateEditModalShell, QueryErrorPanel, WorkspaceBackIcon } from '../../../shared/ui';
+import { Loader2, MessageSquare, X } from 'lucide-react';
+import { AppButton, CreateEditModalShell, QueryErrorPanel, WorkspaceBackIcon } from '../../../shared/ui';
 import { DIALOG_NESTED_BACKDROP_Z_CLASS } from '../../../shared/ui/surfaceClasses';
-import { feedbackApi, FeedbackApiError } from '../../../shared/feedback/feedbackApi';
+import { feedbackApi } from '../../../shared/feedback/feedbackApi';
 import type { FeedbackTicketDetailDto, FeedbackTicketDto } from '../../../shared/api/contracts/feedback/types';
 import { isFeedbackClosedStatus } from '../../../shared/lib/feedback/feedbackStatusTransitions';
 import { useCulture, useCultureT } from '../../../core/culture/CultureContext';
@@ -9,6 +10,10 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useFeedbackAccess } from '../hooks/useFeedbackAccess';
 import { FeedbackPageCommentCard } from './FeedbackPageCommentCard';
 import { FeedbackPageCommentThread } from './FeedbackPageCommentThread';
+import { cn } from '../../../lib/utils';
+import {
+  TEXT_MUTED_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type FeedbackPageCommentsDialogProps = {
   open: boolean;
@@ -46,8 +51,8 @@ export const FeedbackPageCommentsDialog: React.FC<FeedbackPageCommentsDialogProp
     try {
       const result = await feedbackApi.listPageComments({ pageKey, surfaceKey: surfaceKey ?? undefined });
       setItems(result.items);
-    } catch (err) {
-      setError(err instanceof FeedbackApiError ? err.message : t('feedback.pageComments.loadError'));
+    } catch {
+      setError(t('feedback.pageComments.loadError'));
     } finally {
       setLoading(false);
     }
@@ -79,8 +84,8 @@ export const FeedbackPageCommentsDialog: React.FC<FeedbackPageCommentsDialogProp
     setActionError(null);
     try {
       applyTicket((await feedbackApi.setPageVote(id, voted)).ticket);
-    } catch (err) {
-      setActionError(err instanceof FeedbackApiError ? err.message : t('feedback.pageComments.voteError'));
+    } catch {
+      setActionError(t('feedback.pageComments.voteError'));
     } finally {
       setVoteBusyId(null);
     }
@@ -90,8 +95,8 @@ export const FeedbackPageCommentsDialog: React.FC<FeedbackPageCommentsDialogProp
     setActionError(null);
     try {
       setSelected((await feedbackApi.getPageComment(id)).ticket);
-    } catch (err) {
-      setActionError(err instanceof FeedbackApiError ? err.message : t('feedback.pageComments.loadError'));
+    } catch {
+      setActionError(t('feedback.pageComments.loadError'));
     }
   };
 
@@ -101,8 +106,8 @@ export const FeedbackPageCommentsDialog: React.FC<FeedbackPageCommentsDialogProp
     try {
       applyTicket((await feedbackApi.postPageReply(selected.id, { body })).ticket);
       return true;
-    } catch (err) {
-      setActionError(err instanceof FeedbackApiError ? err.message : t('feedback.pageComments.sendError'));
+    } catch {
+      setActionError(t('feedback.pageComments.sendError'));
       return false;
     }
   };
@@ -111,13 +116,25 @@ export const FeedbackPageCommentsDialog: React.FC<FeedbackPageCommentsDialogProp
 
   return (
     <CreateEditModalShell
-      title={t('feedback.pageComments.title')}
+      ariaLabel={t('feedback.pageComments.title')}
+      title={(
+        <span className="flex items-center gap-2">
+          <MessageSquare className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden />
+          {t('feedback.pageComments.title')}
+        </span>
+      )}
       size="maximized"
       onClose={onClose}
       showFeedbackButton={false}
       feedbackSurfaceKey="feedback-page-comments"
       backdropClassName={DIALOG_NESTED_BACKDROP_Z_CLASS}
       bodyClassName="flex min-h-0 flex-1 flex-col gap-3"
+      footer={(
+        <AppButton intent="cancel" size="sm" onClick={onClose}>
+          <X className="h-3.5 w-3.5" aria-hidden />
+          {t('actions.close')}
+        </AppButton>
+      )}
     >
       {actionError ? <p role="alert" className="text-xs font-semibold text-rose-700">{actionError}</p> : null}
       {selected ? (
@@ -141,11 +158,14 @@ export const FeedbackPageCommentsDialog: React.FC<FeedbackPageCommentsDialogProp
           />
         </>
       ) : error ? (
-        <QueryErrorPanel message={t('feedback.pageComments.loadError')} detail={error} onRetry={() => void load()} />
+        <QueryErrorPanel message={error} onRetry={() => void load()} />
       ) : loading ? (
-        <p className="text-sm text-slate-500">{t('shell.inbox.loading')}</p>
+        <p className={cn('flex items-center gap-2 text-sm', TEXT_MUTED_CLASS)} role="status">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          {t('feedback.inbox.loading')}
+        </p>
       ) : items.length === 0 ? (
-        <p className="text-sm text-slate-500">{t('feedback.pageComments.empty')}</p>
+        <p className={cn('text-sm', TEXT_MUTED_CLASS)}>{t('feedback.pageComments.empty')}</p>
       ) : (
         <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto pb-2 pe-1">
           <ul className="flex w-full flex-col gap-4">

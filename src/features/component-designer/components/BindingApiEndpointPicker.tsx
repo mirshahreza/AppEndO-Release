@@ -4,7 +4,6 @@ import {
   Check,
   CornerDownLeft,
   ListTree,
-  Loader2,
   RefreshCw,
 } from 'lucide-react';
 import type { DesignerApiOperationMethod } from '../../../domain/component-designer/types';
@@ -13,6 +12,7 @@ import type { AccessibleApiRouteItem } from '../../../shared/api/contracts/my-ap
 import { AppButton } from '../../../shared/ui/AppButton';
 import { AppSearchBox } from '../../../shared/ui/AppSearchBox';
 import { UiInput, UiSelect } from '../../../shared/ui';
+import { HERO_UI_FIELD_TOUCH_ROW_CLASS } from '../../../shared/ui/heroFieldSize';
 import { cn } from '../../../lib/utils';
 import {
   API_ENDPOINT_METHODS,
@@ -22,7 +22,17 @@ import {
   normalizeApiEndpointMethod,
   normalizeApiEndpointPath,
 } from '../lib/bindingApiEndpointSearch';
-import { NESTED_LAYER_DIVIDER_CLASS } from '../../../shared/ui/surfaceClasses';
+import { NativeButton } from '../../../shared/ui/NativeButton';
+import {
+  BORDER_DEFAULT_CLASS,
+  BORDER_SUBTLE_CLASS,
+  NEUTRAL_BADGE_TONE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+} from '../../../shared/ui/neutralTones';
+import { TYPE_EYEBROW_CLASS } from '../../../shared/ui/typographyRoles';
+import { fillWizardTemplate, useWizardText, WizardCode, WizardLoading, WizardNotice } from './bindingWizardParts';
 
 export { API_ENDPOINT_METHODS };
 
@@ -40,9 +50,10 @@ const MethodBadge: React.FC<{ method: string }> = ({ method }) => {
   const normalized = method.toUpperCase();
   return (
     <span
+      dir="ltr"
       className={cn(
-        'inline-flex min-w-[3.1rem] shrink-0 items-center justify-center rounded border px-1 py-0.5 font-mono text-[10px] font-bold',
-        METHOD_BADGE_CLASS[normalized] ?? 'border-slate-200 bg-slate-50 text-slate-700',
+        'inline-flex min-w-[3.1rem] shrink-0 items-center justify-center rounded border px-1 py-0.5 font-mono text-xs font-semibold',
+        METHOD_BADGE_CLASS[normalized] ?? NEUTRAL_BADGE_TONE_CLASS,
       )}
     >
       {normalized}
@@ -77,8 +88,8 @@ const ApiRouteList: React.FC<ApiRouteListProps> = ({
       {groups.map(([folder, folderRoutes]) => (
         <div key={folder || 'routes'} className="mb-1 last:mb-0">
           {grouped && folder ? (
-            <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400">
-              {folder}
+            <div className={cn('px-2 py-1', TYPE_EYEBROW_CLASS, TEXT_MUTED_CLASS)}>
+              <bdi>{folder}</bdi>
             </div>
           ) : null}
           {folderRoutes.map((route) => {
@@ -88,27 +99,26 @@ const ApiRouteList: React.FC<ApiRouteListProps> = ({
               && normalizeApiEndpointMethod(route.method) === method;
             const isHighlighted = activeIndex === itemIndex;
             return (
-              <button
+              <NativeButton
                 key={`${route.id}:${route.method}:${route.path}`}
-                type="button"
                 className={cn(
-                  'flex w-full items-center gap-2 px-2 py-1.5 text-left transition-colors',
-                  isActive || isHighlighted ? 'bg-indigo-50/80' : 'hover:bg-slate-50',
+                  'flex w-full items-center gap-2 px-2 py-1.5 text-start transition-colors',
+                  isActive || isHighlighted ? 'bg-primary-subtle' : 'hover:bg-primary-subtle',
                 )}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onSelect(route)}
               >
                 <MethodBadge method={route.method} />
-                <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-700">
-                  {route.path}
+                <span className={cn('min-w-0 flex-1 truncate font-mono text-xs', TEXT_DEFAULT_CLASS)}>
+                  <bdi dir="ltr">{route.path}</bdi>
                 </span>
-                <span className="max-w-[40%] shrink-0 truncate text-[11px] text-slate-500">
-                  {route.name}
+                <span className={cn('max-w-[40%] shrink-0 truncate text-xs', TEXT_MUTED_CLASS)}>
+                  <bdi>{route.name}</bdi>
                 </span>
                 {isActive ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 text-indigo-500" strokeWidth={2.5} />
+                  <Check className="h-3.5 w-3.5 shrink-0 text-primary-600" aria-hidden />
                 ) : null}
-              </button>
+              </NativeButton>
             );
           })}
         </div>
@@ -135,6 +145,7 @@ export const BindingApiEndpointPicker: React.FC<BindingApiEndpointPickerProps> =
   methodFilter,
   autoFocus,
 }) => {
+  const { t, text } = useWizardText();
   const routesQuery = useAccessibleApiRoutesQuery();
   const [browseOpen, setBrowseOpen] = React.useState(false);
   const [browseSearch, setBrowseSearch] = React.useState('');
@@ -249,57 +260,58 @@ export const BindingApiEndpointPicker: React.FC<BindingApiEndpointPickerProps> =
     setActiveSuggestionIndex(-1);
   }, [searchTerm, showInlineSuggestions]);
 
+  const loading = (
+    <div className="flex justify-center px-3 py-4">
+      <WizardLoading>{t('designer.binding.connect.routesLoading')}</WizardLoading>
+    </div>
+  );
+  const loadFailed = (
+    <WizardNotice
+      tone="error"
+      className="px-3 py-3"
+      action={(
+        <AppButton type="button" intent="secondary" size="sm" onClick={() => { void routesQuery.refetch(); }}>
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+          {t('errors.retry')}
+        </AppButton>
+      )}
+    >
+      {t('designer.binding.picker.loadFailed')}
+    </WizardNotice>
+  );
+  const emptyLine = (message: string) => (
+    <p className={cn('px-3 py-3 text-sm', TEXT_MUTED_CLASS)}>{message}</p>
+  );
+
   const renderInlineSuggestions = () => {
     if (!showInlineSuggestions) {
       return null;
     }
 
     return (
-      <div className="overflow-hidden rounded-lg border border-indigo-200 bg-white shadow-sm">
-        <div className="border-b border-indigo-100 bg-indigo-50/70 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-indigo-700">
-          {searchTerm.length > 0 ? 'Matching APIs' : 'Your APIs — pick one or keep typing'}
+      <div className={cn('overflow-hidden rounded-lg border', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
+        <div className={cn('px-3 pb-1 pt-2 text-xs font-semibold', TEXT_MUTED_CLASS)}>
+          {t(searchTerm.length > 0 ? 'designer.binding.picker.matching' : 'designer.binding.picker.pickOrType')}
         </div>
 
-        {routesQuery.isLoading ? (
-          <div className="flex items-center justify-center gap-2 px-3 py-4 text-xs text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
-            Loading your APIs…
-          </div>
-        ) : routesQuery.isError ? (
-          <div className="flex flex-col items-center gap-2 px-3 py-4 text-center text-xs text-rose-600">
-            <span>Could not load API routes.</span>
-            <AppButton
-              type="button"
-              intent="secondary"
-              size="sm"
-              className="h-7 px-2"
-              onClick={() => { void routesQuery.refetch(); }}
-            >
-              <RefreshCw className="mr-1 h-3 w-3" strokeWidth={2} />
-              Retry
-            </AppButton>
-          </div>
-        ) : (
+        {routesQuery.isLoading ? loading : routesQuery.isError ? loadFailed : (
           <div className="max-h-56 overflow-y-auto">
             {showCustomPathOption ? (
-              <button
-                type="button"
+              <NativeButton
                 className={cn(
-                  'flex w-full items-center gap-2 border-b border-slate-100 px-2.5 py-2 text-left transition-colors',
-                  activeSuggestionIndex === 0 ? 'bg-indigo-50/80' : 'hover:bg-slate-50',
+                  'flex w-full items-center gap-2 px-2.5 py-2 text-start transition-colors',
+                  activeSuggestionIndex === 0 ? 'bg-primary-subtle' : 'hover:bg-primary-subtle',
                 )}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={handleUseTypedPath}
               >
-                <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-indigo-500" strokeWidth={2.2} />
-                <span className="min-w-0 flex-1 truncate text-[11px] text-slate-700">
-                  Use typed path
-                  {' '}
-                  <span className="font-mono font-semibold text-indigo-700">
-                    {method} {trimmedValue}
-                  </span>
+                <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-primary-600 rtl:-scale-x-100" aria-hidden />
+                <span className={cn('min-w-0 flex-1 text-xs', TEXT_DEFAULT_CLASS)}>
+                  {fillWizardTemplate(t('designer.binding.picker.useTyped'), {
+                    path: <WizardCode className="font-semibold">{method} {trimmedValue}</WizardCode>,
+                  })}
                 </span>
-              </button>
+              </NativeButton>
             ) : null}
 
             {inlineSuggestions.length > 0 ? (
@@ -312,25 +324,18 @@ export const BindingApiEndpointPicker: React.FC<BindingApiEndpointPickerProps> =
                 activeIndex={activeSuggestionIndex}
                 indexOffset={showCustomPathOption ? 1 : 0}
               />
-            ) : searchTerm.length > 0 ? (
-              <div className="px-3 py-3 text-xs text-slate-500">
-                No matching APIs — use the typed path above or keep editing the path.
-              </div>
-            ) : (
-              <div className="px-3 py-3 text-xs text-slate-500">
-                No accessible API routes yet. Create one under Server Functions, then return here.
-              </div>
-            )}
+            ) : emptyLine(t(searchTerm.length > 0
+              ? 'designer.binding.picker.noMatchTyped'
+              : 'designer.binding.picker.noRoutes'))}
 
             {searchTerm.length > 0 && inlineMatches.length > INLINE_SUGGESTION_LIMIT ? (
-              <button
-                type="button"
-                className="w-full border-t border-slate-100 px-2.5 py-2 text-left text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50/60"
+              <NativeButton
+                className="w-full px-2.5 py-2 text-start text-xs font-semibold text-primary-700 hover:bg-primary-subtle"
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={openBrowsePanel}
               >
-                Browse all {inlineMatches.length} matches…
-              </button>
+                {text('designer.binding.picker.browseAll', { count: inlineMatches.length })}
+              </NativeButton>
             ) : null}
           </div>
         )}
@@ -344,7 +349,8 @@ export const BindingApiEndpointPicker: React.FC<BindingApiEndpointPickerProps> =
         <div className="w-[88px] shrink-0">
           <UiSelect
             size="sm"
-            ariaLabel="HTTP method"
+            className={HERO_UI_FIELD_TOUCH_ROW_CLASS}
+            ariaLabel={t('designer.binding.picker.method')}
             value={method}
             onChange={(event) => onMethodChange(normalizeApiEndpointMethod(event.target.value))}
           >
@@ -357,9 +363,11 @@ export const BindingApiEndpointPicker: React.FC<BindingApiEndpointPickerProps> =
         <div className="min-w-0 flex-1">
           <UiInput
             size="sm"
-            className="min-w-0 w-full"
+            className={cn('min-w-0 w-full', HERO_UI_FIELD_TOUCH_ROW_CLASS)}
             placeholder="/api/users"
-            ariaLabel="API path"
+            ariaLabel={t('designer.binding.picker.path')}
+            autoDir={false}
+            dir="ltr"
             aria-expanded={showInlineSuggestions}
             aria-autocomplete="list"
             autoFocus={autoFocus}
@@ -378,9 +386,9 @@ export const BindingApiEndpointPicker: React.FC<BindingApiEndpointPickerProps> =
 
         <AppButton
           type="button"
-          intent={browseOpen ? 'primary' : 'secondary'}
+          intent={browseOpen ? 'toggle-on' : 'secondary'}
           size="sm"
-          className="h-8 shrink-0 px-2.5"
+          className="shrink-0"
           aria-expanded={browseOpen}
           onClick={() => {
             if (browseOpen) {
@@ -390,8 +398,8 @@ export const BindingApiEndpointPicker: React.FC<BindingApiEndpointPickerProps> =
             openBrowsePanel();
           }}
         >
-          <ListTree className="mr-1 h-3.5 w-3.5" strokeWidth={2} />
-          Browse
+          <ListTree className="h-3.5 w-3.5" aria-hidden />
+          {t('designer.binding.picker.browse')}
         </AppButton>
       </div>
 
@@ -399,60 +407,40 @@ export const BindingApiEndpointPicker: React.FC<BindingApiEndpointPickerProps> =
 
       {trimmedValue && !browseOpen && !showInlineSuggestions ? (
         matchedRoute ? (
-          <p className="flex items-center gap-1 ps-[4px] text-[11px] text-emerald-600">
-            <Check className="h-3 w-3" strokeWidth={2.5} />
-            Matches <span className="font-semibold">{matchedRoute.name}</span>
-            <span className="text-emerald-500/80">({matchedRoute.folder})</span>
+          <p className="flex items-start gap-1.5 ps-[4px] text-xs text-emerald-700">
+            <Check className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0">
+              {fillWizardTemplate(t('designer.binding.picker.matches'), {
+                name: <bdi className="font-semibold">{matchedRoute.name}</bdi>,
+                folder: <bdi>{matchedRoute.folder}</bdi>,
+              })}
+            </span>
           </p>
         ) : (
-          <p className="flex items-center gap-1 ps-[4px] text-[11px] text-amber-600">
-            <AlertTriangle className="h-3 w-3" strokeWidth={2.5} />
-            Custom path — pick a suggestion below or continue with this path.
+          <p className="flex items-start gap-1.5 ps-[4px] text-xs text-amber-800">
+            <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0">{t('designer.binding.picker.customPath')}</span>
           </p>
         )
       ) : null}
 
       {browseOpen ? (
-        <div className={`overflow-hidden rounded-lg ${NESTED_LAYER_DIVIDER_CLASS} bg-white shadow-sm`}>
-          <div className="border-b border-slate-100 px-1.5 py-1">
+        <div className={cn('overflow-hidden rounded-lg border', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
+          <div className={cn('border-b px-1.5 py-1', BORDER_SUBTLE_CLASS)}>
             <AppSearchBox
               value={browseSearch}
               onChange={setBrowseSearch}
-              placeholder="path, name, or method…"
-              ariaLabel="Filter API routes"
+              placeholder={t('designer.binding.picker.searchPlaceholder')}
+              ariaLabel={t('designer.binding.picker.searchAria')}
               className="!h-8 !border-0 !shadow-none"
             />
           </div>
 
           <div className="max-h-64 overflow-y-auto">
-            {routesQuery.isLoading ? (
-              <div className="flex items-center justify-center gap-2 px-3 py-6 text-xs text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
-                Loading your APIs…
-              </div>
-            ) : routesQuery.isError ? (
-              <div className="flex flex-col items-center gap-2 px-3 py-5 text-center text-xs text-rose-600">
-                <span>Could not load API routes.</span>
-                <AppButton
-                  type="button"
-                  intent="secondary"
-                  size="sm"
-                  className="h-7 px-2"
-                  onClick={() => { void routesQuery.refetch(); }}
-                >
-                  <RefreshCw className="mr-1 h-3 w-3" strokeWidth={2} />
-                  Retry
-                </AppButton>
-              </div>
-            ) : routes.length === 0 ? (
-              <div className="px-3 py-5 text-center text-xs text-slate-500">
-                No accessible API routes yet. Create one under{' '}
-                <span className="font-semibold text-slate-700">Server Functions</span>, then return here.
-              </div>
+            {routesQuery.isLoading ? loading : routesQuery.isError ? loadFailed : routes.length === 0 ? (
+              emptyLine(t('designer.binding.picker.noRoutes'))
             ) : browseMatches.length === 0 ? (
-              <div className="px-3 py-5 text-center text-xs text-slate-500">
-                No APIs match “{browseSearch.trim()}”.
-              </div>
+              emptyLine(text('designer.binding.picker.noMatch', { search: browseSearch.trim() }))
             ) : (
               <ApiRouteList
                 routes={browseMatches}

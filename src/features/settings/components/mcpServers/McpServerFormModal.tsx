@@ -1,10 +1,24 @@
-import React, { useMemo, useState } from 'react';
-import { Plus, Save, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Plus, Save, Server } from 'lucide-react';
 import { FeatureToggleField, UiInput, UiSelect, UiTextarea } from '../../../../shared/ui';
 import type { AiMcpServerConfig } from '../../../../shared/api/contracts/ai/types';
-import { AppButton } from '../../../../shared/ui/AppButton';
 import { CreateEditModalShell } from '../../../../shared/ui/CreateEditModalShell';
-import { SETTINGS_FORM_GROUP_BODY_STACK_CLASS, SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS, SETTINGS_CONTROL_CLASS, SETTINGS_SUBSECTION_LABEL_CLASS } from '../form/SettingsFormPrimitives';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
+import { TEXT_SECONDARY_CLASS } from '../../../../shared/ui/neutralTones';
+import {
+  SETTINGS_CONTROL_CLASS,
+  SETTINGS_FORM_GROUP_BODY_STACK_CLASS,
+  SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS,
+  SettingsField,
+} from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  isolateText,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 import { cn } from '../../../../lib/utils';
 import {
   formatCommaSeparatedList,
@@ -27,8 +41,6 @@ type McpServerFormModalProps = {
   onFormChange: (next: AiMcpServerConfig) => void;
 };
 
-const fieldLabelClass = SETTINGS_SUBSECTION_LABEL_CLASS;
-
 export const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
   open,
   mode,
@@ -40,6 +52,7 @@ export const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
   onSubmit,
   onFormChange,
 }) => {
+  const t = useSettingsFormT();
   const [argsInput, setArgsInput] = useState('');
   const [allowedToolsInput, setAllowedToolsInput] = useState('');
   const [envInput, setEnvInput] = useState('');
@@ -47,61 +60,61 @@ export const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
   const showRemoteFields = form.transport === 'sse' || form.transport === 'http';
   const showStdioFields = form.transport === 'stdio';
 
-  const transportOptions = useMemo(() => MCP_TRANSPORT_OPTIONS, []);
-
+  // Only when the dialog opens: re-reading the parsed values on each keystroke would drop a comma
+  // or an unfinished line while the user is still typing it.
   React.useEffect(() => {
     if (!open) return;
     setArgsInput(formatCommaSeparatedList(form.args));
     setAllowedToolsInput(formatCommaSeparatedList(form.allowedTools));
     setEnvInput(serializeEnvRecord(form.env));
-  }, [form.args, form.allowedTools, form.env, open]);
+  }, [open]);
 
   if (!open) return null;
+
+  const title = readOnly
+    ? t('settings.mcp.server.viewTitle', { name: isolateText(form.label) })
+    : mode === 'create'
+      ? t('settings.mcp.server.createTitle')
+      : t('settings.mcp.server.editTitle', { name: isolateText(form.label) });
 
   return (
     <CreateEditModalShell
       size="3xl"
-      title={
-        readOnly
-          ? `View MCP Server — ${form.label}`
-          : mode === 'create'
-            ? 'Create MCP Server'
-            : `Edit MCP Server — ${form.label}`
-      }
-      onClose={onClose}
+      title={<SettingsDialogTitle icon={<Server className="h-4 w-4 text-violet-600" />}>{title}</SettingsDialogTitle>}
+      ariaLabel={title}
+      {...settingsDialogCloseProps(isSaving, onClose)}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose} disabled={isSaving}>
-            <X className="h-3.5 w-3.5" />
-            {readOnly ? 'Close' : 'Cancel'}
-          </AppButton>
+          <SettingsDialogCancelButton
+            onClick={onClose}
+            disabled={isSaving}
+            label={readOnly ? t('actions.close') : undefined}
+          />
           {!readOnly ? (
-            <AppButton intent="primary" onClick={onSubmit} disabled={isSaving}>
-              {mode === 'create' ? (
-                <Plus className="h-3.5 w-3.5" />
-              ) : (
-                <Save className="h-3.5 w-3.5" />
-              )}
-              {isSaving ? 'Saving...' : mode === 'create' ? 'Create' : 'Save'}
-            </AppButton>
+            <SettingsDialogSubmitButton
+              onClick={onSubmit}
+              isBusy={isSaving}
+              icon={mode === 'create'
+                ? <Plus className="h-3.5 w-3.5" aria-hidden />
+                : <Save className="h-3.5 w-3.5" aria-hidden />}
+              label={t(mode === 'create' ? 'actions.create' : 'actions.save')}
+            />
           ) : null}
         </>
       )}
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
         {readOnly ? (
-          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-            This MCP server is managed by an installed package and cannot be edited here.
-          </p>
+          <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('settings.mcp.server.managedByPackage')}</p>
         ) : null}
-        {formError ? <p className="text-xs font-semibold text-rose-600">{formError}</p> : null}
+        <SettingsDialogError message={formError} />
 
         <section className={SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS}>
-          <div className="flex flex-col gap-[2px]">
-            <label className={fieldLabelClass}>Label</label>
+          <SettingsField label={t('columns.common.label')}>
             <UiInput
               size="sm"
               className={SETTINGS_CONTROL_CLASS}
+              ariaLabel={t('columns.common.label')}
               value={form.label}
               disabled={readOnly}
               onChange={(event) => {
@@ -113,24 +126,25 @@ export const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
                 });
               }}
             />
-          </div>
+          </SettingsField>
 
-          <div className="flex flex-col gap-[2px]">
-            <label className={fieldLabelClass}>Server ID</label>
+          <SettingsField label={t('settings.mcp.server.id')}>
             <UiInput
+              dir="ltr"
               size="sm"
               className={SETTINGS_CONTROL_CLASS}
+              ariaLabel={t('settings.mcp.server.id')}
               value={form.id}
               disabled={mode === 'edit' || readOnly}
               onChange={(event) => onFormChange({ ...form, id: event.target.value })}
             />
-          </div>
+          </SettingsField>
 
-          <div className="flex flex-col gap-[2px]">
-            <label className={fieldLabelClass}>Transport</label>
+          <SettingsField label={t('settings.mcp.server.transport')}>
             <UiSelect
               size="sm"
               className={SETTINGS_CONTROL_CLASS}
+              ariaLabel={t('settings.mcp.server.transport')}
               value={form.transport}
               disabled={readOnly}
               onChange={(event) => onFormChange({
@@ -138,40 +152,45 @@ export const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
                 transport: event.target.value as AiMcpServerConfig['transport'],
               })}
             >
-              {transportOptions.map((option) => (
-                <option key={option.id} value={option.id}>{option.label}</option>
+              {MCP_TRANSPORT_OPTIONS.map((option) => (
+                <option key={option.id} value={option.id}>{t(option.labelKey)}</option>
               ))}
             </UiSelect>
-          </div>
+          </SettingsField>
 
           <FeatureToggleField
-            className="pt-6"
+            id="mcp-server-enabled"
+            className="sm:pt-8"
             checked={form.enabled}
             disabled={readOnly}
             onChange={(enabled) => onFormChange({ ...form, enabled })}
-            title="Enabled"
-            description="Available for Agent sessions when toggled on in EndO."
+            title={t('settings.ui.enabled')}
+            description={t('settings.mcp.server.enabledHint')}
           />
         </section>
 
         {showStdioFields ? (
           <section className={SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS}>
-            <div className="flex flex-col gap-[2px] md:col-span-2">
-              <label className={fieldLabelClass}>Command</label>
+            <SettingsField label={t('settings.mcp.server.command')} className="sm:col-span-2">
               <UiInput
+                dir="ltr"
                 size="sm"
-              className={SETTINGS_CONTROL_CLASS}
+                autoDir={false}
+                className={cn(SETTINGS_CONTROL_CLASS, 'font-mono')}
+                ariaLabel={t('settings.mcp.server.command')}
                 value={form.command ?? ''}
                 disabled={readOnly}
                 onChange={(event) => onFormChange({ ...form, command: event.target.value })}
                 placeholder="npx"
               />
-            </div>
-            <div className="flex flex-col gap-[2px] md:col-span-2">
-              <label className={fieldLabelClass}>Args (comma-separated)</label>
+            </SettingsField>
+            <SettingsField label={t('settings.mcp.server.args')} hint={t('settings.mcp.server.argsHint')} className="sm:col-span-2">
               <UiInput
+                dir="ltr"
                 size="sm"
-              className={SETTINGS_CONTROL_CLASS}
+                autoDir={false}
+                className={cn(SETTINGS_CONTROL_CLASS, 'font-mono')}
+                ariaLabel={t('settings.mcp.server.args')}
                 value={argsInput}
                 disabled={readOnly}
                 onChange={(event) => {
@@ -180,29 +199,33 @@ export const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
                 }}
                 placeholder="-y, @modelcontextprotocol/server-filesystem, /path"
               />
-            </div>
+            </SettingsField>
           </section>
         ) : null}
 
         {showRemoteFields ? (
-          <div className="flex flex-col gap-[2px]">
-            <label className={fieldLabelClass}>URL</label>
+          <SettingsField label={t('settings.mcp.server.url')}>
             <UiInput
+              dir="ltr"
               size="sm"
-              className={SETTINGS_CONTROL_CLASS}
+              autoDir={false}
+              className={cn(SETTINGS_CONTROL_CLASS, 'font-mono')}
+              ariaLabel={t('settings.mcp.server.url')}
               value={form.url ?? ''}
               disabled={readOnly}
               onChange={(event) => onFormChange({ ...form, url: event.target.value })}
               placeholder="https://mcp.example.com/sse"
             />
-          </div>
+          </SettingsField>
         ) : null}
 
-        <div className="flex flex-col gap-[2px]">
-          <label className={fieldLabelClass}>Allowed tools (comma-separated, empty = all)</label>
+        <SettingsField label={t('settings.mcp.server.allowedTools')} hint={t('settings.mcp.server.allowedToolsHint')}>
           <UiInput
+            dir="ltr"
             size="sm"
-            className={SETTINGS_CONTROL_CLASS}
+            autoDir={false}
+            className={cn(SETTINGS_CONTROL_CLASS, 'font-mono')}
+            ariaLabel={t('settings.mcp.server.allowedTools')}
             value={allowedToolsInput}
             disabled={readOnly}
             onChange={(event) => {
@@ -211,13 +234,15 @@ export const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
             }}
             placeholder="tool_a, tool_b"
           />
-        </div>
+        </SettingsField>
 
-        <div className="flex flex-col gap-[2px]">
-          <label className={fieldLabelClass}>Environment variables (KEY=value per line)</label>
+        <SettingsField label={t('settings.mcp.server.env')} hint={t('settings.mcp.server.envHint')}>
           <UiTextarea
             size="sm"
-            className={SETTINGS_CONTROL_CLASS}
+            dir="ltr"
+            aiAssist={false}
+            className={cn(SETTINGS_CONTROL_CLASS, 'font-mono')}
+            ariaLabel={t('settings.mcp.server.env')}
             value={envInput}
             disabled={readOnly}
             onChange={(event) => {
@@ -226,18 +251,18 @@ export const McpServerFormModal: React.FC<McpServerFormModalProps> = ({
             }}
             placeholder={'API_KEY=secret\nDEBUG=true'}
           />
-        </div>
+        </SettingsField>
 
-        <div className="flex flex-col gap-[2px]">
-          <label className={fieldLabelClass}>Note</label>
+        <SettingsField label={t('columns.common.note')}>
           <UiTextarea
             size="sm"
             className={SETTINGS_CONTROL_CLASS}
+            ariaLabel={t('columns.common.note')}
             value={form.note ?? ''}
             disabled={readOnly}
             onChange={(event) => onFormChange({ ...form, note: event.target.value })}
           />
-        </div>
+        </SettingsField>
       </div>
     </CreateEditModalShell>
   );

@@ -39,18 +39,18 @@ describe('HttpRequestActionForm — header secret references', () => {
   it('shows the secret hint and fills a header value from the picked reference', () => {
     render(<Harness refs={secretReferences} />);
 
-    expect(screen.getByText(/each value is the NAME of a stored secret/)).toBeInTheDocument();
+    expect(screen.getByText(/value is the NAME of a stored secret/)).toBeInTheDocument();
     const selectRoot = screen.getByText('Pick a secret…').closest('[data-slot="select"]') as HTMLElement;
     const picker = selectRoot.querySelector('select') as HTMLSelectElement;
     fireEvent.change(picker, { target: { value: 'CRM_API_TOKEN' } });
 
-    expect((screen.getByPlaceholderText('secret reference name, e.g. CRM_API_TOKEN') as HTMLInputElement).value).toBe('CRM_API_TOKEN');
+    expect((screen.getByPlaceholderText('Name of the secret, e.g. CRM_API_TOKEN') as HTMLInputElement).value).toBe('CRM_API_TOKEN');
   });
 
   it('keeps the hint but omits the picker when no references are registered', () => {
     render(<Harness refs={[]} />);
 
-    expect(screen.getByText(/each value is the NAME of a stored secret/)).toBeInTheDocument();
+    expect(screen.getByText(/value is the NAME of a stored secret/)).toBeInTheDocument();
     expect(screen.queryByText('Pick a secret…')).not.toBeInTheDocument();
   });
 });

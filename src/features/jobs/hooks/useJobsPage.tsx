@@ -7,6 +7,7 @@ import {
   useRetryJobMutation,
 } from '../../../shared/api/queries/jobs';
 import { formatApiErrorMessage, isApiError } from '../../../shared/api/client';
+import { assertMutationAccepted, formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import type { JobGridRow } from '../../../shared/api/contracts/jobs/types';
 import { TOOLBAR_FILTER_RADIO_ALL_VALUE } from '../../../shared/ui';
 import { toJobGridRow } from '../../../shared/lib/jobPayload';
@@ -76,8 +77,12 @@ export function useJobsPage(options: UseJobsPageOptions = {}) {
   const [enqueueForm, setEnqueueForm] = useState(EMPTY_ENQUEUE_FORM);
   const [enqueueError, setEnqueueError] = useState<string | null>(null);
 
-  const [cancelTarget, setCancelTarget] = useState<JobGridRow | null>(null);
+  const [cancelTarget, setCancelTargetRow] = useState<JobGridRow | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const setCancelTarget = useCallback((job: JobGridRow | null) => {
+    setCancelError(null);
+    setCancelTargetRow(job);
+  }, []);
   const [pendingActionJobId, setPendingActionJobId] = useState<number | null>(null);
 
   const setSearchInput = useCallback((next: string) => {
@@ -168,6 +173,7 @@ export function useJobsPage(options: UseJobsPageOptions = {}) {
       return;
     }
 
+    if (enqueueMutation.isPending) return;
     setEnqueueError(null);
     try {
       const result = await enqueueMutation.mutateAsync({
@@ -178,7 +184,7 @@ export function useJobsPage(options: UseJobsPageOptions = {}) {
       setShowEnqueueModal(false);
       showToast('success', interpolateOperationsTemplate(t(operationsKey('jobs.toast.queued')), { id: result.data.id }));
     } catch (error) {
-      setEnqueueError(isApiError(error) ? formatApiErrorMessage(error) : t(operationsKey('jobs.toast.enqueueFailed')));
+      setEnqueueError(formatDeleteErrorMessage(error, t, operationsKey('jobs.enqueueFailed')));
     }
   };
 
@@ -187,11 +193,12 @@ export function useJobsPage(options: UseJobsPageOptions = {}) {
     setCancelError(null);
     setPendingActionJobId(cancelTarget.id);
     try {
-      await cancelMutation.mutateAsync(cancelTarget.id);
+      const { data, response } = await cancelMutation.mutateAsync(cancelTarget.id);
+      assertMutationAccepted(data, response, 'Failed to cancel job.');
       setCancelTarget(null);
       showToast('success', interpolateOperationsTemplate(t(operationsKey('jobs.toast.cancelRequested')), { id: cancelTarget.id }));
     } catch (error) {
-      setCancelError(isApiError(error) ? formatApiErrorMessage(error) : t(operationsKey('jobs.toast.cancelFailed')));
+      setCancelError(formatDeleteErrorMessage(error, t, operationsKey('jobs.toast.cancelFailed')));
     } finally {
       setPendingActionJobId(null);
     }
@@ -259,6 +266,7 @@ export function useJobsPage(options: UseJobsPageOptions = {}) {
     cancelTarget,
     setCancelTarget,
     cancelError,
+    isCancelling: cancelMutation.isPending,
     confirmCancel,
     toast,
   };

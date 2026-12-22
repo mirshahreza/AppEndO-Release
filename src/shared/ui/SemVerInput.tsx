@@ -1,5 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { Input as HeroInput } from '@heroui/react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 import {
   DEFAULT_FIELD_FEEDBACK_PLACEMENT,
   FieldFeedbackShell,
@@ -69,10 +71,15 @@ export const SemVerInput: React.FC<SemVerInputProps> = ({
   isInvalid = false,
   errorMessage,
   feedbackPlacement = DEFAULT_FIELD_FEEDBACK_PLACEMENT,
-  ariaLabel = 'Version',
+  ariaLabel: ariaLabelProp,
   className = '',
   segmentMaxDigits = SEMVER_SEGMENT_MAX_DIGITS,
 }) => {
+  const t = useOptionalCultureT();
+  const ariaLabel = ariaLabelProp ?? t('sharedUi.version.label');
+  const segmentAriaLabel = (segment: SemVerSegment) => (
+    interpolateOperationsTemplate(t(`sharedUi.version.${segment}`), { label: ariaLabel })
+  );
   const majorRef = useRef<HTMLInputElement>(null);
   const minorRef = useRef<HTMLInputElement>(null);
   const patchRef = useRef<HTMLInputElement>(null);
@@ -171,7 +178,6 @@ export const SemVerInput: React.FC<SemVerInputProps> = ({
     segment: SemVerSegment,
     segmentValue: string,
     placeholder: string,
-    segmentAriaLabel: string,
   ) => (
     <HeroInput
       ref={segmentRefs[segment]}
@@ -181,7 +187,7 @@ export const SemVerInput: React.FC<SemVerInputProps> = ({
       onPaste={handlePaste}
       placeholder={placeholder}
       disabled={disabled}
-      aria-label={segmentAriaLabel}
+      aria-label={segmentAriaLabel(segment)}
       inputMode="numeric"
       variant="secondary"
       size={size}
@@ -197,16 +203,18 @@ export const SemVerInput: React.FC<SemVerInputProps> = ({
     >
       <div
         role="group"
+        // A version always reads major.minor.patch from left to right; the arrow keys follow the same order.
+        dir="ltr"
         aria-label={ariaLabel}
         aria-invalid={isInvalid || undefined}
         onBlur={onBlur}
         className={`flex w-full overflow-hidden ${compositeClass} ${resolveHeroUiFieldBorderClass(isInvalid)} ${HEROUI_RADIUS_CLASS} !bg-white ${className}`}
       >
-        {renderSegment('major', major, '0', `${ariaLabel} major`)}
+        {renderSegment('major', major, '0')}
         <span aria-hidden className={separatorClass}>.</span>
-        {renderSegment('minor', minor, '0', `${ariaLabel} minor`)}
+        {renderSegment('minor', minor, '0')}
         <span aria-hidden className={separatorClass}>.</span>
-        {renderSegment('patch', patch, '0', `${ariaLabel} patch`)}
+        {renderSegment('patch', patch, '0')}
       </div>
     </FieldFeedbackShell>
   );

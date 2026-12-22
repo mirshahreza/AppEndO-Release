@@ -8,7 +8,7 @@ Format: `## YYYY-MM-DD — {pageKey or topic}` + bullets. Promote repeated lesso
 
 - **Symptom:** `ReferenceError: ListPageShell is not defined` / `onListBodyScroll is not defined` / `page is not defined` on multiple studio list pages.
 - **Cause:** Incomplete list-page shell migration (missing imports, wrong scroll prop names, stray JSX closing tags, hook destructuring omitted).
-- **Fix:** Patched `roles`, `my-apis`, `my-messages`, `logs`, `base-info`, `org-geo`, `workbooks` toolbar class import; dev server restart to clear stale Vite transforms.
+- **Fix:** Patched `roles`, `my-apis`, `my-messages`, `logs`, `base-info`, `org-geo` toolbar class import; dev server restart to clear stale Vite transforms.
 - **Promoted to SKILL:** no
 
 ## 2026-09-25 — Playwright smoke runner

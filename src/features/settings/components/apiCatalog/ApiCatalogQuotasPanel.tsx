@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pencil, Plus, Save, Trash2, X } from 'lucide-react';
+import { Gauge, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import {
   AppButton,
   ConfirmDialogShell,
@@ -11,7 +11,7 @@ import {
   UiSelect,
 } from '../../../../shared/ui';
 import { UiSwitch } from '../../../../shared/ui/UiSwitch';
-import { formatQueryError } from '../../../../shared/api/client';
+import { formatDeleteErrorMessage } from '../../../../shared/api/mutationErrorMessage';
 import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import {
   useApiCatalogQuotasQuery,
@@ -34,6 +34,15 @@ import {
   SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS,
   SettingsField,
 } from '../form/SettingsFormPrimitives';
+
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  rowActionLabel,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 
 /** #582 — Settings → API catalog → Call quotas: list, add, edit and delete quota rules. */
 
@@ -129,30 +138,35 @@ const QuotaFormModal: React.FC<{
     setError(null);
     save.mutate(
       { id: quota?.id ?? null, quota: result.input },
-      { onSuccess: onClose, onError: (err) => setError(formatQueryError(err, t(`${K}.errors.save`))) },
+      { onSuccess: onClose, onError: (err) => setError(formatDeleteErrorMessage(err, t, 'settings.dialog.saveFailed')) },
     );
   };
+
+  const title = t(quota ? `${K}.editTitle` : `${K}.createTitle`);
 
   return (
     <CreateEditModalShell
       size="2xl"
-      title={quota ? t(`${K}.editTitle`) : t(`${K}.createTitle`)}
-      onClose={onClose}
+      title={<SettingsDialogTitle icon={<Gauge className="h-4 w-4 text-cyan-600" />}>{title}</SettingsDialogTitle>}
+      ariaLabel={title}
+      {...settingsDialogCloseProps(save.isPending, onClose)}
       footer={(
         <>
-          <AppButton intent="cancel" size="sm" onClick={onClose} isDisabled={save.isPending}>
-            <X className="h-3.5 w-3.5" />
-            {t(`${K}.cancel`)}
-          </AppButton>
-          <AppButton intent="primary" size="sm" onClick={onSubmit} isDisabled={save.isPending} data-testid="api-catalog-quota-save">
-            {quota ? <Save className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-            {quota ? t(`${K}.save`) : t(`${K}.create`)}
-          </AppButton>
+          <SettingsDialogCancelButton onClick={onClose} disabled={save.isPending} />
+          <SettingsDialogSubmitButton
+            onClick={onSubmit}
+            isBusy={save.isPending}
+            icon={quota
+              ? <Save className="h-3.5 w-3.5" aria-hidden />
+              : <Plus className="h-3.5 w-3.5" aria-hidden />}
+            label={t(quota ? `${K}.save` : `${K}.create`)}
+            testId="api-catalog-quota-save"
+          />
         </>
       )}
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS} data-testid="api-catalog-quota-form">
-        {error ? <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700" role="alert">{error}</p> : null}
+        <SettingsDialogError message={error} />
         <section className={SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS}>
           <SettingsField label={t(`${K}.fields.scopeKind`)} labelBand={false}>
             <UiSelect
@@ -267,6 +281,9 @@ const QuotaRow: React.FC<{
   const t = useSettingsFormT();
   const save = useSaveApiCatalogQuotaMutation();
   const { id, updatedAt: _updatedAt, ...input } = quota;
+  const rowName = `${describeScope(t, quota)} · ${describeQuotaLimit(t, quota)}`;
+  const editLabel = rowActionLabel(t(`${K}.edit`), rowName);
+  const deleteLabel = rowActionLabel(t(`${K}.deleteTitle`), rowName);
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" data-testid={`api-catalog-quota-${id}`}>
       <UiSwitch
@@ -277,7 +294,7 @@ const QuotaRow: React.FC<{
       />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-slate-800">
-          {describeScope(t, quota)} · {describeQuotaLimit(t, quota)}
+          {rowName}
         </p>
         <p className="truncate font-mono text-[11px] text-slate-500" dir="ltr">{quota.pattern}</p>
       </div>
@@ -285,8 +302,8 @@ const QuotaRow: React.FC<{
       <AppButton
         size="icon-sm"
         className="text-slate-600 hover:bg-slate-100"
-        aria-label={t(`${K}.edit`)}
-        title={t(`${K}.edit`)}
+        aria-label={editLabel}
+        title={editLabel}
         onClick={onEdit}
       >
         <Pencil className="h-4 w-4" />
@@ -294,8 +311,8 @@ const QuotaRow: React.FC<{
       <AppButton
         size="icon-sm"
         className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-        aria-label={t(`${K}.delete`)}
-        title={t(`${K}.delete`)}
+        aria-label={deleteLabel}
+        title={deleteLabel}
         onClick={onDelete}
       >
         <Trash2 className="h-4 w-4" />
@@ -315,9 +332,10 @@ export const ApiCatalogQuotasPanel: React.FC = () => {
   const closeDelete = () => { setDeleting(null); setDeleteError(null); };
   const confirmDelete = () => {
     if (!deleting) return;
+    setDeleteError(null);
     remove.mutate(deleting.id, {
       onSuccess: closeDelete,
-      onError: (err) => setDeleteError(formatQueryError(err, t(`${K}.errors.delete`))),
+      onError: (err) => setDeleteError(formatDeleteErrorMessage(err, t)),
     });
   };
 
@@ -355,6 +373,7 @@ export const ApiCatalogQuotasPanel: React.FC = () => {
           onClose={closeDelete}
           onConfirm={confirmDelete}
           confirmLabel={t(`${K}.delete`)}
+          confirmingLabel={t('actions.deleting')}
           cancelLabel={t(`${K}.cancel`)}
           isConfirming={remove.isPending}
           error={deleteError}

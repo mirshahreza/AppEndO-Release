@@ -136,7 +136,7 @@ const ZipTreeRow: React.FC<ZipTreeRowProps> = ({ page, entry, depth }) => {
           )}
           <span className="truncate font-medium">{entry.name}</span>
           {!isDirectory ? (
-            <span className="truncate text-[10px] text-slate-400">
+            <span className="truncate text-[10px] text-slate-500">
               {formatFileManagerBytes(entry.sizeBytes)}
             </span>
           ) : null}
@@ -245,7 +245,7 @@ const ZipRootDropRow: React.FC<ZipRootDropRowProps> = ({ page }) => {
     >
       <Folder className="h-3 w-3 shrink-0 text-sky-600" />
       <span className="font-semibold text-slate-700">{page.zipArchiveName}</span>
-      <span className="text-[10px] text-slate-400">{t('fileManager.zip.root')}</span>
+      <span className="text-[10px] text-slate-500">{t('fileManager.zip.root')}</span>
     </div>
   );
 };

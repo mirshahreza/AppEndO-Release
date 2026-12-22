@@ -3,6 +3,7 @@ import {
   Clock3,
   FileUp,
   ImagePlus,
+  Loader2,
   Lock,
   Plus,
   RefreshCw,
@@ -10,19 +11,24 @@ import {
   TableProperties,
   UserRoundPen,
 } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import { useDataSourceObjectRelationsQuery } from '../../../shared/api/queries/data-sources';
 import {
   buildOutboundForeignKeyMap,
   formatForeignKeyTargetLabel,
 } from '../../../shared/lib/edgeModelForeignKeys';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import {
   AppSplitButton,
   AppButton,
   FloatingPanelShell,
+  QueryErrorPanel,
   SplitButtonMenuItem,
   UiTooltip,
 } from '../../../shared/ui';
+import { BORDER_DEFAULT_CLASS, BORDER_SUBTLE_CLASS, SURFACE_BG_CLASS } from '../../../shared/ui/neutralTones';
+import { MODELER_FLOATING_PANEL_HEADER_CLASS, MODELER_FLOATING_PANEL_TITLE_CLASS } from '../../../shared/data-studio/modelerChipStyles';
 import { EdgeModelDesignerDatasheet } from './EdgeModelDesignerDatasheet';
 import { EdgeModelColumnNamePromptDialog } from './EdgeModelColumnNamePromptDialog';
 import {
@@ -31,7 +37,6 @@ import {
   buildRecordAuditColumnPresetSpecs,
   buildSetAuditColumnPresetSpecs,
 } from '../lib/edgeModelColumnPresets';
-import { CONTROL_PLANE_OBJECT_LOCK_LABEL } from '../lib/controlPlaneSchemaObjects';
 import { resolveEdgeModelImportType } from '../lib/explorerObjectKinds';
 import { useEdgeModelDesignerInstance } from '../hooks/useEdgeModelDesignerInstance';
 import type { EdgeModelDesignerPanelEntry } from '../hooks/useEdgeModelDesignerManager';
@@ -45,6 +50,27 @@ const PANEL_BOUNDS = {
 
 type ColumnNamePromptKind = 'image' | 'file' | 'set-audit';
 
+const COLUMN_NAME_PROMPT = {
+  image: {
+    icon: ImagePlus,
+    keyPrefix: 'dataStudio.columnPreset.image',
+    exampleName: 'profile_pic',
+    buildSpecs: buildImageColumnPresetSpecs,
+  },
+  file: {
+    icon: FileUp,
+    keyPrefix: 'dataStudio.columnPreset.file',
+    exampleName: 'attachment',
+    buildSpecs: buildFileColumnPresetSpecs,
+  },
+  'set-audit': {
+    icon: UserRoundPen,
+    keyPrefix: 'dataStudio.columnPreset.setAudit',
+    exampleName: 'price_update',
+    buildSpecs: buildSetAuditColumnPresetSpecs,
+  },
+} as const;
+
 type EdgeModelDesignerPanelProps = {
   panel: EdgeModelDesignerPanelEntry;
   onClose: () => void;
@@ -57,6 +83,8 @@ export const EdgeModelDesignerPanel: React.FC<EdgeModelDesignerPanelProps> = ({
   onFocus,
 }) => {
   const designer = useEdgeModelDesignerInstance(panel.context);
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale ?? 'en-US';
   const [focusColumnIndex, setFocusColumnIndex] = useState<number | null>(null);
   const [focusNonce, setFocusNonce] = useState(0);
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
@@ -64,6 +92,8 @@ export const EdgeModelDesignerPanel: React.FC<EdgeModelDesignerPanelProps> = ({
 
   const model = designer.model;
   const readOnly = model?.readOnly ?? false;
+  const isBusy = designer.isSaving || designer.isRefreshing;
+  const lockText = t('dataStudio.modeler.controlPlaneLock');
   const objectType = model?.objectType
     ?? resolveEdgeModelImportType(panel.context.row.objectKind)
     ?? 'TABLE';
@@ -121,55 +151,25 @@ export const EdgeModelDesignerPanel: React.FC<EdgeModelDesignerPanelProps> = ({
   }, [applyPresetSpecs, designer.dialect]);
 
   const handleNamePromptSubmit = useCallback((name: string) => {
-    if (namePromptKind === 'image') {
-      applyPresetSpecs(buildImageColumnPresetSpecs(name, designer.dialect));
-    } else if (namePromptKind === 'file') {
-      applyPresetSpecs(buildFileColumnPresetSpecs(name, designer.dialect));
-    } else if (namePromptKind === 'set-audit') {
-      applyPresetSpecs(buildSetAuditColumnPresetSpecs(name, designer.dialect));
+    if (namePromptKind) {
+      applyPresetSpecs(COLUMN_NAME_PROMPT[namePromptKind].buildSpecs(name, designer.dialect));
     }
 
     setNamePromptKind(null);
   }, [applyPresetSpecs, designer.dialect, namePromptKind]);
 
-  const namePromptConfig = namePromptKind === 'image'
-    ? {
-      title: 'Add image columns',
-      subtitle: 'Creates the image field plus thumbnail, size, and filename columns',
-      fieldLabel: 'Image field name',
-      placeholder: 'e.g. profile_pic',
-      exampleName: 'profile_pic',
-      confirmLabel: 'Add columns',
-      buildPreviewNames: (name: string) => buildImageColumnPresetSpecs(name, designer.dialect).map((spec) => spec.name),
-    }
-    : namePromptKind === 'file'
-      ? {
-        title: 'Add file columns',
-        subtitle: 'Creates the file field plus size and filename columns',
-        fieldLabel: 'File field name',
-        placeholder: 'e.g. attachment',
-        exampleName: 'attachment',
-        confirmLabel: 'Add columns',
-        buildPreviewNames: (name: string) => buildFileColumnPresetSpecs(name, designer.dialect).map((spec) => spec.name),
-      }
-      : namePromptKind === 'set-audit'
-        ? {
-          title: 'Add set audit columns',
-          subtitle: 'Creates updated-by / updated-at columns for a named update set',
-          fieldLabel: 'Update set name',
-          placeholder: 'e.g. price_update',
-          exampleName: 'price_update',
-          confirmLabel: 'Add columns',
-          buildPreviewNames: (name: string) => buildSetAuditColumnPresetSpecs(name, designer.dialect).map((spec) => spec.name),
-        }
-        : null;
+  const namePromptConfig = namePromptKind ? COLUMN_NAME_PROMPT[namePromptKind] : null;
 
   return (
     <FloatingPanelShell
       open
       onClose={onClose}
       onPointerDown={onFocus}
-      title={`${panel.context.dataSourceName} / ${panel.context.row.name} (${designer.draftColumns.length} columns)`}
+      title={interpolateOperationsTemplate(t('dataStudio.tableDesigner.title'), {
+        source: `\u2068${panel.context.dataSourceName}\u2069`,
+        name: `\u2068${panel.context.row.name}\u2069`,
+        count: designer.draftColumns.length.toLocaleString(locale),
+      })}
       titleIcon={<TableProperties className="h-3.5 w-3.5 text-indigo-600" />}
       bounds={PANEL_BOUNDS}
       defaultWidth={960}
@@ -185,28 +185,29 @@ export const EdgeModelDesignerPanel: React.FC<EdgeModelDesignerPanelProps> = ({
       enableResize
       enableMaximize
       zIndex={panel.zOrder}
-      borderClassName="border-2 border-slate-300/90"
-      headerClassName="h-9 border-b border-slate-200 bg-white px-3"
-      titleClassName="text-xs font-semibold tracking-tight text-slate-800"
+      borderClassName={cn('border-2', BORDER_DEFAULT_CLASS)}
+      headerClassName={MODELER_FLOATING_PANEL_HEADER_CLASS}
+      titleClassName={MODELER_FLOATING_PANEL_TITLE_CLASS}
     >
-      <div className="flex h-full min-h-0 flex-col !bg-white">
+      <div className={cn('flex h-full min-h-0 flex-col', SURFACE_BG_CLASS)}>
         <div
-          className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-2 py-1.5"
+          className={cn('flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-2 py-1.5', BORDER_DEFAULT_CLASS)}
           data-floating-panel-drag-exclude
         >
           <div className="flex min-w-0 items-center gap-1.5">
             {!readOnly ? (
               <AppSplitButton
-                intent="create"
+                intent="secondary"
                 size="sm"
                 className="shrink-0"
                 icon={<Plus className="h-3 w-3" />}
-                label="Add Column"
+                label={t('crudSet.columns.add')}
+                disabled={!model || isBusy}
                 isOpen={isAddMenuOpen}
                 onOpenChange={setIsAddMenuOpen}
                 onPrimaryClick={handleAddBlankColumn}
-                triggerAriaLabel="Add Column"
-                menuAriaLabel="Add column presets"
+                triggerAriaLabel={t('crudSet.columns.add')}
+                menuAriaLabel={t('dataStudio.tableDesigner.moreColumns')}
                 menuFixed
                 menuAlign="start"
                 menuClassName="min-w-[12.5rem]"
@@ -215,25 +216,25 @@ export const EdgeModelDesignerPanel: React.FC<EdgeModelDesignerPanelProps> = ({
                   icon={<ImagePlus className="h-3.5 w-3.5 shrink-0 text-violet-600" />}
                   onClick={() => openNamePrompt('image')}
                 >
-                  Add Image
+                  {t('dataStudio.columnPreset.image.title')}
                 </SplitButtonMenuItem>
                 <SplitButtonMenuItem
                   icon={<FileUp className="h-3.5 w-3.5 shrink-0 text-sky-600" />}
                   onClick={() => openNamePrompt('file')}
                 >
-                  Add File
+                  {t('dataStudio.columnPreset.file.title')}
                 </SplitButtonMenuItem>
                 <SplitButtonMenuItem
                   icon={<Clock3 className="h-3.5 w-3.5 shrink-0 text-amber-600" />}
                   onClick={handleAddRecordAudit}
                 >
-                  Audit Fields
+                  {t('dataStudio.tableDesigner.addRecordAudit')}
                 </SplitButtonMenuItem>
                 <SplitButtonMenuItem
                   icon={<UserRoundPen className="h-3.5 w-3.5 shrink-0 text-emerald-600" />}
                   onClick={() => openNamePrompt('set-audit')}
                 >
-                  Set Audit Fields
+                  {t('dataStudio.columnPreset.setAudit.title')}
                 </SplitButtonMenuItem>
               </AppSplitButton>
             ) : (
@@ -242,9 +243,9 @@ export const EdgeModelDesignerPanel: React.FC<EdgeModelDesignerPanelProps> = ({
             {designer.isControlPlaneObject ? (
               <UiTooltip
                 className="inline-flex shrink-0 cursor-default text-amber-500 outline-none"
-                aria-label={CONTROL_PLANE_OBJECT_LOCK_LABEL}
-                contentClassName="z-[9999] max-w-[18rem] px-3 py-2 text-start text-[11px] font-medium leading-snug"
-                content={CONTROL_PLANE_OBJECT_LOCK_LABEL}
+                aria-label={lockText}
+                contentClassName="z-[9999] max-w-[18rem] px-3 py-2 text-start text-xs leading-snug"
+                content={lockText}
               >
                 <Lock className="h-3.5 w-3.5" aria-hidden="true" />
               </UiTooltip>
@@ -255,30 +256,45 @@ export const EdgeModelDesignerPanel: React.FC<EdgeModelDesignerPanelProps> = ({
               <AppButton
                 intent="primary"
                 size="sm"
-                className="h-7 px-2 text-[11px]"
-                disabled={!designer.isDirty || designer.isSaving || designer.draftColumns.length === 0}
+                disabled={!model || !designer.isDirty || isBusy || designer.draftColumns.length === 0}
                 onClick={() => { void designer.saveDesigner(); }}
               >
-                <Save className="h-3 w-3" />
-                Save
+                {designer.isSaving
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  : <Save className="h-3.5 w-3.5" />}
+                {t(designer.isSaving ? 'actions.saving' : 'actions.save')}
               </AppButton>
             ) : null}
             <AppButton
               intent="utility"
               size="sm"
-              className="h-7 px-2 text-[11px]"
-              disabled={!model || designer.isRefreshing}
+              disabled={!model || isBusy}
               onClick={() => { void designer.refreshFromDatabase(); }}
             >
-              <RefreshCw className={cn('h-3 w-3', designer.isRefreshing && 'animate-spin')} />
-              Sync model
+              <RefreshCw className={cn('h-3.5 w-3.5', designer.isRefreshing && 'animate-spin')} />
+              {t('dataStudio.tableDesigner.sync')}
             </AppButton>
           </div>
         </div>
-        {designer.bootstrapError ? (
-          <div className="flex flex-1 items-center justify-center p-4 text-xs text-rose-600">
-            {designer.bootstrapError}
-          </div>
+        {designer.toast ? (
+          <p
+            role={designer.toast.type === 'error' ? 'alert' : 'status'}
+            className={cn(
+              'shrink-0 border-b px-3 py-2 text-start text-xs font-semibold break-words',
+              BORDER_SUBTLE_CLASS,
+              designer.toast.type === 'error' ? 'text-rose-600' : 'text-emerald-700',
+            )}
+          >
+            <bdi>{designer.toast.text}</bdi>
+          </p>
+        ) : null}
+        {designer.loadError ? (
+          <QueryErrorPanel
+            className="h-auto flex-1"
+            message={designer.loadError}
+            onRetry={designer.retryLoad}
+            isRetrying={designer.isRetryingLoad}
+          />
         ) : (
           <EdgeModelDesignerDatasheet
             columns={designer.draftColumns}
@@ -300,13 +316,19 @@ export const EdgeModelDesignerPanel: React.FC<EdgeModelDesignerPanelProps> = ({
       {namePromptConfig ? (
         <EdgeModelColumnNamePromptDialog
           open
-          title={namePromptConfig.title}
-          subtitle={namePromptConfig.subtitle}
-          fieldLabel={namePromptConfig.fieldLabel}
-          placeholder={namePromptConfig.placeholder}
+          icon={namePromptConfig.icon}
+          title={t(`${namePromptConfig.keyPrefix}.title`)}
+          subtitle={t(`${namePromptConfig.keyPrefix}.subtitle`)}
+          fieldLabel={t(`${namePromptConfig.keyPrefix}.fieldLabel`)}
+          placeholder={interpolateOperationsTemplate(
+            t('dataStudio.columnPreset.placeholder'),
+            { name: namePromptConfig.exampleName },
+          )}
           exampleName={namePromptConfig.exampleName}
-          confirmLabel={namePromptConfig.confirmLabel}
-          buildPreviewNames={namePromptConfig.buildPreviewNames}
+          confirmLabel={t('dataStudio.columnPreset.confirm')}
+          buildPreviewNames={(name) => (
+            namePromptConfig.buildSpecs(name, designer.dialect).map((spec) => spec.name)
+          )}
           onClose={() => setNamePromptKind(null)}
           onSubmit={handleNamePromptSubmit}
         />

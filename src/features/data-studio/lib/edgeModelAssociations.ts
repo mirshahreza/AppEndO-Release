@@ -4,6 +4,7 @@ import type {
   EdgeModelDefinition,
 } from '../../../shared/api/contracts/data-api';
 import type { SchemaRelationEdge } from '../../../shared/api/contracts/data-sources/schemaRelations';
+import type { DialogMessage } from './dialogMessage';
 
 export type AssociationKind = EdgeModelAssociation['kind'];
 
@@ -28,46 +29,19 @@ export type PhysicalRelationSuggestion = {
   constraintName?: string;
 };
 
-const ASSOCIATION_KIND_LABELS: Record<AssociationKind, string> = {
-  belongsTo: 'Belongs to',
-  hasOne: 'Has one',
-  hasMany: 'Has many',
-  belongsToMany: 'Belongs to many',
-};
-
-export const ASSOCIATION_KIND_OPTIONS: Array<{
+/** Relation kinds in picker order, with the translation keys of their label and explanation. */
+export const ASSOCIATION_KIND_OPTIONS: ReadonlyArray<{
   value: AssociationKind;
-  label: string;
-  description: string;
-}> = [
-  {
-    value: 'belongsTo',
-    label: ASSOCIATION_KIND_LABELS.belongsTo,
-    description:
-      'Form: a single lookup to one related parent (pick one record). This model stores the foreign-key column pointing at the target.',
-  },
-  {
-    value: 'hasOne',
-    label: ASSOCIATION_KIND_LABELS.hasOne,
-    description:
-      'Form: one nested related record (at most one child card/section). The foreign-key column lives on the target model.',
-  },
-  {
-    value: 'hasMany',
-    label: ASSOCIATION_KIND_LABELS.hasMany,
-    description:
-      'Form: a list/grid of related child records. The foreign-key column lives on the target model.',
-  },
-  {
-    value: 'belongsToMany',
-    label: ASSOCIATION_KIND_LABELS.belongsToMany,
-    description:
-      'Form: a multi-select collection of related records via a junction table. Foreign-key columns live on the through Edge model (Data API includes / Sequelize).',
-  },
-];
+  labelKey: string;
+  hintKey: string;
+}> = (['belongsTo', 'hasOne', 'hasMany', 'belongsToMany'] as const).map((value) => ({
+  value,
+  labelKey: `dataStudio.relation.kind.${value}`,
+  hintKey: `dataStudio.relation.kindHint.${value}`,
+}));
 
-export const associationKindLabel = (kind: AssociationKind): string => (
-  ASSOCIATION_KIND_LABELS[kind] ?? kind
+export const associationKindLabelKey = (kind: AssociationKind): string => (
+  `dataStudio.relation.kind.${kind}`
 );
 
 const associationSourceLabel = (source: EdgeModelAssociation['source']): string => {
@@ -391,6 +365,9 @@ export const associationShapeKey = (
   return `${association.kind}|${association.targetModelId}|${association.foreignKey}`;
 };
 
+/** `field` is set when the message belongs to one input instead of the whole form. */
+export type AssociationDraftIssue = DialogMessage & { field?: 'alias' };
+
 export const validateAssociationDraft = (
   input: AssociationDraftInput,
   options: {
@@ -402,68 +379,68 @@ export const validateAssociationDraft = (
     targetModelIds: ReadonlySet<string>;
     throughModelIds?: ReadonlySet<string>;
   },
-): string | null => {
+): AssociationDraftIssue | null => {
   const alias = input.as.trim();
   const foreignKey = input.foreignKey.trim();
   const otherKey = input.otherKey?.trim() ?? '';
   const throughModelId = input.throughModelId?.trim() ?? '';
 
   if (!input.targetModelId) {
-    return 'Select a target model.';
+    return { key: 'dataStudio.relation.error.selectTarget' };
   }
   if (!options.targetModelIds.has(input.targetModelId)) {
-    return 'Target model is not available on this data source.';
+    return { key: 'dataStudio.relation.error.targetMissing' };
   }
 
   if (input.kind === 'belongsToMany') {
     if (!throughModelId) {
-      return 'Select a through (junction) Edge model.';
+      return { key: 'dataStudio.relation.error.selectThrough' };
     }
     if (!options.throughModelIds?.has(throughModelId)) {
-      return 'Through model is not available on this data source.';
+      return { key: 'dataStudio.relation.error.throughMissing' };
     }
     if (throughModelId === options.sourceModelId || throughModelId === input.targetModelId) {
-      return 'Through model must be different from the source and target models.';
+      return { key: 'dataStudio.relation.error.throughSame' };
     }
     if (!foreignKey) {
-      return 'Select the through column that points at this model.';
+      return { key: 'dataStudio.relation.error.selectSourceKey' };
     }
     if (!otherKey) {
-      return 'Select the through column that points at the target model.';
+      return { key: 'dataStudio.relation.error.selectOtherKey' };
     }
     if (foreignKey === otherKey) {
-      return 'Foreign key and other key must be different columns on the through model.';
+      return { key: 'dataStudio.relation.error.sameKeys' };
     }
     if (options.foreignKeyOptions.length > 0 && !options.foreignKeyOptions.includes(foreignKey)) {
-      return 'Foreign-key column is not available on the through model.';
+      return { key: 'dataStudio.relation.error.foreignKeyMissing' };
     }
     if (
       options.otherKeyOptions
       && options.otherKeyOptions.length > 0
       && !options.otherKeyOptions.includes(otherKey)
     ) {
-      return 'Other-key column is not available on the through model.';
+      return { key: 'dataStudio.relation.error.otherKeyMissing' };
     }
   } else {
     if (!foreignKey) {
-      return 'Select a foreign-key column.';
+      return { key: 'dataStudio.relation.error.selectForeignKey' };
     }
     if (options.foreignKeyOptions.length > 0 && !options.foreignKeyOptions.includes(foreignKey)) {
-      return 'Foreign-key column is not available for this relation kind.';
+      return { key: 'dataStudio.relation.error.foreignKeyMissing' };
     }
   }
 
   if (!alias) {
-    return 'Enter an include alias.';
+    return { key: 'dataStudio.relation.error.aliasRequired', field: 'alias' };
   }
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(alias)) {
-    return 'Alias must start with a letter or underscore and use only letters, numbers, and underscores.';
+    return { key: 'dataStudio.relation.error.aliasRule', field: 'alias' };
   }
   const duplicateAlias = options.existing.some((item) => (
     item.as === alias && item.id !== options.editingId
   ));
   if (duplicateAlias) {
-    return `Alias "${alias}" is already used on this model.`;
+    return { key: 'dataStudio.relation.error.aliasUsed', params: { alias }, field: 'alias' };
   }
 
   const draftKey = associationShapeKey({
@@ -479,7 +456,7 @@ export const validateAssociationDraft = (
     && associationShapeKey(item as EdgeModelAssociation) === draftKey
   ));
   if (duplicateShape) {
-    return 'An equivalent relation already exists on this model.';
+    return { key: 'dataStudio.relation.error.duplicate' };
   }
 
   return null;

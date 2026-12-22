@@ -75,7 +75,7 @@ describe('ChatHistoryPanel export and delete all', () => {
     render(<ChatHistoryDeleteAllConfirmModal open onCancel={onCancel} onConfirm={onConfirm} />);
     expect(screen.getByText('endo.chat.deleteAll.question')).toBeInTheDocument();
     expect(onConfirm).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /endo\.chat\.history\.deleteAll/ }));
+    fireEvent.click(screen.getByRole('button', { name: /endo\.chat\.deleteAll\.title/ }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 });

@@ -119,6 +119,8 @@ export async function fetchAppBoot(signal?: AbortSignal): Promise<AppBootRespons
       runtimeConfig: resolvedRuntimeConfig,
       cultureTranslations: configBody?.cultureTranslations ?? data.cultureTranslations,
       enabledPackages: configBody?.enabledPackages ?? data.enabledPackages,
+      packagePersonalShortcuts: configBody?.packagePersonalShortcuts ?? data.packagePersonalShortcuts,
+      packagePublicPages: configBody?.packagePublicPages ?? data.packagePublicPages,
       webFonts: configBody?.webFonts ?? data.webFonts,
       feedbackPolicy: configBody?.feedbackPolicy ?? data.feedbackPolicy,
     };
@@ -145,6 +147,8 @@ export async function fetchAppBoot(signal?: AbortSignal): Promise<AppBootRespons
     cultureTranslations: normalizeCultureTranslationsBootMeta(data.cultureTranslations),
     install: data.install as InstallStatusResponse,
     enabledPackages: Array.isArray(data.enabledPackages) ? data.enabledPackages : [],
+    packagePersonalShortcuts: Array.isArray(data.packagePersonalShortcuts) ? data.packagePersonalShortcuts : [],
+    packagePublicPages: Array.isArray(data.packagePublicPages) ? data.packagePublicPages : [],
     pwa: data.pwa as PwaSettings,
     webFonts: Array.isArray(data.webFonts) ? data.webFonts as PlatformWebFont[] : [],
     feedbackPolicy: normalizeFeedbackBootPolicy(data.feedbackPolicy),

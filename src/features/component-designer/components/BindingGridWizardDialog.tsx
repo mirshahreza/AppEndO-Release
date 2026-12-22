@@ -3,6 +3,8 @@ import { ClipboardCheck, Columns3, Link2, Table2 } from 'lucide-react';
 import type { DataSourceDefinition, DesignerAction, DesignerBindingDefinitions, DesignerDocument, DesignerNode } from '../../../domain/component-designer/types';
 import {
   buildGridBindingWizardActions,
+  createGridListResourceBindingDefinition,
+  GRID_LIST_RESOURCE_BINDING_KEY,
   suggestGridColumnFieldMapping,
 } from '../../../domain/component-designer/bindingGridEngine';
 import { buildGridListRequestPreview } from '../../../domain/component-designer/bindingPayloadPreview';
@@ -18,31 +20,28 @@ import { getNodeGridListResourceRef } from '../../../domain/component-designer/b
 import { getDataSources } from '../../../domain/component-designer/bindingRegistry';
 import { buildDataSourceFieldsSyncKey } from '../../../domain/component-designer/bindingResourceModel';
 import { collectNodeBindingHealth } from '../../../domain/component-designer/bindingDiagnostics';
-import { AppSurfaceBox } from '../../../shared/ui/AppSurfaceBox';
-import { StepWizardShell, type StepWizardStepDef } from '../../../shared/ui/StepWizardShell';
+import { FormSection } from '../../../shared/ui';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
+import { StepWizardShell } from '../../../shared/ui/StepWizardShell';
 import { DesignerDialogHostContext } from '../../../shared/ui/designerDialogHostContext';
 import { BindingGridColumnConfigStep } from './BindingGridColumnConfigStep';
 import { BindingHealthSummary } from './BindingHealthSummary';
 import { BindingRequestPreview } from './BindingRequestPreview';
 import { BindingResourceQuickConnect } from './BindingResourceQuickConnect';
+import {
+  buildWizardSteps,
+  useWizardText,
+  WizardCode,
+  WizardNotice,
+  WizardStepError,
+  useWizardOpening,
+} from './bindingWizardParts';
 
-const WIZARD_STEPS: readonly StepWizardStepDef[] = [
-  {
-    title: 'Connect',
-    icon: Table2,
-    description: 'Connect this grid to a list API endpoint.',
-  },
-  {
-    title: 'Columns',
-    icon: Columns3,
-    description: 'Choose visible columns and sort/filter behavior.',
-  },
-  {
-    title: 'Done',
-    icon: ClipboardCheck,
-    description: 'Confirm and apply the grid binding.',
-  },
-];
+const WIZARD_STEPS = [
+  ['connect', Table2],
+  ['columns', Columns3],
+  ['done', ClipboardCheck],
+] as const;
 
 type BindingGridWizardDialogProps = {
   open: boolean;
@@ -61,6 +60,7 @@ export const BindingGridWizardDialog: React.FC<BindingGridWizardDialogProps> = (
   bindingDefinitions,
   dispatch,
 }) => {
+  const { t } = useWizardText();
   const dataSourceOptions = React.useMemo(
     () => Object.values(getDataSources(bindingDefinitions)),
     [bindingDefinitions],
@@ -70,6 +70,7 @@ export const BindingGridWizardDialog: React.FC<BindingGridWizardDialogProps> = (
   const [dataSourceId, setDataSourceId] = React.useState(() => getNodeGridListResourceRef(gridNode) ?? dataSourceOptions[0]?.id ?? '');
   const [quickEndpoint, setQuickEndpoint] = React.useState('');
   const [validationError, setValidationError] = React.useState<string | null>(null);
+  const [isConnecting, setIsConnecting] = React.useState(false);
   const [columnRows, setColumnRows] = React.useState<GridColumnWizardRow[]>([]);
   const [quickConnectSession, setQuickConnectSession] = React.useState(0);
 
@@ -112,9 +113,14 @@ export const BindingGridWizardDialog: React.FC<BindingGridWizardDialogProps> = (
     ? buildDataSourceFieldsSyncKey(dataSourceId, selectedDataSource)
     : dataSourceId;
 
+  const isOpening = useWizardOpening(open, gridNode.id);
   React.useEffect(() => {
     if (!open) {
+      isOpening();
       initializedColumnSourceRef.current = null;
+      return;
+    }
+    if (!isOpening()) {
       return;
     }
 
@@ -129,7 +135,7 @@ export const BindingGridWizardDialog: React.FC<BindingGridWizardDialogProps> = (
     setColumnRows(buildColumnRows(existingSource, initialSourceId));
     initializedColumnSourceRef.current = buildDataSourceFieldsSyncKey(initialSourceId, existingSource);
     setQuickConnectSession((current) => current + 1);
-  }, [open, gridNode, bindingDefinitions, dataSourceOptions, buildColumnRows]);
+  }, [isOpening, open, gridNode, bindingDefinitions, dataSourceOptions, buildColumnRows]);
 
   React.useEffect(() => {
     if (!open || !selectedDataSource || !dataSourceId.trim()) {
@@ -154,6 +160,7 @@ export const BindingGridWizardDialog: React.FC<BindingGridWizardDialogProps> = (
       .filter((column) => !isActionGridColumn(column))
       .map((column) => ({
         column: column.key,
+        header: column.label.trim() || column.key,
         field: suggestGridColumnFieldMapping(column.key, selectedDataSource.fields.length > 0
           ? selectedDataSource.fields
           : suggestedFields),
@@ -161,21 +168,37 @@ export const BindingGridWizardDialog: React.FC<BindingGridWizardDialogProps> = (
     : [];
 
   const requestPreview = dataSourceId ? buildGridListRequestPreview(dataSourceId, bindingDefinitions) : null;
-  const health = React.useMemo(
-    () => collectNodeBindingHealth(document, bindingDefinitions, gridNode.id),
-    [bindingDefinitions, document, gridNode.id],
-  );
+  // The binding is only saved on Apply, so the health check runs on the source chosen here.
+  const health = React.useMemo(() => {
+    const node = document.nodes[gridNode.id];
+    const pendingDocument = node && dataSourceId.trim()
+      ? {
+        ...document,
+        nodes: {
+          ...document.nodes,
+          [node.id]: {
+            ...node,
+            binding: {
+              ...node.binding,
+              [GRID_LIST_RESOURCE_BINDING_KEY]: createGridListResourceBindingDefinition(dataSourceId),
+            },
+          },
+        },
+      }
+      : document;
+    return collectNodeBindingHealth(pendingDocument, bindingDefinitions, gridNode.id);
+  }, [bindingDefinitions, dataSourceId, document, gridNode.id]);
 
   const validateStep = (stepIndex: number): boolean => {
     if (stepIndex === 0 && !dataSourceId.trim()) {
-      setValidationError('Connect an API path or select a list resource.');
+      setValidationError(t('designer.binding.formWizard.validation.connectFirst'));
       return false;
     }
 
     if (stepIndex === 1) {
       const enabledDataColumns = columnRows.filter((row) => row.enabled && !row.isAction);
       if (enabledDataColumns.length === 0) {
-        setValidationError('Enable at least one data column for the grid.');
+        setValidationError(t('designer.binding.gridWizard.validation.enableColumn'));
         return false;
       }
     }
@@ -197,21 +220,21 @@ export const BindingGridWizardDialog: React.FC<BindingGridWizardDialogProps> = (
 
   const handleApply = () => {
     if (!dataSourceId.trim()) {
-      setValidationError('Resource is required.');
+      setValidationError(t('designer.binding.formWizard.validation.connectFirst'));
       setStep(0);
       return;
     }
 
     const resolvedSource = bindingDefinitions.dataSources[dataSourceId];
     if (!resolvedSource) {
-      setValidationError('Connect an API path or select a resource first.');
+      setValidationError(t('designer.binding.formWizard.validation.connectFirst'));
       setStep(0);
       return;
     }
 
     const nextColumns = wizardRowsToGridColumns(columnRows);
     if (nextColumns.filter((column) => !isActionGridColumn(column)).length === 0) {
-      setValidationError('Enable at least one data column for the grid.');
+      setValidationError(t('designer.binding.gridWizard.validation.enableColumn'));
       setStep(1);
       return;
     }
@@ -231,10 +254,11 @@ export const BindingGridWizardDialog: React.FC<BindingGridWizardDialogProps> = (
     <DesignerDialogHostContext.Provider value>
       <StepWizardShell
       size="4xl"
-      title="Connect Grid to API"
+      title={t('designer.binding.gridWizard.title')}
       titleIcon={Table2}
-      subtitle="Paste a list endpoint — rows load automatically"
-      steps={WIZARD_STEPS}
+      subtitle={t('designer.binding.gridWizard.subtitle')}
+      steps={buildWizardSteps(t, 'designer.binding.gridWizard', WIZARD_STEPS)}
+      isBusy={isConnecting}
       step={step}
       onStepChange={(next) => {
         setValidationError(null);
@@ -242,19 +266,15 @@ export const BindingGridWizardDialog: React.FC<BindingGridWizardDialogProps> = (
       }}
       onClose={onClose}
       onBackdropClick={onClose}
-      onNext={validateStep}
+      onNext={() => validateStep(step)}
       finalStepAction={{
-        label: 'Apply & connect',
-        icon: <Link2 className="h-3.5 w-3.5" strokeWidth={2} />,
+        label: t('designer.binding.formWizard.finalAction'),
+        icon: <Link2 className="h-3.5 w-3.5" aria-hidden />,
         onClick: handleApply,
         disabled: !dataSourceId.trim(),
       }}
     >
-      {validationError ? (
-        <div className="mb-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-          {validationError}
-        </div>
-      ) : null}
+      <WizardStepError message={validationError} />
 
       {step === 0 ? (
         <BindingResourceQuickConnect
@@ -266,6 +286,7 @@ export const BindingGridWizardDialog: React.FC<BindingGridWizardDialogProps> = (
           defaultMethod="GET"
           methodFilter={['GET']}
           fieldSource="response"
+          onBusyChange={setIsConnecting}
           onDataSourceIdChange={setDataSourceId}
           onQuickEndpointChange={setQuickEndpoint}
           onCreateResource={upsertDataSource}
@@ -282,24 +303,21 @@ export const BindingGridWizardDialog: React.FC<BindingGridWizardDialogProps> = (
       {step === 2 ? (
         <div className="flex flex-col gap-3">
           {fieldMappings.length > 0 ? (
-            <AppSurfaceBox tone="cyan" title="Columns from API">
-              <p className="mb-2 ps-[4px] text-xs text-slate-600">
-                These columns will appear in the grid after apply. Adjust them anytime in the inspector.
+            <FormSection title={t('designer.binding.gridWizard.columnsFromApi')}>
+              <p className={`ps-[4px] text-sm ${TEXT_SECONDARY_CLASS}`}>
+                {t('designer.binding.gridWizard.columnsFromApiHint')}
               </p>
-              <ul className="space-y-0.5 font-mono text-[11px] text-slate-600">
+              <ul className={`space-y-1 ps-[4px] text-sm ${TEXT_DEFAULT_CLASS}`}>
                 {fieldMappings.map((entry) => (
-                  <li key={entry.column} className="rounded-md border border-slate-100 bg-white px-2 py-1">
-                    {entry.column} → {entry.field || entry.column}
+                  <li key={entry.column} className="flex flex-wrap items-baseline gap-x-2">
+                    <bdi>{entry.header}</bdi>
+                    <WizardCode className={TEXT_MUTED_CLASS}>{entry.field || entry.column}</WizardCode>
                   </li>
                 ))}
               </ul>
-            </AppSurfaceBox>
+            </FormSection>
           ) : (
-            <AppSurfaceBox tone="amber" title="No columns selected">
-              <p className="text-xs text-slate-600">
-                Go back to the Columns step and enable at least one field.
-              </p>
-            </AppSurfaceBox>
+            <WizardNotice tone="warning">{t('designer.binding.gridWizard.noColumnsSelected')}</WizardNotice>
           )}
 
           {requestPreview ? (
@@ -308,7 +326,7 @@ export const BindingGridWizardDialog: React.FC<BindingGridWizardDialogProps> = (
                 method: requestPreview.method,
                 endpoint: requestPreview.endpoint,
                 bodyEntries: [],
-                onSuccess: 'Rows load from list response',
+                onSuccess: t('designer.bindingRepeater.onSuccessRowsFromList'),
               }}
             />
           ) : null}

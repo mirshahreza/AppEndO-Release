@@ -1,4 +1,5 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { assertMutationAccepted, MutationRefusedError } from '../mutationErrorMessage';
 import { apiDelete, apiFetch, apiGet, apiPost, apiPut } from '../client';
 import type { PlatformCulturesResponse } from '../contracts/platform/cultures';
 import type { ExperienceManifest, ExperienceManifestPortal } from '../contracts/platform/experienceManifest';
@@ -276,9 +277,7 @@ export async function deletePortalRecord(segment: string): Promise<void> {
     `/api/platform/portals/${encodeURIComponent(segment)}`,
   );
 
-  if (!response.ok || data?.success === false) {
-    throw new Error(data?.error || 'Failed to delete portal.');
-  }
+  assertMutationAccepted(data, response, 'Failed to delete portal.');
 }
 
 export async function duplicatePortalRecord(
@@ -344,7 +343,7 @@ export async function fetchNavigationManifests(
   );
 
   if (!response.ok || !Array.isArray(data?.navigations)) {
-    throw new Error(data?.error || 'Failed to load navigation manifests.');
+    throw new MutationRefusedError(data?.error?.trim() || null, 'Failed to load navigation manifests.');
   }
 
   return data.navigations;
@@ -360,7 +359,7 @@ async function fetchNavigationManifest(
   );
 
   if (!response.ok || !data?.manifest) {
-    throw new Error(data?.error || 'Failed to load navigation manifest.');
+    throw new MutationRefusedError(data?.error?.trim() || null, 'Failed to load navigation manifest.');
   }
 
   return data.manifest;
@@ -376,7 +375,7 @@ export async function createNavigationManifestRecord(
 
   if (!response.ok || !data?.manifest) {
     const details = Array.isArray(data?.errors) ? data.errors.join(' ') : data?.error;
-    throw new Error(details || 'Failed to create navigation manifest.');
+    throw new MutationRefusedError(details?.trim() || null, 'Failed to create navigation manifest.');
   }
 
   return data.manifest;
@@ -393,7 +392,7 @@ export async function renameNavigationManifestRecord(
 
   if (!response.ok || !data?.manifest) {
     const details = Array.isArray(data?.errors) ? data.errors.join(' ') : data?.error;
-    throw new Error(details || 'Failed to rename navigation manifest.');
+    throw new MutationRefusedError(details?.trim() || null, 'Failed to rename navigation manifest.');
   }
 
   return data.manifest;
@@ -410,7 +409,7 @@ export async function updateNavigationManifestRecord(
 
   if (!response.ok || !data?.manifest) {
     const details = Array.isArray(data?.errors) ? data.errors.join(' ') : data?.error;
-    throw new Error(details || 'Failed to update navigation manifest.');
+    throw new MutationRefusedError(details?.trim() || null, 'Failed to update navigation manifest.');
   }
 
   return data.manifest;
@@ -428,9 +427,7 @@ export async function deleteNavigationManifestRecord(
     body,
   );
 
-  if (!response.ok || data?.success === false) {
-    throw new Error(data?.error || 'Failed to delete navigation manifest.');
-  }
+  assertMutationAccepted(data, response, 'Failed to delete navigation manifest.');
 }
 
 export function useNavigationManifestsQuery(

@@ -4,6 +4,7 @@ import {
 } from './devReferenceLayout';
 import { cn } from '../../lib/utils';
 import { useViewportTier } from '../../shared/lib/useViewportTier';
+import { isCompactChromeTier } from '../../shared/lib/viewportTokens';
 import {
   WORKSPACE_SECTION_NAV_LINK_ACTIVE_CLASS,
   WORKSPACE_SECTION_NAV_LINK_BASE_CLASS,
@@ -27,10 +28,10 @@ export const DevReferenceTopicNav: React.FC<DevReferenceTopicNavProps> = ({
   activeTopic,
   onSelect,
 }) => {
-  const viewportTier = useViewportTier();
-  const isPhone = viewportTier === 'phone';
+  // The page stacks below lg, where the full list would push the topic off the screen.
+  const compactChrome = isCompactChromeTier(useViewportTier());
 
-  if (isPhone) {
+  if (compactChrome) {
     return (
       <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-2.5">
         <label className="flex flex-col gap-[2px] ps-[4px]">

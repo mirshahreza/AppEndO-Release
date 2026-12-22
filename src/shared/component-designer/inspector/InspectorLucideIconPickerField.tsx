@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { ImageIcon, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { toLucidePascalCase } from '../../lib/lucideIconRegistry';
 import {
   formatNavigationIconRef,
@@ -55,25 +56,26 @@ export const InspectorLucideIconPickerField: React.FC<InspectorLucideIconPickerF
   compact = false,
   clearable = false,
 }) => {
+  const t = useOptionalCultureT();
   const [open, setOpen] = React.useState(false);
   const hasValue = Boolean(value?.trim());
   const resolvedIconName = hasValue ? value!.trim() : fallbackIcon;
   const Icon = hasValue ? resolveDesignerGridActionIcon(resolvedIconName) : ImageIcon;
-  const chooseLabel = ariaLabel ?? (label.trim() ? `Choose ${label.toLowerCase()}` : 'Choose icon');
+  const chooseLabel = ariaLabel ?? (label.trim() ? `Choose ${label.toLowerCase()}` : t('sharedUi.iconField.choose'));
 
   const clearControl = clearable && hasValue ? (
     <button
       type="button"
-      aria-label="Remove icon"
-      title="Remove icon"
-      className="absolute -end-1 -top-1 z-[1] inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm transition-colors hover:border-rose-200 hover:text-rose-600"
+      aria-label={t('sharedUi.iconField.remove')}
+      title={t('sharedUi.iconField.remove')}
+      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-500 transition-colors hover:text-rose-600"
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
         onChange('');
       }}
     >
-      <X className="h-2 w-2" strokeWidth={2.5} aria-hidden="true" />
+      <X className="h-3 w-3" aria-hidden="true" />
     </button>
   ) : null;
 
@@ -81,14 +83,14 @@ export const InspectorLucideIconPickerField: React.FC<InspectorLucideIconPickerF
     <div className="flex flex-col gap-[2px]">
       {label.trim() ? <InspectorMicroLabel>{label}</InspectorMicroLabel> : null}
       {compact ? (
-        <div className="relative inline-flex shrink-0">
+        <div className="inline-flex shrink-0 items-center">
           <AppButton
             type="button"
             size="sm"
             intent="secondary"
             className="!h-8 !w-8 !min-w-8 !px-0"
             aria-label={chooseLabel}
-            title={hasValue ? resolvedIconName : 'No icon'}
+            title={hasValue ? resolvedIconName : t('sharedUi.iconField.none')}
             onClick={() => setOpen(true)}
           >
             <Icon className={`h-4 w-4 ${hasValue ? '' : 'text-slate-400'}`} aria-hidden="true" />
@@ -96,7 +98,7 @@ export const InspectorLucideIconPickerField: React.FC<InspectorLucideIconPickerF
           {clearControl}
         </div>
       ) : (
-        <div className="relative flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-slate-50 text-slate-600`}>
             <Icon className={`h-4 w-4 ${hasValue ? '' : 'text-slate-400'}`} aria-hidden="true" />
           </span>
@@ -109,8 +111,8 @@ export const InspectorLucideIconPickerField: React.FC<InspectorLucideIconPickerF
             onClick={() => setOpen(true)}
           >
             <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className={`truncate font-mono ${INSPECTOR_TEXT_XS}`}>
-              {hasValue ? resolvedIconName : 'No icon'}
+            <span className={`truncate ${hasValue ? 'font-mono ' : ''}${INSPECTOR_TEXT_XS}`}>
+              {hasValue ? resolvedIconName : t('sharedUi.iconField.none')}
             </span>
           </AppButton>
           {clearControl}

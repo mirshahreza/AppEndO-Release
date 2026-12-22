@@ -148,6 +148,8 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
         open={page.showPreferencesModal}
         draft={page.preferencesDraft}
         isSaving={page.isSavingPreferences}
+        settingsReady={page.settingsReady}
+        formError={page.preferencesError}
         onClose={() => page.setShowPreferencesModal(false)}
         onSubmit={() => { void page.handleSavePreferences(); }}
         onDraftChange={page.setPreferencesDraft}
@@ -158,6 +160,8 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
         draft={page.agentPreferencesDraft}
         localModelOptions={page.localChatModelOptions}
         isSaving={page.isSavingAgentPreferences}
+        settingsReady={page.settingsReady}
+        formError={page.agentPreferencesError}
         onClose={() => page.setShowAgentPreferencesModal(false)}
         onSubmit={() => { void page.handleSaveAgentPreferences(); }}
         onDraftChange={page.setAgentPreferencesDraft}
@@ -170,6 +174,7 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
         configuredProviderKinds={page.configuredProviderKinds}
         providerBaseUrl={page.modelProviderBaseUrl}
         formError={page.modelFormError}
+        formErrorField={page.modelFormErrorField}
         isSaving={page.isSavingModel}
         onClose={() => page.setShowModelModal(false)}
         onSubmit={() => { void page.handleSaveModel(); }}
@@ -192,6 +197,7 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
       <AiModelDeleteModal
         model={page.deleteTarget}
         deleteError={page.deleteError}
+        isDeleting={page.isDeletingModel}
         onCancel={() => page.setDeleteTarget(null)}
         onConfirm={() => { void page.confirmDelete(); }}
       />
@@ -199,6 +205,7 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
       <AiProviderDeleteModal
         target={page.deleteProviderTarget}
         deleteError={page.deleteProviderError}
+        isDeleting={page.isDeletingProvider}
         onCancel={() => page.setDeleteProviderTarget(null)}
         onConfirm={() => { void page.confirmDeleteProvider(); }}
       />

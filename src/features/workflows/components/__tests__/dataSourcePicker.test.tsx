@@ -60,7 +60,7 @@ describe('data-source-id field — configured Data Source quick-pick', () => {
     render(<ControlledHarness initialNode={actionNode} dataSources={dataSources} />);
 
     // UiSelect shows the prompt as its placeholder and keeps a hidden native <select> for the options.
-    const selectRoot = screen.getByText('Pick a configured Data Source…').closest('[data-slot="select"]') as HTMLElement;
+    const selectRoot = screen.getByText('Pick a data source…').closest('[data-slot="select"]') as HTMLElement;
     const picker = selectRoot.querySelector('select') as HTMLSelectElement;
     expect(picker).toBeInTheDocument();
     expect(screen.getByText('default-db (SQL Server)')).toBeInTheDocument();
@@ -69,14 +69,14 @@ describe('data-source-id field — configured Data Source quick-pick', () => {
     const fieldRow = selectRoot.closest('div.rounded.border') as HTMLElement;
     fireEvent.change(picker, { target: { value: 'ds_reporting' } });
 
-    const dataSourceIdField = within(fieldRow).getByPlaceholderText('type @ for references…') as HTMLInputElement;
+    const dataSourceIdField = within(fieldRow).getByPlaceholderText('Type a value, or @ to pick one') as HTMLInputElement;
     expect(dataSourceIdField.value).toBe('ds_reporting');
   });
 
   it('shows a helpful message instead of a picker when no Data Sources are configured yet', () => {
     render(<ControlledHarness initialNode={actionNode} dataSources={[]} />);
 
-    expect(screen.queryByText('Pick a configured Data Source…')).not.toBeInTheDocument();
-    expect(screen.getByText(/No Data Sources are configured yet/)).toBeInTheDocument();
+    expect(screen.queryByText('Pick a data source…')).not.toBeInTheDocument();
+    expect(screen.getByText(/There are no data sources yet/)).toBeInTheDocument();
   });
 });

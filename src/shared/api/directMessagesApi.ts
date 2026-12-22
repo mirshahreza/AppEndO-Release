@@ -1,4 +1,5 @@
 import { apiFetch } from './authSession';
+import { MutationRefusedError } from './mutationErrorMessage';
 
 export type DirectMessageRecipient = {
   id: number;
@@ -60,7 +61,7 @@ export const directMessagesApi = {
     };
     if (!response.ok || !body.success || !body.thread) {
       const errBody = body as { message?: string; error?: string };
-      throw new Error(errBody.message ?? errBody.error ?? 'Failed to create conversation.');
+      throw new MutationRefusedError(errBody.message || errBody.error || null, 'Failed to create conversation.');
     }
     return { thread: body.thread, message: body.message ?? null };
   },
@@ -103,7 +104,7 @@ export const directMessagesApi = {
       error?: string;
     };
     if (!response.ok || !body.success || !body.message) {
-      throw new Error(body.error ?? 'Failed to send message.');
+      throw new MutationRefusedError(body.error || null, 'Failed to send message.');
     }
     return body.message;
   },

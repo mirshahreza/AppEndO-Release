@@ -2,9 +2,16 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from 'lucide-react';
 import { cn } from '../../../../lib/utils';
-import { DIALOG_FOOTER_SURFACE_BG_CLASS } from '../../../../shared/ui/surfaceClasses';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
+import { DIALOG_FOOTER_SURFACE_BG_CLASS, SHADOW_MODAL } from '../../../../shared/ui/surfaceClasses';
+import {
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../../shared/ui/neutralTones';
 import { DesignerDialogHostContext } from '../../../../shared/ui/designerDialogHostContext';
-import { DialogBand } from '../../../../shared/ui';
+import { AppButton, DialogBand } from '../../../../shared/ui';
 
 const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -36,6 +43,8 @@ type DesignerDialogProps = {
   closeOnBackdrop?: boolean;
   /** When false, Escape does not invoke `onClose`. Default true. */
   closeOnEscape?: boolean;
+  /** While a request runs: close, backdrop and Escape stay off so its result is never missed. */
+  busy?: boolean;
 };
 
 export const DesignerDialog: React.FC<DesignerDialogProps> = ({
@@ -53,7 +62,9 @@ export const DesignerDialog: React.FC<DesignerDialogProps> = ({
   footerClassName,
   closeOnBackdrop = true,
   closeOnEscape = true,
+  busy = false,
 }) => {
+  const t = useOptionalCultureT();
   const dialogRef = React.useRef<HTMLDialogElement | null>(null);
   const dialogSurfaceRef = React.useRef<HTMLDivElement | null>(null);
   const previousActiveElementRef = React.useRef<HTMLElement | null>(null);
@@ -167,7 +178,11 @@ export const DesignerDialog: React.FC<DesignerDialogProps> = ({
           return;
         }
 
-        const firstFocusable = host.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+        // A dialog marks its first field, or Cancel in a danger confirm; otherwise focus starts on Close.
+        const preferred = host
+          .querySelector<HTMLElement>('[data-dialog-initial-focus]')
+          ?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+        const firstFocusable = preferred ?? host.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
 
         (firstFocusable ?? host).focus();
       });
@@ -196,12 +211,12 @@ export const DesignerDialog: React.FC<DesignerDialogProps> = ({
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
-        if (closeOnEscape) {
+        if (closeOnEscape && !busy) {
           onClose();
         }
       }}
       onClick={(event) => {
-        if (closeOnBackdrop && event.target === event.currentTarget) {
+        if (closeOnBackdrop && !busy && event.target === event.currentTarget) {
           onClose();
         }
       }}
@@ -210,7 +225,10 @@ export const DesignerDialog: React.FC<DesignerDialogProps> = ({
         ref={dialogSurfaceRef}
         tabIndex={-1}
         className={cn(
-          'w-full rounded-xl border border-slate-200 bg-white px-[15px] shadow-2xl',
+          'max-h-full w-full overflow-y-auto rounded-xl border px-[15px]',
+          BORDER_DEFAULT_CLASS,
+          SURFACE_BG_CLASS,
+          SHADOW_MODAL,
           surfaceClassName ?? 'max-w-2xl',
         )}
         onClick={(event) => event.stopPropagation()}
@@ -220,13 +238,13 @@ export const DesignerDialog: React.FC<DesignerDialogProps> = ({
             '-mx-[15px] flex items-center justify-between border-b px-[15px] py-[9px]',
             tone === 'danger'
               ? 'border-rose-200 bg-rose-50/80'
-              : 'border-slate-200 bg-slate-50/80',
+              : `bg-slate-50/80 ${BORDER_DEFAULT_CLASS}`,
           )}
         >
           <div
             className={cn(
               'flex min-w-0 items-center gap-2',
-              tone === 'danger' ? 'text-rose-800' : 'text-slate-800',
+              tone === 'danger' ? 'text-rose-800' : TEXT_STRONG_CLASS,
             )}
           >
             {titleIcon ? (
@@ -236,16 +254,16 @@ export const DesignerDialog: React.FC<DesignerDialogProps> = ({
             ) : tone === 'danger' ? (
               <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" aria-hidden />
             ) : null}
-            <span className="shrink-0 text-sm font-semibold">{title}</span>
+            <span className="min-w-0 truncate text-sm font-semibold" title={title}>{title}</span>
             {titleExtra}
           </div>
-          <button type="button" onClick={onClose} className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Close dialog">
+          <AppButton closeIcon size="icon-sm" onClick={onClose} title={t('actions.close')} disabled={busy}>
             <X className="h-4 w-4" />
-          </button>
+          </AppButton>
         </div>
 
         {band ? (
-          <DialogBand tone="muted" className="min-w-0 py-1.5 text-[11px] text-slate-600">
+          <DialogBand tone="muted" className={cn('min-w-0 py-1.5 text-xs', TEXT_SECONDARY_CLASS)}>
             {band}
           </DialogBand>
         ) : null}
@@ -258,7 +276,7 @@ export const DesignerDialog: React.FC<DesignerDialogProps> = ({
         </div>
 
         {footer ? (
-          <div className={cn('-mx-[15px] border-t border-slate-200 px-[15px] py-[9px]', DIALOG_FOOTER_SURFACE_BG_CLASS, footerClassName)}>
+          <div className={cn('-mx-[15px] border-t px-[15px] py-[9px]', BORDER_DEFAULT_CLASS, DIALOG_FOOTER_SURFACE_BG_CLASS, footerClassName)}>
             {footer}
           </div>
         ) : null}

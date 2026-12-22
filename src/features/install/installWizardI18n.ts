@@ -1,6 +1,7 @@
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { lookupEmbeddedEnglish } from '../../core/culture/embeddedTranslationBundles';
 import { installKey } from '../../core/culture/translations/cultureKeyHelpers';
+import { isApiError } from '../../shared/api/client';
 import type { StepWizardStepDef } from '../../shared/ui/StepWizardShell';
 import {
   Activity,
@@ -26,6 +27,17 @@ import type {
 export function installText(suffix: string, t?: TranslationFn): string {
   const key = installKey(suffix);
   return t ? t(key) : lookupEmbeddedEnglish(key);
+}
+
+const NETWORK_FAILURE_MESSAGE = /^(Failed to fetch|Load failed|NetworkError\b)/i;
+
+/** Why an install request failed: the server's own reason, or a translated text when it was never reached. */
+export function installErrorDetail(error: unknown, t: TranslationFn): string {
+  const message = error instanceof Error ? error.message.trim() : '';
+  if ((isApiError(error) && error.status === 0) || NETWORK_FAILURE_MESSAGE.test(message)) {
+    return t('confirmDelete.networkError');
+  }
+  return message;
 }
 
 const INSTALL_WIZARD_STEP_ICONS: Record<InstallWizardStepId, StepWizardStepDef['icon']> = {

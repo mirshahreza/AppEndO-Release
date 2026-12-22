@@ -7,8 +7,11 @@ import React, {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronRight, Loader2, MoreHorizontal } from 'lucide-react';
+import { ChevronDown, ChevronRight, ListTree, Loader2, MoreHorizontal, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
+import { formatDeleteErrorMessage } from '../api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 import { AppButton } from './AppButton';
 import { SPLIT_BUTTON_MENU_PANEL_FIXED_CLASS } from './AppSplitButton';
 import { CreateEditModalShell } from './CreateEditModalShell';
@@ -78,7 +81,7 @@ export type UiTreeSelectProps = {
 const TREE_SELECT_PANEL_MAX_HEIGHT = 360;
 const TREE_SELECT_PANEL_MIN_COMFORT = 160;
 const TREE_SELECT_PANEL_GAP = 4;
-const TREE_BROWSER_BODY_CLASS = 'h-[min(70vh,560px)] overflow-auto rounded-lg border border-slate-200 bg-white p-1';
+const TREE_BROWSER_BODY_CLASS = 'max-h-[min(70vh,560px)] overflow-auto rounded-lg border border-slate-200 bg-white p-1';
 
 const findNodeById = (nodes: UiTreeSelectNode[], id: string): UiTreeSelectNode | null => {
   for (const node of nodes) {
@@ -140,6 +143,7 @@ const TreeRow: React.FC<TreeRowProps> = ({
   onToggle,
   onSelect,
 }) => {
+  const t = useOptionalCultureT();
   const expandable = nodeCanExpand(node);
   const isExpanded = expanded.has(node.id);
   const isSelected = selectedId === node.id;
@@ -158,7 +162,7 @@ const TreeRow: React.FC<TreeRowProps> = ({
         <button
           type="button"
           className="flex h-6 w-5 shrink-0 items-center justify-center rounded hover:bg-slate-100 disabled:cursor-default"
-          aria-label={expandable ? (isExpanded ? 'Collapse' : 'Expand') : undefined}
+          aria-label={expandable ? t(isExpanded ? 'treeGrid.collapse' : 'treeGrid.expand') : undefined}
           tabIndex={expandable ? 0 : -1}
           disabled={!expandable || isLoading}
           onClick={(event) => {
@@ -172,17 +176,17 @@ const TreeRow: React.FC<TreeRowProps> = ({
           ) : expandable ? (
             isExpanded
               ? <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
-              : <ChevronRight className="h-3.5 w-3.5 text-slate-500" />
+              : <ChevronRight className="h-3.5 w-3.5 text-slate-500 rtl:rotate-180" />
           ) : (
             <span className="inline-block w-3.5" />
           )}
         </button>
         <button
           type="button"
-          className="min-w-0 flex-1 truncate py-0.5 text-start font-medium"
+          className="min-w-0 flex-1 truncate py-0.5 text-start"
           onClick={() => onSelect(node.id)}
         >
-          {node.label}
+          <bdi>{node.label}</bdi>
         </button>
       </div>
       {isExpanded
@@ -257,7 +261,7 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
   onChange,
   items = [],
   onLoadChildren,
-  placeholder = 'Select a node…',
+  placeholder: placeholderProp,
   className,
   size = 'sm',
   isDisabled,
@@ -267,12 +271,15 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
   feedbackPlacement = DEFAULT_FIELD_FEEDBACK_PLACEMENT,
   ariaLabel,
   isLoading = false,
-  emptyContent = 'No nodes available.',
+  emptyContent: emptyContentProp,
   browserTitle,
   showBrowserMenu = true,
   valueLabel,
   defaultExpandedIds,
 }) => {
+  const t = useOptionalCultureT();
+  const placeholder = placeholderProp ?? t('treeSelect.placeholder');
+  const emptyContent = emptyContentProp ?? t('treeSelect.empty');
   const controlDisabled = Boolean(isDisabled ?? disabled);
   const sizeTokens = resolveHeroUiFieldSizeTokens(size);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -283,6 +290,7 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
   const [treeItems, setTreeItems] = useState<UiTreeSelectNode[]>(items);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set(defaultExpandedIds ?? []));
   const [loadingIds, setLoadingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [branchError, setBranchError] = useState<string | null>(null);
   const resolvedBrowserTitle = browserTitle?.trim() || ariaLabel;
   const defaultExpandedKey = (defaultExpandedIds ?? []).join('\0');
 
@@ -386,6 +394,7 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
     const node = findNodeById(treeItems, id);
     if (!node) return;
 
+    setBranchError(null);
     const willExpand = !expanded.has(id);
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -405,6 +414,14 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
     try {
       const children = await onLoadChildren(id);
       setTreeItems((prev) => mergeChildren(prev, id, children));
+    } catch (error) {
+      // Collapse the branch again so the next click retries instead of showing it as empty.
+      setExpanded((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      setBranchError(formatDeleteErrorMessage(error, t, 'treeSelect.loadBranchFailed'));
     } finally {
       setLoadingIds((prev) => {
         const next = new Set(prev);
@@ -412,7 +429,7 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
         return next;
       });
     }
-  }, [expanded, onLoadChildren, treeItems]);
+  }, [expanded, onLoadChildren, t, treeItems]);
 
   const openBrowser = useCallback(() => {
     setOpen(false);
@@ -423,6 +440,10 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
     setBrowserOpen(false);
   }, []);
 
+  const branchErrorNote = branchError
+    ? <p role="alert" className="px-2 py-1 text-xs font-semibold text-rose-600"><bdi>{branchError}</bdi></p>
+    : null;
+
   const panel = open ? (
     <div
       ref={panelRef}
@@ -431,6 +452,7 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
       className={cn(SPLIT_BUTTON_MENU_PANEL_FIXED_CLASS, 'p-1')}
       style={panelStyle}
     >
+      {branchErrorNote}
       <TreeList
         nodes={treeItems}
         selectedId={value}
@@ -445,7 +467,7 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
   ) : null;
 
   const triggerDisabled = controlDisabled || isLoading;
-  const browserActionLabel = `Open ${ariaLabel} in larger window`;
+  const browserActionLabel = interpolateOperationsTemplate(t('treeSelect.openLarger'), { name: ariaLabel });
 
   return (
     <FieldFeedbackShell
@@ -488,7 +510,7 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
               selectedPath.length === 0 && !trimmedValueLabel && !value ? 'text-slate-400' : 'text-slate-800',
             )}
           >
-            <span className="min-w-0 flex-1 truncate">{isLoading ? 'Loading…' : triggerLabel}</span>
+            <span className="min-w-0 flex-1 truncate">{isLoading ? t('grid.loadingEllipsis') : <bdi>{triggerLabel}</bdi>}</span>
             <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 text-slate-500', open && 'rotate-180')} />
           </button>
 
@@ -526,14 +548,17 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
           size="3xl"
           backdropClassName={DIALOG_NESTED_BACKDROP_Z_CLASS}
           title={resolvedBrowserTitle}
+          icon={<ListTree />}
           onClose={closeBrowser}
           onBackdropClick={closeBrowser}
           footer={(
             <AppButton intent="cancel" size="sm" onClick={closeBrowser}>
-              Cancel
+              <X className="h-3.5 w-3.5" aria-hidden />
+              {t('actions.cancel')}
             </AppButton>
           )}
         >
+          {branchErrorNote}
           <div
             role="listbox"
             aria-label={resolvedBrowserTitle}

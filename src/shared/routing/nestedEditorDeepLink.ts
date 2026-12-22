@@ -1,5 +1,5 @@
 /**
- * Canonical nested-editor deep-link segments shared by Workflows, Server Functions, Workbooks, and other list→edit surfaces.
+ * Canonical nested-editor deep-link segments shared by Workflows, Server Functions, and other list→edit surfaces.
  * See `docs/standards/deep-linking.md`.
  */
 export const NESTED_EDITOR_EDIT_SEGMENT = 'edit';

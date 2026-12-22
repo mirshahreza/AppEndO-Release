@@ -22,7 +22,9 @@ vi.mock('../../../core/culture/CultureContext', () => ({
       'operations.retention.dryRun': 'Dry-run',
       'operations.retention.runNow': 'Run now',
       'operations.common.clear': 'Clear',
-      'operations.common.start': 'Start',
+      'operations.retention.startDryRun': 'Start dry-run',
+      'operations.retention.startRun': 'Start retention',
+      'operations.retention.startClear': 'Start clearing',
       'operations.common.done': 'Done',
       'operations.logs.retention.dryRunInfo': 'Dry-run explanation',
       'operations.logs.retention.runNowInfo': 'Run now explanation',
@@ -70,7 +72,7 @@ vi.mock('../../../core/culture/CultureContext', () => ({
     return labels[key] ?? key;
   },
   useOptionalCulture: () => null,
-  useOptionalCultureT: () => undefined,
+  useOptionalCultureT: () => (key: string) => key,
 }));
 
 vi.mock('../../api/queries/logs', () => ({
@@ -132,12 +134,13 @@ describe('RetentionControlDialog', () => {
       screen.getAllByRole('button', { name: 'Run now' })[0],
       screen.getByRole('button', { name: 'Clear' }),
     ];
-    expect(new Set(actionButtons.map((button) => button.className))).toHaveLength(1);
+    // Only clearing destroys data, so only it looks destructive.
+    expect(actionButtons.map((button) => /rose/.test(button.className))).toEqual([false, false, true]);
     expect(actionButtons[0].className).toMatch(/w-32/);
     fireEvent.click(actionButtons[0]);
     expect(screen.getByText('Start dry-run?')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start dry-run' }));
     await waitFor(() => {
       expect(screen.getByText('Preview finished.')).toBeInTheDocument();
     });
@@ -156,12 +159,12 @@ describe('RetentionControlDialog', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Run now' })[0]);
     expect(screen.getByText('Queue retention?')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start retention' }));
     await waitFor(() => {
       expect(screen.getByText('Retention was queued.')).toBeInTheDocument();
     });
     expect(postRetentionRun).toHaveBeenCalledWith('logs');
-    expect(screen.getByText(/Job ids: 42/)).toBeInTheDocument();
+    expect(screen.getByText('42')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onClose).toHaveBeenCalled();
@@ -176,7 +179,7 @@ describe('RetentionControlDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.getByText('Are you sure you want to clear all logs?')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start clearing' }));
     await waitFor(() => {
       expect(screen.getByText('Hot logs were cleared.')).toBeInTheDocument();
     });
@@ -201,7 +204,7 @@ describe('RetentionControlDialog', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Dry-run' })[0]);
     expect(screen.getByText('Start record-events dry-run?')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start dry-run' }));
     await waitFor(() => {
       expect(screen.getByText('Preview finished.')).toBeInTheDocument();
     });
@@ -220,12 +223,12 @@ describe('RetentionControlDialog', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Run now' })[0]);
     expect(screen.getByText('Queue record-events retention?')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start retention' }));
     await waitFor(() => {
       expect(screen.getByText('Retention was queued.')).toBeInTheDocument();
     });
     expect(postRetentionRun).toHaveBeenCalledWith('recordEvents');
-    expect(screen.getByText(/Job ids: 7/)).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onClose).toHaveBeenCalled();
@@ -240,7 +243,7 @@ describe('RetentionControlDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.getByText('Are you sure you want to clear all record events? Held records are kept.')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start clearing' }));
     await waitFor(() => {
       expect(screen.getByText('Hot record events were cleared.')).toBeInTheDocument();
     });

@@ -11,6 +11,7 @@ import { RECORD_FORM_DOCKED_DIALOG_CHROME, RecordForm } from '../RecordForm';
 vi.mock('../../../core/culture/CultureContext', () => ({
   useCultureT: () => (key: string, fallback?: string) => fallback ?? key,
   useOptionalCulture: () => null,
+  useOptionalCultureT: () => (key: string) => key,
 }));
 
 afterEach(cleanup);

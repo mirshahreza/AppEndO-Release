@@ -12,6 +12,8 @@ import { usePersistedListFilters } from '../../../shared/lib/usePersistedListPre
 import { BUILTIN_FILTER_ALL, migrateLegacyBuiltInFilter } from '../../../shared/lib/builtInFilter';
 import { createLibraryGridColumns, createLibraryCardRowActions } from '../libraryGridColumns';
 import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { filterLibraries } from '../lib/libraryListFilters';
 import type { LibraryGridRow } from '../types';
 export type LibrariesPageState = ReturnType<typeof useLibrariesPage>;
@@ -49,6 +51,7 @@ export function useLibrariesPage() {
   });
   const { searchInput, builtInFilter } = filters;
   const [deleteTarget, setDeleteTarget] = useState<LibraryGridRow | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [installOpen, setInstallOpen] = useState(false);
   const [installForm, setInstallForm] = useState(emptyInstallForm);
   const [installError, setInstallError] = useState<string | null>(null);
@@ -94,6 +97,7 @@ export function useLibrariesPage() {
       },
       onUninstall: (row: LibraryGridRow) => {
         setActionError(null);
+        setDeleteError(null);
         setDeleteTarget(row);
       },
       pendingName: typeof pendingName === 'string' ? pendingName : pendingName?.name ?? null,
@@ -108,11 +112,12 @@ export function useLibrariesPage() {
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
+    setDeleteError(null);
     try {
       await uninstallMutation.mutateAsync(deleteTarget.name);
       setDeleteTarget(null);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Uninstall failed.');
+      setDeleteError(formatDeleteErrorMessage(error, t, 'libraries.uninstall.failed'));
     }
   };
 
@@ -131,16 +136,16 @@ export function useLibrariesPage() {
   const submitInstall = async () => {
     const name = installForm.name.trim();
     if (!name || !isNpmPackageName(name)) {
-      setInstallError('Enter a valid npm package name.');
+      setInstallError(t('libraries.install.nameInvalid'));
       return;
     }
     const existing = installedRows.find((row) => row.name === name);
     if (existing?.core) {
-      setInstallError(`"${name}" is provided by the platform.`);
+      setInstallError(interpolateOperationsTemplate(t('libraries.install.providedByPlatform'), { name }));
       return;
     }
     if (existing) {
-      setInstallError(`"${name}" is already installed. Use Upgrade on that row.`);
+      setInstallError(interpolateOperationsTemplate(t('libraries.install.alreadyInstalled'), { name }));
       return;
     }
     setInstallError(null);
@@ -153,7 +158,7 @@ export function useLibrariesPage() {
       setInstallOpen(false);
       setInstallForm(emptyInstallForm);
     } catch (error) {
-      setInstallError(error instanceof Error ? error.message : 'Install failed.');
+      setInstallError(formatDeleteErrorMessage(error, t, 'libraries.install.failed'));
     }
   };
 
@@ -176,6 +181,8 @@ export function useLibrariesPage() {
     isRetrying: listQuery.isFetching && listQuery.isError,
     actionError,
     deleteTarget,
+    deleteError,
+    isUninstalling: uninstallMutation.isPending,
     cancelDelete: () => setDeleteTarget(null),
     confirmDelete,
     isMutating: installMutation.isPending || upgradeMutation.isPending || uninstallMutation.isPending,

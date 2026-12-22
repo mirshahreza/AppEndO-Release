@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { FolderOpen, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { FolderOpen, FolderPlus, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import {
   AppButton,
   ConfirmDialogShell,
@@ -9,16 +9,19 @@ import {
 } from '../../../shared/ui';
 import { ShellResponsiveDrawer } from '../../../shared/ui/shell-foundation/ShellResponsiveDrawer';
 import type { PersonalInboxUserFolder } from '../../../shared/api/contracts/personal-inbox/types';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { personalInboxApi } from '../../../shared/api/personalInboxApi';
 import { showAppFeedbackToast } from '../../../shared/ui/appFeedbackToast';
 import { useCulture, useCultureT } from '../../../core/culture/CultureContext';
-import { resolveCultureLabel } from '../../../core/culture/cultureShellKeys';
 import { cn } from '../../../lib/utils';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS, TEXT_SUBTLE_CLASS } from '../../../shared/ui/neutralTones';
 
 type PersonalInboxFolderManageDialogProps = {
   open: boolean;
   onClose: () => void;
   folders: PersonalInboxUserFolder[];
+  /** The folder list did not load, so an empty list does not mean "no folders". */
+  loadFailed?: boolean;
   onFoldersChange: (folders: PersonalInboxUserFolder[]) => void;
   activeFolderToken: string;
   onActiveFolderChange: (token: string) => void;
@@ -28,6 +31,7 @@ export const PersonalInboxFolderManageDialog: React.FC<PersonalInboxFolderManage
   open,
   onClose,
   folders,
+  loadFailed = false,
   onFoldersChange,
   activeFolderToken,
   onActiveFolderChange,
@@ -35,26 +39,20 @@ export const PersonalInboxFolderManageDialog: React.FC<PersonalInboxFolderManage
   const t = useCultureT();
   const culture = useCulture();
   const drawerSide = culture.direction === 'rtl' ? 'start' : 'end';
-  const closeDrawerLabel = resolveCultureLabel(t, 'actions.close', 'Close');
-  const title = resolveCultureLabel(t, 'shell.inbox.folder.manageTitle', 'My inbox folders');
-  const createLabel = resolveCultureLabel(t, 'shell.inbox.folder.create', 'New folder');
-  const myFoldersHeading = resolveCultureLabel(t, 'shell.inbox.folder.myFoldersHeading', 'My folders');
-  const emptyLabel = resolveCultureLabel(t, 'shell.inbox.folder.manageEmpty', 'You have no personal folders yet.');
-  const namePlaceholder = resolveCultureLabel(t, 'shell.inbox.folder.createPrompt', 'Folder name');
-  const saveFailed = resolveCultureLabel(t, 'shell.inbox.folder.saveFailed', 'Could not update folders.');
-  const deleteConfirmTitle = resolveCultureLabel(t, 'shell.inbox.folder.deleteTitle', 'Delete folder');
-  const deleteConfirmQuestion = resolveCultureLabel(
-    t,
-    'shell.inbox.folder.deleteQuestion',
-    'Delete this folder? Items keep their other tags; this folder tag is removed from all items.',
-  );
-  const cancelLabel = resolveCultureLabel(t, 'actions.cancel', 'Cancel');
-  const deleteLabel = resolveCultureLabel(t, 'actions.delete', 'Delete');
+  const title = t('shell.inbox.folder.manageTitle');
+  const createLabel = t('shell.inbox.folder.create');
+  const nameLabel = t('shell.inbox.folder.createPrompt');
+  const deleteLabel = t('shell.inbox.folder.deleteTitle');
 
   const [newFolderName, setNewFolderName] = useState('');
   const [renameDrafts, setRenameDrafts] = useState<Record<number, string>>({});
   const [deleteTarget, setDeleteTarget] = useState<PersonalInboxUserFolder | null>(null);
   const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
 
   useEffect(() => {
     if (!open) {
@@ -68,10 +66,38 @@ export const PersonalInboxFolderManageDialog: React.FC<PersonalInboxFolderManage
     setNewFolderName('');
   }, [folders, open]);
 
+  useEffect(() => {
+    if (open) {
+      setError(null);
+    }
+  }, [open]);
+
+  /** A rename saves on blur, so it can fail after the drawer closed; only then it needs a toast. */
+  const reportError = useCallback((err: unknown, fallbackKey: string) => {
+    const message = formatDeleteErrorMessage(err, t, fallbackKey);
+    if (openRef.current) {
+      setError(message);
+    } else {
+      showAppFeedbackToast(message, { type: 'error' });
+    }
+  }, [t]);
+
   const reload = useCallback(async () => {
     const next = await personalInboxApi.listFolders();
     onFoldersChange(next);
   }, [onFoldersChange]);
+
+  const handleRetryLoad = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await reload();
+    } catch (err) {
+      reportError(err, 'shell.inbox.folder.loadFailed');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleCreate = async () => {
     const name = newFolderName.trim();
@@ -79,14 +105,17 @@ export const PersonalInboxFolderManageDialog: React.FC<PersonalInboxFolderManage
       return;
     }
     setBusy(true);
+    setCreating(true);
+    setError(null);
     try {
       await personalInboxApi.createFolder(name);
       setNewFolderName('');
       await reload();
     } catch (err) {
-      showAppFeedbackToast(err instanceof Error ? err.message : saveFailed, { type: 'error' });
+      reportError(err, 'shell.inbox.folder.saveFailed');
     } finally {
       setBusy(false);
+      setCreating(false);
     }
   };
 
@@ -96,11 +125,12 @@ export const PersonalInboxFolderManageDialog: React.FC<PersonalInboxFolderManage
       return;
     }
     setBusy(true);
+    setError(null);
     try {
       await personalInboxApi.renameFolder(folder.id, draft);
       await reload();
     } catch (err) {
-      showAppFeedbackToast(err instanceof Error ? err.message : saveFailed, { type: 'error' });
+      reportError(err, 'shell.inbox.folder.saveFailed');
       setRenameDrafts((prev) => ({ ...prev, [folder.id]: folder.name }));
     } finally {
       setBusy(false);
@@ -112,15 +142,22 @@ export const PersonalInboxFolderManageDialog: React.FC<PersonalInboxFolderManage
       return;
     }
     setBusy(true);
+    setDeleteError(null);
     try {
       await personalInboxApi.deleteFolder(deleteTarget.id);
-      if (activeFolderToken === `u:${deleteTarget.id}`) {
-        onActiveFolderChange('');
-      }
-      setDeleteTarget(null);
+    } catch (err) {
+      setDeleteError(formatDeleteErrorMessage(err, t));
+      setBusy(false);
+      return;
+    }
+    if (activeFolderToken === `u:${deleteTarget.id}`) {
+      onActiveFolderChange('');
+    }
+    setDeleteTarget(null);
+    try {
       await reload();
     } catch (err) {
-      showAppFeedbackToast(err instanceof Error ? err.message : saveFailed, { type: 'error' });
+      reportError(err, 'shell.inbox.folder.loadFailed');
     } finally {
       setBusy(false);
     }
@@ -140,79 +177,95 @@ export const PersonalInboxFolderManageDialog: React.FC<PersonalInboxFolderManage
         side={drawerSide}
         title={title}
         ariaLabel={title}
-        closeLabel={closeDrawerLabel}
+        closeLabel={t('actions.close')}
+        closeOnEscape={!deleteTarget}
         className="w-[min(24rem,92vw)]"
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 pt-1 text-sm text-slate-700">
-          <FormField label={createLabel} className="shrink-0" labelClassName="normal-case tracking-normal">
-            <div className="flex flex-col gap-2">
+        <div className={cn('flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 pt-3 text-sm', TEXT_DEFAULT_CLASS)}>
+          <FormField label={nameLabel} className="shrink-0" labelClassName="normal-case tracking-normal">
+            <div className="flex items-center gap-2">
               <UiInput
                 size="sm"
                 value={newFolderName}
                 onChange={(event) => setNewFolderName(event.target.value)}
-                placeholder={namePlaceholder}
-                aria-label={namePlaceholder}
-                className="min-w-0 w-full"
+                aria-label={nameLabel}
+                className="min-w-0 flex-1"
                 disabled={busy}
+                dir="auto"
               />
               <AppButton
                 size="sm"
                 intent="primary"
-                className="w-full shrink-0"
+                className="shrink-0"
                 disabled={busy || !newFolderName.trim()}
                 onClick={() => void handleCreate()}
               >
+                {creating
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  : <FolderPlus className="h-3.5 w-3.5" aria-hidden />}
                 {createLabel}
               </AppButton>
             </div>
           </FormField>
 
+          {error ? (
+            <p role="alert" className="shrink-0 text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p>
+          ) : null}
+
           <section className="flex min-h-0 flex-1 flex-col">
-            <p className="mb-2 shrink-0 text-xs font-semibold text-slate-600">
-              {myFoldersHeading}
+            <p className={cn('mb-2 shrink-0 text-xs font-semibold', TEXT_DEFAULT_CLASS)}>
+              {t('shell.inbox.folder.myFoldersHeading')}
             </p>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-lg bg-slate-50/50 p-1">
-              {folders.length === 0 ? (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              {folders.length === 0 && loadFailed ? (
+                <div className="flex min-h-[10rem] flex-col items-center justify-center gap-3 px-4 py-8 text-center">
+                  <p role="alert" className="max-w-[16rem] text-xs text-rose-600">{t('shell.inbox.folder.loadFailed')}</p>
+                  <AppButton size="sm" intent="utility" disabled={busy} onClick={() => void handleRetryLoad()}>
+                    <RefreshCw className={cn('h-3.5 w-3.5', busy && 'animate-spin')} aria-hidden />
+                    {t('errors.retry')}
+                  </AppButton>
+                </div>
+              ) : folders.length === 0 ? (
                 <div className="flex min-h-[10rem] flex-col items-center justify-center px-4 py-8 text-center">
-                  <FolderOpen className="mb-2 h-5 w-5 text-slate-300" aria-hidden />
-                  <p className="m-0 max-w-[16rem] text-xs leading-relaxed text-slate-500">{emptyLabel}</p>
+                  <FolderOpen className={cn('mb-2 h-5 w-5', TEXT_SUBTLE_CLASS)} aria-hidden />
+                  <p className={cn('m-0 max-w-[16rem] text-xs leading-relaxed', TEXT_MUTED_CLASS)}>
+                    {t('shell.inbox.folder.manageEmpty')}
+                  </p>
                 </div>
               ) : (
-                <ul className="space-y-0.5">
+                <ul className="space-y-1">
                   {folders.map((folder) => (
-                    <li key={folder.id}>
-                      <div
-                        className={cn(
-                          'flex items-center gap-1.5 rounded-md px-1.5 py-0.5',
-                          'hover:bg-white/80',
-                          busy && 'opacity-70',
-                        )}
+                    <li
+                      key={folder.id}
+                      className={cn('flex items-center gap-1.5', busy && 'opacity-70')}
+                    >
+                      <FolderOpen className="h-3.5 w-3.5 shrink-0 text-primary-600" aria-hidden />
+                      <UiInput
+                        size="sm"
+                        value={renameDrafts[folder.id] ?? folder.name}
+                        onChange={(event) => setRenameDrafts((prev) => ({
+                          ...prev,
+                          [folder.id]: event.target.value,
+                        }))}
+                        onBlur={() => void handleRenameBlur(folder)}
+                        aria-label={`${nameLabel}: ${folder.name}`}
+                        className="min-w-0 flex-1"
+                        disabled={busy}
+                        dir="auto"
+                      />
+                      <AppButton
+                        size="icon-sm"
+                        intent="ghost"
+                        aria-label={`${deleteLabel}: ${folder.name}`}
+                        title={deleteLabel}
+                        disabled={busy}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleteTarget(folder);
+                        }}
                       >
-                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-primary-600/70" aria-hidden />
-                        <UiInput
-                          size="sm"
-                          value={renameDrafts[folder.id] ?? folder.name}
-                          onChange={(event) => setRenameDrafts((prev) => ({
-                            ...prev,
-                            [folder.id]: event.target.value,
-                          }))}
-                          onBlur={() => void handleRenameBlur(folder)}
-                          aria-label={folder.name}
-                          className="min-w-0 flex-1 bg-white/80"
-                          disabled={busy}
-                          dir="auto"
-                        />
-                        <AppButton
-                          size="icon-sm"
-                          intent="ghost"
-                          aria-label={deleteLabel}
-                          title={deleteLabel}
-                          disabled={busy}
-                          onClick={() => setDeleteTarget(folder)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-rose-600" aria-hidden />
-                        </AppButton>
-                      </div>
+                        <Trash2 className="h-3.5 w-3.5 text-rose-600" aria-hidden />
+                      </AppButton>
                     </li>
                   ))}
                 </ul>
@@ -224,20 +277,21 @@ export const PersonalInboxFolderManageDialog: React.FC<PersonalInboxFolderManage
 
       {deleteTarget ? (
         <ConfirmDialogShell
-          title={deleteConfirmTitle}
-          subtitle={deleteTarget.name}
-          onClose={() => {
-            if (!busy) {
-              setDeleteTarget(null);
-            }
-          }}
-          cancelLabel={cancelLabel}
+          size="md"
+          title={deleteLabel}
+          icon={<Trash2 className="h-4 w-4" />}
+          onClose={() => setDeleteTarget(null)}
           confirmLabel={deleteLabel}
-          confirmIntent="destructive"
+          confirmingLabel={t('actions.deleting')}
           onConfirm={() => void confirmDelete()}
           isConfirming={busy}
+          error={deleteError}
         >
-          <DestructiveConfirmBody question={deleteConfirmQuestion} />
+          <DestructiveConfirmBody
+            question={t('shell.inbox.folder.deleteQuestion')}
+            warning={t('shell.inbox.folder.deleteWarning')}
+            entityName={deleteTarget.name}
+          />
         </ConfirmDialogShell>
       ) : null}
     </>

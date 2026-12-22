@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
-import { workflowsApi, WorkflowsApiError } from '../api/workflowsApi';
+import { CloudOff } from 'lucide-react';
+import { workflowsApi } from '../api/workflowsApi';
 import type { WorkflowDesignerProjection } from '../types';
-import { ConfirmDialogShell, UiSwitch } from '../../../shared/ui';
+import { ConfirmDialogShell, DestructiveConfirmBody, UiSwitch } from '../../../shared/ui';
 import { WorkflowPublishDialog } from './ValidationPublishPanel';
 import { isWorkflowPublished } from '../lib/workflowPublished';
-import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 
 export const WorkflowPublishedSwitch: React.FC<{
   definitionId: number;
@@ -14,10 +16,11 @@ export const WorkflowPublishedSwitch: React.FC<{
   onChanged: () => void;
 }> = ({ definitionId, projection, disabled = false, onChanged }) => {
   const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale ?? 'en-US';
   const published = isWorkflowPublished(projection);
   const [publishOpen, setPublishOpen] = useState(false);
   const [unpublishOpen, setUnpublishOpen] = useState(false);
-  const [incompleteInstanceCount, setIncompleteInstanceCount] = useState(0);
+  const [incompleteInstanceCount, setIncompleteInstanceCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +37,10 @@ export const WorkflowPublishedSwitch: React.FC<{
       setIncompleteInstanceCount(result.impact.incompleteInstanceCount);
       setUnpublishOpen(true);
     } catch (unpublishError) {
-      setError(unpublishError instanceof WorkflowsApiError ? `${unpublishError.code}: ${unpublishError.message}` : 'Failed to load unpublish impact.');
+      // Without the impact the dialog opens with the error and stays blocked.
+      setIncompleteInstanceCount(null);
+      setUnpublishOpen(true);
+      setError(formatDeleteErrorMessage(unpublishError, t, 'workflows.confirm.unpublish.impactFailed'));
     } finally {
       setBusy(false);
     }
@@ -48,7 +54,7 @@ export const WorkflowPublishedSwitch: React.FC<{
       setUnpublishOpen(false);
       onChanged();
     } catch (unpublishError) {
-      setError(unpublishError instanceof WorkflowsApiError ? `${unpublishError.code}: ${unpublishError.message}` : 'Unpublish failed.');
+      setError(formatDeleteErrorMessage(unpublishError, t, 'workflows.confirm.unpublish.failed'));
     } finally {
       setBusy(false);
     }
@@ -85,29 +91,34 @@ export const WorkflowPublishedSwitch: React.FC<{
 
       <ConfirmDialogShell
         open={unpublishOpen}
-        title="Unpublish workflow?"
-        icon={<AlertTriangle className="h-4 w-4" />}
-        onClose={() => {
-          if (!busy) {
-            setUnpublishOpen(false);
-          }
-        }}
+        size="md"
+        title={t('workflows.confirm.unpublish.title')}
+        icon={<CloudOff className="h-4 w-4" />}
+        onClose={() => setUnpublishOpen(false)}
         onConfirm={() => { void confirmUnpublish(); }}
-        confirmLabel="Unpublish"
-        confirmIntent="destructive"
+        confirmLabel={t('workflows.confirm.unpublish.title')}
+        confirmIcon={<CloudOff className="h-3.5 w-3.5" />}
+        confirmDisabled={incompleteInstanceCount === null}
         isConfirming={busy}
+        confirmingLabel={t('workflows.confirm.unpublish.busy')}
+        cancelLabel={t('actions.close')}
         error={error}
       >
-        <p className="text-sm text-slate-700">
-          This workflow will stop accepting new runs and return to unpublished state.
-        </p>
-        {incompleteInstanceCount > 0 ? (
-          <p className="mt-2 text-sm font-semibold text-rose-700">
-            {incompleteInstanceCount} running instance{incompleteInstanceCount === 1 ? '' : 's'} will be cancelled and cannot be resumed.
-          </p>
-        ) : (
-          <p className="mt-2 text-sm text-slate-600">No incomplete instances are currently running.</p>
-        )}
+        <DestructiveConfirmBody
+          question={t('workflows.confirm.unpublish.question')}
+          warning={t('workflows.confirm.unpublish.warning')}
+          entityName={projection.definition.key}
+          extra={incompleteInstanceCount === null ? undefined : incompleteInstanceCount > 0 ? (
+            <p className="text-start text-xs font-semibold text-rose-700">
+              {interpolateOperationsTemplate(
+                t('workflows.confirm.unpublish.running'),
+                { count: incompleteInstanceCount.toLocaleString(locale) },
+              )}
+            </p>
+          ) : (
+            <p className="text-start text-xs text-slate-600">{t('workflows.confirm.unpublish.noneRunning')}</p>
+          )}
+        />
       </ConfirmDialogShell>
     </>
   );

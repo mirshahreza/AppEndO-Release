@@ -65,7 +65,7 @@ Applies only to overlays with a page scrim: Dialog (`admin` kind), Create/Edit, 
   - `backdrop-filter: blur(4px);` (light blur only — no `blur(8px+)`).
 - Forbidden: div overlays, opaque scrims, heavy frosted glass.
 - Body: `bodyClassName="!bg-white !p-0 -mx-[15px]"`; inner `bg-white p-[15px]`.
-- Reference: `NewLayoutDialog.tsx`, `DesignerDraftDialog.tsx`.
+- Reference: `DesignerDraftDialog.tsx`.
 
 ## Step wizard
 - Use `StepWizardShell` + `STEP_WIZARD_*` tokens.
@@ -127,8 +127,10 @@ Use when a dialog has a **checklist, grid, or list** that must stretch to the fo
 - **Header:** always rose-tinted band (`border-rose-200 bg-rose-50/80`, title `text-rose-800`, icon `text-rose-600`); tokens `DIALOG_PRIMARY_HEADER_DANGER_*` in `surfaceClasses.ts` via `DialogPrimaryHeader` `tone="danger"`.
 - `ConfirmDialogShell` defaults to `tone="danger"` when `confirmIntent` is `destructive`; override with `tone="default"` for warning/unlock flows.
 - **Body:** flat typography on white — no nested `rounded-md border bg-*` panel boxes around the message; hierarchy via font size/weight only (question → warning line → entity name/path in `font-mono`).
-- English copy in RTL locales: wrap body in `dir="ltr"` + `text-start` to avoid bidi punctuation glitches.
+- Copy that is not translated yet: pass `dir="ltr"` to `DestructiveConfirmBody` to avoid bidi punctuation glitches.
 - **Footer:** `Cancel` (`X` icon) + destructive confirm (`Trash2` icon); reference `ServerFunctionDeleteModal.tsx`.
+- **Phone and tablet:** a short confirm (`size` `auto` / `sm` / `md`) stays a centered card, so the question and its buttons sit together; larger sizes go near-fullscreen like other dialogs.
+- **Defaults:** cancel, confirm, busy and "cannot be undone" texts and the text direction come from the active culture; pass `confirmLabel` / `confirmingLabel` / `isConfirming` instead of building a footer by hand. While `isConfirming`, the shell also blocks close, backdrop and Escape, so a delete must pass its pending state and its error (`formatDeleteErrorMessage` in `src/shared/api/mutationErrorMessage.ts`; the mutation itself checks the reply with `assertMutationAccepted`).
 - Alias shard: [`confirmations.md`](./confirmations.md). Reference: `ConfirmDialogShell.tsx`, `ServerFunctionDeleteModal.tsx`, `DesignerDeleteComponentDialog.tsx`.
 
 **IDs:** `ui.dialog.*`, `ui.form.create-edit.*`, `ui.form.record-editor.workspace`, `ui.form.access-control.modal`, `ui.wizard.*`, `ui.form.flat-sections-no-boxes`, `ui.dialog.flex-growing-body`, `ui.form.create-edit.content-editor-dialog`, `ui.destructive.confirmation.*`. Inspector rails: `ui.inspector-rail.*` in [`ui-inspector-rail.md`](./ui-inspector-rail.md).

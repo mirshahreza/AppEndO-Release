@@ -65,7 +65,7 @@ const RunResultPreview: React.FC<{
   emptyHint?: string;
 }> = ({ label, runResult, tone = 'slate', emptyHint = 'Run the tester to see a real result.' }) => (
   <div>
-    <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
+    <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">{label}</p>
     {runResult.error ? (
       <p className="text-xs text-rose-600">{runResult.error}</p>
     ) : (
@@ -90,7 +90,7 @@ const OverviewTopicPanel: React.FC<TopicPanelProps> = ({ run, runResult }) => (
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="Probe sandbox globals" tone="slate">
+        <FormSection title="Probe sandbox globals">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <p className="text-xs text-slate-600">
               Lists sandbox globals, integration bridges, and confirms host-only globals stay unavailable.
@@ -120,11 +120,11 @@ const OverviewTopicPanel: React.FC<TopicPanelProps> = ({ run, runResult }) => (
       <div className={DEV_REFERENCE_PREVIEW_BODY_CLASS}>
         <RunResultPreview label="Probe result" runResult={runResult} tone="slate" />
         <div>
-          <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">Globals reference</p>
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Globals reference</p>
           <GlobalsReferenceCard />
         </div>
         <div>
-          <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">Quick reference</p>
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Quick reference</p>
           <DevReferenceJsonPreview json={GLOBALS_OVERVIEW_SNIPPET} tone="slate" />
         </div>
       </div>
@@ -141,7 +141,7 @@ const RegexMatchTopicPanel: React.FC<TopicPanelProps & {
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="Regex match (RE2, ReDoS-safe)" tone="emerald">
+        <FormSection title="Regex match (RE2, ReDoS-safe)">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <FormField label="Pattern" className={DEV_REFERENCE_FIELD_CLASS}>
               <UiInput size="sm" className={DEV_REFERENCE_SPLIT_INPUT_CLASS} value={pattern} onChange={(e) => setPattern(e.target.value)} />
@@ -179,13 +179,13 @@ const ValidateSchemaTopicPanel: React.FC<TopicPanelProps & {
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="JSON Schema validate (ajv)" tone="cyan">
+        <FormSection title="JSON Schema validate (ajv)">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <FormField label="Schema (JSON)" className={DEV_REFERENCE_FIELD_CLASS}>
-              <UiTextareaCore size="sm" className="min-h-[6rem] w-full font-mono text-[11px]" value={schemaText} onChange={(e) => setSchemaText(e.target.value)} />
+              <UiTextareaCore size="sm" className="min-h-[6rem] w-full font-mono text-xs" value={schemaText} onChange={(e) => setSchemaText(e.target.value)} />
             </FormField>
             <FormField label="Value (JSON)" className={DEV_REFERENCE_FIELD_CLASS}>
-              <UiTextareaCore size="sm" className="min-h-[4rem] w-full font-mono text-[11px]" value={valueText} onChange={(e) => setValueText(e.target.value)} />
+              <UiTextareaCore size="sm" className="min-h-[4rem] w-full font-mono text-xs" value={valueText} onChange={(e) => setValueText(e.target.value)} />
             </FormField>
             <AppButton intent="primary" size="sm" onClick={onRun} disabled={runResult.loading}>
               {runResult.loading ? 'Validating…' : 'Run util.validateSchema'}
@@ -207,7 +207,7 @@ const AuthTopicPanel: React.FC<TopicPanelProps> = ({ run, runResult }) => (
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="req.auth" tone="violet">
+        <FormSection title="req.auth">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <p className="text-xs text-slate-600">Reads the authenticated caller from your current session.</p>
             <AppButton intent="primary" size="sm" onClick={() => run('res.json(req.auth);')} disabled={runResult.loading}>
@@ -230,7 +230,7 @@ const SessionCtxTopicPanel: React.FC<TopicPanelProps & { ctxKey: string; setCtxK
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="ctx (session context)" tone="amber">
+        <FormSection title="ctx (session context)">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <FormField label="Key to read" className={DEV_REFERENCE_FIELD_CLASS}>
               <UiInput size="sm" className={DEV_REFERENCE_SPLIT_INPUT_CLASS} value={ctxKey} onChange={(e) => setCtxKey(e.target.value)} placeholder="tenantId" />
@@ -255,7 +255,7 @@ const DbQueryTopicPanel: React.FC<TopicPanelProps> = ({ run, runResult }) => (
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="db.query" tone="rose">
+        <FormSection title="db.query">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <p className="text-xs text-slate-600">Mock rows in this tester; real data source in production runs.</p>
             <AppButton intent="primary" size="sm" onClick={() => run(`async function handler() { const result = await db.query('SELECT 1 AS n', []); res.json(result); }`)} disabled={runResult.loading}>
@@ -281,13 +281,13 @@ const HandlerPlaygroundTopicPanel: React.FC<TopicPanelProps & {
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="Handler playground" tone="slate">
+        <FormSection title="Handler playground">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <FormField label="Handler code" className={DEV_REFERENCE_FIELD_CLASS}>
-              <UiTextareaCore size="sm" className="min-h-[10rem] w-full font-mono text-[11px]" value={code} onChange={(e) => setCode(e.target.value)} />
+              <UiTextareaCore size="sm" className="min-h-[10rem] w-full font-mono text-xs" value={code} onChange={(e) => setCode(e.target.value)} />
             </FormField>
             <FormField label="payload (JSON)" className={DEV_REFERENCE_FIELD_CLASS}>
-              <UiTextareaCore size="sm" className="min-h-[3.5rem] w-full font-mono text-[11px]" value={payloadText} onChange={(e) => setPayloadText(e.target.value)} />
+              <UiTextareaCore size="sm" className="min-h-[3.5rem] w-full font-mono text-xs" value={payloadText} onChange={(e) => setPayloadText(e.target.value)} />
             </FormField>
             <AppButton intent="primary" size="sm" disabled={runResult.loading} onClick={() => {
               let payload: unknown;

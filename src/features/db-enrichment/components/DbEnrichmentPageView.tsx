@@ -5,13 +5,14 @@ import type { DataSourceRecord } from '../../../shared/api/contracts/data-source
 import { useDataSourcesQuery } from '../../../shared/api/queries/data-sources';
 import { dbEnrichmentQueryKeys } from '../../../shared/api/queries/dbEnrichment';
 import {
-  AppButton,
   ListPageShell,
   ListPageToolbarFrame,
   PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS,
-  PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS,
   PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS,
   QueryErrorPanel,
+  SectionEmptyState,
+  TEXT_SUBTLE_CLASS,
+  TYPE_BODY_CLASS,
   ToolbarActionGroupWithRefresh,
   UiTabs,
 } from '../../../shared/ui';
@@ -89,7 +90,7 @@ export const DbEnrichmentPageView: React.FC = () => {
   let body: React.ReactNode;
   if (listQuery.isLoading) {
     body = (
-      <div className="flex h-40 items-center justify-center text-sm font-medium text-slate-400">
+      <div className={`flex h-40 items-center justify-center ${TYPE_BODY_CLASS} ${TEXT_SUBTLE_CLASS}`}>
         {t('dbEnrichment.page.loading')}
       </div>
     );
@@ -103,17 +104,9 @@ export const DbEnrichmentPageView: React.FC = () => {
       />
     );
   } else if (items.length === 0) {
-    body = (
-      <div className="flex h-40 items-center justify-center text-sm font-medium text-slate-400">
-        {t('dbEnrichment.page.empty')}
-      </div>
-    );
+    body = <SectionEmptyState>{t('dbEnrichment.page.empty')}</SectionEmptyState>;
   } else if (!selectedDataSource) {
-    body = (
-      <div className="flex h-40 items-center justify-center text-sm font-medium text-slate-400">
-        {t('dbEnrichment.page.selectConnection')}
-      </div>
-    );
+    body = <SectionEmptyState>{t('dbEnrichment.page.selectConnection')}</SectionEmptyState>;
   } else {
     body = (
       <UiTabs
@@ -189,51 +182,53 @@ export const DbEnrichmentPageView: React.FC = () => {
           </div>
         </div>
         <div className={PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS}>
-          <AppButton
-            intent="secondary"
-            size="sm"
-            disabled={actionsDisabled}
-            onClick={() => setEnrichOpen(true)}
-            aria-label={t('dbEnrichment.card.enrichAria')}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {t('dbEnrichment.card.enrich')}
-          </AppButton>
-          <AppButton
-            intent="secondary"
-            size="sm"
-            disabled={actionsDisabled}
-            onClick={() => setQuestionsOpen(true)}
-            aria-label={t('dbEnrichment.openQuestions')}
-          >
-            <MessageCircleQuestion className="h-3.5 w-3.5" />
-            {t('dbEnrichment.card.questions')}
-          </AppButton>
-          <AppButton
-            intent="secondary"
-            size="sm"
-            disabled={actionsDisabled}
-            onClick={() => setDocsOpen(true)}
-            aria-label={t('dbEnrichment.card.docsAria')}
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            {t('dbEnrichment.card.docs')}
-          </AppButton>
-          <AppButton
-            intent="secondary"
-            size="sm"
-            disabled={actionsDisabled}
-            onClick={() => setSettingsOpen(true)}
-            aria-label={t('dbEnrichment.settings.open')}
-          >
-            <Settings2 className="h-3.5 w-3.5" />
-            {t('dbEnrichment.settings.open')}
-          </AppButton>
-          <span className={PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS} aria-hidden="true" />
           <ToolbarActionGroupWithRefresh
+            ariaLabel={t('dbEnrichment.tab.aria')}
             onRefresh={handleRefresh}
             isRefreshing={listQuery.isFetching}
-            actions={[]}
+            actions={[
+              {
+                id: 'enrich',
+                label: t('dbEnrichment.card.enrich'),
+                icon: <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />,
+                intent: 'primary',
+                priority: 'always',
+                disabled: actionsDisabled,
+                title: t('dbEnrichment.card.enrichAria'),
+                onClick: () => setEnrichOpen(true),
+              },
+              {
+                id: 'questions',
+                label: t('dbEnrichment.card.questions'),
+                icon: <MessageCircleQuestion className="h-3.5 w-3.5" aria-hidden="true" />,
+                intent: 'secondary',
+                priority: 'high',
+                disabled: actionsDisabled,
+                title: t('dbEnrichment.openQuestions'),
+                onClick: () => setQuestionsOpen(true),
+              },
+              {
+                id: 'docs',
+                label: t('dbEnrichment.card.docs'),
+                icon: <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />,
+                intent: 'secondary',
+                priority: 'high',
+                disabled: actionsDisabled,
+                title: t('dbEnrichment.card.docsAria'),
+                onClick: () => setDocsOpen(true),
+              },
+              {
+                id: 'settings',
+                label: t('dbEnrichment.settings.open'),
+                icon: <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />,
+                intent: 'secondary',
+                priority: 'low',
+                iconOnly: 'settings',
+                disabled: actionsDisabled,
+                title: t('dbEnrichment.settings.open'),
+                onClick: () => setSettingsOpen(true),
+              },
+            ]}
           />
         </div>
       </ListPageToolbarFrame>

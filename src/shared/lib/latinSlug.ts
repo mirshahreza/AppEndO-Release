@@ -1,9 +1,6 @@
 /** Lowercase Latin slug: letters, digits, underscore, dash, dot. */
 export const LATIN_SLUG_RE = /^[a-z0-9._-]+$/;
 
-export const LATIN_SLUG_HELPER_TEXT =
-  'Lowercase letters, numbers, dash, dot, and underscore only.';
-
 export function sanitizeLatinSlugInput(raw: string): string {
   return raw
     .replace(/\//g, '')

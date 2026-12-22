@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatDeleteErrorMessage } from '../../../../shared/api/mutationErrorMessage';
 import type {
   AiAgentSettings,
   AiGlobalSettings,
@@ -17,7 +18,6 @@ import {
   resolveAiProviderHostKind,
   resolveEffectiveModelBaseUrl,
 } from '../../../../shared/api/contracts/ai/constants';
-import { formatQueryError } from '../../../../shared/api/client';
 import { useSettingsAiModelsOverlayDeepLink } from '../../hooks/useSettingsAiModelsOverlayDeepLink';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../../shared/lib/listPreferenceKeys';
 import { usePersistedListFilters } from '../../../../shared/lib/usePersistedListPreferences';
@@ -37,6 +37,7 @@ import {
   useUpdateAiAgentSettingsMutation,
   type AiAgentSettingsUpdate,
 } from '../../../../shared/api/queries/aiAgentSettings';
+import { isolateText } from '../form/SettingsDialogParts';
 import type { AiProviderDeleteTarget } from './AiProviderDeleteModal';
 import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import { useListPageToolbarScroll } from '../../../../shared/lib/useListPageToolbarScroll';
@@ -77,6 +78,15 @@ function sanitizeAiModelsFilters(raw: unknown): AiModelsListFilters | null {
     showEnabledOnly: typeof record.showEnabledOnly === 'boolean' ? record.showEnabledOnly : true,
   };
 }
+
+/** The field group a model form message belongs to, so the dialog can bring it into view. */
+export type AiModelFormErrorField = 'model' | 'advanced';
+
+type ModelFormIssue = { key: string; field?: AiModelFormErrorField };
+
+const serverReason = (error: unknown, fallback: string): string => (
+  typeof error === 'string' && error.trim() ? error : fallback
+);
 
 const toGlobalDraft = (settings?: AiGlobalSettings | null): AiGlobalSettings => ({
   enabled: settings?.enabled ?? DEFAULT_AI_GLOBAL.enabled,
@@ -125,21 +135,21 @@ const validateModelForm = (
   form: AiModelEntry,
   mode: 'create' | 'edit',
   configuredProviderKinds: AiProviderKind[],
-): string | null => {
+): ModelFormIssue | null => {
   if (mode === 'create' && configuredProviderKinds.length === 0) {
-    return 'Add at least one provider before creating a model.';
+    return { key: 'settings.ai.modelForm.providerFirst' };
   }
   if (mode === 'create' && !configuredProviderKinds.includes(form.provider)) {
-    return 'Choose a configured provider for this model.';
+    return { key: 'settings.ai.modelForm.chooseProvider' };
   }
-  if (!form.modelId.trim()) return 'Model ID is required.';
+  if (!form.modelId.trim()) return { key: 'settings.ai.modelForm.modelRequired', field: 'model' };
   if (mode === 'create') {
     const id = slugifyModelId(form.modelId);
-    if (!id) return 'Model ID must contain letters or numbers.';
+    if (!id) return { key: 'settings.ai.modelForm.modelInvalid', field: 'model' };
   }
   if (providerRequiresAzureFields(form.provider)) {
-    if (!form.deploymentName?.trim()) return 'Deployment name is required for Azure OpenAI.';
-    if (!form.apiVersion?.trim()) return 'API version is required for Azure OpenAI.';
+    if (!form.deploymentName?.trim()) return { key: 'settings.ai.modelForm.deploymentRequired', field: 'advanced' };
+    if (!form.apiVersion?.trim()) return { key: 'settings.ai.modelForm.apiVersionRequired', field: 'advanced' };
   }
   return null;
 };
@@ -183,6 +193,7 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
   const [modelModalMode, setModelModalMode] = useState<'create' | 'edit'>('create');
   const [modelForm, setModelForm] = useState<AiModelEntry>(EMPTY_AI_MODEL_FORM);
   const [modelFormError, setModelFormError] = useState<string | null>(null);
+  const [modelFormErrorField, setModelFormErrorField] = useState<AiModelFormErrorField | undefined>(undefined);
 
   const [showProviderModal, setShowProviderModal] = useState(false);
   const [providerModalMode, setProviderModalMode] = useState<'create' | 'edit'>('edit');
@@ -201,6 +212,8 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
   const [showPreferencesModal, setShowPreferencesModal] = useState(false);
   const [preferencesDraft, setPreferencesDraft] = useState<AiGlobalSettings>(DEFAULT_AI_GLOBAL);
   const [showAgentPreferencesModal, setShowAgentPreferencesModal] = useState(false);
+  const [preferencesError, setPreferencesError] = useState<string | null>(null);
+  const [agentPreferencesError, setAgentPreferencesError] = useState<string | null>(null);
   const [agentPreferencesDraft, setAgentPreferencesDraft] = useState<AiAgentSettingsUpdate>(toAgentDraft());
 
   const savedGlobal = useMemo(() => toGlobalDraft(settings), [settings]);
@@ -209,6 +222,15 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
   useEffect(() => {
     setGlobalDraft(savedGlobal);
   }, [savedGlobal]);
+
+  // A preferences dialog opened before the settings arrive (deep link) starts on defaults:
+  // fill it with the saved values once they are here. Saving stays off until then.
+  const settingsReady = Boolean(settings);
+  useEffect(() => {
+    if (!settingsReady) return;
+    setPreferencesDraft(savedGlobal);
+    setAgentPreferencesDraft(savedAgent);
+  }, [settingsReady]);
 
   useEffect(() => {
     if (models.length === 0) return;
@@ -225,11 +247,13 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
 
   const openPreferencesModal = useCallback(() => {
     setPreferencesDraft(savedGlobal);
+    setPreferencesError(null);
     setShowPreferencesModal(true);
   }, [savedGlobal]);
 
   const openAgentPreferencesModal = useCallback(() => {
     setAgentPreferencesDraft(savedAgent);
+    setAgentPreferencesError(null);
     setShowAgentPreferencesModal(true);
   }, [savedAgent]);
 
@@ -264,35 +288,37 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
   const showToast = (type: ToastState['type'], text: string) => setToast({ type, text });
 
   const handleSavePreferences = useCallback(async () => {
+    if (!settingsReady) return;
+    setPreferencesError(null);
     try {
       const { data, response } = await updateGlobalMutation.mutateAsync(preferencesDraft);
       if (!response.ok || !data.success) {
-        const message = typeof data.error === 'string' ? data.error : 'Failed to save AI settings.';
-        showToast('error', message);
+        setPreferencesError(serverReason(data.error, t('settings.dialog.saveFailed')));
         return;
       }
       setGlobalDraft(preferencesDraft);
       setShowPreferencesModal(false);
-      showToast('success', 'Chat preferences saved.');
+      showToast('success', t('settings.ai.toast.preferencesSaved'));
     } catch (error) {
-      showToast('error', formatQueryError(error, 'Failed to save AI settings.'));
+      setPreferencesError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
     }
-  }, [preferencesDraft, updateGlobalMutation]);
+  }, [preferencesDraft, settingsReady, t, updateGlobalMutation]);
 
   const handleSaveAgentPreferences = useCallback(async () => {
+    if (!settingsReady) return;
+    setAgentPreferencesError(null);
     try {
       const { data, response } = await updateAgentMutation.mutateAsync(agentPreferencesDraft);
       if (!response.ok || !data.success) {
-        const message = typeof data.error === 'string' ? data.error : 'Failed to save agent settings.';
-        showToast('error', message);
+        setAgentPreferencesError(serverReason(data.error, t('settings.dialog.saveFailed')));
         return;
       }
       setShowAgentPreferencesModal(false);
-      showToast('success', 'Agent context preferences saved.');
+      showToast('success', t('settings.ai.toast.agentPreferencesSaved'));
     } catch (error) {
-      showToast('error', formatQueryError(error, 'Failed to save agent settings.'));
+      setAgentPreferencesError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
     }
-  }, [agentPreferencesDraft, updateAgentMutation]);
+  }, [agentPreferencesDraft, settingsReady, t, updateAgentMutation]);
 
   const toggleExpand = useCallback((row: AiModelsTreeRow) => {
     setExpandedById((current) => ({
@@ -368,11 +394,13 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
     const payload = toModelPayload(modelForm, modelModalMode);
     const validationError = validateModelForm(payload, modelModalMode, configuredProviderKinds);
     if (validationError) {
-      setModelFormError(validationError);
+      setModelFormError(t(validationError.key));
+      setModelFormErrorField(validationError.field);
       return;
     }
 
     setModelFormError(null);
+    setModelFormErrorField(undefined);
 
     const { isDefault: _isDefault, ...modelPayload } = payload;
 
@@ -380,23 +408,23 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
       if (modelModalMode === 'create') {
         const { data, response } = await createModelMutation.mutateAsync(modelPayload);
         if (!response.ok || !data.success) {
-          setModelFormError(typeof data.error === 'string' ? data.error : 'Failed to create AI model.');
+          setModelFormError(serverReason(data.error, t('settings.dialog.saveFailed')));
           return;
         }
-        showToast('success', 'AI model created.');
+        showToast('success', t('settings.ai.toast.modelCreated'));
       } else {
         const { data, response } = await updateModelMutation.mutateAsync({ id: payload.id, payload: modelPayload });
         if (!response.ok || !data.success) {
-          setModelFormError(typeof data.error === 'string' ? data.error : 'Failed to update AI model.');
+          setModelFormError(serverReason(data.error, t('settings.dialog.saveFailed')));
           return;
         }
-        showToast('success', 'AI model updated.');
+        showToast('success', t('settings.ai.toast.modelSaved'));
       }
       setShowModelModal(false);
     } catch (error) {
-      setModelFormError(formatQueryError(error, 'Failed to save AI model.'));
+      setModelFormError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
     }
-  }, [configuredProviderKinds, createModelMutation, modelForm, modelModalMode, updateModelMutation]);
+  }, [configuredProviderKinds, createModelMutation, modelForm, modelModalMode, t, updateModelMutation]);
 
   const handleSaveProvider = useCallback(async () => {
     setProviderFormError(null);
@@ -405,7 +433,7 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
       providerModalMode === 'create'
       && configuredProviderKinds.includes(providerForm.provider)
     ) {
-      setProviderFormError('This provider type is already configured. Edit the existing row or choose another template.');
+      setProviderFormError(t('settings.ai.providerForm.alreadyConfigured'));
       return;
     }
 
@@ -423,45 +451,42 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
           payload,
         });
         if (!response.ok || !data.success) {
-          setProviderFormError(typeof data.error === 'string' ? data.error : 'Failed to add provider.');
+          setProviderFormError(serverReason(data.error, t('settings.dialog.saveFailed')));
           return;
         }
-        showToast('success', 'Provider added.');
+        showToast('success', t('settings.ai.toast.providerAdded'));
       } else {
         const { data, response } = await updateProviderMutation.mutateAsync({
           provider: providerForm.provider,
           payload,
         });
         if (!response.ok || !data.success) {
-          setProviderFormError(typeof data.error === 'string' ? data.error : 'Failed to update provider credentials.');
+          setProviderFormError(serverReason(data.error, t('settings.dialog.saveFailed')));
           return;
         }
-        showToast('success', 'Provider credentials saved.');
+        showToast('success', t('settings.ai.toast.providerSaved'));
       }
       setShowProviderModal(false);
     } catch (error) {
-      setProviderFormError(formatQueryError(
-        error,
-        providerModalMode === 'create' ? 'Failed to add provider.' : 'Failed to update provider credentials.',
-      ));
+      setProviderFormError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
     }
-  }, [configuredProviderKinds, createProviderMutation, providerForm, providerModalMode, updateProviderMutation]);
+  }, [configuredProviderKinds, createProviderMutation, providerForm, providerModalMode, t, updateProviderMutation]);
 
   const handleTestModel = useCallback(async (model: AiModelPublicEntry) => {
     setTestingModelId(model.id);
     try {
       const result = await testModelMutation.mutateAsync(model.id);
       if (!result.success) {
-        showToast('error', result.error || 'Connection test failed.');
+        showToast('error', result.error || t('settings.dialog.testFailed'));
         return;
       }
-      showToast('success', result.message || 'Connection successful.');
+      showToast('success', result.message || t('settings.dialog.testOk'));
     } catch (error) {
-      showToast('error', formatQueryError(error, 'Connection test failed.'));
+      showToast('error', formatDeleteErrorMessage(error, t, 'settings.dialog.testFailed'));
     } finally {
       setTestingModelId(null);
     }
-  }, [testModelMutation]);
+  }, [t, testModelMutation]);
 
   const handleTestProvider = useCallback(async (row: AiModelsTreeRow) => {
     const providerKind = row.provider?.provider ?? parseProviderTreeRowId(row.id);
@@ -471,20 +496,20 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
     try {
       const result = await testProviderMutation.mutateAsync(providerKind);
       if (!result.success) {
-        showToast('error', result.error || 'Connection test failed.');
+        showToast('error', result.error || t('settings.dialog.testFailed'));
         return;
       }
-      showToast('success', result.message || 'Connection successful.');
+      showToast('success', result.message || t('settings.dialog.testOk'));
     } catch (error) {
-      showToast('error', formatQueryError(error, 'Connection test failed.'));
+      showToast('error', formatDeleteErrorMessage(error, t, 'settings.dialog.testFailed'));
     } finally {
       setTestingProvider(null);
     }
-  }, [testProviderMutation]);
+  }, [t, testProviderMutation]);
 
   const handleSetDefaultModel = useCallback(async (model: AiModelPublicEntry) => {
     if (!model.enabled) {
-      showToast('error', 'Enable the model before setting it as default.');
+      showToast('error', t('settings.ai.enableBeforeDefault'));
       return;
     }
     if (model.id === savedDefaultModelId) return;
@@ -497,18 +522,18 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
       };
       const { data, response } = await updateGlobalMutation.mutateAsync(payload);
       if (!response.ok || !data.success) {
-        const message = typeof data.error === 'string' ? data.error : 'Failed to set default model.';
+        const message = serverReason(data.error, t('settings.ai.toast.defaultFailed'));
         showToast('error', message);
         return;
       }
       setGlobalDraft(payload);
-      showToast('success', `"${model.modelId}" is now the default model.`);
+      showToast('success', t('settings.ai.toast.defaultSet', { model: isolateText(model.modelId) }));
     } catch (error) {
-      showToast('error', formatQueryError(error, 'Failed to set default model.'));
+      showToast('error', formatDeleteErrorMessage(error, t, 'settings.ai.toast.defaultFailed'));
     } finally {
       setSettingDefaultModelId(null);
     }
-  }, [savedDefaultModelId, savedGlobal, updateGlobalMutation]);
+  }, [savedDefaultModelId, savedGlobal, t, updateGlobalMutation]);
 
   const confirmDelete = useCallback(async () => {
     if (!deleteTarget) return;
@@ -516,15 +541,15 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
     try {
       const { data, response } = await deleteModelMutation.mutateAsync(deleteTarget.id);
       if (!response.ok || !data.success) {
-        setDeleteError(typeof data.error === 'string' ? data.error : 'Failed to delete AI model.');
+        setDeleteError(typeof data.error === 'string' ? data.error : t('confirmDelete.failed'));
         return;
       }
       setDeleteTarget(null);
-      showToast('success', 'AI model deleted.');
+      showToast('success', t('settings.ai.toast.modelDeleted'));
     } catch (error) {
-      setDeleteError(formatQueryError(error, 'Failed to delete AI model.'));
+      setDeleteError(formatDeleteErrorMessage(error, t));
     }
-  }, [deleteModelMutation, deleteTarget]);
+  }, [t, deleteModelMutation, deleteTarget]);
 
   const confirmDeleteProvider = useCallback(async () => {
     if (!deleteProviderTarget) return;
@@ -533,17 +558,17 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
     try {
       const { data, response } = await deleteProviderMutation.mutateAsync(deleteProviderTarget.provider);
       if (!response.ok || !data.success) {
-        setDeleteProviderError(typeof data.error === 'string' ? data.error : 'Failed to delete AI provider.');
+        setDeleteProviderError(typeof data.error === 'string' ? data.error : t('confirmDelete.failed'));
         return;
       }
       setDeleteProviderTarget(null);
-      showToast('success', 'AI provider deleted.');
+      showToast('success', t('settings.ai.toast.providerDeleted'));
     } catch (error) {
-      setDeleteProviderError(formatQueryError(error, 'Failed to delete AI provider.'));
+      setDeleteProviderError(formatDeleteErrorMessage(error, t));
     } finally {
       setDeletingProvider(null);
     }
-  }, [deleteProviderMutation, deleteProviderTarget]);
+  }, [t, deleteProviderMutation, deleteProviderTarget]);
 
   const treeGridActions = useMemo<AiModelsTreeGridActions>(() => ({
     onTestProvider: (row) => { void handleTestProvider(row); },
@@ -554,7 +579,9 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
       if (row.model) void handleTestModel(row.model);
     },
     onDeleteModel: (row) => {
-      if (row.model) setDeleteTarget(row.model);
+      if (!row.model) return;
+      setDeleteError(null);
+      setDeleteTarget(row.model);
     },
     onDeleteProvider: (row) => {
       const providerKind = row.provider?.provider ?? parseProviderTreeRowId(row.id);
@@ -645,6 +672,10 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
     setShowEnabledOnly,
     showPreferencesModal,
     setShowPreferencesModal,
+    settingsReady,
+    preferencesError,
+    agentPreferencesError,
+    modelFormErrorField,
     preferencesDraft,
     setPreferencesDraft,
     openPreferencesModal,
@@ -683,6 +714,8 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
     deleteTarget,
     setDeleteTarget,
     deleteError,
+    isDeletingModel: deleteModelMutation.isPending,
+    isDeletingProvider: deleteProviderMutation.isPending,
     confirmDelete,
     deleteProviderTarget,
     setDeleteProviderTarget,

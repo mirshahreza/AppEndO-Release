@@ -1,11 +1,12 @@
 import React from 'react';
-import { Link2, Settings2, Trash2 } from 'lucide-react';
+import { Link2, Settings2, Trash2, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
 import type { SchemaRelationEdge } from '../../../shared/api/contracts/data-sources/schemaRelations';
-import {
-  AppButton,
-  CreateEditModalShell,
-} from '../../../shared/ui';
+import { AppButton, CreateEditModalShell } from '../../../shared/ui';
+import { TEXT_DEFAULT_CLASS, TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 import { formatReferentialActionLabel } from '../lib/relationNatureConversion';
+import { DialogFactList, DialogHeaderTitle } from './DialogParts';
 import { RelationsConvertHeaderAction } from './RelationsConvertHeaderAction';
 
 type RelationsPhysicalRelationDialogProps = {
@@ -33,24 +34,30 @@ export const RelationsPhysicalRelationDialog: React.FC<RelationsPhysicalRelation
   onEditRules,
   onConvertToLogical,
 }) => {
+  const t = useOptionalCultureT();
+
   if (!open || !relation) {
     return null;
   }
 
   const name = relation.constraintName?.trim()
     || `${relation.fromColumn} → ${relation.toColumn}`;
-  const cascadeLabel = formatReferentialActionLabel(relation.onDelete, relation.onUpdate);
+  const rulesLabel = formatReferentialActionLabel(relation.onDelete, relation.onUpdate);
+  const title = t('dataStudio.relation.physical.title');
 
   return (
     <CreateEditModalShell
       size="md"
-      title="Physical relation"
+      ariaLabel={title}
+      title={<DialogHeaderTitle icon={Link2} iconClassName="text-violet-600" title={title} />}
       subtitle={(
         <div className="flex w-full min-w-0 items-center justify-between gap-2">
-          <span className="min-w-0 truncate font-medium text-slate-700">{name}</span>
+          <bdi dir="ltr" className={cn('min-w-0 truncate font-mono text-xs font-semibold', TEXT_DEFAULT_CLASS)}>
+            {name}
+          </bdi>
           {canConvertToLogical && onConvertToLogical ? (
             <RelationsConvertHeaderAction
-              label="Convert to logical"
+              label={t('dataStudio.relation.convertToLogical')}
               onClick={onConvertToLogical}
             />
           ) : null}
@@ -63,57 +70,47 @@ export const RelationsPhysicalRelationDialog: React.FC<RelationsPhysicalRelation
       closeOnEscape
       showCloseButton
       backdropClassName={elevated ? '!z-[500]' : undefined}
-      footer={
-        (canDrop && onDrop) || (canEditRules && onEditRules) ? (
-          <>
-            {canDrop && onDrop ? (
-              <AppButton
-                intent="cancel"
-                size="sm"
-                className="me-auto !border-transparent !bg-transparent !text-slate-500 hover:!border-rose-200 hover:!bg-rose-50 hover:!text-rose-600"
-                onClick={onDrop}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Remove
-              </AppButton>
-            ) : null}
-            {canEditRules && onEditRules ? (
-              <AppButton intent="secondary" size="sm" onClick={onEditRules}>
-                <Settings2 className="h-3.5 w-3.5" />
-                Edit rules
-              </AppButton>
-            ) : null}
-          </>
-        ) : undefined
-      }
+      footer={(
+        <>
+          {canDrop && onDrop ? (
+            <AppButton intent="destructive-soft" size="sm" className="me-auto" onClick={onDrop}>
+              <Trash2 className="h-3.5 w-3.5" />
+              {t('actions.delete')}
+            </AppButton>
+          ) : null}
+          <AppButton intent="cancel" size="sm" onClick={onClose}>
+            <X className="h-3.5 w-3.5" />
+            {t('actions.close')}
+          </AppButton>
+          {canEditRules && onEditRules ? (
+            <AppButton intent="primary" size="sm" onClick={onEditRules}>
+              <Settings2 className="h-3.5 w-3.5" />
+              {t('dataStudio.relation.physical.editRules')}
+            </AppButton>
+          ) : null}
+        </>
+      )}
     >
       <div className="flex flex-col gap-3">
-        <p className="ps-[4px] text-[11px] text-slate-500">
-          This relation is a database foreign-key constraint.
-        </p>
-
-        <div className="rounded-md border border-violet-100 bg-violet-50/60 px-3 py-2.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-violet-900">
-            <Link2 className="h-3.5 w-3.5" />
-            {name}
-          </div>
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-[11px] text-violet-950/90">
-            <dt className="text-violet-700/80">From</dt>
-            <dd>
-              {relation.fromTable}
-              .
-              {relation.fromColumn}
-            </dd>
-            <dt className="text-violet-700/80">To</dt>
-            <dd>
-              {relation.toTable}
-              .
-              {relation.toColumn}
-            </dd>
-            <dt className="text-violet-700/80">Cascade</dt>
-            <dd>{cascadeLabel ?? 'Database default'}</dd>
-          </dl>
-        </div>
+        <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.relation.physical.intro')}</p>
+        <DialogFactList
+          items={[
+            {
+              label: t('dataStudio.relation.physical.from'),
+              value: <bdi dir="ltr" className="break-all font-mono">{`${relation.fromTable}.${relation.fromColumn}`}</bdi>,
+            },
+            {
+              label: t('dataStudio.relation.physical.to'),
+              value: <bdi dir="ltr" className="break-all font-mono">{`${relation.toTable}.${relation.toColumn}`}</bdi>,
+            },
+            {
+              label: t('dataStudio.relation.physical.rules'),
+              value: rulesLabel
+                ? <bdi dir="ltr" className="font-mono">{rulesLabel}</bdi>
+                : t('dataStudio.relation.physical.defaultRule'),
+            },
+          ]}
+        />
       </div>
     </CreateEditModalShell>
   );

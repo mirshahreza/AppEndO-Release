@@ -14,9 +14,9 @@ export const EMPTY_MCP_SERVER_FORM: AiMcpServerConfig = {
 };
 
 export const MCP_TRANSPORT_OPTIONS = [
-  { id: 'stdio', label: 'stdio (local process)' },
-  { id: 'sse', label: 'SSE (remote)' },
-  { id: 'http', label: 'HTTP (streamable)' },
+  { id: 'stdio', labelKey: 'settings.mcp.transport.stdio' },
+  { id: 'sse', labelKey: 'settings.mcp.transport.sse' },
+  { id: 'http', labelKey: 'settings.mcp.transport.http' },
 ] as const;
 
 export const slugifyMcpServerId = (label: string): string => (

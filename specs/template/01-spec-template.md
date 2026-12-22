@@ -113,6 +113,14 @@
 | --- | --- |
 | | |
 
+### Personal Ownership ("My")
+
+<!-- Ask the operator before building: docs/standards/my-ownership.md. Record every new entity, also when the answer is `none`. -->
+
+| Entity | Level (`none` / `my-view` / `owned` / `owned-shareable`) | Reason | Decided by, date |
+| --- | --- | --- | --- |
+| | | | |
+
 ### Permissions & Roles
 
 <!-- Who can perform which actions? Map to existing roles (ADMIN, etc.) or define new ones. -->

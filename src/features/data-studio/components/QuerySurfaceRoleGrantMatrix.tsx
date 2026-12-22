@@ -1,8 +1,21 @@
 import React, { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { CheckCheck, Eraser, Info } from 'lucide-react';
 import type { QuerySurfaceGrant } from '../../../shared/api/contracts/data-api';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
-import { AppButton, ToolbarSearchInput, UiCheckbox } from '../../../shared/ui';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { useViewportTier } from '../../../shared/lib/useViewportTier';
+import { AppButton, SectionEmptyState, ToolbarSearchInput, UiCheckbox } from '../../../shared/ui';
+import {
+  BORDER_DEFAULT_CLASS,
+  BORDER_SUBTLE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+  TEXT_SUBTLE_CLASS,
+} from '../../../shared/ui/neutralTones';
 import { MODELER_CAPTION_CLASS } from '../../../shared/data-studio/modelerChipStyles';
 
 export type QuerySurfaceGrantRow = {
@@ -34,9 +47,9 @@ const grantForRoleNames = (roleNames: readonly string[]): QuerySurfaceGrant => {
   return { mode: 'roles', roleIds: [...new Set(ids.map((id) => id.toUpperCase()))] };
 };
 
-const KIND_BADGE: Record<QuerySurfaceGrantRow['kind'], { label: string; className: string }> = {
-  preset: { label: 'Preset', className: 'bg-indigo-50 text-indigo-700 ring-indigo-200/80' },
-  column: { label: 'List filter', className: 'bg-slate-100 text-slate-700 ring-slate-200/80' },
+const KIND_BADGE: Record<QuerySurfaceGrantRow['kind'], { labelKey: string; className: string }> = {
+  preset: { labelKey: 'dataStudio.listAccess.matrix.kindPreset', className: 'text-indigo-700' },
+  column: { labelKey: 'dataStudio.listAccess.matrix.kindColumn', className: TEXT_SECONDARY_CLASS },
 };
 
 export const QuerySurfaceRoleGrantMatrix: React.FC<QuerySurfaceRoleGrantMatrixProps> = ({
@@ -47,6 +60,9 @@ export const QuerySurfaceRoleGrantMatrix: React.FC<QuerySurfaceRoleGrantMatrixPr
   onSetRowRoles,
   className,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale ?? 'en-US';
+  const isPhone = useViewportTier() === 'phone';
   const [roleSearch, setRoleSearch] = useState('');
 
   const sortedRoles = useMemo(
@@ -69,44 +85,136 @@ export const QuerySurfaceRoleGrantMatrix: React.FC<QuerySurfaceRoleGrantMatrixPr
     return null;
   }
 
+  const renderRowTitle = (row: QuerySurfaceGrantRow) => {
+    const badge = KIND_BADGE[row.kind];
+    return (
+      <>
+        <span className={cn('block text-xs font-normal', badge.className)}>
+          {t(badge.labelKey)}
+        </span>
+        <span className={cn('block break-words text-sm font-semibold leading-snug', TEXT_STRONG_CLASS)}>
+          <bdi>{row.title}</bdi>
+        </span>
+        {row.detail ? (
+          <span className={cn('mt-0.5 block truncate font-mono text-xs font-normal', TEXT_MUTED_CLASS)} title={row.detail}>
+            <bdi>{row.detail}</bdi>
+          </span>
+        ) : null}
+      </>
+    );
+  };
+
+  const renderRowActions = (row: QuerySurfaceGrantRow, layoutClassName: string) => {
+    const grant = getGrant(row.key);
+    const visibleRoleNames = visibleRoles.map((role) => role.name);
+    const allVisibleSelected = visibleRoleNames.length > 0
+      && visibleRoleNames.every((name) => grantIncludesRole(grant, name));
+    const anySelected = visibleRoleNames.some((name) => grantIncludesRole(grant, name));
+    return (
+      <div className={cn('flex gap-1', layoutClassName)}>
+        <AppButton
+          type="button"
+          intent="utility"
+          size="sm"
+          disabled={allVisibleSelected || visibleRoleNames.length === 0}
+          onClick={() => {
+            const merged = new Set((grant.roleIds ?? []).map((id) => id.toUpperCase()));
+            for (const name of visibleRoleNames) {
+              merged.add(name.toUpperCase());
+            }
+            onSetRowRoles(row.key, grantForRoleNames([...merged]));
+          }}
+        >
+          <CheckCheck className="h-3.5 w-3.5" />
+          {t('dataStudio.listAccess.matrix.allShown')}
+        </AppButton>
+        <AppButton
+          type="button"
+          intent="utility"
+          size="sm"
+          disabled={!anySelected}
+          onClick={() => {
+            if (visibleRoleNames.length === sortedRoles.length) {
+              onSetRowRoles(row.key, { mode: 'public' });
+              return;
+            }
+            const remaining = (grant.roleIds ?? []).filter(
+              (id) => !visibleRoleNames.some((name) => name.toUpperCase() === id.toUpperCase()),
+            );
+            onSetRowRoles(row.key, grantForRoleNames(remaining));
+          }}
+        >
+          <Eraser className="h-3.5 w-3.5" />
+          {t('dataStudio.listAccess.matrix.clearShown')}
+        </AppButton>
+      </div>
+    );
+  };
+
   return (
-    <div className={cn('flex min-h-0 flex-col gap-3', className)}>
+    <div className={cn('flex flex-col gap-3', className)}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-[12rem] flex-1 sm:max-w-md">
-          <p className={cn(MODELER_CAPTION_CLASS, 'mb-1.5')}>Filter roles</p>
           <ToolbarSearchInput
             value={roleSearch}
             onChange={setRoleSearch}
-            placeholder="Search by role name or note…"
-            ariaLabel="Search roles"
+            placeholder={t('dataStudio.listAccess.matrix.searchPlaceholder')}
+            ariaLabel={t('dataStudio.listAccess.matrix.search')}
           />
         </div>
         <p className={MODELER_CAPTION_CLASS}>
-          {visibleRoles.length === sortedRoles.length
-            ? `${sortedRoles.length} role${sortedRoles.length === 1 ? '' : 's'}`
-            : `${visibleRoles.length} of ${sortedRoles.length} roles`}
-          {' · '}
-          {rows.length} restricted surface{rows.length === 1 ? '' : 's'}
+          {interpolateOperationsTemplate(t('dataStudio.listAccess.matrix.rolesShown'), {
+            count: visibleRoles.length.toLocaleString(locale),
+            total: sortedRoles.length.toLocaleString(locale),
+          })}
         </p>
       </div>
 
       {visibleRoles.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
-          No roles match your search. Clear the filter or create roles in Studio.
-        </div>
+        <SectionEmptyState>{t('dataStudio.listAccess.matrix.noMatch')}</SectionEmptyState>
+      ) : isPhone ? (
+        <ul className="flex flex-col gap-2">
+          {rows.map((row) => {
+            const grant = getGrant(row.key);
+            return (
+              <li key={row.key} className={cn('flex flex-col gap-2 rounded-lg border p-3', BORDER_DEFAULT_CLASS)}>
+                <div className="min-w-0">{renderRowTitle(row)}</div>
+                <div className="flex flex-col gap-2">
+                  {visibleRoles.map((role) => (
+                    <UiCheckbox
+                      key={role.name}
+                      size="sm"
+                      checked={grantIncludesRole(grant, role.name)}
+                      ariaLabel={`${row.title} — ${role.name}`}
+                      onChange={(event) => onToggle(row.key, role.name, event.target.checked)}
+                    >
+                      <bdi className="break-words">{role.name}</bdi>
+                    </UiCheckbox>
+                  ))}
+                </div>
+                {renderRowActions(row, 'flex-wrap')}
+              </li>
+            );
+          })}
+        </ul>
       ) : (
+        // As tall as its rows, up to most of the window; the header row stays in view.
         <div
-          className="min-h-0 overflow-auto rounded-lg border border-slate-200 bg-white shadow-sm"
-          style={{ maxHeight: 'min(52vh, 28rem)' }}
+          className={cn('max-h-[60vh] shrink-0 overflow-auto rounded-lg border', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}
         >
           <table className="w-full min-w-max border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/90">
+            <thead className={cn('sticky top-0 z-30', SURFACE_BG_CLASS)}>
+              <tr className={cn('border-b', BORDER_DEFAULT_CLASS)}>
                 <th
                   scope="col"
-                  className="sticky start-0 z-20 min-w-[11rem] max-w-[14rem] border-e border-slate-200 bg-slate-50/95 px-3 py-2 text-start text-[11px] font-semibold uppercase tracking-wide text-slate-600"
+                  className={cn(
+                    'sticky start-0 z-20 min-w-[8rem] max-w-[14rem] border-e px-3 py-2 text-start text-xs font-semibold sm:min-w-[11rem]',
+                    BORDER_DEFAULT_CLASS,
+                    SURFACE_BG_CLASS,
+                    TEXT_SECONDARY_CLASS,
+                  )}
                 >
-                  Surface
+                  {t('dataStudio.listAccess.matrix.item')}
                 </th>
                 {visibleRoles.map((role) => (
                   <th
@@ -115,59 +223,36 @@ export const QuerySurfaceRoleGrantMatrix: React.FC<QuerySurfaceRoleGrantMatrixPr
                     className="min-w-[5.5rem] max-w-[8rem] px-2 py-2 text-center align-bottom"
                     title={role.note?.trim() || role.name}
                   >
-                    <span className="block truncate text-[11px] font-semibold uppercase tracking-wide text-slate-700">
-                      {role.name}
-                    </span>
+                    <bdi className={cn('block truncate text-xs font-semibold', TEXT_DEFAULT_CLASS)}>{role.name}</bdi>
                   </th>
                 ))}
                 <th
                   scope="col"
-                  className="sticky end-0 z-20 min-w-[7.5rem] border-s border-slate-200 bg-slate-50/95 px-2 py-2 text-end text-[11px] font-semibold uppercase tracking-wide text-slate-600"
+                  className={cn(
+                    'border-s px-2 py-2 text-end text-xs font-semibold sm:sticky sm:end-0 sm:z-20',
+                    BORDER_DEFAULT_CLASS,
+                    SURFACE_BG_CLASS,
+                    TEXT_SECONDARY_CLASS,
+                  )}
                 >
-                  Row
+                  {t('dataStudio.listAccess.matrix.rowActions')}
                 </th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, rowIndex) => {
+              {rows.map((row) => {
                 const grant = getGrant(row.key);
-                const badge = KIND_BADGE[row.kind];
-                const visibleRoleNames = visibleRoles.map((role) => role.name);
-                const allVisibleSelected = visibleRoleNames.length > 0
-                  && visibleRoleNames.every((name) => grantIncludesRole(grant, name));
-                const anySelected = visibleRoleNames.some((name) => grantIncludesRole(grant, name));
-
                 return (
-                  <tr
-                    key={row.key}
-                    className={cn(
-                      'border-b border-slate-100 last:border-b-0',
-                      rowIndex % 2 === 1 ? 'bg-slate-50/40' : 'bg-white',
-                    )}
-                  >
+                  <tr key={row.key} className={cn('border-b last:border-b-0', BORDER_SUBTLE_CLASS)}>
                     <th
                       scope="row"
                       className={cn(
-                        'sticky start-0 z-10 border-e border-slate-200 px-3 py-2.5 text-start align-top',
-                        rowIndex % 2 === 1 ? 'bg-slate-50/95' : 'bg-white',
+                        'sticky start-0 z-10 max-w-[14rem] border-e px-3 py-2.5 text-start align-top',
+                        BORDER_DEFAULT_CLASS,
+                        SURFACE_BG_CLASS,
                       )}
                     >
-                      <span
-                        className={cn(
-                          'mb-1 inline-flex rounded px-1.5 py-px text-[10px] font-semibold uppercase ring-1 ring-inset',
-                          badge.className,
-                        )}
-                      >
-                        {badge.label}
-                      </span>
-                      <span className="mt-1 block text-sm font-medium leading-snug text-slate-800">
-                        {row.title}
-                      </span>
-                      {row.detail ? (
-                        <span className="mt-0.5 block truncate font-mono text-[11px] text-slate-500" title={row.detail}>
-                          {row.detail}
-                        </span>
-                      ) : null}
+                      {renderRowTitle(row)}
                     </th>
                     {visibleRoles.map((role) => {
                       const checked = grantIncludesRole(grant, role.name);
@@ -187,45 +272,12 @@ export const QuerySurfaceRoleGrantMatrix: React.FC<QuerySurfaceRoleGrantMatrixPr
                     })}
                     <td
                       className={cn(
-                        'sticky end-0 z-10 border-s border-slate-200 px-2 py-2 text-end align-middle',
-                        rowIndex % 2 === 1 ? 'bg-slate-50/95' : 'bg-white',
+                        'border-s px-2 py-2 text-end align-middle sm:sticky sm:end-0 sm:z-10',
+                        BORDER_DEFAULT_CLASS,
+                        SURFACE_BG_CLASS,
                       )}
                     >
-                      <div className="flex flex-col items-end gap-1">
-                        <AppButton
-                          type="button"
-                          intent="utility"
-                          size="sm"
-                          disabled={allVisibleSelected || visibleRoleNames.length === 0}
-                          onClick={() => {
-                            const merged = new Set((grant.roleIds ?? []).map((id) => id.toUpperCase()));
-                            for (const name of visibleRoleNames) {
-                              merged.add(name.toUpperCase());
-                            }
-                            onSetRowRoles(row.key, grantForRoleNames([...merged]));
-                          }}
-                        >
-                          All shown
-                        </AppButton>
-                        <AppButton
-                          type="button"
-                          intent="utility"
-                          size="sm"
-                          disabled={!anySelected}
-                          onClick={() => {
-                            if (visibleRoleNames.length === sortedRoles.length) {
-                              onSetRowRoles(row.key, { mode: 'public' });
-                              return;
-                            }
-                            const remaining = (grant.roleIds ?? []).filter(
-                              (id) => !visibleRoleNames.some((name) => name.toUpperCase() === id.toUpperCase()),
-                            );
-                            onSetRowRoles(row.key, grantForRoleNames(remaining));
-                          }}
-                        >
-                          Clear shown
-                        </AppButton>
-                      </div>
+                      {renderRowActions(row, 'flex-col items-end')}
                     </td>
                   </tr>
                 );
@@ -236,8 +288,8 @@ export const QuerySurfaceRoleGrantMatrix: React.FC<QuerySurfaceRoleGrantMatrixPr
       )}
 
       <p className={cn(MODELER_CAPTION_CLASS, 'flex items-start gap-1.5')}>
-        <Search className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
-        Scroll horizontally for more roles. Row actions apply only to roles currently shown in the filter.
+        <Info className={cn('mt-px h-3.5 w-3.5 shrink-0', TEXT_SUBTLE_CLASS)} aria-hidden />
+        {t('dataStudio.listAccess.matrix.hint')}
       </p>
     </div>
   );

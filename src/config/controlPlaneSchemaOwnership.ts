@@ -123,5 +123,4 @@ export const CONTROL_PLANE_EXTERNALLY_MANAGED_TABLE_NAMES = [
   'base_record_event_holds',
   'base_record_events',
   'base_user_message_dispatches',
-  'base_workbooks',
 ] as const;

@@ -530,6 +530,18 @@ const buildInitialMatchLogicByFilterId = (
     ]),
 );
 
+/** A sort option without its own label shows the header of its column, not the raw field name. */
+const resolveSortOptionFallbackLabel = (
+  option: DesignerGridSortOption,
+  columns: DesignerDataGridColumn[],
+  translate?: (key: string) => string,
+): string => {
+  const column = option.label === option.value
+    ? columns.find((entry) => entry.key === option.value)
+    : undefined;
+  return column ? resolveDesignerColumnLabel(column, translate) : option.label;
+};
+
 const parseSortOptions = (value: unknown, columns: DesignerDataGridColumn[], translate?: (key: string) => string): DesignerGridSortOption[] => {
   const parsed = parseDesignerGridSortOptions(value);
   if (parsed.length > 0) {
@@ -537,7 +549,7 @@ const parseSortOptions = (value: unknown, columns: DesignerDataGridColumn[], tra
       value: option.value,
       label: option.labelTranslationKey && translate
         ? resolveCultureLabel(translate as TranslationFn, option.labelTranslationKey, option.label)
-        : option.label,
+        : resolveSortOptionFallbackLabel(option, columns, translate),
     }));
   }
 
@@ -3175,7 +3187,7 @@ export const DesignerRuntimeAppTableGrid: React.FC<DesignerRuntimeAppTableGridPr
             onClick={() => options.onGridRefresh?.()}
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Retry
+            {translate?.('errors.retry') ?? 'Retry'}
           </AppButton>
         </div>
       ) : undefined}
@@ -3214,7 +3226,7 @@ export const DesignerRuntimeAppTableGrid: React.FC<DesignerRuntimeAppTableGridPr
       data-designer-component={APP_TABLE_GRID_PALETTE_ITEM_ID}
     >
       {hasChildren ? (
-        <div className="mb-2 shrink-0">
+        <div className="mb-2 shrink-0 empty:hidden">
           {wrapDesignerChildSlot(options.children, options.mode)}
         </div>
       ) : null}
@@ -3247,7 +3259,7 @@ export const DesignerRuntimeAppTableGrid: React.FC<DesignerRuntimeAppTableGridPr
         style={shellStyle}
       >
         {hasChildren ? (
-          <div className="mb-2 shrink-0">
+          <div className="mb-2 shrink-0 empty:hidden">
             {wrapDesignerChildSlot(options.children, options.mode)}
           </div>
         ) : null}

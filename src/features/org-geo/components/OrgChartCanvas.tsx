@@ -30,7 +30,7 @@ import { cn } from '../../../lib/utils';
 import { BaseInfoUiIcon } from '../../../shared/lib/baseInfoUiIcon';
 import type { TreeDropPosition } from '../../../shared/types/tree';
 import { AppButton, CanvasSearchBox, CanvasViewportControls, SectionEmptyState, UiTooltip } from '../../../shared/ui';
-import { TEXT_SUBTLE_CLASS } from '../../../shared/ui/neutralTones';
+import { TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 import {
   CANVAS_LAYOUT_CONTROLS_ANCHOR_CLASS,
   CANVAS_PAN_VIEWPORT_CLASS,
@@ -2100,7 +2100,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
         onLostPointerCapture={(event) => endPan(event.pointerId)}
       >
         {isLoading ? (
-          <div className={cn('flex h-48 items-center justify-center text-sm', TEXT_SUBTLE_CLASS)}>{t('orgGeo.canvas.drawing')}</div>
+          <div className={cn('flex h-48 items-center justify-center text-sm', TEXT_MUTED_CLASS)}>{t('orgGeo.canvas.drawing')}</div>
         ) : isForestEmpty ? (
           <div className="flex h-full min-h-48 flex-col items-center justify-center gap-3">
             <SectionEmptyState className="max-w-md text-balance text-center">{t(emptyMessageKey)}</SectionEmptyState>

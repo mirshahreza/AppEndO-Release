@@ -483,129 +483,6 @@ describe('platformConfigHelpers', () => {
     )?.pageKey).toBe('workflows');
   });
 
-  it('resolves nested workbooks edit routes when only an exact workbooks binding exists', () => {
-    const config: PlatformRuntimeConfig = {
-      ...sampleConfig,
-      mounts: [
-        {
-          id: 'us',
-          pathPrefix: '/us',
-          name: 'United States',
-          enabled: true,
-          defaultRoute: '/us',
-          designerRoutePropagation: 'auto',
-          authProfile: { requireAuth: true },
-        },
-      ],
-      bindings: [
-        {
-          id: 65,
-          mountId: 'studio',
-          routePattern: 'workbooks',
-          pageKey: 'workbooks',
-          enabled: true,
-        },
-      ],
-    };
-
-    expect(resolveRouteBindingForPortalRemainder(
-      config,
-      'studio',
-      '/workbooks/edit/wb-1',
-    )?.pageKey).toBe('workbooks');
-    expect(resolveRouteBindingForPortalRemainder(
-      config,
-      'us',
-      '/workbooks/edit/wb-1',
-      'studio',
-    )?.pageKey).toBe('workbooks');
-  });
-
-  it('resolves My Workbooks list and edit on studio and culture mounts', () => {
-    const config: PlatformRuntimeConfig = {
-      ...sampleConfig,
-      mounts: [
-        {
-          id: 'us',
-          pathPrefix: '/us',
-          name: 'United States',
-          enabled: true,
-          defaultRoute: '/us',
-          designerRoutePropagation: 'auto',
-          authProfile: { requireAuth: true },
-        },
-      ],
-      bindings: [
-        {
-          id: 82,
-          mountId: 'studio',
-          routePattern: 'my-workbooks',
-          pageKey: 'my-workbooks',
-          enabled: true,
-        },
-        {
-          id: 83,
-          mountId: 'studio',
-          routePattern: 'my-workbooks/edit/*',
-          pageKey: 'my-workbooks',
-          enabled: true,
-        },
-      ],
-    };
-
-    expect(resolveRouteBindingForPortalRemainder(config, 'studio', '/my-workbooks')?.id).toBe(82);
-    expect(resolveRouteBindingForPortalRemainder(
-      config,
-      'us',
-      '/my-workbooks',
-      'studio',
-    )?.pageKey).toBe('my-workbooks');
-    expect(resolveRouteBindingForPortalRemainder(
-      config,
-      'us',
-      '/my-workbooks/edit/wb-1',
-      'studio',
-    )?.pageKey).toBe('my-workbooks');
-  });
-
-  it('resolves My Workbooks list when only the edit splat binding remains', () => {
-    const config: PlatformRuntimeConfig = {
-      ...sampleConfig,
-      mounts: [
-        {
-          id: 'us',
-          pathPrefix: '/us',
-          name: 'United States',
-          enabled: true,
-          defaultRoute: '/us',
-          designerRoutePropagation: 'auto',
-          authProfile: { requireAuth: true },
-        },
-      ],
-      bindings: [
-        {
-          id: 83,
-          mountId: 'studio',
-          routePattern: 'my-workbooks/edit/*',
-          pageKey: 'my-workbooks',
-          enabled: true,
-        },
-      ],
-    };
-
-    expect(resolveRouteBindingForPortalRemainder(
-      config,
-      'studio',
-      '/my-workbooks',
-    )?.pageKey).toBe('my-workbooks');
-    expect(resolveRouteBindingForPortalRemainder(
-      config,
-      'us',
-      '/my-workbooks',
-      'studio',
-    )?.pageKey).toBe('my-workbooks');
-  });
-
   it('resolves nested idea-foundry view routes when only an exact idea-foundry binding exists', () => {
     const config: PlatformRuntimeConfig = {
       ...sampleConfig,
@@ -642,6 +519,50 @@ describe('platformConfigHelpers', () => {
       '/idea-foundry/edit/idea-1',
       'studio',
     )?.pageKey).toBe('idea-foundry');
+  });
+
+  it('resolves package list pages for nested editor URLs when only the list binding exists', () => {
+    const config: PlatformRuntimeConfig = {
+      ...sampleConfig,
+      mounts: [
+        {
+          id: 'us',
+          pathPrefix: '/us',
+          name: 'United States',
+          enabled: true,
+          defaultRoute: '/us',
+          designerRoutePropagation: 'auto',
+          authProfile: { requireAuth: true },
+        },
+      ],
+      bindings: [
+        {
+          id: 90,
+          mountId: 'studio',
+          routePattern: 'my-workbooks',
+          pageKey: 'my-workbooks',
+          enabled: true,
+        },
+      ],
+    };
+
+    expect(resolveRouteBindingForPortalRemainder(
+      config,
+      'studio',
+      '/my-workbooks/edit/wb-1',
+    )?.pageKey).toBe('my-workbooks');
+    expect(resolveRouteBindingForPortalRemainder(
+      config,
+      'us',
+      '/my-workbooks/edit/wb-1',
+      'studio',
+    )?.pageKey).toBe('my-workbooks');
+    expect(resolveRouteBindingForPortalRemainder(
+      config,
+      'us',
+      '/my-documents/edit/doc-1',
+      'studio',
+    )?.pageKey).toBeUndefined();
   });
 
   it('resolves idea-foundry list and edit when both bindings exist', () => {

@@ -7,7 +7,7 @@ export const NAVIGATION_GROUPED_FIELD_SHELL_CLASS =
 const NAVIGATION_GROUPED_SEGMENT_DIVIDER_CLASS = 'border-slate-200';
 
 export const NAVIGATION_GROUPED_FIELD_INPUT_CLASS =
-  'h-8 w-full min-w-0 border-0 bg-transparent px-3 text-sm text-slate-800 outline-none placeholder:text-slate-400';
+  'h-8 w-full min-w-0 border-0 bg-transparent px-3 text-sm text-slate-800 outline-none placeholder:text-slate-500';
 
 export const NAVIGATION_GROUPED_FIELD_DISPLAY_CLASS =
   'flex h-8 w-full min-w-0 items-center gap-2 px-3 text-sm text-slate-700';

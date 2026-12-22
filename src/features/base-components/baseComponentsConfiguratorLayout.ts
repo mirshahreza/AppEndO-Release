@@ -34,7 +34,7 @@ export const BASE_COMPONENTS_SPLIT_WORKSPACE_CLASS =
 
 /** Options rail — fill-height accordion on the right (`lg+`); the open panel uses Scroll Area. */
 export const BASE_COMPONENTS_CONFIG_COLUMN_CLASS =
-  'flex min-h-0 min-w-0 flex-col overflow-hidden lg:col-start-2 lg:row-start-1 lg:h-full lg:border-s lg:border-[color:var(--app-accent-border-strong)] has-[[data-bc-config-mode=floating]]:hidden';
+  'flex min-w-0 flex-col overflow-hidden max-lg:h-[32rem] lg:min-h-0 lg:col-start-2 lg:row-start-1 lg:h-full lg:border-s lg:border-[color:var(--app-accent-border-strong)] has-[[data-bc-config-mode=floating]]:hidden';
 
 /** Compact AppSearchBox sizing for the properties rail / floating properties window. */
 export const BASE_COMPONENTS_CONFIG_SEARCH_INPUT_CLASS =

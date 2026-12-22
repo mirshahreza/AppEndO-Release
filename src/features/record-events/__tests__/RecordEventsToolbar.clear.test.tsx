@@ -15,7 +15,7 @@ vi.mock('../../../core/culture/CultureContext', () => ({
     return key;
   },
   useOptionalCulture: () => null,
-  useOptionalCultureT: () => undefined,
+  useOptionalCultureT: () => (key: string) => key,
 }));
 
 afterEach(cleanup);

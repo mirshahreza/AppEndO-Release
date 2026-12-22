@@ -42,7 +42,6 @@ const CORE_REGISTRY_SYNC_PAGE_KEYS = [
   'workflows',
   'settings',
   'idea-foundry',
-  'my-workbooks',
   'in-app-notifications',
   'db-enrichment',
 ] as const;

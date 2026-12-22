@@ -52,14 +52,12 @@ export const PLATFORM_BUILTIN_PAGE_KEY_EXACT = [
   'jobs',
   'my-feedback',
   'my-inbox',
-  'my-workbooks',
   'organization-chart',
   'page-comments',
   'package-manager',
   'previewbug',
   'server-functions',
   'sources',
-  'workbooks',
   'workflows',
 ] as const;
 

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiDelete, apiGet, apiPost, type ApiMutationResponse } from '../client';
+import { refusedError } from '../mutationErrorMessage';
 import type { RecordEventPublicRow } from '../contracts/record-events';
 import { RECORDS_LIST_QUERY_OPTIONS } from './recordsListQueryOptions';
 
@@ -51,10 +52,7 @@ async function fetchRecordEventsList(
 ): Promise<{ items: RecordEventPublicRow[]; totalCount: number; archiveUnavailable?: boolean }> {
   const { data, response } = await fetchRecordEvents(params, signal);
   if (!response.ok) {
-    const message = typeof (data as { error?: string } | undefined)?.error === 'string'
-      ? (data as { error?: string }).error
-      : `Unable to load record events (HTTP ${response.status}).`;
-    throw new Error(message);
+    throw refusedError(data, `Unable to load record events (HTTP ${response.status}).`);
   }
   return {
     items: Array.isArray(data?.items) ? data.items : [],
@@ -97,8 +95,7 @@ async function clearRecordEvents(): Promise<{ deleted: number; skipped: number }
     skipped?: number;
   }>('/api/record-events');
   if (!response.ok || data?.success === false) {
-    const message = typeof data?.error === 'string' ? data.error : 'Failed to clear record events.';
-    throw new Error(message);
+    throw refusedError(data, 'Failed to clear record events.');
   }
   return {
     deleted: Number(data?.deleted) || 0,

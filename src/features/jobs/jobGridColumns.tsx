@@ -15,8 +15,8 @@ import {
 } from '../../shared/lib/jobPayload';
 
 /** Date-only cells (yyyy-mm-dd): wide enough for the value, not the 150px audit width. */
-const JOB_DATE_COLUMN_WIDTH = 104;
-const JOB_STATUS_COLUMN_WIDTH = 112;
+const JOB_DATE_COLUMN_WIDTH = 92;
+const JOB_STATUS_COLUMN_WIDTH = 104;
 
 const JobDateCell: React.FC<{ value: string | null }> = ({ value }) => (
   <span className="whitespace-nowrap text-slate-600"><bdi dir="ltr">{formatJobDate(value)}</bdi></span>
@@ -89,6 +89,10 @@ export const jobRowActions = (
   ];
 };
 
+const jobSourceLabel = (t: TranslationFn, source: string): string => (
+  t(source === 'Scheduled' ? 'operations.jobs.source.scheduled' : 'operations.jobs.source.manual')
+);
+
 export const createJobGridColumns = (
   actions: JobGridActions,
   t: TranslationFn,
@@ -97,7 +101,7 @@ export const createJobGridColumns = (
     id: 'title',
     label: t(columnCommonKey('title')),
     card: { role: 'title' },
-    minWidth: 120,
+    minWidth: 96,
     sort: { mode: 'client' },
     filter: { mode: 'client', type: 'text' },
     getSortValue: (row) => row.id,
@@ -138,7 +142,7 @@ export const createJobGridColumns = (
     id: 'progress',
     label: t(columnCommonKey('progress')),
     card: { role: 'field', label: t(columnCommonKey('progress')) },
-    minWidth: 112,
+    minWidth: 96,
     sort: { mode: 'client' },
     filter: false,
     getSortValue: (row) => row.progress,
@@ -148,12 +152,12 @@ export const createJobGridColumns = (
     id: 'sourceLabel',
     label: t(columnCommonKey('source')),
     card: { role: 'field', label: t(columnCommonKey('source')) },
-    minWidth: 88,
+    minWidth: 80,
     sort: { mode: 'client' },
     filter: { mode: 'client', type: 'text' },
     getSortValue: (row) => row.sourceLabel,
-    getFilterValue: (row) => row.sourceLabel,
-    renderCell: (row) => <span className="text-xs text-slate-600">{row.sourceLabel}</span>,
+    getFilterValue: (row) => jobSourceLabel(t, row.sourceLabel),
+    renderCell: (row) => <span className="text-xs text-slate-600">{jobSourceLabel(t, row.sourceLabel)}</span>,
   },
   {
     id: 'started_at',

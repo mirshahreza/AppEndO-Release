@@ -14,7 +14,7 @@ beforeAll(async () => {
 });
 
 /** Modules this wave describes in full. */
-const WAVE_2_PREFIX = /^\/api\/(feedback|workbooks|profile|record-policy|dashboard|about|user-message-dispatches|admin\/user-message-dispatches|db-enrichment|retention|http-connections)(\/|$)/;
+const WAVE_2_PREFIX = /^\/api\/(feedback|profile|record-policy|dashboard|about|user-message-dispatches|admin\/user-message-dispatches|db-enrichment|retention|http-connections)(\/|$)/;
 
 describe('wave 2 coverage (#321 Phase 2)', () => {
   it('leaves no wave-2 route undescribed (the old leftovers were decided in #31 Phase 2)', async () => {
@@ -32,9 +32,6 @@ const PROMPTS: Array<[string, string]> = [
   ['new feedback tickets waiting for staff', 'core.feedback.inbox'],
   ['تیکت ۳۴ را رد کن', 'core.feedback.setStatus'],
   ['give feedback ticket 34 to Sara', 'core.feedback.assign'],
-  ['share the budget spreadsheet with Ali', 'core.workbooks.share'],
-  ['کارپوشهٔ بودجه را با علی به اشتراک بگذار', 'core.workbooks.share'],
-  ['make a new workbook', 'core.workbooks.create'],
   ['change my mobile number', 'core.profile.setField'],
   ['شماره موبایلم را عوض کن', 'core.profile.setField'],
   ['why am I not allowed to see this order', 'core.recordPolicy.explain'],

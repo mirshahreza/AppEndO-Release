@@ -233,7 +233,7 @@ describe('dashboard canvas query and pivot helpers', () => {
       undefined,
     )).toEqual({
       status: { eq: 'failed' },
-      created_at: { gte, lte },
+      created_at: { gte: new Date(gte).toISOString(), lt: new Date(Date.parse(lte) + 24 * 3_600_000).toISOString() },
     });
   });
 
@@ -488,7 +488,7 @@ describe('dashboard canvas embed and snapshot URLs', () => {
       ],
     });
     expect(wide).toEqual([
-      { label: 'Sep 13, 12:07 PM', Fail: 1, Success: 2 },
+      { label: 'Sep 13, 12:07 PM', member: '2026-09-13T12:07:23.314Z', Fail: 1, Success: 2 },
     ]);
   });
 });

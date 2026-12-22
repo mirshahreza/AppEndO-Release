@@ -22,7 +22,7 @@ describe('publish platform', () => {
 
   it('rewrites a package to the platform tarball and build scripts', () => {
     const pkg = rewritePackageManifest({
-      name: '@appendo/pkg-voting',
+      name: '@appendo/pkg-survey',
       dependencies: { '@appendo/sdk': '0.1.0', '@appendo/ui': '0.1.0', '@appendo/cli': '0.1.0' },
     }, '0.0.25');
     expect(pkg.dependencies).toEqual({});
@@ -143,7 +143,7 @@ describe('publish platform', () => {
     fs.mkdirSync(path.join(source, 'dist'), { recursive: true });
     fs.writeFileSync(path.join(source, 'dist/server.cjs'), 'start\n');
     fs.mkdirSync(path.join(source, 'dist/notes'), { recursive: true });
-    fs.writeFileSync(path.join(source, 'dist/notes/leak.txt'), 'see package-staging/AppEndO-Pkg-Hawiety\n');
+    fs.writeFileSync(path.join(source, 'dist/notes/leak.txt'), 'see package-staging/AppEndO-Pkg-Shop\n');
     expect(() => stagePlatformPackage(source, path.join(root, 'stage'), '0.0.25')).toThrow(/leak check failed/);
     fs.rmSync(path.join(source, 'dist/notes'), { recursive: true, force: true });
     const stage = path.join(root, 'stage-ok');

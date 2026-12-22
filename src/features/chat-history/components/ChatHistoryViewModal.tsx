@@ -1,27 +1,45 @@
 import React, { useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Check, X } from 'lucide-react';
+import { Loader2, MessageSquare, X } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
+import { CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS } from '../../../shared/ui/surfaceClasses';
 import type { AiChatSessionAdminDetail } from '../../../shared/api/contracts/ai/chatHistoryTypes';
-import { AppButton } from '../../../shared/ui';
+import { AppButton, QueryErrorPanel } from '../../../shared/ui';
 import { CreateEditModalShell } from '../../../shared/ui/CreateEditModalShell';
 import { ChatMessageAttachments } from '../../../shared/ui/ChatMessageAttachments';
 import { ChatMessageContent } from '../../../shared/ui/ChatMessageContent';
 import { collectChatImageGallery } from '../../../shared/ui/chatImageGallery';
-import { formatChatSessionTokenTotals, formatDateYmd } from '../utils';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { formatDateYmd } from '../utils';
+import {
+  BORDER_DEFAULT_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type ChatHistoryViewModalProps = {
   sessionId: number | null;
   session: AiChatSessionAdminDetail | null;
   isLoading: boolean;
   error: string | null;
+  onRetry?: () => void;
+  isRetrying?: boolean;
   onClose: () => void;
 };
 
 const roleStyles: Record<string, string> = {
   user: 'bg-indigo-50 border-indigo-100 text-indigo-900',
-  assistant: 'bg-slate-50 border-slate-200 text-slate-800',
+  assistant: cn('bg-slate-50', BORDER_DEFAULT_CLASS, TEXT_STRONG_CLASS),
   system: 'bg-amber-50 border-amber-100 text-amber-900',
+};
+
+const ROLE_LABEL_KEYS: Record<string, string> = {
+  user: 'chatHistory.view.role.user',
+  assistant: 'chatHistory.view.role.assistant',
+  system: 'chatHistory.view.role.system',
+  tool: 'chatHistory.view.role.tool',
 };
 
 const MESSAGE_ESTIMATE_PX = 96;
@@ -31,6 +49,8 @@ type VirtualizedMessageListProps = {
 };
 
 const VirtualizedMessageList: React.FC<VirtualizedMessageListProps> = ({ messages }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   const scrollRef = useRef<HTMLDivElement>(null);
   const galleryImages = useMemo(() => collectChatImageGallery(messages), [messages]);
   const rowVirtualizer = useVirtualizer({
@@ -47,7 +67,7 @@ const VirtualizedMessageList: React.FC<VirtualizedMessageListProps> = ({ message
     : 0;
 
   return (
-    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/40 p-3">
+    <div ref={scrollRef} className={cn('min-h-0 flex-1 overflow-y-auto rounded-lg border bg-slate-50/40 p-3', BORDER_DEFAULT_CLASS)}>
       <div style={{ paddingTop, paddingBottom }}>
         {virtualRows.map((virtualRow) => {
           const message = messages[virtualRow.index];
@@ -61,13 +81,14 @@ const VirtualizedMessageList: React.FC<VirtualizedMessageListProps> = ({ message
                 roleStyles[message.role] ?? roleStyles.assistant,
               )}
             >
-              <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wide opacity-70">
-                <span>{message.role}</span>
+              <div className="mb-1 flex items-center justify-between gap-2 text-xs font-semibold opacity-70">
+                <span>{ROLE_LABEL_KEYS[message.role] ? t(ROLE_LABEL_KEYS[message.role]) : message.role}</span>
                 {message.role === 'assistant' && message.tokenUsage ? (
-                  <span className="font-mono normal-case tracking-normal">
-                    In {message.tokenUsage.inputTokens.toLocaleString()}
-                    {' · '}
-                    Out {message.tokenUsage.outputTokens.toLocaleString()}
+                  <span className="font-normal tabular-nums">
+                    {interpolateOperationsTemplate(t('chatHistory.view.tokens'), {
+                      input: message.tokenUsage.inputTokens.toLocaleString(locale),
+                      output: message.tokenUsage.outputTokens.toLocaleString(locale),
+                    })}
                   </span>
                 ) : null}
               </div>
@@ -86,7 +107,7 @@ const VirtualizedMessageList: React.FC<VirtualizedMessageListProps> = ({ message
                   galleryImages={galleryImages}
                 />
               ) : !message.attachments?.length ? (
-                <span className="text-slate-400">(empty)</span>
+                <span className={TEXT_MUTED_CLASS}>{t('chatHistory.view.emptyMessage')}</span>
               ) : null}
             </div>
           );
@@ -96,64 +117,78 @@ const VirtualizedMessageList: React.FC<VirtualizedMessageListProps> = ({ message
   );
 };
 
+const MetaItem: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div className="flex items-baseline gap-1.5">
+    <dt className={TEXT_MUTED_CLASS}>{label}</dt>
+    <dd className={cn('font-semibold', TEXT_DEFAULT_CLASS)}><bdi>{children}</bdi></dd>
+  </div>
+);
+
 export const ChatHistoryViewModal: React.FC<ChatHistoryViewModalProps> = ({
   sessionId,
   session,
   isLoading,
   error,
+  onRetry,
+  isRetrying = false,
   onClose,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   if (sessionId === null) return null;
+
+  const title = session?.title
+    ?? interpolateOperationsTemplate(t('chatHistory.view.fallbackTitle'), { id: String(sessionId) });
 
   return (
     <CreateEditModalShell
       size="maximized"
+      shellClassName={CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS}
       bodyOuterClassName="flex min-h-0 flex-1 flex-col"
       bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden !p-3"
-      title={session?.title ?? `Chat Session #${sessionId}`}
+      ariaLabel={title}
+      title={(
+        <span className="flex min-w-0 items-center gap-2">
+          <MessageSquare className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+          <bdi className="truncate" title={title}>{title}</bdi>
+        </span>
+      )}
       onClose={onClose}
       footer={(
-        <AppButton intent="cancel" onClick={onClose}>
+        <AppButton intent="cancel" size="sm" onClick={onClose}>
           <X className="h-3.5 w-3.5" />
-          Close
+          {t('actions.close')}
         </AppButton>
       )}
     >
       {isLoading ? (
-        <div className="text-sm text-slate-500">Loading chat session...</div>
+        <div className={cn('flex items-center gap-2 text-sm', TEXT_MUTED_CLASS)} role="status">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          {t('chatHistory.view.loading')}
+        </div>
       ) : error ? (
-        <div className="text-sm font-semibold text-rose-600">{error}</div>
+        <QueryErrorPanel message={error} onRetry={onRetry} isRetrying={isRetrying} />
       ) : session ? (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
-          <div className="flex shrink-0 flex-wrap gap-2 text-xs">
-            <span className="rounded border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-cyan-700">
-              User: {session.username}
-            </span>
-            <span className="rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-indigo-700">
-              Model: {session.modelId ?? '-'}
-            </span>
-            <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-700">
-              Messages: {session.messageCount}
-            </span>
-            <span className="rounded border border-violet-200 bg-violet-50 px-2 py-0.5 text-violet-700">
-              Tokens (est.): {formatChatSessionTokenTotals(session)}
-            </span>
-            <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-emerald-700">
-              Created: {formatDateYmd(session.createdAt)}
-            </span>
-            <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-700">
-              Updated: {formatDateYmd(session.updatedAt)}
-            </span>
+          <dl className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 text-xs">
+            <MetaItem label={t('columns.common.user')}>{session.username}</MetaItem>
+            <MetaItem label={t('columns.common.model')}>{session.modelId ?? '-'}</MetaItem>
+            <MetaItem label={t('columns.common.messages')}>{session.messageCount.toLocaleString(locale)}</MetaItem>
+            <MetaItem label={t('columns.common.tokenUsage')}>
+              {interpolateOperationsTemplate(t('chatHistory.view.tokens'), {
+                input: session.totalInputTokens.toLocaleString(locale),
+                output: session.totalOutputTokens.toLocaleString(locale),
+              })}
+            </MetaItem>
+            <MetaItem label={t('columns.common.created')}>{formatDateYmd(session.createdAt)}</MetaItem>
+            <MetaItem label={t('columns.common.updated')}>{formatDateYmd(session.updatedAt)}</MetaItem>
             {session.userDeleted ? (
-              <span className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-500">
-                Deleted by user
-                <Check className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-              </span>
+              <div className="font-semibold text-amber-700">{t('columns.common.userDeleted')}</div>
             ) : null}
-          </div>
+          </dl>
 
           {session.messages.length === 0 ? (
-            <div className="text-sm text-slate-500">No messages in this session.</div>
+            <div className={cn('text-sm', TEXT_MUTED_CLASS)}>{t('chatHistory.view.noMessages')}</div>
           ) : (
             <VirtualizedMessageList messages={session.messages} />
           )}

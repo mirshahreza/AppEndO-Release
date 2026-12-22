@@ -19,7 +19,6 @@ Same contract as wave 1: read each handler before describing it, one `*.routes.d
 | Module | Routes | Operations |
 |--------|--------|-----------|
 | Feedback | `/api/feedback` | admin inbox, read, claim, assign, set status, reply; my feedback, send, reply; page comments (read, reply, vote) |
-| Workbooks | `/api/workbooks` | list, shared with me, read, create, rename, share, delete |
 | Profile | `/api/profile` | read my profile, my attributes, edit my editable fields |
 | Record policy | `/api/record-policy` | list and read policies, explain access, dimensions, bindings (read); change and delete are `sensitive` |
 | Settings (read) | `/api/settings` | read security, performance, session context, attributes; writes stay undescribed |
@@ -42,7 +41,6 @@ Same contract as wave 1: read each handler before describing it, one `*.routes.d
 ## Tasks
 
 - [x] Feedback
-- [x] Workbooks
 - [x] Profile
 - [x] Record policy
 - [x] Settings (read), dashboard, about
@@ -66,7 +64,6 @@ Same contract as wave 1: read each handler before describing it, one `*.routes.d
 **Operations per module** (risk in brackets when not `read`):
 
 - `core.feedback`: subjects, mine, mineGet, inbox, get, pageComments, pageComment; send, mineReply, reply, claim, assign, setStatus, pageReply, vote (write)
-- `core.workbooks`: list, shared, get; create, rename, share, delete (write)
 - `core.profile`: get, attributesSummary, linkedIdentities, editableFields, editableAttributes; setField, setAttribute (write)
 - `core.recordPolicy`: policies, policy, binding, explain, dimensions, dimension; deletePolicy, deleteBinding (sensitive)
 - `core.settings`: attributes, profileFields, sessionContext, performance, apiExposure; `core.dashboard.summary`; `core.about.get`
@@ -86,5 +83,4 @@ Same contract as wave 1: read each handler before describing it, one `*.routes.d
 2. `normalizeRouteShape` now drops a parameter pattern before splitting: `:id([^/]+)` contains a `/` and used to split into two segments, so such routes could never match a description.
 3. `setOneAttribute` and `attributeFields` (users descriptions) now take a path builder and are exported, so `core.profile.setAttribute` reuses them.
 4. Workflow changes read the designer projection first for `stateVersion` / `draftVersion`; the dossier has no `stateVersion`.
-5. `core.workbooks.share` resolves usernames to access keys (email, or id) and keeps the workbook's access mode.
-6. `core.workflows.delete` added beside archive (scope listed archive only), marked destructive, pointing to `deleteImpact` and `archive` first.
+5. `core.workflows.delete` added beside archive (scope listed archive only), marked destructive, pointing to `deleteImpact` and `archive` first.

@@ -42,8 +42,8 @@ export const AgentTodoListWidget = ({ todos, className }: AgentTodoListWidgetPro
             <span
               className={cn(
                 'min-w-0 text-slate-700',
-                todo.status === 'completed' && 'text-slate-400 line-through',
-                todo.status === 'cancelled' && 'text-slate-400 line-through',
+                todo.status === 'completed' && 'text-slate-500 line-through',
+                todo.status === 'cancelled' && 'text-slate-500 line-through',
               )}
             >
               {todo.title}

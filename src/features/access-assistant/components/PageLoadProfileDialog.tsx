@@ -30,6 +30,15 @@ import { normalizeProfilePath } from '../../../shared/lib/pageLoadProfile/normal
 import { usePageLoadProfileSnapshot } from '../../../shared/lib/pageLoadProfile/usePageLoadProfileSnapshot';
 import { AppButton, CreateEditModalShell } from '../../../shared/ui';
 import { cn } from '../../../lib/utils';
+import {
+  BORDER_DEFAULT_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type PageLoadProfileDialogProps = {
   open: boolean;
@@ -46,18 +55,10 @@ const ProfileColumnShell: React.FC<{
   children: React.ReactNode;
 }> = ({ icon: Icon, label, note, totalMs, accent, children }) => (
   <section
-    className={cn(
-      'flex min-w-0 flex-col overflow-hidden rounded-lg border shadow-sm',
-      accent === 'client' ? 'border-primary-200/90' : 'border-cyan-200/90',
-    )}
+    className={cn('flex min-w-0 flex-col overflow-hidden rounded-lg border', BORDER_DEFAULT_CLASS)}
   >
     <header
-      className={cn(
-        'border-b px-4 py-3',
-        accent === 'client'
-          ? 'border-primary-200/70 bg-gradient-to-br from-primary-subtle/40 to-white'
-          : 'border-cyan-200/70 bg-gradient-to-br from-cyan-50/80 to-white',
-      )}
+      className={cn('border-b px-4 py-3', BORDER_DEFAULT_CLASS)}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -72,8 +73,8 @@ const ProfileColumnShell: React.FC<{
             <Icon className="h-4 w-4" aria-hidden />
           </span>
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-slate-900">{label}</div>
-            <div className="text-[11px] text-slate-600">{note}</div>
+            <div className={`text-sm font-semibold ${TEXT_STRONG_CLASS}`}>{label}</div>
+            <div className={`text-xs ${TEXT_SECONDARY_CLASS}`}>{note}</div>
           </div>
         </div>
         <div
@@ -86,7 +87,7 @@ const ProfileColumnShell: React.FC<{
         </div>
       </div>
     </header>
-    <div className="min-h-0 flex-1 space-y-4 bg-white p-3">{children}</div>
+    <div className={`min-h-0 flex-1 space-y-4 p-3 ${SURFACE_BG_CLASS}`}>{children}</div>
   </section>
 );
 
@@ -97,24 +98,24 @@ const PhaseDetailTable: React.FC<{
     return null;
   }
   return (
-    <div className="overflow-auto rounded-md border border-slate-200">
+    <div className={`overflow-auto rounded-md border ${BORDER_DEFAULT_CLASS}`}>
       <table className="min-w-full divide-y divide-slate-200 text-xs">
-        <thead className="bg-slate-50 text-slate-600">
+        <thead className={`bg-slate-50 ${TEXT_SECONDARY_CLASS}`}>
           <tr>
             <th className="px-2.5 py-1.5 text-start font-semibold">{COPY.phaseColLabel}</th>
             <th className="px-2.5 py-1.5 text-end font-semibold">{COPY.phaseColMs}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 bg-white">
+        <tbody className={`divide-y ${DIVIDE_SUBTLE_CLASS} ${SURFACE_BG_CLASS}`}>
           {rows.map((row) => (
             <tr key={row.id}>
-              <td className="px-2.5 py-1.5 text-slate-800">
+              <td className={`px-2.5 py-1.5 ${TEXT_STRONG_CLASS}`}>
                 <div>{row.label}</div>
                 {row.detail ? (
-                  <div className="text-[10px] text-slate-500">{row.detail}</div>
+                  <div className={`text-xs ${TEXT_MUTED_CLASS}`}>{row.detail}</div>
                 ) : null}
               </td>
-              <td className="whitespace-nowrap px-2.5 py-1.5 text-end tabular-nums font-semibold text-slate-900">
+              <td className={`whitespace-nowrap px-2.5 py-1.5 text-end tabular-nums font-semibold ${TEXT_STRONG_CLASS}`}>
                 {formatProfileDurationMs(row.durationMs)}
               </td>
             </tr>
@@ -132,11 +133,11 @@ const PageLoadProfileJsonToolbar: React.FC<{
   onOpenJsonWindow: () => void;
 }> = ({ copyState, windowState, onCopyJson, onOpenJsonWindow }) => (
   <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-0.5" lang="en" dir="ltr">
-    <p className="flex min-w-0 flex-1 items-center gap-2 text-xs text-slate-600">
-      <Braces className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+    <p className={`flex w-full min-w-0 items-center gap-2 text-xs sm:w-auto sm:flex-1 ${TEXT_SECONDARY_CLASS}`}>
+      <Braces className={`h-4 w-4 shrink-0 ${TEXT_MUTED_CLASS}`} aria-hidden />
       <span>{COPY.jsonHint}</span>
     </p>
-    <div className="flex shrink-0 flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
       <AppButton intent="secondary" size="sm" onClick={onCopyJson}>
         <span className="inline-flex items-center gap-1.5">
           {copyState === 'copied' ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
@@ -166,8 +167,8 @@ const PageLoadProfileMetricsView: React.FC<{
 
   return (
     <div className="space-y-5">
-      <div className="rounded-lg border border-primary-200/80 bg-gradient-to-br from-primary-subtle/35 via-white to-slate-50/80 px-4 py-3 shadow-sm">
-        <p className="flex items-center gap-2 text-sm font-medium text-slate-800">
+      <div className="px-1">
+        <p className={`flex items-center gap-2 text-sm font-semibold ${TEXT_STRONG_CLASS}`}>
           {!metrics.isComplete ? (
             <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary-600" aria-hidden />
           ) : (
@@ -188,7 +189,7 @@ const PageLoadProfileMetricsView: React.FC<{
           totalMs={metrics.clientMs}
           accent="client"
         >
-          <h4 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <h4 className={`text-xs font-semibold ${TEXT_MUTED_CLASS}`}>
             {COPY.columnClientDetails}
           </h4>
           <PhaseDetailTable rows={metrics.clientPhases} />
@@ -201,34 +202,34 @@ const PageLoadProfileMetricsView: React.FC<{
           totalMs={metrics.serverMs}
           accent="server"
         >
-          <h4 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <h4 className={`text-xs font-semibold ${TEXT_MUTED_CLASS}`}>
             {COPY.columnServerDetails}
           </h4>
           <PhaseDetailTable rows={metrics.serverPhases} />
 
           <div>
-            <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <h4 className={`mb-1.5 text-xs font-semibold ${TEXT_MUTED_CLASS}`}>
               {COPY.apisHeading}
             </h4>
             {metrics.serverApiCalls.length === 0 ? (
-              <p className="text-xs text-slate-500">{COPY.apisEmpty}</p>
+              <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{COPY.apisEmpty}</p>
             ) : (
-              <div className="overflow-auto rounded-md border border-slate-200">
+              <div className={`overflow-auto rounded-md border ${BORDER_DEFAULT_CLASS}`}>
                 <table className="min-w-full divide-y divide-slate-200 text-xs">
-                  <thead className="bg-slate-50 text-slate-600">
+                  <thead className={`bg-slate-50 ${TEXT_SECONDARY_CLASS}`}>
                     <tr>
                       <th className="px-2.5 py-1.5 text-start font-semibold">{COPY.queriesColApi}</th>
                       <th className="px-2.5 py-1.5 text-end font-semibold">{COPY.apisColFetch}</th>
                       <th className="px-2.5 py-1.5 text-end font-semibold">{COPY.apisColHandler}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody className={`divide-y ${DIVIDE_SUBTLE_CLASS} ${SURFACE_BG_CLASS}`}>
                     {metrics.serverApiCalls.map((call) => (
                       <tr key={`${call.path}-${call.callOrder}`}>
-                        <td className="max-w-[12rem] truncate px-2.5 py-1.5 font-mono text-slate-700" title={call.path}>
+                        <td className={`max-w-[12rem] truncate px-2.5 py-1.5 font-mono ${TEXT_DEFAULT_CLASS}`} title={call.path}>
                           {call.path.replace(/^\/api/, '')}
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-1.5 text-end tabular-nums text-slate-800">
+                        <td className={`whitespace-nowrap px-2.5 py-1.5 text-end tabular-nums ${TEXT_STRONG_CLASS}`}>
                           {formatProfileDurationMs(call.durationMs)}
                         </td>
                         <td className="whitespace-nowrap px-2.5 py-1.5 text-end tabular-nums font-semibold text-cyan-900">
@@ -243,32 +244,32 @@ const PageLoadProfileMetricsView: React.FC<{
           </div>
 
           <div>
-            <h4 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <h4 className={`mb-1.5 flex items-center gap-1.5 text-xs font-semibold ${TEXT_MUTED_CLASS}`}>
               <Database className="h-3.5 w-3.5 text-cyan-700" aria-hidden />
               {COPY.queriesHeading}
             </h4>
             {metrics.databaseQueries.length === 0 ? (
-              <p className="text-xs text-slate-500">{COPY.queriesEmpty}</p>
+              <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{COPY.queriesEmpty}</p>
             ) : (
-              <div className="max-h-64 overflow-auto rounded-md border border-slate-200">
+              <div className={`max-h-64 overflow-auto rounded-md border ${BORDER_DEFAULT_CLASS}`}>
                 <table className="min-w-full divide-y divide-slate-200 text-xs">
-                  <thead className="sticky top-0 z-[1] bg-slate-50 text-slate-600">
+                  <thead className={`sticky top-0 z-[1] bg-slate-50 ${TEXT_SECONDARY_CLASS}`}>
                     <tr>
                       <th className="px-2.5 py-1.5 text-end font-semibold">{COPY.queriesColMs}</th>
                       <th className="px-2.5 py-1.5 text-start font-semibold">{COPY.queriesColApi}</th>
                       <th className="px-2.5 py-1.5 text-start font-semibold">{COPY.queriesColSql}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody className={`divide-y ${DIVIDE_SUBTLE_CLASS} ${SURFACE_BG_CLASS}`}>
                     {metrics.databaseQueries.map((query) => (
                       <tr key={`${query.apiPath}-${query.callOrder}-${query.queryIndex}`}>
                         <td className="whitespace-nowrap px-2.5 py-1.5 text-end tabular-nums font-bold text-cyan-900">
                           {formatProfileDurationMs(query.ms)}
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-1.5 font-mono text-slate-600">
+                        <td className={`whitespace-nowrap px-2.5 py-1.5 font-mono ${TEXT_SECONDARY_CLASS}`}>
                           {query.apiPath.replace(/^\/api/, '')}
                         </td>
-                        <td className="max-w-md px-2.5 py-1.5 font-mono text-[10px] text-slate-800" title={query.sql}>
+                        <td className={`max-w-md px-2.5 py-1.5 font-mono text-xs ${TEXT_STRONG_CLASS}`} title={query.sql}>
                           {query.sql}
                         </td>
                       </tr>
@@ -364,9 +365,10 @@ export const PageLoadProfileDialog: React.FC<PageLoadProfileDialogProps> = ({
   return (
     <CreateEditModalShell
       onClose={onClose}
+      ariaLabel={COPY.title}
       title={(
         <span className="inline-flex items-center gap-2">
-          <Gauge className="h-4 w-4 shrink-0 text-violet-600" aria-hidden />
+          <Gauge className="h-4 w-4 shrink-0 text-primary-600" aria-hidden />
           <span>{COPY.title}</span>
         </span>
       )}
@@ -390,16 +392,16 @@ export const PageLoadProfileDialog: React.FC<PageLoadProfileDialogProps> = ({
       metaBandClassName="px-4 py-2 text-start"
       bodyClassName="min-h-0 flex-1 overflow-y-auto text-start"
     >
-      <div className="space-y-4 text-sm text-slate-700" lang="en" dir="ltr">
-        <p className="flex items-start gap-2 rounded-lg border border-slate-200/80 bg-slate-50/60 px-3 py-2 text-slate-600">
+      <div className={`space-y-4 text-sm ${TEXT_DEFAULT_CLASS}`} lang="en" dir="ltr">
+        <p className={`flex items-start gap-2 px-1 ${TEXT_SECONDARY_CLASS}`}>
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" aria-hidden />
           <span>{COPY.hint}</span>
         </p>
         {hasData && snapshot ? (
           <PageLoadProfileMetricsView snapshot={snapshot} />
         ) : (
-          <div className="flex items-center gap-3 rounded-lg border border-dashed border-violet-200 bg-violet-50/30 px-4 py-8 text-slate-600">
-            <Gauge className="h-5 w-5 shrink-0 text-violet-600" aria-hidden />
+          <div className={`flex items-center justify-center gap-3 px-4 py-8 ${TEXT_SECONDARY_CLASS}`}>
+            <Gauge className="h-5 w-5 shrink-0 text-primary-600" aria-hidden />
             <span className="text-sm">{COPY.empty}</span>
           </div>
         )}

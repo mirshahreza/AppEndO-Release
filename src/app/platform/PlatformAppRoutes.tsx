@@ -9,7 +9,6 @@ import {
   InstallPage,
   RegisterPage,
   ResetPasswordPage,
-  SharedWorkbookPage,
   VerifyEmailPage,
 } from '../routes/lazyPages';
 import { Login } from '../../pages/Login';
@@ -26,6 +25,8 @@ import { resolveInvalidCulturePrefixRedirect } from './LegacyAdminUrlResolver';
 import { getPublicPortalExtension } from './clientVerticalExtension';
 import { resolvePortalCultureLessRedirect } from './portalCultureLock';
 import type { PlatformRuntimeConfig } from '../../shared/api/contracts/platform/types';
+import { useAppBootQuery } from '../../shared/api/queries/boot';
+import { PackagePublicPage } from './PackagePublicPage';
 
 const ExperienceHost = React.lazy(() => {
   void import('./LazyExperienceMountRuntimeProviders').then((module) => {
@@ -56,8 +57,23 @@ const UnmatchedPlatformRoute: React.FC<{
   return <RouteNotFoundPage variant="fullscreen" />;
 };
 
+const packagePublicPageRoutes = (
+  pages: Array<{ packageId: string; pageKey: string; routePattern: string }>,
+  culturePrefix: string,
+  version: string,
+): React.ReactNode => pages.map((page) => (
+  <Route
+    key={`package-public:${culturePrefix}:${page.packageId}:${page.pageKey}:${version}`}
+    path={culturePrefix ? `${culturePrefix}/${page.routePattern}` : page.routePattern}
+    element={withPublicPackageCulture(
+      <PackagePublicPage packageId={page.packageId} pageKey={page.pageKey} />,
+    )}
+  />
+));
+
 const BootedPlatformRoutes: React.FC = () => {
   const platformConfig = useOptionalPlatformConfig();
+  const packagePublicPages = useAppBootQuery().data?.packagePublicPages ?? [];
   if (!platformConfig) {
     return <AppRouteLoading />;
   }
@@ -85,17 +101,15 @@ const BootedPlatformRoutes: React.FC = () => {
       })}
       {cultureRouteIds.map((cultureId) => (
         <Route
-          key={`shared-workbook:${cultureId}:${version}`}
-          path={`${cultureId}/shared/workbooks/:workbookId`}
-          element={withPublicCulture(<SharedWorkbookPage />)}
-        />
-      ))}
-      {cultureRouteIds.map((cultureId) => (
-        <Route
           key={`shared-dashboard-snapshot:${cultureId}:${version}`}
           path={`${cultureId}/shared/dashboard-snapshots/:snapshotId`}
           element={withPublicCulture(<DashboardSnapshotPage />)}
         />
+      ))}
+      {cultureRouteIds.map((cultureId) => (
+        <React.Fragment key={`package-public:${cultureId}:${version}`}>
+          {packagePublicPageRoutes(packagePublicPages, cultureId, version)}
+        </React.Fragment>
       ))}
       {cultureRouteIds.map((cultureId) => (
         <Route
@@ -116,6 +130,10 @@ const BootedPlatformRoutes: React.FC = () => {
 
 const withPublicCulture = (element: React.ReactElement) => (
   <PublicCultureScope>{element}</PublicCultureScope>
+);
+
+const withPublicPackageCulture = (element: React.ReactElement) => (
+  <PublicCultureScope withPackageTranslations>{element}</PublicCultureScope>
 );
 
 /** Member-facing public portal routes registered by the installed vertical, per culture. */
@@ -162,22 +180,31 @@ const SignedInPlatformRoutes: React.FC = () => {
   return <BootedPlatformRoutes />;
 };
 
+const PublicAndSignedInPlatformRoutes: React.FC = () => {
+  const boot = useAppBootQuery().data;
+  const bootVersion = boot?.runtimeConfig.version ?? 'v';
+  const packagePublicPages = boot?.packagePublicPages ?? [];
+  return (
+    <Routes>
+      <Route path="/install" element={withPublicCulture(<InstallPage />)} />
+      <Route path="/login" element={withPublicCulture(<Login />)} />
+      {renderPublicPortalRoutes()}
+      <Route path="/register" element={withPublicCulture(<RegisterPage />)} />
+      <Route path="/forgot-password" element={withPublicCulture(<ForgotPasswordPage />)} />
+      <Route path="/reset-password" element={withPublicCulture(<ResetPasswordPage />)} />
+      <Route path="/verify-email" element={withPublicCulture(<VerifyEmailPage />)} />
+      <Route path="/shared/dashboard-snapshots/:snapshotId" element={withPublicCulture(<DashboardSnapshotPage />)} />
+      {packagePublicPageRoutes(packagePublicPages, '', bootVersion)}
+      <Route path="/studio/component-preview" element={<ComponentDesignerOutlinePreviewRoute />} />
+      <Route path="*" element={<SignedInPlatformRoutes />} />
+    </Routes>
+  );
+};
+
 export const PlatformAppRoutes: React.FC = () => (
   <InstallGate>
     <React.Suspense fallback={<AppRouteLoading />}>
-      <Routes>
-        <Route path="/install" element={withPublicCulture(<InstallPage />)} />
-        <Route path="/login" element={withPublicCulture(<Login />)} />
-        {renderPublicPortalRoutes()}
-        <Route path="/register" element={withPublicCulture(<RegisterPage />)} />
-        <Route path="/forgot-password" element={withPublicCulture(<ForgotPasswordPage />)} />
-        <Route path="/reset-password" element={withPublicCulture(<ResetPasswordPage />)} />
-        <Route path="/verify-email" element={withPublicCulture(<VerifyEmailPage />)} />
-        <Route path="/shared/workbooks/:workbookId" element={withPublicCulture(<SharedWorkbookPage />)} />
-        <Route path="/shared/dashboard-snapshots/:snapshotId" element={withPublicCulture(<DashboardSnapshotPage />)} />
-        <Route path="/studio/component-preview" element={<ComponentDesignerOutlinePreviewRoute />} />
-        <Route path="*" element={<SignedInPlatformRoutes />} />
-      </Routes>
+      <PublicAndSignedInPlatformRoutes />
     </React.Suspense>
   </InstallGate>
 );

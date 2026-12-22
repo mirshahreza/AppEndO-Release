@@ -1,11 +1,14 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { Braces, FormInput } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { cn } from '../../../lib/utils';
-import { STEP_WIZARD_STEP_CELL_CLASS } from '../../../shared/ui/surfaceClasses';
+import { UiSegmentedControl } from '../../../shared/ui';
 import { MonacoEditorPanel } from '../../../shared/ui/MonacoEditorPanel';
 import type { WorkflowDataSourceOption, WorkflowEdgeApiOption, WorkflowModel, WorkflowNode, WorkflowSecretReference } from '../types';
 import { NodeKindForm, NODE_KINDS_WITH_FORM } from './NodeKindForm';
 import { buildOutputFieldPathsIndex, type ActionCatalogEntry } from './actionCatalogUtils';
+import { TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 
 export type NodeEditorViewMode = 'form' | 'json';
 
@@ -33,48 +36,29 @@ export type NodeEditorPanelHandle = {
   save: () => Promise<void>;
 };
 
-const viewHeaderCellClass = (active: boolean) => cn(
-  STEP_WIZARD_STEP_CELL_CLASS,
-  'flex-1 !flex-row gap-1.5 py-2',
-  active ? 'bg-primary-subtle text-primary-700' : 'text-text-nav hover:bg-slate-50/80',
-);
-
-const viewHeaderFormIconClass = (active: boolean) => cn(
-  'h-3.5 w-3.5 shrink-0',
-  active ? 'text-indigo-600' : 'text-indigo-500',
-);
-
-const viewHeaderJsonIconClass = (active: boolean) => cn(
-  'h-3.5 w-3.5 shrink-0',
-  active ? 'text-cyan-600' : 'text-cyan-500',
-);
-
 export const NodeEditorViewHeader: React.FC<{
   view: NodeEditorViewMode;
   onSelectForm: () => void;
   onSelectJson: () => void;
-}> = ({ view, onSelectForm, onSelectJson }) => (
-  <div className="flex w-full bg-surface-shell">
-    <button
-      type="button"
-      aria-current={view === 'form' ? 'true' : undefined}
-      className={viewHeaderCellClass(view === 'form')}
-      onClick={onSelectForm}
-    >
-      <FormInput className={viewHeaderFormIconClass(view === 'form')} aria-hidden />
-      <span className="truncate text-[11px] font-semibold leading-tight">Form</span>
-    </button>
-    <button
-      type="button"
-      aria-current={view === 'json' ? 'true' : undefined}
-      className={cn(viewHeaderCellClass(view === 'json'), 'last:border-e-0')}
-      onClick={onSelectJson}
-    >
-      <Braces className={viewHeaderJsonIconClass(view === 'json')} aria-hidden />
-      <span className="truncate text-[11px] font-semibold leading-tight">JSON</span>
-    </button>
-  </div>
-);
+}> = ({ view, onSelectForm, onSelectJson }) => {
+  const t = useOptionalCultureT();
+  return (
+    <div className="flex w-full bg-surface-shell px-2 py-1.5">
+      <UiSegmentedControl
+        ariaLabel={t('workflows.form.viewAria')}
+        visualMode="icon-label"
+        width="equal"
+        className="w-full"
+        items={[
+          { id: 'form', label: t('workflows.form.viewForm'), icon: FormInput },
+          { id: 'json', label: 'JSON', icon: Braces },
+        ]}
+        selectedKey={view}
+        onSelectionChange={(key) => (key === 'json' ? onSelectJson() : onSelectForm())}
+      />
+    </div>
+  );
+};
 
 /**
  * Node properties surface — rendered inside `NodePropertiesFloatingPanel`'s modal dialog (opened
@@ -97,6 +81,7 @@ export const NodeEditorPanel = forwardRef<NodeEditorPanelHandle, {
   onViewChange: (view: NodeEditorViewMode) => void;
   onModifyNode: (nodeKey: string, replacement: WorkflowNode) => Promise<void>;
 }>(({ definitionId, model, selectedNode, actionCatalog, secretReferences, dataSources, edgeApis, view, onViewChange, onModifyNode }, ref) => {
+  const t = useOptionalCultureT();
   const [draftNode, setDraftNode] = useState<WorkflowNode | null>(null);
   const [nodeJson, setNodeJson] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -123,25 +108,31 @@ export const NodeEditorPanel = forwardRef<NodeEditorPanelHandle, {
       setError(null);
       onViewChange('form');
     } catch {
-      setError('Invalid JSON — fix it before switching to the form view.');
+      setError(t('workflows.node.invalidJson'));
     }
-  }, [nodeJson, onViewChange, view]);
+  }, [nodeJson, onViewChange, t, view]);
 
   const saveNode = useCallback(async () => {
     if (!selectedNode) return;
+    let parsed: WorkflowNode | null;
     try {
-      const parsed = view === 'json' ? (JSON.parse(nodeJson) as WorkflowNode) : draftNode;
-      if (!parsed) return;
+      parsed = view === 'json' ? (JSON.parse(nodeJson) as WorkflowNode) : draftNode;
+    } catch {
+      setError(t('workflows.node.invalidJson'));
+      return;
+    }
+    if (!parsed) return;
+    try {
       if (parsed.key !== selectedNode.key) {
-        setError('MODIFY_NODE cannot rename a key — remove and re-add instead.');
+        setError(t('workflows.node.keyLocked'));
         return;
       }
       setError(null);
       await onModifyNode(selectedNode.key, parsed);
-    } catch {
-      setError('Invalid JSON.');
+    } catch (saveError) {
+      setError(formatDeleteErrorMessage(saveError, t, 'workflows.node.saveFailed'));
     }
-  }, [draftNode, nodeJson, onModifyNode, selectedNode, view]);
+  }, [draftNode, nodeJson, onModifyNode, selectedNode, t, view]);
 
   useImperativeHandle(ref, () => ({ switchToForm, switchToJson, save: saveNode }), [switchToForm, switchToJson, saveNode]);
 
@@ -156,14 +147,12 @@ export const NodeEditorPanel = forwardRef<NodeEditorPanelHandle, {
         view === 'form' ? (
           <div className="flex flex-col gap-2">
             <NodeKindForm node={draftNode} model={model} definitionId={definitionId} actionCatalog={actionCatalog} onChange={setDraftNode} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} />
-            {error ? <div className="text-xs text-red-600">{error}</div> : null}
+            {error ? <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p> : null}
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {error ? (
-              <div className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-600">
-                {error}
-              </div>
+              <p role="alert" className="shrink-0 px-3 py-1.5 text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p>
             ) : null}
             <div className="min-h-0 flex-1 overflow-hidden" data-floating-panel-drag-exclude>
               <MonacoEditorPanel
@@ -178,7 +167,7 @@ export const NodeEditorPanel = forwardRef<NodeEditorPanelHandle, {
           </div>
         )
       ) : (
-        <p className="text-xs text-slate-500">Click a node in the canvas to edit it.</p>
+        <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{t('workflows.form.pickNode')}</p>
       )}
     </div>
   );

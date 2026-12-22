@@ -1,7 +1,12 @@
 import * as React from 'react';
 import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
-import type { BindingHealthSummary as BindingHealthSummaryModel } from '../../../domain/component-designer/bindingDiagnostics';
-import { NESTED_LAYER_DIVIDER_CLASS } from '../../../shared/ui/surfaceClasses';
+import type {
+  BindingDiagnosticIssue,
+  BindingHealthSummary as BindingHealthSummaryModel,
+} from '../../../domain/component-designer/bindingDiagnostics';
+import { cn } from '../../../lib/utils';
+import { TEXT_DEFAULT_CLASS, TEXT_SECONDARY_CLASS, TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
+import { submitMethodText, useWizardText, WizardCode, type WizardText } from './bindingWizardParts';
 
 type BindingHealthSummaryProps = {
   summary: BindingHealthSummaryModel;
@@ -10,68 +15,91 @@ type BindingHealthSummaryProps = {
 
 const severityIcon = (severity: 'error' | 'warning' | 'info') => {
   if (severity === 'error') {
-    return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-600" strokeWidth={2} />;
+    return <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0 text-rose-600" aria-hidden />;
   }
 
   if (severity === 'warning') {
-    return <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-600" strokeWidth={2} />;
+    return <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />;
   }
 
-  return <Info className="h-3.5 w-3.5 shrink-0 text-sky-600" strokeWidth={2} />;
+  return <Info className="mt-px h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden />;
+};
+
+/** Issues the wizards can show. Other ids keep the message of the diagnostics engine. */
+const ISSUE_KEYS: Record<string, string> = {
+  'grid-no-resource': 'designer.binding.health.gridNoResource',
+  'grid-missing-resource': 'designer.binding.health.missingResource',
+  'grid-missing-list-endpoint': 'designer.binding.health.missingEndpoint',
+  'missing-resource': 'designer.binding.health.missingResource',
+  'missing-endpoint': 'designer.binding.health.missingEndpoint',
+  'missing-detail-url-params': 'designer.binding.health.missingUrlParams',
+  'no-field-mappings': 'designer.binding.health.noFieldMappings',
+  'partial-field-mappings': 'designer.binding.health.partialFieldMappings',
+  'missing-primary-key': 'designer.binding.health.missingPrimaryKey',
+};
+
+const issueText = (
+  issue: BindingDiagnosticIssue,
+  summary: BindingHealthSummaryModel,
+  { text }: WizardText,
+): string => {
+  const key = ISSUE_KEYS[issue.id];
+  return key
+    ? text(key, { count: summary.totalFieldCount - summary.mappedFieldCount })
+    : issue.message;
 };
 
 export const BindingHealthSummary: React.FC<BindingHealthSummaryProps> = ({ summary, compact = false }) => {
+  const wizardText = useWizardText();
+  const { t, text } = wizardText;
   const hasConnection = Boolean(summary.connectedResourceId);
 
   if (!hasConnection && summary.issues.length === 0) {
     return null;
   }
 
+  const mapped = text('designer.binding.health.fieldsMapped', {
+    mapped: summary.mappedFieldCount,
+    total: summary.totalFieldCount,
+  });
+  const submitMethod = submitMethodText(t, summary.submitMethod);
+
   return (
-    <div className={`rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-slate-50/80 ${compact ? 'px-2 py-1.5' : 'p-2.5'}`}>
+    <div className="ps-[4px] text-xs">
       {hasConnection ? (
         <div className="space-y-1">
           <div className="flex items-center gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" strokeWidth={2} />
-            <p className="text-[11px] font-semibold text-slate-800">
-              {summary.connectedResourceName ?? summary.connectedResourceId}
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden />
+            <p className={cn('min-w-0 break-words font-semibold', TEXT_STRONG_CLASS)}>
+              <bdi>{summary.connectedResourceName ?? summary.connectedResourceId}</bdi>
             </p>
           </div>
 
-          {!compact ? (
-            <div className="space-y-0.5 ps-[18px] text-[10px] text-slate-600">
-              {summary.loadEndpoint ? (
-                <p>
-                  <span className="font-medium text-slate-700">Load:</span>{' '}
-                  <span className="font-mono">{summary.loadEndpoint}</span>
-                </p>
-              ) : null}
-              {summary.submitEndpoint ? (
-                <p>
-                  <span className="font-medium text-slate-700">Submit:</span>{' '}
-                  {summary.submitMethod ? `${summary.submitMethod} ` : ''}
-                  <span className="font-mono">{summary.submitEndpoint}</span>
-                </p>
-              ) : null}
+          <div className={cn('space-y-0.5 ps-5', TEXT_SECONDARY_CLASS)}>
+            {!compact && summary.loadEndpoint ? (
               <p>
-                <span className="font-medium text-slate-700">Fields mapped:</span>{' '}
-                {summary.mappedFieldCount}/{summary.totalFieldCount}
+                {t('designer.binding.formWizard.previewLoad')}{' '}
+                <WizardCode>{summary.loadEndpoint}</WizardCode>
               </p>
-            </div>
-          ) : (
-            <p className="ps-[18px] text-[10px] text-slate-600">
-              {summary.mappedFieldCount}/{summary.totalFieldCount} fields mapped
-            </p>
-          )}
+            ) : null}
+            {!compact && summary.submitEndpoint ? (
+              <p>
+                {t('designer.binding.formWizard.previewSubmit')}{' '}
+                {submitMethod ? <bdi>{submitMethod}{' '}</bdi> : null}
+                <WizardCode>{summary.submitEndpoint}</WizardCode>
+              </p>
+            ) : null}
+            {summary.countsFieldMappings === false ? null : <p>{mapped}</p>}
+          </div>
         </div>
       ) : null}
 
       {summary.issues.length > 0 ? (
-        <ul className={`space-y-1 ${hasConnection ? 'mt-2 border-t border-slate-200/80 pt-2' : ''}`}>
+        <ul className={cn('space-y-1', hasConnection && 'mt-2')}>
           {summary.issues.map((issue) => (
-            <li key={issue.id} className="flex items-start gap-1.5 text-[10px] text-slate-700">
+            <li key={issue.id} className={cn('flex items-start gap-1.5', TEXT_DEFAULT_CLASS)}>
               {severityIcon(issue.severity)}
-              <span>{issue.message}</span>
+              <span className="min-w-0">{issueText(issue, summary, wizardText)}</span>
             </li>
           ))}
         </ul>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { PAGE_GUIDE_EN } from '../../../core/culture/translations/pageGuideEn';
 import { pageGuideLocalProps } from '../shell/pageGuide/pageGuideChrome';
 import { AppButton } from '../AppButton';
@@ -9,6 +10,7 @@ import { WindowChromeFeedbackButton } from '../shell/registeredWindowChromeFeedb
 import { WindowChromeStudioToolsMenu } from '../shell/registeredStudioToolsMenu';
 import {
   DIALOG_PRIMARY_HEADER_ACTIONS_CLASS,
+  DIALOG_PRIMARY_HEADER_CLOSE_CLASS,
   DIALOG_PRIMARY_HEADER_DANGER_CLASS,
   DIALOG_PRIMARY_HEADER_DANGER_SEPARATOR_CLASS,
   DIALOG_PRIMARY_HEADER_DANGER_TITLE_CLASS,
@@ -34,6 +36,8 @@ export type DialogPrimaryHeaderProps = {
   className?: string;
   titleClassName?: string;
   closeTitle?: string;
+  /** Keeps the close control visible but inactive, e.g. while a request runs. */
+  closeDisabled?: boolean;
   /** When set, fixes title/close order on RTL document roots (inherits if omitted). */
   dir?: 'ltr' | 'rtl';
 };
@@ -48,9 +52,11 @@ export const DialogPrimaryHeader: React.FC<DialogPrimaryHeaderProps> = ({
   showFeedbackButton = true,
   className,
   titleClassName,
-  closeTitle = 'Close',
+  closeTitle,
+  closeDisabled = false,
   dir,
 }) => {
+  const t = useOptionalCultureT();
   const chrome = useSurfaceChrome();
   const isDanger = tone === 'danger';
   const headerClassName = isDanger ? DIALOG_PRIMARY_HEADER_DANGER_CLASS : DIALOG_PRIMARY_HEADER_LAYOUT_CLASS;
@@ -85,7 +91,7 @@ export const DialogPrimaryHeader: React.FC<DialogPrimaryHeaderProps> = ({
           <span className={separatorClassName} aria-hidden="true" />
         ) : null}
         {showCloseButton ? (
-          <AppButton closeIcon onClick={onClose} title={closeTitle} size="icon-sm">
+          <AppButton closeIcon className={DIALOG_PRIMARY_HEADER_CLOSE_CLASS} onClick={onClose} title={closeTitle ?? t('actions.close')} size="icon-sm" disabled={closeDisabled}>
             <X className="h-4 w-4" />
           </AppButton>
         ) : null}

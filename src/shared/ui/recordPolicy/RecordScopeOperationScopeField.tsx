@@ -1,4 +1,6 @@
 import React, { useMemo } from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
 import type {
   RecordPolicyDocument,
   RecordPolicyTreeNode,
@@ -6,6 +8,7 @@ import type {
 } from '../../api/contracts/record-policy';
 import { collectFilterIdsFromTree, createFilterTreeRoot } from '../../api/contracts/record-policy';
 import { UiCheckbox, UiSelect } from '..';
+import { TEXT_SECONDARY_CLASS } from '../neutralTones';
 
 type RecordScopeOperationScopeFieldProps = {
   filters: readonly RecordPolicyDocument[];
@@ -51,19 +54,20 @@ export const RecordScopeOperationScopeField: React.FC<RecordScopeOperationScopeF
   onChange,
   disabled = false,
 }) => {
+  const t = useOptionalCultureT();
   const selection = useMemo(() => flattenFilterSelection(tree), [tree]);
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-slate-600">
-        Named scope filters from this model. None selected ⇒ no row scope on this API (create is never scoped).
+      <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>
+        {t('recordScopeField.hint')}
       </p>
       {filters.length === 0 ? (
-        <p className="text-xs font-medium text-amber-800">
-          Add named filters under Record Policies on this model first.
+        <p className="text-xs text-amber-800">
+          {t('recordScopeField.empty')}
         </p>
       ) : (
-        <div className="flex flex-col gap-1.5" aria-label="Scope filters">
+        <div className="flex flex-col gap-1.5" role="group" aria-label={t('recordScopeField.filters')}>
           {filters.map((filter) => (
             <UiCheckbox
               key={filter.id}
@@ -77,7 +81,7 @@ export const RecordScopeOperationScopeField: React.FC<RecordScopeOperationScopeF
                 onChange(buildTreeFromSelection(next, selection.op));
               }}
             >
-              {filter.name}
+              <bdi>{filter.name}</bdi>
             </UiCheckbox>
           ))}
         </div>
@@ -85,7 +89,7 @@ export const RecordScopeOperationScopeField: React.FC<RecordScopeOperationScopeF
       {selection.filterIds.length > 1 ? (
         <UiSelect
           size="sm"
-          ariaLabel="Combine filters"
+          ariaLabel={t('recordScopeField.combine')}
           value={selection.op}
           disabled={disabled}
           onChange={(event) => {
@@ -93,8 +97,8 @@ export const RecordScopeOperationScopeField: React.FC<RecordScopeOperationScopeF
             onChange(buildTreeFromSelection(selection.filterIds, op));
           }}
         >
-          <option value="and">Combine with AND</option>
-          <option value="or">Combine with OR</option>
+          <option value="and">{t('recordScopeField.combineAnd')}</option>
+          <option value="or">{t('recordScopeField.combineOr')}</option>
         </UiSelect>
       ) : null}
     </div>

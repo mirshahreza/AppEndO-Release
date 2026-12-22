@@ -77,8 +77,8 @@ describe('MyAssistantMemoryDialog', () => {
 
   it('deletes one after confirming', async () => {
     render(<MyAssistantMemoryDialog open onClose={vi.fn()} />);
-    fireEvent.click(screen.getAllByRole('button', { name: 'endo.myMemory.delete' })[1]!);
-    fireEvent.click(screen.getAllByRole('button', { name: 'endo.myMemory.delete' }).at(-1)!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'endo.myMemory.deleteNamed' })[1]!);
+    fireEvent.click(screen.getByRole('button', { name: 'endo.myMemory.delete' }));
     await waitFor(() => expect(deleteAsync).toHaveBeenCalledWith(2));
     expect(clearAsync).not.toHaveBeenCalled();
   });

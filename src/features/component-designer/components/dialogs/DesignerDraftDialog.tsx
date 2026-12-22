@@ -1,7 +1,9 @@
 import * as React from 'react';
-import { Copy, Pencil, Save, X } from 'lucide-react';
+import { Copy, Loader2, Pencil, Save, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { DesignerDialog, DESIGNER_DIALOG_BODY_CLASS } from './DesignerDialog';
 import { AppButton, UiInput } from '../../../../shared/ui';
+import { SURFACE_BG_CLASS } from '../../../../shared/ui/neutralTones';
 import type { DesignerDialogMode } from '../../dialogs/types';
 import { sanitizeDesignerComponentNameInput } from '../../utils/componentName';
 import { DesignerRenameRoutesWarning } from '../DesignerComponentPortalRoutes';
@@ -35,26 +37,27 @@ export const DesignerDraftDialog: React.FC<DesignerDraftDialogProps> = ({
   onCancel,
   onSave,
 }) => {
+  const t = useOptionalCultureT();
   const isSaveMode = mode === 'save';
   const isDuplicateMode = mode === 'duplicate';
   const isEditMode = mode === 'edit';
   const isOpen = isSaveMode || isDuplicateMode || isEditMode;
 
   const dialogTitle = isEditMode
-    ? 'Rename Component'
+    ? t('designer.draft.renameTitle')
     : isDuplicateMode
-      ? 'Duplicate Component'
-      : 'Save Component';
+      ? t('designer.draft.duplicateTitle')
+      : t('designer.draft.saveTitle');
 
   const dialogTitleIcon = isEditMode
     ? <Pencil className="h-4 w-4 text-indigo-600" />
     : isDuplicateMode
       ? <Copy className="h-4 w-4 text-indigo-600" />
-      : undefined;
+      : <Save className="h-4 w-4 text-indigo-600" />;
 
   const primaryActionLabel = busy
-    ? (isEditMode ? 'Saving...' : isDuplicateMode ? 'Duplicating...' : 'Saving...')
-    : (isEditMode ? 'Save' : isDuplicateMode ? 'Duplicate' : 'Save');
+    ? t(isDuplicateMode ? 'designer.draft.duplicating' : 'actions.saving')
+    : t(isDuplicateMode ? 'designer.draft.duplicateTitle' : 'actions.save');
 
   const canEditSaveName = isDuplicateMode || isEditMode || activeDraftId === null;
   const preventImplicitClose = isSaveMode || isDuplicateMode;
@@ -67,41 +70,50 @@ export const DesignerDraftDialog: React.FC<DesignerDraftDialogProps> = ({
       title={dialogTitle}
       titleIcon={dialogTitleIcon}
       open={isOpen}
+      busy={busy}
       onClose={onClose}
       closeOnBackdrop={!preventImplicitClose}
       closeOnEscape={!preventImplicitClose}
       bodyClassName={DESIGNER_DIALOG_BODY_CLASS}
       footer={(
         <div className="flex items-center justify-end gap-2">
-          <AppButton type="button" intent="cancel" onClick={onCancel}>
+          <AppButton type="button" intent="cancel" size="sm" onClick={onCancel} disabled={busy}>
             <X className="h-3.5 w-3.5" />
-            Cancel
+            {t('actions.cancel')}
           </AppButton>
-          <AppButton type="button" intent="primary" onClick={onSave} disabled={isSaveDisabled}>
-            {isDuplicateMode ? <Copy className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
+          <AppButton type="button" intent="primary" size="sm" onClick={onSave} disabled={isSaveDisabled}>
+            {busy
+              ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              : isDuplicateMode ? <Copy className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
             {primaryActionLabel}
           </AppButton>
         </div>
       )}
     >
       {isOpen ? (
-        <div className="space-y-3 bg-white p-[15px]">
-          <DesignerFieldRow label="Component Name">
+        <div className={`space-y-3 p-[15px] ${SURFACE_BG_CLASS}`} data-dialog-initial-focus="">
+          <DesignerFieldRow label={t('designer.draft.nameLabel')} layout="stack">
             <UiInput
               size="sm"
               autoDir={false}
+              dir="ltr"
               value={canEditSaveName ? draftNameInput : activeComponentName}
               onChange={(event) => onDraftNameInputChange(sanitizeDesignerComponentNameInput(event.target.value))}
-              ariaLabel="Component name"
+              ariaLabel={t('designer.draft.nameLabel')}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || isSaveDisabled) return;
+                event.preventDefault();
+                onSave();
+              }}
               isDisabled={!canEditSaveName}
               isInvalid={isNameInvalid}
-              errorMessage={isNameInvalid ? 'Component name is required.' : undefined}
+              errorMessage={isNameInvalid ? t('designer.draft.nameRequired') : undefined}
             />
           </DesignerFieldRow>
           {isEditMode && activePageKey ? (
             <DesignerRenameRoutesWarning pageKey={activePageKey} className="mt-1" />
           ) : null}
-          {error ? <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p> : null}
+          {error ? <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p> : null}
         </div>
       ) : null}
     </DesignerDialog>

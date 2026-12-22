@@ -77,9 +77,6 @@ core.workItems.comments
 core.workItems.delegations
 core.workItems.history
 core.workItems.savedFilters
-core.workbooks.get
-core.workbooks.list
-core.workbooks.shared
 core.workflowRuns.deadLetter
 core.workflowRuns.deadLetters
 core.workflowRuns.list

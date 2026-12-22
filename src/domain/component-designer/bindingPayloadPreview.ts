@@ -20,6 +20,8 @@ export type PayloadPreviewEntry = {
 export type RequestPreviewSummary = {
   method: string;
   endpoint: string;
+  /** Set when the method is chosen at submit time: POST goes here, PUT to `endpoint`. */
+  createEndpoint?: string;
   bodyEntries: PayloadPreviewEntry[];
   onSuccess?: string;
 };
@@ -61,15 +63,20 @@ export const buildRegionSubmitRequestPreview = (
 
   let method = 'POST';
   let endpoint = submitEndpoints.create;
+  let createEndpoint: string | undefined;
 
   if (scenario === 'edit' || scenario === 'createEdit') {
-    method = resource.primaryKey ? 'PUT / POST (auto)' : 'POST';
-    endpoint = submitEndpoints.update;
+    if (resource.primaryKey) {
+      method = 'PUT / POST (auto)';
+      endpoint = submitEndpoints.update;
+      createEndpoint = submitEndpoints.create;
+    }
   }
 
   return {
     method,
     endpoint,
+    createEndpoint,
     bodyEntries: buildRegionPayloadPreview(mappings),
     onSuccess: scenario === 'detail' ? undefined : 'Refresh resource data',
   };

@@ -71,6 +71,10 @@ import {
 } from '../../../shared/lib/schemaRelationsDiagramLayout';
 import { resolveSchemaRelationEdgeEndpoints } from '../../../shared/lib/schemaRelationEdgeGeometry';
 import { schemaRelationLabelClassName } from '../../../shared/lib/schemaRelationEdgeStyles';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { formatActionError } from '../lib/dialogMessage';
+import { associationKindLabelKey } from '../lib/edgeModelAssociations';
 import { readSchemaObjectDragPayload } from '../lib/schemaObjectDrag';
 
 type SchemaEntityNodeContextValue = {
@@ -106,6 +110,7 @@ const omitHiddenFromSnapshot = (
 
 const SchemaEntityNode = memo(({ data, selected }: NodeProps<Node<SchemaEntityNodeData>>) => {
   const nodeContext = useContext(SchemaEntityNodeContext);
+  const t = useOptionalCultureT();
 
   if (!data) {
     return null;
@@ -141,9 +146,9 @@ const SchemaEntityNode = memo(({ data, selected }: NodeProps<Node<SchemaEntityNo
       >
         <span
           className="min-w-0 flex-1 truncate"
-          title="Double-click to show only this table's relations"
+          title={t('dataStudio.relation.diagram.nodeHint')}
         >
-          {data.tableName}
+          <bdi>{data.tableName}</bdi>
         </span>
         {!data.isFocus ? (
           <span className="inline-flex shrink-0 items-center gap-0.5">
@@ -155,8 +160,8 @@ const SchemaEntityNode = memo(({ data, selected }: NodeProps<Node<SchemaEntityNo
                   'bg-transparent p-0 text-violet-600/80 hover:text-violet-800',
                   'disabled:opacity-60',
                 )}
-                aria-label={`Expand relations for ${data.tableName}`}
-                title="Expand relations"
+                aria-label={interpolateOperationsTemplate(t('dataStudio.relation.diagram.expandOf'), { name: data.tableName })}
+                title={t('dataStudio.relation.diagram.expand')}
                 disabled={data.isExpanding}
                 onMouseDown={(event) => event.stopPropagation()}
                 onClick={(event) => {
@@ -175,8 +180,8 @@ const SchemaEntityNode = memo(({ data, selected }: NodeProps<Node<SchemaEntityNo
               <button
                 type="button"
                 className="nodrag nopan inline-flex h-4 w-4 items-center justify-center rounded bg-transparent p-0 text-rose-500/90 hover:bg-rose-50 hover:text-rose-600"
-                aria-label={`Remove ${data.tableName} from diagram`}
-                title="Remove from diagram"
+                aria-label={interpolateOperationsTemplate(t('dataStudio.relation.diagram.removeOf'), { name: data.tableName })}
+                title={t('dataStudio.relation.diagram.remove')}
                 onMouseDown={(event) => event.stopPropagation()}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -191,7 +196,7 @@ const SchemaEntityNode = memo(({ data, selected }: NodeProps<Node<SchemaEntityNo
       </div>
       <div className="divide-y divide-violet-50/90">
         {data.columns.length === 0 ? (
-          <div className="px-2 py-1.5 text-[11px] text-slate-400">No columns</div>
+          <div className="px-2 py-1.5 text-[11px] text-slate-500">{t('dataStudio.modeler.columns.groupEmpty')}</div>
         ) : data.columns.map((column) => (
           <div
             key={column.name}
@@ -243,6 +248,7 @@ const SchemaRelationEdge = memo(({
   selected,
 }: EdgeProps<Edge<SchemaRelationEdgeData>>) => {
   const edgeContext = useContext(SchemaRelationEdgeContext);
+  const t = useOptionalCultureT();
   const sourceNode = useInternalNode(source);
   const targetNode = useInternalNode(target);
   const parallelIndex = data?.parallelIndex ?? 0;
@@ -294,9 +300,15 @@ const SchemaRelationEdge = memo(({
     + normalY * (parallelLabelOffset + extraNormalOffset);
   const nature = data?.relationNature ?? 'physical';
   const title = data?.title?.trim();
-  const kindLabel = data?.kindLabel?.trim();
-  const natureLabel = data?.natureLabel?.trim();
-  const subtitle = [kindLabel, natureLabel].filter(Boolean).join(' · ');
+  // The graph builder writes English labels; the through-table name exists only inside `kindLabel`.
+  const throughName = data?.kindLabel?.split(' · via ')[1]?.trim();
+  const subtitle = [
+    t(associationKindLabelKey(data?.associationKind ?? 'belongsTo')),
+    throughName
+      ? interpolateOperationsTemplate(t('dataStudio.relation.list.via'), { name: `\u2068${throughName}\u2069` })
+      : null,
+    t(`dataStudio.relation.nature.${nature === 'logical' ? 'logical' : 'physical'}`),
+  ].filter(Boolean).join(' · ');
   const showEdgeLabels = edgeContext?.showEdgeLabels ?? true;
 
   return (
@@ -320,7 +332,7 @@ const SchemaRelationEdge = memo(({
               edgeContext?.onEdgeLabelClick(id);
             }}
           >
-            <span className="truncate text-[10px] font-bold leading-tight">{title}</span>
+            <span className="truncate text-[10px] font-bold leading-tight"><bdi>{title}</bdi></span>
             {subtitle ? (
               <span className="truncate text-[9px] font-medium leading-tight opacity-80">
                 {subtitle}
@@ -396,6 +408,7 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
   onRemoveTable,
   onLogicalEditBlocked,
 }) => {
+  const t = useOptionalCultureT();
   const hiddenNames = useMemo(
     () => hiddenTableNames ?? new Set<string>(),
     [hiddenTableNames],
@@ -627,7 +640,10 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
       const result = await fetchDataSourceObjectRelations(dataSourceId, 'TABLE', tableName);
       if (!result.data) {
         onLogicalEditBlocked?.(
-          result.error ?? `Could not expand relations for ${tableName}.`,
+          result.error ?? interpolateOperationsTemplate(
+            t('dataStudio.relation.diagram.expandFailed'),
+            { name: `\u2068${tableName}\u2069` },
+          ),
         );
         return;
       }
@@ -678,7 +694,10 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
       });
     } catch (error) {
       onLogicalEditBlocked?.(
-        error instanceof Error ? error.message : `Could not expand relations for ${tableName}.`,
+        interpolateOperationsTemplate(
+          formatActionError(error, t, 'dataStudio.relation.diagram.expandFailed'),
+          { name: `\u2068${tableName}\u2069` },
+        ),
       );
     } finally {
       setExpandingTableNames((current) => {
@@ -696,6 +715,7 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
     onLogicalEditBlocked,
     setEdges,
     setNodes,
+    t,
     visibleLogicalRelations,
   ]);
 
@@ -785,7 +805,7 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
     );
     const drilled = applySchemaRelationEntityDrillDown(fullGraph, centerTable);
     if (!drilled) {
-      onLogicalEditBlocked?.('This table has no relations on the diagram.');
+      onLogicalEditBlocked?.(t('dataStudio.relation.diagram.noRelations'));
       return;
     }
     pendingDrillFitRef.current = 'enter';
@@ -811,6 +831,7 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
     onLogicalEditBlocked,
     setEdges,
     setNodes,
+    t,
   ]);
 
   const handleNodeDoubleClick = useCallback((
@@ -843,9 +864,7 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
 
   const handleConnect = useCallback((connection: Connection) => {
     if (!allowLogicalEdit) {
-      onLogicalEditBlocked?.(
-        'Open or create an Edge model for this table to add logical relations.',
-      );
+      onLogicalEditBlocked?.(t('dataStudio.relation.notice.openModelFirst'));
       return;
     }
     const sourceTable = connection.source?.trim();
@@ -855,13 +874,14 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
     }
     const focus = liveSnapshotRef.current.focusObject;
     if (sourceTable !== focus && targetTable !== focus) {
-      onLogicalEditBlocked?.(
-        'Connect a line that includes the focus table to create a logical relation.',
-      );
+      onLogicalEditBlocked?.(interpolateOperationsTemplate(
+        t('dataStudio.relation.diagram.connectFocus'),
+        { name: `\u2068${focus}\u2069` },
+      ));
       return;
     }
     onConnectTables?.({ sourceTable, targetTable });
-  }, [allowLogicalEdit, onConnectTables, onLogicalEditBlocked]);
+  }, [allowLogicalEdit, onConnectTables, onLogicalEditBlocked, t]);
 
   const selectRelationEdge = useCallback((edge: Edge<SchemaRelationEdgeData>) => {
     if (!edge.data) {
@@ -979,7 +999,7 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
       return;
     }
     if (payload.dataSourceId !== dataSourceId) {
-      onLogicalEditBlocked?.('Drop tables from the same data source only.');
+      onLogicalEditBlocked?.(t('dataStudio.relation.diagram.sameSourceOnly'));
       return;
     }
     if (payload.objectKind !== 'TABLE' && payload.objectKind !== 'VIEW') {
@@ -1049,6 +1069,7 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
     onLayoutCommit,
     onLogicalEditBlocked,
     setNodes,
+    t,
   ]);
 
   useEffect(() => {
@@ -1137,7 +1158,7 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
             />
             <CanvasFlowViewportControls />
             {entityDrillDown ? (
-              <Panel position="top-center" className="!mt-12 !pointer-events-auto">
+              <Panel position="top-center" className="!pointer-events-auto">
                 <div
                   className={cn(
                     'flex max-w-[min(100vw-2rem,28rem)] items-center gap-2 rounded-lg',
@@ -1153,13 +1174,14 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
                     onClick={exitEntityDrillDown}
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-                    Full diagram
+                    {t('dataStudio.relation.diagram.full')}
                   </AppButton>
-                  <span className="min-w-0 truncate text-[11px] text-slate-600">
-                    <span className="font-medium text-slate-500">Focused ·</span>
-                    <span className="font-mono font-semibold text-violet-900">
+                  <span className="min-w-0 truncate text-xs text-slate-600">
+                    <span className="font-medium text-slate-500">{t('dataStudio.relation.diagram.focused')}</span>
+                    {' '}
+                    <bdi className="font-mono font-semibold text-violet-900">
                       {entityDrillDown.centerTable}
-                    </span>
+                    </bdi>
                   </span>
                 </div>
               </Panel>
@@ -1171,9 +1193,9 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
                   intent={showEdgeLabels ? 'secondary' : 'utility'}
                   size="icon-sm"
                   className="!h-7 !min-h-7 !px-1.5 shadow-sm"
-                  aria-label={showEdgeLabels ? 'Hide relation labels on edges' : 'Show relation labels on edges'}
+                  aria-label={t('dataStudio.relation.diagram.labels')}
                   aria-pressed={showEdgeLabels}
-                  title={showEdgeLabels ? 'Hide edge labels' : 'Show edge labels'}
+                  title={t(showEdgeLabels ? 'dataStudio.relation.diagram.hideLabels' : 'dataStudio.relation.diagram.showLabels')}
                   onClick={handleToggleEdgeLabels}
                 >
                   {showEdgeLabels ? (
@@ -1188,8 +1210,8 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
                     intent="utility"
                     size="icon-sm"
                     className="!h-7 !min-h-7 !px-1.5 shadow-sm"
-                    title="Reset diagram to the default auto layout"
-                    aria-label="Reset diagram layout"
+                    title={t('dataStudio.relation.diagram.reset')}
+                    aria-label={t('dataStudio.relation.diagram.reset')}
                     onClick={resetDiagramLayout}
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden />

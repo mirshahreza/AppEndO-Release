@@ -10,7 +10,7 @@ This table is a **product** view. For extraction from `src/features/`, see also 
 | --- | --- | --- |
 | Identity & access | Login, register, password reset, email verify, users, roles, JWT sessions (HttpOnly cookies), lockout, OAuth/OIDC identity packs, Individual/Company profiles, function access control, record policy | Shipped |
 | Admin studio | Home dashboard, pin-to-home, navigation, platform settings, user/role management, Theme Designer, in-app notifications | Shipped |
-| Data | Data sources, schema introspection, Base Info, org/geo, attributes, Data Studio, SQL Console, Data API, workbooks (personal + sharing) | Shipped |
+| Data | Data sources, schema introspection, Base Info, org/geo, attributes, Data Studio, SQL Console, Data API, UiSpreadsheet base component | Shipped |
 | Development | Idea Foundry, Component Designer, Base Components catalog, CRUD Set, Server Functions, API Talk, Developer Reference, My APIs, Git workspace, Auto-CRUD wizard | Shipped / Beta |
 | Packages | Install, build, export ZIP, package hub, Libraries, Platform Transfer, Package Studio artifact kinds | Shipped / Beta |
 | Operations | Cache, application logs, jobs, scheduled tasks, background work, health/readiness, File Manager | Shipped |

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import {
   CRUD_SET_SUGGESTED_COLUMN_FIELDS,
   crudSetColumnFromField,
@@ -10,17 +11,22 @@ import {
 } from '../../domain/component-designer/crudSetSpec';
 import type { CrudSetFieldMeta } from '../../domain/component-designer/crudSetColumnDisplayPolicy';
 import { cn } from '../../lib/utils';
+import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 import { AppButton } from './AppButton';
 import { AppSurfaceBox } from './AppSurfaceBox';
 import { CreateEditModalShell } from './CreateEditModalShell';
 import { CrudSetColumnPropertyFields } from './CrudSetColumnFields';
+import { TEXT_DEFAULT_CLASS } from './neutralTones';
 import { FORM_SECTION_BODY_STACK_CLASS, FormFieldLayoutProvider } from './FormSection';
 import {
-  ICON_ACTION_BUTTON_BASE_CLASS,
+  ICON_ACTION_BUTTON_MD_CLASS,
   ICON_ACTION_CANCEL_CLASS,
   ICON_ACTION_DELETE_CLASS,
   ICON_ACTION_EDIT_CLASS,
 } from './surfaceClasses';
+
+/** Larger hit area on touch screens (ui-responsive, touch targets). */
+const TOUCH_TARGET_CLASS = 'shrink-0 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11';
 
 export type CrudSetColumnListProps = {
   columns: CrudSetGridColumn[];
@@ -54,6 +60,7 @@ export const CrudSetColumnList: React.FC<CrudSetColumnListProps> = ({
   fieldClassName,
   enableColumnLayout = false,
 }) => {
+  const t = useOptionalCultureT();
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -114,43 +121,39 @@ export const CrudSetColumnList: React.FC<CrudSetColumnListProps> = ({
           >
             <AppButton
               type="button"
-              size="icon-sm"
-              className={cn(ICON_ACTION_BUTTON_BASE_CLASS, ICON_ACTION_EDIT_CLASS, 'shrink-0')}
-              aria-label={`Edit ${label}`}
+              className={cn(ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_EDIT_CLASS, TOUCH_TARGET_CLASS)}
+              aria-label={interpolateOperationsTemplate(t('designer.propDialog.editNamed'), { name: label })}
               onClick={() => setEditingIndex(index)}
             >
-              <Pencil className="h-3 w-3" />
+              <Pencil className="h-3.5 w-3.5" />
             </AppButton>
-            <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700">{label}</span>
-            <div className="flex shrink-0 items-center gap-0.5">
+            <span className={cn('min-w-0 flex-1 truncate text-start text-xs', TEXT_DEFAULT_CLASS)}><bdi>{label}</bdi></span>
+            <div className="flex shrink-0 items-center gap-1">
               <AppButton
                 type="button"
-                size="icon-sm"
-                className={cn(ICON_ACTION_BUTTON_BASE_CLASS, ICON_ACTION_CANCEL_CLASS)}
-                aria-label={`Move column ${index + 1} up`}
+                className={cn(ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_CANCEL_CLASS, TOUCH_TARGET_CLASS)}
+                aria-label={interpolateOperationsTemplate(t('crudSet.columns.moveUp'), { number: index + 1 })}
                 disabled={index === 0}
                 onClick={() => moveColumn(index, -1)}
               >
-                <ChevronUp className="h-3 w-3" />
+                <ChevronUp className="h-3.5 w-3.5" />
               </AppButton>
               <AppButton
                 type="button"
-                size="icon-sm"
-                className={cn(ICON_ACTION_BUTTON_BASE_CLASS, ICON_ACTION_CANCEL_CLASS)}
-                aria-label={`Move column ${index + 1} down`}
+                className={cn(ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_CANCEL_CLASS, TOUCH_TARGET_CLASS)}
+                aria-label={interpolateOperationsTemplate(t('crudSet.columns.moveDown'), { number: index + 1 })}
                 disabled={index === columns.length - 1}
                 onClick={() => moveColumn(index, 1)}
               >
-                <ChevronDown className="h-3 w-3" />
+                <ChevronDown className="h-3.5 w-3.5" />
               </AppButton>
               <AppButton
                 type="button"
-                size="icon-sm"
-                className={cn(ICON_ACTION_BUTTON_BASE_CLASS, ICON_ACTION_DELETE_CLASS)}
-                aria-label={`Remove column ${label}`}
+                className={cn(ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS, TOUCH_TARGET_CLASS)}
+                aria-label={interpolateOperationsTemplate(t('crudSet.columns.remove'), { name: label })}
                 onClick={() => removeColumn(index)}
               >
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="h-3.5 w-3.5" />
               </AppButton>
             </div>
           </AppSurfaceBox>
@@ -164,7 +167,7 @@ export const CrudSetColumnList: React.FC<CrudSetColumnListProps> = ({
               key={field}
               size="sm"
               intent="utility"
-              aria-label={`Add column ${field}`}
+              aria-label={interpolateOperationsTemplate(t('crudSet.columns.addNamed'), { name: field })}
               onClick={() => addColumn(field)}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -175,23 +178,25 @@ export const CrudSetColumnList: React.FC<CrudSetColumnListProps> = ({
       ) : null}
       <AppButton
         size="sm"
-        intent="utility"
-        aria-label="Add column"
+        intent="secondary"
+        className="self-start"
+        aria-label={t('crudSet.columns.add')}
         onClick={() => addColumn(`column${columns.length + 1}`)}
       >
         <Plus className="h-3.5 w-3.5" />
-        Add column
+        {t('crudSet.columns.add')}
       </AppButton>
       {editing && editingIndex != null ? (
         <CreateEditModalShell
-          title={`Edit ${crudSetColumnLabel(editing)}`}
+          title={interpolateOperationsTemplate(t('designer.propDialog.editNamed'), { name: crudSetColumnLabel(editing) })}
+          icon={<Pencil />}
           onClose={closeEditor}
           onBackdropClick={closeEditor}
           size="xl"
           footer={(
-            <AppButton intent="primary" size="sm" onClick={closeEditor}>
+            <AppButton intent="primary" onClick={closeEditor}>
               <Check className="h-3.5 w-3.5" />
-              Done
+              {t('operations.common.done')}
             </AppButton>
           )}
         >

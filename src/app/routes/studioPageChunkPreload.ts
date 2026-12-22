@@ -3,6 +3,7 @@ import {
   buildPackageUiModuleUrl,
   parsePackagePageLoaderRef,
 } from '../../shared/api/contracts/package-manifest/extensionUiRoutes';
+import { isVerticalPortalPath } from '../platform/clientVerticalExtension';
 import { getPageModuleByKey } from '../platform/platformConfigHelpers';
 import { warmPackagePageModuleUrl } from '../platform/PackagePageModule';
 
@@ -25,8 +26,6 @@ const CORE_PAGE_CHUNK_PRELOAD: Record<string, () => Promise<unknown>> = {
     import('../../shared/ui/monacoEditorReactLoader').then((module) => module.loadMonacoEditorReactModule()),
   ]),
   'core:DbEnrichment': () => import('../../features/db-enrichment/DbEnrichmentPage'),
-  'core:Workbooks': () => import('../../features/workbooks/WorkbooksPage'),
-  'core:MyWorkbooks': () => import('../../features/workbooks/MyWorkbooksPage'),
   'core:IdeaFoundry': () => import('../../features/idea-foundry/IdeaFoundryPage'),
   'core:ApiTalk': () => import('../../features/api-talk/ApiTalkPage'),
   'core:Cache': () => import('../../features/cache'),
@@ -189,7 +188,7 @@ export function preloadStudioPageChunk(
     return;
   }
 
-  if (typeof window !== 'undefined' && window.location.pathname.includes('/private-vertical/')) {
+  if (typeof window !== 'undefined' && isVerticalPortalPath(window.location.pathname)) {
     return;
   }
 

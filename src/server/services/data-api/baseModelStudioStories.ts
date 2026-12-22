@@ -688,22 +688,6 @@ Current Idea Foundry persistence. One row is a product idea on the board: title,
 - Not a project tracker, CRM opportunity, or work item — Tasks/CRM/Workflow own execution.
 - Sequelize \`base_product_ideas\` is the contract.`,
 
-  base_workbooks: `## Purpose
-
-Personal spreadsheet workbooks under Records → Workbooks. \`sheets_json\` is the UiSpreadsheet document. Owned by \`owner_user_id\`.
-
-## Lifecycle
-
-1. **Create** — UUID \`id\`, name required, empty or seeded sheet JSON, owner = session user.
-2. **Edit** — replace \`sheets_json\` on save; \`note\` is operator documentation only.
-3. **Delete** — hard-delete the workbook row; not shared across users in v1.
-
-## Rules
-
-- One owner per row — not a multi-user collab document.
-- Do not store connection strings, secrets, or control-plane credentials in sheets.
-- Legacy columns \`kind\` / \`binding_json\` were dropped — do not reintroduce.`,
-
   base_sample_mock_records: `## Purpose
 
 Living-sample **header** for Base Components → CRUD Set (\`GET/POST/PATCH/DELETE /api/sample-mock/records\`). Demo data only — every relation kind and cell kind the wizard must show. Not a business entity.

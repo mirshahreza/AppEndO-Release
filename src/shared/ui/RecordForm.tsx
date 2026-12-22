@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Pin, PinOff, Plus, Trash2 } from 'lucide-react';
-import { useOptionalCulture } from '../../core/culture/CultureContext';
+import { useOptionalCulture, useOptionalCultureT } from '../../core/culture/CultureContext';
 import {
   crudSetColumnCellKind,
   crudSetColumnFormControl,
@@ -184,13 +184,16 @@ const setField = (
 const RecordFormSidePinButton: React.FC<{
   collapsed: boolean;
   onToggle: () => void;
-}> = ({ collapsed, onToggle }) => (
+}> = ({ collapsed, onToggle }) => {
+  const t = useOptionalCultureT();
+  const label = t(collapsed ? 'sharedUi.recordForm.pinSidePanel' : 'sharedUi.recordForm.unpinSidePanel');
+  return (
   <AppButton
     type="button"
     size="icon-sm"
     className={cn(ICON_ACTION_BUTTON_BASE_CLASS, ICON_ACTION_CANCEL_CLASS, 'h-7 w-7 shrink-0')}
-    aria-label={collapsed ? 'Pin side panel' : 'Unpin side panel'}
-    title={collapsed ? 'Pin' : 'Unpin'}
+    aria-label={label}
+    title={label}
     data-testid="record-form-side-pin"
     onClick={onToggle}
   >
@@ -198,7 +201,8 @@ const RecordFormSidePinButton: React.FC<{
       ? <Pin className="h-3.5 w-3.5" aria-hidden />
       : <PinOff className="h-3.5 w-3.5" aria-hidden />}
   </AppButton>
-);
+  );
+};
 
 const RecordFormSplitLayout: React.FC<{
   title: string;
@@ -226,8 +230,17 @@ const RecordFormSplitLayout: React.FC<{
   const culture = useOptionalCulture();
   const isRtl = culture?.direction === 'rtl'
     || (typeof document !== 'undefined' && document.documentElement.getAttribute('dir') === 'rtl');
-  const physicallyLeft = recordFormSidePanelPhysicallyLeft(placement, isRtl);
   const containerRef = useRef<HTMLDivElement>(null);
+  // The form follows the direction it is laid out in; the culture is only the first guess.
+  const [contentRtl, setContentRtl] = useState(isRtl);
+  useLayoutEffect(() => {
+    if (containerRef.current) {
+      setContentRtl(getComputedStyle(containerRef.current).direction === 'rtl');
+    }
+  }, [isRtl]);
+  const physicallyLeft = recordFormSidePanelPhysicallyLeft(placement, contentRtl);
+  /** A flex row mirrors with its direction, so the DOM order is logical, not physical. */
+  const sideFirst = physicallyLeft !== contentRtl;
   const [collapsed, setCollapsed] = useState(false);
   const split = useWorkspaceVerticalSplitPanel({
     panelKey: WORKSPACE_SPLIT_PANEL_KEYS.recordFormSidePanel,
@@ -267,12 +280,15 @@ const RecordFormSplitLayout: React.FC<{
     <aside
       className={cn(
         'flex min-h-0 shrink-0 flex-col self-stretch overflow-hidden',
-        physicallyLeft
+        'w-(--record-form-side-width) max-w-[40%]',
+        // Narrow form (phone): the panel goes under the fields.
+        '@max-md:order-last @max-md:w-full @max-md:max-w-none @max-md:border-0 @max-md:border-t',
+        sideFirst
           ? 'border-e border-[color:var(--app-inspector-rail-border)]'
           : 'border-s border-[color:var(--app-inspector-rail-border)]',
         collapsed && 'items-center',
       )}
-      style={{ width: sideWidth, backgroundColor: fill }}
+      style={{ '--record-form-side-width': `${sideWidth}px`, backgroundColor: fill } as React.CSSProperties}
       data-testid="record-form-side"
       data-placement={placement}
       data-collapsed={collapsed ? 'true' : 'false'}
@@ -316,7 +332,7 @@ const RecordFormSplitLayout: React.FC<{
   );
 
   const splitHandle = splitter && !collapsed ? (
-    <div className="flex self-stretch" data-testid="record-form-side-split">
+    <div className="flex self-stretch @max-md:hidden" data-testid="record-form-side-split">
       <WorkspaceVerticalSplitHandle
         {...split.splitHandleProps}
         appearance="ghost"
@@ -326,14 +342,17 @@ const RecordFormSplitLayout: React.FC<{
   ) : null;
 
   const mainColumn = (
-    <div className={RECORD_FORM_DOCKED_MAIN_CLASS} data-testid="record-form-main">
+    <div className={cn(RECORD_FORM_DOCKED_MAIN_CLASS, '@max-md:flex-none @max-md:overflow-visible')} data-testid="record-form-main">
       {main}
     </div>
   );
 
   return (
-    <div ref={containerRef} className="flex min-h-0 min-w-0 flex-1 items-stretch overflow-hidden">
-      {physicallyLeft ? (
+    <div
+      ref={containerRef}
+      className="flex min-h-0 min-w-0 flex-1 items-stretch overflow-hidden @max-md:flex-col @max-md:overflow-y-auto"
+    >
+      {sideFirst ? (
         <>
           {aside}
           {splitHandle}
@@ -393,6 +412,8 @@ export const RecordForm: React.FC<RecordFormProps> = ({
     crudSetColumnFormPlacement(columnByField.get(field) ?? { field }) === 'side'
   ));
   const showSide = sideFields.length > 0;
+  // One field has nothing beside it, so it takes the whole row.
+  const loneMainField = mainFields.length === 1 ? mainFields[0] : null;
 
   const addChipDraft = (field: string) => {
     const token = (chipDraft[field] ?? '').trim();
@@ -417,7 +438,8 @@ export const RecordForm: React.FC<RecordFormProps> = ({
     const fieldReadOnly = readOnly || locked.has(field);
     const isBoolean = control === 'checkbox' || (control === 'auto' && isRecordFormBooleanField(field, kind, value));
     const isNumber = field === 'latitude' || field === 'longitude' || typeof value === 'number';
-    const wide = WIDE_FORM_FIELD_RE.test(field)
+    const wide = field === loneMainField
+      || WIDE_FORM_FIELD_RE.test(field)
       || kind === 'chips'
       || control === 'textarea'
       || control === 'html'
@@ -785,7 +807,7 @@ export const RecordForm: React.FC<RecordFormProps> = ({
 
   return (
     <div
-      className="flex min-h-0 min-w-0 flex-1 flex-col self-stretch overflow-hidden"
+      className="@container flex min-h-0 min-w-0 flex-1 flex-col self-stretch overflow-hidden"
       data-testid="record-form"
       data-docked="true"
     >

@@ -58,7 +58,7 @@ describe('ActionFieldsMappingEditor — dynamic-options field', () => {
     expect(getDynamicOptions).toHaveBeenCalledWith('identity.roles');
     await waitFor(() => expect(screen.getByText('ADMIN')).toBeInTheDocument());
 
-    fireEvent.change(screen.getByLabelText('Dynamic options'), { target: { value: 'EDITOR' } });
+    fireEvent.change(screen.getByLabelText('Available options'), { target: { value: 'EDITOR' } });
     expect(onChange).toHaveBeenCalledWith({ type: 'OBJECT', fields: { roleName: { type: 'EXPRESSION', expression: { op: 'LITERAL', value: 'EDITOR' } } } });
   });
 
@@ -75,6 +75,6 @@ describe('ActionFieldsMappingEditor — dynamic-options field', () => {
       />,
     );
 
-    await waitFor(() => expect(screen.getByText('Failed to load options.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('The options did not load. Type the value below instead.')).toBeInTheDocument());
   });
 });

@@ -893,7 +893,6 @@ export const EdgeModelModelerColumnsSection: React.FC<EdgeModelModelerColumnsSec
     <>
       <FormSection
         title={t('dataStudio.modeler.columns.title')}
-        ink="accent"
         hint={t('dataStudio.modeler.columns.hint')}
         titleExtra={primaryKeyColumns.length > 0 ? (
           <div className="flex min-w-0 items-baseline gap-1.5">

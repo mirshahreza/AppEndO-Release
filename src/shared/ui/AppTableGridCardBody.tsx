@@ -1,4 +1,4 @@
-import React, { memo, useLayoutEffect, useState } from 'react';
+import React, { memo, useLayoutEffect, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { cn } from '../../lib/utils';
 import {
@@ -34,6 +34,7 @@ import {
 } from '../lib/gridCompactViewport';
 import { DEFAULT_GRID_MAX_VISIBLE_ACTIONS } from '../lib/gridRowActions';
 import { AppButton } from './AppButton';
+import { BORDER_SUBTLE_CLASS } from './neutralTones';
 
 export type AppTableGridCardChrome = Pick<
   ResolvedGridCompactViewport,
@@ -62,6 +63,8 @@ type AppTableGridCardBodyProps<TRow> = {
   /** Overrides tier `cardsPerRow` grid classes (e.g. responsive member card grid). */
   cardListHostClassName?: string;
   getCardRowActions?: (row: TRow) => readonly GridRowActionItem[];
+  /** Row selection checkbox at the start of each card. */
+  renderSelection?: (row: TRow) => React.ReactNode;
   cardActionsMaxVisible?: number;
 };
 
@@ -77,6 +80,30 @@ const IMAGE_CARD_MEDIA_SIDE_CLASS = cn(
   'h-full min-h-[4.5rem] w-[5.5rem] shrink-0 self-stretch overflow-hidden rounded-md bg-slate-100 sm:w-24',
   IMAGE_CARD_MEDIA_CHROME_CLASS,
 );
+
+/** A cell that shows more than a picture (avatar plus name or id) keeps its own layout. */
+const IMAGE_CARD_MEDIA_COMPOSITE_CLASS = 'flex min-w-0 max-w-[50%] shrink-0 items-center self-center';
+
+/** Initials inside an avatar are part of the picture; longer text is a caption. */
+const MEDIA_INITIALS_MAX_LENGTH = 3;
+
+const CardMediaFrame: React.FC<{
+  solo: boolean;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}> = ({ solo, style, children }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [composite, setComposite] = useState(false);
+  useLayoutEffect(() => {
+    setComposite((ref.current?.textContent?.trim().length ?? 0) > MEDIA_INITIALS_MAX_LENGTH);
+  });
+  const pictureClass = solo ? IMAGE_CARD_MEDIA_SOLO_CLASS : IMAGE_CARD_MEDIA_SIDE_CLASS;
+  return (
+    <div ref={ref} className={composite ? IMAGE_CARD_MEDIA_COMPOSITE_CLASS : pictureClass} style={style}>
+      {children}
+    </div>
+  );
+};
 
 function fieldLabelText(label: React.ReactNode): string | undefined {
   return typeof label === 'string' && label.trim() ? label : undefined;
@@ -100,12 +127,9 @@ function renderCardMedia<TRow>(
   solo: boolean,
 ) {
   return (
-    <div
-      className={solo ? IMAGE_CARD_MEDIA_SOLO_CLASS : IMAGE_CARD_MEDIA_SIDE_CLASS}
-      style={media.column.getCellStyle?.(row)}
-    >
+    <CardMediaFrame solo={solo} style={media.column.getCellStyle?.(row)}>
       {media.column.renderCell(row)}
-    </div>
+    </CardMediaFrame>
   );
 }
 
@@ -173,6 +197,8 @@ type AppTableGridCardItemProps<TRow> = {
   textSizeClass: string;
   chrome: AppTableGridCardChrome;
   getCardRowActions?: (row: TRow) => readonly GridRowActionItem[];
+  /** Row selection checkbox at the start of the card. */
+  renderSelection?: (row: TRow) => React.ReactNode;
   cardActionsMaxVisible: number;
   /** Avatar + title row alignment when a media column is present. Default `stretch`. */
   primaryRowAlign?: 'center' | 'stretch';
@@ -184,6 +210,7 @@ function AppTableGridCardItemInner<TRow>({
   textSizeClass,
   chrome,
   getCardRowActions,
+  renderSelection,
   cardActionsMaxVisible,
   primaryRowAlign = 'stretch',
 }: AppTableGridCardItemProps<TRow>) {
@@ -205,11 +232,16 @@ function AppTableGridCardItemInner<TRow>({
     : labeledFieldsAll;
   const hiddenLabeledCount = shouldCollapseLabeled ? labeledPartition.extra.length : 0;
   const media = partition.media;
-  const hasPrimaryRow = Boolean(media) || primaryFields.length > 0;
-  const mediaSolo = Boolean(media) && primaryFields.length === 0;
+  const selection = renderSelection?.(row);
+  const hasPrimaryRow = Boolean(media) || Boolean(selection) || primaryFields.length > 0;
+  const mediaSolo = Boolean(media) && !selection && primaryFields.length === 0;
   const actions = chrome.showActions === false
     ? []
     : (getCardRowActions?.(row) ?? []);
+  // Without a row-action list the card shows the actions column itself, so nothing is lost on phones.
+  const actionsColumn = chrome.showActions === false || getCardRowActions
+    ? null
+    : (partition.actions?.column ?? null);
 
   return (
     <article className={cn(APP_TABLE_GRID_CARD_SHELL_CLASS, textSizeClass)}>
@@ -217,9 +249,10 @@ function AppTableGridCardItemInner<TRow>({
         <div className={cn(
           'flex min-h-0 flex-1',
           mediaSolo ? 'items-center justify-center' : 'gap-3',
-          media && !mediaSolo ? 'flex-row' : 'flex-col',
+          (media || selection) && !mediaSolo ? 'flex-row' : 'flex-col',
           mediaSolo ? null : (primaryRowAlign === 'center' ? 'items-center' : 'items-stretch'),
         )}>
+          {selection ? <div className="flex min-w-6 shrink-0 items-center justify-center">{selection}</div> : null}
           {media ? renderCardMedia(media, row, mediaSolo) : null}
           {primaryFields.length > 0 ? (
             <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
@@ -276,6 +309,11 @@ function AppTableGridCardItemInner<TRow>({
           maxVisible={cardActionsMaxVisible}
         />
       ) : null}
+      {actionsColumn ? (
+        <div className={cn('mt-1 flex flex-wrap items-center gap-1 border-t pt-1', BORDER_SUBTLE_CLASS)}>
+          {actionsColumn.renderCell(row)}
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -289,6 +327,7 @@ function AppTableGridCardList<TRow>({
   textSizeClass,
   chrome,
   getCardRowActions,
+  renderSelection,
   cardActionsMaxVisible,
 }: Omit<AppTableGridCardBodyProps<TRow>, 'scrollRef' | 'size'> & {
   textSizeClass: string;
@@ -305,6 +344,7 @@ function AppTableGridCardList<TRow>({
               textSizeClass={textSizeClass}
               chrome={chrome ?? DEFAULT_CARD_CHROME}
               getCardRowActions={getCardRowActions}
+              renderSelection={renderSelection}
               cardActionsMaxVisible={cardActionsMaxVisible}
             />
           </div>
@@ -322,6 +362,7 @@ function AppTableGridVirtualCardList<TRow>({
   textSizeClass,
   chrome,
   getCardRowActions,
+  renderSelection,
   cardActionsMaxVisible,
 }: AppTableGridCardBodyProps<TRow> & {
   textSizeClass: string;
@@ -369,6 +410,7 @@ function AppTableGridVirtualCardList<TRow>({
               textSizeClass={textSizeClass}
               chrome={chrome ?? DEFAULT_CARD_CHROME}
               getCardRowActions={getCardRowActions}
+              renderSelection={renderSelection}
               cardActionsMaxVisible={cardActionsMaxVisible}
             />
           </div>
@@ -388,6 +430,7 @@ export function AppTableGridCardBody<TRow>({
   chrome: chromeProp,
   cardListHostClassName,
   getCardRowActions,
+  renderSelection,
   cardActionsMaxVisible = DEFAULT_GRID_MAX_VISIBLE_ACTIONS,
 }: AppTableGridCardBodyProps<TRow>) {
   const chrome = chromeProp ?? DEFAULT_CARD_CHROME;
@@ -405,6 +448,7 @@ export function AppTableGridCardBody<TRow>({
     textSizeClass,
     chrome,
     getCardRowActions,
+    renderSelection,
     cardActionsMaxVisible,
   };
 

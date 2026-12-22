@@ -1,10 +1,13 @@
-import React from 'react';
-import { Save, Webhook, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Loader2, Save, Webhook, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import type { ServerFunctionHookConfig, ServerFunctionHooksConfig } from '../api/contracts/server-functions/hooks';
 import type { ServerFunctionMetadataJson } from '../api/contracts/server-functions/types';
+import { formatDeleteErrorMessage } from '../api/mutationErrorMessage';
 import { AppButton } from './AppButton';
 import { CreateEditModalShell } from './CreateEditModalShell';
 import { UiCheckboxChoice, UiCheckboxChoiceList } from './FormChoiceFields';
+import { FormField } from './FormSection';
 import { UiInput } from './HeroFieldControls';
 
 type HookKind = 'before' | 'after';
@@ -28,8 +31,34 @@ export const ServerFunctionHooksModal: React.FC<{
   onClose: () => void;
   onChange: (hooks: ServerFunctionHooksConfig) => void;
   onSave: () => void | Promise<void>;
-}> = ({ open, titlePath, hooks, metadataJson, disabled = false, onClose, onChange, onSave }) => {
+  /** The parent runs the save itself; blocks close and a second save. */
+  isSaving?: boolean;
+  /** Failure text from the parent. A rejected `onSave` is shown here without it. */
+  error?: string | null;
+}> = ({ open, titlePath, hooks, metadataJson, disabled = false, onClose, onChange, onSave, isSaving = false, error = null }) => {
+  const t = useOptionalCultureT();
+  const [submitting, setSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const busy = isSaving || submitting;
+  const visibleError = error ?? saveError;
+
+  useEffect(() => {
+    if (open) setSaveError(null);
+  }, [open]);
+
   if (!open) return null;
+
+  const handleSave = async () => {
+    setSubmitting(true);
+    setSaveError(null);
+    try {
+      await onSave();
+    } catch (caught) {
+      setSaveError(formatDeleteErrorMessage(caught, t, 'functionHooks.saveFailed'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const docHints = metadataJson?.derived?.docHints;
   const inputFields = [...new Set([
@@ -60,10 +89,10 @@ export const ServerFunctionHooksModal: React.FC<{
     const enabled = Boolean(config);
 
     return (
-      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3">
+      <div className="flex flex-col gap-2">
         <UiCheckboxChoice
           checked={enabled}
-          disabled={disabled}
+          disabled={disabled || busy}
           onChange={(checked) => updateHook(kind, checked ? emptyHook() : null)}
         >
           {label}
@@ -71,36 +100,35 @@ export const ServerFunctionHooksModal: React.FC<{
 
         {enabled ? (
           <div className="flex flex-col gap-2 ps-6">
-            <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-semibold text-slate-600">Workflow name</span>
+            <FormField label={t('functionHooks.workflowName')}>
               <UiInput
                 size="sm"
                 aiAssist={false}
                 autoDir={false}
                 className="font-mono"
-                placeholder="e.g. order-completed"
+                placeholder="order-completed"
                 value={config?.workflowName ?? ''}
-                disabled={disabled}
-                ariaLabel="Workflow name"
+                disabled={disabled || busy}
+                ariaLabel={t('functionHooks.workflowName')}
                 onChange={(e) => updateHook(kind, { workflowName: e.target.value })}
               />
-            </div>
+            </FormField>
 
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-semibold text-slate-600">
-                {kind === 'before' ? 'Input fields to forward' : 'Output fields to forward'}
+              <span className="text-xs font-semibold text-slate-600">
+                {t(kind === 'before' ? 'functionHooks.inputFields' : 'functionHooks.outputFields')}
               </span>
               {availableFields.length === 0 ? (
-                <p className="text-[11px] text-slate-500">No known fields yet — save the function once to detect them, or fields sent won't be filtered.</p>
+                <p className="text-xs text-slate-500">{t('functionHooks.noFields')}</p>
               ) : (
                 <UiCheckboxChoiceList
                   size="sm"
                   orientation="horizontal"
-                  disabled={disabled}
+                  disabled={disabled || busy}
                   idPrefix={`${kind}-hook-field`}
                   options={availableFields.map((field) => ({
                     id: field,
-                    label: <span className="font-mono">{field}</span>,
+                    label: <bdi className="font-mono">{field}</bdi>,
                     checked: config?.fields.includes(field) ?? false,
                     onChange: () => toggleField(kind, field),
                   }))}
@@ -115,30 +143,33 @@ export const ServerFunctionHooksModal: React.FC<{
 
   return (
     <CreateEditModalShell
-      title={`Hooks — ${titlePath}`}
-      size="auto"
+      title={<>{t('functionHooks.title')}{' — '}<bdi>{titlePath}</bdi></>}
+      ariaLabel={`${t('functionHooks.title')} — ${titlePath}`}
+      icon={<Webhook />}
+      size="md"
       onClose={onClose}
+      closeDisabled={busy}
       onBackdropClick={onClose}
       footer={(
         <>
-          <AppButton intent="cancel" size="sm" onClick={onClose}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
+          <AppButton intent="cancel" size="sm" onClick={onClose} disabled={busy}>
+            <X className="h-3.5 w-3.5" aria-hidden />
+            {t('actions.cancel')}
           </AppButton>
-          <AppButton intent="primary" size="sm" disabled={disabled} onClick={() => void onSave()}>
-            <Save className="h-3.5 w-3.5" />
-            Save Hooks
+          <AppButton intent="primary" size="sm" disabled={disabled || busy} onClick={() => void handleSave()}>
+            {busy
+              ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              : <Save className="h-3.5 w-3.5" aria-hidden />}
+            {t(busy ? 'actions.saving' : 'functionHooks.save')}
           </AppButton>
         </>
       )}
     >
-      <div className="flex w-[420px] flex-col gap-3 p-[15px] text-sm">
-        <p className="rounded border border-indigo-200 bg-indigo-50/60 p-2 text-[11px] text-indigo-800">
-          <Webhook className="me-1 inline h-3 w-3" />
-          Fire-and-forget only — this function never waits for the workflow, and never sees its result.
-        </p>
-        {renderSection('before', 'Before execution, start a workflow', inputFields)}
-        {renderSection('after', 'After execution, start a workflow', outputFields)}
+      <div className="flex flex-col gap-4 text-sm">
+        <p className="text-xs text-slate-600">{t('functionHooks.intro')}</p>
+        {renderSection('before', t('functionHooks.before'), inputFields)}
+        {renderSection('after', t('functionHooks.after'), outputFields)}
+        {visibleError ? <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{visibleError}</bdi></p> : null}
       </div>
     </CreateEditModalShell>
   );

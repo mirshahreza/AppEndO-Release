@@ -216,13 +216,18 @@ const comparePaletteActions = (left: ActionCatalogEntry, right: ActionCatalogEnt
   return leftOrder - rightOrder || left.key.localeCompare(right.key);
 };
 
-export function groupActionsForPalette(actionCatalog: ActionCatalogEntry[], query: string): ActionCatalogGroup[] {
+export function groupActionsForPalette(
+  actionCatalog: ActionCatalogEntry[],
+  query: string,
+  /** The name shown for an Action, so search finds what the operator reads. */
+  nameOf: (actionKey: string) => string = friendlyActionLabel,
+): ActionCatalogGroup[] {
   const catalog = withPaletteStubs(actionCatalog);
   const normalizedQuery = query.trim().toLowerCase();
   const matches = (entry: ActionCatalogEntry) =>
     !normalizedQuery
     || entry.key.toLowerCase().includes(normalizedQuery)
-    || friendlyActionLabel(entry.key).toLowerCase().includes(normalizedQuery)
+    || nameOf(entry.key).toLowerCase().includes(normalizedQuery)
     || paletteActionDescription(entry.key).toLowerCase().includes(normalizedQuery);
 
   const byCategory = new Map<ActionCategory, ActionCatalogEntry[]>();

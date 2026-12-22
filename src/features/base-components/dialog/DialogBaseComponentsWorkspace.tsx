@@ -49,6 +49,7 @@ import {
   BASE_COMPONENTS_CONFIG_SUBSECTION_LABEL_CLASS,
   BASE_COMPONENTS_SPLIT_WORKSPACE_CLASS,
 } from '../baseComponentsConfiguratorLayout';
+import { TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 
 type BodyMode = 'plain' | 'validation' | 'scroll';
 type FooterMode = 'none' | 'auxiliary' | 'action' | 'both';
@@ -224,10 +225,10 @@ function renderActionFooter(preset: ActionPreset, focusPolicy: DialogBaseCompone
           <ChevronLeft className="h-3.5 w-3.5" />
           Previous
         </AppButton>
-        <span className="text-xs font-medium text-slate-500">Step 2 / 4</span>
-        <AppButton intent="secondary" size="sm" autoFocus={focusPolicy === 'primary-action'}>
-          <ChevronRight className="h-3.5 w-3.5" />
+        <span className={`text-xs ${TEXT_MUTED_CLASS}`}>Step 2 / 4</span>
+        <AppButton intent="primary" size="sm" autoFocus={focusPolicy === 'primary-action'}>
           Next
+          <ChevronRight className="h-3.5 w-3.5" />
         </AppButton>
       </>
     );
@@ -301,7 +302,7 @@ const DialogBaseComponentsPreview: React.FC<{
           </FormField>
         ) : null}
         {config.bodyMode === 'validation' ? (
-          <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+          <div className="mb-3 text-xs font-semibold text-rose-600" role="alert">
             Validation failed — fix the highlighted fields before saving.
           </div>
         ) : null}
@@ -321,7 +322,7 @@ const DialogBaseComponentsPreview: React.FC<{
       </DialogBody>
       {config.footerMode === 'auxiliary' || config.footerMode === 'both' ? (
         <DialogFooter variant="auxiliary">
-          <span className="text-xs text-slate-500">Auxiliary footer — hints or navigation</span>
+          <span className="text-xs text-slate-600">Auxiliary footer — hints or navigation</span>
           <span className="text-xs font-semibold text-amber-700">Draft</span>
         </DialogFooter>
       ) : null}

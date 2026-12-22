@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { KeyRound, Loader2, Trash2, Waypoints, X } from 'lucide-react';
+import { KeyRound, Trash2, Waypoints } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
 import type { SchemaObjectDeletePreview } from '../../../shared/api/contracts/data-sources/deleteSchemaObjectPreview';
 import {
-  AppButton,
   ConfirmDialogShell,
   DestructiveConfirmBody,
   UiInput,
 } from '../../../shared/ui';
+import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS, TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
 import { useSchemaObjectDeletePreviewQuery } from '../../../shared/api/queries/data-sources';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import {
-  DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS,
+  DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS,
   resolveExplorerSchemaQuery,
 } from '../lib/explorerObjectKinds';
 import type { DataStudioExplorerObjectRow } from '../types';
@@ -18,126 +21,77 @@ type DeleteSchemaObjectDialogProps = {
   target: DataStudioExplorerObjectRow | null;
   dataSourceId: string | null;
   isSubmitting: boolean;
+  error?: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 };
 
-const formatCount = (value: number): string => value.toLocaleString('en-US');
+const INBOUND_PREVIEW_LIMIT = 6;
 
-const DELETE_PREVIEW_PANEL_MIN_HEIGHT_CLASS = 'min-h-[240px]';
-
-const relationKindLabel = (kind: string): string => {
-  switch (kind) {
-    case 'belongsTo':
-      return 'Belongs to';
-    case 'hasOne':
-      return 'Has one';
-    case 'hasMany':
-      return 'Has many';
-    case 'belongsToMany':
-      return 'Belongs to many';
-    default:
-      return kind;
-  }
+const useCountText = () => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale ?? 'en-US';
+  return (key: string, count: number) => interpolateOperationsTemplate(
+    t(`confirmDelete.schemaObject.${key}`),
+    { count: count.toLocaleString(locale) },
+  );
 };
 
 const DeleteRelationImpactDetails: React.FC<{
-  objectName: string;
   impact: NonNullable<SchemaObjectDeletePreview['relationImpact']>;
-}> = ({ objectName, impact }) => {
+}> = ({ impact }) => {
+  const t = useOptionalCultureT();
+  const countText = useCountText();
   const inboundCount = impact.inboundRefs.length;
-  const hasAny = impact.outboundLogicalCount > 0
-    || inboundCount > 0
-    || impact.willParkStudioMeta
-    || Boolean(impact.edgeModelId);
-
-  if (!hasAny) {
+  if (!impact.edgeModelId && impact.outboundLogicalCount === 0 && inboundCount === 0) {
     return null;
   }
 
+  const inboundPreview = impact.inboundRefs.slice(0, INBOUND_PREVIEW_LIMIT);
+  const remainingInbound = inboundCount - inboundPreview.length;
   const remainingOutbound = Math.max(0, impact.outboundLogicalCount - impact.outboundAliases.length);
-  const inboundPreview = impact.inboundRefs.slice(0, 6);
-  const remainingInbound = Math.max(0, inboundCount - inboundPreview.length);
 
   return (
-    <div className="rounded-lg border border-teal-200 bg-teal-50/70 px-3 py-2.5 text-xs text-teal-950">
-      <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-teal-800">
-        <Waypoints className="h-3 w-3" aria-hidden="true" />
-        Relations cleanup
-      </div>
-      <ul className="flex flex-col gap-1 text-start font-medium leading-snug">
+    <div className={cn('flex flex-col gap-1.5 text-xs', TEXT_DEFAULT_CLASS)}>
+      <p className={cn('flex items-center gap-1.5 text-start font-semibold', TEXT_STRONG_CLASS)}>
+        <Waypoints className="h-3.5 w-3.5 shrink-0 text-teal-600" aria-hidden="true" />
+        {t('confirmDelete.schemaObject.relationsTitle')}
+      </p>
+      <ul className="flex list-disc flex-col gap-1 ps-5 text-start">
         {impact.edgeModelId ? (
           <li>
-            Edge model for
-            {' '}
-            <span className="font-mono font-semibold">{objectName}</span>
-            {' '}
-            will be removed
-            {impact.willParkStudioMeta ? '. Studio Story, tags, and column groups stay with this table name and reattach if you import it again' : ''}
-            .
+            {t(impact.willParkStudioMeta
+              ? 'confirmDelete.schemaObject.edgeModelParked'
+              : 'confirmDelete.schemaObject.edgeModel')}
           </li>
         ) : null}
         {impact.outboundLogicalCount > 0 ? (
           <li>
-            {formatCount(impact.outboundLogicalCount)}
-            {' '}
-            logical relation
-            {impact.outboundLogicalCount === 1 ? '' : 's'}
-            {' '}
-            defined on this model will be deleted
+            {countText('outbound', impact.outboundLogicalCount)}
             {impact.outboundAliases.length > 0 ? (
-              <>
-                {' '}
-                (
-                <span className="font-mono">
-                  {impact.outboundAliases.join(', ')}
-                  {remainingOutbound > 0 ? `, … +${remainingOutbound}` : ''}
-                </span>
-                )
-              </>
+              <span className={cn('mt-0.5 block font-mono break-words', TEXT_SECONDARY_CLASS)}>
+                <bdi>{impact.outboundAliases.join(', ')}</bdi>
+                {remainingOutbound > 0 ? <span className="font-sans"> {countText('more', remainingOutbound)}</span> : null}
+              </span>
             ) : null}
-            .
           </li>
         ) : null}
         {inboundCount > 0 ? (
           <li>
-            {formatCount(inboundCount)}
-            {' '}
-            logical relation
-            {inboundCount === 1 ? '' : 's'}
-            {' '}
-            on other models that reference this table will be removed:
-            <ul className="mt-1 flex flex-col gap-0.5 ps-3 font-normal">
+            {countText('inbound', inboundCount)}
+            <ul className={cn('mt-0.5 flex flex-col gap-0.5 font-mono', TEXT_SECONDARY_CLASS)}>
               {inboundPreview.map((ref) => (
-                <li key={`${ref.peerObjectName}:${ref.as}:${ref.role}`} className="font-mono text-[11px]">
-                  <span className="font-semibold">{ref.peerObjectName}</span>
-                  {'.'}
-                  {ref.as}
-                  <span className="text-teal-800/80">
-                    {' '}
-                    (
-                    {relationKindLabel(ref.kind)}
-                    {ref.role === 'through' ? ' · through' : ''}
-                    )
-                  </span>
+                <li key={`${ref.peerObjectName}:${ref.as}:${ref.role}`} className="break-words">
+                  <bdi>{`${ref.peerObjectName}.${ref.as}`}</bdi>
                 </li>
               ))}
               {remainingInbound > 0 ? (
-                <li className="text-teal-800/70">
-                  … and
-                  {' '}
-                  {remainingInbound}
-                  {' '}
-                  more
-                </li>
+                <li className="font-sans">{countText('more', remainingInbound)}</li>
               ) : null}
             </ul>
           </li>
         ) : null}
       </ul>
-      <p className="mt-2 text-start text-[11px] font-medium text-teal-900/90">
-        Confirming delete will apply this cleanup automatically.
-      </p>
     </div>
   );
 };
@@ -146,104 +100,61 @@ const DeletePreviewDetails: React.FC<{
   target: DataStudioExplorerObjectRow;
   preview: SchemaObjectDeletePreview;
 }> = ({ target, preview }) => {
-  const isTable = target.objectKind === 'TABLE';
-  const isView = target.objectKind === 'VIEW';
-  const fieldLabel = target.objectKind === 'STORED_PROCEDURE' || target.objectKind === 'SCALAR_FUNCTION' || target.objectKind === 'TABLE_VALUED_FUNCTION'
-    ? 'Parameters'
-    : 'Columns';
+  const t = useOptionalCultureT();
+  const countText = useCountText();
+  const hasColumns = target.objectKind === 'TABLE' || target.objectKind === 'VIEW';
   const remainingFieldCount = Math.max(0, preview.totalFieldCount - preview.fields.length);
 
   return (
-    <div className="flex flex-col gap-3 text-xs text-slate-600">
-      {isTable && preview.rowCount !== null ? (
-        <div className="flex flex-col gap-1 text-start font-medium text-rose-700">
-          <p>
-            This table contains {formatCount(preview.rowCount)} row{preview.rowCount === 1 ? '' : 's'}.
-          </p>
-          <p>All data will be permanently removed.</p>
-        </div>
+    <div className={cn('flex flex-col gap-3 text-xs', TEXT_SECONDARY_CLASS)}>
+      {target.objectKind === 'TABLE' && preview.rowCount !== null ? (
+        <p className="text-start font-semibold text-rose-700">{countText('tableRows', preview.rowCount)}</p>
+      ) : null}
+      {target.objectKind === 'VIEW' && preview.rowCount !== null ? (
+        <p className="text-start">{countText('viewRows', preview.rowCount)}</p>
       ) : null}
 
-      {isView && preview.rowCount !== null ? (
-        <p className="text-start font-medium text-rose-700">
-          This view currently resolves to {formatCount(preview.rowCount)} row{preview.rowCount === 1 ? '' : 's'}.
-        </p>
-      ) : null}
-
-      {preview.relationImpact ? (
-        <DeleteRelationImpactDetails
-          objectName={target.name}
-          impact={preview.relationImpact}
-        />
-      ) : null}
+      {preview.relationImpact ? <DeleteRelationImpactDetails impact={preview.relationImpact} /> : null}
 
       {preview.totalFieldCount > 0 ? (
         <div className="flex flex-col gap-1.5">
-          <p className="text-start text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            {fieldLabel} ({preview.totalFieldCount})
+          <p className={cn('text-start font-semibold', TEXT_STRONG_CLASS)}>
+            {countText(hasColumns ? 'columns' : 'parameters', preview.totalFieldCount)}
           </p>
           <ul className="flex flex-col gap-1">
             {preview.fields.map((field) => (
-              <li
-                key={field.name}
-                className="flex items-center gap-2 font-mono text-[11px] text-slate-700"
-              >
-                <span className="min-w-0 truncate font-semibold">{field.name}</span>
-                <span className="shrink-0 text-slate-400">·</span>
-                <span className="min-w-0 truncate text-slate-500">{field.dataType}</span>
+              <li key={field.name} className={cn('flex min-w-0 items-center gap-2 font-mono', TEXT_DEFAULT_CLASS)}>
+                <bdi className="min-w-0 truncate font-semibold">{field.name}</bdi>
+                <bdi className={cn('min-w-0 truncate', TEXT_MUTED_CLASS)}>{field.dataType}</bdi>
                 {field.isPrimaryKey ? (
-                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-50 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-700">
-                    <KeyRound className="h-2.5 w-2.5" />
-                    PK
+                  <span className="inline-flex shrink-0 items-center gap-1 font-sans font-semibold text-amber-700">
+                    <KeyRound className="h-3 w-3" aria-hidden />
+                    {t('confirmDelete.schemaObject.primaryKey')}
                   </span>
                 ) : null}
               </li>
             ))}
           </ul>
           {remainingFieldCount > 0 ? (
-            <p className="text-start font-mono text-[11px] text-slate-400">
-              … and {remainingFieldCount} more
-            </p>
+            <p className={cn('text-start', TEXT_MUTED_CLASS)}>{countText('more', remainingFieldCount)}</p>
           ) : null}
         </div>
       ) : (
-        <p className="text-start text-slate-500">No fields were found for this object.</p>
+        <p className={cn('text-start', TEXT_MUTED_CLASS)}>{t('confirmDelete.schemaObject.noFields')}</p>
       )}
     </div>
   );
 };
 
-const DeletePreviewPanel: React.FC<{
-  target: DataStudioExplorerObjectRow;
-  isLoading: boolean;
-  preview: SchemaObjectDeletePreview | null;
-  previewError: string | null;
-}> = ({ target, isLoading, preview, previewError }) => (
-  <div className={`flex flex-col gap-3 ${DELETE_PREVIEW_PANEL_MIN_HEIGHT_CLASS}`}>
-    {isLoading ? (
-      <p className="text-start text-xs text-slate-500">Loading object details…</p>
-    ) : null}
-
-    {!isLoading && previewError ? (
-      <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-        <p>Could not load row count and column preview. You can still confirm deletion by typing the object name below.</p>
-        <p className="mt-1">{previewError}</p>
-      </div>
-    ) : null}
-
-    {!isLoading && !previewError && preview ? (
-      <DeletePreviewDetails target={target} preview={preview} />
-    ) : null}
-  </div>
-);
-
 export const DeleteSchemaObjectDialog: React.FC<DeleteSchemaObjectDialogProps> = ({
   target,
   dataSourceId,
   isSubmitting,
+  error = null,
   onCancel,
   onConfirm,
 }) => {
+  const t = useOptionalCultureT();
   const [confirmName, setConfirmName] = useState('');
 
   const schemaQuery = useMemo(
@@ -267,44 +178,29 @@ export const DeleteSchemaObjectDialog: React.FC<DeleteSchemaObjectDialogProps> =
     return null;
   }
 
-  const objectKindSingularLabel = DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABELS[target.objectKind];
-  const nameMatches = confirmName.trim() === target.name;
-  const isLoadingPreview = previewQuery.isLoading && !previewQuery.data;
+  const kind = t(DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS[target.objectKind]).toLowerCase();
+  const kindText = (key: string) => interpolateOperationsTemplate(t(key), { kind });
+  const title = kindText('confirmDelete.schemaObject.title');
+  const typeNameLabel = kindText('confirmDelete.typeObjectName');
   const preview = previewQuery.data?.preview ?? null;
-  const previewError = previewQuery.data?.error
-    ?? (previewQuery.error instanceof Error ? previewQuery.error.message : null);
-  const canConfirmDelete = nameMatches && !isSubmitting;
+  const isLoadingPreview = previewQuery.isLoading && !previewQuery.data;
+  const previewFailed = Boolean(previewQuery.data?.error ?? previewQuery.error);
 
   return (
     <ConfirmDialogShell
-      size="maximized"
-      title={`Delete ${objectKindSingularLabel.toLowerCase()}`}
+      size="lg"
+      title={title}
       icon={<Trash2 className="h-4 w-4" />}
-      confirmIntent="destructive"
-      showCloseButton={!isSubmitting}
-      closeOnEscape={!isSubmitting}
-      onClose={isSubmitting ? () => undefined : onCancel}
-      onBackdropClick={isSubmitting ? () => undefined : onCancel}
-      subtitle={(
-        <div className="flex w-full min-w-0 flex-col gap-0.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700/80">
-            {objectKindSingularLabel}
-            {' '}
-            to delete
-          </span>
-          <span className="truncate font-mono text-base font-bold leading-tight text-rose-600">
-            {target.name}
-          </span>
-        </div>
-      )}
-      subtitleTone="muted"
+      onClose={onCancel}
+      onConfirm={onConfirm}
+      confirmLabel={title}
+      confirmDisabled={confirmName.trim() !== target.name}
+      isConfirming={isSubmitting}
+      confirmingLabel={t('actions.deleting')}
+      error={error}
       auxiliaryFooter={(
         <div className="flex w-full min-w-0 flex-col gap-[2px]">
-          <label className="block ps-[4px] text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            {target.objectKind === 'TABLE'
-              ? 'Type the table name to confirm'
-              : `Type the ${objectKindSingularLabel.toLowerCase()} name to confirm`}
-          </label>
+          <label className={cn('block ps-[4px] text-xs font-semibold', TEXT_SECONDARY_CLASS)}>{typeNameLabel}</label>
           <UiInput
             size="sm"
             aiAssist={false}
@@ -312,57 +208,32 @@ export const DeleteSchemaObjectDialog: React.FC<DeleteSchemaObjectDialogProps> =
             value={confirmName}
             onChange={(event) => setConfirmName(event.target.value)}
             placeholder={target.name}
-            ariaLabel={`Type ${objectKindSingularLabel.toLowerCase()} name to confirm deletion`}
+            ariaLabel={typeNameLabel}
             className="font-mono"
-            autoFocus
             disabled={isSubmitting}
           />
-          <p className="ps-[4px] text-[10px] font-medium text-slate-500">
-            Enter
-            {' '}
-            <span className="font-mono font-semibold text-slate-700">{target.name}</span>
-            {' '}
-            exactly.
-          </p>
+          <p className={cn('ps-[4px] text-xs', TEXT_SECONDARY_CLASS)}>{t('confirmDelete.nameMustMatch')}</p>
         </div>
-      )}
-      footer={(
-        <>
-          <AppButton intent="cancel" size="sm" disabled={isSubmitting} onClick={onCancel}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
-          </AppButton>
-          <AppButton
-            intent="destructive"
-            size="sm"
-            disabled={isSubmitting || !canConfirmDelete}
-            onClick={() => { void onConfirm(); }}
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Deleting…
-              </>
-            ) : (
-              <>
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete
-              </>
-            )}
-          </AppButton>
-        </>
       )}
     >
       <DestructiveConfirmBody
-        question={`Permanently delete this ${objectKindSingularLabel.toLowerCase()}?`}
-        warning="This removes the object from the database, its Edge model, and related logical relations (including references from other models). This action cannot be undone."
+        question={kindText('confirmDelete.schemaObject.question')}
+        warning={t('confirmDelete.schemaObject.warning')}
+        entityName={target.name}
         extra={(
-          <DeletePreviewPanel
-            target={target}
-            isLoading={isLoadingPreview}
-            preview={preview}
-            previewError={previewError}
-          />
+          <div className={cn('mt-1 flex flex-col gap-3', isLoadingPreview && 'min-h-32')}>
+            {isLoadingPreview ? (
+              <p className={cn('text-start text-xs', TEXT_MUTED_CLASS)}>{t('confirmDelete.schemaObject.loading')}</p>
+            ) : null}
+            {!isLoadingPreview && previewFailed ? (
+              <p className="text-start text-xs font-semibold text-amber-800">
+                {t('confirmDelete.schemaObject.previewFailed')}
+              </p>
+            ) : null}
+            {!isLoadingPreview && !previewFailed && preview ? (
+              <DeletePreviewDetails target={target} preview={preview} />
+            ) : null}
+          </div>
         )}
       />
     </ConfirmDialogShell>

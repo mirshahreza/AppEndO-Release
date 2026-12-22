@@ -29,6 +29,7 @@ import { getEnabledCulturePackIds } from '../../core/culture/CultureRegistry';
 import { BUILTIN_CULTURE_PACK_IDS } from '../../shared/api/contracts/platform/cultures';
 import { getPublicPortalExtension } from './clientVerticalExtension';
 import { resolveMountCulture } from '../../core/culture/MountCultureResolver';
+import { NESTED_EDITOR_DEEP_LINK_MODES } from '../../shared/routing/nestedEditorDeepLink';
 
 function bindingMergePriority(binding: PlatformRouteBinding): number {
   if (binding.source === EXPERIENCE_ROUTE_SOURCE) {
@@ -804,93 +805,6 @@ function resolveIdeaFoundryListBindingFallback(
     ?? bindings[0];
 }
 
-function myWorkbooksBindingsForMount(
-  config: PlatformRuntimeConfig,
-  mountId: string,
-): PlatformRouteBinding[] {
-  return getBindingsForMount(config, mountId).filter(
-    (binding) => binding.enabled && binding.pageKey === 'my-workbooks',
-  );
-}
-
-/** Nested My Workbooks editor URLs when the live binding is still exact `my-workbooks`. */
-function isMyWorkbooksEditRemainder(normalized: string): boolean {
-  return normalized === 'my-workbooks/edit'
-    || normalized.startsWith('my-workbooks/edit/')
-    || normalized === `${STUDIO_PORTAL_SEGMENT}/my-workbooks/edit`
-    || normalized.startsWith(`${STUDIO_PORTAL_SEGMENT}/my-workbooks/edit/`);
-}
-
-function isMyWorkbooksListRemainder(normalized: string): boolean {
-  return normalized === 'my-workbooks'
-    || normalized === `${STUDIO_PORTAL_SEGMENT}/my-workbooks`;
-}
-
-function resolveMyWorkbooksEditorBindingFallback(
-  config: PlatformRuntimeConfig,
-  mountId: string,
-  normalized: string,
-): PlatformRouteBinding | undefined {
-  if (!isMyWorkbooksEditRemainder(normalized)) {
-    return undefined;
-  }
-
-  const bindings = myWorkbooksBindingsForMount(config, mountId);
-
-  return bindings.find((binding) => binding.routePattern === 'my-workbooks/edit/*')
-    ?? bindings.find((binding) => binding.routePattern === 'my-workbooks/*')
-    ?? bindings.find((binding) => binding.routePattern === `${STUDIO_PORTAL_SEGMENT}/my-workbooks/edit/*`)
-    ?? bindings.find((binding) => binding.routePattern === `${STUDIO_PORTAL_SEGMENT}/my-workbooks/*`)
-    ?? bindings[0];
-}
-
-/** List URL when boot sync collapsed the exact list binding onto the edit splat. */
-function resolveMyWorkbooksListBindingFallback(
-  config: PlatformRuntimeConfig,
-  mountId: string,
-  normalized: string,
-): PlatformRouteBinding | undefined {
-  if (!isMyWorkbooksListRemainder(normalized)) {
-    return undefined;
-  }
-
-  const bindings = myWorkbooksBindingsForMount(config, mountId);
-
-  return bindings.find((binding) => binding.routePattern === 'my-workbooks')
-    ?? bindings.find((binding) => binding.routePattern === 'my-workbooks/*')
-    ?? bindings.find((binding) => binding.routePattern === `${STUDIO_PORTAL_SEGMENT}/my-workbooks`)
-    ?? bindings.find((binding) => binding.routePattern === `${STUDIO_PORTAL_SEGMENT}/my-workbooks/*`)
-    ?? bindings[0];
-}
-
-/** Nested Workbooks editor URLs when the live binding is still exact `workbooks`. */
-function isWorkbooksEditRemainder(normalized: string): boolean {
-  return normalized === 'workbooks/edit'
-    || normalized.startsWith('workbooks/edit/')
-    || normalized === `${STUDIO_PORTAL_SEGMENT}/workbooks/edit`
-    || normalized.startsWith(`${STUDIO_PORTAL_SEGMENT}/workbooks/edit/`);
-}
-
-function resolveWorkbooksEditorBindingFallback(
-  config: PlatformRuntimeConfig,
-  mountId: string,
-  normalized: string,
-): PlatformRouteBinding | undefined {
-  if (!isWorkbooksEditRemainder(normalized)) {
-    return undefined;
-  }
-
-  const bindings = getBindingsForMount(config, mountId).filter(
-    (binding) => binding.enabled && binding.pageKey === 'workbooks',
-  );
-
-  return bindings.find((binding) => binding.routePattern === 'workbooks/edit/*')
-    ?? bindings.find((binding) => binding.routePattern === 'workbooks/*')
-    ?? bindings.find((binding) => binding.routePattern === `${STUDIO_PORTAL_SEGMENT}/workbooks/edit/*`)
-    ?? bindings.find((binding) => binding.routePattern === `${STUDIO_PORTAL_SEGMENT}/workbooks/*`)
-    ?? bindings[0];
-}
-
 /** Nested Data Sources URLs (`…/questions/{id}`) when the live binding is still exact `data-sources`. */
 function resolveDataSourcesNestedBindingFallback(
   config: PlatformRuntimeConfig,
@@ -1005,11 +919,38 @@ export function resolveRouteBindingForPortalRemainder(
     }
   }
 
-  return resolveDataSourcesNestedBindingFallback(config, mountId, normalized)
+  return resolveNestedEditorListBindingFallback(config, mountId, normalized)
+    ?? resolveDataSourcesNestedBindingFallback(config, mountId, normalized)
     ?? resolveWorkflowsDesignerBindingFallback(config, mountId, normalized)
-    ?? resolveWorkbooksEditorBindingFallback(config, mountId, normalized)
-    ?? resolveMyWorkbooksEditorBindingFallback(config, mountId, normalized)
-    ?? resolveMyWorkbooksListBindingFallback(config, mountId, normalized)
     ?? resolveIdeaFoundryEditorBindingFallback(config, mountId, normalized)
     ?? resolveIdeaFoundryListBindingFallback(config, mountId, normalized);
+}
+
+function nestedEditorListRemainder(normalized: string): string | null {
+  const parts = normalized.split('/').filter(Boolean);
+  const start = parts[0] === STUDIO_PORTAL_SEGMENT ? 1 : 0;
+  const rest = parts.slice(start);
+  for (let index = rest.length - 2; index >= 0; index -= 1) {
+    if (!NESTED_EDITOR_DEEP_LINK_MODES.includes(rest[index] as (typeof NESTED_EDITOR_DEEP_LINK_MODES)[number])) {
+      continue;
+    }
+    const list = rest.slice(0, index).join('/');
+    return list || null;
+  }
+  return null;
+}
+
+/** `{list}/edit/{slug}` and `{list}/view/{slug}` reuse the list page module when no splat binding exists. */
+function resolveNestedEditorListBindingFallback(
+  config: PlatformRuntimeConfig,
+  mountId: string,
+  normalized: string,
+): PlatformRouteBinding | undefined {
+  const listRemainder = nestedEditorListRemainder(normalized);
+  if (!listRemainder) {
+    return undefined;
+  }
+
+  return resolveRouteBindingForRelativePath(config, mountId, listRemainder)
+    ?? resolveRouteBindingForRelativePath(config, mountId, toPortalRoutePattern(listRemainder));
 }

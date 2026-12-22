@@ -8,7 +8,15 @@ import {
   useResumeDbEnrichmentRunMutation,
 } from '../../../shared/api/queries/dbEnrichment';
 import { useCultureT } from '../../../core/culture/CultureContext';
-import { AppButton, AppTableGrid, QueryErrorPanel, showAppFeedbackToast } from '../../../shared/ui';
+import {
+  AppButton,
+  AppTableGrid,
+  QueryErrorPanel,
+  showAppFeedbackToast,
+  TEXT_MUTED_CLASS,
+  TYPE_CAPTION_CLASS,
+  TYPE_IDENTIFIER_CLASS,
+} from '../../../shared/ui';
 import type { AppTableGridColumnDef } from '../../../shared/lib/appTableGridQuery';
 import { cn } from '../../../lib/utils';
 import {
@@ -71,7 +79,7 @@ export const DbEnrichmentRunsTab: React.FC<DbEnrichmentRunsTabProps> = ({ dataSo
       renderCell: (run) => (
         <span className="inline-flex items-center gap-1.5">
           <span className={`${BADGE_BASE_CLASS} ${RUN_STATUS_BADGE_CLASS[run.status]}`}>{t(RUN_STATUS_LABEL_KEY[run.status])}</span>
-          {isActive(run) && run.stage ? <span className="text-[10px] text-slate-500">{t(RUN_STAGE_LABEL_KEY[run.stage])}</span> : null}
+          {isActive(run) && run.stage ? <span className={`${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{t(RUN_STAGE_LABEL_KEY[run.stage])}</span> : null}
         </span>
       ),
     },
@@ -88,7 +96,7 @@ export const DbEnrichmentRunsTab: React.FC<DbEnrichmentRunsTabProps> = ({ dataSo
       width: 130,
       card: { role: 'field', label: t('dbEnrichment.runs.column.model') },
       renderCell: (run) => (
-        <span className="truncate font-mono text-[11px] text-slate-600">{run.modelId ?? t('dbEnrichment.runs.noModel')}</span>
+        <span className={`truncate ${TYPE_IDENTIFIER_CLASS}`}>{run.modelId ?? t('dbEnrichment.runs.noModel')}</span>
       ),
     },
     {
@@ -185,7 +193,7 @@ export const DbEnrichmentRunsTab: React.FC<DbEnrichmentRunsTabProps> = ({ dataSo
             <DbEnrichmentStopRunButton key={selectedRun.id} className="self-start" dataSourceId={dataSource.id} runId={selectedRun.id} />
           ) : null}
           {selectedRun.resumedFromRunId ? (
-            <p className="text-[11px] text-slate-500">{t('dbEnrichment.runs.resumesRun').replace('{id}', String(selectedRun.resumedFromRunId))}</p>
+            <p className={`${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{t('dbEnrichment.runs.resumesRun').replace('{id}', String(selectedRun.resumedFromRunId))}</p>
           ) : null}
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('dbEnrichment.usage.title')}</p>
@@ -202,7 +210,7 @@ export const DbEnrichmentRunsTab: React.FC<DbEnrichmentRunsTabProps> = ({ dataSo
           {selectedRun.progressLog.length > 0 ? (
             <div className="min-h-0">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('dbEnrichment.runs.log')}</p>
-              <div className="mt-1 max-h-80 overflow-y-auto rounded-md border border-slate-100 bg-slate-50 px-2 py-1.5 font-mono text-[11px] leading-relaxed text-slate-600" dir="ltr">
+              <div className={`mt-1 max-h-80 overflow-y-auto rounded-md border border-slate-100 bg-slate-50 px-2 py-1.5 ${TYPE_IDENTIFIER_CLASS} leading-relaxed`} dir="ltr">
                 {selectedRun.progressLog.map((entry, index) => (
                   <div key={`${entry.at}-${index}`}>{entry.message}</div>
                 ))}

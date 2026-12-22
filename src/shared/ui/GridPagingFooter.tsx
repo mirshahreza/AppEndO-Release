@@ -141,7 +141,7 @@ function FooterMoreMenu({ ariaLabel, children }: FooterMoreMenuProps) {
       </NativeButton>
       {isOpen ? (
         <div
-          className="absolute bottom-full end-0 z-20 mb-1 flex min-w-[10rem] flex-col gap-2 rounded-md border border-slate-200 bg-white p-2.5 shadow-md"
+          className="absolute bottom-full start-0 z-20 mb-1 flex min-w-[10rem] flex-col gap-2 rounded-md border border-slate-200 bg-white p-2.5 shadow-md"
           role="menu"
           aria-label={ariaLabel}
         >

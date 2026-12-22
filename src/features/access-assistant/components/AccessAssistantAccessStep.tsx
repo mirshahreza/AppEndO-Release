@@ -1,6 +1,9 @@
 import React from 'react';
 import { Check } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import type { AccessAssistantSurfaceContext } from '../../../shared/api/contracts/access-assistant/types';
+import { TEXT_MUTED_CLASS, TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
+import { cn } from '../../../lib/utils';
 import {
   ACCESS_ASSISTANT_PICKER_LIST_CLASS,
   ACCESS_ASSISTANT_SECTION_TITLE_CLASS,
@@ -37,7 +40,10 @@ export const AccessAssistantAccessStep: React.FC<AccessAssistantAccessStepProps>
   allowedMap,
   onToggleAllowed,
   disabled = false,
-}) => (
+}) => {
+  const t = useOptionalCultureT();
+
+  return (
   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-1">
     <div className={ACCESS_ASSISTANT_SURFACE_GRID_CLASS}>
       {surfaces.map((surface) => (
@@ -55,7 +61,7 @@ export const AccessAssistantAccessStep: React.FC<AccessAssistantAccessStepProps>
                     type="button"
                     disabled={rowDisabled}
                     aria-pressed={allowed}
-                    aria-label={`${title} — ${allowed ? 'allowed' : 'not allowed'}`}
+                    aria-label={`${title}: ${t(allowed ? 'accessAssistant.access.allowed' : 'accessAssistant.access.notAllowed')}`}
                     onClick={() => {
                       if (rowDisabled) {
                         return;
@@ -65,17 +71,17 @@ export const AccessAssistantAccessStep: React.FC<AccessAssistantAccessStepProps>
                     className={resolveAccessAssistantPickerRowClass(allowed, rowDisabled)}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium text-slate-800">{title}</span>
+                      <span className={cn('block text-sm font-semibold', TEXT_STRONG_CLASS)}><bdi>{title}</bdi></span>
                       {subtitle ? (
-                        <span className="mt-0.5 block truncate text-xs text-slate-500">{subtitle}</span>
+                        <span className={cn('mt-0.5 block truncate text-xs', TEXT_MUTED_CLASS)}><bdi>{subtitle}</bdi></span>
                       ) : null}
                       <span className="mt-1.5 flex min-w-0 items-center gap-2">
                         <span className={resolveAccessAssistantHttpMethodBadgeClass(fn.method)}>
                           {fn.method.toUpperCase()}
                         </span>
-                        <span className="min-w-0 truncate font-mono text-[10px] text-slate-400">
+                        <bdi dir="ltr" className={cn('min-w-0 truncate font-mono text-xs', TEXT_MUTED_CLASS)}>
                           {fn.path}
-                        </span>
+                        </bdi>
                       </span>
                     </span>
                     {allowed ? (
@@ -92,4 +98,5 @@ export const AccessAssistantAccessStep: React.FC<AccessAssistantAccessStepProps>
       ))}
     </div>
   </div>
-);
+  );
+};

@@ -218,7 +218,7 @@
   "endo.proposalOutcomes.reasons": "دلیل‌های رد",
   "endo.proposalOutcomes.recent": "آخرین ردها",
   "endo.proposalOutcomes.rejected": "بازگردانده بعد از اعمال",
-  "endo.proposalOutcomes.session": "گفتگوی #{id}",
+  "endo.proposalOutcomes.session": "گفتگوی {id}",
   "endo.proposalOutcomes.title": "نتیجهٔ پیشنهادهای AppEndO",
   "endo.proposalOutcomes.window": "بازهٔ زمانی",
   "endo.proposalReject.menuTrigger": "رد با ذکر دلیل",

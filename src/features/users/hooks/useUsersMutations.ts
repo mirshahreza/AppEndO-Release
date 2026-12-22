@@ -1,7 +1,9 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { useOptionalCulture } from '../../../core/culture/CultureContext';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { CULTURE_ACTION_FALLBACK_LABELS } from '../../../core/culture/cultureShellKeys';
 import {
   type UserRecord,
@@ -19,6 +21,7 @@ import {
   fetchUserAttributes,
   useUpdateUserAttributesMutation,
 } from '../../../shared/api/queries/attributeValues';
+import { USER_PASSWORD_MISMATCH, USER_PASSWORD_TOO_SHORT } from '../../../shared/ui/userAdminPasswordModals';
 import { EMPTY_FORM } from '../constants';
 import { normalizeRoleSelection, userHasAdminRole, canDeleteUserRecord } from '../utils';
 import { validateMembershipForm } from '../userFormValidation';
@@ -33,6 +36,10 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const culture = useOptionalCulture();
+  const t = useOptionalCultureT();
+  const [lockUserError, setLockUserError] = useState<string | null>(null);
+  const [isSavingAttributes, setIsSavingAttributes] = useState(false);
+  const [deleteUserError, setDeleteUserError] = useState<string | null>(null);
   const toastText = (key: string) => (
     culture?.ready ? culture.t(key) : CULTURE_ACTION_FALLBACK_LABELS[key] ?? key
   );
@@ -120,11 +127,11 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
       } else {
         setFormError(
           (typeof data.error === 'string' ? data.error : undefined)
-            ?? (response.status === 413 ? 'Uploaded image is too large.' : 'Failed to create user.'),
+            ?? t(response.status === 413 ? 'users.form.imageTooLarge' : 'users.create.failed'),
         );
       }
-    } catch {
-      setFormError('Network error.');
+    } catch (error) {
+      setFormError(formatDeleteErrorMessage(error, t, 'users.create.failed'));
     }
   };
 
@@ -183,11 +190,11 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
       } else {
         setEditError(
           (typeof data.error === 'string' ? data.error : undefined)
-            ?? (response.status === 413 ? 'Uploaded image is too large.' : 'Failed to update profile.'),
+            ?? t(response.status === 413 ? 'users.form.imageTooLarge' : 'users.form.saveFailed'),
         );
       }
-    } catch {
-      setEditError('Network error.');
+    } catch (error) {
+      setEditError(formatDeleteErrorMessage(error, t, 'users.form.saveFailed'));
     }
   };
 
@@ -197,7 +204,7 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
     setEditError(null);
     const roles = normalizeRoleSelection(editFormRef.current.roles);
     try {
-      const { data, response } = await updateUserRolesMutation.mutateAsync({
+      const { data } = await updateUserRolesMutation.mutateAsync({
         userId: editingUser.id,
         payload: {
           roles,
@@ -211,26 +218,27 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
       } else {
         setEditError(
           (typeof data.error === 'string' ? data.error : undefined)
-            ?? `Failed to update roles (HTTP ${response.status}).`,
+            ?? t('users.roles.saveFailed'),
         );
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Network error.';
-      setEditError(message);
+      setEditError(formatDeleteErrorMessage(error, t, 'users.roles.saveFailed'));
     }
   }, [
     cancelEdit,
     editingUser,
     setEditError,
     showToast,
+    t,
     toastText,
     updateUserRolesMutation,
   ]);
 
   const saveUserAttributes = async () => {
-    if (!editingUser) return;
+    if (!editingUser || isSavingAttributes) return;
 
     setEditError(null);
+    setIsSavingAttributes(true);
     try {
       const userId = Number(editingUser.id);
       const attributesData = await fetchUserAttributes(userId);
@@ -242,21 +250,23 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
         cancelEdit();
         showToast('success', toastText('feedback.attributesUpdated'));
       } else {
-        setEditError(typeof data.error === 'string' ? data.error : 'Failed to update attributes.');
+        setEditError(typeof data.error === 'string' ? data.error : t('users.attributes.saveFailed'));
       }
     } catch (error) {
-      setEditError(error instanceof Error ? error.message : 'Network error.');
+      setEditError(formatDeleteErrorMessage(error, t, 'users.attributes.saveFailed'));
+    } finally {
+      setIsSavingAttributes(false);
     }
   };
 
   const submitChangePassword = async () => {
     if (!changePasswordUser) return;
     if (newPassword.length < 8) {
-      setChangePasswordError('Password must be at least 8 characters.');
+      setChangePasswordError(USER_PASSWORD_TOO_SHORT);
       return;
     }
     if (newPassword !== confirmPassword) {
-      setChangePasswordError('Passwords do not match.');
+      setChangePasswordError(USER_PASSWORD_MISMATCH);
       return;
     }
 
@@ -272,10 +282,10 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
         setConfirmPassword('');
         showToast('success', toastText('feedback.passwordChanged'));
       } else {
-        setChangePasswordError(typeof data.error === 'string' ? data.error : 'Failed to change password.');
+        setChangePasswordError(typeof data.error === 'string' ? data.error : t('users.changePassword.failed'));
       }
-    } catch {
-      setChangePasswordError('Network error.');
+    } catch (error) {
+      setChangePasswordError(formatDeleteErrorMessage(error, t, 'users.changePassword.failed'));
     }
   };
 
@@ -287,12 +297,12 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
       const { data } = await resetPasswordMutation.mutateAsync(resetPasswordUser.id);
       if (data.success) {
         setResetPasswordUser(null);
-        showToast('success', 'Password reset initiated. New random password was generated and sent by system.');
+        showToast('success', t('users.resetPassword.done'));
       } else {
-        setResetError(typeof data.error === 'string' ? data.error : 'Failed to reset password.');
+        setResetError(typeof data.error === 'string' ? data.error : t('users.resetPassword.failed'));
       }
-    } catch {
-      setResetError('Network error.');
+    } catch (error) {
+      setResetError(formatDeleteErrorMessage(error, t, 'users.resetPassword.failed'));
     }
   };
 
@@ -302,11 +312,13 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
     try {
       const ok = await loginAs(user.id);
       if (ok) {
-        showToast('success', `Logged in as ${user.email}.`);
+        showToast('success', interpolateOperationsTemplate(t('users.loginAs.done'), { user: user.email }));
         navigate('/');
       } else {
-        showToast('error', 'Login as failed.');
+        showToast('error', t('users.loginAs.failed'));
       }
+    } catch (error) {
+      showToast('error', formatDeleteErrorMessage(error, t, 'users.loginAs.failed'));
     } finally {
       setIsLoggingInAs(null);
     }
@@ -317,11 +329,12 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
 
     if (!canDeleteUserRecord(deleteUser)) {
       setDeleteUser(null);
-      showToast('error', 'ADMIN users cannot be deleted.');
+      showToast('error', t('users.delete.adminBlocked'));
       return;
     }
 
     const userId = deleteUser.id;
+    setDeleteUserError(null);
     try {
       const { data } = await deleteUserMutation.mutateAsync({
         userId,
@@ -331,17 +344,18 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
         },
       });
       if (!data.success) {
-        showToast('error', typeof data.error === 'string' ? data.error : 'Could not delete user.');
+        setDeleteUserError(typeof data.error === 'string' && data.error.trim() ? data.error : t('confirmDelete.failed'));
         return;
       }
       setDeleteUser(null);
       showToast('success', toastText('feedback.userDeleted'));
-    } catch {
-      showToast('error', toastText('feedback.networkError'));
+    } catch (error) {
+      setDeleteUserError(formatDeleteErrorMessage(error, t));
     }
   };
 
   const handleToggleLocked = (user: UserRecord) => {
+    setLockUserError(null);
     setLockConfirmUser(user);
   };
 
@@ -349,6 +363,7 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
     if (!lockConfirmUser) return;
 
     const nextLocked = !lockConfirmUser.locked;
+    setLockUserError(null);
     try {
       const { data } = await setUserLockedMutation.mutateAsync({
         userId: lockConfirmUser.id,
@@ -360,17 +375,17 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
         setLockConfirmUser(null);
         showToast('success', nextLocked ? toastText('feedback.userLocked') : toastText('feedback.userUnlocked'));
       } else {
-        showToast('error', typeof data.error === 'string' ? data.error : 'Could not update locked state.');
+        setLockUserError(typeof data.error === 'string' && data.error.trim() ? data.error : t('users.lockFailed'));
       }
-    } catch {
-      showToast('error', toastText('feedback.networkError'));
+    } catch (error) {
+      setLockUserError(formatDeleteErrorMessage(error, t, 'users.lockFailed'));
     }
   };
 
   const isEditSaving =
     updateUserProfileMutation.isPending
     || updateUserRolesMutation.isPending
-    || updateUserAttributesMutation.isPending;
+    || isSavingAttributes;
 
   return {
     handleCreate,
@@ -391,7 +406,12 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
     openEditProfile,
     openEditRoles,
     openEditAttributes,
-    setDeleteUser: wrapRequestDelete(setDeleteUser),
+    setDeleteUser: wrapRequestDelete((user) => {
+      setDeleteUserError(null);
+      setDeleteUser(user);
+    }),
+    deleteUserError,
+    lockUserError,
     deleteUserMutation,
   };
 }

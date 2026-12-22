@@ -37,6 +37,8 @@ export type BindingHealthSummary = {
   submitEndpoint?: string;
   mappedFieldCount: number;
   totalFieldCount: number;
+  /** False for grids: columns are not mapped to inputs, so a mapped count means nothing. */
+  countsFieldMappings?: boolean;
   issues: BindingDiagnosticIssue[];
 };
 
@@ -208,6 +210,7 @@ export const collectNodeBindingHealth = (
       loadEndpoint: listEndpoint,
       mappedFieldCount: 0,
       totalFieldCount: dataSource.fields.length,
+      countsFieldMappings: false,
       issues,
     };
   }

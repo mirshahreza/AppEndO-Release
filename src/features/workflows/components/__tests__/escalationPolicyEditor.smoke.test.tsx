@@ -31,13 +31,13 @@ const workItemNode = (overrides: Partial<WorkflowNode> = {}): WorkflowNode => ({
 describe('EscalationPolicyEditor (HWF-2.3) — first-ever Designer UI for WorkItemEscalationPolicy', () => {
   it('shows "no escalation steps" when the policy is unset', () => {
     render(<NodeKindForm node={workItemNode()} model={model} definitionId={1} actionCatalog={[]} onChange={() => {}} />);
-    expect(screen.getByText(/No escalation steps/)).toBeInTheDocument();
+    expect(screen.getByText(/No steps yet/)).toBeInTheDocument();
   });
 
   it('adding a step defaults to a NOTIFY reminder and the UI reflects it after re-render', () => {
     render(<ControlledHarness initialNode={workItemNode()} model={model} />);
     fireEvent.click(screen.getByText('Add step'));
-    expect(screen.getByText('Reminder (no state change)')).toBeInTheDocument();
+    expect(screen.getByText('Reminder')).toBeInTheDocument();
   });
 
   it('an existing REASSIGN_ROLE step is labeled Escalation, not Reminder, and shows its role field', () => {
@@ -46,7 +46,7 @@ describe('EscalationPolicyEditor (HWF-2.3) — first-ever Designer UI for WorkIt
     } as never);
     render(<NodeKindForm node={node} model={model} definitionId={1} actionCatalog={[]} onChange={() => {}} />);
     expect(screen.getByText('Escalation')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('target role name')).toHaveValue('MANAGER');
+    expect(screen.getByPlaceholderText('Role name')).toHaveValue('MANAGER');
   });
 
   it('removing the last step clears escalationPolicy back to undefined and the empty-state message returns', () => {
@@ -54,8 +54,8 @@ describe('EscalationPolicyEditor (HWF-2.3) — first-ever Designer UI for WorkIt
       escalationPolicy: { steps: [{ key: 'e1', trigger: { type: 'AFTER_OPEN_MS', afterMs: 1000 }, action: { type: 'NOTIFY', notificationRef: { bindingType: 'notification', bindingId: 'default' }, input: { type: 'OBJECT', fields: {} } }, maxExecutions: 1 }] },
     } as never);
     render(<ControlledHarness initialNode={node} model={model} />);
-    expect(screen.queryByText(/No escalation steps/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('Remove escalation step'));
-    expect(screen.getByText(/No escalation steps/)).toBeInTheDocument();
+    expect(screen.queryByText(/No steps yet/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Remove step'));
+    expect(screen.getByText(/No steps yet/)).toBeInTheDocument();
   });
 });

@@ -1,8 +1,16 @@
 import React, { useState } from 'react';
-import { Plus, X } from 'lucide-react';
-import { UiInput } from '../../../shared/ui';
+import { Plus, Trash2 } from 'lucide-react';
+import { cn } from '../../../lib/utils';
+import { ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS } from '../../../shared/ui/surfaceClasses';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { AppButton, UiInput } from '../../../shared/ui';
 import { ExpressionField } from './ExpressionField';
 import type { CanonicalExpression, CanonicalMapping } from '../types';
+import {
+  BORDER_SUBTLE_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 /** Editor for one `CanonicalMapping` (ACTION input/config, END output, WORK_ITEM input) — a set of
  * named fields, each an `ExpressionField`. Mirrors the exact `{type:'OBJECT', fields:{k:{type:
@@ -18,6 +26,7 @@ export const MappingFieldsEditor: React.FC<{
   getOutputFieldNames?: (nodeKey: string) => string[];
   getOutputFieldPaths?: (nodeKey: string) => string[][];
 }> = ({ label, definitionId, mapping, onChange, context, getOutputFieldNames, getOutputFieldPaths }) => {
+  const t = useOptionalCultureT();
   const [newFieldName, setNewFieldName] = useState('');
   const fieldNames = Object.keys(mapping.fields ?? {});
 
@@ -40,13 +49,13 @@ export const MappingFieldsEditor: React.FC<{
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-[11px] font-semibold text-slate-700">{label}</span>
-      {fieldNames.length === 0 ? <p className="text-[10px] text-slate-400">No fields yet.</p> : null}
+      <span className={`text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>{label}</span>
+      {fieldNames.length === 0 ? <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{t('workflows.form.noFields')}</p> : null}
       {fieldNames.map((fieldName) => {
         const currentValue = mapping.fields[fieldName];
         const currentExpression = currentValue?.type === 'EXPRESSION' ? currentValue.expression : undefined;
         return (
-          <div key={fieldName} className="flex items-end gap-1.5 rounded border border-slate-100 p-1.5">
+          <div key={fieldName} className={`flex items-end gap-1.5 rounded border p-1.5 ${BORDER_SUBTLE_CLASS}`}>
             <div className="flex-1">
               <ExpressionField
                 label={fieldName}
@@ -58,8 +67,14 @@ export const MappingFieldsEditor: React.FC<{
                 getOutputFieldPaths={getOutputFieldPaths}
               />
             </div>
-            <button type="button" onClick={() => removeField(fieldName)} className="mb-0.5 text-slate-400 hover:text-rose-600" title="Remove field">
-              <X className="h-3.5 w-3.5" />
+            <button
+              type="button"
+              className={cn(ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS)}
+              onClick={() => removeField(fieldName)}
+              title={t('workflows.form.removeField')}
+              aria-label={t('workflows.form.removeField')}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
             </button>
           </div>
         );
@@ -71,12 +86,13 @@ export const MappingFieldsEditor: React.FC<{
           value={newFieldName}
           onChange={(e) => setNewFieldName(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addField(); } }}
-          placeholder="new field name…"
+          placeholder={t('workflows.form.newFieldName')}
           className="flex-1 text-xs"
         />
-        <button type="button" onClick={addField} disabled={!newFieldName.trim()} className="flex items-center gap-1 rounded bg-slate-900 px-2 py-1 text-[11px] text-white disabled:opacity-40">
-          <Plus className="h-3 w-3" /> Add
-        </button>
+        <AppButton type="button" intent="secondary" size="sm" onClick={addField} disabled={!newFieldName.trim()}>
+          <Plus className="h-3.5 w-3.5" aria-hidden />
+          {t('workflows.form.add')}
+        </AppButton>
       </div>
     </div>
   );

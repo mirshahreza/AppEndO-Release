@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { FormField } from './FormSection';
 import { UiCheckbox, UiSelect } from './HeroFieldControls';
 
@@ -35,6 +36,7 @@ export const ConfigBoolField: React.FC<ConfigBoolFieldProps> = ({
   variant = 'yes-no',
   ariaLabel,
 }) => {
+  const t = useOptionalCultureT();
   if (control === 'checkbox') {
     return (
       <div className={fieldClassName}>
@@ -64,13 +66,13 @@ export const ConfigBoolField: React.FC<ConfigBoolFieldProps> = ({
       >
         {variant === 'on-off' ? (
           <>
-            <option value="on">on</option>
-            <option value="off">off</option>
+            <option value="on">{t('gridPresentation.option.on')}</option>
+            <option value="off">{t('gridPresentation.option.off')}</option>
           </>
         ) : (
           <>
-            <option value="yes">yes</option>
-            <option value="no">no</option>
+            <option value="yes">{t('grid.boolean.yes')}</option>
+            <option value="no">{t('grid.boolean.no')}</option>
           </>
         )}
       </UiSelect>

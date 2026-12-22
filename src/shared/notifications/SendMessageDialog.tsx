@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Send, X, XCircle } from 'lucide-react';
-import { useCultureT } from '../../core/culture/CultureContext';
+import { CheckCircle2, Loader2, Send, X, XCircle } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import type { MessagingChannelKey, MessagingChannelOption, MessagingChannelSendResult } from '../api/contracts/messaging/types';
+import { formatDeleteErrorMessage } from '../api/mutationErrorMessage';
 import { operatorDirectMessageApi } from '../api/operatorDirectMessageApi';
 import { useMessagingChannelOptionsQuery } from '../api/queries/messagingSettings';
 import {
   AppButton,
   CreateEditModalShell,
   FormField,
+  QueryErrorPanel,
   UiInput,
   UiTextarea,
 } from '../ui';
@@ -34,7 +36,7 @@ const channelLabel = (option: { channel: MessagingChannelKey; name: string }): s
  * reach this person are shown disabled with the reason. After sending, each channel's result stays on screen.
  */
 export const SendMessageDialog: React.FC<SendMessageDialogProps> = ({ recipient, onClose }) => {
-  const t = useCultureT();
+  const t = useOptionalCultureT();
   const open = recipient !== null;
   const optionsQuery = useMessagingChannelOptionsQuery(recipient?.id ?? null, open);
   const options: MessagingChannelOption[] = optionsQuery.data?.channels ?? [];
@@ -84,7 +86,7 @@ export const SendMessageDialog: React.FC<SendMessageDialogProps> = ({ recipient,
         channels: selected,
       }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('shell.sendMessage.sendFailed'));
+      setError(formatDeleteErrorMessage(err, t, 'shell.sendMessage.sendFailed'));
     } finally {
       setBusy(false);
     }
@@ -101,32 +103,43 @@ export const SendMessageDialog: React.FC<SendMessageDialogProps> = ({ recipient,
       size="lg"
       shellClassName="flex min-h-0 flex-col overflow-hidden"
       title={t('shell.sendMessage.title').replaceAll('{name}', recipient.username)}
+      icon={<Send />}
       onClose={onClose}
       onBackdropClick={onClose}
+      closeDisabled={busy}
       footer={(
-        <div className="flex justify-end gap-2">
+        <>
           <AppButton intent="cancel" onClick={onClose} disabled={busy}>
             <X className="h-3.5 w-3.5" />
             {t('shell.sendMessage.close')}
           </AppButton>
           <AppButton intent="primary" onClick={() => void handleSend()} disabled={!canSend}>
-            <Send className="h-3.5 w-3.5" />
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Send className="h-3.5 w-3.5" aria-hidden />}
             {busy ? t('shell.sendMessage.sending') : t('shell.sendMessage.send')}
           </AppButton>
-        </div>
+        </>
       )}
     >
       <div className="flex flex-col gap-4">
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          <span className="font-semibold text-slate-800">{recipient.username}</span>
-          <span className="ms-2" dir="ltr">{contact?.mobile || t('shell.sendMessage.noMobile')}</span>
-          <span className="ms-2" dir="ltr">{contact?.email || t('shell.sendMessage.noEmail')}</span>
-        </div>
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-slate-600">
+          <bdi className="font-semibold text-slate-800">{recipient.username}</bdi>
+          {contact ? (
+            <>
+              <bdi>{contact.mobile || t('shell.sendMessage.noMobile')}</bdi>
+              <bdi className="min-w-0 break-all">{contact.email || t('shell.sendMessage.noEmail')}</bdi>
+            </>
+          ) : null}
+        </p>
         <FormField label={t('shell.sendMessage.channels')}>
           {optionsQuery.isLoading ? (
             <p className="text-xs text-slate-500">{t('shell.sendMessage.loadingChannels')}</p>
           ) : optionsQuery.isError ? (
-            <p className="text-xs text-rose-600">{t('shell.sendMessage.channelsLoadFailed')}</p>
+            <QueryErrorPanel
+              className="h-auto py-3"
+              message={t('shell.sendMessage.channelsLoadFailed')}
+              onRetry={() => { void optionsQuery.refetch(); }}
+              isRetrying={optionsQuery.isFetching}
+            />
           ) : options.length === 0 ? (
             <p className="text-xs text-slate-500">{t('shell.sendMessage.noChannels')}</p>
           ) : (
@@ -175,22 +188,20 @@ export const SendMessageDialog: React.FC<SendMessageDialogProps> = ({ recipient,
             aria-label={t('shell.sendMessage.link')}
           />
         </FormField>
-        {error ? <p className="text-xs text-rose-600">{error}</p> : null}
+        {error ? <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p> : null}
         {results ? (
-          <ul className="flex flex-col gap-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2">
+          <ul className="flex flex-col gap-1.5" aria-live="polite">
             {results.map((result) => (
               <li key={result.channel} className="flex items-start gap-2 text-xs">
                 {result.ok
                   ? <CheckCircle2 className="mt-px h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
                   : <XCircle className="mt-px h-4 w-4 shrink-0 text-rose-600" aria-hidden />}
                 <div className="min-w-0">
-                  <span className="font-semibold text-slate-800">
-                    {channelLabel(result)}
-                  </span>
+                  <bdi className="font-semibold text-slate-800">{channelLabel(result)}</bdi>
                   <span className={cn('ms-1.5', result.ok ? 'text-emerald-700' : 'text-rose-700')}>
                     {result.ok ? t('shell.sendMessage.sent') : t('shell.sendMessage.failed')}
                   </span>
-                  {!result.ok && result.safeMessage ? <p className="text-slate-600">{result.safeMessage}</p> : null}
+                  {!result.ok && result.safeMessage ? <p className="text-slate-600"><bdi>{result.safeMessage}</bdi></p> : null}
                 </div>
               </li>
             ))}

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import { useViewportTier } from '../../lib/useViewportTier';
 import { isCompactChromeTier } from '../../lib/viewportTokens';
@@ -43,12 +44,16 @@ export type AppDialogShellProps = {
   open?: boolean;
   backdrop?: DialogBackdropProfile;
   size?: CreateEditModalSize;
+  /** On phone and tablet: `fullscreen` (default) or a centered `card` for short messages with nothing to scroll. */
+  compactPresentation?: 'fullscreen' | 'card';
   onClose?: () => void;
   onBackdropClick?: () => void;
   closeOnEscape?: boolean;
   closeOnBackdrop?: boolean;
   backdropClassName?: string;
   shellClassName?: string;
+  /** Width of the outermost box. With an orbit border that is the frame, so frame and panel stay the same size. */
+  shellWidthClassName?: string;
   /** Overrides inherited document direction for English-only or fixed-layout dialogs. */
   shellDirection?: 'ltr' | 'rtl';
   /** Designer profile only — width/layout override on the inner surface. */
@@ -83,15 +88,17 @@ export const AppDialogShell: React.FC<AppDialogShellProps> = ({
   open = true,
   backdrop = 'admin',
   size = 'auto',
+  compactPresentation = 'fullscreen',
   onClose,
   onBackdropClick,
   closeOnEscape = true,
   closeOnBackdrop = true,
   backdropClassName,
   shellClassName,
+  shellWidthClassName,
   shellDirection,
   designerSurfaceClassName,
-  ariaLabel = 'Dialog',
+  ariaLabel: ariaLabelProp,
   role = 'dialog',
   shellOrbitBorder = false,
   colorSource = 'accent',
@@ -102,19 +109,24 @@ export const AppDialogShell: React.FC<AppDialogShellProps> = ({
   backdropBlur,
   backdropTransparency,
 }) => {
+  const t = useOptionalCultureT();
+  const ariaLabel = ariaLabelProp ?? t('sharedUi.dialog.defaultLabel');
   const viewportTier = useViewportTier();
   const chrome = useMemo(
     () => resolveSurfaceChrome({ colorSource, tone, customColorHex }),
     [colorSource, customColorHex, tone],
   );
-  const useCompactFullscreen = !contained && isCompactChromeTier(viewportTier) && size !== 'full';
+  const useCompactFullscreen = !contained
+    && compactPresentation === 'fullscreen'
+    && isCompactChromeTier(viewportTier)
+    && size !== 'full';
   const isEdgeToEdge = size === 'full' || useCompactFullscreen;
   const isContainedMaximized = contained && (size === 'maximized' || size === 'full');
   const sizeClassName = useCompactFullscreen
     ? CREATE_EDIT_MODAL_PHONE_SHELL_CLASS
     : isContainedMaximized
       ? (size === 'full' ? CREATE_EDIT_MODAL_SIZE_CLASS.full : 'h-full w-full max-h-full min-h-0')
-      : CREATE_EDIT_MODAL_SIZE_CLASS[size];
+      : cn(CREATE_EDIT_MODAL_SIZE_CLASS[size], shellWidthClassName);
   const containedSizeClassName = contained && !isContainedMaximized
     ? 'max-h-full'
     : undefined;
@@ -247,7 +259,10 @@ export const AppDialogShell: React.FC<AppDialogShellProps> = ({
         <div className={composedScrimClass} aria-hidden data-dialog-scrim="" />
       ) : null}
       {composedScrimClass ? (
-        <div className="relative z-[1]">{shellContent}</div>
+        // Full width, or a `w-full max-w-*` dialog shrinks to its text.
+        <div className={cn('relative z-[1] flex w-full min-w-0 justify-center', (isEdgeToEdge || isContainedMaximized) && 'h-full', contained && !isContainedMaximized && 'h-full items-center')}>
+          {shellContent}
+        </div>
       ) : shellContent}
     </div>
   );

@@ -86,8 +86,6 @@ export const PAGE_KEY_TO_FEATURE: Record<string, string> = {
   'base-components-dialog': 'base-components',
   'sql-console': 'sql-console',
   'db-enrichment': 'db-enrichment',
-  workbooks: 'workbooks',
-  'my-workbooks': 'workbooks',
   'idea-foundry': 'idea-foundry',
   'api-talk': 'api-talk',
 };
@@ -127,8 +125,6 @@ const LOADER_REF_TO_FEATURE_PAGE: Record<string, string> = {
   'core:PlatformTransfer': 'src/features/platform-transfer/PlatformTransferPage.tsx',
   'core:SqlConsole': 'src/features/sql-console/SqlConsolePage.tsx',
   'core:DbEnrichment': 'src/features/db-enrichment/DbEnrichmentPage.tsx',
-  'core:Workbooks': 'src/features/workbooks/WorkbooksPage.tsx',
-  'core:MyWorkbooks': 'src/features/workbooks/MyWorkbooksPage.tsx',
   'core:IdeaFoundry': 'src/features/idea-foundry/IdeaFoundryPage.tsx',
   'core:ApiTalk': 'src/features/api-talk/ApiTalkPage.tsx',
   // appendo-package:private-vertical:start
@@ -268,18 +264,6 @@ const PAGE_API_MAP: Record<string, PageApiEntry> = {
     routes: ['src/server/routes/sql-console.routes.ts'],
     apiPrefixes: ['/api/sql-console'],
     services: ['src/server/services/sql-console/'],
-  },
-  workbooks: {
-    routes: ['src/server/routes/workbooks.routes.ts'],
-    apiPrefixes: ['/api/workbooks'],
-    contracts: 'src/shared/api/contracts/workbooks/',
-    services: ['src/server/services/workbooks/'],
-  },
-  'my-workbooks': {
-    routes: ['src/server/routes/workbooks.routes.ts'],
-    apiPrefixes: ['/api/workbooks'],
-    contracts: 'src/shared/api/contracts/workbooks/',
-    services: ['src/server/services/workbooks/'],
   },
   'idea-foundry': {
     routes: ['src/server/routes/idea-foundry.routes.ts'],

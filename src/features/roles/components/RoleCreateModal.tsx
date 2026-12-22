@@ -1,5 +1,6 @@
 import React from 'react';
-import { Plus, X } from 'lucide-react';
+import { Loader2, Plus, ShieldPlus, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import {
   AppButton,
   CreateEditModalShell,
@@ -29,9 +30,12 @@ export const RoleCreateModal: React.FC<RoleCreateModalProps> = ({
   onClose,
   onSubmit,
 }) => {
+  const t = useOptionalCultureT();
+
   if (!open) return null;
 
-  const nameRequiredMsg = 'Role name is required.';
+  const title = t('roles.form.createTitle');
+  const nameRequiredMsg = t('roles.form.nameRequired');
   const isNameFieldError = formError === nameRequiredMsg;
   const isNameInvalid = isNameFieldError || (Boolean(formError) && !form.name.trim());
   const modalError = formError && !isNameFieldError ? formError : null;
@@ -39,59 +43,73 @@ export const RoleCreateModal: React.FC<RoleCreateModalProps> = ({
   return (
     <CreateEditModalShell
       size="lg"
-      title="Create Role"
+      title={(
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <ShieldPlus className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden />
+          {title}
+        </span>
+      )}
+      ariaLabel={title}
       onClose={onClose}
+      closeOnEscape={!isSaving}
+      showCloseButton={!isSaving}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose}>
+          <AppButton intent="cancel" size="sm" onClick={onClose} disabled={isSaving}>
             <X className="h-3.5 w-3.5" />
-            Cancel
+            {t('actions.cancel')}
           </AppButton>
-          <AppButton intent="primary" onClick={onSubmit} disabled={isSaving}>
-            <Plus className="h-3.5 w-3.5" />
-            {isSaving ? 'Saving...' : 'Create'}
+          <AppButton intent="primary" size="sm" onClick={onSubmit} disabled={isSaving}>
+            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+            {isSaving ? t('roles.form.creating') : t('roles.form.createTitle')}
           </AppButton>
         </>
       )}
     >
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-3">
         {modalError ? (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            {modalError}
-          </div>
+          <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{modalError}</bdi></p>
         ) : null}
 
         <FormSection
-          title="Role"
-          hint="Canonical role identity. The name cannot be changed after create; the note is operator-only."
-          ink="accent"
+          title={t('roles.form.section')}
+          hint={t('roles.form.sectionHint')}
         >
           <div className={resolveFormFieldPairGridClass(true)}>
             <FormField
-              label="Name"
+              label={t('columns.common.name')}
               required
               invalid={isNameInvalid}
               error={isNameFieldError ? nameRequiredMsg : undefined}
-              hint="Canonical role key used in access checks."
+              hint={t('roles.form.nameHint')}
             >
               <UiInput
                 size="sm"
                 autoDir={false}
+                dir={form.name ? 'ltr' : undefined}
+                autoFocus
                 value={form.name}
                 onChange={(e) => onFormChange({ ...form, name: e.target.value })}
-                placeholder="Moderator"
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || isSaving) return;
+                  event.preventDefault();
+                  onSubmit();
+                }}
+                placeholder={t('roles.form.namePlaceholder')}
+                ariaLabel={t('columns.common.name')}
                 className="font-mono"
                 isInvalid={isNameInvalid}
                 errorMessage={isNameFieldError ? nameRequiredMsg : undefined}
               />
             </FormField>
-            <FormField label="Note" hint="Optional operator note shown in the roles list. It does not change permissions.">
+            <FormField label={t('columns.common.note')} hint={t('roles.form.noteHint')}>
               <UiInput
                 size="sm"
                 autoDir
                 value={form.note}
                 onChange={(e) => onFormChange({ ...form, note: e.target.value })}
-                placeholder="Add a note for this role..."
+                placeholder={t('roles.form.notePlaceholder')}
+                ariaLabel={t('columns.common.note')}
               />
             </FormField>
           </div>

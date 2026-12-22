@@ -1,5 +1,7 @@
 import React from 'react';
-import { UiInput, UiSelect, UiCheckbox } from '../../../shared/ui';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { UiInput, UiSegmentedControl, UiSelect, UiCheckbox } from '../../../shared/ui';
 import { ExpressionField } from './ExpressionField';
 import { MappingFieldsEditor } from './MappingFieldsEditor';
 import { EscalationPolicyEditor, type EscalationPolicy } from './EscalationPolicyEditor';
@@ -11,6 +13,11 @@ import { InternalApiCallActionForm } from './InternalApiCallActionForm';
 import { INTERNAL_API_CALL_ACTION_KEY, type ActionCatalogEntry } from './actionCatalogUtils';
 import { resolveInlineActionSchema, secretFieldNamesForRoot } from '../types';
 import type { CanonicalMapping, WorkflowDataSourceOption, WorkflowEdgeApiOption, WorkflowModel, WorkflowNode, WorkflowSecretReference } from '../types';
+import {
+  BORDER_SUBTLE_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 const INLINE_CODE_STARTER = [
   '// Runs server-side, right here — no separate Server Function to create or call.',
@@ -68,6 +75,7 @@ export const NodeKindForm: React.FC<{
   /** Published Data APIs — threaded into `format: 'edge-api-key'` fields as a quick-pick. */
   edgeApis?: WorkflowEdgeApiOption[];
 }> = ({ node, model, definitionId, actionCatalog, onChange, getOutputFieldNames, getOutputFieldPaths, secretReferences, dataSources, edgeApis }) => {
+  const t = useOptionalCultureT();
   const ctx: Ctx = { consumerNodeKey: node.key, isWaitEventContext: node.kind === 'WAIT_EVENT', isWorkItemOutputContext: false, isOutputAssignmentContext: false, isForEachItemContext: false };
   const forEachItemCtx: Ctx = { ...ctx, isForEachItemContext: true };
   const set = (patch: Record<string, unknown>) => onChange({ ...node, ...patch });
@@ -84,28 +92,26 @@ export const NodeKindForm: React.FC<{
       const secretConfigFieldNames = secretFieldNamesForRoot(selectedAction?.secretReferenceFields, 'config');
       return (
         <div className="flex flex-col gap-3">
-          <div className="flex gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 text-[11px] font-semibold">
-            <button
-              type="button"
-              className={`flex-1 rounded-md px-2 py-1 ${!isInlineCode ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
-              onClick={() => set({ actionRef: defaultRegistryActionRef() })}
-            >
-              Registry action
-            </button>
-            <button
-              type="button"
-              className={`flex-1 rounded-md px-2 py-1 ${isInlineCode ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
-              onClick={() => set({ actionRef: defaultInlineCodeActionRef(), retryPolicy: { ...(node.retryPolicy as object), maxAttempts: 1 } })}
-            >
-              Inline code (TypeScript)
-            </button>
-          </div>
+          <UiSegmentedControl
+            ariaLabel={t('workflows.form.actionKind')}
+            width="equal"
+            selectedKey={isInlineCode ? 'code' : 'registry'}
+            items={[
+              { id: 'registry', label: t('workflows.form.registryAction') },
+              { id: 'code', label: t('workflows.form.inlineCode') },
+            ]}
+            onSelectionChange={(key) => {
+              // Picking the current kind again must not reset what is already filled in.
+              if ((key === 'code') === isInlineCode) return;
+              if (key === 'code') set({ actionRef: defaultInlineCodeActionRef(), retryPolicy: { ...(node.retryPolicy as object), maxAttempts: 1 } });
+              else set({ actionRef: defaultRegistryActionRef() });
+            }}
+          />
 
           {isInlineCode ? (
             <>
-              <p className="text-[10px] font-normal text-slate-500">
-                Runs server-side, right here — reads <code className="font-mono">req.body</code> (Input mapping below) and{' '}
-                <code className="font-mono">req.query</code> (Config mapping below); call <code className="font-mono">res.json(...)</code> with this node&apos;s output.
+              <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>
+                {interpolateOperationsTemplate(t('workflows.form.inlineHint'), { body: '\u2068req.body\u2069', query: '\u2068req.query\u2069', result: '\u2068res.json(...)\u2069' })}
               </p>
               <div className="h-64 overflow-hidden rounded border border-slate-300">
                 <MonacoEditorPanel
@@ -130,17 +136,17 @@ export const NodeKindForm: React.FC<{
               </div>
             </>
           ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                Action key
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                {t('workflows.form.actionKey')}
                 <ActionKeyCombobox
                   value={actionRef.action?.actionKey ?? ''}
                   actionCatalog={actionCatalog}
                   onChange={(actionKey) => set({ actionRef: { ...node.actionRef as object, action: { ...actionRef.action, actionKey } } })}
                 />
               </label>
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                Version
+              <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                {t('workflows.form.version')}
                 <UiInput
                   size="sm"
                   aiAssist={false}
@@ -175,12 +181,12 @@ export const NodeKindForm: React.FC<{
             />
           ) : (
             <>
-              <ActionFieldsMappingEditor label="Input mapping" definitionId={definitionId} schema={resolvedInputSchema} mapping={asMapping(node.input)} onChange={(m) => set({ input: m })} context={ctx} secretFieldNames={secretInputFieldNames} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} siblingConfigValues={extractLiteralConfigValues(asMapping(node.config))} />
-              <ActionFieldsMappingEditor label="Config mapping" definitionId={definitionId} schema={resolvedConfigSchema} mapping={asMapping(node.config)} onChange={(m) => set({ config: m })} context={ctx} secretFieldNames={secretConfigFieldNames} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} />
+              <ActionFieldsMappingEditor actionKey={actionRef.action?.actionKey} label={t('workflows.form.inputMapping')} definitionId={definitionId} schema={resolvedInputSchema} mapping={asMapping(node.input)} onChange={(m) => set({ input: m })} context={ctx} secretFieldNames={secretInputFieldNames} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} siblingConfigValues={extractLiteralConfigValues(asMapping(node.config))} />
+              <ActionFieldsMappingEditor actionKey={actionRef.action?.actionKey} label={t('workflows.form.configMapping')} definitionId={definitionId} schema={resolvedConfigSchema} mapping={asMapping(node.config)} onChange={(m) => set({ config: m })} context={ctx} secretFieldNames={secretConfigFieldNames} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} />
             </>
           )}
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-            Max attempts (retry policy)
+          <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+            {t('workflows.form.maxAttempts')}
             <UiInput
               type="number"
               size="sm"
@@ -191,15 +197,16 @@ export const NodeKindForm: React.FC<{
               className="w-24 text-xs font-normal"
               value={isInlineCode ? 1 : ((node.retryPolicy as { maxAttempts?: number } | undefined)?.maxAttempts ?? 1)}
               onChange={(e) => set({ retryPolicy: { ...(node.retryPolicy as object), maxAttempts: Number(e.target.value) } })}
-              ariaLabel={isInlineCode ? 'Inline code has no declared idempotency guarantee — automatic retries are disabled.' : 'Max attempts'}
+              ariaLabel={t('workflows.form.maxAttempts')}
             />
+            {isInlineCode ? <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.inlineNoRetry')}</p> : null}
           </label>
           {(() => {
             const compensation = node.compensation as { actionRef?: { action?: { actionKey?: string; actionVersion?: string } }; config?: unknown; input?: unknown } | undefined;
             const compRef = (compensation?.actionRef ?? {}) as { action?: { actionKey?: string; actionVersion?: string } };
             return (
               <div className="flex flex-col gap-2 rounded border border-dashed border-slate-300 p-2">
-                <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+                <label className={`flex items-center gap-2 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
                   <UiCheckbox
                     size="sm"
                     checked={!!node.compensation}
@@ -211,22 +218,22 @@ export const NodeKindForm: React.FC<{
                       })
                     }
                   />
-                  Compensate on instance failure (Saga)
+                  {t('workflows.form.compensate')}
                 </label>
                 {node.compensation ? (
                   <>
-                    <p className="text-[10px] font-normal text-slate-400">Runs once, LIFO with every other compensated step, only if the instance later fails. Reference this node&apos;s own output via NODE_OUTPUT.</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                        Compensation action key
+                    <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.compensateHint')}</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                        {t('workflows.form.compensateAction')}
                         <ActionKeyCombobox
                           value={compRef.action?.actionKey ?? ''}
                           actionCatalog={actionCatalog}
                           onChange={(actionKey) => set({ compensation: { ...compensation, actionRef: { ...compRef, action: { ...compRef.action, actionKey } } } })}
                         />
                       </label>
-                      <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                        Version
+                      <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                        {t('workflows.form.version')}
                         <UiInput
                           size="sm"
                           aiAssist={false}
@@ -238,8 +245,8 @@ export const NodeKindForm: React.FC<{
                         />
                       </label>
                     </div>
-                    <MappingFieldsEditor label="Compensation input mapping" definitionId={definitionId} mapping={asMapping(compensation?.input)} onChange={(m) => set({ compensation: { ...compensation, input: m } })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
-                    <MappingFieldsEditor label="Compensation config mapping" definitionId={definitionId} mapping={asMapping(compensation?.config)} onChange={(m) => set({ compensation: { ...compensation, config: m } })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
+                    <MappingFieldsEditor label={t('workflows.form.compensateInput')} definitionId={definitionId} mapping={asMapping(compensation?.input)} onChange={(m) => set({ compensation: { ...compensation, input: m } })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
+                    <MappingFieldsEditor label={t('workflows.form.compensateConfig')} definitionId={definitionId} mapping={asMapping(compensation?.config)} onChange={(m) => set({ compensation: { ...compensation, config: m } })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
                   </>
                 ) : null}
               </div>
@@ -260,25 +267,25 @@ export const NodeKindForm: React.FC<{
       return (
         <div className="flex flex-col gap-3">
           <ExpressionField
-            label="Items (must evaluate to an array)"
+            label={t('workflows.form.items')}
             definitionId={definitionId}
             value={node.items as never}
             onChange={(expression) => set({ items: expression })}
             context={ctx}
-            placeholder="Evaluated once, no item bound yet — e.g. @NODE:previous.list"
+            placeholder={t('workflows.form.itemsHint')}
             getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
           />
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-              Action key (runs once per item)
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+              {t('workflows.form.actionPerItem')}
               <ActionKeyCombobox
                 value={actionRef.action?.actionKey ?? ''}
                 actionCatalog={actionCatalog}
                 onChange={(actionKey) => set({ actionRef: { ...node.actionRef as object, action: { ...actionRef.action, actionKey } } })}
               />
             </label>
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-              Version
+            <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+              {t('workflows.form.version')}
               <UiInput
                 size="sm"
                 aiAssist={false}
@@ -290,32 +297,32 @@ export const NodeKindForm: React.FC<{
               />
             </label>
           </div>
-          <p className="text-[10px] font-normal text-slate-400">Type "@" inside "Input mapping" below and pick "Current Item" or "Current Item Index" to reference this iteration's value.</p>
-          <ActionFieldsMappingEditor label="Input mapping (per item)" definitionId={definitionId} schema={resolvedInputSchema} mapping={asMapping(node.input)} onChange={(m) => set({ input: m })} context={forEachItemCtx} secretFieldNames={secretInputFieldNames} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} siblingConfigValues={extractLiteralConfigValues(asMapping(node.config))} />
-          <ActionFieldsMappingEditor label="Config mapping (evaluated once, shared)" definitionId={definitionId} schema={resolvedConfigSchema} mapping={asMapping(node.config)} onChange={(m) => set({ config: m })} context={ctx} secretFieldNames={secretConfigFieldNames} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} />
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-              Join mode
+          <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.itemHint')}</p>
+          <ActionFieldsMappingEditor actionKey={actionRef.action?.actionKey} label={t('workflows.form.inputPerItem')} definitionId={definitionId} schema={resolvedInputSchema} mapping={asMapping(node.input)} onChange={(m) => set({ input: m })} context={forEachItemCtx} secretFieldNames={secretInputFieldNames} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} siblingConfigValues={extractLiteralConfigValues(asMapping(node.config))} />
+          <ActionFieldsMappingEditor actionKey={actionRef.action?.actionKey} label={t('workflows.form.configShared')} definitionId={definitionId} schema={resolvedConfigSchema} mapping={asMapping(node.config)} onChange={(m) => set({ config: m })} context={ctx} secretFieldNames={secretConfigFieldNames} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} />
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+              {t('workflows.form.joinMode')}
               <UiSelect size="sm" className="text-xs font-normal" value={joinMode} onChange={(e) => set({ joinMode: e.target.value })}>
-                <option value="ALL">ALL — every item must succeed</option>
-                <option value="ANY">ANY — at least one item must succeed</option>
-                <option value="THRESHOLD">THRESHOLD — at least N items must succeed</option>
+                <option value="ALL">{t('workflows.form.itemsAll')}</option>
+                <option value="ANY">{t('workflows.form.itemsAny')}</option>
+                <option value="THRESHOLD">{t('workflows.form.itemsThreshold')}</option>
               </UiSelect>
             </label>
             {joinMode === 'THRESHOLD' ? (
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                Threshold count
+              <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                {t('workflows.form.threshold')}
                 <UiInput type="number" size="sm" aiAssist={false} min={1} className="text-xs font-normal" value={(node.thresholdCount as number | undefined) ?? 1} onChange={(e) => set({ thresholdCount: Number(e.target.value) })} />
               </label>
             ) : (
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                Max concurrency
+              <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                {t('workflows.form.maxConcurrency')}
                 <UiInput type="number" size="sm" aiAssist={false} min={1} className="text-xs font-normal" value={(node.maxConcurrency as number | undefined) ?? 5} onChange={(e) => set({ maxConcurrency: Number(e.target.value) })} />
               </label>
             )}
           </div>
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-            Max attempts per item (retry policy)
+          <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+            {t('workflows.form.maxAttemptsPerItem')}
             <UiInput
               type="number"
               size="sm"
@@ -340,25 +347,25 @@ export const NodeKindForm: React.FC<{
       return (
         <div className="flex flex-col gap-3">
           <ExpressionField
-            label="While condition (re-evaluated before each iteration)"
+            label={t('workflows.form.whileCondition')}
             definitionId={definitionId}
             value={node.condition as never}
             onChange={(expression) => set({ condition: expression })}
             context={forEachItemCtx}
-            placeholder="True to run another pass. Use Current Item (previous output) or Current Item Index."
+            placeholder={t('workflows.form.whileHint')}
             getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
           />
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-              Action key (runs once per iteration)
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+              {t('workflows.form.actionPerRound')}
               <ActionKeyCombobox
                 value={actionRef.action?.actionKey ?? ''}
                 actionCatalog={actionCatalog}
                 onChange={(actionKey) => set({ actionRef: { ...node.actionRef as object, action: { ...actionRef.action, actionKey } } })}
               />
             </label>
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-              Version
+            <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+              {t('workflows.form.version')}
               <UiInput
                 size="sm"
                 aiAssist={false}
@@ -370,11 +377,11 @@ export const NodeKindForm: React.FC<{
               />
             </label>
           </div>
-          <p className="text-[10px] font-normal text-slate-400">Type "@" and pick "Current Item" (previous output, null on the first pass) or "Current Item Index".</p>
-          <ActionFieldsMappingEditor label="Input mapping (per iteration)" definitionId={definitionId} schema={resolvedInputSchema} mapping={asMapping(node.input)} onChange={(m) => set({ input: m })} context={forEachItemCtx} secretFieldNames={secretInputFieldNames} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} siblingConfigValues={extractLiteralConfigValues(asMapping(node.config))} />
-          <ActionFieldsMappingEditor label="Config mapping (evaluated once, shared)" definitionId={definitionId} schema={resolvedConfigSchema} mapping={asMapping(node.config)} onChange={(m) => set({ config: m })} context={ctx} secretFieldNames={secretConfigFieldNames} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} />
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-            Max iterations
+          <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.roundHint')}</p>
+          <ActionFieldsMappingEditor actionKey={actionRef.action?.actionKey} label={t('workflows.form.inputPerRound')} definitionId={definitionId} schema={resolvedInputSchema} mapping={asMapping(node.input)} onChange={(m) => set({ input: m })} context={forEachItemCtx} secretFieldNames={secretInputFieldNames} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} siblingConfigValues={extractLiteralConfigValues(asMapping(node.config))} />
+          <ActionFieldsMappingEditor actionKey={actionRef.action?.actionKey} label={t('workflows.form.configShared')} definitionId={definitionId} schema={resolvedConfigSchema} mapping={asMapping(node.config)} onChange={(m) => set({ config: m })} context={ctx} secretFieldNames={secretConfigFieldNames} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} secretReferences={secretReferences} dataSources={dataSources} edgeApis={edgeApis} />
+          <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+            {t('workflows.form.maxRounds')}
             <UiInput
               type="number"
               size="sm"
@@ -392,38 +399,38 @@ export const NodeKindForm: React.FC<{
 
     case 'DECISION':
       return (
-        <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-          Ambiguity mode
+        <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+          {t('workflows.form.decisionMode')}
           <UiSelect size="sm" className="text-xs font-normal" value={(node.mode as string) ?? 'EXACT_ONE'} onChange={(e) => set({ mode: e.target.value })}>
-            <option value="EXACT_ONE">EXACT_ONE — exactly one condition must match</option>
-            <option value="FIRST_MATCH">FIRST_MATCH — first matching edge (by priority) wins</option>
-            <option value="MULTI_MATCH">MULTI_MATCH — every true path runs in parallel (join required)</option>
+            <option value="EXACT_ONE">{t('workflows.form.exactOne')}</option>
+            <option value="FIRST_MATCH">{t('workflows.form.firstMatch')}</option>
+            <option value="MULTI_MATCH">{t('workflows.form.multiMatch')}</option>
           </UiSelect>
-          <p className="text-[10px] font-normal text-slate-400">Each condition lives on the outgoing edge — set it when you drag-connect to the next node. MULTI_MATCH is an inclusive gateway: matching branches must reconverge on a Parallel join.</p>
+          <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.decisionHint')}</p>
         </label>
       );
 
     case 'SWITCH':
       return (
         <ExpressionField
-          label="Switch value"
+          label={t('workflows.form.switchValue')}
           definitionId={definitionId}
           value={node.value as never}
           onChange={(expression) => set({ value: expression })}
           context={ctx}
-          placeholder="Evaluated once; outgoing SWITCH_CASE edges match this value exactly."
+          placeholder={t('workflows.form.switchHint')}
           getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
         />
       );
 
     case 'END':
-      return <MappingFieldsEditor label="Output mapping" definitionId={definitionId} mapping={asMapping(node.output)} onChange={(m) => set({ output: m })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />;
+      return <MappingFieldsEditor label={t('workflows.form.outputMapping')} definitionId={definitionId} mapping={asMapping(node.output)} onChange={(m) => set({ output: m })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />;
 
     case 'FAIL':
       return (
         <div className="flex flex-col gap-3">
-          <ExpressionField label="Error code" definitionId={definitionId} value={node.errorCode as never} onChange={(expression) => set({ errorCode: expression })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
-          <ExpressionField label="Safe message" definitionId={definitionId} value={node.safeMessage as never} onChange={(expression) => set({ safeMessage: expression })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
+          <ExpressionField label={t('workflows.form.errorCode')} definitionId={definitionId} value={node.errorCode as never} onChange={(expression) => set({ errorCode: expression })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
+          <ExpressionField label={t('workflows.form.safeMessage')} definitionId={definitionId} value={node.safeMessage as never} onChange={(expression) => set({ safeMessage: expression })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
         </div>
       );
 
@@ -431,15 +438,15 @@ export const NodeKindForm: React.FC<{
       const delay = (node.delay ?? { type: 'DURATION_MS', value: { op: 'LITERAL', value: 60_000 } }) as { type: string; value: unknown };
       return (
         <div className="flex flex-col gap-2">
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-            Delay type
+          <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+            {t('workflows.form.delayType')}
             <UiSelect size="sm" className="text-xs font-normal" value={delay.type} onChange={(e) => set({ delay: { ...delay, type: e.target.value } })}>
-              <option value="DURATION_MS">DURATION_MS — wait this many milliseconds</option>
-              <option value="UNTIL">UNTIL — wait until an absolute instant</option>
+              <option value="DURATION_MS">{t('workflows.form.delayFor')}</option>
+              <option value="UNTIL">{t('workflows.form.delayUntil')}</option>
             </UiSelect>
           </label>
           <ExpressionField
-            label={delay.type === 'UNTIL' ? 'Until (ISO instant)' : 'Duration (ms)'}
+            label={delay.type === 'UNTIL' ? t('workflows.form.untilIso') : t('workflows.form.durationMs')}
             definitionId={definitionId}
             value={delay.value as never}
             onChange={(expression) => set({ delay: { ...delay, value: expression } })}
@@ -471,50 +478,50 @@ export const NodeKindForm: React.FC<{
       const effectiveFollowUpAt = followUpAt ?? { op: 'LITERAL', value: '' };
       return (
         <div className="flex flex-col gap-3">
-          <ExpressionField label="Title" definitionId={definitionId} value={node.title as never} onChange={(expression) => set({ title: expression })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
-          <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+          <ExpressionField label={t('workflows.form.title')} definitionId={definitionId} value={node.title as never} onChange={(expression) => set({ title: expression })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
+          <label className={`flex items-center gap-2 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
             <UiCheckbox size="sm" checked={hasSummary} onChange={(e) => set({ summary: e.target.checked ? effectiveSummary : undefined })} />
-            Summary
+            {t('workflows.form.summary')}
           </label>
           {hasSummary ? (
-            <ExpressionField label="Summary text" definitionId={definitionId} value={effectiveSummary as never} onChange={(expression) => set({ summary: expression })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
+            <ExpressionField label={t('workflows.form.summaryText')} definitionId={definitionId} value={effectiveSummary as never} onChange={(expression) => set({ summary: expression })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
           ) : null}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
-              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+              <label className={`flex items-center gap-2 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
                 <UiCheckbox size="sm" checked={hasDueAt} onChange={(e) => set({ dueAt: e.target.checked ? effectiveDueAt : undefined })} />
-                Due date (HWF-2.1)
+                {t('workflows.form.dueDate')}
               </label>
               {hasDueAt ? (
-                <ExpressionField label="Due at (must evaluate to an ISO timestamp)" definitionId={definitionId} value={effectiveDueAt as never} onChange={(expression) => set({ dueAt: expression })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
+                <ExpressionField label={t('workflows.form.dueAt')} definitionId={definitionId} value={effectiveDueAt as never} onChange={(expression) => set({ dueAt: expression })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
               ) : null}
             </div>
             <div className="flex flex-col gap-1">
-              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+              <label className={`flex items-center gap-2 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
                 <UiCheckbox size="sm" checked={hasFollowUpAt} onChange={(e) => set({ followUpAt: e.target.checked ? effectiveFollowUpAt : undefined })} />
-                Follow-up date
+                {t('workflows.form.followUp')}
               </label>
               {hasFollowUpAt ? (
-                <ExpressionField label="Follow-up at (ISO timestamp)" definitionId={definitionId} value={effectiveFollowUpAt as never} onChange={(expression) => set({ followUpAt: expression })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
+                <ExpressionField label={t('workflows.form.followUpAt')} definitionId={definitionId} value={effectiveFollowUpAt as never} onChange={(expression) => set({ followUpAt: expression })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
               ) : null}
             </div>
           </div>
-          <p className="text-[10px] font-normal text-slate-400">Due/Follow-up are pure metadata for sort/filter in the Inbox — they don&apos;t trigger anything automatically. Use Escalation Policy below for automatic behavior.</p>
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-            Work item type
+          <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.dueHint')}</p>
+          <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+            {t('workflows.form.workItemType')}
             <UiSelect size="sm" className="text-xs font-normal" value={(node.workItemType as string) ?? 'APPROVAL'} onChange={(e) => set({ workItemType: e.target.value })}>
-              <option value="APPROVAL">APPROVAL</option>
-              <option value="REVIEW">REVIEW</option>
-              <option value="DATA_ENTRY">DATA_ENTRY</option>
-              <option value="DECISION">DECISION</option>
-              <option value="CONFIRMATION">CONFIRMATION</option>
-              <option value="EXCEPTION">EXCEPTION</option>
-              <option value="AI_REVIEW">AI_REVIEW</option>
+              <option value="APPROVAL">{t('workflows.form.type.APPROVAL')}</option>
+              <option value="REVIEW">{t('workflows.form.type.REVIEW')}</option>
+              <option value="DATA_ENTRY">{t('workflows.form.type.DATA_ENTRY')}</option>
+              <option value="DECISION">{t('workflows.form.type.DECISION')}</option>
+              <option value="CONFIRMATION">{t('workflows.form.type.CONFIRMATION')}</option>
+              <option value="EXCEPTION">{t('workflows.form.type.EXCEPTION')}</option>
+              <option value="AI_REVIEW">{t('workflows.form.type.AI_REVIEW')}</option>
             </UiSelect>
           </label>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-              Assign to
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+              {t('workflows.form.assignTo')}
               <UiSelect
                 size="sm"
                 className="text-xs font-normal"
@@ -529,17 +536,17 @@ export const NodeKindForm: React.FC<{
                   else set({ assignment: { strategy: 'EXPRESSION', expression: (assignment as { expression?: unknown }).expression ?? { op: 'LITERAL', value: '' } } });
                 }}
               >
-                <option value="ROLE">Role</option>
-                <option value="USER">Specific user (id)</option>
-                <option value="SAME_AS_WORK_ITEM">Same assignee as another work item</option>
-                <option value="ROUND_ROBIN">Round robin (user id list)</option>
-                <option value="SHORTEST_QUEUE">Shortest queue (role members)</option>
-                <option value="EXPRESSION">Expression (computed user id)</option>
+                <option value="ROLE">{t('workflows.form.assign.role')}</option>
+                <option value="USER">{t('workflows.form.assign.user')}</option>
+                <option value="SAME_AS_WORK_ITEM">{t('workflows.form.assign.same')}</option>
+                <option value="ROUND_ROBIN">{t('workflows.form.assign.roundRobin')}</option>
+                <option value="SHORTEST_QUEUE">{t('workflows.form.assign.shortest')}</option>
+                <option value="EXPRESSION">{t('workflows.form.assign.expression')}</option>
               </UiSelect>
             </label>
             {assignment.strategy === 'ROLE' ? (
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                Role name
+              <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                {t('workflows.form.roleName')}
                 <UiInput
                   size="sm"
                   aiAssist={false}
@@ -551,8 +558,8 @@ export const NodeKindForm: React.FC<{
               </label>
             ) : null}
             {assignment.strategy === 'USER' ? (
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                User id
+              <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                {t('workflows.form.userId')}
                 <UiInput
                   size="sm"
                   aiAssist={false}
@@ -564,8 +571,8 @@ export const NodeKindForm: React.FC<{
               </label>
             ) : null}
             {assignment.strategy === 'SAME_AS_WORK_ITEM' ? (
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                Work item node key
+              <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                {t('workflows.form.workItemKey')}
                 <UiInput
                   size="sm"
                   aiAssist={false}
@@ -577,8 +584,8 @@ export const NodeKindForm: React.FC<{
               </label>
             ) : null}
             {assignment.strategy === 'ROUND_ROBIN' ? (
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                User ids (comma-separated)
+              <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                {t('workflows.form.userIds')}
                 <UiInput
                   size="sm"
                   aiAssist={false}
@@ -590,8 +597,8 @@ export const NodeKindForm: React.FC<{
               </label>
             ) : null}
             {assignment.strategy === 'SHORTEST_QUEUE' ? (
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                Role name
+              <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                {t('workflows.form.roleName')}
                 <UiInput
                   size="sm"
                   aiAssist={false}
@@ -605,7 +612,7 @@ export const NodeKindForm: React.FC<{
           </div>
           {assignment.strategy === 'EXPRESSION' ? (
             <ExpressionField
-              label="Assignee user id (expression)"
+              label={t('workflows.form.assigneeExpression')}
               definitionId={definitionId}
               value={assignment.expression as never}
               onChange={(expression) => set({ assignment: { strategy: 'EXPRESSION', expression } })}
@@ -613,8 +620,8 @@ export const NodeKindForm: React.FC<{
               getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
             />
           ) : null}
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-            Allowed outcomes (comma-separated)
+          <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+            {t('workflows.form.outcomes')}
             <UiInput
               size="sm"
               aiAssist={false}
@@ -624,17 +631,17 @@ export const NodeKindForm: React.FC<{
               onChange={(e) => set({ allowedOutcomes: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })}
               placeholder="APPROVE, REJECT"
             />
-            <p className="text-[10px] font-normal text-slate-400">Each outcome needs its own outgoing WORK_ITEM_OUTCOME edge.</p>
+            <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.outcomesHint')}</p>
           </label>
           {allowedOutcomes.length > 0 ? (
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-semibold text-slate-700">Require a reason on these outcomes (HWF-4.5, optional)</span>
+              <span className={`text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>{t('workflows.form.requireReason')}</span>
               <div className="flex flex-wrap gap-3">
                 {allowedOutcomes.map((o) => {
                   const requireReasonOutcomes = (node.requireReasonOutcomes as string[] | undefined) ?? [];
                   const checked = requireReasonOutcomes.includes(o);
                   return (
-                    <label key={o} className="flex items-center gap-1.5 text-[11px] font-normal text-slate-700">
+                    <label key={o} className={`flex items-center gap-1.5 text-xs font-normal ${TEXT_DEFAULT_CLASS}`}>
                       <UiCheckbox
                         size="sm"
                         checked={checked}
@@ -643,16 +650,16 @@ export const NodeKindForm: React.FC<{
                           set({ requireReasonOutcomes: next.length > 0 ? next : undefined });
                         }}
                       />
-                      {o}
+                      <bdi>{o}</bdi>
                     </label>
                   );
                 })}
               </div>
-              <p className="text-[10px] font-normal text-slate-400">Completion with a checked outcome must include a non-empty output.reason.</p>
+              <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>{t('workflows.form.requireReasonHint')}</p>
             </div>
           ) : null}
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-            Approval group key (HWF-3.1, optional)
+          <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+            {t('workflows.form.approvalGroup')}
             <UiInput
               size="sm"
               aiAssist={false}
@@ -660,32 +667,32 @@ export const NodeKindForm: React.FC<{
               className="text-xs font-normal"
               value={(node.approvalGroupKey as string) ?? ''}
               onChange={(e) => set({ approvalGroupKey: e.target.value.trim() === '' ? undefined : e.target.value })}
-              placeholder="e.g. purchase-order-approval"
+              placeholder={interpolateOperationsTemplate(t('workflows.form.example'), { example: 'purchase-order-approval' })}
             />
-            <p className="text-[10px] font-normal text-slate-400">
-              Give multiple WORK_ITEM nodes under the same PARALLEL_SPLIT the same key to group them into one logical multi-approver task in the Inbox. Purely a UI grouping label — no engine effect.
+            <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>
+              {t('workflows.form.approvalGroupHint')}
             </p>
           </label>
-          <MappingFieldsEditor label="Input mapping" definitionId={definitionId} mapping={asMapping(node.input)} onChange={(m) => set({ input: m })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-            Completion form (HWF-1.1)
+          <MappingFieldsEditor label={t('workflows.form.inputMapping')} definitionId={definitionId} mapping={asMapping(node.input)} onChange={(m) => set({ input: m })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
+          <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+            {t('workflows.form.completionForm')}
             <UiSelect
               size="sm"
               className="text-xs font-normal"
               value={(node.formMode as string) ?? 'RAW_JSON'}
               onChange={(e) => set({ formMode: e.target.value })}
             >
-              <option value="RAW_JSON">Raw JSON (expert/debug)</option>
-              <option value="DYNAMIC_SCHEMA_FORM">Dynamic form (generated at runtime from Output schema)</option>
-              <option value="DESIGNED_COMPONENT">Designed component (Component Designer)</option>
+              <option value="RAW_JSON">{t('workflows.form.formRaw')}</option>
+              <option value="DYNAMIC_SCHEMA_FORM">{t('workflows.form.formDynamic')}</option>
+              <option value="DESIGNED_COMPONENT">{t('workflows.form.formDesigned')}</option>
             </UiSelect>
-            <p className="text-[10px] font-normal text-slate-400">
-              Dynamic form renders real typed inputs straight from Output schema below — no design artifact needed. Designed component requires a Component Designer reference.
+            <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>
+              {t('workflows.form.formHint')}
             </p>
           </label>
           {node.formMode === 'DESIGNED_COMPONENT' ? (
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-              Component reference (folder/name)
+            <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+              {t('workflows.form.componentRef')}
               <UiInput
                 size="sm"
                 aiAssist={false}
@@ -693,7 +700,7 @@ export const NodeKindForm: React.FC<{
                 className="text-xs font-normal"
                 value={(node.formComponentRef as string) ?? ''}
                 onChange={(e) => set({ formComponentRef: e.target.value })}
-                placeholder="e.g. workflows/approval-review-form"
+                placeholder={interpolateOperationsTemplate(t('workflows.form.example'), { example: 'workflows/approval-review-form' })}
               />
             </label>
           ) : null}
@@ -713,26 +720,26 @@ export const NodeKindForm: React.FC<{
       const parallelJoinMode = (node.mode as string) ?? 'ALL';
       return (
         <div className="flex flex-col gap-2">
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-            Join mode
+          <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+            {t('workflows.form.joinMode')}
             <UiSelect size="sm" className="text-xs font-normal" value={parallelJoinMode} onChange={(e) => set({ mode: e.target.value })}>
-              <option value="ALL">ALL — every branch that started must arrive</option>
-              <option value="ANY">ANY — first branch to arrive wins</option>
-              <option value="THRESHOLD">THRESHOLD — at least N branches must arrive</option>
+              <option value="ALL">{t('workflows.form.joinAll')}</option>
+              <option value="ANY">{t('workflows.form.joinAny')}</option>
+              <option value="THRESHOLD">{t('workflows.form.joinThreshold')}</option>
             </UiSelect>
           </label>
           {parallelJoinMode === 'THRESHOLD' ? (
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-              Threshold count
+            <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+              {t('workflows.form.threshold')}
               <UiInput type="number" size="sm" aiAssist={false} min={1} className="text-xs font-normal" value={(node.thresholdCount as number | undefined) ?? 1} onChange={(e) => set({ thresholdCount: Number(e.target.value) })} />
             </label>
           ) : null}
-          <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+          <label className={`flex items-center gap-2 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
             <UiCheckbox size="sm" checked={Boolean(node.cancelRemaining)} onChange={(e) => set({ cancelRemaining: e.target.checked })} />
-            Cancel remaining branches once satisfied
+            {t('workflows.form.cancelRemaining')}
           </label>
-          <p className="text-[10px] font-normal text-slate-400">
-            ALL counts only branches that actually started, not every authored branch — pair a Decision in MULTI_MATCH mode (inclusive gateway) with a join in ALL mode here to get a Multi-Choice / OR-split pattern without a dedicated node kind. THRESHOLD gives an N-out-of-M (discriminator) join.
+          <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>
+            {t('workflows.form.joinHint')}
           </p>
         </div>
       );
@@ -744,8 +751,8 @@ export const NodeKindForm: React.FC<{
       const effectiveTimeout = timeout ?? { afterMs: { op: 'LITERAL', value: 86_400_000 }, outcomeKey: 'TIMEOUT' };
       return (
         <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-            Event name
+          <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+            {t('workflows.form.eventName')}
             <UiInput
               size="sm"
               aiAssist={false}
@@ -753,33 +760,33 @@ export const NodeKindForm: React.FC<{
               className="text-xs font-normal"
               value={(node.eventName as string) ?? ''}
               onChange={(e) => set({ eventName: e.target.value })}
-              placeholder="e.g. payment.captured"
+              placeholder={interpolateOperationsTemplate(t('workflows.form.example'), { example: 'payment.captured' })}
             />
           </label>
           <ExpressionField
-            label="Correlation (must match the incoming event's correlation key)"
+            label={t('workflows.form.correlation')}
             definitionId={definitionId}
             value={node.correlation as never}
             onChange={(expression) => set({ correlation: expression })}
             context={ctx}
             getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
           />
-          <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+          <label className={`flex items-center gap-2 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
             <UiCheckbox size="sm" checked={hasTimeout} onChange={(e) => set({ timeout: e.target.checked ? effectiveTimeout : undefined })} />
-            Timeout (falls through to a WAIT_TIMEOUT edge if the event never arrives)
+            {t('workflows.form.timeout')}
           </label>
           {hasTimeout ? (
-            <div className="flex flex-col gap-2 rounded border border-slate-100 p-2">
+            <div className={`flex flex-col gap-2 rounded border p-2 ${BORDER_SUBTLE_CLASS}`}>
               <ExpressionField
-                label="After (ms)"
+                label={t('workflows.form.afterMs')}
                 definitionId={definitionId}
                 value={effectiveTimeout.afterMs as never}
                 onChange={(expression) => set({ timeout: { ...effectiveTimeout, afterMs: expression } })}
                 context={ctx}
                 getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
               />
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                Timeout outcome key
+              <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                {t('workflows.form.timeoutOutcome')}
                 <UiInput
                   size="sm"
                   aiAssist={false}
@@ -787,7 +794,7 @@ export const NodeKindForm: React.FC<{
                   className="text-xs font-normal"
                   value={effectiveTimeout.outcomeKey}
                   onChange={(e) => set({ timeout: { ...effectiveTimeout, outcomeKey: e.target.value } })}
-                  placeholder="must match a WAIT_TIMEOUT edge's outcomeKey"
+                  placeholder={t('workflows.form.timeoutOutcomeHint')}
                 />
               </label>
             </div>
@@ -807,9 +814,9 @@ export const NodeKindForm: React.FC<{
       const cancelEventCtx: Ctx = { ...ctx, isWaitEventContext: true };
       return (
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-              Sub-workflow key
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+              {t('workflows.form.subflowKey')}
               <UiInput
                 size="sm"
                 aiAssist={false}
@@ -817,11 +824,11 @@ export const NodeKindForm: React.FC<{
                 className="text-xs font-normal"
                 value={ref.workflowDefinitionKey}
                 onChange={(e) => set({ workflowDefinitionRef: { ...ref, workflowDefinitionKey: e.target.value } })}
-                placeholder="e.g. refund-child-process"
+                placeholder={interpolateOperationsTemplate(t('workflows.form.example'), { example: 'refund-child-process' })}
               />
             </label>
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-              Scope key (optional)
+            <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+              {t('workflows.form.scopeKey')}
               <UiInput
                 size="sm"
                 aiAssist={false}
@@ -832,15 +839,15 @@ export const NodeKindForm: React.FC<{
               />
             </label>
           </div>
-          <MappingFieldsEditor label="Input mapping" definitionId={definitionId} mapping={asMapping(node.input)} onChange={(m) => set({ input: m })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
-          <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
+          <MappingFieldsEditor label={t('workflows.form.inputMapping')} definitionId={definitionId} mapping={asMapping(node.input)} onChange={(m) => set({ input: m })} context={ctx} getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths} />
+          <label className={`flex items-center gap-2 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
             <UiCheckbox size="sm" checked={hasCancelEvent} onChange={(e) => set({ cancelEvent: e.target.checked ? effectiveCancelEvent : undefined })} />
-            Cancel Region — external event cancels this child workflow without failing the parent
+            {t('workflows.form.cancelEvent')}
           </label>
           {hasCancelEvent ? (
-            <div className="flex flex-col gap-2 rounded border border-slate-100 p-2">
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-                Cancel event name
+            <div className={`flex flex-col gap-2 rounded border p-2 ${BORDER_SUBTLE_CLASS}`}>
+              <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                {t('workflows.form.cancelEventName')}
                 <UiInput
                   size="sm"
                   aiAssist={false}
@@ -848,19 +855,19 @@ export const NodeKindForm: React.FC<{
                   className="text-xs font-normal"
                   value={effectiveCancelEvent.eventName}
                   onChange={(e) => set({ cancelEvent: { ...effectiveCancelEvent, eventName: e.target.value } })}
-                  placeholder="e.g. order.cancelled"
+                  placeholder={interpolateOperationsTemplate(t('workflows.form.example'), { example: 'order.cancelled' })}
                 />
               </label>
               <ExpressionField
-                label="Correlation (must match the incoming event's correlation key)"
+                label={t('workflows.form.correlation')}
                 definitionId={definitionId}
                 value={effectiveCancelEvent.correlation as never}
                 onChange={(expression) => set({ cancelEvent: { ...effectiveCancelEvent, correlation: expression } })}
                 context={cancelEventCtx}
                 getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
               />
-              <p className="text-[10px] font-normal text-slate-500">
-                Route the resulting CANCEL_REGION edge from this node in the canvas to wherever the parent workflow should continue.
+              <p className={`text-xs font-normal ${TEXT_MUTED_CLASS}`}>
+                {t('workflows.form.cancelEventHint')}
               </p>
             </div>
           ) : null}
@@ -870,8 +877,8 @@ export const NodeKindForm: React.FC<{
 
     default:
       return (
-        <p className="text-xs text-slate-500">
-          {node.kind} does not have a bespoke form yet — edit it via the raw JSON below.
+        <p className={`text-xs ${TEXT_MUTED_CLASS}`}>
+          {t('workflows.form.noForm')}
         </p>
       );
   }

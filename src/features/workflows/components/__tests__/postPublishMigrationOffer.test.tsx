@@ -58,16 +58,16 @@ describe('WorkflowPublishDialog — post-publish instance migration offer (p-99/
     await waitFor(() => expect(screen.getByRole('button', { name: /publish/i })).not.toBeDisabled(), { timeout: 5000 });
     fireEvent.click(screen.getByRole('button', { name: /^publish$/i }));
 
-    await waitFor(() => expect(screen.getByText(/2 in-flight instances were still running/)).toBeInTheDocument());
-    expect(screen.getByText(/1 can be safely migrated/)).toBeInTheDocument();
-    expect(screen.getByText(/1 instance left untouched/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Runs still on the previous revision: 2')).toBeInTheDocument());
+    expect(screen.getByText('Runs that can move to the new revision safely: 1')).toBeInTheDocument();
+    expect(screen.getByText('Runs that stay on the previous revision: 1')).toBeInTheDocument();
     expect(onPublished).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: /migrate 1 now/i }));
-    await waitFor(() => expect(screen.getByText('1 instance migrated to the new revision.')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /move runs \(1\)/i }));
+    await waitFor(() => expect(screen.getByText('Runs moved to the new revision: 1')).toBeInTheDocument());
     expect(migrateInstances).toHaveBeenCalledWith(10, 11);
 
-    fireEvent.click(screen.getByRole('button', { name: /done/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!);
     expect(onPublished).toHaveBeenCalledTimes(1);
   });
 
@@ -84,6 +84,6 @@ describe('WorkflowPublishDialog — post-publish instance migration offer (p-99/
     fireEvent.click(screen.getByRole('button', { name: /^publish$/i }));
 
     await waitFor(() => expect(onPublished).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText(/in-flight instances/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Runs still on the previous revision/)).not.toBeInTheDocument();
   });
 });

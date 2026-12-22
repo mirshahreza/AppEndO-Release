@@ -153,3 +153,5 @@ id_ed25519_sk
 .appendo/
 # ci:local incremental tsc cache (scripts/ci/run-local.sh)
 /.cache/
+# Package repository list of the operator (names private repos); see package-repos.example.json
+/tools/appendo-cli/package-repos.json

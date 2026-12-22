@@ -9,6 +9,11 @@ export type AiModelPickerOption = {
   remote?: AiRemoteModelSummary;
 };
 
+export type AiModelPickerMetaText = {
+  contextWindow: (tokens: number) => string;
+  pricing: (value: string) => string;
+};
+
 const uniqueMetaLines = (lines: Array<string | undefined>): string[] => {
   const seen = new Set<string>();
   const result: string[] = [];
@@ -24,6 +29,7 @@ const uniqueMetaLines = (lines: Array<string | undefined>): string[] => {
 export const buildAiModelPickerOptions = (
   provider: AiProviderKind,
   remoteModels: AiRemoteModelSummary[],
+  metaText: AiModelPickerMetaText,
 ): AiModelPickerOption[] => {
   const byId = new Map<string, AiModelPickerOption>();
 
@@ -32,10 +38,10 @@ export const buildAiModelPickerOptions = (
       id: preset.modelId,
       title: preset.name || preset.modelId,
       subtitle: preset.modelId,
+      // `preset.note` is English-only catalog text, so it is not shown.
       metaLines: uniqueMetaLines([
-        preset.note,
         preset.contextWindowTokens
-          ? `${preset.contextWindowTokens.toLocaleString()} context window`
+          ? metaText.contextWindow(preset.contextWindowTokens)
           : undefined,
       ]),
     });
@@ -51,9 +57,9 @@ export const buildAiModelPickerOptions = (
       metaLines: uniqueMetaLines([
         remote.description,
         remote.contextLength
-          ? `${remote.contextLength.toLocaleString()} context window`
+          ? metaText.contextWindow(remote.contextLength)
           : undefined,
-        pricing ? `Pricing (prompt / completion): ${pricing}` : undefined,
+        pricing ? metaText.pricing(pricing) : undefined,
         ...(existing?.metaLines ?? []),
       ]),
       remote,

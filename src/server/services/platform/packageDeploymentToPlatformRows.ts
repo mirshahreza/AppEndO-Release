@@ -20,6 +20,7 @@ import {
   buildPackageShellLoaderRef,
 } from '../../../shared/api/contracts/package-manifest/verticalApp';
 import { listDeploymentAppliedRecords } from '../../../core/packages/PackageFileStore';
+import { AUTHENTICATED_FUNCTION_ACCESS_CONTROL } from '../../../shared/api/contracts/server-functions/accessControl';
 
 export type PluginDeploymentPlatformRows = {
   mounts: PlatformMount[];
@@ -154,12 +155,13 @@ function extensionUiRoutesRows(applied: ExtensionUiRoutesDeploymentApplied): Plu
   const source = `package:${packageId}`;
 
   const pageModules: PlatformPageModule[] = routes.map((route) => {
+    const personal = route.surface === 'personal';
     return {
       pageKey: route.pageKey,
       title: route.title,
       loaderKind: 'package',
       loaderRef: route.loaderRef,
-      defaultRoles: ['admin'],
+      defaultRoles: personal ? null : ['admin'],
       enabled: true,
       ownerPackageId: packageId,
       ownerPluginVersion: version,
@@ -171,19 +173,24 @@ function extensionUiRoutesRows(applied: ExtensionUiRoutesDeploymentApplied): Plu
 
   const bindings: PlatformRouteBinding[] = routes.map((route) => {
     const routePattern = normalizeRoutePattern(route.routePattern);
+    const personal = route.surface === 'personal';
     return {
       id: syntheticId(`${packageId}:route:${route.mountId}:${routePattern}`),
       mountId: route.mountId,
       routePattern,
       pageKey: route.pageKey,
       enabled: true,
-      auth: { accessMode: 'specific', allowRoles: ['ADMIN'], allowUsers: [], denyRoles: [], denyUsers: [] },
-      nav: {
-        label: route.title,
-        icon: 'Puzzle',
-        group: 'Plugins',
-        order: 90,
-      },
+      auth: personal
+        ? { ...AUTHENTICATED_FUNCTION_ACCESS_CONTROL }
+        : { accessMode: 'specific', allowRoles: ['ADMIN'], allowUsers: [], denyRoles: [], denyUsers: [] },
+      nav: personal
+        ? null
+        : {
+          label: route.title,
+          icon: 'Puzzle',
+          group: 'Plugins',
+          order: 90,
+        },
       ownerPackageId: packageId,
       ownerPluginVersion: version,
       source,

@@ -2982,7 +2982,7 @@ export const crudSetColumnFormControl = (column: CrudSetGridColumn): CrudSetForm
   if (/^(json|payload|metadata)$/i.test(field)) {
     return 'json';
   }
-  if (/^(subtitle|website|description|note|body|detailNote|comments)$/i.test(field)) {
+  if (/^(subtitle|description|note|body|detailNote|comments)$/i.test(field)) {
     return 'textarea';
   }
   return 'auto';

@@ -1,11 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Table2 } from 'lucide-react';
 import type { EdgeModelDefinition } from '../../../shared/api/contracts/data-api';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import {
   AppSearchBox,
   FloatingPanelShell,
+  QueryErrorPanel,
   TOOLBOX_PANEL_SEARCH_HOST_CLASS,
 } from '../../../shared/ui';
+import {
+  BORDER_SUBTLE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+  TEXT_SUBTLE_CLASS,
+} from '../../../shared/ui/neutralTones';
+import {
+  MODELER_FLOATING_PANEL_HEADER_CLASS,
+  MODELER_FLOATING_PANEL_TITLE_CLASS,
+  MODELER_PANEL_BORDER_RELATION_CLASS,
+} from '../../../shared/data-studio/modelerChipStyles';
 import { cn } from '../../../lib/utils';
 
 type PeerModel = Pick<
@@ -19,6 +34,11 @@ type RelationsAddTablePanelProps = {
   peerModels: ReadonlyArray<PeerModel>;
   /** Object names already present on the diagram. */
   presentObjectNames: ReadonlySet<string>;
+  /** Set when the models did not load, so an empty list is not read as "nothing left". */
+  loadError?: string | null;
+  onRetry?: () => void;
+  isRetrying?: boolean;
+  isLoading?: boolean;
   zIndex?: number;
   onAdd: (objectNames: string[]) => void;
 };
@@ -49,9 +69,14 @@ export const RelationsAddTablePanel: React.FC<RelationsAddTablePanelProps> = ({
   onClose,
   peerModels,
   presentObjectNames,
+  loadError = null,
+  onRetry,
+  isRetrying = false,
+  isLoading = false,
   zIndex,
   onAdd,
 }) => {
+  const t = useOptionalCultureT();
   const [search, setSearch] = useState('');
 
   useEffect(() => {
@@ -83,7 +108,7 @@ export const RelationsAddTablePanel: React.FC<RelationsAddTablePanelProps> = ({
     <FloatingPanelShell
       open={open}
       onClose={onClose}
-      title="Add table"
+      title={t('dataStudio.relation.addTable')}
       titleIcon={<Table2 className="h-3.5 w-3.5 text-violet-600" />}
       bounds={PANEL_BOUNDS}
       defaultWidth={340}
@@ -96,28 +121,37 @@ export const RelationsAddTablePanel: React.FC<RelationsAddTablePanelProps> = ({
       enterScale={false}
       stackLayer={1}
       zIndex={zIndex}
-      borderClassName="border-2 border-violet-200/70"
-      headerClassName="h-9 border-b border-slate-200 bg-white px-3"
-      titleClassName="text-xs font-semibold tracking-tight text-violet-950"
+      borderClassName={MODELER_PANEL_BORDER_RELATION_CLASS}
+      headerClassName={MODELER_FLOATING_PANEL_HEADER_CLASS}
+      titleClassName={MODELER_FLOATING_PANEL_TITLE_CLASS}
       headerBand={(
         <div className={TOOLBOX_PANEL_SEARCH_HOST_CLASS}>
           <AppSearchBox
             value={search}
             onChange={setSearch}
-            placeholder="Title or table name…"
-            ariaLabel="Search tables"
+            placeholder={t('dataStudio.relation.addTable.searchPlaceholder')}
+            ariaLabel={t('dataStudio.relation.addTable.search')}
             className="!min-h-0 gap-1.5 px-2 py-1 [&>svg:first-child]:h-3 [&>svg:first-child]:w-3"
           />
         </div>
       )}
     >
-      <div className="flex h-full min-h-0 flex-col bg-white">
+      <div className={cn('flex h-full min-h-0 flex-col', SURFACE_BG_CLASS)}>
         <div className="min-h-0 flex-1 overflow-auto">
-          {filtered.length === 0 ? (
-            <div className="px-3 py-8 text-center text-xs text-slate-500">
+          {loadError ? (
+            <QueryErrorPanel message={loadError} onRetry={onRetry} isRetrying={isRetrying} />
+          ) : isLoading ? (
+            <p role="status" className={cn('px-3 py-8 text-center text-xs', TEXT_MUTED_CLASS)}>
+              {t('dataStudio.relation.addTable.loading')}
+            </p>
+          ) : filtered.length === 0 ? (
+            <div className={cn('px-3 py-8 text-center text-xs', TEXT_MUTED_CLASS)}>
               {candidates.length === 0
-                ? 'Every available Edge model is already on the diagram, or none exist yet.'
-                : `No tables match “${search.trim()}”.`}
+                ? t('dataStudio.relation.addTable.empty')
+                : interpolateOperationsTemplate(
+                  t('dataStudio.relation.addTable.noMatch'),
+                  { query: `\u2068${search.trim()}\u2069` },
+                )}
             </div>
           ) : (
             <ul className="flex flex-col">
@@ -130,18 +164,19 @@ export const RelationsAddTablePanel: React.FC<RelationsAddTablePanelProps> = ({
                       type="button"
                       onClick={() => onAdd([model.objectName])}
                       className={cn(
-                        'flex w-full items-center gap-2 border-b border-slate-100 px-2.5 py-2 text-left transition-colors',
+                        'flex w-full items-center gap-2 border-b px-2.5 py-2 text-start transition-colors',
+                        BORDER_SUBTLE_CLASS,
                         'hover:bg-violet-50/80 last:border-b-0',
                       )}
                     >
-                      <Table2 className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+                      <Table2 className={cn('h-3.5 w-3.5 shrink-0', TEXT_SUBTLE_CLASS)} aria-hidden />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium text-slate-800">
-                          {title}
+                        <span className={cn('block truncate text-xs font-semibold', TEXT_STRONG_CLASS)}>
+                          <bdi>{title}</bdi>
                         </span>
                         {showObjectName ? (
-                          <span className="block truncate font-mono text-[10px] text-slate-500">
-                            {model.objectName}
+                          <span className={cn('block truncate font-mono text-xs', TEXT_MUTED_CLASS)}>
+                            <bdi>{model.objectName}</bdi>
                           </span>
                         ) : null}
                       </span>
@@ -154,8 +189,8 @@ export const RelationsAddTablePanel: React.FC<RelationsAddTablePanelProps> = ({
           )}
         </div>
         {candidates.length > 0 ? (
-          <p className="shrink-0 border-t border-slate-100 px-2.5 py-1.5 text-[10px] text-slate-500">
-            Click a row to add it to the diagram.
+          <p className={cn('shrink-0 border-t px-2.5 py-1.5 text-xs rtl:pr-5', BORDER_SUBTLE_CLASS, TEXT_MUTED_CLASS)}>
+            {t('dataStudio.relation.addTable.hint')}
           </p>
         ) : null}
       </div>

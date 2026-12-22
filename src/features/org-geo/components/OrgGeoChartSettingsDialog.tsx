@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Save, Trash2, X } from 'lucide-react';
+import { Loader2, Plus, Save, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { UiColorField } from '../../../components/ui/UiColorField';
 import { normalizeHexColor } from '../../../shared/lib/uiColorUtils';
 import { AppButton, CreateEditModalShell, ICON_ACTION_BUTTON_BASE_CLASS, ICON_ACTION_DELETE_CLASS, UiInput } from '../../../shared/ui';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { cn } from '../../../lib/utils';
 import { InspectorLucideIconPickerField } from '../../../shared/component-designer/inspector/InspectorLucideIconPickerField';
 import type { ScopedBaseInfoTreeModel } from '../hooks/useScopedBaseInfoTree';
@@ -18,7 +19,10 @@ import {
   type OrgChartRootConfig,
 } from '../lib/orgChartRootConfig';
 import type { OrgGeoWorkspaceConfig } from '../lib/orgGeoWorkspaceConfig';
-import { useCultureT } from '../../../core/culture/CultureContext';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import {
+  TEXT_MUTED_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type LevelDraft = {
   title: string;
@@ -64,7 +68,15 @@ export const OrgGeoChartSettingsDialog: React.FC<OrgGeoChartSettingsDialogProps>
   workspaceConfig,
   onClose,
 }) => {
-  const t = useCultureT();
+  const t = useOptionalCultureT();
+  const levelText = (key: string, depth: number) => interpolateOperationsTemplate(
+    t(`orgGeo.chartSettings.${key}`),
+    { depth: String(depth) },
+  );
+  const close = () => {
+    page.clearChartSettingsError();
+    onClose();
+  };
   const [drafts, setDrafts] = useState<Record<string, LevelDraft>>({});
   const [levelCount, setLevelCount] = useState(4);
 
@@ -161,33 +173,30 @@ export const OrgGeoChartSettingsDialog: React.FC<OrgGeoChartSettingsDialogProps>
       levels,
     };
     void page.saveRootChartConfig(next).then((ok) => {
-      if (ok) onClose();
+      if (ok) close();
     });
   };
 
   return (
     <CreateEditModalShell
       size="lg"
-      title="Chart settings"
-      onClose={onClose}
-      auxiliaryFooter={(
-        <AppButton
-          type="button"
-          intent="secondary"
-          size="sm"
-          disabled={page.isSaving}
-          onClick={handleAddLevel}
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Add level
-        </AppButton>
+      ariaLabel={t('orgGeo.toolbar.chartSettings')}
+      title={(
+        <span className="flex items-center gap-2">
+          <SlidersHorizontal className="h-4 w-4 shrink-0 text-indigo-600" />
+          {t('orgGeo.toolbar.chartSettings')}
+        </span>
       )}
-      auxiliaryFooterClassName="!mt-0 justify-center"
+      onClose={page.isSaving ? () => undefined : close}
       footer={(
         <>
-          <AppButton intent="cancel" size="sm" onClick={onClose} disabled={page.isSaving}>
+          <AppButton intent="secondary" size="sm" className="me-auto" disabled={page.isSaving} onClick={handleAddLevel}>
+            <Plus className="h-3.5 w-3.5" />
+            {t('orgGeo.chartSettings.addLevel')}
+          </AppButton>
+          <AppButton intent="cancel" size="sm" onClick={close} disabled={page.isSaving}>
             <X className="h-3.5 w-3.5" />
-            Cancel
+            {t('actions.cancel')}
           </AppButton>
           <AppButton
             intent="primary"
@@ -195,58 +204,65 @@ export const OrgGeoChartSettingsDialog: React.FC<OrgGeoChartSettingsDialogProps>
             onClick={handleSave}
             disabled={page.isSaving}
           >
-            <Save className="h-3.5 w-3.5" />
-            {page.isSaving ? 'Saving…' : 'Save'}
+            {page.isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            {t(page.isSaving ? 'actions.saving' : 'actions.save')}
           </AppButton>
         </>
       )}
     >
       <div className="space-y-2">
+        {page.chartSettingsError ? (
+          <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{page.chartSettingsError}</bdi></p>
+        ) : null}
         {depths.map((depth) => {
           const key = String(depth);
           const draft = drafts[key] || { title: '', icon: '', color: '' };
           return (
-            <div key={key} className="flex items-center gap-2">
-              <span className="w-14 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                L{depth}
+            <div key={key} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <span className={cn('w-14 shrink-0 text-xs font-semibold', TEXT_MUTED_CLASS)}>
+                {levelText('level', depth)}
               </span>
-              <InspectorLucideIconPickerField
-                label=""
-                compact
-                clearable
-                value={draft.icon}
-                onChange={(iconName) => updateDraft(key, { icon: iconName })}
-                ariaLabel={`Level ${depth} icon`}
-                fallbackIcon={workspaceConfig.fallbackIcon}
-              />
-              <div className="w-[7.5rem] shrink-0">
+              {/* 32px trigger + 24px clear: the slot stays when there is nothing to clear, so rows align. */}
+              <div className="w-14 shrink-0">
+                <InspectorLucideIconPickerField
+                  label=""
+                  compact
+                  clearable
+                  value={draft.icon}
+                  onChange={(iconName) => updateDraft(key, { icon: iconName })}
+                  ariaLabel={levelText('levelIcon', depth)}
+                  fallbackIcon={workspaceConfig.fallbackIcon}
+                />
+              </div>
+              <div className="w-[9.5rem] shrink-0">
                 <UiColorField
                   value={draft.color}
                   onChange={(value) => updateDraft(key, { color: value })}
-                  ariaLabel={`Level ${depth} color`}
+                  ariaLabel={levelText('levelColor', depth)}
                   disabled={page.isSaving}
-                  placeholder="#hex"
+                  placeholder={t('orgGeo.chartSettings.colorPlaceholder')}
                   clearable
                 />
               </div>
-              <UiInput
-                className="min-w-0 flex-1"
-                id={`org-geo-level-title-${key}`}
-                size="sm"
-                value={draft.title}
-                placeholder={workspaceConfig.levelLabel(depth, t)}
-                ariaLabel={`Level ${depth} title`}
-                disabled={page.isSaving}
-                onChange={(event) => updateDraft(key, { title: event.target.value })}
-              />
+              <div className="order-last min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0">
+                <UiInput
+                  id={`org-geo-level-title-${key}`}
+                  size="sm"
+                  value={draft.title}
+                  placeholder={workspaceConfig.levelLabel(depth, t)}
+                  ariaLabel={levelText('levelTitle', depth)}
+                  disabled={page.isSaving}
+                  onChange={(event) => updateDraft(key, { title: event.target.value })}
+                />
+              </div>
               <AppButton
                 type="button"
                 size="icon-sm"
-                className={cn(ICON_ACTION_BUTTON_BASE_CLASS, 'h-7 w-7 shrink-0', ICON_ACTION_DELETE_CLASS)}
+                className={cn(ICON_ACTION_BUTTON_BASE_CLASS, 'ms-auto h-7 w-7 shrink-0 sm:ms-0', ICON_ACTION_DELETE_CLASS)}
                 disabled={page.isSaving || levelCount <= 1}
                 onClick={() => handleRemoveLevel(depth)}
-                aria-label={`Remove level ${depth}`}
-                title={`Remove level ${depth}`}
+                aria-label={levelText('removeLevel', depth)}
+                title={levelText('removeLevel', depth)}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </AppButton>

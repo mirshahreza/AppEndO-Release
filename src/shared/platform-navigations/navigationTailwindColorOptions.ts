@@ -1,21 +1,22 @@
 type NavigationTailwindColorOption = {
   value: string;
-  label: string;
+  /** Translation key, or the raw class name for a colour outside the list. */
+  labelKey: string;
 };
 
 const NAV_TAILWIND_COLOR_OPTIONS: NavigationTailwindColorOption[] = [
-  { value: 'text-text-nav', label: 'Nav text' },
-  { value: 'text-text-nav-icon', label: 'Nav icon' },
-  { value: 'text-slate-500', label: 'Slate' },
-  { value: 'text-indigo-500', label: 'Indigo' },
-  { value: 'text-emerald-500', label: 'Emerald' },
-  { value: 'text-blue-500', label: 'Blue' },
-  { value: 'text-cyan-500', label: 'Cyan' },
-  { value: 'text-cyan-600', label: 'Cyan dark' },
-  { value: 'text-violet-500', label: 'Violet' },
-  { value: 'text-purple-500', label: 'Purple' },
-  { value: 'text-amber-500', label: 'Amber' },
-  { value: 'text-rose-500', label: 'Rose' },
+  { value: 'text-text-nav', labelKey: 'iconColor.navText' },
+  { value: 'text-text-nav-icon', labelKey: 'iconColor.navIcon' },
+  { value: 'text-slate-500', labelKey: 'iconColor.slate' },
+  { value: 'text-indigo-500', labelKey: 'iconColor.indigo' },
+  { value: 'text-emerald-500', labelKey: 'iconColor.emerald' },
+  { value: 'text-blue-500', labelKey: 'iconColor.blue' },
+  { value: 'text-cyan-500', labelKey: 'iconColor.cyan' },
+  { value: 'text-cyan-600', labelKey: 'iconColor.cyanDark' },
+  { value: 'text-violet-500', labelKey: 'iconColor.violet' },
+  { value: 'text-purple-500', labelKey: 'iconColor.purple' },
+  { value: 'text-amber-500', labelKey: 'iconColor.amber' },
+  { value: 'text-rose-500', labelKey: 'iconColor.rose' },
 ];
 
 export const normalizeNavColor = (
@@ -34,10 +35,11 @@ export const resolveNavColor = (
   defaultColor: string,
 ): string => String(value ?? '').trim() || defaultColor;
 
-export const resolveNavigationColorLabel = (value: string): string => {
+/** Translation key of a listed colour; the class name without its prefix for any other. */
+export const resolveNavigationColorLabelKey = (value: string): string => {
   const match = NAV_TAILWIND_COLOR_OPTIONS.find((option) => option.value === value);
   if (match) {
-    return match.label;
+    return match.labelKey;
   }
   return value.replace(/^text-/, '');
 };
@@ -50,7 +52,7 @@ export const resolveNavigationColorOptions = (
   }
 
   return [
-    { value: currentValue, label: resolveNavigationColorLabel(currentValue) },
+    { value: currentValue, labelKey: resolveNavigationColorLabelKey(currentValue) },
     ...NAV_TAILWIND_COLOR_OPTIONS,
   ];
 };

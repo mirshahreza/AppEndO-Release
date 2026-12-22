@@ -1,8 +1,11 @@
 import React from 'react';
 import { Crown, Layers, X } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import type { IdeaTeamModel } from '../../../shared/api/contracts/idea-foundry/types';
 import { ActionTooltip, AppButton } from '../../../shared/ui';
+import { BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS, TEXT_MUTED_CLASS, TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
 import { ideaToneChipClass, resolveIdeaModelProviderChrome } from '../ideaFoundryCatalog';
 
 type IdeaTeamModelCardProps = {
@@ -20,12 +23,14 @@ export const IdeaTeamModelCard: React.FC<IdeaTeamModelCardProps> = ({
   onMakeLead,
   onRemove,
 }) => {
+  const t = useOptionalCultureT();
   const chrome = resolveIdeaModelProviderChrome(model);
   const Icon = chrome.icon;
   const version = model.modelId?.trim() || null;
   const isLead = role === 'lead';
+  const detail = [chrome.label, version].filter(Boolean).join(' · ');
   return (
-    <div className="flex min-h-14 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+    <div className={cn('flex min-h-14 items-center gap-3 rounded-lg border px-3 py-2.5', BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
       <span
         className={cn(
           'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border',
@@ -37,28 +42,28 @@ export const IdeaTeamModelCard: React.FC<IdeaTeamModelCardProps> = ({
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="truncate text-sm font-semibold text-slate-800">{model.name}</span>
+          <bdi className={cn('truncate text-sm font-semibold', TEXT_STRONG_CLASS)}>{model.name}</bdi>
           <span
             className={cn(
-              'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+              'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold',
               ideaToneChipClass(isLead ? 'amber' : 'slate'),
             )}
           >
             {isLead ? <Crown className="h-3 w-3 shrink-0" aria-hidden /> : null}
-            {isLead ? 'Lead model' : 'Supporting'}
+            {t(isLead ? 'ideaFoundry.rail.leadModel' : 'ideaFoundry.team.supportingModel')}
           </span>
         </div>
-        <p className="mt-0.5 truncate text-xs font-medium text-slate-500">
-          {chrome.label}{version ? ` · ${version}` : ''}
-        </p>
+        {detail ? (
+          <p className={cn('mt-0.5 truncate text-xs', TEXT_MUTED_CLASS)}><bdi dir="ltr">{detail}</bdi></p>
+        ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
         {onChange ? (
-          <ActionTooltip content="Change lead model">
+          <ActionTooltip content={t('ideaFoundry.team.changeLeadModel')}>
             <AppButton
               intent="utility"
               size="icon-sm"
-              aria-label="Change lead model"
+              aria-label={t('ideaFoundry.team.changeLeadModel')}
               onClick={onChange}
             >
               <Layers className="h-3.5 w-3.5" />
@@ -66,11 +71,11 @@ export const IdeaTeamModelCard: React.FC<IdeaTeamModelCardProps> = ({
           </ActionTooltip>
         ) : null}
         {onMakeLead ? (
-          <ActionTooltip content="Make lead model">
+          <ActionTooltip content={t('ideaFoundry.team.makeLeadModel')}>
             <AppButton
               intent="utility"
               size="icon-sm"
-              aria-label={`Make ${model.name} the lead model`}
+              aria-label={interpolateOperationsTemplate(t('ideaFoundry.team.makeLeadModelNamed'), { name: model.name })}
               onClick={onMakeLead}
             >
               <Crown className="h-3.5 w-3.5" />
@@ -78,12 +83,12 @@ export const IdeaTeamModelCard: React.FC<IdeaTeamModelCardProps> = ({
           </ActionTooltip>
         ) : null}
         {onRemove ? (
-          <ActionTooltip content="Remove model">
+          <ActionTooltip content={t('ideaFoundry.team.removeModel')}>
             <AppButton
               intent="cancel"
               size="icon-sm"
               closeIcon
-              aria-label={`Remove ${model.name}`}
+              aria-label={interpolateOperationsTemplate(t('ideaFoundry.team.removeNamed'), { name: model.name })}
               onClick={onRemove}
             >
               <X className="h-3.5 w-3.5" />

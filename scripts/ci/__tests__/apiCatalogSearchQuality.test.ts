@@ -66,8 +66,6 @@ const CASES: SearchCase[] = [
   { operation: 'core.users.unlock', en: 'let the locked user sign in again', fa: 'قفل حساب کاربر را باز کن' },
   { operation: 'core.users.resetPassword', en: 'Sara forgot her password, give her a new one', fa: 'سارا رمزش را فراموش کرده، رمز تازه بده' },
   { operation: 'core.users.setRoles', en: 'make Reza a manager', fa: 'به رضا نقش مدیر بده' },
-  { operation: 'core.workbooks.list', en: 'my spreadsheets', fa: 'کارپوشه‌های من' },
-  { operation: 'core.workbooks.rename', en: 'call the budget workbook Budget 2027', fa: 'نام کارپوشهٔ بودجه را به بودجهٔ ۱۴۰۶ تغییر بده' },
   { operation: 'core.workflowRuns.start', en: 'kick off the purchase approval process', fa: 'فرایند تأیید خرید را راه بینداز' },
   { operation: 'core.workflowRuns.cancel', en: 'abort workflow run 31', fa: 'اجرای گردش کار ۳۱ را لغو کن' },
   { operation: 'core.workflowRuns.resume', en: 'continue the paused workflow run', fa: 'اجرای متوقف‌شدهٔ گردش کار را ادامه بده' },

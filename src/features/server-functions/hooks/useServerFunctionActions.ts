@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import {
   useCreateServerFunctionMutation,
   useDeleteServerFunctionMutation,
@@ -68,18 +71,27 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
   const deleteServerFunctionMutation = useDeleteServerFunctionMutation();
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTarget, setSettingsTarget] = useState<ServerFunctionItem | null>(null);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [isAccessOpen, setIsAccessOpen] = useState(false);
   const [accessTarget, setAccessTarget] = useState<ServerFunctionItem | null>(null);
   const [isSavingAccess, setIsSavingAccess] = useState(false);
+  const [accessError, setAccessError] = useState<string | null>(null);
   const [isHooksOpen, setIsHooksOpen] = useState(false);
   const [newFuncName, setNewFuncName] = useState('');
   const [newFuncTags, setNewFuncTags] = useState<string[]>([]);
   const [newFuncMethod, setNewFuncMethod] = useState<'GET' | 'POST' | 'PUT' | 'DELETE'>('GET');
   const [newFuncChatDescription, setNewFuncChatDescription] = useState<ChatDescription | null>(null);
-  const [idToDelete, setIdToDelete] = useState<string | null>(null);
+  const t = useOptionalCultureT();
+  const [idToDelete, setIdToDeleteState] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const setIdToDelete = (id: string | null) => {
+    setDeleteError(null);
+    setIdToDeleteState(id);
+  };
   const [isCreatingFromDraft, setIsCreatingFromDraft] = useState(false);
   const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
   const [duplicateSource, setDuplicateSource] = useState<ServerFunctionItem | null>(null);
@@ -99,6 +111,7 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     setNewFuncTags([]);
     setNewFuncMethod('GET');
     setNewFuncChatDescription(null);
+    setCreateError(null);
     setIsCreateOpen(true);
   };
 
@@ -135,16 +148,17 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
   };
 
   const handleCreateFunction = async () => {
-    if (!newFuncName.trim()) return;
+    if (!newFuncName.trim() || createServerFunctionMutation.isPending) return;
+    setCreateError(null);
 
     const folderSlug = DEFAULT_CUSTOM_FOLDER;
     const nameSlug = normalizeServerFunctionName(newFuncName);
     if (!nameSlug) {
-      showToast('error', 'Name is required.');
+      setCreateError(t('serverFunctions.editor.functionNameRequired'));
       return;
     }
     if (isServerFunctionIdentityTaken(catalog.functions, folderSlug, nameSlug)) {
-      showToast('error', `A function named "${nameSlug}" already exists.`);
+      setCreateError(interpolateOperationsTemplate(t('serverFunctions.editor.identityTaken'), { path: buildServerFunctionCatalogPath(nameSlug) }));
       return;
     }
 
@@ -155,16 +169,16 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     try {
       const { response, data } = await createServerFunctionMutation.mutateAsync(buildManagedFunctionPayload(newFn));
       if (!response.ok) {
-        throw new Error(data?.error || 'Failed to create function in API.');
+        throw new Error(data?.error || t('serverFunctions.dialog.createFailed'));
       }
 
       newFn.id = String(data.id || newId);
       catalog.upsertCatalogFunction(newFn);
       catalog.setActiveId(newFn.id);
     } catch (error: any) {
-      const message = error?.message || 'Failed to create function.';
+      const message = formatDeleteErrorMessage(error, t, 'serverFunctions.dialog.createFailed');
       addLog(message, 'warn');
-      showToast('error', message);
+      setCreateError(message);
       return;
     }
     setNewFuncName('');
@@ -173,7 +187,7 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     setIsCreateOpen(false);
 
     addLog(`Created new dynamic proxy mapping at: ${path}`, 'success');
-    showToast('success', `Created edge route ${path}`);
+    showToast('success', interpolateOperationsTemplate(t('serverFunctions.toast.created'), { path }));
   };
 
   const handleBulkApply = () => {
@@ -240,14 +254,14 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     try {
       const { response, data } = await createServerFunctionMutation.mutateAsync(buildManagedFunctionPayload(newFn));
       if (!response.ok) {
-        throw new Error(data?.error || 'Failed to create function.');
+        throw new Error(data?.error || t('serverFunctions.dialog.createFailed'));
       }
 
       newFn.id = String(data.id || newId);
       catalog.upsertCatalogFunction(newFn);
       catalog.setActiveId(newFn.id);
     } catch (error: any) {
-      const message = error?.message || 'Failed to create function.';
+      const message = error?.message || t('serverFunctions.dialog.createFailed');
       addLog(message, 'warn');
       showToast('error', message);
       return;
@@ -275,7 +289,7 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     });
 
     addLog(`Created new dynamic proxy mapping at: ${path}`, 'success');
-    showToast('success', `Created edge route ${path}`);
+    showToast('success', interpolateOperationsTemplate(t('serverFunctions.toast.created'), { path }));
   };
 
   const closeDuplicateDialog = () => {
@@ -311,14 +325,14 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
 
     const name = duplicateName.trim();
     if (!name) {
-      setDuplicateError('Name is required.');
+      setDuplicateError(t('serverFunctions.editor.functionNameRequired'));
       return;
     }
 
     const folderSlug = DEFAULT_CUSTOM_FOLDER;
     if (isServerFunctionIdentityTaken(catalog.functions, folderSlug, name)) {
       const previewPath = buildServerFunctionCatalogPath(name);
-      setDuplicateError(`A function already exists at ${previewPath}. Choose a different name.`);
+      setDuplicateError(interpolateOperationsTemplate(t('serverFunctions.editor.identityTaken'), { path: previewPath }));
       return;
     }
 
@@ -362,7 +376,7 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     try {
       const { response, data } = await createServerFunctionMutation.mutateAsync(buildManagedFunctionPayload(newFn));
       if (!response.ok) {
-        throw new Error(data?.error || 'Failed to duplicate function.');
+        throw new Error(data?.error || t('serverFunctions.dialog.duplicateFailed'));
       }
 
       newFn.id = String(data.id || newId);
@@ -370,13 +384,12 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
       catalog.setActiveId(newFn.id);
 
       addLog(`Duplicated ${duplicateSource.path} to ${path}.`, 'success');
-      showToast('success', `Duplicated to ${path}`);
+      showToast('success', interpolateOperationsTemplate(t('serverFunctions.toast.duplicated'), { path }));
       closeDuplicateDialog();
     } catch (error: any) {
-      const message = error?.message || 'Failed to duplicate function.';
+      const message = formatDeleteErrorMessage(error, t, 'serverFunctions.dialog.duplicateFailed');
       setDuplicateError(message);
       addLog(message, 'warn');
-      showToast('error', message);
     } finally {
       setIsDuplicating(false);
     }
@@ -409,13 +422,13 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
 
     const nameSlug = normalizeServerFunctionName(renameName);
     if (!nameSlug) {
-      setRenameError('Name is required.');
+      setRenameError(t('serverFunctions.editor.functionNameRequired'));
       return;
     }
 
     const folderSlug = normalizeServerFunctionFolder(renameSource.folder) || DEFAULT_CUSTOM_FOLDER;
     if (isServerFunctionIdentityTaken(catalog.functions, folderSlug, nameSlug, renameSource.id)) {
-      setRenameError(`A function named "${nameSlug}" already exists.`);
+      setRenameError(interpolateOperationsTemplate(t('serverFunctions.editor.identityTaken'), { path: buildServerFunctionCatalogPath(nameSlug) }));
       return;
     }
 
@@ -435,7 +448,7 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
         payload: buildManagedFunctionPayload(nextFn),
       });
       if (!response.ok) {
-        throw new Error(data?.error || 'Failed to rename function.');
+        throw new Error(data?.error || t('serverFunctions.dialog.renameFailed'));
       }
 
       const savedId = String(data.id || `${folderSlug}.${nameSlug}`);
@@ -446,13 +459,12 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
       }
 
       addLog(`Renamed to ${nextPath}.`, 'success');
-      showToast('success', `Renamed to ${nameSlug}`);
+      showToast('success', interpolateOperationsTemplate(t('serverFunctions.toast.renamed'), { name: nameSlug }));
       closeRenameDialog();
     } catch (error: any) {
-      const message = error?.message || 'Failed to rename function.';
+      const message = formatDeleteErrorMessage(error, t, 'serverFunctions.dialog.renameFailed');
       setRenameError(message);
       addLog(message, 'warn');
-      showToast('error', message);
     } finally {
       setIsRenaming(false);
     }
@@ -478,15 +490,18 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
   const confirmDelete = async () => {
     if (!idToDelete) return;
     const fnTarget = catalog.functions.find((f) => f.id === idToDelete);
+    setDeleteError(null);
     if (fnTarget) {
       if (!fnTarget.isBuiltIn) {
         try {
           const { response, data } = await deleteServerFunctionMutation.mutateAsync(idToDelete);
           if (!response.ok) {
-            throw new Error(data?.error || 'Failed to delete function from API.');
+            throw new Error(data?.error || t('confirmDelete.failed'));
           }
         } catch (error: any) {
-          addLog(error?.message || 'Failed to delete function.', 'warn');
+          const message = formatDeleteErrorMessage(error, t);
+          setDeleteError(message);
+          addLog(message, 'warn');
           return;
         }
       }
@@ -503,13 +518,14 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     if (source) {
       if (isPackageServerFunction(source)) {
         addLog(`"${source.name}" is a package API — settings are managed by the package.`, 'warn');
-        showToast('error', 'Package API settings are managed by the package.');
+        showToast('error', t('serverFunctions.dialog.settingsByPackage'));
         return;
       }
       setSettingsTarget(cloneServerFunctionForSettings(source));
     } else {
       setSettingsTarget(null);
     }
+    setSettingsError(null);
     setIsSettingsOpen(true);
   };
 
@@ -527,11 +543,12 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
       return false;
     }
     if (isPackageServerFunction(settingsTarget)) {
-      showToast('error', 'Package API settings are managed by the package.');
+      setSettingsError(t('serverFunctions.dialog.settingsByPackage'));
       return false;
     }
 
     setIsSavingSettings(true);
+    setSettingsError(null);
     try {
       if (settingsTarget.isBuiltIn) {
         const { response, data } = await updateBuiltinServerFunctionMutation.mutateAsync({
@@ -539,7 +556,7 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
           payload: buildBuiltinFunctionMetadataPayload(settingsTarget),
         });
         if (!response.ok) {
-          throw new Error(data?.error || 'Failed to save settings.');
+          throw new Error(data?.error || t('serverFunctions.dialog.settingsFailed'));
         }
       } else {
         const { response, data } = await updateServerFunctionMutation.mutateAsync({
@@ -547,7 +564,7 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
           payload: buildManagedFunctionPayload(settingsTarget),
         });
         if (!response.ok) {
-          throw new Error(data?.error || 'Failed to save settings.');
+          throw new Error(data?.error || t('serverFunctions.dialog.settingsFailed'));
         }
       }
 
@@ -556,12 +573,12 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
         editor.updateActiveFunction(settingsTarget);
       }
       addLog(`Updated settings for ${settingsTarget.path}.`, 'success');
-      showToast('success', `Settings saved for ${settingsTarget.path}`);
+      showToast('success', interpolateOperationsTemplate(t('serverFunctions.toast.settingsSaved'), { path: settingsTarget.path }));
       return true;
     } catch (error: any) {
-      const message = error?.message || 'Failed to save settings.';
+      const message = formatDeleteErrorMessage(error, t, 'serverFunctions.dialog.settingsFailed');
       addLog(message, 'warn');
-      showToast('error', message);
+      setSettingsError(message);
       return false;
     } finally {
       setIsSavingSettings(false);
@@ -569,10 +586,11 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
   };
 
   const openAccessDialog = (source?: ServerFunctionItem) => {
+    setAccessError(null);
     if (source) {
       if (isPackageServerFunction(source)) {
         addLog(`"${source.name}" is a package API — access is managed by the package.`, 'warn');
-        showToast('error', 'Package API access is managed by the package.');
+        showToast('error', t('serverFunctions.dialog.accessByPackage'));
         return;
       }
       setAccessTarget(cloneServerFunctionForAccess(source));
@@ -596,10 +614,11 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
       return false;
     }
     if (isPackageServerFunction(accessTarget)) {
-      showToast('error', 'Package API access is managed by the package.');
+      showToast('error', t('serverFunctions.dialog.accessByPackage'));
       return false;
     }
 
+    setAccessError(null);
     setIsSavingAccess(true);
     try {
       if (accessTarget.isBuiltIn) {
@@ -608,7 +627,7 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
           payload: buildBuiltinFunctionMetadataPayload(accessTarget),
         });
         if (!response.ok) {
-          throw new Error(data?.error || 'Failed to save access control.');
+          throw new Error(data?.error || t('serverFunctions.dialog.accessFailed'));
         }
       } else {
         const { response, data } = await updateServerFunctionMutation.mutateAsync({
@@ -616,7 +635,7 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
           payload: buildManagedFunctionPayload(accessTarget),
         });
         if (!response.ok) {
-          throw new Error(data?.error || 'Failed to save access control.');
+          throw new Error(data?.error || t('serverFunctions.dialog.accessFailed'));
         }
       }
 
@@ -625,12 +644,12 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
         editor.updateActiveFunction({ accessControl: accessTarget.accessControl });
       }
       addLog(`Updated access control for ${accessTarget.path}.`, 'success');
-      showToast('success', `Access saved for ${accessTarget.path}`);
+      showToast('success', interpolateOperationsTemplate(t('serverFunctions.toast.accessSaved'), { path: accessTarget.path }));
       return true;
     } catch (error: any) {
-      const message = error?.message || 'Failed to save access control.';
+      const message = formatDeleteErrorMessage(error, t, 'serverFunctions.dialog.accessFailed');
       addLog(message, 'warn');
-      showToast('error', message);
+      setAccessError(message);
       return false;
     } finally {
       setIsSavingAccess(false);
@@ -641,6 +660,10 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     isCreateOpen,
     setIsCreateOpen,
     openCreateDialog,
+    createError,
+    isCreating: createServerFunctionMutation.isPending,
+    settingsError,
+    setSettingsError,
     isSettingsOpen,
     setIsSettingsOpen,
     settingsTarget,
@@ -657,6 +680,8 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     updateAccessTargetControl,
     saveAccessFromList,
     isSavingAccess,
+    accessError,
+    setAccessError,
     isHooksOpen,
     setIsHooksOpen,
     newFuncName,
@@ -669,6 +694,8 @@ export function useServerFunctionActions({ catalog, editor, settings, addLog, sh
     setNewFuncChatDescription,
     buildNewFunctionDraftItem,
     idToDelete,
+    deleteError,
+    isDeleting: deleteServerFunctionMutation.isPending,
     setIdToDelete,
     handleCreateFunction,
     handleBulkApply,

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { StickyNote, X } from 'lucide-react';
+import { Loader2, Save, StickyNote, X } from 'lucide-react';
 import {
   AppButton,
   CreateEditModalShell,
@@ -32,6 +32,7 @@ import { FeedbackStatusActionBar, type FeedbackStatusDraft } from './FeedbackSta
 import { FeedbackTextTools } from './FeedbackTextTools';
 import { FeedbackAskAppendoButton } from './FeedbackAskAppendoButton';
 import { FeedbackTriageTools } from './FeedbackTriageTools';
+import { feedbackErrorMessage } from '../lib/feedbackErrorMessage';
 import { feedbackStatusLabel } from '../feedbackDisplayLabels';
 import { resolveFeedbackSubjectLabel } from '../feedbackSubjectLabel';
 import type { PersonalInboxEnvelopeMessage } from '../../../shared/api/contracts/personal-inbox/envelopeTypes';
@@ -41,6 +42,12 @@ import {
   PERSONAL_INBOX_MESSAGE_DETAIL_THREAD_CLASS,
   PERSONAL_INBOX_MESSAGE_DETAIL_TOOLBAR_CLASS,
 } from '../../../shared/personal-inbox/personalInboxMessageDetailLayout';
+import { cn } from '../../../lib/utils';
+import {
+  SURFACE_BG_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type FeedbackInboxFocusPanelProps = {
   ticketId: number;
@@ -64,6 +71,7 @@ export const FeedbackInboxFocusPanel: React.FC<FeedbackInboxFocusPanelProps> = (
   const [correspondenceOpen, setCorrespondenceOpen] = useState(false);
   const [correspondenceMode, setCorrespondenceMode] = useState<'reply' | 'forward'>('reply');
   const [internalNoteOpen, setInternalNoteOpen] = useState(false);
+  const [internalNoteError, setInternalNoteError] = useState<string | null>(null);
   const [internalNoteBody, setInternalNoteBody] = useState('');
   const [envelopeMessages, setEnvelopeMessages] = useState<PersonalInboxEnvelopeMessage[]>([]);
   const [envelopeLoading, setEnvelopeLoading] = useState(false);
@@ -142,12 +150,19 @@ export const FeedbackInboxFocusPanel: React.FC<FeedbackInboxFocusPanelProps> = (
     }
   }, [loadEnvelope, scope, t, ticketId]);
 
+  const closeInternalNote = () => {
+    setInternalNoteOpen(false);
+    setInternalNoteBody('');
+    setInternalNoteError(null);
+  };
+
   const submitInternalNote = useCallback(async () => {
     const body = internalNoteBody.trim();
-    if (!body) {
+    if (!body || busy) {
       return;
     }
     setBusy(true);
+    setInternalNoteError(null);
     try {
       const result = await feedbackApi.postMessage(String(ticketId), { body, kind: 'INTERNAL' });
       setTicket(result.ticket);
@@ -155,29 +170,36 @@ export const FeedbackInboxFocusPanel: React.FC<FeedbackInboxFocusPanelProps> = (
       setInternalNoteBody('');
       setInternalNoteOpen(false);
     } catch (err) {
-      setDetailError(err instanceof FeedbackApiError ? err.message : t('feedback.thread.sendError'));
+      setInternalNoteError(feedbackErrorMessage(err, t, 'feedback.internalNote.failed'));
     } finally {
       setBusy(false);
     }
-  }, [internalNoteBody, loadEnvelope, t, ticketId]);
+  }, [busy, internalNoteBody, loadEnvelope, t, ticketId]);
 
   useEffect(() => {
     void loadTicket();
   }, [loadTicket]);
 
-  const changeStatus = useCallback(async (request: UpdateFeedbackStatusRequest) => {
+  /** Rejects when the change is refused; a dialog shows the reason itself. */
+  const applyStatus = useCallback(async (request: UpdateFeedbackStatusRequest) => {
     if (!ticket) return;
     setBusy(true);
     try {
       const result = await feedbackApi.updateStatus(String(ticketId), request);
       setTicket(result.ticket);
       await loadEnvelope();
-    } catch (err) {
-      setDetailError(err instanceof FeedbackApiError ? err.message : t('feedback.inbox.statusError'));
     } finally {
       setBusy(false);
     }
-  }, [loadEnvelope, t, ticket, ticketId]);
+  }, [loadEnvelope, ticket, ticketId]);
+
+  const changeStatus = useCallback(async (request: UpdateFeedbackStatusRequest) => {
+    try {
+      await applyStatus(request);
+    } catch (err) {
+      setDetailError(err instanceof FeedbackApiError ? err.message : t('feedback.inbox.statusError'));
+    }
+  }, [applyStatus, t]);
 
   const runStaffAction = useCallback(async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -194,17 +216,17 @@ export const FeedbackInboxFocusPanel: React.FC<FeedbackInboxFocusPanelProps> = (
   const title = ticket?.title ?? resolveCultureLabel(t, 'shell.inbox.feedbackDetail.title', 'Feedback');
 
   return (
-    <div className="flex h-full min-h-0 w-full min-w-0 flex-col bg-white font-sans">
+    <div className={cn('flex h-full min-h-0 w-full min-w-0 flex-col font-sans', SURFACE_BG_CLASS)}>
       <div className={PERSONAL_INBOX_MESSAGE_DETAIL_TOOLBAR_CLASS}>
         <div className={PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS}>
           <WorkspaceBackIcon ariaLabel={backLabel} title={backLabel} onClick={onBackToInbox} />
           <DirectionalText
             as="span"
             text={title}
-            className="min-w-0 truncate text-sm font-semibold text-slate-800"
+            className={cn('min-w-0 truncate text-sm font-semibold', TEXT_STRONG_CLASS)}
           />
           {ticket ? (
-            <span className="shrink-0 text-xs text-slate-500">
+            <span className={cn('shrink-0 text-xs', TEXT_MUTED_CLASS)}>
               {feedbackStatusLabel(t, ticket.status)}
             </span>
           ) : null}
@@ -256,7 +278,7 @@ export const FeedbackInboxFocusPanel: React.FC<FeedbackInboxFocusPanelProps> = (
 
       <div className={PERSONAL_INBOX_MESSAGE_DETAIL_PAGE_CLASS}>
         {isLoading && !ticket ? (
-          <p className="text-sm text-slate-500">{loadingLabel}</p>
+          <p className={cn('text-sm', TEXT_MUTED_CLASS)}>{loadingLabel}</p>
         ) : null}
         {detailError ? (
           <QueryErrorPanel
@@ -271,7 +293,7 @@ export const FeedbackInboxFocusPanel: React.FC<FeedbackInboxFocusPanelProps> = (
           <>
             <div className="space-y-1 pb-1">
               {ticket.subjectId ? (
-                <p className="text-xs text-slate-500">
+                <p className={cn('text-xs', TEXT_MUTED_CLASS)}>
                   {resolveFeedbackSubjectLabel(t, ticket.subjectId, ticket.subjectLabel)}
                   {ticket.submitterDisplayName && scope === 'staff' ? ` · ${ticket.submitterDisplayName}` : ''}
                 </p>
@@ -297,7 +319,7 @@ export const FeedbackInboxFocusPanel: React.FC<FeedbackInboxFocusPanelProps> = (
                   <FeedbackTriageTools
                     ticket={ticket}
                     disabled={busy}
-                    onChangeStatus={changeStatus}
+                    onChangeStatus={applyStatus}
                     onDraftStatus={setStatusDraft}
                   />
                   <FeedbackTextTools ticket={ticket} disabled={busy} />
@@ -307,7 +329,7 @@ export const FeedbackInboxFocusPanel: React.FC<FeedbackInboxFocusPanelProps> = (
             </div>
             <div className={PERSONAL_INBOX_MESSAGE_DETAIL_THREAD_CLASS}>
               {envelopeLoading && envelopeMessages.length === 0 ? (
-                <p className="text-sm text-slate-500">{loadingLabel}</p>
+                <p className={cn('text-sm', TEXT_MUTED_CLASS)}>{loadingLabel}</p>
               ) : null}
               <PersonalInboxEnvelopeMessageBlock messages={envelopeMessages} />
             </div>
@@ -326,21 +348,21 @@ export const FeedbackInboxFocusPanel: React.FC<FeedbackInboxFocusPanelProps> = (
       />
       {internalNoteOpen ? (
         <CreateEditModalShell
-          title={internalNoteLabel}
+          ariaLabel={internalNoteLabel}
+          title={(
+            <span className="flex items-center gap-2">
+              <StickyNote className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+              {internalNoteLabel}
+            </span>
+          )}
           size="md"
-          onClose={() => {
-            setInternalNoteOpen(false);
-            setInternalNoteBody('');
-          }}
+          onClose={busy ? () => undefined : closeInternalNote}
           footer={(
             <>
               <AppButton
                 intent="cancel"
                 size="sm"
-                onClick={() => {
-                  setInternalNoteOpen(false);
-                  setInternalNoteBody('');
-                }}
+                onClick={closeInternalNote}
                 disabled={busy}
               >
                 <X className="h-3.5 w-3.5" aria-hidden />
@@ -352,7 +374,8 @@ export const FeedbackInboxFocusPanel: React.FC<FeedbackInboxFocusPanelProps> = (
                 disabled={busy || !internalNoteBody.trim()}
                 onClick={() => void submitInternalNote()}
               >
-                {t('feedback.thread.send')}
+                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Save className="h-3.5 w-3.5" aria-hidden />}
+                {busy ? t('actions.saving') : t('feedback.internalNote.save')}
               </AppButton>
             </>
           )}
@@ -361,9 +384,13 @@ export const FeedbackInboxFocusPanel: React.FC<FeedbackInboxFocusPanelProps> = (
             rows={5}
             value={internalNoteBody}
             onChange={(event) => setInternalNoteBody(event.target.value)}
-            placeholder={t('feedback.thread.placeholder')}
+            placeholder={t('feedback.internalNote.placeholder')}
             ariaLabel={internalNoteLabel}
+            disabled={busy}
           />
+          {internalNoteError ? (
+            <p role="alert" className="mt-2 text-xs font-semibold text-rose-600"><bdi>{internalNoteError}</bdi></p>
+          ) : null}
         </CreateEditModalShell>
       ) : null}
     </div>

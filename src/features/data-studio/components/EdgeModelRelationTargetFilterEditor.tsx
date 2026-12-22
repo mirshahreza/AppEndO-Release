@@ -1,5 +1,8 @@
 import React, { useMemo } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { cn } from '../../../lib/utils';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import type { EdgeModelColumn } from '../../../shared/api/contracts/data-api';
 import {
   RELATION_TARGET_FILTER_OP_OPTIONS,
@@ -13,6 +16,7 @@ import {
   AppTableGrid,
   FieldHintTooltip,
   FormSection,
+  NativeButton,
   UiInput,
   UiSelect,
   type AppTableGridColumnDef,
@@ -23,6 +27,8 @@ import {
   ICON_ACTION_BUTTON_SM_CLASS,
   ICON_ACTION_DELETE_CLASS,
 } from '../../../shared/ui/surfaceClasses';
+import { TEXT_MUTED_CLASS, TEXT_SUBTLE_CLASS } from '../../../shared/ui/neutralTones';
+import { useDialogTableChrome } from './DialogParts';
 
 type EdgeModelRelationTargetFilterEditorProps = {
   targetColumns: ReadonlyArray<Pick<EdgeModelColumn, 'name' | 'dataType'>>;
@@ -53,6 +59,8 @@ export const EdgeModelRelationTargetFilterEditor: React.FC<
   onChange,
   divided = true,
 }) => {
+  const t = useOptionalCultureT();
+  const tableChrome = useDialogTableChrome();
   const tableRows = useMemo((): TargetFilterRow[] => (
     value.map((row, index) => ({
       ...row,
@@ -61,121 +69,126 @@ export const EdgeModelRelationTargetFilterEditor: React.FC<
     }))
   ), [value]);
 
-  const columns = useMemo((): AppTableGridColumnDef<TargetFilterRow>[] => [
-    {
-      id: 'column',
-      label: 'Column',
-      isRowHeader: true,
-      width: 200,
-      sort: false,
-      renderCell: (row) => (
-        <UiSelect
-          size="sm"
-          className="block w-full min-w-0"
-          value={row.column}
-          onChange={(event) => {
-            onChange(updateRow(value, row.index, { column: event.target.value }));
-          }}
-          ariaLabel={`Target filter column ${row.index + 1}`}
-        >
-          <option value="">Select column…</option>
-          {targetColumns.map((column) => (
-            <option key={column.name} value={column.name}>
-              {column.name}
-            </option>
-          ))}
-        </UiSelect>
-      ),
-    },
-    {
-      id: 'op',
-      label: 'Operator',
-      width: 140,
-      sort: false,
-      renderCell: (row) => (
-        <UiSelect
-          size="sm"
-          className="block w-full min-w-0"
-          value={row.op}
-          onChange={(event) => {
-            const op = event.target.value as RelationTargetFilterOp;
-            onChange(updateRow(value, row.index, {
-              op,
-              value: relationTargetFilterOpNeedsValue(op) ? (row.value ?? '') : undefined,
-            }));
-          }}
-          ariaLabel={`Target filter operator ${row.index + 1}`}
-        >
-          {RELATION_TARGET_FILTER_OP_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </UiSelect>
-      ),
-    },
-    {
-      id: 'value',
-      label: (
-        <span className="inline-flex items-center gap-0.5">
-          Value
-          <FieldHintTooltip
-            label="Value"
-            hint="Scalar for Equals / Not equals. For In list, enter comma-separated values."
-          />
-        </span>
-      ),
-      // Flexible — takes remaining width; other columns are fixed.
-      cellClassName: 'min-w-0',
-      sort: false,
-      renderCell: (row) => {
-        if (!relationTargetFilterOpNeedsValue(row.op)) {
-          return (
-            <span className="text-[11px] text-slate-400" aria-hidden="true">—</span>
-          );
-        }
-        return (
-          <UiInput
+  const columns = useMemo((): AppTableGridColumnDef<TargetFilterRow>[] => {
+    const numbered = (key: string, index: number) => (
+      interpolateOperationsTemplate(t(key), { number: index + 1 })
+    );
+    return [
+      {
+        id: 'column',
+        label: t('dataStudio.targetFilter.column'),
+        isRowHeader: true,
+        width: 200,
+        sort: false,
+        renderCell: (row) => (
+          <UiSelect
             size="sm"
-            autoDir={false}
-            aiAssist={false}
-            className="block w-full min-w-0 font-mono"
-            value={row.value ?? ''}
+            className="block w-full min-w-0"
+            value={row.column}
             onChange={(event) => {
-              onChange(updateRow(value, row.index, { value: event.target.value }));
+              onChange(updateRow(value, row.index, { column: event.target.value }));
             }}
-            placeholder={row.op === 'in' ? 'a, b, c' : 'Value'}
-            ariaLabel={`Target filter value ${row.index + 1}`}
-          />
-        );
+            ariaLabel={numbered('dataStudio.targetFilter.columnFor', row.index)}
+          >
+            <option value="">{t('dataStudio.relation.selectColumn')}</option>
+            {targetColumns.map((column) => (
+              <option key={column.name} value={column.name}>
+                {column.name}
+              </option>
+            ))}
+          </UiSelect>
+        ),
       },
-    },
-    {
-      id: 'actions',
-      label: '',
-      width: 44,
-      headerClassName: APP_TABLE_GRID_ACTION_HEADER_CLASS,
-      cellClassName: APP_TABLE_GRID_ACTION_CELL_CLASS,
-      sort: false,
-      filter: false,
-      renderCell: (row) => (
-        <button
-          type="button"
-          className={`${ICON_ACTION_BUTTON_SM_CLASS} ${ICON_ACTION_DELETE_CLASS}`}
-          aria-label={`Remove condition ${row.index + 1}`}
-          onClick={() => onChange(value.filter((_, rowIndex) => rowIndex !== row.index))}
-        >
-          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      ),
-    },
-  ], [onChange, targetColumns, value]);
+      {
+        id: 'op',
+        label: t('dataStudio.targetFilter.operator'),
+        width: 140,
+        sort: false,
+        renderCell: (row) => (
+          <UiSelect
+            size="sm"
+            className="block w-full min-w-0"
+            value={row.op}
+            onChange={(event) => {
+              const op = event.target.value as RelationTargetFilterOp;
+              onChange(updateRow(value, row.index, {
+                op,
+                value: relationTargetFilterOpNeedsValue(op) ? (row.value ?? '') : undefined,
+              }));
+            }}
+            ariaLabel={numbered('dataStudio.targetFilter.operatorFor', row.index)}
+          >
+            {RELATION_TARGET_FILTER_OP_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {t(`dataStudio.targetFilter.op.${option.value}`)}
+              </option>
+            ))}
+          </UiSelect>
+        ),
+      },
+      {
+        id: 'value',
+        label: (
+          <span className="inline-flex items-center gap-0.5">
+            {t('dataStudio.targetFilter.value')}
+            <FieldHintTooltip
+              label={t('dataStudio.targetFilter.value')}
+              hint={t('dataStudio.targetFilter.valueHint')}
+            />
+          </span>
+        ),
+        // Flexible — takes remaining width; other columns are fixed.
+        cellClassName: 'min-w-0',
+        sort: false,
+        renderCell: (row) => {
+          if (!relationTargetFilterOpNeedsValue(row.op)) {
+            return (
+              <span className={TEXT_SUBTLE_CLASS} aria-hidden="true">—</span>
+            );
+          }
+          return (
+            <UiInput
+              size="sm"
+              autoDir={false}
+              dir="ltr"
+              aiAssist={false}
+              className="block w-full min-w-0 font-mono"
+              value={row.value ?? ''}
+              onChange={(event) => {
+                onChange(updateRow(value, row.index, { value: event.target.value }));
+              }}
+              placeholder={row.op === 'in' ? 'a, b, c' : undefined}
+              ariaLabel={numbered('dataStudio.targetFilter.valueFor', row.index)}
+            />
+          );
+        },
+      },
+      {
+        id: 'actions',
+        label: '',
+        width: 44,
+        headerClassName: APP_TABLE_GRID_ACTION_HEADER_CLASS,
+        cellClassName: APP_TABLE_GRID_ACTION_CELL_CLASS,
+        sort: false,
+        filter: false,
+        renderCell: (row) => (
+          <NativeButton
+            type="button"
+            className={`${ICON_ACTION_BUTTON_SM_CLASS} ${ICON_ACTION_DELETE_CLASS}`}
+            aria-label={numbered('dataStudio.targetFilter.remove', row.index)}
+            onClick={() => onChange(value.filter((_, rowIndex) => rowIndex !== row.index))}
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </NativeButton>
+        ),
+      },
+    ];
+  }, [onChange, t, targetColumns, value]);
 
   return (
     <FormSection
-      title="Filter"
-      hint="AND conditions on the related table. Form pickers only offer rows that match (e.g. active = true, parent_id is null)."
-      ink="contrast"
+      title={t('dataStudio.targetFilter.title')}
+      hint={t('dataStudio.targetFilter.hint')}
       divided={divided}
       headerExtra={(
         <AppButton
@@ -185,7 +198,7 @@ export const EdgeModelRelationTargetFilterEditor: React.FC<
           onClick={() => onChange([...value, createEmptyRelationTargetFilterCondition()])}
         >
           <Plus className="h-3.5 w-3.5" />
-          Add condition
+          {t('dataStudio.targetFilter.add')}
         </AppButton>
       )}
     >
@@ -193,16 +206,25 @@ export const EdgeModelRelationTargetFilterEditor: React.FC<
         <AppTableGrid
           chrome="hero"
           size="xs"
-          ariaLabel="Allowed target row conditions"
+          ariaLabel={t('dataStudio.targetFilter.title')}
           scrollOwner="panel"
           stickyHeader={false}
           columns={columns}
           rows={tableRows}
           getRowKey={(row) => row.rowKey}
+          {...tableChrome}
+          getCardRowActions={(row) => [{
+            id: 'remove',
+            label: interpolateOperationsTemplate(t('dataStudio.targetFilter.remove'), { number: (row as TargetFilterRow).index + 1 }),
+            icon: <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />,
+            intent: 'delete',
+            cardLabeled: true,
+            onClick: () => onChange(value.filter((_, rowIndex) => rowIndex !== (row as TargetFilterRow).index)),
+          }]}
         />
       ) : (
-        <p className="ps-[4px] text-xs text-slate-500">
-          No filter — all target rows are allowed in the picker.
+        <p className={cn('text-xs', TEXT_MUTED_CLASS)}>
+          {t('dataStudio.targetFilter.empty')}
         </p>
       )}
     </FormSection>

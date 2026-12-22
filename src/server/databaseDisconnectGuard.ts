@@ -1,3 +1,5 @@
+import type { Options } from 'sequelize';
+
 /**
  * A dropped database connection must not stop the server.
  *
@@ -28,15 +30,54 @@ const codeOf = (value: unknown): string | undefined => {
 };
 
 export function isTransientDatabaseConnectionError(reason: unknown): boolean {
-  let current: unknown = reason;
-  for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth += 1) {
+  const seen = new Set<unknown>();
+  const pending: unknown[] = [reason];
+  while (pending.length > 0 && seen.size < 8) {
+    const current = pending.pop();
+    if (!current || typeof current !== 'object' || seen.has(current)) continue;
+    seen.add(current);
     const code = codeOf(current);
     if (code && TRANSIENT_CODES.has(code)) return true;
-    current = (current as { originalError?: unknown; cause?: unknown }).originalError
-      ?? (current as { cause?: unknown }).cause;
+    const record = current as {
+      name?: unknown;
+      originalError?: unknown;
+      cause?: unknown;
+      parent?: unknown;
+      original?: unknown;
+    };
+    // Tedious names a dropped socket ConnectionError. Login failures carry ELOGIN and must not retry.
+    if (record.name === 'ConnectionError' && !code) return true;
+    pending.push(record.originalError, record.cause, record.parent, record.original);
   }
   return false;
 }
+
+/**
+ * One retry (max: 2 attempts) when a pooled socket is already dead.
+ * retry-as-promised matches these against `error.message` and `error.toString()`,
+ * which includes `SequelizeConnectionError` and the driver code (ESOCKET, ECONNRESET, ...).
+ * Login failures are `SequelizeAccessDeniedError` and are not retried.
+ */
+const TRANSIENT_DATABASE_RETRY_MATCHERS: RegExp[] = [
+  /ESOCKET/,
+  /ECONNRESET/,
+  /ECONNCLOSED/,
+  /ETIMEDOUT/,
+  /ETIMEOUT/,
+  /EPIPE/,
+  /ECONNREFUSED/,
+  /ENOTOPEN/,
+  /SequelizeConnectionError/,
+  /SequelizeConnectionRefusedError/,
+  /SequelizeHostNotReachableError/,
+  /SequelizeConnectionTimedOutError/,
+  /ConnectionError/,
+];
+
+export const transientDatabaseRetryOptions = (): NonNullable<Options['retry']> => ({
+  max: 2,
+  match: TRANSIENT_DATABASE_RETRY_MATCHERS,
+});
 
 let installed = false;
 

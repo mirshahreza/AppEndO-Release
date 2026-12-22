@@ -1,9 +1,11 @@
 import React from 'react';
 import { Tabs } from '@heroui/react';
 import type { LucideIcon } from 'lucide-react';
-import { Circle, Ellipsis } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Circle, Ellipsis } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { AppButton } from './AppButton';
+import { NativeButton } from './NativeButton';
+import { TEXT_SECONDARY_CLASS } from './neutralTones';
 
 export type UiTabVisualMode = 'label' | 'icon-label' | 'icon-only';
 export type UiTabsVariant = 'line' | 'contained';
@@ -73,6 +75,51 @@ function validateItems(items: UiTabItem[], visualMode: UiTabVisualMode): void {
   }
 }
 
+type TabScrollState = { overflow: boolean; start: boolean; end: boolean };
+
+const NO_TAB_SCROLL: TabScrollState = { overflow: false, start: false, end: false };
+const TAB_SCROLLER_SELECTOR = '.tabs__list-container__scroller';
+
+/** `scrollLeft` runs from 0 to a negative number in right-to-left rows, so only its size counts. */
+function readTabScroll(scroller: HTMLElement): TabScrollState {
+  const hidden = scroller.scrollWidth - scroller.clientWidth;
+  if (hidden <= 1) return NO_TAB_SCROLL;
+  const passed = Math.abs(scroller.scrollLeft);
+  return { overflow: true, start: passed > 1, end: passed < hidden - 1 };
+}
+
+/** Moves the row just enough to show the whole tab; works in both directions. */
+function revealTab(scroller: HTMLElement, tab: HTMLElement): void {
+  const row = scroller.getBoundingClientRect();
+  const box = tab.getBoundingClientRect();
+  if (box.left < row.left) scroller.scrollLeft += box.left - row.left;
+  else if (box.right > row.right) scroller.scrollLeft += box.right - row.right;
+}
+
+const TabScrollButton: React.FC<{
+  side: 'start' | 'end';
+  disabled: boolean;
+  onScroll: () => void;
+}> = ({ side, disabled, onScroll }) => {
+  const Icon = side === 'start' ? ChevronLeft : ChevronRight;
+  return (
+    // Pointer help only: arrow keys already move through the tabs and bring each one into view.
+    <NativeButton
+      aria-hidden="true"
+      tabIndex={-1}
+      disabled={disabled}
+      data-tab-scroll={side}
+      onClick={onScroll}
+      className={cn(
+        'flex h-8 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md hover:text-primary-700 disabled:pointer-events-none disabled:opacity-30',
+        TEXT_SECONDARY_CLASS,
+      )}
+    >
+      <Icon aria-hidden className="h-4 w-4 rtl:rotate-180" />
+    </NativeButton>
+  );
+};
+
 /** Content-panel tabs built on HeroUI v3's Tabs compound API. */
 export const UiTabs: React.FC<UiTabsProps> = ({
   items,
@@ -111,6 +158,10 @@ export const UiTabs: React.FC<UiTabsProps> = ({
     () => new Set(resolvedSelectedKey ? [resolvedSelectedKey] : []),
   );
   const tabRefs = React.useRef(new Map<string, HTMLElement>());
+  const selectedKeyRef = React.useRef(resolvedSelectedKey);
+  selectedKeyRef.current = resolvedSelectedKey;
+  const [scroller, setScroller] = React.useState<HTMLElement | null>(null);
+  const [tabScroll, setTabScroll] = React.useState<TabScrollState>(NO_TAB_SCROLL);
 
   React.useEffect(() => {
     if (!resolvedSelectedKey) return;
@@ -126,6 +177,43 @@ export const UiTabs: React.FC<UiTabsProps> = ({
     const selectedTab = tabRefs.current.get(resolvedSelectedKey);
     selectedTab?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [resolvedSelectedKey, items.length]);
+
+  React.useLayoutEffect(() => {
+    if (!scroller || orientation !== 'horizontal') {
+      setTabScroll(NO_TAB_SCROLL);
+      return undefined;
+    }
+    const update = () => {
+      const next = readTabScroll(scroller);
+      setTabScroll((current) => (
+        current.overflow === next.overflow && current.start === next.start && current.end === next.end
+          ? current
+          : next
+      ));
+    };
+    // The row gets its final width after the dialog opens, so the selected tab is shown again then.
+    const settle = () => {
+      const selectedTab = tabRefs.current.get(selectedKeyRef.current);
+      if (selectedTab) revealTab(scroller, selectedTab);
+      update();
+    };
+    settle();
+    scroller.addEventListener('scroll', update, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(settle);
+    observer?.observe(scroller);
+    if (scroller.firstElementChild) observer?.observe(scroller.firstElementChild);
+    return () => {
+      scroller.removeEventListener('scroll', update);
+      observer?.disconnect();
+    };
+  }, [scroller, orientation]);
+
+  const scrollTabs = (side: 'start' | 'end') => {
+    if (!scroller) return;
+    const rtl = getComputedStyle(scroller).direction === 'rtl';
+    const towardRight = (side === 'end') !== rtl;
+    scroller.scrollBy({ left: (towardRight ? 0.8 : -0.8) * scroller.clientWidth, behavior: 'smooth' });
+  };
 
   const select = React.useCallback(
     (key: React.Key) => {
@@ -148,10 +236,15 @@ export const UiTabs: React.FC<UiTabsProps> = ({
       className={cn(
         'min-w-0 shrink-0',
         orientation === 'horizontal'
-          ? 'flex flex-1 items-center [&>.tabs__list-container__scroller]:w-full'
-          : 'flex h-full max-h-full [&>.tabs__list-container__scroller]:h-full',
-        '[&>.tabs__list-container__scroller]:[scrollbar-width:none]',
-        '[&>.tabs__list-container__scroller::-webkit-scrollbar]:hidden',
+          ? 'flex flex-1 items-center [&>div]:w-full'
+          : 'flex h-full max-h-full [&>div]:h-full',
+        // HeroUI reads the scroll side wrong in right-to-left rows and draws its arrows over the labels.
+        orientation === 'horizontal' && [
+          '[&>button]:!hidden',
+          '[&>div]:![mask-image:none]',
+        ],
+        '[&>div]:![scrollbar-width:none]',
+        '[&>div::-webkit-scrollbar]:!hidden',
         variant === 'line' && '!rounded-none !bg-transparent',
         variant === 'contained' && panelAttachment === 'integrated' && '!rounded-t-md !rounded-b-none',
         variant === 'contained' && panelAttachment === 'separated' && '!rounded-md',
@@ -189,8 +282,13 @@ export const UiTabs: React.FC<UiTabsProps> = ({
               key={item.id}
               id={item.id}
               ref={(node) => {
-                if (node) tabRefs.current.set(item.id, node);
-                else tabRefs.current.delete(item.id);
+                if (node) {
+                  tabRefs.current.set(item.id, node);
+                  const row = node.closest?.<HTMLElement>(TAB_SCROLLER_SELECTOR);
+                  if (row) setScroller(row);
+                } else {
+                  tabRefs.current.delete(item.id);
+                }
               }}
               aria-label={accessibleName}
               isDisabled={isDisabled || item.disabled}
@@ -301,7 +399,13 @@ export const UiTabs: React.FC<UiTabsProps> = ({
         )}
       >
         {startContent}
+        {tabScroll.overflow ? (
+          <TabScrollButton side="start" disabled={!tabScroll.start} onScroll={() => scrollTabs('start')} />
+        ) : null}
         {list}
+        {tabScroll.overflow ? (
+          <TabScrollButton side="end" disabled={!tabScroll.end} onScroll={() => scrollTabs('end')} />
+        ) : null}
         {allTabsMenu}
         {endContent}
       </div>

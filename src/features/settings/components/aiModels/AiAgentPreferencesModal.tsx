@@ -1,6 +1,5 @@
 import React from 'react';
-import { Save, X } from 'lucide-react';
-import { AppButton } from '../../../../shared/ui/AppButton';
+import { Bot, Save } from 'lucide-react';
 import { CreateEditModalShell } from '../../../../shared/ui/CreateEditModalShell';
 import { UiSegmentedControl } from '../../../../shared/ui/UiSegmentedControl';
 import { UiInput, UiSelect } from '../../../../shared/ui';
@@ -21,6 +20,14 @@ import {
   SettingsField,
   SettingsToggleField,
 } from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogNotLoaded,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 
 type AiAgentPreferencesModalProps = {
   open: boolean;
@@ -28,6 +35,9 @@ type AiAgentPreferencesModalProps = {
   /** #31 A5 — enabled local chat models (targets of hybrid routing). */
   localModelOptions: Array<{ id: string; label: string }>;
   isSaving: boolean;
+  /** False until the saved settings arrive: saving then would overwrite them with defaults. */
+  settingsReady: boolean;
+  formError: string | null;
   onClose: () => void;
   onSubmit: () => void;
   onDraftChange: (next: AiAgentSettingsUpdate) => void;
@@ -38,6 +48,8 @@ export const AiAgentPreferencesModal: React.FC<AiAgentPreferencesModalProps> = (
   draft,
   localModelOptions,
   isSaving,
+  settingsReady,
+  formError,
   onClose,
   onSubmit,
   onDraftChange,
@@ -49,22 +61,28 @@ export const AiAgentPreferencesModal: React.FC<AiAgentPreferencesModalProps> = (
   return (
     <CreateEditModalShell
       size="lg"
-      title="Agent context preferences"
-      onClose={onClose}
+      title={(
+        <SettingsDialogTitle icon={<Bot className="h-4 w-4 text-violet-600" />}>
+          {t('settings.ai.agentDialog.title')}
+        </SettingsDialogTitle>
+      )}
+      ariaLabel={t('settings.ai.agentDialog.title')}
+      {...settingsDialogCloseProps(isSaving, onClose)}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose} disabled={isSaving}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
-          </AppButton>
-          <AppButton intent="primary" onClick={onSubmit} disabled={isSaving}>
-            <Save className="h-3.5 w-3.5" />
-            {isSaving ? 'Saving...' : 'Save'}
-          </AppButton>
+          <SettingsDialogCancelButton onClick={onClose} disabled={isSaving} />
+          <SettingsDialogSubmitButton
+            onClick={onSubmit}
+            isBusy={isSaving}
+            disabled={!settingsReady}
+            icon={<Save className="h-3.5 w-3.5" aria-hidden />}
+            label={t('actions.save')}
+          />
         </>
       )}
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
+        {settingsReady ? <SettingsDialogError message={formError} /> : <SettingsDialogNotLoaded />}
         <SettingsToggleField
           id="ai-agent-context-summarize-with-llm"
           checked={draft.contextSummarizeWithLlm ?? true}
@@ -72,8 +90,8 @@ export const AiAgentPreferencesModal: React.FC<AiAgentPreferencesModalProps> = (
             ...draft,
             contextSummarizeWithLlm: checked,
           })}
-          title="LLM segment history summaries"
-          description="When on, long chat segments are summarized with a cheap model before assembly (TOK-15). When off, only heuristic summaries are used — faster and cheaper, but less nuanced."
+          title={t('settings.ai.agentDialog.summaries.label')}
+          description={t('settings.ai.agentDialog.summaries.hint')}
         />
         <SettingsField
           label={t('settings.aiAgent.governanceDepth.label')}
@@ -92,7 +110,7 @@ export const AiAgentPreferencesModal: React.FC<AiAgentPreferencesModalProps> = (
             }))}
           />
         </SettingsField>
-        <div className="grid w-full grid-cols-2 items-start gap-3">
+        <div className="grid w-full grid-cols-1 items-start gap-3 sm:grid-cols-2">
           <SettingsField
             label={t('settings.aiAgent.queryReadonly.timeout.label')}
             hint={t('settings.aiAgent.queryReadonly.timeout.hint')}

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSettingsWebFontsOverlayDeepLink } from '../../hooks/useSettingsWebFontsOverlayDeepLink';
-import { formatQueryError } from '../../../../shared/api/client';
+import { useOptionalCulture } from '../../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../../shared/operations/operationsI18n';
+import { formatDeleteErrorMessage } from '../../../../shared/api/mutationErrorMessage';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import { setPlatformWebFonts } from '../../../../core/culture/platformWebFontRegistry';
 import {
   useDeletePlatformWebFontMutation,
@@ -92,6 +95,8 @@ function filterWebFonts(
 }
 
 export function useWebFontsSection(options?: { enabled?: boolean }) {
+  const t = useSettingsFormT();
+  const locale = useOptionalCulture()?.locale;
   const enabled = options?.enabled ?? true;
   const fontsQuery = usePlatformWebFontsQuery(enabled);
   const uploadMutation = useUploadPlatformWebFontMutation();
@@ -115,7 +120,13 @@ export function useWebFontsSection(options?: { enabled?: boolean }) {
   const [previewSize, setPreviewSize] = useState<WebFontPreviewSize>(12);
   const [previewBold, setPreviewBold] = useState(false);
   const [previewItalic, setPreviewItalic] = useState(false);
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleteTargetId, setDeleteTarget] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const setDeleteTargetId = useCallback((fontId: string | null) => {
+    setDeleteError(null);
+    setDeleteTarget(fontId);
+  }, []);
+  const closeDelete = useCallback(() => setDeleteTargetId(null), [setDeleteTargetId]);
   const [toast, setToast] = useState<ToastState>(null);
 
   const filteredFonts = useMemo(
@@ -149,7 +160,7 @@ export function useWebFontsSection(options?: { enabled?: boolean }) {
 
     const invalid = files.filter((file) => !isAllowedFontFile(file));
     if (invalid.length > 0) {
-      setToast({ type: 'error', text: 'Fonts must be WOFF2, WOFF, TTF, or OTF files.' });
+      setToast({ type: 'error', text: t('settings.webFonts.upload.invalidType') });
       return;
     }
 
@@ -169,55 +180,56 @@ export function useWebFontsSection(options?: { enabled?: boolean }) {
 
       setToast({
         type: 'success',
-        text: uploadedCount === 1 ? 'Web font uploaded.' : `${uploadedCount} web fonts uploaded.`,
+        text: interpolateOperationsTemplate(t('settings.webFonts.upload.done'), { count: uploadedCount.toLocaleString(locale) }),
       });
     } catch (error) {
-      const message = formatQueryError(error, 'Failed to upload web font.');
+      const message = formatDeleteErrorMessage(error, t, 'settings.webFonts.upload.failed');
       if (uploadedCount > 0) {
         setToast({
           type: 'error',
-          text: `${uploadedCount} of ${files.length} fonts uploaded. ${message}`,
+          text: `${interpolateOperationsTemplate(t('settings.webFonts.upload.partial'), { count: uploadedCount.toLocaleString(locale), total: files.length.toLocaleString(locale) })} ${message}`,
         });
       } else {
         setToast({ type: 'error', text: message });
       }
     }
-  }, [uploadMutation]);
+  }, [locale, t, uploadMutation]);
 
   const updateFontScript = useCallback(async (fontId: string, script: WebFontScript) => {
     try {
       await updateScriptMutation.mutateAsync({ fontId, script });
       return true;
     } catch (error) {
-      setToast({ type: 'error', text: formatQueryError(error, 'Failed to update font script.') });
+      setToast({ type: 'error', text: formatDeleteErrorMessage(error, t, 'settings.webFonts.scriptFailed') });
       return false;
     }
-  }, [updateScriptMutation]);
+  }, [t, updateScriptMutation]);
 
   const copyFontSnippet = useCallback(async (text: string, successMessage: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setToast({ type: 'success', text: successMessage });
     } catch {
-      setToast({ type: 'error', text: 'Failed to copy to clipboard.' });
+      setToast({ type: 'error', text: t('settings.webFonts.copyFailed') });
     }
-  }, []);
+  }, [t]);
 
   const confirmDelete = useCallback(async () => {
     if (!deleteTargetId) {
       return false;
     }
 
+    setDeleteError(null);
     try {
       await deleteMutation.mutateAsync(deleteTargetId);
       setDeleteTargetId(null);
-      setToast({ type: 'success', text: 'Web font deleted.' });
+      setToast({ type: 'success', text: t('settings.webFonts.delete.deleted') });
       return true;
     } catch (error) {
-      setFormError(formatQueryError(error, 'Failed to delete web font.'));
+      setDeleteError(formatDeleteErrorMessage(error, t));
       return false;
     }
-  }, [deleteMutation, deleteTargetId]);
+  }, [deleteMutation, deleteTargetId, setDeleteTargetId, t]);
 
   const fontIds = useMemo(
     () => (fontsQuery.data ?? []).map((font) => font.id),
@@ -246,6 +258,8 @@ export function useWebFontsSection(options?: { enabled?: boolean }) {
     uploadInputRef,
     formError,
     deleteTargetId,
+    deleteError,
+    closeDelete,
     toast,
     isUploading: uploadMutation.isPending,
     isUpdatingScript: updateScriptMutation.isPending,

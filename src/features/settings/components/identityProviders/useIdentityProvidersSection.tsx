@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useSettingsIdentityProvidersOverlayDeepLink } from '../../hooks/useSettingsIdentityProvidersOverlayDeepLink';
 import type { IdentityProviderConfig, IdentityProviderPublicConfig } from '../../../../shared/api/contracts/auth/identityProviders';
-import { formatQueryError } from '../../../../shared/api/client';
+import { assertMutationAccepted, formatDeleteErrorMessage } from '../../../../shared/api/mutationErrorMessage';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import {
   useCreateIdentityProviderMutation,
   useIdentityProvidersQuery,
   useTestIdentityProviderMutation,
   useUpdateIdentityProviderMutation,
 } from '../../../../shared/api/queries/identityProviders';
+import type { IdentityProviderTestResult } from './IdentityProviderFormModal';
 import {
   BUILTIN_IDENTITY_PROVIDER_CATALOG,
   buildDefaultIdentityProviderRedirectUri,
@@ -23,22 +25,24 @@ type IdentityProviderCatalogRow = BuiltinIdentityProviderCatalogEntry & {
 
 const OIDC_KINDS = new Set(['microsoft-oauth', 'oidc-generic']);
 
+/** Returns the translation key of the first problem. */
 const validateForm = (form: IdentityProviderConfig, mode: 'create' | 'edit'): string | null => {
-  if (!form.id.trim()) return 'Provider ID is required.';
+  if (!form.id.trim()) return 'settings.forms.identity.form.idRequired';
   if (!/^[a-z][a-z0-9-]{2,63}$/.test(form.id.trim())) {
-    return 'Provider ID must be a lowercase slug (3–64 chars).';
+    return 'settings.forms.identity.form.idInvalid';
   }
-  if (!form.label.trim()) return 'Label is required.';
-  if (!form.clientId?.trim()) return 'Client ID is required.';
-  if (!form.redirectUri?.trim()) return 'Redirect URI is required.';
+  if (!form.label.trim()) return 'settings.forms.identity.form.labelRequired';
+  if (!form.clientId?.trim()) return 'settings.forms.identity.form.clientIdRequired';
+  if (!form.redirectUri?.trim()) return 'settings.forms.identity.form.redirectUriRequired';
   if (OIDC_KINDS.has(form.kind) && !form.issuerUrl?.trim()) {
-    return 'Issuer URL is required for Microsoft and OIDC generic providers.';
+    return 'settings.forms.identity.form.issuerUrlRequired';
   }
-  if (mode === 'create' && !form.clientSecret?.trim()) return 'Client secret is required on first save.';
+  if (mode === 'create' && !form.clientSecret?.trim()) return 'settings.forms.identity.form.clientSecretRequired';
   return null;
 };
 
 export function useIdentityProvidersSection(options?: { enabled?: boolean }) {
+  const t = useSettingsFormT();
   const enabled = options?.enabled ?? true;
   const providersQuery = useIdentityProvidersQuery(enabled);
   const createMutation = useCreateIdentityProviderMutation();
@@ -49,6 +53,7 @@ export function useIdentityProvidersSection(options?: { enabled?: boolean }) {
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [form, setForm] = useState<IdentityProviderConfig>(EMPTY_IDENTITY_PROVIDER_FORM);
   const [formError, setFormError] = useState('');
+  const [testResult, setTestResult] = useState<IdentityProviderTestResult | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
 
   const rows = useMemo((): IdentityProviderCatalogRow[] => {
@@ -82,46 +87,54 @@ export function useIdentityProvidersSection(options?: { enabled?: boolean }) {
       });
     }
     setFormError('');
+    setTestResult(null);
     setFormOpen(true);
   };
 
   const closeFormModal = () => {
     setFormOpen(false);
     setFormError('');
+    setTestResult(null);
   };
 
   const saveForm = async () => {
     const validationError = validateForm(form, formMode);
     if (validationError) {
-      setFormError(validationError);
+      setFormError(t(validationError));
       return;
     }
 
+    setFormError('');
+    setTestResult(null);
     try {
       if (formMode === 'create') {
-        await createMutation.mutateAsync(form);
-        setToast({ type: 'success', text: 'Identity provider configured.' });
+        const { data, response } = await createMutation.mutateAsync(form);
+        assertMutationAccepted(data, response, 'Failed to create identity provider.');
+        setToast({ type: 'success', text: t('settings.forms.identity.toast.created') });
       } else {
-        await updateMutation.mutateAsync({ id: form.id, payload: form });
-        setToast({ type: 'success', text: 'Identity provider updated.' });
+        const { data, response } = await updateMutation.mutateAsync({ id: form.id, payload: form });
+        assertMutationAccepted(data, response, 'Failed to update identity provider.');
+        setToast({ type: 'success', text: t('settings.forms.identity.toast.saved') });
       }
       closeFormModal();
     } catch (error) {
-      setFormError(formatQueryError(error, 'Failed to save identity provider.'));
+      setFormError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
     }
   };
 
   const testConnection = async () => {
     if (formMode !== 'edit' || !form.id.trim()) return;
+    setTestResult(null);
     try {
       const { data } = await testMutation.mutateAsync(form.id);
       const payload = data as { success?: boolean; message?: string };
-      setToast({
-        type: payload.success ? 'success' : 'error',
-        text: payload.message || (payload.success ? 'Connection test passed.' : 'Connection test failed.'),
+      const ok = payload.success === true;
+      setTestResult({
+        ok,
+        text: payload.message || t(ok ? 'settings.dialog.testOk' : 'settings.dialog.testFailed'),
       });
     } catch (error) {
-      setToast({ type: 'error', text: formatQueryError(error, 'Connection test failed.') });
+      setTestResult({ ok: false, text: formatDeleteErrorMessage(error, t, 'settings.dialog.testFailed') });
     }
   };
 
@@ -148,6 +161,7 @@ export function useIdentityProvidersSection(options?: { enabled?: boolean }) {
     toast,
     isSaving: createMutation.isPending || updateMutation.isPending,
     isTesting: testMutation.isPending,
+    testResult,
     openConfigModal,
     closeFormModal,
     saveForm,

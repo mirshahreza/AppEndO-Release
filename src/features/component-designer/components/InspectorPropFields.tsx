@@ -74,7 +74,7 @@ const validateJsonFieldDraft = (draft: string): string | null => {
     JSON.parse(trimmed);
     return null;
   } catch {
-    return 'Invalid JSON — check for missing quotes, commas, or brackets.';
+    return 'designer.propDialog.invalidJson';
   }
 };
 
@@ -341,7 +341,6 @@ const InspectorFieldControl: React.FC<InspectorFieldControlProps> = ({
         label={field.label}
         value={readPropDisplayValue(node, field, breakpoint)}
         placeholder={field.placeholder}
-        dialogTitle={`Edit ${field.label}`}
         onChange={(nextValue) => setProp(field.key, normalizePropValue(field, nextValue))}
         validate={field.jsonEditor ? validateJsonFieldDraft : undefined}
       />

@@ -1,5 +1,7 @@
 import * as React from 'react';
-import { Globe } from 'lucide-react';
+import { AlertTriangle, Globe } from 'lucide-react';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { usePlatformRuntimeConfigQuery } from '../../../shared/api/queries/platform';
 import type { PlatformRuntimeConfig } from '../../../shared/api/contracts/platform/types';
 
@@ -106,22 +108,16 @@ export const DesignerRenameRoutesWarning: React.FC<{
   pageKey: string | null;
   className?: string;
 }> = ({ pageKey, className }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   const { routes } = useComponentPortalRoutes(pageKey);
 
   if (!pageKey?.trim() || routes.length === 0) return null;
 
   return (
-    <div
-      className={[
-        'rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800',
-        className,
-      ].filter(Boolean).join(' ')}
-    >
-      <span className="font-semibold">Route update notice:</span>{' '}
-      Renaming this component will update its route key across{' '}
-      <span className="font-semibold">{routes.length} portal registration{routes.length !== 1 ? 's' : ''}</span>.
-      All portal menus linking to this page will continue to work if route propagation is set to{' '}
-      <span className="font-mono font-semibold">auto</span>.
-    </div>
+    <p className={['flex items-start gap-1.5 text-xs text-amber-800', className].filter(Boolean).join(' ')}>
+      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+      {interpolateOperationsTemplate(t('designer.draft.renameRoutes'), { count: routes.length.toLocaleString(locale) })}
+    </p>
   );
 };

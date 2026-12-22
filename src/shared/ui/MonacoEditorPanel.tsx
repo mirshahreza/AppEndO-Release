@@ -1,5 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import type { OnMount } from '@monaco-editor/react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
+import { TEXT_MUTED_CLASS } from './neutralTones';
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { loadMonacoEditorReactModule } from './monacoEditorReactLoader';
 
@@ -29,18 +31,20 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
   onChange,
   onMount,
   options,
-}) => (
+}) => {
+  const t = useOptionalCultureT();
+  return (
   // Code is always left-to-right; without this, an RTL page mirrors Monaco and hides its gutter.
   <div dir="ltr" className="flex-grow flex-1 w-full h-full min-h-0 relative">
     <ErrorBoundary
       context="MonacoEditorPanel"
-      title="Code editor failed to load"
+      title={t('sharedUi.codeEditor.failed')}
       fallbackClassName="flex h-full w-full items-center justify-center p-4"
     >
       <Suspense
         fallback={
-          <div className="flex h-full w-full items-center justify-center text-xs text-slate-400 font-mono">
-            Loading editor...
+          <div className={`flex h-full w-full items-center justify-center text-xs ${TEXT_MUTED_CLASS}`}>
+            <bdi>{t('sharedUi.codeEditor.loading')}</bdi>
           </div>
         }
       >
@@ -50,6 +54,7 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
           defaultLanguage={defaultLanguage}
           language={language}
           theme={theme}
+          loading={<span className={`text-xs ${TEXT_MUTED_CLASS}`}><bdi>{t('sharedUi.codeEditor.loading')}</bdi></span>}
           value={value}
           onMount={onMount}
           onChange={onChange}
@@ -58,7 +63,8 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
       </Suspense>
     </ErrorBoundary>
   </div>
-);
+  );
+};
 
 export const SQL_SCRIPT_MONACO_OPTIONS = {
   minimap: { enabled: false },

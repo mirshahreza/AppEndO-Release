@@ -24,7 +24,7 @@ export const DbEnrichmentResourceStatusList: React.FC<DbEnrichmentResourceStatus
     <ul className="divide-y divide-slate-100" data-testid="db-enrichment-resource-status">
       {items.map((item) => (
         <li key={item.resource} className="flex min-h-9 items-center gap-2 py-1.5 text-xs">
-          <span className="min-w-0 flex-1 truncate font-medium text-slate-700">{t(RESOURCE_LABEL_KEY[item.resource])}</span>
+          <span className="min-w-0 flex-1 truncate font-semibold text-slate-700">{t(RESOURCE_LABEL_KEY[item.resource])}</span>
           {item.count !== undefined ? (
             <span className="shrink-0 tabular-nums text-slate-400">{item.count}</span>
           ) : null}

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Save, Trash2, X } from 'lucide-react';
+import { Coins, Plus, Save, Trash2 } from 'lucide-react';
 import { useCultureT } from '../../../../core/culture/CultureContext';
 import {
   AI_BUDGET_PERIODS,
@@ -10,6 +10,7 @@ import {
   type AiBudgetRule,
   type AiBudgetScope,
 } from '../../../../shared/api/contracts/ai/aiCost';
+import { formatDeleteErrorMessage } from '../../../../shared/api/mutationErrorMessage';
 import { useAiBudgetsQuery, useReplaceAiBudgetsMutation } from '../../../../shared/api/queries/aiCost';
 import {
   AppButton,
@@ -26,7 +27,17 @@ import {
   ICON_ACTION_BUTTON_SM_CLASS,
   ICON_ACTION_DELETE_CLASS,
 } from '../../../../shared/ui/surfaceClasses';
+import { TEXT_MUTED_CLASS, TEXT_SECONDARY_CLASS } from '../../../../shared/ui/neutralTones';
+import { cn } from '../../../../lib/utils';
 import { SETTINGS_FORM_GROUP_BODY_STACK_CLASS } from '../form/SettingsFormPrimitives';
+import {
+  SettingsDialogCancelButton,
+  SettingsDialogError,
+  SettingsDialogSubmitButton,
+  SettingsDialogTitle,
+  rowActionLabel,
+  settingsDialogCloseProps,
+} from '../form/SettingsDialogParts';
 
 /**
  * #31 decision 28 — Settings → AI Models → Budgets: spend limits per user or role per day, week
@@ -99,9 +110,12 @@ export const AiBudgetsModal: React.FC<AiBudgetsModalProps> = ({ open, currency, 
     setRows((current) => current.map((row) => (row.rowKey === rowKey ? { ...row, ...patch } : row)));
   };
 
+  const remove = (rowKey: string) => setRows((current) => current.filter((row) => row.rowKey !== rowKey));
+
   const columns = useMemo((): AppTableGridColumnDef<DraftRule>[] => [
     {
       id: 'scope',
+      card: { role: 'meta' },
       label: t('settings.ai.budgets.scope'),
       width: 130,
       sort: false,
@@ -121,11 +135,13 @@ export const AiBudgetsModal: React.FC<AiBudgetsModalProps> = ({ open, currency, 
     },
     {
       id: 'target',
+      card: { role: 'meta' },
       label: t('settings.ai.budgets.target'),
       cellClassName: 'min-w-0',
       sort: false,
       renderCell: (row) => (
         <UiInput
+          dir="ltr"
           size="sm"
           autoDir={false}
           aiAssist={false}
@@ -139,6 +155,7 @@ export const AiBudgetsModal: React.FC<AiBudgetsModalProps> = ({ open, currency, 
     },
     {
       id: 'period',
+      card: { role: 'meta' },
       label: t('settings.ai.budgets.period'),
       width: 130,
       sort: false,
@@ -158,11 +175,13 @@ export const AiBudgetsModal: React.FC<AiBudgetsModalProps> = ({ open, currency, 
     },
     {
       id: 'limit',
+      card: { role: 'meta' },
       label: `${t('settings.ai.budgets.limit')} (${currency})`,
       width: 150,
       sort: false,
       renderCell: (row) => (
         <UiInput
+          dir="ltr"
           size="sm"
           type="number"
           autoDir={false}
@@ -183,19 +202,24 @@ export const AiBudgetsModal: React.FC<AiBudgetsModalProps> = ({ open, currency, 
       sort: false,
       filter: false,
       renderCell: (row) => (
-        <button
-          type="button"
-          className={`${ICON_ACTION_BUTTON_SM_CLASS} ${ICON_ACTION_DELETE_CLASS}`}
-          aria-label={t('settings.ai.budgets.remove')}
-          onClick={() => setRows((current) => current.filter((candidate) => candidate.rowKey !== row.rowKey))}
+        <AppButton
+          size="icon-sm"
+          className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_DELETE_CLASS)}
+          aria-label={rowActionLabel(t('settings.ai.budgets.remove'), row.target)}
+          title={rowActionLabel(t('settings.ai.budgets.remove'), row.target)}
+          onClick={() => remove(row.rowKey)}
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        </AppButton>
       ),
     },
   ], [currency, t]);
 
   if (!open) return null;
+
+  // Saving replaces every rule: never offer it before the saved rules are on screen.
+  const isLoaded = budgetsQuery.isSuccess;
+  const isSaving = replaceBudgets.isPending;
 
   const addRule = () => setRows((current) => [
     ...current,
@@ -213,34 +237,39 @@ export const AiBudgetsModal: React.FC<AiBudgetsModalProps> = ({ open, currency, 
       await replaceBudgets.mutateAsync(rows.map(toRule));
       onSaved();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : t('settings.ai.budgets.saveFailed'));
+      setError(formatDeleteErrorMessage(saveError, t, 'settings.dialog.saveFailed'));
     }
   };
 
   return (
     <CreateEditModalShell
       size="3xl"
-      title={t('settings.ai.budgets.title')}
-      onClose={onClose}
+      title={(
+        <SettingsDialogTitle icon={<Coins className="h-4 w-4 text-amber-600" />}>
+          {t('settings.ai.budgets.title')}
+        </SettingsDialogTitle>
+      )}
+      ariaLabel={t('settings.ai.budgets.title')}
+      {...settingsDialogCloseProps(isSaving, onClose)}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose} disabled={replaceBudgets.isPending}>
-            <X className="h-3.5 w-3.5" />
-            {t('settings.ai.budgets.cancel')}
-          </AppButton>
-          <AppButton intent="primary" onClick={() => { void save(); }} disabled={replaceBudgets.isPending || budgetsQuery.isLoading}>
-            <Save className="h-3.5 w-3.5" />
-            {t('settings.ai.budgets.save')}
-          </AppButton>
+          <SettingsDialogCancelButton onClick={onClose} disabled={isSaving} />
+          <SettingsDialogSubmitButton
+            onClick={() => { void save(); }}
+            isBusy={isSaving}
+            disabled={!isLoaded}
+            icon={<Save className="h-3.5 w-3.5" aria-hidden />}
+            label={t('actions.save')}
+          />
         </>
       )}
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
-        <p className="text-xs text-slate-600">{t('settings.ai.budgets.description')}</p>
+        <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('settings.ai.budgets.description')}</p>
+        <SettingsDialogError message={error} />
         {budgetsQuery.isError ? (
           <QueryErrorPanel
             message={t('settings.ai.budgets.loadFailed')}
-            detail={budgetsQuery.error instanceof Error ? budgetsQuery.error.message : undefined}
             onRetry={() => void budgetsQuery.refetch()}
             isRetrying={budgetsQuery.isFetching}
           />
@@ -254,19 +283,26 @@ export const AiBudgetsModal: React.FC<AiBudgetsModalProps> = ({ open, currency, 
             columns={columns}
             rows={rows}
             getRowKey={(row) => row.rowKey}
+            getCardRowActions={(row) => [{
+              id: 'remove',
+              label: t('settings.ai.budgets.remove'),
+              icon: <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />,
+              intent: 'delete',
+              cardLabeled: true,
+              onClick: () => remove((row as DraftRule).rowKey),
+            }]}
           />
         ) : (
-          <p className="text-xs text-slate-500">
+          <p className={cn('text-xs', TEXT_MUTED_CLASS)}>
             {budgetsQuery.isLoading ? t('settings.ai.budgets.loading') : t('settings.ai.budgets.empty')}
           </p>
         )}
         <div>
-          <AppButton type="button" size="sm" intent="secondary" onClick={addRule}>
+          <AppButton type="button" size="sm" intent="secondary" onClick={addRule} disabled={!isLoaded || isSaving}>
             <Plus className="h-3.5 w-3.5" />
             {t('settings.ai.budgets.add')}
           </AppButton>
         </div>
-        {error ? <p className="text-xs font-medium text-rose-600" role="alert">{error}</p> : null}
       </div>
     </CreateEditModalShell>
   );

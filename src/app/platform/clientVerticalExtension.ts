@@ -197,6 +197,12 @@ export const isVerticalPackageEnabledOnBoot = (boot: AppBootResponse | undefined
   publicPortalExtension?.isEnabledOnBoot(boot) ?? false
 );
 
+/** True when the pathname belongs to a registered vertical portal (in-shell or public). */
+export const isVerticalPortalPath = (pathname: string): boolean => (
+  (softNavigationExtension?.isPortalPath(pathname) ?? false)
+  || (publicPortalExtension?.pathnameHasPortalSegment(pathname) ?? false)
+);
+
 /** In-shell vertical portal list URL (not a record-detail URL). */
 export const isVerticalPortalListPath = (pathname: string): boolean => (
   softNavigationExtension?.isPortalListPath(pathname) ?? false

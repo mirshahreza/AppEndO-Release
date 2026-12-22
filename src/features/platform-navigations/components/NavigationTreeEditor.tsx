@@ -1,4 +1,6 @@
 import React, { useMemo } from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import type { TranslationFn } from '../../../core/culture/TranslationRuntime';
 import { cn } from '../../../lib/utils';
 import { BaseTreeGrid } from '../../../components/ui/BaseTreeGrid';
 import type { NavigationManifest } from '../../../shared/api/contracts/platform/navigation';
@@ -11,6 +13,7 @@ import {
   useNavigationEditorOptions,
 } from '../../../shared/platform-navigations/useNavigationEditorOptions';
 import {
+  getNavigationItemAtPath,
   navigationManifestToTreeRows,
   rowMatchesSelection,
   selectionFromRow,
@@ -24,6 +27,12 @@ import {
 } from '../../../shared/platform-navigations/navigationConstants';
 import type { NavigationManifestEditorModel } from '../hooks/useNavigationManifestEditor';
 import type { PlatformNavigationsPageModel } from '../hooks/usePlatformNavigationsPage';
+import {
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_SUBTLE_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type NavigationTreeEditorPage = Pick<
   NavigationManifestEditorModel | PlatformNavigationsPageModel,
@@ -41,11 +50,10 @@ type NavigationTreeEditorProps = {
   manifest: NavigationManifest;
 };
 
-const TREE_EMPTY_CELL = <span className="text-[11px] text-slate-400">—</span>;
+const TREE_EMPTY_CELL = <span className={`text-xs ${TEXT_SUBTLE_CLASS}`}>—</span>;
 
-function renderItemLabel(row: NavigationTreeRow): React.ReactNode {
+function renderItemLabel(row: NavigationTreeRow, text: string): React.ReactNode {
   const labelColor = resolveNavColor(row.labelColor, NAV_DEFAULT_LABEL_COLOR);
-  const text = row.label?.trim() || '(untitled)';
   const iconNode = row.icon?.trim() ? (
     <NavigationIcon
       iconRef={row.icon}
@@ -56,31 +64,38 @@ function renderItemLabel(row: NavigationTreeRow): React.ReactNode {
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-1.5', labelColor)}>
       {iconNode}
-      <span className="truncate text-sm font-medium">{text}</span>
+      <span className="truncate text-sm font-semibold">{text}</span>
     </span>
   );
 }
 
-function renderNodeLabel(row: NavigationTreeRow): React.ReactNode {
+function renderNodeLabel(row: NavigationTreeRow, manifest: NavigationManifest, t: TranslationFn): React.ReactNode {
+  const group = manifest.groups[row.groupIndex];
   if (row.nodeKind === 'group') {
-    return <span className="text-sm font-semibold text-slate-700">{row.label}</span>;
+    return (
+      <span className={cn('text-sm font-semibold', TEXT_DEFAULT_CLASS)}>
+        {group?.heading?.trim() || t('navigations.ungrouped')}
+      </span>
+    );
   }
 
   if (row.nodeKind === 'separator') {
-    return <span className="text-sm italic text-slate-400">{row.label}</span>;
+    return <span className={cn('text-sm italic', TEXT_MUTED_CLASS)}>{t('navigations.nodeSeparator')}</span>;
   }
 
-  return renderItemLabel(row);
+  const item = group ? getNavigationItemAtPath(group, row.itemPath) : null;
+  return renderItemLabel(row, item?.label?.trim() || row.pageKey?.trim() || t('navigations.untitled'));
 }
 
 export const NavigationTreeEditor: React.FC<NavigationTreeEditorProps> = ({ page, manifest }) => {
+  const t = useOptionalCultureT();
   const editorOptions = useNavigationEditorOptions(Boolean(page.editorId));
   const rows = useMemo(() => navigationManifestToTreeRows(manifest), [manifest]);
 
   const columns = useMemo(() => [
     {
       key: 'culture',
-      header: 'Culture',
+      header: t('navigations.item.culture'),
       className: 'w-[120px]',
       renderCell: (row: NavigationTreeRow) => {
         if (row.nodeKind !== 'item') {
@@ -88,15 +103,17 @@ export const NavigationTreeEditor: React.FC<NavigationTreeEditorProps> = ({ page
         }
 
         return (
-          <span className="truncate text-[11px] text-slate-600">
-            {formatNavigationCultureLabel(row.cultureId, editorOptions.cultureOptions)}
+          <span className={`truncate text-xs ${TEXT_SECONDARY_CLASS}`}>
+            {row.cultureId?.trim()
+              ? formatNavigationCultureLabel(row.cultureId, editorOptions.cultureOptions)
+              : t('navigations.default')}
           </span>
         );
       },
     },
     {
       key: 'portal',
-      header: 'Portal',
+      header: t('navigations.item.portal'),
       className: 'w-[120px]',
       renderCell: (row: NavigationTreeRow) => {
         if (row.nodeKind !== 'item') {
@@ -104,15 +121,17 @@ export const NavigationTreeEditor: React.FC<NavigationTreeEditorProps> = ({ page
         }
 
         return (
-          <span className="truncate text-[11px] text-slate-600">
-            {formatNavigationPortalLabel(row.portalSegment, editorOptions.portalOptions)}
+          <span className={`truncate text-xs ${TEXT_SECONDARY_CLASS}`}>
+            {row.portalSegment?.trim()
+              ? formatNavigationPortalLabel(row.portalSegment, editorOptions.portalOptions)
+              : t('navigations.default')}
           </span>
         );
       },
     },
     {
       key: 'component',
-      header: 'Component',
+      header: t('navigations.item.component'),
       className: 'min-w-[180px]',
       renderCell: (row: NavigationTreeRow) => {
         if (row.nodeKind !== 'item') {
@@ -121,19 +140,21 @@ export const NavigationTreeEditor: React.FC<NavigationTreeEditorProps> = ({ page
 
         if (isNavigationRedirectPortal(row.portalSegment, editorOptions.portalOptions)) {
           return (
-            <span className="truncate text-[11px] text-slate-400">
-              Not applicable for redirect portals
+            <span className={`truncate text-xs ${TEXT_MUTED_CLASS}`}>
+              {t('navigations.redirectNoComponent')}
             </span>
           );
         }
 
         return (
-          <span className="truncate text-[11px] text-slate-600">
-            {formatNavigationComponentLabel(
-              row.pageKey,
-              editorOptions.componentOptions,
-              editorOptions.designerDrafts,
-            )}
+          <span className={`truncate text-xs ${TEXT_SECONDARY_CLASS}`}>
+            {row.pageKey?.trim()
+              ? formatNavigationComponentLabel(
+                row.pageKey,
+                editorOptions.componentOptions,
+                editorOptions.designerDrafts,
+              )
+              : t('navigations.notSelected')}
           </span>
         );
       },
@@ -143,6 +164,7 @@ export const NavigationTreeEditor: React.FC<NavigationTreeEditorProps> = ({ page
     editorOptions.cultureOptions,
     editorOptions.designerDrafts,
     editorOptions.portalOptions,
+    t,
   ]);
 
   const handleRowClick = (row: NavigationTreeRow) => {
@@ -158,7 +180,7 @@ export const NavigationTreeEditor: React.FC<NavigationTreeEditorProps> = ({ page
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="flex h-full min-h-[min(28rem,50vh)] flex-1 flex-col overflow-hidden">
       <div className="min-h-0 flex-1 overflow-auto">
         <BaseTreeGrid<NavigationTreeRow>
           rows={rows}
@@ -168,8 +190,8 @@ export const NavigationTreeEditor: React.FC<NavigationTreeEditorProps> = ({ page
           moveDisabled={page.isEditorReadOnly || page.editorMode !== 'tree'}
           hideExpandControls
           showIdColumn={false}
-          nodeColumnHeader="Label"
-          getNodeLabel={renderNodeLabel}
+          nodeColumnHeader={t('navigations.item.label')}
+          getNodeLabel={(row) => renderNodeLabel(row, manifest, t)}
           rowClassName={(row) => (
             rowMatchesSelection(row, page.selection) ? 'bg-indigo-50/70' : ''
           )}

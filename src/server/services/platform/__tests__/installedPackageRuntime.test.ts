@@ -120,14 +120,14 @@ describe('installedPackageRuntime', () => {
                   { pageKey: 'geographic-divisions', routePattern: 'geographic-divisions' },
                 ],
               },
-              { pageKey: 'workbooks', routePattern: 'workbooks' },
+              { pageKey: 'record-events', routePattern: 'record-events' },
             ],
           },
         ],
       },
     ]);
     const items = filtered[0]?.groups?.[0]?.items ?? [];
-    expect(items.map((item) => item.pageKey)).toEqual(['base-info', 'workbooks']);
+    expect(items.map((item) => item.pageKey)).toEqual(['base-info', 'record-events']);
     expect(items[0]?.children?.map((child) => child.pageKey)).toEqual([
       'organization-chart',
       'geographic-divisions',

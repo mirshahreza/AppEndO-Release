@@ -226,7 +226,7 @@ export const DesignerMaskInputField: React.FC<DesignerMaskInputFieldProps> = ({
       onBlur={onBlur}
       onMouseEnter={onMouseEnter}
       className={cn(
-        'w-full px-2 tabular-nums font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 !bg-white hover:!bg-white',
+        'w-full px-2 tabular-nums font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-500 !bg-white hover:!bg-white',
         phoneContactLinks ? 'border-0 shadow-none' : fieldBorderClass,
         phoneContactLinks ? 'rounded-none' : HEROUI_RADIUS_CLASS,
         HEROUI_FOCUS_CLIP_CLASS,

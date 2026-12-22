@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { ConfirmDialogShell, FormField, UiInput } from '../../../shared/ui';
 
 type RecordPolicyNameDialogProps = {
@@ -16,6 +18,7 @@ export const RecordPolicyNameDialog: React.FC<RecordPolicyNameDialogProps> = ({
   onClose,
   onSubmit,
 }) => {
+  const t = useOptionalCultureT();
   const [name, setName] = useState('');
 
   useEffect(() => {
@@ -27,28 +30,30 @@ export const RecordPolicyNameDialog: React.FC<RecordPolicyNameDialogProps> = ({
   return (
     <ConfirmDialogShell
       open={open}
-      title="New policy"
+      title={t('recordPolicy.create.title')}
       size="md"
       onClose={onClose}
       onConfirm={() => onSubmit(name.trim())}
       confirmIntent="primary"
-      confirmLabel="Create"
-      cancelLabel="Cancel"
+      initialFocus="none"
+      confirmLabel={t('actions.create')}
+      confirmIcon={<Plus className="h-3.5 w-3.5" />}
       isConfirming={isSaving}
-      confirmingLabel="Creating…"
+      confirmingLabel={t('recordPolicy.create.busy')}
       confirmDisabled={!name.trim()}
       error={error}
       bodyClassName="w-full min-w-0"
     >
-      <FormField label="Policy name" className="w-full min-w-0" required>
+      <FormField label={t('recordPolicy.create.nameLabel')} className="w-full min-w-0" required>
         <UiInput
           className="block w-full min-w-0"
           autoFocus
+          disabled={isSaving}
           value={name}
-          placeholder="e.g. Tenant scope"
+          placeholder={t('recordPolicy.create.namePlaceholder')}
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && name.trim()) {
+            if (event.key === 'Enter' && name.trim() && !isSaving) {
               event.preventDefault();
               onSubmit(name.trim());
             }

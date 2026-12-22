@@ -8,7 +8,7 @@ import { TOOLBAR_FILTER_DATE_INPUT_HOST_CLASS } from './surfaceClasses';
 
 /** Typography-only overrides — height, radius, and border come from heroFieldChrome via UiInput. */
 export const TOOLBAR_FILTER_DATE_INPUT_CLASS =
-  'font-medium text-slate-800 placeholder:text-slate-400';
+  'font-medium text-slate-800 placeholder:text-slate-500';
 
 export const TOOLBAR_FILTER_DATE_INPUT_PLACEHOLDER = 'YYYY-MM-DD';
 

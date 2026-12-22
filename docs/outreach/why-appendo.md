@@ -86,7 +86,7 @@ AppEndO already supplies these foundations, so the early project can focus on bu
 
 The platform includes users, roles, JWT sessions in **HttpOnly cookies**, lockout, active-session management, and Individual/Company profiles. Built-in identity-provider adapters cover Google, GitHub, Microsoft Entra, and generic OIDC.
 
-**Function Access Control** provides a shared ACL model across surfaces including Server Functions, Data APIs, MCP, portals, and workbooks. Access Assistant helps operators configure page and function access without hand-editing ACL rows.
+**Function Access Control** provides a shared ACL model across surfaces including Server Functions, Data APIs, MCP, portals, and installable package surfaces. Access Assistant helps operators configure page and function access without hand-editing ACL rows.
 
 AppEndO also distinguishes two questions that applications often blur:
 
@@ -147,7 +147,7 @@ AppEndO supports back-office Studio and front-office portals on the same stack. 
 
 UI consistency receives similar attention. The design system follows **Fluent 2 token discipline on Tailwind and HeroUI**, not a migration to Fluent React. Shared typography, colors, spacing, component conventions, and appearance controls reduce the visual drift that accumulates across independently generated screens.
 
-Deep-linking standards extend to nested editors and many workspace overlays, making specific workspaces bookmarkable and easier to revisit. Personal and shared workbooks support spreadsheet-shaped work. The shell is PWA-ready.
+Deep-linking standards extend to nested editors and many workspace overlays, making specific workspaces bookmarkable and easier to revisit. Installable packages can ship personal spreadsheet experiences on the shared UiSpreadsheet base component. The shell is PWA-ready.
 
 Together these details reduce the distance between “developers built it” and “people can use it every day.”
 

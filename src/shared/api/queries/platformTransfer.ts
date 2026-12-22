@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiGet, apiPost } from '../client';
+import { assertMutationAccepted } from '../mutationErrorMessage';
 import type {
   PlatformTransferBundle,
   PlatformTransferCatalogEntry,
@@ -27,10 +28,11 @@ export function usePlatformTransferCatalogQuery(options?: { enabled?: boolean })
 export function useExportPlatformTransferMutation() {
   return useMutation({
     mutationFn: async (sections: PlatformTransferSectionKey[]) => {
-      const { data } = await apiPost<{ success: true; export: PlatformTransferBundle }>(
+      const { data, response } = await apiPost<{ success: true; export: PlatformTransferBundle }>(
         '/api/settings/transfer/export',
         { sections },
       );
+      assertMutationAccepted(data, response, 'Platform transfer failed.');
       return data.export;
     },
   });
@@ -44,10 +46,11 @@ export function useImportPlatformTransferMutation() {
       sections: PlatformTransferSectionKey[];
       bundle: PlatformTransferBundle;
     }) => {
-      const { data } = await apiPost<{ success: true; imported: PlatformTransferSectionKey[] }>(
+      const { data, response } = await apiPost<{ success: true; imported: PlatformTransferSectionKey[] }>(
         '/api/settings/transfer/import',
         payload,
       );
+      assertMutationAccepted(data, response, 'Platform transfer failed.');
       return data;
     },
     onSuccess: () => {

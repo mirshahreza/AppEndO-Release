@@ -12,30 +12,32 @@ import {
   WandSparkles,
 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../operations/operationsI18n';
 import type { HtmlEditorStats } from '../../lib/htmlEditorStats';
 import { AppButton } from '../AppButton';
 import type { HtmlEditorMode, HtmlEditorPreviewDevice } from './types';
 
 const MODE_BUTTONS: Array<{
   mode: HtmlEditorMode;
-  label: string;
+  labelKey: string;
   icon: React.ReactNode;
 }> = [
-  { mode: 'visual', label: 'Visual', icon: <PencilLine className="h-3.5 w-3.5" /> },
-  { mode: 'source', label: 'Source', icon: <Code2 className="h-3.5 w-3.5" /> },
-  { mode: 'split', label: 'Split', icon: <Columns2 className="h-3.5 w-3.5" /> },
-  { mode: 'preview', label: 'Preview', icon: <Eye className="h-3.5 w-3.5" /> },
+  { mode: 'visual', labelKey: 'contentEditor.html.mode.visual', icon: <PencilLine className="h-3.5 w-3.5" /> },
+  { mode: 'source', labelKey: 'contentEditor.html.mode.source', icon: <Code2 className="h-3.5 w-3.5" /> },
+  { mode: 'split', labelKey: 'contentEditor.html.mode.split', icon: <Columns2 className="h-3.5 w-3.5" /> },
+  { mode: 'preview', labelKey: 'contentEditor.html.mode.preview', icon: <Eye className="h-3.5 w-3.5" /> },
 ];
 
 const DEVICE_BUTTONS: Array<{
   device: HtmlEditorPreviewDevice;
-  label: string;
+  labelKey: string;
   icon: React.ReactNode;
 }> = [
-  { device: 'fluid', label: 'Fluid', icon: <Maximize2 className="h-3.5 w-3.5" /> },
-  { device: 'desktop', label: 'Desktop', icon: <Monitor className="h-3.5 w-3.5" /> },
-  { device: 'tablet', label: 'Tablet', icon: <Tablet className="h-3.5 w-3.5" /> },
-  { device: 'mobile', label: 'Mobile', icon: <Smartphone className="h-3.5 w-3.5" /> },
+  { device: 'fluid', labelKey: 'contentEditor.html.width.fluid', icon: <Maximize2 className="h-3.5 w-3.5" /> },
+  { device: 'desktop', labelKey: 'contentEditor.html.width.desktop', icon: <Monitor className="h-3.5 w-3.5" /> },
+  { device: 'tablet', labelKey: 'contentEditor.html.width.tablet', icon: <Tablet className="h-3.5 w-3.5" /> },
+  { device: 'mobile', labelKey: 'contentEditor.html.width.mobile', icon: <Smartphone className="h-3.5 w-3.5" /> },
 ];
 
 export type HtmlEditorModeBarProps = {
@@ -65,6 +67,11 @@ export const HtmlEditorModeBar: React.FC<HtmlEditorModeBarProps> = ({
   onCopy,
   className,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
+  const count = (key: string, value: number) => (
+    interpolateOperationsTemplate(t(key), { count: value.toLocaleString(locale) })
+  );
   const showDeviceControls = mode === 'preview' || mode === 'split';
 
   return (
@@ -75,19 +82,19 @@ export const HtmlEditorModeBar: React.FC<HtmlEditorModeBarProps> = ({
       )}
       data-html-editor-mode-bar="true"
     >
-      <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Editor mode">
+      <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t('contentEditor.html.modes')}>
         {MODE_BUTTONS.map((item) => (
           <AppButton
             key={item.mode}
             type="button"
             intent={mode === item.mode ? 'toggle-on' : 'toggle-off'}
             size="sm"
-            aria-label={item.label}
-            title={item.label}
+            aria-label={t(item.labelKey)}
+            title={t(item.labelKey)}
             onClick={() => onModeChange(item.mode)}
           >
             {item.icon}
-            {item.label}
+            {t(item.labelKey)}
           </AppButton>
         ))}
       </div>
@@ -101,12 +108,12 @@ export const HtmlEditorModeBar: React.FC<HtmlEditorModeBarProps> = ({
             intent="utility"
             size="sm"
             disabled={formatting || (mode !== 'source' && mode !== 'split')}
-            title="Format HTML (Ctrl+Shift+F)"
-            aria-label="Format HTML"
+            title={`${t('contentEditor.html.formatHint')} (Ctrl+Shift+F)`}
+            aria-label={t('contentEditor.html.formatHint')}
             onClick={onFormat}
           >
             <WandSparkles className="h-3.5 w-3.5" />
-            Format
+            {t('contentEditor.html.format')}
           </AppButton>
         ) : null}
         {onCopy ? (
@@ -114,12 +121,12 @@ export const HtmlEditorModeBar: React.FC<HtmlEditorModeBarProps> = ({
             type="button"
             intent="utility"
             size="sm"
-            title="Copy HTML"
-            aria-label="Copy HTML"
+            title={t('contentEditor.html.copyHint')}
+            aria-label={t('contentEditor.html.copyHint')}
             onClick={onCopy}
           >
             <Copy className="h-3.5 w-3.5" />
-            Copy
+            {t('contentEditor.html.copy')}
           </AppButton>
         ) : null}
       </div>
@@ -127,7 +134,7 @@ export const HtmlEditorModeBar: React.FC<HtmlEditorModeBarProps> = ({
       {showDeviceControls ? (
         <>
           <span className="mx-0.5 hidden h-5 w-px shrink-0 bg-slate-200 sm:block" aria-hidden="true" />
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Preview width">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('contentEditor.html.widths')}>
             {DEVICE_BUTTONS.map((item) => (
               <AppButton
                 key={item.device}
@@ -135,8 +142,8 @@ export const HtmlEditorModeBar: React.FC<HtmlEditorModeBarProps> = ({
                 intent={previewDevice === item.device ? 'toggle-on' : 'toggle-off'}
                 size="icon-sm"
                 className="h-7 w-7 min-h-7 min-w-7 p-0"
-                aria-label={item.label}
-                title={item.label}
+                aria-label={t(item.labelKey)}
+                title={t(item.labelKey)}
                 onClick={() => onPreviewDeviceChange(item.device)}
               >
                 {item.icon}
@@ -148,9 +155,9 @@ export const HtmlEditorModeBar: React.FC<HtmlEditorModeBarProps> = ({
 
       {showStats ? (
         <div className="ms-auto flex items-center gap-2 ps-[4px] text-[11px] tabular-nums text-slate-500">
-          <span title="Characters including markup">{stats.characters} chars</span>
+          <span title={t('contentEditor.html.charsHint')}>{count('contentEditor.html.chars', stats.characters)}</span>
           <span aria-hidden="true">·</span>
-          <span title="Plaintext words">{stats.words} words</span>
+          <span title={t('contentEditor.html.wordsHint')}>{count('contentEditor.html.words', stats.words)}</span>
         </div>
       ) : null}
     </div>

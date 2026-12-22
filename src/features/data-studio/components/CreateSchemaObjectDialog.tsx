@@ -1,25 +1,34 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, Plus, X } from 'lucide-react';
-import { AppButton, CreateEditModalShell, FormField, UiInput } from '../../../shared/ui';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Loader2, Plus, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
+import { AppButton, CreateEditModalShell, FormField, UiInput } from '../../../shared/ui';
+import { TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 import {
-  getSchemaObjectNameFieldState,
-  SCHEMA_OBJECT_NAME_HELPER_TEXT,
   sanitizeSchemaObjectNameInput,
-  schemaObjectNameFieldProps,
   validateSchemaObjectName,
 } from '../../../shared/lib/schemaObjectName';
 import type { DataStudioExplorerObjectKind } from '../types';
-import { getDataStudioExplorerObjectKindLabel } from '../lib/explorerObjectKinds';
+import { DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS } from '../lib/explorerObjectKinds';
 import { usesSqlEditorForCreate } from '../lib/schemaObjectSqlTemplates';
+import { DialogErrorText, DialogHeaderTitle, ignoreClose } from './DialogParts';
 
 type CreateSchemaObjectDialogProps = {
   open: boolean;
   objectKind: DataStudioExplorerObjectKind;
   dataSourceName: string | null;
   isSubmitting: boolean;
+  error?: string | null;
   onClose: () => void;
   onSubmit: (objectName: string) => void;
+};
+
+/** The typing filter already blocks other characters, so only length and the reserved prefix are left. */
+const resolveNameErrorKey = (name: string): string | null => {
+  if (!name || !validateSchemaObjectName(name)) {
+    return null;
+  }
+  return name.startsWith('base_') ? 'dataStudio.create.nameReserved' : 'dataStudio.create.nameRule';
 };
 
 export const CreateSchemaObjectDialog: React.FC<CreateSchemaObjectDialogProps> = ({
@@ -27,9 +36,11 @@ export const CreateSchemaObjectDialog: React.FC<CreateSchemaObjectDialogProps> =
   objectKind,
   dataSourceName,
   isSubmitting,
+  error = null,
   onClose,
   onSubmit,
 }) => {
+  const t = useOptionalCultureT();
   const [objectName, setObjectName] = useState('');
 
   useEffect(() => {
@@ -40,88 +51,75 @@ export const CreateSchemaObjectDialog: React.FC<CreateSchemaObjectDialogProps> =
     setObjectName('');
   }, [open, objectKind]);
 
-  const nameFieldState = useMemo(
-    () => getSchemaObjectNameFieldState(objectName, { fieldLabel: 'Object name' }),
-    [objectName],
-  );
-
   if (!open) {
     return null;
   }
 
-  const objectKindLabel = getDataStudioExplorerObjectKindLabel(objectKind);
+  const kindLabel = t(DATA_STUDIO_EXPLORER_OBJECT_KIND_SINGULAR_LABEL_KEYS[objectKind]);
   const opensSqlEditor = usesSqlEditorForCreate(objectKind);
   const trimmedName = objectName.trim();
-  const canSubmit = !nameFieldState.invalid && Boolean(trimmedName) && !isSubmitting;
-  const hintToneClass = !trimmedName
-    ? 'text-slate-400'
-    : nameFieldState.invalid
-      ? 'text-rose-500'
-      : 'text-emerald-600';
+  const nameErrorKey = resolveNameErrorKey(trimmedName);
+  const canSubmit = Boolean(trimmedName) && !nameErrorKey && !isSubmitting;
+  const title = t('dataStudio.create.label');
+  const SubmitIcon = opensSqlEditor ? ArrowRight : Plus;
 
   const handleSubmit = () => {
-    const validationMessage = validateSchemaObjectName(objectName, { fieldLabel: 'Object name' });
-    if (validationMessage) {
-      return;
+    if (canSubmit) {
+      onSubmit(trimmedName);
     }
-
-    onSubmit(trimmedName);
   };
 
   return (
     <CreateEditModalShell
       size="md"
-      title="Create object"
-      subtitle={dataSourceName ? `${objectKindLabel} · ${dataSourceName}` : objectKindLabel}
-      bodyClassName="flex flex-col gap-3 !pb-[45px]"
+      ariaLabel={title}
+      title={<DialogHeaderTitle icon={Plus} title={title} />}
+      subtitle={(
+        <span>
+          {kindLabel}
+          {dataSourceName ? <> · <bdi>{dataSourceName}</bdi></> : null}
+        </span>
+      )}
+      bodyClassName="flex flex-col gap-3"
       showCloseButton={!isSubmitting}
       closeOnEscape={!isSubmitting}
-      onClose={isSubmitting ? () => undefined : onClose}
-      onBackdropClick={isSubmitting ? () => undefined : onClose}
+      onClose={isSubmitting ? ignoreClose : onClose}
+      onBackdropClick={isSubmitting ? ignoreClose : onClose}
       footer={(
-        <div className="flex justify-end gap-2">
+        <>
           <AppButton intent="cancel" size="sm" disabled={isSubmitting} onClick={onClose}>
             <X className="h-3.5 w-3.5" />
-            Cancel
+            {t('actions.cancel')}
           </AppButton>
-          <AppButton intent="create" size="sm" disabled={!canSubmit} onClick={handleSubmit}>
-            {isSubmitting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Creating…
-              </>
-            ) : (
-              <>
-                <Plus className="h-3.5 w-3.5" />
-                {opensSqlEditor ? 'Continue' : 'Create'}
-              </>
-            )}
+          <AppButton intent="primary" size="sm" disabled={!canSubmit} onClick={handleSubmit}>
+            {isSubmitting
+              ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              : <SubmitIcon className={cn('h-3.5 w-3.5', opensSqlEditor && 'rtl:rotate-180')} />}
+            {isSubmitting
+              ? t('dataStudio.create.creating')
+              : t(opensSqlEditor ? 'dataStudio.create.continue' : 'actions.create')}
           </AppButton>
-        </div>
+        </>
       )}
     >
-      <p
-        className={cn('ps-[4px] text-[10px] leading-4 h-8 line-clamp-2', hintToneClass)}
-        aria-live="polite"
-      >
-        {opensSqlEditor
-          ? 'A starter CREATE script will open next — edit it, then run it from the SQL panel header.'
-          : SCHEMA_OBJECT_NAME_HELPER_TEXT}
-      </p>
       <FormField
-        label="Object name"
+        label={t('dataStudio.create.nameLabel')}
         required
-        {...schemaObjectNameFieldProps(nameFieldState)}
+        hint={t('dataStudio.create.nameRule')}
+        invalid={Boolean(nameErrorKey)}
+        error={nameErrorKey ? t(nameErrorKey) : null}
       >
         <UiInput
           id="create-schema-object-name"
           size="sm"
           aiAssist={false}
           autoDir={false}
+          dir="ltr"
           value={objectName}
           autoFocus
           disabled={isSubmitting}
-          placeholder="e.g. customer_orders"
+          ariaLabel={t('dataStudio.create.nameLabel')}
+          placeholder={t('dataStudio.create.namePlaceholder')}
           onChange={(event) => setObjectName(sanitizeSchemaObjectNameInput(event.target.value))}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && canSubmit) {
@@ -131,6 +129,10 @@ export const CreateSchemaObjectDialog: React.FC<CreateSchemaObjectDialogProps> =
           }}
         />
       </FormField>
+      {opensSqlEditor ? (
+        <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.create.sqlNext')}</p>
+      ) : null}
+      {error ? <DialogErrorText>{error}</DialogErrorText> : null}
     </CreateEditModalShell>
   );
 };

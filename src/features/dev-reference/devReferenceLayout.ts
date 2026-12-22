@@ -21,10 +21,10 @@ export const DEV_REFERENCE_PREVIEW_BODY_CLASS =
  * Inset lives on this host (not the nav+content row) so both panes clear chrome borders.
  */
 export const DEV_REFERENCE_SPLIT_WORKSPACE_CLASS =
-  `grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-auto lg:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] ${DEV_REFERENCE_WORKSPACE_INSET_CLASS}`;
+  `grid min-h-0 flex-1 grid-cols-1 content-start gap-3 overflow-auto lg:content-stretch lg:grid-cols-[minmax(0,17.5rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] ${DEV_REFERENCE_WORKSPACE_INSET_CLASS}`;
 
 /** Left configurator column — scrolls when fields exceed the pane. */
-export const DEV_REFERENCE_COLUMN_CLASS = 'flex min-h-0 min-w-0 flex-col overflow-auto';
+export const DEV_REFERENCE_COLUMN_CLASS = 'flex min-w-0 flex-col lg:min-h-0 lg:overflow-auto';
 
 /** Vertical stack between top-level FormSection groups. */
 export const DEV_REFERENCE_SECTION_STACK_CLASS = 'flex flex-col gap-4';
@@ -40,4 +40,4 @@ export const DEV_REFERENCE_SPLIT_INPUT_CLASS = 'w-full';
 
 /** In-group subsection label — matches settings subsection typography. */
 export const DEV_REFERENCE_SUBSECTION_LABEL_CLASS =
-  'text-[11px] font-bold uppercase tracking-wider text-slate-500 ps-[4px]';
+  'text-xs font-bold uppercase tracking-wider text-slate-500 ps-[4px]';

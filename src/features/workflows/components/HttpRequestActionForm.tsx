@@ -1,8 +1,13 @@
 import React, { useState } from 'react';
-import { Lock, Plus, X } from 'lucide-react';
+import { Lock, Plus, Trash2 } from 'lucide-react';
+import { cn } from '../../../lib/utils';
+import { ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS } from '../../../shared/ui/surfaceClasses';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { AppButton, UiInput, UiSelect } from '../../../shared/ui';
 import { ExpressionField } from './ExpressionField';
 import type { CanonicalExpression, CanonicalMapping, WorkflowSecretReference } from '../types';
+import { BORDER_DEFAULT_CLASS, TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 
 const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 
@@ -37,6 +42,7 @@ export const HttpRequestActionForm: React.FC<{
   /** Registered secret references (name + label only, never a value) — one-click pick per header. */
   secretReferences?: WorkflowSecretReference[];
 }> = ({ definitionId, input, config, onChangeInput, onChangeConfig, context, getOutputFieldNames, getOutputFieldPaths, secretReferences }) => {
+  const t = useOptionalCultureT();
   const [newHeaderName, setNewHeaderName] = useState('');
 
   const methodExpression = input.fields?.method?.expression;
@@ -70,11 +76,11 @@ export const HttpRequestActionForm: React.FC<{
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-[110px_1fr] gap-2">
-        <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-700">
-          Method
+        <label className={`flex flex-col gap-1 text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>
+          {t('workflows.form.httpMethod')}
           <UiSelect
             size="sm"
-            ariaLabel="HTTP method"
+            ariaLabel={t('workflows.form.httpMethodAria')}
             value={HTTP_METHODS.includes(method as (typeof HTTP_METHODS)[number]) ? method : 'GET'}
             onChange={(e) => setInputField('method', { op: 'LITERAL', value: e.target.value })}
           >
@@ -92,32 +98,45 @@ export const HttpRequestActionForm: React.FC<{
         />
       </div>
 
-      <div className="flex flex-col gap-1.5 rounded border border-amber-200 bg-amber-50/50 p-2">
-        <span className="text-[11px] font-semibold text-slate-700">Headers</span>
+      <div className={`flex flex-col gap-1.5 rounded border p-2 ${BORDER_DEFAULT_CLASS}`}>
+        <span className={`text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>{t('workflows.form.headers')}</span>
         {/* `config.headers` is a secretReferenceFields subtree: every value resolves as a secret name at run time. */}
-        <div className="flex items-center gap-1 text-[10px] font-medium text-amber-700">
+        <div className="flex items-center gap-1 text-xs font-semibold text-amber-700">
           <Lock className="h-3 w-3 shrink-0" />
-          Secret reference — each value is the NAME of a stored secret or server environment variable, not the secret value itself.
+          {t('workflows.form.headersHint')}
         </div>
         {headersLiteral ? (
           <>
-            {Object.keys(headersLiteral).length === 0 ? <p className="text-[10px] text-slate-400">No headers yet.</p> : null}
+            {Object.keys(headersLiteral).length === 0 ? <p className={`text-xs ${TEXT_MUTED_CLASS}`}>{t('workflows.form.noHeaders')}</p> : null}
             {Object.entries(headersLiteral).map(([name, value]) => (
-              <div key={name} className="flex items-center gap-1.5">
-                <UiInput size="sm" aiAssist={false} className="w-1/3 text-xs font-mono" value={name} disabled />
+              <div key={name} className="flex flex-col gap-1 pb-1.5">
+                <div className="flex items-center gap-1.5">
+                  <bdi dir="ltr" className={`min-w-0 flex-1 break-all font-mono text-xs font-semibold ${TEXT_DEFAULT_CLASS}`}>{name}</bdi>
+                  <button
+                    type="button"
+                    className={cn(ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS)}
+                    tabIndex={-1}
+                    onClick={() => removeHeader(name)}
+                    title={t('workflows.form.removeHeader')}
+                    aria-label={t('workflows.form.removeHeader')}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
                 <UiInput
                   size="sm"
                   aiAssist={false}
-                  className="flex-1 text-xs"
+                  className="w-full text-xs"
                   value={value}
+                  ariaLabel={interpolateOperationsTemplate(t('workflows.form.headerSecretAria'), { name })}
                   onChange={(e) => setHeadersLiteral({ ...headersLiteral, [name]: e.target.value })}
-                  placeholder="secret reference name, e.g. CRM_API_TOKEN"
+                  placeholder={t('workflows.form.headerSecretExample')}
                 />
                 {secretReferences && secretReferences.length > 0 ? (
                   <UiSelect
                     size="sm"
-                    ariaLabel={`Secret reference for ${name}`}
-                    placeholder="Pick a secret…"
+                    ariaLabel={interpolateOperationsTemplate(t('workflows.form.headerSecretAria'), { name })}
+                    placeholder={t('workflows.form.headerSecretPick')}
                     value=""
                     onChange={(e) => {
                       if (e.target.value) setHeadersLiteral({ ...headersLiteral, [name]: e.target.value });
@@ -130,16 +149,6 @@ export const HttpRequestActionForm: React.FC<{
                     ))}
                   </UiSelect>
                 ) : null}
-                <AppButton
-                  type="button"
-                  intent="utility"
-                  size="icon-sm"
-                  tabStop="skip"
-                  onClick={() => removeHeader(name)}
-                  title="Remove header"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </AppButton>
               </div>
             ))}
             <div className="flex gap-1.5">
@@ -149,12 +158,12 @@ export const HttpRequestActionForm: React.FC<{
                 value={newHeaderName}
                 onChange={(e) => setNewHeaderName(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addHeader(); } }}
-                placeholder="header name, e.g. Authorization"
+                placeholder={t('workflows.form.headerName')}
                 className="flex-1 text-xs"
               />
-              <AppButton type="button" intent="primary" size="sm" onClick={addHeader} disabled={!newHeaderName.trim()}>
+              <AppButton type="button" intent="secondary" size="sm" onClick={addHeader} disabled={!newHeaderName.trim()}>
                 <Plus className="h-3.5 w-3.5" />
-                Add
+                {t('workflows.form.add')}
               </AppButton>
             </div>
           </>
@@ -162,16 +171,17 @@ export const HttpRequestActionForm: React.FC<{
           <>
             <ExpressionField
               label=""
+              ariaLabel={t('workflows.form.headers')}
               definitionId={definitionId}
               value={headersExpression}
               onChange={(expression) => onChangeConfig({ type: 'OBJECT', fields: { ...config.fields, headers: { type: 'EXPRESSION', expression } } })}
               context={context}
-              placeholder='{"Authorization": "..."} or an "@" reference'
+              placeholder={t('workflows.form.headersRaw')}
               getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
             />
             <AppButton type="button" intent="utility" size="sm" className="self-start" onClick={() => setHeadersLiteral({})}>
               <Plus className="h-3.5 w-3.5" />
-              Start from a blank header list
+              {t('workflows.form.headersBlank')}
             </AppButton>
           </>
         )}
@@ -179,23 +189,23 @@ export const HttpRequestActionForm: React.FC<{
 
       {method !== 'GET' ? (
         <ExpressionField
-          label="Body"
+          label={t('workflows.form.httpBody')}
           definitionId={definitionId}
           value={input.fields?.body?.expression}
           onChange={(expression) => setInputField('body', expression)}
           context={context}
-          placeholder="Request body (sent as JSON)"
+          placeholder={t('workflows.form.httpBodyHint')}
           getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
         />
       ) : null}
 
       <ExpressionField
-        label="Max response bytes"
+        label={t('workflows.form.maxBytes')}
         definitionId={definitionId}
         value={config.fields?.maxResponseBytes?.expression}
         onChange={(expression) => onChangeConfig({ type: 'OBJECT', fields: { ...config.fields, maxResponseBytes: { type: 'EXPRESSION', expression } } })}
         context={context}
-        placeholder="1000000 (default 1 MB, hard cap 10 MB — raise for larger CSV files)"
+        placeholder={t('workflows.form.maxBytesHint')}
         getOutputFieldNames={getOutputFieldNames} getOutputFieldPaths={getOutputFieldPaths}
       />
     </div>

@@ -1,5 +1,8 @@
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import {
   createStateFromNewLayoutPreset,
   NEW_LAYOUT_STATUS_MESSAGE,
@@ -104,7 +107,7 @@ export type UseDesignerVersionsResult = {
   resetDesignerWorkspace: (presetId?: NewLayoutPresetId) => void;
   openCreateWizard: (kind: CatalogCreateKind) => void;
   handleStartNewLayout: (presetId: NewLayoutPresetId, identity: { name: string; tags?: string[] }) => void;
-  handleCreateWizardComplete: (result: CreateComponentWizardResult) => void;
+  handleCreateWizardComplete: (result: CreateComponentWizardResult) => void | Promise<void>;
   handleToolbarSaveClick: () => void;
   handleRenameComponent: (name: string) => Promise<boolean>;
   handleUpdateComponentFolder: (folder: string) => Promise<boolean>;
@@ -143,6 +146,7 @@ export const useDesignerVersions = ({
   loadCodeFromCompanionTsx,
   resetCodeFromGenerated,
 }: UseDesignerVersionsParams): UseDesignerVersionsResult => {
+  const t = useOptionalCultureT();
   const queryClient = useQueryClient();
   const draftsQuery = useComponentDesignerDraftsQuery();
   const [drafts, setDrafts] = React.useState<DesignerVersionSummary[]>([]);
@@ -179,6 +183,11 @@ export const useDesignerVersions = ({
     && currentDraftFingerprint !== lastSavedDraftFingerprint;
 
   const isUnsavedChangesDialogOpen = pendingLeaveAction !== null;
+
+  // The dialog shows the last save error; one from an earlier action must not be there when it opens.
+  React.useEffect(() => {
+    if (isUnsavedChangesDialogOpen) setDraftDialogError(null);
+  }, [isUnsavedChangesDialogOpen]);
 
   const activeDraftSummary = React.useMemo(
     () => drafts.find((item) => item.id === activeDraftId) ?? null,
@@ -528,14 +537,14 @@ export const useDesignerVersions = ({
       flashToolbarStatus('Saved.');
       return true;
     } catch (error) {
-      const message = (error as Error).message || 'Failed to save component.';
+      const message = formatDeleteErrorMessage(error, t, 'designer.draft.saveFailed');
       setDraftDialogError(message);
       flashToolbarStatus(message);
       return false;
     } finally {
       setDraftDialogBusy(false);
     }
-  }, [activeComponentName, activeDraftId, dispatch, flashToolbarStatus, queryClient, refreshDrafts, state.bindingDefinitions, state.document, state.selectedNodeId, upsertDraftSummary]);
+  }, [activeComponentName, activeDraftId, dispatch, flashToolbarStatus, queryClient, refreshDrafts, state.bindingDefinitions, state.document, state.selectedNodeId, upsertDraftSummary, t]);
 
   const handleRenameComponent = React.useCallback(async (rawName: string): Promise<boolean> => {
     const componentName = normalizeDesignerComponentName(rawName);
@@ -545,7 +554,7 @@ export const useDesignerVersions = ({
     }
 
     if (!isValidDesignerComponentName(componentName)) {
-      flashToolbarStatus('Use only lowercase letters, numbers, commas, and dashes.');
+      flashToolbarStatus(t('designer.draft.nameInvalid'));
       return false;
     }
 
@@ -588,6 +597,7 @@ export const useDesignerVersions = ({
     flashToolbarStatus,
     isActivePackageComponent,
     upsertDraftSummary,
+    t,
   ]);
 
   const handleUpdateComponentFolder = React.useCallback(async (rawFolder: string): Promise<boolean> => {
@@ -647,18 +657,18 @@ export const useDesignerVersions = ({
   const handleSaveDraft = React.useCallback(async () => {
     const isCreateSave = activeDraftId === null;
     if (isCreateSave && draftNameInput.trim() === '') {
-      reportSaveValidationError('Component name is required.');
+      reportSaveValidationError(t('designer.draft.nameRequired'));
       return;
     }
 
     const componentName = isCreateSave ? normalizeDesignerComponentName(draftNameInput) : activeComponentName;
     if (!componentName) {
-      reportSaveValidationError('Component name is required.');
+      reportSaveValidationError(t('designer.draft.nameRequired'));
       return;
     }
 
     if (isCreateSave && !isValidDesignerComponentName(componentName)) {
-      reportSaveValidationError('Use only lowercase letters, numbers, commas, and dashes.');
+      reportSaveValidationError(t('designer.draft.nameInvalid'));
       return;
     }
 
@@ -712,7 +722,7 @@ export const useDesignerVersions = ({
         executePendingLeaveAction(nextAction);
       }
     } catch (error) {
-      const message = (error as Error).message || 'Failed to save component.';
+      const message = formatDeleteErrorMessage(error, t, 'designer.draft.saveFailed');
       setDraftDialogError(message);
       if (draftDialogMode !== 'save') {
         flashToolbarStatus(message);
@@ -720,7 +730,7 @@ export const useDesignerVersions = ({
     } finally {
       setDraftDialogBusy(false);
     }
-  }, [activeComponentName, activeDraftId, draftDialogMode, draftFolderInput, draftNameInput, draftTagsInput, dispatch, executePendingLeaveAction, flashToolbarStatus, pendingLeaveAfterSave, queryClient, refreshDrafts, reportSaveValidationError, state.bindingDefinitions, state.document, state.selectedNodeId, upsertDraftSummary]);
+  }, [activeComponentName, activeDraftId, draftDialogMode, draftFolderInput, draftNameInput, draftTagsInput, dispatch, executePendingLeaveAction, flashToolbarStatus, pendingLeaveAfterSave, queryClient, refreshDrafts, reportSaveValidationError, state.bindingDefinitions, state.document, state.selectedNodeId, upsertDraftSummary, t]);
 
   const handleToolbarSaveClick = React.useCallback(() => {
     if (!canSaveDraft) {
@@ -865,19 +875,19 @@ export const useDesignerVersions = ({
 
     const target = drafts.find((item) => item.id === draftId);
     if (target?.isBuiltIn) {
-      flashToolbarStatus('Built-in components cannot be deleted.');
+      flashToolbarStatus(t('designer.delete.builtIn'));
       return;
     }
 
     if (target?.isPackageComponent) {
-      flashToolbarStatus('Uninstall the package to remove this component.');
+      flashToolbarStatus(t('designer.delete.packageOwned'));
       return;
     }
 
     setDeleteTargetDraftId(draftId);
     setDraftDialogError(null);
     setDraftDialogMode('delete');
-  }, [draftDialogBusy, drafts, flashToolbarStatus]);
+  }, [draftDialogBusy, drafts, flashToolbarStatus, t]);
 
   const handleSaveEditDraft = React.useCallback(async (tags?: string[]) => {
     const targetDraftId = editTargetDraftId;
@@ -887,12 +897,12 @@ export const useDesignerVersions = ({
 
     const componentName = normalizeDesignerComponentName(draftNameInput);
     if (!componentName) {
-      setDraftDialogError('Component name is required.');
+      setDraftDialogError(t('designer.draft.nameRequired'));
       return;
     }
 
     if (!isValidDesignerComponentName(componentName)) {
-      setDraftDialogError('Use only lowercase letters, numbers, commas, and dashes.');
+      setDraftDialogError(t('designer.draft.nameInvalid'));
       return;
     }
 
@@ -921,13 +931,13 @@ export const useDesignerVersions = ({
 
       setEditTargetDraftId(null);
       setDraftDialogMode(null);
-      flashToolbarStatus(`Updated ${draft.name}.`);
+      flashToolbarStatus(interpolateOperationsTemplate(t('designer.draft.updated'), { name: draft.name }));
     } catch (error) {
-      setDraftDialogError((error as Error).message || 'Failed to update component.');
+      setDraftDialogError(formatDeleteErrorMessage(error, t, 'designer.draft.saveFailed'));
     } finally {
       setDraftDialogBusy(false);
     }
-  }, [activeDraftId, applyPersistedDraftMetadata, draftFolderInput, draftNameInput, draftTagsInput, editTargetDraftId, flashToolbarStatus, queryClient, refreshDrafts, upsertDraftSummary]);
+  }, [activeDraftId, applyPersistedDraftMetadata, draftFolderInput, draftNameInput, draftTagsInput, editTargetDraftId, flashToolbarStatus, queryClient, refreshDrafts, upsertDraftSummary, t]);
 
   const handleSaveComponentTags = React.useCallback(async (tags: string[]) => {
     const targetDraftId = editTargetDraftId;
@@ -968,9 +978,9 @@ export const useDesignerVersions = ({
       if (generation !== tagsSaveGenerationRef.current) {
         return;
       }
-      setDraftDialogError((error as Error).message || 'Failed to update tags.');
+      setDraftDialogError(formatDeleteErrorMessage(error, t, 'designer.tags.saveFailed'));
     }
-  }, [activeDraftId, applyPersistedDraftMetadata, editTargetDraftId, refreshDrafts, upsertDraftSummary]);
+  }, [activeDraftId, applyPersistedDraftMetadata, editTargetDraftId, refreshDrafts, upsertDraftSummary, t]);
 
   const handleDuplicateDraft = React.useCallback(async (tags?: string[]) => {
     if (!duplicateSourceDraftId) {
@@ -979,12 +989,12 @@ export const useDesignerVersions = ({
 
     const componentName = normalizeDesignerComponentName(draftNameInput);
     if (!componentName) {
-      setDraftDialogError('Component name is required.');
+      setDraftDialogError(t('designer.draft.nameRequired'));
       return;
     }
 
     if (!isValidDesignerComponentName(componentName)) {
-      setDraftDialogError('Use only lowercase letters, numbers, commas, and dashes.');
+      setDraftDialogError(t('designer.draft.nameInvalid'));
       return;
     }
 
@@ -1016,13 +1026,13 @@ export const useDesignerVersions = ({
       setDraftDialogMode(null);
       setPreviewState({ isRunning: false, lastRunAt: null, diagnostics: [], results: {}, logs: [] });
       void refreshDrafts({ silent: true });
-      flashToolbarStatus(`Duplicated as ${draft.name}.`);
+      flashToolbarStatus(interpolateOperationsTemplate(t('designer.draft.duplicated'), { name: draft.name }));
     } catch (error) {
-      setDraftDialogError((error as Error).message || 'Failed to duplicate component.');
+      setDraftDialogError(formatDeleteErrorMessage(error, t, 'designer.draft.duplicateFailed'));
     } finally {
       setDraftDialogBusy(false);
     }
-  }, [dispatch, draftFolderInput, draftNameInput, draftTagsInput, duplicateSourceDraftId, flashToolbarStatus, refreshDrafts, setPreviewState, state.bindingDefinitions, state.document, upsertDraftSummary]);
+  }, [dispatch, draftFolderInput, draftNameInput, draftTagsInput, duplicateSourceDraftId, flashToolbarStatus, refreshDrafts, setPreviewState, state.bindingDefinitions, state.document, upsertDraftSummary, t]);
 
   const handleConfirmDeleteComponent = React.useCallback(async () => {
     const targetDraftId = deleteTargetDraftId ?? activeDraftId;
@@ -1043,13 +1053,13 @@ export const useDesignerVersions = ({
       }
       await refreshDrafts();
       void queryClient.invalidateQueries({ queryKey: componentDesignerQueryKeys.unusedComponents() });
-      flashToolbarStatus(`Deleted ${deletedName}.`);
+      flashToolbarStatus(interpolateOperationsTemplate(t('designer.delete.done'), { name: deletedName }));
     } catch (error) {
-      setDraftDialogError((error as Error).message || 'Failed to delete component.');
+      setDraftDialogError(formatDeleteErrorMessage(error, t, 'confirmDelete.failed'));
     } finally {
       setDraftDialogBusy(false);
     }
-  }, [activeDraftId, deleteTargetComponentName, deleteTargetDraftId, flashToolbarStatus, refreshDrafts, resetDesignerWorkspace]);
+  }, [activeDraftId, deleteTargetComponentName, deleteTargetDraftId, flashToolbarStatus, refreshDrafts, resetDesignerWorkspace, t]);
 
   const handleCancelDraftDialog = React.useCallback(() => {
     if (draftDialogBusy && draftDialogMode !== 'tags') {

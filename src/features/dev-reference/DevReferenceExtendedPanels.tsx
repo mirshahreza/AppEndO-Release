@@ -58,7 +58,7 @@ const RunResultPreview: React.FC<{
   emptyHint?: string;
 }> = ({ label, runResult, tone = 'slate', emptyHint = 'Run the tester to see a real result.' }) => (
   <div>
-    <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
+    <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">{label}</p>
     {runResult.error ? (
       <p className="text-xs text-rose-600">{runResult.error}</p>
     ) : (
@@ -95,7 +95,7 @@ export const GuidePanel: React.FC<{
         {children}
         {snippets.map((snippet) => (
           <div key={snippet.label}>
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{snippet.label}</p>
+            <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">{snippet.label}</p>
             <DevReferenceJsonPreview json={snippet.code} tone={snippet.tone ?? 'slate'} />
           </div>
         ))}
@@ -106,8 +106,8 @@ export const GuidePanel: React.FC<{
 
 export const GlobalsReferenceCard: React.FC = () => (
   <div className="overflow-hidden rounded-lg border border-slate-200">
-    <table className="w-full text-left text-[11px]">
-      <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+    <table className="w-full text-left text-xs">
+      <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
         <tr>
           <th className="px-2 py-1.5">Global</th>
           <th className="px-2 py-1.5">Type</th>
@@ -129,7 +129,7 @@ export const GlobalsReferenceCard: React.FC = () => (
 
 const LimitsReferenceCard: React.FC = () => (
   <div className="overflow-hidden rounded-lg border border-slate-200">
-    <table className="w-full text-left text-[11px]">
+    <table className="w-full text-left text-xs">
       <tbody>
         {SANDBOX_LIMITS.map((row) => (
           <tr key={row.label} className="border-t border-slate-100 first:border-t-0">
@@ -162,7 +162,7 @@ export const SecurityLimitsPanel: React.FC<TopicPanelProps> = ({ run, runResult 
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="Security probe" tone="rose">
+        <FormSection title="Security probe">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <p className="text-xs text-slate-600">
               Confirms host-only globals stay unavailable, Libraries require() is present, and lists platform limits.
@@ -199,7 +199,7 @@ export const SecurityLimitsPanel: React.FC<TopicPanelProps> = ({ run, runResult 
       <div className={DEV_REFERENCE_PREVIEW_BODY_CLASS}>
         <RunResultPreview label="Probe result" runResult={runResult} tone="rose" />
         <div>
-          <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">Host-only globals (absent)</p>
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Host-only globals (absent)</p>
           <p className="mb-1 text-xs text-slate-600">require() from Libraries is allowed — see probe result.</p>
           <p className="mb-2 text-xs text-slate-600">{BLOCKED_GLOBALS.join(', ')}</p>
           <LimitsReferenceCard />
@@ -213,7 +213,7 @@ export const RegexErrorsPanel: React.FC<TopicPanelProps> = ({ run, runResult }) 
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="Error scenarios" tone="amber">
+        <FormSection title="Error scenarios">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <p className="text-xs text-slate-600">util.regexMatch returns structured errors — never throws.</p>
             <div className="flex flex-wrap gap-2">
@@ -250,10 +250,10 @@ export const SchemaFormatsPanel: React.FC<TopicPanelProps & {
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="ajv-formats" tone="cyan">
+        <FormSection title="ajv-formats">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <FormField label="Value (JSON)" className={DEV_REFERENCE_FIELD_CLASS}>
-              <UiTextareaCore size="sm" className="min-h-[5rem] w-full font-mono text-[11px]" value={valueText} onChange={(e) => setValueText(e.target.value)} />
+              <UiTextareaCore size="sm" className="min-h-[5rem] w-full font-mono text-xs" value={valueText} onChange={(e) => setValueText(e.target.value)} />
             </FormField>
             <AppButton
               intent="primary"
@@ -297,11 +297,11 @@ export const ReqBodyPanel: React.FC<TopicPanelProps & {
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="req.body" tone="indigo">
+        <FormSection title="req.body">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <p className="text-xs text-slate-600">Extra POST fields become req.body keys (use payload for simulated client data).</p>
             <FormField label="payload (JSON)" className={DEV_REFERENCE_FIELD_CLASS}>
-              <UiTextareaCore size="sm" className="min-h-[4rem] w-full font-mono text-[11px]" value={payloadText} onChange={(e) => setPayloadText(e.target.value)} />
+              <UiTextareaCore size="sm" className="min-h-[4rem] w-full font-mono text-xs" value={payloadText} onChange={(e) => setPayloadText(e.target.value)} />
             </FormField>
             <AppButton intent="primary" size="sm" disabled={runResult.loading} onClick={() => {
               let payload: unknown;
@@ -333,7 +333,7 @@ export const ReqQueryPanel: React.FC<TopicPanelProps & {
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="req.query" tone="indigo">
+        <FormSection title="req.query">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <p className="text-xs text-slate-600">Query params are sent on the execute URL and appear in req.query.</p>
             <FormField label="page" className={DEV_REFERENCE_FIELD_CLASS}>
@@ -365,7 +365,7 @@ export const RoleGuardPanel: React.FC<TopicPanelProps & {
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="Role guard" tone="violet">
+        <FormSection title="Role guard">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <FormField label="Required role" className={DEV_REFERENCE_FIELD_CLASS}>
               <UiInput size="sm" className={DEV_REFERENCE_SPLIT_INPUT_CLASS} value={requiredRole} onChange={(e) => setRequiredRole(e.target.value)} />
@@ -397,7 +397,7 @@ export const ResPatternsPanel: React.FC<TopicPanelProps> = ({ run, runResult }) 
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="Response patterns" tone="emerald">
+        <FormSection title="Response patterns">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <div className="flex flex-wrap gap-2">
               <AppButton intent="secondary" size="sm" disabled={runResult.loading} onClick={() => run("res.json({ success: true, data: { id: 1 } });")}>res.json</AppButton>
@@ -422,7 +422,7 @@ export const ResponseContractPanel: React.FC<TopicPanelProps> = ({ run, runResul
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="Response contract" tone="emerald">
+        <FormSection title="Response contract">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <div className="flex flex-wrap gap-2">
               <AppButton intent="secondary" size="sm" disabled={runResult.loading} onClick={() => run("res.json({ success: true, data: [{ id: 1 }], count: 1 });")}>Success 200</AppButton>
@@ -447,7 +447,7 @@ export const DbDataSourcePanel: React.FC<TopicPanelProps> = ({ run, runResult })
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="Data source context" tone="rose">
+        <FormSection title="Data source context">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <p className="text-xs text-slate-600">Pass dataSourceId/database as the third argument to db.query.</p>
             <AppButton intent="primary" size="sm" disabled={runResult.loading} onClick={() => run(
@@ -475,7 +475,7 @@ export const AsyncHandlerPanel: React.FC<TopicPanelProps> = ({ run, runResult })
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="async handler()" tone="slate">
+        <FormSection title="async handler()">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <AppButton intent="primary" size="sm" disabled={runResult.loading} onClick={() => run(
               `async function handler(): Promise<void> {
@@ -509,7 +509,7 @@ export const ConsoleLoggingPanel: React.FC<TopicPanelProps> = ({ run, runResult 
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="console.log / console.error" tone="slate">
+        <FormSection title="console.log / console.error">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <p className="text-xs text-slate-600">Logs go to server output ([Server Function] prefix). The HTTP response is separate.</p>
             <AppButton intent="primary" size="sm" disabled={runResult.loading} onClick={() => run(CONSOLE_LOGGING_SNIPPET)}>
@@ -537,7 +537,7 @@ export const InjectableSnippetsPanel: React.FC = () => (
     <div className="flex flex-col gap-3">
       {INJECTABLE_SNIPPET_ENTRIES.map((entry) => (
         <div key={entry.key}>
-          <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">
             {entry.label}
             <span className="ms-2 font-mono font-normal normal-case text-slate-400">{entry.marker}</span>
           </p>
@@ -556,16 +556,16 @@ export const CrudHandlerPanel: React.FC<TopicPanelProps & {
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="CRUD handler example" tone="slate">
+        <FormSection title="CRUD handler example">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <FormField label="Simulated method (req.method)" className={DEV_REFERENCE_FIELD_CLASS}>
               <UiInput size="sm" className={DEV_REFERENCE_SPLIT_INPUT_CLASS} value={method} onChange={(e) => setMethod(e.target.value)} placeholder="GET" />
             </FormField>
             <FormField label="Handler code" className={DEV_REFERENCE_FIELD_CLASS}>
-              <UiTextareaCore size="sm" className="min-h-[8rem] w-full font-mono text-[11px]" value={code} onChange={(e) => setCode(e.target.value)} />
+              <UiTextareaCore size="sm" className="min-h-[8rem] w-full font-mono text-xs" value={code} onChange={(e) => setCode(e.target.value)} />
             </FormField>
             <FormField label="payload (JSON)" className={DEV_REFERENCE_FIELD_CLASS}>
-              <UiTextareaCore size="sm" className="min-h-[3rem] w-full font-mono text-[11px]" value={payloadText} onChange={(e) => setPayloadText(e.target.value)} />
+              <UiTextareaCore size="sm" className="min-h-[3rem] w-full font-mono text-xs" value={payloadText} onChange={(e) => setPayloadText(e.target.value)} />
             </FormField>
             <AppButton intent="primary" size="sm" disabled={runResult.loading} onClick={() => {
               let payload: unknown;
@@ -613,7 +613,7 @@ export const WorkflowBridgePanel: React.FC<TopicPanelProps> = ({ run, runResult 
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="workflow bridge" tone="violet">
+        <FormSection title="workflow bridge">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <p className="text-xs text-slate-600">
               Probes the bridge object. start() / startAndWait() call the real workflow engine on published routes and this execute path.
@@ -646,7 +646,7 @@ export const ConnectorsBridgePanel: React.FC<TopicPanelProps> = ({ run, runResul
   <SplitTopicShell
     form={(
       <div className={DEV_REFERENCE_SECTION_STACK_CLASS}>
-        <FormSection title="HTTP connectors bridge" tone="cyan">
+        <FormSection title="HTTP connectors bridge">
           <div className={DEV_REFERENCE_FIELDS_STACK_CLASS}>
             <p className="text-xs text-slate-600">
               Probes connectors.call. Real calls need a configured HTTP Connection name and operation id.

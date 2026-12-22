@@ -79,7 +79,7 @@ export const EndoLink: React.FC<{
             {card.status ? (
               <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STATUS_DOT_CLASS[card.status])} aria-hidden="true" />
             ) : null}
-            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-slate-400">{TYPE_LABEL[card.type]}</span>
+            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{TYPE_LABEL[card.type]}</span>
             <span className={cn('min-w-0 truncate font-mono font-medium', card.found ? 'text-slate-900' : 'text-slate-500')}>{card.title}</span>
           </span>
           {card.lines.map((line, index) => (

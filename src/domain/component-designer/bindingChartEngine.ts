@@ -687,7 +687,8 @@ export const suggestChartCategoryField = (fields: string[]): string => {
       return match;
     }
   }
-  return fields.find((field) => !isLikelyNumericFieldName(field)) ?? fields[0] ?? 'label';
+  const texts = fields.filter((field) => !isLikelyNumericFieldName(field));
+  return texts.find((field) => !isIdentifierFieldName(field)) ?? texts[0] ?? fields[0] ?? 'label';
 };
 
 export const resolveDefaultSeriesColor = (index: number): string =>
@@ -699,12 +700,34 @@ const humanizeFieldName = (field: string): string =>
     .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, (char) => char.toUpperCase());
 
+/** `customerId`, `customer_id` and `CustomerID` all end with the word `id`. */
+const fieldNameWords = (field: string): string[] => (
+  field
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+);
+
+const IDENTIFIER_WORDS = new Set(['id', 'uuid', 'guid', 'key', 'code', 'slug']);
+const NON_NUMERIC_WORDS = new Set([
+  ...IDENTIFIER_WORDS,
+  'name', 'label', 'title', 'description', 'email', 'status', 'type', 'category', 'note', 'phone', 'url',
+  'date', 'time', 'timestamp', 'day', 'week', 'month', 'year', 'at', 'on', 'by',
+]);
+
+const isIdentifierFieldName = (field: string): boolean => (
+  IDENTIFIER_WORDS.has(fieldNameWords(field).at(-1) ?? '')
+);
+
+/** The last word says what a field holds: `orderCount` is a number, `orderId` and `createdAt` are not. */
 const isLikelyNumericFieldName = (field: string): boolean => {
-  const lower = field.toLowerCase();
-  if (['id', 'count', 'total', 'amount', 'value', 'revenue', 'cost', 'price', 'qty', 'quantity', 'score', 'percent', 'rate'].some((token) => lower.includes(token))) {
-    return true;
+  const words = fieldNameWords(field);
+  if (words.length > 1 && (words[0] === 'is' || words[0] === 'has')) {
+    return false;
   }
-  return !['name', 'label', 'title', 'description', 'email', 'status', 'type', 'category', 'date', 'month'].includes(lower);
+  return !NON_NUMERIC_WORDS.has(words.at(-1) ?? '');
 };
 
 export const suggestChartSeriesFields = (fields: string[], categoryField: string): DesignerChartSeriesMapping[] =>
@@ -725,14 +748,16 @@ export const buildDefaultChartFieldMapping = (
 ): DesignerChartFieldMapping => {
   const categoryField = suggestChartCategoryField(fields);
   const series = suggestChartSeriesFields(fields, categoryField);
-  const fallbackSeries = series.length > 0
+  // No number to add up: count the rows by a field that exists.
+  const countField = fields.find((field) => field !== categoryField) ?? fields[0];
+  const fallbackSeries: DesignerChartSeriesMapping[] = series.length > 0
     ? series
     : [{
-      apiField: 'value',
-      seriesKey: 'value',
-      label: 'Value',
+      apiField: countField ?? 'value',
+      seriesKey: countField ?? 'value',
+      label: countField ? humanizeFieldName(countField) : 'Value',
       color: resolveDefaultSeriesColor(0),
-      aggregation: 'sum' as const,
+      aggregation: countField ? 'count' as const : 'sum' as const,
     }];
 
   if (chartType === 'sparkline') {

@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Loader2,
   Rocket,
@@ -11,23 +12,34 @@ import {
   FeatureToggleField,
   FormField,
   FormSection,
+  QueryErrorPanel,
   StepWizardShell,
   UiCheckboxChoice,
   UiInput,
   UiOptionCardGroup,
   UiPasswordInput,
-  UiTooltip,
   type UiOptionCardIcon,
 } from '../../shared/ui';
 import { NODE_CAPABILITY_ORDER } from '../../shared/nodeCapabilities';
-import { APP_SURFACE_BOX_TONE_CLASS, type AppSurfaceBoxTone } from '../../shared/ui/surfaceClasses';
+import { APP_SURFACE_BOX_TONE_CLASS } from '../../shared/ui/surfaceClasses';
+import {
+  BORDER_DEFAULT_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_DEFAULT_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_SECONDARY_CLASS,
+  TEXT_STRONG_CLASS,
+  TEXT_SUBTLE_CLASS,
+} from '../../shared/ui/neutralTones';
+import { useViewportTier } from '../../shared/lib/useViewportTier';
+import type { CacheDriver } from '../../shared/api/contracts/cache/types';
 import { smtpEncryptionTitleKey } from '../../shared/api/contracts/settings/smtpEncryption';
 import { INSTALL_COMPLETE_REDIRECT_PATH } from '../../shared/api/contracts/install/types';
 import type { ControlPlaneProviderId } from '../../shared/api/contracts/install/controlPlaneProviders';
 import { isSqlServerNamedInstanceHost } from '../../shared/lib/sqlServerAddress';
 import { useCultureT } from '../../core/culture/CultureContext';
 import { installKey } from '../../core/culture/translations/cultureKeyHelpers';
-import { useInstallWizard } from './hooks/useInstallWizard';
+import { useInstallWizard, type InstallStepError } from './hooks/useInstallWizard';
 import { InstallAdminStepFields } from './InstallAdminStepFields';
 import { InstallEmailStepFields } from './InstallEmailStepFields';
 import { InstallDatabaseProviderIcon } from '../../shared/install/InstallDatabaseProviderIcon';
@@ -52,19 +64,14 @@ const INSTALL_DATABASE_PROVIDER_ICONS: Record<ControlPlaneProviderId, UiOptionCa
   sqlite: ({ className }) => <InstallDatabaseProviderIcon provider="sqlite" className={className} />,
 };
 
-const SELECTED_CACHE_RING: Record<AppSurfaceBoxTone, string> = {
-  slate: 'ring-slate-200',
-  violet: 'ring-violet-200',
-  cyan: 'ring-cyan-200',
-  indigo: 'ring-indigo-200',
-  emerald: 'ring-emerald-200',
-  amber: 'ring-amber-200',
-  rose: 'ring-rose-200',
-};
+/** There is nothing to go back to on the first step, so its Cancel is hidden; the footer keeps its layout. */
+const HIDDEN_FIRST_CANCEL_CLASS = '[&_[data-step-wizard-nav=prev]]:invisible';
 
 export const InstallWizardPage: React.FC = () => {
   const t = useCultureT();
   const wizard = useInstallWizard();
+  const isPhone = useViewportTier() === 'phone';
+  const cardColumns = isPhone ? 1 : 2;
   const installProgressActive = wizard.installProgress != null;
 
   const progressDialog = (
@@ -79,20 +86,37 @@ export const InstallWizardPage: React.FC = () => {
     return (
       <InstallWizardPageShell showLogo={false}>
         {progressDialog}
-        <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
+        <div className="flex flex-col items-center gap-3 p-6" role="status">
+          <Loader2 className="h-8 w-8 animate-spin text-indigo-500" aria-hidden />
+          <p className={cn('text-sm', TEXT_SECONDARY_CLASS)}>{t(installKey('status.loading'))}</p>
+        </div>
       </InstallWizardPageShell>
     );
   }
 
-  const installCompleted = wizard.statusQuery.data?.install.completed;
+  // A refused reply has a body but no install state; going on without it could install over a finished setup.
+  if (!wizard.statusQuery.data?.install && !installProgressActive) {
+    return (
+      <InstallWizardPageShell>
+        {progressDialog}
+        <QueryErrorPanel
+          message={t(installKey('status.loadFailed'))}
+          onRetry={() => void wizard.statusQuery.refetch()}
+          isRetrying={wizard.statusQuery.isFetching}
+        />
+      </InstallWizardPageShell>
+    );
+  }
+
+  const installCompleted = wizard.statusQuery.data?.install?.completed;
 
   if (installCompleted && !installProgressActive) {
     return (
       <InstallWizardPageShell>
         {progressDialog}
         <div className="flex flex-col items-center gap-4 p-6 text-center">
-          <CheckCircle2 className="w-12 h-12 text-emerald-500" />
-          <div className="text-lg font-semibold text-slate-800">{t(installKey('alreadyComplete'))}</div>
+          <CheckCircle2 className="h-12 w-12 text-emerald-500" aria-hidden />
+          <h1 className={cn('text-lg font-semibold', TEXT_STRONG_CLASS)}>{t(installKey('alreadyComplete'))}</h1>
           <AppButton intent="primary" onClick={() => window.location.assign(INSTALL_COMPLETE_REDIRECT_PATH)}>
             {t(installKey('openStudio'))}
           </AppButton>
@@ -105,36 +129,12 @@ export const InstallWizardPage: React.FC = () => {
     switch (wizard.currentStepId) {
       case 'welcome':
         return (
-          <div className="space-y-4 text-sm text-slate-600">
-            <p className="leading-relaxed">
-              {t(installKey('welcome.introPrefix'))}{' '}
-              <span className="font-medium text-indigo-700">{t(installKey('welcome.term.node'))}</span>:{' '}
-              <span className="font-medium text-amber-700">{t(installKey('welcome.term.cache'))}</span>,{' '}
-              <span className="font-medium text-emerald-700">{t(installKey('welcome.term.capabilities'))}</span>,{' '}
-              <span className="font-medium text-cyan-700">{t(installKey('welcome.term.database'))}</span>,{' '}
-              <span className="font-medium text-violet-700">{t(installKey('welcome.term.admin'))}</span>, and{' '}
-              <span className="font-medium text-rose-700">{t(installKey('welcome.term.email'))}</span>.
-            </p>
-            <ul className="list-disc ps-5 space-y-2">
-              <li>
-                {t(installKey('welcome.bullet1Prefix'))}{' '}
-                <span className="font-medium text-cyan-700">{t(installKey('welcome.bullet1Term'))}</span>{' '}
-                {t(installKey('welcome.bullet1Suffix'))}
-              </li>
-              <li>
-                {t(installKey('welcome.bullet2Part1'))}{' '}
-                <span className="font-medium text-slate-700">{t(installKey('welcome.bullet2Emphasis'))}</span>{' '}
-                {t(installKey('welcome.bullet2Part2'))}{' '}
-                <span className="font-medium text-cyan-700">{t(installKey('welcome.bullet2Db'))}</span>{' '}
-                {t(installKey('welcome.bullet2And'))}{' '}
-                <span className="font-medium text-amber-700">{t(installKey('welcome.bullet2Redis'))}</span>
-              </li>
-              <li>
-                {t(installKey('welcome.bullet3Part1'))}{' '}
-                <span className="font-medium text-cyan-700">{t(installKey('welcome.bullet3Service'))}</span>{' '}
-                {t(installKey('welcome.bullet3Part2'))}{' '}
-                <span className="font-medium text-indigo-700">{t(installKey('welcome.bullet3Proxy'))}</span>
-              </li>
+          <div className={cn('space-y-4 text-sm', TEXT_SECONDARY_CLASS)}>
+            <p className="leading-relaxed">{t(installKey('welcome.intro'))}</p>
+            <ul className="list-disc space-y-2 ps-5">
+              <li>{t(installKey('welcome.bullet1'))}</li>
+              <li>{t(installKey('welcome.bullet2'))}</li>
+              <li>{t(installKey('welcome.bullet3'))}</li>
             </ul>
           </div>
         );
@@ -143,20 +143,10 @@ export const InstallWizardPage: React.FC = () => {
         const isSqlServer = wizard.databaseForm.provider === 'sqlserver';
         const isSqlServerNamedInstance = isSqlServer && isSqlServerNamedInstanceHost(wizard.databaseForm.host);
         const dbErrors = wizard.databaseFieldErrors;
-        const selectedProviderDescription = wizard.controlPlaneProviderOptions.find(
-          (item) => item.id === wizard.databaseForm.provider,
-        )?.description;
         return (
           <div className="flex flex-col gap-1">
-            <FormSection title={t(installKey('database.section.provider'))} ink="accent">
-              <FormField
-                label={t(installKey('database.controlPlaneDatabase'))}
-                labelExtra={selectedProviderDescription ? (
-                  <span className="min-w-0 truncate text-xs font-normal text-slate-500">
-                    — {selectedProviderDescription}
-                  </span>
-                ) : null}
-              >
+            <FormSection title={t(installKey('database.section.provider'))}>
+              <FormField label={t(installKey('database.controlPlaneDatabase'))}>
                 <UiOptionCardGroup
                   value={wizard.databaseForm.provider}
                   onChange={(value) => wizard.setDatabaseProvider(value as ControlPlaneProviderId)}
@@ -172,16 +162,19 @@ export const InstallWizardPage: React.FC = () => {
                   }))}
                 />
               </FormField>
+              <p className={cn('ps-[4px] text-xs leading-relaxed', TEXT_MUTED_CLASS)}>
+                {t(installKey(`database.provider.${wizard.databaseForm.provider}.description`))}
+              </p>
             </FormSection>
-            <FormSection title={t(installKey('database.section.schemaSetup'))} ink="complement" divided>
-              <div className="grid grid-cols-2 gap-3">
+            <FormSection title={t(installKey('database.section.schemaSetup'))} divided>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FeatureToggleField
                   id="install-override-existing"
                   checked={wizard.overrideExistingObjects}
                   onChange={(checked) => wizard.setOverrideExisting(checked)}
                   title={t(installKey('database.overrideExisting'))}
                   description={t(installKey('database.overrideExistingHint'))}
-                  descriptionClassName={wizard.overrideExistingObjects ? 'font-bold text-rose-600' : undefined}
+                  descriptionClassName={wizard.overrideExistingObjects ? 'font-semibold text-rose-600' : undefined}
                 />
                 <FeatureToggleField
                   id="install-seed-sample-data"
@@ -194,7 +187,6 @@ export const InstallWizardPage: React.FC = () => {
             </FormSection>
             <FormSection
               title={t(installKey('database.section.connection'))}
-              ink="contrast"
               divided
               headerExtra={(
                 <AppButton
@@ -204,7 +196,7 @@ export const InstallWizardPage: React.FC = () => {
                 >
                   {wizard.isTestingDatabase ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                       {t(installKey('database.testing'))}
                     </>
                   ) : (
@@ -216,30 +208,32 @@ export const InstallWizardPage: React.FC = () => {
               <div className="flex flex-col gap-3">
                 {isSqlite ? (
                   <>
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-900">
+                    <p className="ps-[4px] text-xs leading-relaxed text-amber-800">
                       {t(installKey('database.sqliteWarning'))}
-                    </div>
+                    </p>
                     <FormField label={t(installKey('database.sqlitePath'))} required {...installWizardFieldProps(dbErrors.database)}>
                       <UiInput
                         value={wizard.databaseForm.database}
                         onChange={(e) => wizard.setDatabaseForm((prev) => ({ ...prev, database: e.target.value }))}
                         ariaLabel={t(installKey('database.sqlitePathAria'))}
+                        dir="ltr"
                         placeholder={t(installKey('database.sqlitePathPlaceholder'))}
                       />
                     </FormField>
-                    <p className="ps-[4px] text-xs text-slate-500 leading-relaxed">
+                    <p className={cn('ps-[4px] text-xs leading-relaxed', TEXT_MUTED_CLASS)}>
                       {t(installKey('database.sqlitePathHint'))}
                     </p>
                   </>
                 ) : (
                   <>
                     <div className="flex flex-col gap-3">
-                      <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)] gap-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)]">
                         <FormField label={t(installKey('database.host'))} required {...installWizardFieldProps(dbErrors.host)}>
                           <UiInput
                             value={wizard.databaseForm.host}
                             onChange={(e) => wizard.setDatabaseHost(e.target.value)}
                             ariaLabel={t(installKey('database.hostAria'))}
+                            dir="ltr"
                           />
                         </FormField>
                         <FormField
@@ -260,15 +254,17 @@ export const InstallWizardPage: React.FC = () => {
                             value={wizard.databaseForm.database}
                             onChange={(e) => wizard.setDatabaseForm((prev) => ({ ...prev, database: e.target.value }))}
                             ariaLabel={t(installKey('database.databaseAria'))}
+                            dir="ltr"
                           />
                         </FormField>
                       </div>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <FormField label={t(installKey('database.username'))} required {...installWizardFieldProps(dbErrors.username)}>
                           <UiInput
                             value={wizard.databaseForm.username}
                             onChange={(e) => wizard.setDatabaseForm((prev) => ({ ...prev, username: e.target.value }))}
                             ariaLabel={t(installKey('database.usernameAria'))}
+                            dir="ltr"
                           />
                         </FormField>
                         <FormField label={t(installKey('database.password'))}>
@@ -311,60 +307,25 @@ export const InstallWizardPage: React.FC = () => {
         const cacheErrors = wizard.cacheFieldErrors;
         return (
           <div className="space-y-4">
-            <p className="text-xs text-slate-500 leading-relaxed ps-[4px]">
+            <p className={cn('ps-[4px] text-xs leading-relaxed', TEXT_MUTED_CLASS)}>
               {t(installKey('cache.intro'))}
             </p>
-            <div className="grid grid-cols-2 gap-2">
-              {wizard.cacheModeOptions.map((option) => {
-                const selected = wizard.cacheDriver === option.id;
-                const visual = INSTALL_CACHE_MODE_VISUAL[option.id];
-                const tokens = APP_SURFACE_BOX_TONE_CLASS[visual.tone];
-                const OptionIcon = visual.icon;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => wizard.setCacheDriver(option.id)}
-                    className={cn(
-                      'flex h-full min-h-0 w-full min-w-0 flex-col rounded-lg border px-3 py-3 text-left transition-colors',
-                      selected
-                        ? cn(tokens.shell, tokens.strip, 'ring-1 ring-inset', SELECTED_CACHE_RING[visual.tone])
-                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80',
-                    )}
-                  >
-                    <div className="mb-2 flex h-14 shrink-0 items-center gap-3">
-                      <span
-                        className={cn(
-                          'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg',
-                          selected ? 'bg-white/80' : tokens.strip,
-                        )}
-                      >
-                        <OptionIcon className={cn('h-6 w-6', tokens.title)} aria-hidden />
-                      </span>
-                      <div
-                        className={cn(
-                          'min-w-0 whitespace-nowrap text-4xl font-bold leading-none tracking-tight',
-                          selected ? tokens.title : 'text-slate-800',
-                        )}
-                      >
-                        {option.title}
-                      </div>
-                    </div>
-                    <div className="flex flex-1 flex-col space-y-1 text-slate-500">
-                      {option.descriptionLines.map((line) => (
-                        <p key={line} className="ps-[4px] text-[11px] leading-snug">
-                          {line}
-                        </p>
-                      ))}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <UiOptionCardGroup
+              value={wizard.cacheDriver}
+              onChange={(value) => wizard.setCacheDriver(value as CacheDriver)}
+              ariaLabel={t(installKey('steps.cache.title'))}
+              columns={cardColumns}
+              options={wizard.cacheModeOptions.map((option) => ({
+                value: option.id,
+                title: option.title,
+                description: option.descriptionLines.join('\n'),
+                icon: INSTALL_CACHE_MODE_VISUAL[option.id].icon,
+                tone: INSTALL_CACHE_MODE_VISUAL[option.id].tone,
+              }))}
+            />
             {wizard.cacheDriver === 'redis' ? (
               <FormSection
                 title={t(installKey('cache.redisConnection'))}
-                ink="contrast"
                 headerExtra={(
                   <AppButton
                     intent="secondary"
@@ -373,7 +334,7 @@ export const InstallWizardPage: React.FC = () => {
                   >
                     {wizard.isTestingRedis ? (
                       <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                         {t(installKey('database.testing'))}
                       </>
                     ) : (
@@ -382,12 +343,13 @@ export const InstallWizardPage: React.FC = () => {
                   </AppButton>
                 )}
               >
-                <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_250px] gap-3 items-start">
-                  <FormField label={t(installKey('database.host'))} required {...installWizardFieldProps(cacheErrors.host)}>
+                <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_minmax(0,1fr)]">
+                  <FormField className="col-span-2 sm:col-span-1" label={t(installKey('database.host'))} required {...installWizardFieldProps(cacheErrors.host)}>
                     <UiInput
                       value={wizard.redisForm.host}
                       onChange={(e) => wizard.setRedisForm((prev) => ({ ...prev, host: e.target.value }))}
-                      ariaLabel={t(installKey('database.hostAria'))}
+                      ariaLabel={t(installKey('cache.hostAria'))}
+                      dir="ltr"
                     />
                   </FormField>
                   <FormField label={t(installKey('database.port'))} required {...installWizardFieldProps(cacheErrors.port)}>
@@ -395,7 +357,7 @@ export const InstallWizardPage: React.FC = () => {
                       type="number"
                       value={wizard.redisForm.port}
                       onChange={(e) => wizard.setRedisForm((prev) => ({ ...prev, port: Number(e.target.value || 0) }))}
-                      ariaLabel={t(installKey('database.portAria'))}
+                      ariaLabel={t(installKey('cache.portAria'))}
                     />
                   </FormField>
                   <FormField label={t(installKey('cache.dbIndex'))}>
@@ -406,14 +368,12 @@ export const InstallWizardPage: React.FC = () => {
                       ariaLabel={t(installKey('cache.dbIndexAria'))}
                     />
                   </FormField>
-                  <FormField label={t(installKey('cache.passwordOptional'))} className="min-w-0">
-                    <div className="w-[250px] max-w-full">
-                      <UiPasswordInput
-                        value={wizard.redisForm.password ?? ''}
-                        onChange={(e) => wizard.setRedisForm((prev) => ({ ...prev, password: e.target.value }))}
-                        ariaLabel={t(installKey('cache.passwordAria'))}
-                      />
-                    </div>
+                  <FormField label={t(installKey('cache.passwordOptional'))} className="col-span-2 min-w-0 sm:col-span-1">
+                    <UiPasswordInput
+                      value={wizard.redisForm.password ?? ''}
+                      onChange={(e) => wizard.setRedisForm((prev) => ({ ...prev, password: e.target.value }))}
+                      ariaLabel={t(installKey('cache.passwordAria'))}
+                    />
                   </FormField>
                 </div>
               </FormSection>
@@ -468,14 +428,14 @@ export const InstallWizardPage: React.FC = () => {
       case 'capabilities':
         return (
           <div className="space-y-3">
-            <p className="text-[11px] text-slate-500 leading-snug ps-[4px]">
+            <p className={cn('ps-[4px] text-xs leading-relaxed', TEXT_MUTED_CLASS)}>
               {t(installKey('capabilities.intro'))}
             </p>
             <UiOptionCardGroup
               value={wizard.topologyMode}
               onChange={(value) => wizard.setTopologyMode(value as InstallTopologyMode)}
               ariaLabel={t(installKey('summary.topology'))}
-              columns={2}
+              columns={cardColumns}
               density="compact"
               accentClassName="border-emerald-300 bg-emerald-50/50"
               accentIconClassName="text-emerald-700"
@@ -486,7 +446,7 @@ export const InstallWizardPage: React.FC = () => {
                 icon: INSTALL_TOPOLOGY_MODE_VISUAL[option.id].icon,
               }))}
             />
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {wizard.capabilityOptions.map((option) => {
                 const checked = wizard.capabilities.includes(option.id);
                 const visual = INSTALL_CAPABILITY_VISUAL[option.id];
@@ -499,10 +459,10 @@ export const InstallWizardPage: React.FC = () => {
                     className={cn(
                       'min-w-0 rounded-lg border px-2.5 py-2 transition-colors',
                       capabilityLocked
-                        ? 'border-slate-200 bg-slate-50/70'
+                        ? cn(BORDER_DEFAULT_CLASS, 'opacity-80')
                         : checked
-                          ? cn(tokens.shell, tokens.strip, 'ring-1 ring-inset')
-                          : 'border-slate-200 bg-white',
+                          ? cn(tokens.shell, tokens.strip)
+                          : cn(BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS),
                     )}
                   >
                     <div className="flex min-w-0 flex-col gap-1.5">
@@ -510,17 +470,13 @@ export const InstallWizardPage: React.FC = () => {
                         <span
                           className={cn(
                             'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md',
-                            capabilityLocked
-                              ? 'bg-slate-100'
-                              : checked
-                                ? 'bg-white/80'
-                                : tokens.strip,
+                            !capabilityLocked && !checked && tokens.strip,
                           )}
                         >
                           <OptionIcon
                             className={cn(
                               'h-3.5 w-3.5',
-                              capabilityLocked ? 'text-slate-400' : tokens.title,
+                              capabilityLocked ? TEXT_SUBTLE_CLASS : tokens.title,
                             )}
                             aria-hidden
                           />
@@ -536,18 +492,18 @@ export const InstallWizardPage: React.FC = () => {
                               className={cn(
                                 'text-xs font-semibold leading-tight',
                                 capabilityLocked
-                                  ? 'text-slate-500'
+                                  ? TEXT_SECONDARY_CLASS
                                   : checked
                                     ? tokens.title
-                                    : 'text-slate-800',
+                                    : TEXT_STRONG_CLASS,
                               )}
                             >
                               {option.title}
                               {option.singleton ? (
                                 <span
                                   className={cn(
-                                    'ms-1 block text-[9px] font-semibold uppercase tracking-wide',
-                                    capabilityLocked ? 'text-slate-400' : 'text-amber-700',
+                                    'block text-xs font-normal',
+                                    capabilityLocked ? TEXT_MUTED_CLASS : 'text-amber-700',
                                   )}
                                 >
                                   {t(installKey('capabilities.onePerDeployment'))}
@@ -558,13 +514,10 @@ export const InstallWizardPage: React.FC = () => {
                         </div>
                       </div>
                       <div
-                        className={cn(
-                          'space-y-1 ps-[4px]',
-                          capabilityLocked ? 'text-slate-400' : 'text-slate-500',
-                        )}
+                        className={cn('space-y-1 ps-[4px]', TEXT_MUTED_CLASS)}
                       >
                         {option.descriptionLines.map((line) => (
-                          <p key={line} className="text-[11px] leading-snug">
+                          <p key={line} className="text-xs leading-snug">
                             {line}
                           </p>
                         ))}
@@ -588,27 +541,30 @@ export const InstallWizardPage: React.FC = () => {
         const capabilityLabels = NODE_CAPABILITY_ORDER
           .filter((id) => wizard.capabilities.includes(id))
           .map((id) => wizard.capabilityOptions.find((o) => o.id === id)?.title ?? id)
-          .join(', ');
+          .join(' · ');
         const cacheModeLabel = wizard.cacheModeOptions.find((o) => o.id === wizard.cacheDriver)?.title ?? wizard.cacheDriver;
-        const emailSummaryUntested = !wizard.emailConnectionTested;
+        const databaseHostLabel = wizard.databaseForm.provider === 'sqlserver'
+          && isSqlServerNamedInstanceHost(wizard.databaseForm.host)
+          ? wizard.databaseForm.host
+          : `${wizard.databaseForm.host}:${wizard.databaseForm.port}`;
 
         return (
-          <div className="grid grid-cols-2 gap-2">
-              <CompactSummaryCard title={t(installKey('summary.topology'))} tone="emerald" rows={[
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <CompactSummaryCard title={t(installKey('summary.topology'))} rows={[
                 { label: t(installKey('summary.mode')), value: topologyModeLabel },
                 { label: t(installKey('summary.node')), value: wizard.nodeName },
                 { label: t(installKey('summary.caps')), value: capabilityLabels },
               ]}
               />
-              <CompactSummaryCard title={t(installKey('summary.database'))} tone="cyan" rows={
+              <CompactSummaryCard title={t(installKey('summary.database'))} rows={
                 wizard.databaseForm.provider === 'sqlite'
                   ? [
-                    { label: t(installKey('summary.db')), value: wizard.databaseForm.database },
+                    { label: t(installKey('database.sqlitePath')), value: wizard.databaseForm.database },
                     { label: t(installKey('summary.schema')), value: wizard.overrideExistingObjects ? t(installKey('summary.schemaReplace')) : t(installKey('summary.schemaKeep')) },
                     { label: t(installKey('summary.samples')), value: wizard.seedSampleData ? t(installKey('summary.yes')) : t(installKey('summary.no')) },
                   ]
                   : [
-                    { label: t(installKey('summary.host')), value: `${wizard.databaseForm.host}:${wizard.databaseForm.port}` },
+                    { label: t(installKey('summary.host')), value: databaseHostLabel },
                     { label: t(installKey('summary.db')), value: wizard.databaseForm.database },
                     { label: t(installKey('summary.user')), value: wizard.databaseForm.username },
                     { label: t(installKey('summary.schema')), value: wizard.overrideExistingObjects ? t(installKey('summary.schemaReplace')) : t(installKey('summary.schemaKeep')) },
@@ -618,20 +574,18 @@ export const InstallWizardPage: React.FC = () => {
               />
               <CompactSummaryCard
                 title={t(installKey('summary.cache'))}
-                tone="amber"
                 rows={
                   wizard.cacheDriver === 'redis'
                     ? [
                       { label: t(installKey('summary.driver')), value: cacheModeLabel },
                       { label: t(installKey('summary.host')), value: `${wizard.redisForm.host}:${wizard.redisForm.port}` },
-                      { label: t(installKey('summary.db')), value: String(wizard.redisForm.dbIndex ?? 0) },
+                      { label: t(installKey('cache.dbIndex')), value: String(wizard.redisForm.dbIndex ?? 0) },
                     ]
                     : [{ label: t(installKey('summary.driver')), value: cacheModeLabel }]
                 }
               />
               <CompactSummaryCard
                 title={t(installKey('summary.admin'))}
-                tone="violet"
                 rows={
                   wizard.adminStepEnabled
                     ? [
@@ -645,7 +599,7 @@ export const InstallWizardPage: React.FC = () => {
                     : [{ label: t(installKey('summary.account')), value: getInstallAdminExistingAccountMessage(t) }]
                 }
               />
-              <CompactSummaryCard title={t(installKey('summary.email'))} tone="rose" warning={emailSummaryUntested} warningTooltip={t(installKey('summary.emailWarning'))} rows={[
+              <CompactSummaryCard title={t(installKey('summary.email'))} warning={wizard.emailConnectionTested ? null : t(installKey('summary.emailWarning'))} rows={[
                 { label: t(installKey('summary.smtp')), value: `${wizard.emailForm.smtpHost}:${wizard.emailForm.smtpPort}` },
                 { label: t(installKey('summary.user')), value: wizard.emailForm.smtpUser },
                 { label: t(installKey('summary.from')), value: wizard.emailForm.smtpFromEmail },
@@ -666,7 +620,7 @@ export const InstallWizardPage: React.FC = () => {
       {progressDialog}
       {wizard.toast ? <AppToast type={wizard.toast.type} text={wizard.toast.text} /> : null}
       {wizard.installServerWarning ? (
-        <div className="mb-3 w-full max-w-3xl rounded-none border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 md:mb-4 md:rounded-xl">
+        <div role="alert" className="mb-3 w-full max-w-3xl bg-amber-50 px-4 py-3 text-sm text-amber-900 md:mb-4 md:rounded-xl">
           {wizard.installServerWarning}
         </div>
       ) : null}
@@ -676,12 +630,16 @@ export const InstallWizardPage: React.FC = () => {
           size="3xl"
           title={t(installKey('title'))}
           titleIcon={Rocket}
-          subtitle={t(installKey('subtitle'))}
+          subtitle={isPhone ? wizard.wizardSteps[wizard.stepIndex]?.title : t(installKey('subtitle'))}
+          showStepLabels={!isPhone}
           steps={wizard.wizardSteps}
           step={wizard.stepIndex}
           onStepChange={wizard.setStepIndex}
           onClose={() => undefined}
+          closeDisabled
+          isBusy={wizard.isBusy}
           showCloseButton={false}
+          footerClassName={wizard.stepIndex === 0 ? HIDDEN_FIRST_CANCEL_CLASS : undefined}
           shellOrbitBorder
           shellOrbitCometCount={4}
           shellOrbitTailLength={80}
@@ -693,16 +651,16 @@ export const InstallWizardPage: React.FC = () => {
           onNext={() => wizard.handleNext()}
           finalStepAction={wizard.isLastStep ? {
             label: wizard.isBusy ? t(installKey('installing')) : t(installKey('completeInstall')),
-            icon: wizard.isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />,
+            icon: <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />,
             onClick: () => void wizard.finishInstall(),
             disabled: wizard.isBusy,
           } : undefined}
           shellClassName="flex-1 h-full min-h-0 max-h-none rounded-none md:h-[calc(52rem-130px)] md:max-h-[min(calc(52rem-130px),calc(100dvh-5rem))] md:flex-none md:rounded-xl lg:max-h-[calc(52rem-130px)]"
           bodyInnerClassName="min-h-0"
           stepIndicatorsClassName="overflow-x-auto"
-          stepDescriptionClassName="bg-lime-50/35"
           onBackdropClick={() => undefined}
         >
+          {wizard.stepError ? <InstallStepErrorNotice error={wizard.stepError} /> : null}
           {renderStepBody()}
         </StepWizardShell>
       </div>
@@ -710,68 +668,50 @@ export const InstallWizardPage: React.FC = () => {
   );
 };
 
-const TONE_ACCENT_BAR: Record<AppSurfaceBoxTone, string> = {
-  slate: 'bg-slate-400',
-  violet: 'bg-violet-400',
-  cyan: 'bg-cyan-500',
-  indigo: 'bg-indigo-400',
-  emerald: 'bg-emerald-400',
-  amber: 'bg-amber-400',
-  rose: 'bg-rose-400',
-};
+type SummaryRow = { label: string; value: string };
 
 const CompactSummaryCard: React.FC<{
   title: string;
-  tone: AppSurfaceBoxTone;
-  rows: Array<{ label: string; value: React.ReactNode }>;
-  className?: string;
-  warning?: boolean;
-  warningTooltip?: string;
-}> = ({ title, tone, rows, className, warning = false, warningTooltip }) => {
-  const tokens = APP_SURFACE_BOX_TONE_CLASS[tone];
-  const card = (
-    <div
+  rows: SummaryRow[];
+  /** Shown under the rows. */
+  warning?: string | null;
+}> = ({ title, rows, warning = null }) => (
+  <section className={cn('min-w-0 rounded-lg border px-2.5 py-2', BORDER_DEFAULT_CLASS)}>
+    <h3
       className={cn(
-        'rounded-lg border px-2.5 py-2',
-        warning ? 'border-amber-200 bg-amber-50/90' : 'border-slate-100 bg-slate-50/50',
-        className,
+        'mb-1.5 flex items-center gap-1.5 text-xs font-semibold',
+        warning ? 'text-amber-700' : TEXT_STRONG_CLASS,
       )}
     >
-      <div className={cn(
-        'mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide',
-        warning ? 'text-amber-900' : tokens.title,
-      )}
-      >
-        <span className={cn('h-2.5 w-0.5 shrink-0 rounded-full', warning ? 'bg-amber-400' : TONE_ACCENT_BAR[tone])} aria-hidden />
-        {title}
-      </div>
-      <div className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs leading-tight">
-        {rows.map((row) => (
-          <React.Fragment key={row.label}>
-            <span className={cn('whitespace-nowrap font-semibold', warning ? 'text-amber-700/80' : 'text-slate-400')}>{row.label}</span>
-            <span
-              className={cn('min-w-0 truncate', warning ? 'text-amber-950' : 'text-slate-700')}
-              title={typeof row.value === 'string' ? row.value : undefined}
-            >
-              {row.value}
-            </span>
-          </React.Fragment>
-        ))}
-      </div>
+      <span className="h-2.5 w-0.5 shrink-0 rounded-full bg-slate-400" aria-hidden />
+      {title}
+      {warning ? <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
+    </h3>
+    <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-0.5 text-xs leading-snug">
+      {rows.map((row) => (
+        <React.Fragment key={row.label}>
+          <dt className={TEXT_MUTED_CLASS}>{row.label}</dt>
+          <dd className={cn('min-w-0 break-words', TEXT_DEFAULT_CLASS)}>
+            <bdi>{row.value}</bdi>
+          </dd>
+        </React.Fragment>
+      ))}
+    </dl>
+    {warning ? <p className="mt-1.5 text-xs leading-snug text-amber-700">{warning}</p> : null}
+  </section>
+);
+
+/** A refused action or a failed connection test, shown above the step's fields. */
+const InstallStepErrorNotice: React.FC<{ error: InstallStepError }> = ({ error }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [error]);
+
+  return (
+    <div ref={ref} role="alert" className="mb-3 space-y-1 text-sm leading-relaxed text-rose-700">
+      <p className="font-semibold">{error.text}</p>
+      {error.detail ? <p className="break-words"><bdi>{error.detail}</bdi></p> : null}
     </div>
   );
-
-  if (warning && warningTooltip) {
-    return (
-      <UiTooltip
-        className="block w-full cursor-help text-left outline-none"
-        contentClassName="z-[9999] max-w-[16rem] border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-950 shadow-md"
-        content={warningTooltip}
-      >
-        {card}
-      </UiTooltip>
-    );
-  }
-
-  return card;
 };

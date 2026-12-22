@@ -17,6 +17,10 @@ import {
   TOOLBAR_FILTER_RADIO_ALL_VALUE,
   ToolbarFilterRadioGroup,
   ToolbarSearchInput,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+  TYPE_CAPTION_CLASS,
+  TYPE_IDENTIFIER_CLASS,
 } from '../../../shared/ui';
 import type { AppTableGridColumnDef } from '../../../shared/lib/appTableGridQuery';
 import { cn } from '../../../lib/utils';
@@ -86,8 +90,8 @@ export const DbEnrichmentExplorerTab: React.FC<DbEnrichmentExplorerTabProps> = (
       getSortValue: (row) => row.objectName,
       renderCell: (row) => (
         <div className="min-w-0">
-          <p className="truncate font-mono text-xs font-medium text-slate-800" dir="ltr">{row.objectName}</p>
-          {row.tablePurpose ? <p className="truncate text-[11px] text-slate-500">{row.tablePurpose}</p> : null}
+          <p className={`truncate ${TYPE_IDENTIFIER_CLASS} ${TEXT_STRONG_CLASS}`} dir="ltr">{row.objectName}</p>
+          {row.tablePurpose ? <p className={`truncate ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{row.tablePurpose}</p> : null}
         </div>
       ),
     },

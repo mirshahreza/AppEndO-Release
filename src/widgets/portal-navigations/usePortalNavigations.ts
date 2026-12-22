@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatDeleteErrorMessage } from '../../shared/api/mutationErrorMessage';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -8,7 +10,7 @@ import { portalSupportsNavigation } from '../../shared/api/contracts/platform/ex
 
 import { isBuiltInNavigationId } from '../../shared/api/contracts/platform/navigation';
 
-import { formatQueryError } from '../../shared/api/client';
+import { interpolateOperationsTemplate } from '../../shared/operations/operationsI18n';
 
 import {
 
@@ -37,6 +39,8 @@ export function usePortalNavigations(
   onPortalUpdated?: () => void,
 
 ) {
+
+  const t = useOptionalCultureT();
 
   const queryClient = useQueryClient();
 
@@ -162,6 +166,11 @@ export function usePortalNavigations(
 
     }
 
+    // A failed load is not an empty portal: do not open the create form for it.
+    if (listQuery.isError && !listQuery.data) {
+      return;
+    }
+
 
 
     if (items.length === 0 && listQuery.isFetching) {
@@ -266,7 +275,7 @@ export function usePortalNavigations(
 
     });
 
-  }, [items, listQuery.isFetching, listQuery.isLoading]);
+  }, [items, listQuery.data, listQuery.isError, listQuery.isFetching, listQuery.isLoading]);
 
 
 
@@ -449,7 +458,7 @@ export function usePortalNavigations(
 
     if (!id) {
 
-      setFormError('Navigation id is required.');
+      setFormError(t('portalNavigations.idRequired'));
 
       return false;
 
@@ -457,7 +466,7 @@ export function usePortalNavigations(
 
     if (!portalSegment) {
 
-      setFormError('Portal segment is required.');
+      setFormError(t('portalNavigations.portalRequired'));
 
       return false;
 
@@ -465,7 +474,7 @@ export function usePortalNavigations(
 
     if (items.some((item) => item.id === id)) {
 
-      setFormError(`Navigation "${id}" already exists.`);
+      setFormError(interpolateOperationsTemplate(t('portalNavigations.exists'), { id }));
 
       return false;
 
@@ -521,7 +530,7 @@ export function usePortalNavigations(
 
       pendingEditorIdRef.current = null;
 
-      setFormError(formatQueryError(caught, 'Failed to create navigation manifest.'));
+      setFormError(formatDeleteErrorMessage(caught, t, 'portalNavigations.createFailed'));
 
       endModalCloseProtection();
 
@@ -540,6 +549,7 @@ export function usePortalNavigations(
     invalidateAfterMutation,
     items,
     portalSegment,
+    t,
   ]);
 
 
@@ -584,7 +594,7 @@ export function usePortalNavigations(
 
     if (!newId) {
 
-      setFormError('Navigation id is required.');
+      setFormError(t('portalNavigations.idRequired'));
 
       return false;
 
@@ -598,7 +608,7 @@ export function usePortalNavigations(
 
     if (isBuiltInNavigationId(oldId)) {
 
-      setFormError('Built-in navigation cannot be renamed.');
+      setFormError(t('portalNavigations.builtInRename'));
 
       return false;
 
@@ -606,7 +616,7 @@ export function usePortalNavigations(
 
     if (items.some((item) => item.id === newId)) {
 
-      setFormError(`Navigation "${newId}" already exists.`);
+      setFormError(interpolateOperationsTemplate(t('portalNavigations.exists'), { id: newId }));
 
       return false;
 
@@ -614,7 +624,7 @@ export function usePortalNavigations(
 
     if (!portalSegment) {
 
-      setFormError('Portal segment is required.');
+      setFormError(t('portalNavigations.portalRequired'));
 
       return false;
 
@@ -626,7 +636,7 @@ export function usePortalNavigations(
 
     if (!manifest || manifest.id !== oldId) {
 
-      setFormError('Navigation manifest is not loaded.');
+      setFormError(t('portalNavigations.notLoaded'));
 
       return false;
 
@@ -666,7 +676,7 @@ export function usePortalNavigations(
 
       pendingEditorIdRef.current = null;
 
-      setFormError(formatQueryError(caught, 'Failed to rename navigation manifest.'));
+      setFormError(formatDeleteErrorMessage(caught, t, 'portalNavigations.renameFailed'));
 
       return false;
 
@@ -682,6 +692,7 @@ export function usePortalNavigations(
     invalidateAfterMutation,
     items,
     portalSegment,
+    t,
   ]);
 
 
@@ -784,7 +795,7 @@ export function usePortalNavigations(
 
       pendingNavigationDeleteRef.current = false;
 
-      setFormError(formatQueryError(caught, 'Failed to delete navigation manifest.'));
+      setFormError(formatDeleteErrorMessage(caught, t));
 
       endModalCloseProtection();
 
@@ -805,6 +816,7 @@ export function usePortalNavigations(
     items,
     portal,
     primaryNavigationRef,
+    t,
   ]);
 
 
@@ -839,7 +851,7 @@ export function usePortalNavigations(
 
     } catch (caught) {
 
-      setFormError(formatQueryError(caught, 'Failed to set primary navigation.'));
+      setFormError(formatDeleteErrorMessage(caught, t, 'portalNavigations.primaryFailed'));
 
       throw caught;
 
@@ -849,7 +861,7 @@ export function usePortalNavigations(
 
     }
 
-  }, [invalidateAfterMutation, portal]);
+  }, [invalidateAfterMutation, portal, t]);
 
 
 

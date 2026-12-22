@@ -21,37 +21,29 @@ import { getDataSources } from '../../../domain/component-designer/bindingRegist
 import { buildDataSourceFieldsSyncKey } from '../../../domain/component-designer/bindingResourceModel';
 import { collectNodeBindingHealth } from '../../../domain/component-designer/bindingDiagnostics';
 import { AppButton } from '../../../shared/ui/AppButton';
-import { AppSurfaceBox } from '../../../shared/ui/AppSurfaceBox';
-import { StepWizardShell, type StepWizardStepDef } from '../../../shared/ui/StepWizardShell';
+import { FormSection } from '../../../shared/ui';
+import { TEXT_DEFAULT_CLASS, TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
+import { StepWizardShell } from '../../../shared/ui/StepWizardShell';
 import { DesignerDialogHostContext } from '../../../shared/ui/designerDialogHostContext';
 import { BindingChartFieldMappingStep } from './BindingChartFieldMappingStep';
 import { BindingChartFilterConfigStep } from './BindingChartFilterConfigStep';
 import { BindingHealthSummary } from './BindingHealthSummary';
 import { BindingResourceQuickConnect } from './BindingResourceQuickConnect';
-import { NESTED_LAYER_DIVIDER_CLASS } from '../../../shared/ui/surfaceClasses';
+import {
+  buildWizardSteps,
+  useWizardText,
+  WizardFacts,
+  WizardNoResource,
+  WizardStepError,
+  useWizardOpening,
+} from './bindingWizardParts';
 
-const WIZARD_STEPS: readonly StepWizardStepDef[] = [
-  {
-    title: 'Connect',
-    icon: BarChart3,
-    description: 'Connect this chart to one or more list or stats API endpoints.',
-  },
-  {
-    title: 'Map fields',
-    icon: Columns3,
-    description: 'Map API fields to this chart type for each data source.',
-  },
-  {
-    title: 'Filters',
-    icon: Filter,
-    description: 'Configure runtime filters and refresh behavior.',
-  },
-  {
-    title: 'Done',
-    icon: ClipboardCheck,
-    description: 'Confirm and apply the chart binding.',
-  },
-];
+const WIZARD_STEPS = [
+  ['connect', BarChart3],
+  ['mapFields', Columns3],
+  ['filters', Filter],
+  ['done', ClipboardCheck],
+] as const;
 
 type WizardDataSourceState = {
   dataSourceId: string;
@@ -81,17 +73,25 @@ const mappingHasRequiredFields = (mapping: DesignerChartFieldMapping): boolean =
   }
 };
 
-const summarizeMapping = (mapping: DesignerChartFieldMapping): { category: string; series: string } => {
+const summarizeMapping = (
+  mapping: DesignerChartFieldMapping,
+  t: (key: string) => string,
+): { category: string; series: string[] } => {
   const series = chartMappingToSeriesView(mapping)
     .map((entry) => (
-      `${entry.label ?? entry.apiField} ← ${entry.apiField}${entry.aggregation && entry.aggregation !== 'none' ? ` (${entry.aggregation})` : ''}`
-    ))
-    .join('; ');
+      `${entry.label ?? entry.apiField} ← ${entry.apiField}${entry.aggregation && entry.aggregation !== 'none' ? ` (${t(`designer.binding.chartMapping.aggregation.${entry.aggregation}`)})` : ''}`
+    ));
   return {
     category: chartMappingCategoryField(mapping),
-    series: series || '(none)',
+    series: series.length > 0 ? series : [t('designer.binding.wizard.none')],
   };
 };
+
+const SeriesLines: React.FC<{ lines: readonly string[] }> = ({ lines }) => (
+  <ul className="space-y-0.5">
+    {lines.map((line, index) => <li key={index}><bdi>{line}</bdi></li>)}
+  </ul>
+);
 
 const buildInitialDataSources = (
   chartNode: DesignerNode,
@@ -124,12 +124,14 @@ export const BindingChartWizardDialog: React.FC<BindingChartWizardDialogProps> =
   bindingDefinitions,
   dispatch,
 }) => {
+  const { t, text, count } = useWizardText();
   const chartType = resolveChartMappingTypeFromNode(chartNode);
   const dataSourceOptions = React.useMemo(
     () => Object.values(getDataSources(bindingDefinitions)),
     [bindingDefinitions],
   );
 
+  const searchPlaceholder = t('designer.binding.chartFilters.searchPlaceholder');
   const [step, setStep] = React.useState(0);
   const [activeMappingIndex, setActiveMappingIndex] = React.useState(0);
   const [dataSources, setDataSources] = React.useState<WizardDataSourceState[]>(() =>
@@ -137,18 +139,24 @@ export const BindingChartWizardDialog: React.FC<BindingChartWizardDialogProps> =
   );
   const [quickEndpoint, setQuickEndpoint] = React.useState('');
   const [validationError, setValidationError] = React.useState<string | null>(null);
+  const [isConnecting, setIsConnecting] = React.useState(false);
   const [toolbarConfig, setToolbarConfig] = React.useState<DesignerChartToolbarConfig>(() =>
     parseDesignerChartToolbarConfig(chartNode.props.chartToolbarConfig).enabled === true
       ? parseDesignerChartToolbarConfig(chartNode.props.chartToolbarConfig)
-      : buildDefaultChartToolbarConfig(chartNode.id),
+      : buildDefaultChartToolbarConfig(chartNode.id, searchPlaceholder),
   );
   const [quickConnectSession, setQuickConnectSession] = React.useState(0);
 
   const initializedFieldSourceRef = React.useRef<string | null>(null);
 
+  const isOpening = useWizardOpening(open, chartNode.id);
   React.useEffect(() => {
     if (!open) {
+      isOpening();
       initializedFieldSourceRef.current = null;
+      return;
+    }
+    if (!isOpening()) {
       return;
     }
 
@@ -165,13 +173,13 @@ export const BindingChartWizardDialog: React.FC<BindingChartWizardDialogProps> =
     setToolbarConfig(
       parseDesignerChartToolbarConfig(chartNode.props.chartToolbarConfig).enabled === true
         ? parseDesignerChartToolbarConfig(chartNode.props.chartToolbarConfig)
-        : buildDefaultChartToolbarConfig(chartNode.id),
+        : buildDefaultChartToolbarConfig(chartNode.id, searchPlaceholder),
     );
     initializedFieldSourceRef.current = primarySource && initialSources[0]?.dataSourceId
       ? buildDataSourceFieldsSyncKey(initialSources[0].dataSourceId, primarySource)
       : initialSources[0]?.dataSourceId ?? null;
     setQuickConnectSession((current) => current + 1);
-  }, [chartNode, bindingDefinitions, dataSourceOptions, chartType, open]);
+  }, [chartNode, bindingDefinitions, dataSourceOptions, chartType, isOpening, open, searchPlaceholder]);
 
   const activeSource = dataSources[activeMappingIndex];
   const selectedDataSource = activeSource?.dataSourceId
@@ -209,13 +217,13 @@ export const BindingChartWizardDialog: React.FC<BindingChartWizardDialogProps> =
   const validateStep = (stepIndex: number): boolean => {
     if (stepIndex === 0) {
       if (dataSources.some((entry) => !entry.dataSourceId.trim())) {
-        setValidationError('Connect an API path or select a list resource for each data source.');
+        setValidationError(t('designer.binding.chartWizard.validation.connectEach'));
         return false;
       }
     }
     if (stepIndex === 1) {
       if (dataSources.some((entry) => !mappingHasRequiredFields(entry.fieldMapping))) {
-        setValidationError('Complete the field mapping for each connected data source.');
+        setValidationError(t('designer.binding.chartWizard.validation.mapEach'));
         return false;
       }
     }
@@ -278,7 +286,7 @@ export const BindingChartWizardDialog: React.FC<BindingChartWizardDialogProps> =
       .filter((entry): entry is { dataSource: DataSourceDefinition; fieldMapping: DesignerChartFieldMapping } => entry !== null);
 
     if (resolvedSources.length === 0) {
-      setValidationError('Connect an API path or select a resource first.');
+      setValidationError(t('designer.binding.formWizard.validation.connectFirst'));
       setStep(0);
       return;
     }
@@ -294,16 +302,17 @@ export const BindingChartWizardDialog: React.FC<BindingChartWizardDialogProps> =
     return null;
   }
 
-  const primarySummary = summarizeMapping(dataSources[0]?.fieldMapping ?? buildDefaultChartFieldMapping([], chartType));
+  const primarySummary = summarizeMapping(dataSources[0]?.fieldMapping ?? buildDefaultChartFieldMapping([], chartType), t);
 
   return (
     <DesignerDialogHostContext.Provider value>
       <StepWizardShell
         size="4xl"
-        title="Connect Chart to API"
+        title={t('designer.binding.chartWizard.title')}
         titleIcon={BarChart3}
-        subtitle="Paste one or more list endpoints — fields map to this chart type automatically"
-        steps={WIZARD_STEPS}
+        subtitle={t('designer.binding.chartWizard.subtitle')}
+        steps={buildWizardSteps(t, 'designer.binding.chartWizard', WIZARD_STEPS)}
+        isBusy={isConnecting}
         step={step}
         onStepChange={(next) => {
           setValidationError(null);
@@ -313,39 +322,38 @@ export const BindingChartWizardDialog: React.FC<BindingChartWizardDialogProps> =
         onBackdropClick={onClose}
         onNext={() => validateStep(step)}
         finalStepAction={{
-          label: 'Apply & connect',
-          icon: <Link2 className="h-3.5 w-3.5" strokeWidth={2} />,
+          label: t('designer.binding.formWizard.finalAction'),
+          icon: <Link2 className="h-3.5 w-3.5" aria-hidden />,
           onClick: handleApply,
           disabled: dataSources.every((entry) => !entry.dataSourceId.trim()),
         }}
       >
-        {validationError ? (
-          <div className="mb-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            {validationError}
-          </div>
-        ) : null}
+        <WizardStepError message={validationError} />
 
         {step === 0 ? (
           <div className="space-y-3">
             {dataSources.map((entry, index) => {
-              const sourceLabel = index === 0 ? 'Primary data source' : `Additional data source ${index + 1}`;
+              const sourceLabel = index === 0
+                ? t('designer.binding.chartWizard.primarySource')
+                : text('designer.binding.chartWizard.additionalSource', { number: index + 1 });
               return (
-                <AppSurfaceBox key={`chart-source-${index}`} className="space-y-2 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-slate-800">{sourceLabel}</p>
-                    {index > 0 ? (
-                      <AppButton
-                        type="button"
-                        intent="destructive"
-                        size="sm"
-                        className="h-7 px-2 text-[11px]"
-                        onClick={() => removeDataSourceAtIndex(index)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Remove
-                      </AppButton>
-                    ) : null}
-                  </div>
+                <FormSection
+                  key={`chart-source-${index}`}
+                  title={sourceLabel}
+                  divided={index > 0}
+                  headerExtra={index > 0 ? (
+                    <AppButton
+                      type="button"
+                      intent="destructive-soft"
+                      size="icon-sm"
+                      disabled={isConnecting}
+                      aria-label={text('designer.binding.chartWizard.removeSource', { name: sourceLabel })}
+                      onClick={() => removeDataSourceAtIndex(index)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                    </AppButton>
+                  ) : undefined}
+                >
                   <BindingResourceQuickConnect
                     key={`${quickConnectSession}-${index}`}
                     bindingDefinitions={bindingDefinitions}
@@ -362,20 +370,20 @@ export const BindingChartWizardDialog: React.FC<BindingChartWizardDialogProps> =
                     defaultMethod="GET"
                     methodFilter={['GET']}
                     fieldSource="response"
+                    onBusyChange={setIsConnecting}
                   />
-                </AppSurfaceBox>
+                </FormSection>
               );
             })}
             <AppButton
               type="button"
               intent="secondary"
               size="sm"
-              className="h-8 w-full"
               onClick={addAnotherDataSource}
-              disabled={dataSourceOptions.length === 0}
+              disabled={dataSourceOptions.length === 0 || isConnecting}
             >
-              <Plus className="h-3.5 w-3.5" />
-              Add another data source
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              {t('designer.binding.chartWizard.addSource')}
             </AppButton>
           </div>
         ) : null}
@@ -385,14 +393,14 @@ export const BindingChartWizardDialog: React.FC<BindingChartWizardDialogProps> =
             {dataSources.length > 1 ? (
               <div className="flex flex-wrap gap-1.5">
                 {dataSources.map((entry, index) => {
-                  const label = bindingDefinitions.dataSources[entry.dataSourceId]?.name ?? entry.dataSourceId ?? `Source ${index + 1}`;
+                  const label = bindingDefinitions.dataSources[entry.dataSourceId]?.name || entry.dataSourceId || text('designer.binding.chartWizard.additionalSource', { number: index + 1 });
                   return (
                     <AppButton
                       key={`mapping-tab-${index}`}
                       type="button"
-                      intent={activeMappingIndex === index ? 'primary' : 'secondary'}
+                      intent={activeMappingIndex === index ? 'toggle-on' : 'secondary'}
                       size="sm"
-                      className="h-7 px-2.5 text-[11px]"
+                      aria-pressed={activeMappingIndex === index}
                       onClick={() => setActiveMappingIndex(index)}
                     >
                       {label}
@@ -402,7 +410,6 @@ export const BindingChartWizardDialog: React.FC<BindingChartWizardDialogProps> =
               </div>
             ) : null}
             {selectedDataSource ? (
-              <AppSurfaceBox className="p-3">
                 <BindingChartFieldMappingStep
                   availableFields={selectedDataSource.fields}
                   mapping={activeSource?.fieldMapping ?? buildDefaultChartFieldMapping(selectedDataSource.fields, chartType)}
@@ -420,50 +427,56 @@ export const BindingChartWizardDialog: React.FC<BindingChartWizardDialogProps> =
                     )));
                   }}
                 />
-              </AppSurfaceBox>
-            ) : null}
+            ) : <WizardNoResource />}
           </div>
         ) : null}
 
         {step === 2 ? (
-          <AppSurfaceBox className="p-3">
-            <BindingChartFilterConfigStep
-              nodeId={chartNode.id}
-              config={toolbarConfig}
-              onChange={setToolbarConfig}
-              availableFields={selectedDataSource?.fields ?? []}
-            />
-          </AppSurfaceBox>
+          <BindingChartFilterConfigStep
+            nodeId={chartNode.id}
+            config={toolbarConfig}
+            onChange={setToolbarConfig}
+            availableFields={selectedDataSource?.fields ?? []}
+          />
         ) : null}
 
         {step === 3 ? (
-          <AppSurfaceBox className="space-y-3 p-3">
+          <div className="space-y-3">
             <BindingHealthSummary summary={health} />
-            <div className={`rounded-md ${NESTED_LAYER_DIVIDER_CLASS} bg-white p-2 text-[11px] text-slate-600`}>
-              <p className="font-medium text-slate-800">Summary</p>
-              <ul className="mt-1 space-y-1">
-                <li>Data sources: {dataSources.length}</li>
-                <li>Chart type: {chartType}</li>
-                <li>Category / label: {primarySummary.category}</li>
-                <li>Series / value: {primarySummary.series}</li>
-                <li>Runtime filters: {toolbarConfig.runtimeEnabled ? 'enabled' : 'design-time only'}</li>
-              </ul>
-              {dataSources.length > 1 ? (
-                <ul className="mt-2 space-y-1 border-t border-slate-100 pt-2">
-                  {dataSources.map((entry, index) => {
-                    const source = bindingDefinitions.dataSources[entry.dataSourceId];
-                    const mappingSummary = summarizeMapping(entry.fieldMapping);
-                    return (
-                      <li key={`summary-source-${index}`}>
-                        <span className="font-medium text-slate-700">{source?.name ?? entry.dataSourceId}:</span>{' '}
-                        {mappingSummary.series}
-                      </li>
-                    );
-                  })}
+            <FormSection title={t('designer.binding.wizard.summary')}>
+              <WizardFacts
+                facts={[
+                  { label: t('designer.binding.chartWizard.dataSources'), value: count(dataSources.length) },
+                  {
+                    label: t('designer.binding.chartWizard.chartType'),
+                    value: t(`designer.binding.chartMapping.type.${chartType}`),
+                  },
+                  { label: t('designer.binding.chartMapping.category'), value: <bdi>{primarySummary.category}</bdi> },
+                  { label: t('designer.binding.chartWizard.series'), value: <SeriesLines lines={primarySummary.series} /> },
+                  {
+                    label: t('designer.binding.chartFilters.runtimeFilters'),
+                    value: t(toolbarConfig.runtimeEnabled
+                      ? 'designer.binding.wizard.filtersOn'
+                      : 'designer.binding.wizard.filtersOff'),
+                  },
+                ]}
+              />
+            </FormSection>
+            {dataSources.length > 1 ? (
+              <FormSection title={t('designer.binding.chartWizard.seriesBySource')} divided>
+                <ul className="space-y-1 ps-[4px] text-sm">
+                  {dataSources.map((entry, index) => (
+                    <li key={`summary-source-${index}`} className={TEXT_SECONDARY_CLASS}>
+                      <bdi className={`font-semibold ${TEXT_DEFAULT_CLASS}`}>
+                        {bindingDefinitions.dataSources[entry.dataSourceId]?.name ?? entry.dataSourceId}
+                      </bdi>
+                      <SeriesLines lines={summarizeMapping(entry.fieldMapping, t).series} />
+                    </li>
+                  ))}
                 </ul>
-              ) : null}
-            </div>
-          </AppSurfaceBox>
+              </FormSection>
+            ) : null}
+          </div>
         ) : null}
       </StepWizardShell>
     </DesignerDialogHostContext.Provider>

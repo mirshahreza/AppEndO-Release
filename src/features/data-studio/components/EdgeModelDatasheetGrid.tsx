@@ -1,15 +1,23 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { cn } from '../../../lib/utils';
-import { NativeButton, UiInput } from '../../../shared/ui';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import {
+  ICON_ACTION_BUTTON_MD_CLASS,
+  ICON_ACTION_DELETE_CLASS,
+  NativeButton,
+  UiInput,
+} from '../../../shared/ui';
+import { BORDER_DEFAULT_CLASS, TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { GRID_COLUMN_MIN_WIDTH } from '../../../shared/lib/appTableGridColumnLayout';
 import type { EdgeModelColumn } from '../../../shared/api/contracts/data-api';
 import { isFloatColumn, isIntegerColumn } from '../../../shared/api/contracts/data-api/datasheetCoerce';
 import type { DatasheetDraftRow, DatasheetFocusCell } from '../hooks/useEdgeModelDatasheetInstance';
 
 const SURFACE_CLASS = '!bg-white hover:!bg-white data-[hover=true]:!bg-white';
-const CELL_CLASS = `overflow-hidden border border-[#d7dee6] p-0 align-middle ${SURFACE_CLASS}`;
-const HEADER_CLASS = `relative border border-[#d7dee6] px-1.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-700 ${SURFACE_CLASS}`;
+const CELL_CLASS = cn('overflow-hidden border p-0 align-middle', BORDER_DEFAULT_CLASS, SURFACE_CLASS);
+const HEADER_CLASS = cn('relative border px-1.5 py-1 text-xs font-bold', BORDER_DEFAULT_CLASS, TEXT_DEFAULT_CLASS, SURFACE_CLASS);
 const DATASHEET_COLUMN_MIN_WIDTH = Math.max(GRID_COLUMN_MIN_WIDTH, 80);
 const DATASHEET_DELETE_COLUMN_WIDTH = 32;
 
@@ -21,7 +29,7 @@ const defaultColumnWidth = (column: EdgeModelColumn): number => {
   return fromName;
 };
 const INPUT_CLASS = cn(
-  '!h-7 !min-h-7 w-full min-w-0 !rounded-none !border-0 px-1.5 text-[11px] font-semibold text-slate-800 !shadow-none',
+  '!h-7 !min-h-7 w-full min-w-0 !rounded-none !border-0 px-1.5 text-xs font-semibold text-slate-800 !shadow-none',
   'focus:outline-none focus:!ring-1 focus:!ring-inset focus:!ring-indigo-300',
   'disabled:cursor-not-allowed disabled:!opacity-100 disabled:!text-slate-800',
   SURFACE_CLASS,
@@ -58,6 +66,7 @@ export const EdgeModelDatasheetGrid: React.FC<EdgeModelDatasheetGridProps> = ({
   onRemoveRow,
   scratchClientId,
 }) => {
+  const t = useOptionalCultureT();
   const [columnWidths, setColumnWidths] = useState<Record<string, number>>({});
   const resizeRef = useRef<{ field: string; startX: number; startWidth: number } | null>(null);
 
@@ -132,7 +141,7 @@ export const EdgeModelDatasheetGrid: React.FC<EdgeModelDatasheetGridProps> = ({
   return (
     <div className="min-h-0 flex-1 overflow-auto">
       <table
-        className="border-collapse table-fixed text-left"
+        className="border-collapse table-fixed text-start"
         style={{ width: tableWidth }}
       >
         <colgroup>
@@ -146,13 +155,13 @@ export const EdgeModelDatasheetGrid: React.FC<EdgeModelDatasheetGridProps> = ({
             {columns.map((column) => (
               <th key={column.field} className={HEADER_CLASS}>
                 <span className="block truncate pe-1.5">
-                  {column.name}
+                  <bdi>{column.name}</bdi>
                   {column.isPrimaryKey ? ' *' : ''}
                 </span>
                 <span
                   role="separator"
                   aria-orientation="vertical"
-                  aria-label={`Resize ${column.name} column`}
+                  aria-label={interpolateOperationsTemplate(t('grid.hint.resizeColumn'), { column: column.name })}
                   className="absolute inset-y-0 end-0 z-10 w-1.5 cursor-col-resize touch-none select-none hover:bg-indigo-200/80"
                   onPointerDown={(event) => handleResizeStart(column.field, event)}
                 />
@@ -199,7 +208,7 @@ export const EdgeModelDatasheetGrid: React.FC<EdgeModelDatasheetGridProps> = ({
                           INPUT_CLASS,
                           errorMessage && '!ring-1 !ring-inset !ring-rose-400',
                         )}
-                        ariaLabel={`${column.name} value`}
+                        ariaLabel={interpolateOperationsTemplate(t('dataStudio.datasheet.cellValue'), { name: column.name })}
                         onChange={(event) => onUpdateCell(row.clientId, column.field, event.target.value)}
                       />
                     </td>
@@ -210,8 +219,9 @@ export const EdgeModelDatasheetGrid: React.FC<EdgeModelDatasheetGridProps> = ({
                     {row.clientId === scratchClientId ? null : (
                       <NativeButton
                         type="button"
-                        aria-label="Delete row"
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-300 hover:bg-rose-50 hover:text-rose-600"
+                        aria-label={t('confirmDelete.row.title')}
+                        title={t('confirmDelete.row.title')}
+                        className={cn(ICON_ACTION_BUTTON_MD_CLASS, ICON_ACTION_DELETE_CLASS)}
                         onPointerDown={(event) => {
                           if (event.button !== 0) {
                             return;
@@ -220,7 +230,7 @@ export const EdgeModelDatasheetGrid: React.FC<EdgeModelDatasheetGridProps> = ({
                         }}
                         onClick={() => onRemoveRow(row.clientId)}
                       >
-                        <Trash2 className="h-3 w-3" />
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </NativeButton>
                     )}
                   </td>
@@ -228,15 +238,11 @@ export const EdgeModelDatasheetGrid: React.FC<EdgeModelDatasheetGridProps> = ({
               </tr>
             );
           })}
-          {rows.length === 0 ? (
-            <tr>
-              <td className="px-3 py-6 text-center text-[11px] text-slate-500" colSpan={columns.length + (readOnly ? 0 : 1)}>
-                No rows in this window.
-              </td>
-            </tr>
-          ) : null}
         </tbody>
       </table>
+      {rows.length === 0 ? (
+        <p className={cn('px-3 py-6 text-center text-xs', TEXT_MUTED_CLASS)}>{t('dataStudio.datasheet.empty')}</p>
+      ) : null}
     </div>
   );
 };

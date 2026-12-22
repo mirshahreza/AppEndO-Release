@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { CalendarClock, Check, X } from 'lucide-react';
 import { AppButton } from '../../../shared/ui/AppButton';
 import { CreateEditModalShell } from '../../../shared/ui/CreateEditModalShell';
-import { UiInput, UiSelect } from '../../../shared/ui';
-import { useCultureT } from '../../../core/culture/CultureContext';
+import { FormField, UiInput, UiSelect } from '../../../shared/ui';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { operationsKey } from '../../../core/culture/translations/cultureKeyHelpers';
 import { getCronPresetOptions, getCronWeekdayOptions } from '../../../shared/operations/operationsI18n';
 import {
@@ -11,6 +11,11 @@ import {
   type CronDesignerState,
   inferCronDesignerState,
 } from '../../../shared/lib/cronBuilder';
+import { cn } from '../../../lib/utils';
+import {
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type CronDesignerDialogProps = {
   open: boolean;
@@ -33,7 +38,7 @@ export const CronDesignerDialog: React.FC<CronDesignerDialogProps> = ({
   onClose,
   onApply,
 }) => {
-  const t = useCultureT();
+  const t = useOptionalCultureT();
   const [state, setState] = useState<CronDesignerState>(() => inferCronDesignerState(value));
   const presetOptions = useMemo(() => getCronPresetOptions(t), [t]);
   const weekdayOptions = useMemo(() => getCronWeekdayOptions(t), [t]);
@@ -64,16 +69,21 @@ export const CronDesignerDialog: React.FC<CronDesignerDialogProps> = ({
   return (
     <CreateEditModalShell
       size="lg"
-      title={t(operationsKey('scheduler.cronDesignerTitle'))}
+      ariaLabel={t(operationsKey('scheduler.cronDesignerTitle'))}
+      title={(
+        <span className="flex items-center gap-2">
+          <CalendarClock className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+          {t(operationsKey('scheduler.cronDesignerTitle'))}
+        </span>
+      )}
       onClose={onClose}
-      onBackdropClick={onClose}
       footer={(
         <>
-          <AppButton intent="cancel" onClick={onClose}>
+          <AppButton intent="cancel" size="sm" onClick={onClose}>
             <X className="h-3.5 w-3.5" />
             {t('actions.cancel')}
           </AppButton>
-          <AppButton intent="primary" onClick={handleApply}>
+          <AppButton intent="primary" size="sm" onClick={handleApply}>
             <Check className="h-3.5 w-3.5" />
             {t(operationsKey('common.apply'))}
           </AppButton>
@@ -81,9 +91,9 @@ export const CronDesignerDialog: React.FC<CronDesignerDialogProps> = ({
       )}
     >
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-[2px]">
-          <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('scheduler.schedulePreset'))}</label>
+        <FormField label={t(operationsKey('scheduler.schedulePreset'))}>
           <UiSelect
+            ariaLabel={t(operationsKey('scheduler.schedulePreset'))}
             value={state.preset}
             onChange={(event) => updateState({ preset: event.target.value as CronDesignerState['preset'] })}
           >
@@ -91,33 +101,33 @@ export const CronDesignerDialog: React.FC<CronDesignerDialogProps> = ({
               <option key={option.id} value={option.id}>{option.label}</option>
             ))}
           </UiSelect>
-        </div>
+        </FormField>
 
         {showTimeFields ? (
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-[2px]">
-              <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('scheduler.hour'))}</label>
+            <FormField label={t(operationsKey('scheduler.hour'))}>
               <UiInput
+                ariaLabel={t(operationsKey('scheduler.hour'))}
                 type="number"
                 value={state.hour}
                 onChange={(event) => updateState({ hour: toNumberInput(event.target.value, state.hour, 0, 23) })}
               />
-            </div>
-            <div className="flex flex-col gap-[2px]">
-              <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('scheduler.minute'))}</label>
+            </FormField>
+            <FormField label={t(operationsKey('scheduler.minute'))}>
               <UiInput
+                ariaLabel={t(operationsKey('scheduler.minute'))}
                 type="number"
                 value={state.minute}
                 onChange={(event) => updateState({ minute: toNumberInput(event.target.value, state.minute, 0, 59) })}
               />
-            </div>
+            </FormField>
           </div>
         ) : null}
 
         {showWeekdayField ? (
-          <div className="flex flex-col gap-[2px]">
-            <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('scheduler.dayOfWeek'))}</label>
+          <FormField label={t(operationsKey('scheduler.dayOfWeek'))}>
             <UiSelect
+              ariaLabel={t(operationsKey('scheduler.dayOfWeek'))}
               value={String(state.weekday)}
               onChange={(event) => updateState({ weekday: Number(event.target.value) })}
             >
@@ -125,37 +135,39 @@ export const CronDesignerDialog: React.FC<CronDesignerDialogProps> = ({
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </UiSelect>
-          </div>
+          </FormField>
         ) : null}
 
         {showDayOfMonthField ? (
-          <div className="flex flex-col gap-[2px]">
-            <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('scheduler.dayOfMonth'))}</label>
+          <FormField label={t(operationsKey('scheduler.dayOfMonth'))}>
             <UiInput
+              ariaLabel={t(operationsKey('scheduler.dayOfMonth'))}
               type="number"
               value={state.dayOfMonth}
               onChange={(event) => updateState({ dayOfMonth: toNumberInput(event.target.value, state.dayOfMonth, 1, 31) })}
             />
-          </div>
+          </FormField>
         ) : null}
 
         {showCustomField ? (
-          <div className="flex flex-col gap-[2px]">
-            <label className="ps-[4px] text-sm text-slate-600">{t(operationsKey('scheduler.customExpression'))}</label>
+          <FormField label={t(operationsKey('scheduler.customExpression'))}>
+            <div>
             <UiInput
+              ariaLabel={t(operationsKey('scheduler.customExpression'))}
               className="font-mono"
-              autoDir={false}
+              dir="ltr"
               value={state.customExpression}
               onChange={(event) => updateState({ customExpression: event.target.value })}
               placeholder="* * * * *"
             />
-            <p className="ps-[4px] text-xs text-slate-500">{t(operationsKey('scheduler.cronFieldHint'))}</p>
-          </div>
+            <p className={cn('ps-[4px] text-xs', TEXT_MUTED_CLASS)}>{t(operationsKey('scheduler.cronFieldHint'))}</p>
+            </div>
+          </FormField>
         ) : null}
 
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-          <p className="mb-1 text-xs font-medium text-slate-700">{t(operationsKey('common.preview'))}</p>
-          <p className="font-mono text-sm text-slate-800">{previewExpression}</p>
+        <div>
+          <p className={cn('mb-1 text-xs', TEXT_MUTED_CLASS)}>{t(operationsKey('common.preview'))}</p>
+          <p className={cn('font-mono text-sm', TEXT_STRONG_CLASS)}><bdi dir="ltr">{previewExpression}</bdi></p>
         </div>
       </div>
     </CreateEditModalShell>

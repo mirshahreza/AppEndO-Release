@@ -33,7 +33,6 @@ export const EdgeModelModelerStorySection: React.FC<EdgeModelModelerStorySection
     <>
       <FormSection
         title={t('dataStudio.modeler.story.title')}
-        ink="complement"
         divided
         hint={t('dataStudio.modeler.story.hint')}
         headerExtra={(

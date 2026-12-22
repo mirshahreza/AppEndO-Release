@@ -241,7 +241,7 @@ export const ApiTalkRequestEditor: React.FC<ApiTalkRequestEditorProps> = ({ tab,
               />
             </div>
           ) : (
-            <p className="text-[11px] text-slate-400">{t("apiTalk.body.empty")}</p>
+            <p className="text-[11px] text-slate-500">{t("apiTalk.body.empty")}</p>
           )}
         </div>
       ),
@@ -382,7 +382,7 @@ export const ApiTalkRequestEditor: React.FC<ApiTalkRequestEditorProps> = ({ tab,
                   <AppButton type="button" size="icon-sm" intent="cancel" onClick={() => removeAssertion(index)}>×</AppButton>
                 </div>
               ))}
-              {tab.assertions.length === 0 ? <p className="text-[11px] text-slate-400">{t("apiTalk.tests.empty")}</p> : null}
+              {tab.assertions.length === 0 ? <p className="text-[11px] text-slate-500">{t("apiTalk.tests.empty")}</p> : null}
             </div>
           </div>
         </div>
@@ -421,7 +421,7 @@ export const ApiTalkRequestEditor: React.FC<ApiTalkRequestEditorProps> = ({ tab,
               </div>
             ))
           ) : (
-            <p className="text-[11px] text-slate-400">{t("apiTalk.response.noHeaders")}</p>
+            <p className="text-[11px] text-slate-500">{t("apiTalk.response.noHeaders")}</p>
           )}
         </div>
       ),
@@ -434,7 +434,7 @@ export const ApiTalkRequestEditor: React.FC<ApiTalkRequestEditorProps> = ({ tab,
       content: (
         <div className="flex h-full min-h-0 flex-col gap-1.5 overflow-auto p-3">
           {!tab.assertionResults || tab.assertionResults.length === 0 ? (
-            <p className="text-[11px] text-slate-400">{t("apiTalk.response.noAssertions")}</p>
+            <p className="text-[11px] text-slate-500">{t("apiTalk.response.noAssertions")}</p>
           ) : (
             tab.assertionResults.map((outcome, index) => (
               <div key={index} className={`rounded border px-2 py-1 text-[11px] ${outcome.passed ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700"}`}>

@@ -13,6 +13,13 @@ import {
 } from '../designerDataGridColumns';
 import { createActionGroupColumn } from '../designerGridActionColumns';
 import {
+  DESIGNER_DIALOG_CANCEL_BUTTON_CLASS,
+  DESIGNER_DIALOG_DESTRUCTIVE_BUTTON_CLASS,
+  DESIGNER_DIALOG_FOOTER_ACTIONS_CLASS,
+  DESIGNER_DIALOG_PRIMARY_BUTTON_CLASS,
+  DESIGNER_MODAL_FORM_BODY_CONTENT_CLASS,
+} from '../designerModalChrome';
+import {
   DEFAULT_GRID_TOOLBAR_PRESET,
   serializeDesignerGridToolbarConfig,
 } from '../designerGridToolbarConfig';
@@ -26,6 +33,9 @@ import type { NewLayoutPresetId } from './types';
 const btnSm = 'inline-flex rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground no-underline hover:opacity-90';
 const btnOutline = 'inline-flex rounded-md border border-default-300 px-3 py-1.5 text-xs font-semibold text-default-700 no-underline hover:bg-default-50';
 const card = 'rounded-xl border border-default-200 bg-content1 p-4 shadow-sm';
+
+/** Submit stays inside the form, so the row sits at the end of the fields instead of in the dialog footer. */
+const crudFormActionsClass = 'mt-1 flex w-full items-center justify-end gap-2';
 
 const bindingReadySubmit = {
   'event:onSubmit': {
@@ -117,22 +127,22 @@ const buildCrudDeleteConfirmSeeds = (): TemplateNodeSeed[] => {
     {
       type: 'text',
       paletteItemId: 'html.text',
-      props: { text: 'Delete this record? This cannot be undone.', className: 'text-sm text-amber-900' },
+      props: { text: 'Delete this record? This cannot be undone.', className: 'p-[15px] text-sm text-foreground' },
     },
     {
       type: 'container',
       paletteItemId: 'layout.flex-row',
-      props: { className: 'mt-4 flex flex-row justify-end gap-2' },
+      props: { className: DESIGNER_DIALOG_FOOTER_ACTIONS_CLASS },
       children: [
         {
           type: 'link',
           paletteItemId: 'heroui.button-outline',
-          props: { text: 'Cancel', href: '#', target: '_self', rel: '', className: btnOutline },
+          props: { text: 'Cancel', startIcon: 'X', href: '#', target: '_self', rel: '', className: DESIGNER_DIALOG_CANCEL_BUTTON_CLASS },
         },
         {
           type: 'link',
           paletteItemId: 'heroui.button-solid',
-          props: { text: 'Delete', href: '#', target: '_self', rel: '', className: btnSm },
+          props: { text: 'Delete', startIcon: 'Trash2', href: '#', target: '_self', rel: '', className: DESIGNER_DIALOG_DESTRUCTIVE_BUTTON_CLASS },
           binding: {
             'event:onClick': createDynamicActionsEventBindingDefinition('onClick', [
               deleteMutation,
@@ -231,24 +241,24 @@ add('crud-collection-page', [{
         {
           type: 'container',
           paletteItemId: 'html.form',
-          props: { className: 'flex flex-col gap-3', method: 'post', action: '' },
+          props: { className: DESIGNER_MODAL_FORM_BODY_CONTENT_CLASS, method: 'post', action: '' },
           binding: bindingReadySubmit,
           children: [
             ...buildCrudRecordFormFields(),
             {
               type: 'container',
               paletteItemId: 'layout.flex-row',
-              props: { className: 'mt-2 flex flex-row justify-end gap-2' },
+              props: { className: crudFormActionsClass },
               children: [
                 {
                   type: 'link',
                   paletteItemId: 'heroui.button-outline',
-                  props: { text: 'Cancel', href: '#', target: '_self', rel: '', className: btnOutline },
+                  props: { text: 'Cancel', startIcon: 'X', href: '#', target: '_self', rel: '', className: DESIGNER_DIALOG_CANCEL_BUTTON_CLASS },
                 },
                 {
                   type: 'link',
                   paletteItemId: 'heroui.button-solid',
-                  props: { text: 'Save', href: '#', target: '_self', rel: '', className: btnSm },
+                  props: { text: 'Save', startIcon: 'Save', href: '#', target: '_self', rel: '', className: DESIGNER_DIALOG_PRIMARY_BUTTON_CLASS },
                 },
               ],
             },
@@ -267,24 +277,24 @@ add('crud-collection-page', [{
         {
           type: 'container',
           paletteItemId: 'html.form',
-          props: { className: 'flex flex-col gap-3', method: 'post', action: '' },
+          props: { className: DESIGNER_MODAL_FORM_BODY_CONTENT_CLASS, method: 'post', action: '' },
           binding: bindingReadySubmit,
           children: [
             ...buildCrudRecordFormFields(),
             {
               type: 'container',
               paletteItemId: 'layout.flex-row',
-              props: { className: 'mt-2 flex flex-row justify-end gap-2' },
+              props: { className: crudFormActionsClass },
               children: [
                 {
                   type: 'link',
                   paletteItemId: 'heroui.button-outline',
-                  props: { text: 'Cancel', href: '#', target: '_self', rel: '', className: btnOutline },
+                  props: { text: 'Cancel', startIcon: 'X', href: '#', target: '_self', rel: '', className: DESIGNER_DIALOG_CANCEL_BUTTON_CLASS },
                 },
                 {
                   type: 'link',
                   paletteItemId: 'heroui.button-solid',
-                  props: { text: 'Save changes', href: '#', target: '_self', rel: '', className: btnSm },
+                  props: { text: 'Save changes', startIcon: 'Save', href: '#', target: '_self', rel: '', className: DESIGNER_DIALOG_PRIMARY_BUTTON_CLASS },
                 },
               ],
             },

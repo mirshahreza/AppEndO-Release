@@ -147,6 +147,7 @@ export const JobsRunsPanel: React.FC<JobsRunsPanelProps> = ({
       <JobCancelModal
         job={page.cancelTarget}
         cancelError={page.cancelError}
+        isCancelling={page.isCancelling}
         onCancel={() => page.setCancelTarget(null)}
         onConfirm={() => { void page.confirmCancel(); }}
       />

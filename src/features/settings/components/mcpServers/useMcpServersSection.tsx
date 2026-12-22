@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { assertMutationAccepted, formatDeleteErrorMessage } from '../../../../shared/api/mutationErrorMessage';
+import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import {
   resolveDefaultCapabilityPackIds,
   type AiCapabilityPackId,
@@ -16,7 +18,6 @@ import type {
   AiWebSearchSettings,
 } from '../../../../shared/api/contracts/ai/types';
 import type { FunctionAccessControl } from '../../../../shared/api/contracts/server-functions/accessControl';
-import { formatQueryError } from '../../../../shared/api/client';
 import { useAiSettingsQuery } from '../../../../shared/api/queries/aiModels';
 import {
   useMcpServersQuery,
@@ -32,6 +33,7 @@ import { useUpdateAiHttpMutation } from '../../../../shared/api/queries/aiHttp';
 import { useReplaceMcpResourceAccessControlMutation } from '../../../../shared/api/queries/aiMcpAccess';
 import { APP_LIST_PREFERENCE_KEYS } from '../../../../shared/lib/listPreferenceKeys';
 import { usePersistedListFilters } from '../../../../shared/lib/usePersistedListPreferences';
+import { isolateText } from '../form/SettingsDialogParts';
 import { buildMcpGridRows, filterMcpGridRows, type McpGridRow } from './buildMcpGridRows';
 import { EMPTY_MCP_SERVER_FORM } from './constants';
 import { buildMcpResourceAccessTarget } from './mcpResourceAccess';
@@ -58,15 +60,16 @@ function sanitizeMcpServersFilters(raw: unknown): McpServersListFilters | null {
   };
 }
 
+/** Returns the translation key of the first problem. */
 const validateMcpForm = (form: AiMcpServerConfig, mode: 'create' | 'edit'): string | null => {
-  if (!form.label.trim()) return 'Label is required.';
-  if (!form.id.trim()) return 'Server ID is required.';
-  if (form.transport === 'stdio' && !form.command?.trim()) return 'Command is required for stdio transport.';
+  if (!form.label.trim()) return 'settings.mcp.server.labelRequired';
+  if (!form.id.trim()) return 'settings.mcp.server.idRequired';
+  if (form.transport === 'stdio' && !form.command?.trim()) return 'settings.mcp.server.commandRequired';
   if ((form.transport === 'sse' || form.transport === 'http') && !form.url?.trim()) {
-    return 'URL is required for remote transport.';
+    return 'settings.mcp.server.urlRequired';
   }
   if (mode === 'create' && !/^[a-z0-9][a-z0-9-]{0,62}$/.test(form.id)) {
-    return 'Server ID must be a lowercase slug.';
+    return 'settings.mcp.server.idInvalid';
   }
   return null;
 };
@@ -106,6 +109,7 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
   const serversQuery = useMcpServersQuery(enabled);
   const createMutation = useCreateMcpServerMutation();
   const updateMutation = useUpdateMcpServerMutation();
+  const t = useSettingsFormT();
   const deleteMutation = useDeleteMcpServerMutation();
   const testMutation = useTestMcpServerMutation();
   const replaceResourceAccessMutation = useReplaceMcpResourceAccessControlMutation();
@@ -125,8 +129,12 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [form, setForm] = useState<AiMcpServerConfig>(EMPTY_MCP_SERVER_FORM);
   const [formError, setFormError] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<AiMcpServerPublicConfig | null>(null);
+  const [deleteTarget, setDeleteTargetState] = useState<AiMcpServerPublicConfig | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const setDeleteTarget = useCallback((next: AiMcpServerPublicConfig | null) => {
+    setDeleteError(null);
+    setDeleteTargetState(next);
+  }, []);
   const [testingServerId, setTestingServerId] = useState<string | null>(null);
   const [webSearchDraft, setWebSearchDraft] = useState(toWebSearchDraft());
   const [webSearchError, setWebSearchError] = useState<string | null>(null);
@@ -228,34 +236,36 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
   const handleSubmitCreateForm = async () => {
     const validationError = validateMcpForm(form, 'create');
     if (validationError) {
-      setFormError(validationError);
+      setFormError(t(validationError));
       return;
     }
 
     setFormError(null);
     try {
-      await createMutation.mutateAsync(form);
-      setToast({ type: 'success', text: `MCP server "${form.label}" created.` });
+      const { data, response } = await createMutation.mutateAsync(form);
+      assertMutationAccepted(data, response, 'Failed to create MCP server.');
+      setToast({ type: 'success', text: t('settings.mcp.toast.created', { name: isolateText(form.label) }) });
       setShowCreateModal(false);
     } catch (error) {
-      setFormError(formatQueryError(error, 'Failed to save MCP server.'));
+      setFormError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
     }
   };
 
   const handleSubmitEditForm = async () => {
     const validationError = validateMcpForm(form, 'edit');
     if (validationError) {
-      setFormError(validationError);
+      setFormError(t(validationError));
       return;
     }
 
     setFormError(null);
     try {
-      await updateMutation.mutateAsync({ id: form.id, payload: form });
-      setToast({ type: 'success', text: `MCP server "${form.label}" updated.` });
+      const { data, response } = await updateMutation.mutateAsync({ id: form.id, payload: form });
+      assertMutationAccepted(data, response, 'Failed to update MCP server.');
+      setToast({ type: 'success', text: t('settings.mcp.toast.saved', { name: isolateText(form.label) }) });
       closeEditRow();
     } catch (error) {
-      setFormError(formatQueryError(error, 'Failed to save MCP server.'));
+      setFormError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
     }
   };
 
@@ -264,10 +274,10 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
     setDeleteError(null);
     try {
       await deleteMutation.mutateAsync(deleteTarget.id);
-      setToast({ type: 'success', text: `MCP server "${deleteTarget.label}" deleted.` });
+      setToast({ type: 'success', text: t('settings.mcp.toast.deleted', { name: isolateText(deleteTarget.label) }) });
       setDeleteTarget(null);
     } catch (error) {
-      setDeleteError(formatQueryError(error, 'Failed to delete MCP server.'));
+      setDeleteError(formatDeleteErrorMessage(error, t));
     }
   };
 
@@ -275,14 +285,18 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
     setTestingServerId(server.id);
     try {
       const result = await testMutation.mutateAsync(server.id);
+      if (!result.success) {
+        setToast({ type: 'error', text: result.error || t('settings.dialog.testFailed') });
+        return;
+      }
       setToast({
         type: 'success',
-        text: result.message || `Connection to "${server.label}" succeeded.`,
+        text: result.message || t('settings.dialog.testOk'),
       });
     } catch (error) {
       setToast({
         type: 'error',
-        text: formatQueryError(error, `Connection test failed for "${server.label}".`),
+        text: formatDeleteErrorMessage(error, t, 'settings.dialog.testFailed'),
       });
     } finally {
       setTestingServerId(null);
@@ -291,7 +305,7 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
 
   const handleSaveWebSearch = async () => {
     if (webSearchDraft.provider !== 'disabled' && !webSearchDraft.apiKey.trim() && !settingsQuery.data?.webSearch?.hasApiKey) {
-      setWebSearchError('API key is required when a search provider is enabled.');
+      setWebSearchError(t('settings.mcp.webSearch.apiKeyRequired'));
       return;
     }
 
@@ -302,21 +316,22 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
         maxResults: webSearchDraft.maxResults,
         apiKey: webSearchDraft.apiKey.trim() || undefined,
       };
-      await webSearchMutation.mutateAsync(payload);
+      const { data, response } = await webSearchMutation.mutateAsync(payload);
+      assertMutationAccepted(data, response, 'Failed to save web search settings.');
       setWebSearchDraft(toWebSearchDraft({
         provider: payload.provider,
         maxResults: payload.maxResults,
       }));
-      setToast({ type: 'success', text: 'Web search settings saved.' });
+      setToast({ type: 'success', text: t('settings.mcp.toast.webSearchSaved') });
       closeEditRow();
     } catch (error) {
-      setWebSearchError(formatQueryError(error, 'Failed to save web search settings.'));
+      setWebSearchError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
     }
   };
 
   const handleSaveInboundHost = async () => {
     if (inboundHostDraft.enabled && !inboundHostDraft.apiKey.trim() && !settingsQuery.data?.mcp?.inboundHost?.hasApiKey) {
-      setInboundHostError('API key is required when inbound MCP host is enabled.');
+      setInboundHostError(t('settings.mcp.inbound.apiKeyRequired'));
       return;
     }
 
@@ -327,15 +342,16 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
         apiKey: inboundHostDraft.apiKey.trim() || undefined,
         serviceRoleName: inboundHostDraft.serviceRoleName,
       };
-      await inboundHostMutation.mutateAsync(payload);
+      const { data, response } = await inboundHostMutation.mutateAsync(payload);
+      assertMutationAccepted(data, response, 'Failed to save inbound MCP host settings.');
       setInboundHostDraft(toInboundHostDraft({
         enabled: payload.enabled,
         serviceRoleName: payload.serviceRoleName,
       }));
-      setToast({ type: 'success', text: 'Inbound MCP host settings saved.' });
+      setToast({ type: 'success', text: t('settings.mcp.toast.inboundSaved') });
       closeEditRow();
     } catch (error) {
-      setInboundHostError(formatQueryError(error, 'Failed to save inbound MCP host settings.'));
+      setInboundHostError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
     }
   };
 
@@ -345,12 +361,13 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
       const payload: AiHttpSettings = {
         allowedHostnames: parseHttpHostnamesDraft(httpDraft.allowedHostnamesText),
       };
-      await httpMutation.mutateAsync(payload);
+      const { data, response } = await httpMutation.mutateAsync(payload);
+      assertMutationAccepted(data, response, 'Failed to save HTTP settings.');
       setHttpDraft(toHttpDraft(payload));
-      setToast({ type: 'success', text: 'HTTP allowlist settings saved.' });
+      setToast({ type: 'success', text: t('settings.mcp.toast.httpSaved') });
       closeEditRow();
     } catch (error) {
-      setHttpError(formatQueryError(error, 'Failed to save HTTP settings.'));
+      setHttpError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
     }
   };
 
@@ -367,13 +384,14 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
         nextPackIds.delete(packId);
       }
 
-      await defaultPacksMutation.mutateAsync({
+      const { data, response } = await defaultPacksMutation.mutateAsync({
         defaultCapabilityPackIds: [...nextPackIds] as AiCapabilityPackId[],
       });
-      setToast({ type: 'success', text: `"${editRow?.label ?? packId}" default settings saved.` });
+      assertMutationAccepted(data, response, 'Failed to save capability pack settings.');
+      setToast({ type: 'success', text: t('settings.mcp.toast.packSaved', { name: t(`settings.mcp.pack.${packId}.label`) }) });
       closeEditRow();
     } catch (error) {
-      setBuiltinPackError(formatQueryError(error, 'Failed to save capability pack settings.'));
+      setBuiltinPackError(formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed'));
     }
   };
 
@@ -397,10 +415,10 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
       if (accessTarget.resourceKind === 'external_mcp') {
         const server = servers.find((item) => item.id === accessTarget.resourceId);
         if (!server || server.managedByPlugin) {
-          throw new Error('External MCP server was not found.');
+          throw new Error(t('settings.mcp.server.notFound'));
         }
 
-        await updateMutation.mutateAsync({
+        const { data, response } = await updateMutation.mutateAsync({
           id: accessTarget.resourceId,
           payload: {
             ...server,
@@ -408,6 +426,7 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
             accessControl,
           },
         });
+        assertMutationAccepted(data, response, 'Failed to save MCP access settings.');
       } else {
         await replaceResourceAccessMutation.mutateAsync({
           resourceId: accessTarget.resourceId,
@@ -418,10 +437,10 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
         });
       }
 
-      setToast({ type: 'success', text: `Access settings saved for "${accessTarget.label}".` });
+      setToast({ type: 'success', text: t('settings.mcp.toast.accessSaved', { name: isolateText(accessTarget.label) }) });
       closeAccessRow();
     } catch (error) {
-      const message = formatQueryError(error, 'Failed to save MCP access settings.');
+      const message = formatDeleteErrorMessage(error, t, 'settings.dialog.saveFailed');
       setAccessError(message);
       setToast({ type: 'error', text: message });
     }
@@ -459,6 +478,7 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
     deleteTarget,
     setDeleteTarget,
     deleteError,
+    isDeleting: deleteMutation.isPending,
     handleDelete,
     handleTest,
     testingServerId,

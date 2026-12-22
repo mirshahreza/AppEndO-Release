@@ -6,7 +6,7 @@
 
 - **Data Studio** introspects schemas and builds models and Data API routes.
 - **Server Functions** and Auto-CRUD target edge data through `EdgeDbRouter`.
-- **SQL Console** and workbooks run queries against connected engines (subject to access).
+- **SQL Console** runs queries against connected engines (subject to access).
 
 Administrators typically register at least one **edge** source that holds business tables, while the install wizard configures the **default** control-plane connection.
 

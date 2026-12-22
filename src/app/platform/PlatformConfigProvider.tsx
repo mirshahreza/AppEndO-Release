@@ -24,6 +24,7 @@ import {
 import { rememberCulturePackIds } from './cultureMountSessionCache';
 import { resolveStudioPageKeyForNavigation } from './resolveStudioPageKeyForNavigation';
 import { resolvePortalShellFromPathname } from './PortalUrlResolver';
+import { isVerticalPortalPath } from './clientVerticalExtension';
 import { preloadShellLayoutEntry } from './resolvers';
 import {
   preloadStudioPageChunk,
@@ -67,13 +68,7 @@ const PlatformConfigBootError: React.FC<{
 
 /** Which runtime providers to warm for a path: a package portal's or the studio's. */
 function runtimeProvidersWarmKind(pathname: string): 'portal' | 'studio' {
-  let kind: 'portal' | 'studio' = 'studio';
-  // appendo-package:private-vertical:start
-  if (pathname.includes('/private-vertical/')) {
-    kind = 'portal';
-  }
-  // appendo-package:private-vertical:end
-  return kind;
+  return isVerticalPortalPath(pathname) ? 'portal' : 'studio';
 }
 
 export const PlatformConfigProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -134,16 +129,15 @@ export const PlatformConfigProvider: React.FC<{ children: React.ReactNode }> = (
     void preloadExperienceMountRuntimeProviders();
   }, [bootPayload, pathname]);
 
-  const hawieteyPortalNavWarmedRef = useRef(false);
+  const portalNavWarmedRef = useRef(false);
 
   useEffect(() => {
     if (!bootPayload || isPublicRoute) {
       return;
     }
-    // appendo-package:private-vertical:start
-    if (pathname.includes('/private-vertical/')) {
-      if (!hawieteyPortalNavWarmedRef.current) {
-        hawieteyPortalNavWarmedRef.current = true;
+    if (isVerticalPortalPath(pathname)) {
+      if (!portalNavWarmedRef.current) {
+        portalNavWarmedRef.current = true;
         const mount = resolveExperienceMountForPathname(bootPayload.runtimeConfig, pathname);
         if (mount) {
           const pageKey = resolveStudioPageKeyForNavigation(
@@ -166,7 +160,6 @@ export const PlatformConfigProvider: React.FC<{ children: React.ReactNode }> = (
       }
       return;
     }
-    // appendo-package:private-vertical:end
     const mount = resolveExperienceMountForPathname(bootPayload.runtimeConfig, pathname);
     if (!mount) {
       return;

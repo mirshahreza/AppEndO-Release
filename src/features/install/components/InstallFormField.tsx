@@ -5,11 +5,12 @@ import {
   FORM_FIELD_LABEL_CLASS,
   type FormFieldProps,
 } from '../../../shared/ui/FormSection';
+import { TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 import { DEFAULT_FIELD_FEEDBACK_PLACEMENT } from '../../../shared/ui/fieldFeedback';
 
 const INSTALL_FORM_FIELD_LABEL_CLASS = cn(
   FORM_FIELD_LABEL_CLASS,
-  'w-[8rem] shrink-0 normal-case tracking-normal leading-snug',
+  'w-full shrink-0 normal-case sm:w-32 tracking-normal leading-snug',
 );
 
 /** Vertical stack for aligned inline label + input rows. */
@@ -66,15 +67,19 @@ export const InstallFormField: React.FC<InstallFormFieldProps> = ({
   const showErrorBelow = showError && feedbackPlacement === 'below' && Boolean(error);
 
   return (
-    <div className={cn('flex gap-3', align === 'start' ? 'items-start' : 'items-center', className)}>
+    <div className={cn(
+      'flex flex-col gap-[2px] sm:flex-row sm:gap-3',
+      align === 'start' ? 'sm:items-start' : 'sm:items-center',
+      className,
+    )}>
       <div className={cn(INSTALL_FORM_FIELD_LABEL_CLASS, labelClassName, labelExtra && 'space-y-0.5')}>
         <label className="block">
           {label}
           {required ? <span className="text-rose-500"> *</span> : null}
         </label>
-        {labelExtra ? <div className="text-xs font-normal text-slate-500 leading-snug">{labelExtra}</div> : null}
+        {labelExtra ? <div className={cn('text-xs font-normal leading-snug', TEXT_MUTED_CLASS)}>{labelExtra}</div> : null}
       </div>
-      <div className={cn('min-w-0 flex-1 flex flex-col gap-[2px]', controlClassName)}>
+      <div className={cn('flex w-full min-w-0 flex-1 flex-col gap-[2px]', controlClassName)}>
         {applyFormFieldProps(children, { isInvalid, error, showError, feedbackPlacement })}
         {showErrorBelow ? <p className={FORM_FIELD_ERROR_CLASS} role="alert">{error}</p> : null}
       </div>

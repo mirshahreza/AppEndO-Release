@@ -1,10 +1,13 @@
 import { buildPackagePageLoaderRef } from './verticalApp';
+import type { PackageUiRouteSurface } from './packageSurface';
 
 export type ExtensionUiRouteCapability = {
   pageKey: string;
   entry: string;
   suggestedRoutePattern?: string;
   suggestedMountId?: string;
+  /** studio = admin package page; personal = signed-in My page, no sidebar; public = chrome-less share URL. */
+  surface?: PackageUiRouteSurface;
 };
 
 export type ExtensionUiRoutesPreview = {
@@ -23,6 +26,7 @@ export type ExtensionUiRoutesPreviewRoute = {
   mountId: string;
   loaderRef: string;
   entry: string;
+  surface?: PackageUiRouteSurface;
 };
 
 export const DEFAULT_EXTENSION_UI_ROUTE_MOUNT_ID = 'studio';
@@ -65,6 +69,7 @@ export function buildExtensionUiRoutePreviewRoute(
     mountId: resolveExtensionUiRouteMountId(route),
     loaderRef: buildPackagePageLoaderRef(packageId, route.pageKey),
     entry: route.entry,
+    ...(route.surface ? { surface: route.surface } : {}),
   };
 }
 

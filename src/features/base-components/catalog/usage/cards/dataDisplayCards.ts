@@ -18,7 +18,7 @@ export const DATA_DISPLAY_USAGE_CARDS = [
       { when: 'A full list page with create, edit, delete and export dialogs – do not hand-build toolbar plus grid plus dialogs.', instead: 'crud-set' },
       { when: 'Rows that have parents and children the operator expands.', instead: 'treegrid' },
       { when: 'A few rich, visual items (about 20 or fewer, images or status at a glance) with only a title and 1–3 attributes.', instead: 'responsive-card-grid' },
-      { when: 'The operator must type into cells and use formulas like a workbook.', instead: 'spreadsheet' },
+      { when: 'The operator must type into cells and use formulas like a spreadsheet.', instead: 'spreadsheet' },
       { when: 'A non-tabular layout dressed up as a table to align label and value pairs.', instead: 'description-list' },
     ],
     states: ['hover', 'focus', 'selected', 'disabled', 'loading', 'empty', 'error', 'overflow', 'phone', 'rtl'],
@@ -329,27 +329,27 @@ export const DATA_DISPLAY_USAGE_CARDS = [
     componentId: 'spreadsheet',
     useWhen: [
       'The operator edits cells, uses formulas or works across several sheets like Excel: UiSpreadsheet.',
-      'Bulk entry or paste of tabular values that are then imported or saved as a workbook.',
+      'Bulk entry or paste of tabular values that are then imported or saved as a spreadsheet file.',
     ],
     avoidWhen: [
       { when: 'A read-only list or a list with row-level actions and no cell formulas.', instead: 'grid' },
       { when: 'Editing a single record with validation per field.', instead: 'edit-view' },
-      { when: 'Using the raw FortuneSheet Workbook directly instead of UiSpreadsheet.' },
+      { when: 'Using the raw FortuneSheet host directly instead of UiSpreadsheet.' },
     ],
     states: ['focus', 'selected', 'read-only', 'loading', 'error', 'overflow', 'phone'],
     ux: [
       'If FortuneSheet fails to load, show an error panel with Retry in the spreadsheet frame – never block the whole page.',
-      'Expose only the curated toolbar items and context menus the task needs; hide unrelated workbook features.',
+      'Expose only the curated toolbar items and context menus the task needs; hide unrelated spreadsheet chrome.',
       'Save and import are explicit actions outside the grid, with a toast on success and a persistent error on failure.',
-      'On phone the workbook is view-first; editing large ranges is a desktop task and the page says so.',
+      'On phone the spreadsheet is view-first; editing large ranges is a desktop task and the page says so.',
     ],
     look: [
-      'The workbook frame is a neutral bordered surface (rounded-lg) that fills its host height; no tinted sheet background.',
+      'The spreadsheet frame is a neutral bordered surface (rounded-lg) that fills its host height; no tinted sheet background.',
       'Surrounding toolbar follows the page rules: one filled primary action (Save), everything else neutral.',
     ],
     accessibility: [
       'The spreadsheet host has an accessible name, and keyboard cell navigation and formula bar entry work without a mouse.',
-      'Provide a downloadable or grid alternative for users who cannot operate the canvas-based workbook.',
+      'Provide a downloadable or grid alternative for users who cannot operate the canvas-based spreadsheet.',
     ],
     examples: {
       do: [

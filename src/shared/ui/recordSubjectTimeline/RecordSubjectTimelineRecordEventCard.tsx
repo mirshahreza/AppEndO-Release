@@ -33,8 +33,8 @@ export const RecordSubjectTimelineRecordEventCard: React.FC<RecordSubjectTimelin
 }) => {
   const t = useCultureT();
   const tone = resolveRecordSubjectTimelineEventTone(item);
-  const { title, lead, facts } = mapRecordEventToTimelineCard(item);
-  const actor = recordEventActorStackedLabel(item);
+  const { title, lead, facts } = mapRecordEventToTimelineCard(item, t);
+  const actor = recordEventActorStackedLabel(item, t);
   const systemLabel = t(
     RECORD_SUBJECT_TIMELINE_CULTURE.systemActor,
     RECORD_SUBJECT_TIMELINE_FALLBACK_COPY[RECORD_SUBJECT_TIMELINE_CULTURE.systemActor],
@@ -62,7 +62,7 @@ export const RecordSubjectTimelineRecordEventCard: React.FC<RecordSubjectTimelin
           <Activity className="h-3 w-3" />
         </span>
         <p className="col-start-2 row-start-1 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0 text-sm font-bold leading-snug">
-          <span className="text-slate-900">{title}</span>
+          <bdi className="text-slate-900">{title}</bdi>
         </p>
       </div>
       {showBodyDivider ? (
@@ -103,7 +103,7 @@ export const RecordSubjectTimelineRecordEventCard: React.FC<RecordSubjectTimelin
         >
           <User />
         </span>
-        <p className="min-w-0 flex-1 truncate text-xs font-semibold leading-none text-slate-700">{actor.title}</p>
+        <p className="min-w-0 flex-1 truncate text-xs font-semibold leading-none text-slate-700"><bdi>{actor.title}</bdi></p>
       </div>
     </RecordSubjectTimelineCardShell>
   );

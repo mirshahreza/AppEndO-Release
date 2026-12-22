@@ -21,49 +21,51 @@ function git(cwd: string, args: string[]): void {
   if (child.status !== 0) throw new Error(child.stderr || child.stdout);
 }
 
+const EXAMPLE_REPOS = path.resolve(__dirname, '../package-repos.example.json');
+
 describe('package sync', () => {
   it('maps each package to its dev branch and, with --main, to main', () => {
-    const packages = loadPackageRepos();
+    const packages = loadPackageRepos(EXAMPLE_REPOS);
     expect(packages.map((entry) => entry.id)).toEqual([
-      'hawiety',
-      'cms',
-      'voting',
-      'remote-hubs',
-      'radag',
-      'git',
+      'shop',
+      'blog',
     ]);
-    expect(packages.some((entry) => entry.id === 'hawiety-etl' || entry.repo.includes('AppEndO-Pkg-Hawiety-Etl'))).toBe(false);
-    const hawiety = planPackageSync(packages, 'hawiety', false);
-    expect(hawiety).toEqual([
+    expect(packages.some((entry) => entry.id === 'shop-etl' || entry.repo.includes('AppEndO-Pkg-Shop-Etl'))).toBe(false);
+    const shop = planPackageSync(packages, 'shop', false);
+    expect(shop).toEqual([
       expect.objectContaining({
-        repo: 'mirshahreza/AppEndO-Pkg-Hawiety',
-        branch: 'hawiety-dev-mohsen',
-        stagingDir: 'package-staging/AppEndO-Pkg-Hawiety',
+        repo: 'mirshahreza/AppEndO-Pkg-Shop',
+        branch: 'shop-dev-mohsen',
+        stagingDir: 'package-staging/AppEndO-Pkg-Shop',
       }),
     ]);
-    const withMain = planPackageSync(packages, 'hawiety', true);
-    expect(withMain.map((target) => target.branch)).toEqual(['hawiety-dev-mohsen', 'main']);
-    expect(() => planPackageSync(packages, 'hawiety-etl', false)).toThrow(/Unknown package/);
+    const withMain = planPackageSync(packages, 'shop', true);
+    expect(withMain.map((target) => target.branch)).toEqual(['shop-dev-mohsen', 'main']);
+    expect(() => planPackageSync(packages, 'shop-etl', false)).toThrow(/Unknown package/);
+  });
+
+  it('says how to create the local package list when it is missing', () => {
+    expect(() => loadPackageRepos(path.join(os.tmpdir(), 'no-such-dir', 'package-repos.json'))).toThrow(/package-repos\.example\.json/);
   });
 
   it('refuses Dist repos and Dist names', () => {
-    expect(() => assertNotDistTarget('mirshahreza/AppEndO-Hawiety-Dist')).toThrow(/Dist/);
-    expect(() => assertNotDistTarget('mirshahreza/AppEndO-Radag-Dist')).toThrow(/Dist/);
-    expect(() => syncPackageCommand({ positional: ['hawiety-dist'], flags: {} })).toThrow(/Dist/);
+    expect(() => assertNotDistTarget('mirshahreza/AppEndO-Shop-Dist')).toThrow(/Dist/);
+    expect(() => assertNotDistTarget('mirshahreza/AppEndO-Forum-Dist')).toThrow(/Dist/);
+    expect(() => syncPackageCommand({ positional: ['shop-dist'], flags: {} }, { configPath: EXAMPLE_REPOS })).toThrow(/Dist/);
     expect(() => planPackageSync([{
-      id: 'hawiety',
-      repo: 'mirshahreza/AppEndO-Pkg-Hawiety',
-      devBranch: 'hawiety-dev-mohsen',
-      stagingDir: 'package-staging/AppEndO-Pkg-Hawiety',
+      id: 'shop',
+      repo: 'mirshahreza/AppEndO-Pkg-Shop',
+      devBranch: 'shop-dev-mohsen',
+      stagingDir: 'package-staging/AppEndO-Pkg-Shop',
     }], 'all', false).map((target) => assertNotDistTarget(target.repo))).not.toThrow();
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pkg-dist-config-'));
     const config = path.join(root, 'package-repos.json');
     fs.writeFileSync(config, JSON.stringify({
       packages: [{
-        id: 'hawiety',
-        repo: 'mirshahreza/AppEndO-Hawiety-Dist',
-        devBranch: 'hawiety-dev-mohsen',
-        stagingDir: 'package-staging/AppEndO-Pkg-Hawiety',
+        id: 'shop',
+        repo: 'mirshahreza/AppEndO-Shop-Dist',
+        devBranch: 'shop-dev-mohsen',
+        stagingDir: 'package-staging/AppEndO-Pkg-Shop',
       }],
     }));
     expect(() => loadPackageRepos(config)).toThrow(/Dist/);
@@ -75,33 +77,33 @@ describe('package sync', () => {
     const bare = path.join(root, 'bare.git');
     const seed = path.join(root, 'seed');
     const repo = path.join(root, 'platform');
-    fs.mkdirSync(path.join(repo, 'package-staging/AppEndO-Pkg-Hawiety'), { recursive: true });
-    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Hawiety/README.md'), 'staged\n');
-    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Hawiety/keep.txt'), 'new\n');
+    fs.mkdirSync(path.join(repo, 'package-staging/AppEndO-Pkg-Shop'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Shop/README.md'), 'staged\n');
+    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Shop/keep.txt'), 'new\n');
     fs.mkdirSync(bare, { recursive: true });
     git(bare, ['init', '--bare']);
     fs.mkdirSync(seed);
-    git(seed, ['init', '-b', 'hawiety-dev-mohsen']);
+    git(seed, ['init', '-b', 'shop-dev-mohsen']);
     git(seed, ['config', 'user.email', 'cursoragent@cursor.com']);
     git(seed, ['config', 'user.name', 'Cursor Agent']);
     fs.writeFileSync(path.join(seed, 'README.md'), 'old\n');
     git(seed, ['add', '-A']);
     git(seed, ['commit', '-m', 'old']);
     git(seed, ['remote', 'add', 'origin', bare]);
-    git(seed, ['push', 'origin', 'HEAD:refs/heads/hawiety-dev-mohsen']);
-    const before = spawnSync('git', ['rev-parse', 'hawiety-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
+    git(seed, ['push', 'origin', 'HEAD:refs/heads/shop-dev-mohsen']);
+    const before = spawnSync('git', ['rev-parse', 'shop-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
     const lines: string[] = [];
     const code = syncPackageCommand(
-      { positional: ['hawiety'], flags: { 'initial-setup': true, 'dry-run': true, main: true } },
+      { positional: ['shop'], flags: { 'initial-setup': true, 'dry-run': true, main: true } },
       {
         repoRoot: repo,
         log: (line) => lines.push(line),
         remoteUrl: () => bare,
         packages: [{
-          id: 'hawiety',
-          repo: 'mirshahreza/AppEndO-Pkg-Hawiety',
-          devBranch: 'hawiety-dev-mohsen',
-          stagingDir: 'package-staging/AppEndO-Pkg-Hawiety',
+          id: 'shop',
+          repo: 'mirshahreza/AppEndO-Pkg-Shop',
+          devBranch: 'shop-dev-mohsen',
+          stagingDir: 'package-staging/AppEndO-Pkg-Shop',
         }],
       },
     );
@@ -109,10 +111,10 @@ describe('package sync', () => {
     expect(lines.join('\n')).toContain('2 file(s)');
     expect(lines.join('\n')).toContain('1 added');
     expect(lines.join('\n')).toMatch(/repo\|branch\|old sha\|new sha/);
-    expect(lines.join('\n')).toContain(`mirshahreza/AppEndO-Pkg-Hawiety|hawiety-dev-mohsen|${before}|dry-run`);
-    expect(lines.join('\n')).toContain('mirshahreza/AppEndO-Pkg-Hawiety|main|missing|dry-run');
+    expect(lines.join('\n')).toContain(`mirshahreza/AppEndO-Pkg-Shop|shop-dev-mohsen|${before}|dry-run`);
+    expect(lines.join('\n')).toContain('mirshahreza/AppEndO-Pkg-Shop|main|missing|dry-run');
     expect(lines.join('\n')).toContain('Dry run. Not pushed.');
-    const after = spawnSync('git', ['rev-parse', 'hawiety-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
+    const after = spawnSync('git', ['rev-parse', 'shop-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
     expect(after).toBe(before);
     fs.rmSync(root, { recursive: true, force: true });
   });
@@ -121,8 +123,8 @@ describe('package sync', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pkg-sync-push-'));
     const bare = path.join(root, 'bare.git');
     const repo = path.join(root, 'platform');
-    fs.mkdirSync(path.join(repo, 'package-staging/AppEndO-Pkg-Cms'), { recursive: true });
-    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Cms/README.md'), 'cms\n');
+    fs.mkdirSync(path.join(repo, 'package-staging/AppEndO-Pkg-Blog'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Blog/README.md'), 'blog\n');
     git(repo, ['init', '-b', 'main']);
     git(repo, ['config', 'user.email', 'cursoragent@cursor.com']);
     git(repo, ['config', 'user.name', 'Cursor Agent']);
@@ -132,20 +134,20 @@ describe('package sync', () => {
     fs.mkdirSync(bare, { recursive: true });
     git(bare, ['init', '--bare']);
     syncPackageCommand(
-      { positional: ['cms'], flags: { 'initial-setup': true, main: true } },
+      { positional: ['blog'], flags: { 'initial-setup': true, main: true } },
       {
         repoRoot: repo,
         log: () => undefined,
         remoteUrl: () => bare,
         packages: [{
-          id: 'cms',
-          repo: 'mirshahreza/AppEndO-Pkg-Cms',
-          devBranch: 'cms-dev-mohsen',
-          stagingDir: 'package-staging/AppEndO-Pkg-Cms',
+          id: 'blog',
+          repo: 'mirshahreza/AppEndO-Pkg-Blog',
+          devBranch: 'blog-dev-mohsen',
+          stagingDir: 'package-staging/AppEndO-Pkg-Blog',
         }],
       },
     );
-    const dev = spawnSync('git', ['rev-parse', 'cms-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
+    const dev = spawnSync('git', ['rev-parse', 'blog-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
     const main = spawnSync('git', ['rev-parse', 'main'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
     expect(dev).toBe(main);
     expect(dev).toMatch(/^[0-9a-f]{40}$/);
@@ -155,22 +157,22 @@ describe('package sync', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it('refreshes Hawiety ETL from non-shim platform sources', () => {
-    expect(isPackageImplementationShim('/** Implementation lives in the Hawiety ETL package. */\nexport * from "./x";\n')).toBe(true);
+  it('refreshes Shop ETL from non-shim platform sources', () => {
+    expect(isPackageImplementationShim('/** Implementation lives in the Shop ETL package. */\nexport * from "./x";\n')).toBe(true);
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'etl-refresh-'));
-    fs.mkdirSync(path.join(root, 'scripts/hwy-etl'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'scripts/hwy-etl/live.sql'), 'select 1;\n');
-    fs.writeFileSync(path.join(root, 'scripts/hwy-etl/shim.ts'), '/** Implementation lives in the Hawiety ETL package. */\n');
+    fs.mkdirSync(path.join(root, 'scripts/shop-etl'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'scripts/shop-etl/live.sql'), 'select 1;\n');
+    fs.writeFileSync(path.join(root, 'scripts/shop-etl/shim.ts'), '/** Implementation lives in the Shop ETL package. */\n');
     const staged = path.join(root, 'staged');
-    fs.mkdirSync(path.join(staged, 'impl/scripts/hwy-etl'), { recursive: true });
-    fs.writeFileSync(path.join(staged, 'impl/scripts/hwy-etl/live.sql'), 'select 0;\n');
+    fs.mkdirSync(path.join(staged, 'impl/scripts/shop-etl'), { recursive: true });
+    fs.writeFileSync(path.join(staged, 'impl/scripts/shop-etl/live.sql'), 'select 0;\n');
     const copied = refreshEtlFromPlatform(root, staged, {
-      platformDir: 'scripts/hwy-etl',
-      packageDir: 'impl/scripts/hwy-etl',
+      platformDir: 'scripts/shop-etl',
+      packageDir: 'impl/scripts/shop-etl',
     });
     expect(copied).toEqual(['live.sql']);
-    expect(fs.readFileSync(path.join(staged, 'impl/scripts/hwy-etl/live.sql'), 'utf8')).toBe('select 1;\n');
-    expect(fs.existsSync(path.join(staged, 'impl/scripts/hwy-etl/shim.ts'))).toBe(false);
+    expect(fs.readFileSync(path.join(staged, 'impl/scripts/shop-etl/live.sql'), 'utf8')).toBe('select 1;\n');
+    expect(fs.existsSync(path.join(staged, 'impl/scripts/shop-etl/shim.ts'))).toBe(false);
     fs.rmSync(root, { recursive: true, force: true });
   });
 
@@ -270,7 +272,7 @@ describe('package sync', () => {
     fs.mkdirSync(bare, { recursive: true });
     git(bare, ['init', '--bare', '-b', 'main']);
     fs.mkdirSync(seed, { recursive: true });
-    git(seed, ['init', '-b', 'hawiety-dev-mohsen']);
+    git(seed, ['init', '-b', 'shop-dev-mohsen']);
     git(seed, ['config', 'user.email', 'ada@example.com']);
     git(seed, ['config', 'user.name', 'Ada Lovelace']);
     fs.writeFileSync(path.join(seed, 'README.md'), 'old\n');
@@ -278,51 +280,51 @@ describe('package sync', () => {
     git(seed, ['commit', '-m', 'old']);
     const parent = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: seed, encoding: 'utf8' }).stdout.trim();
     git(seed, ['remote', 'add', 'origin', bare]);
-    git(seed, ['push', 'origin', 'HEAD:refs/heads/hawiety-dev-mohsen']);
+    git(seed, ['push', 'origin', 'HEAD:refs/heads/shop-dev-mohsen']);
     git(seed, ['push', 'origin', 'HEAD:refs/heads/main']);
-    fs.mkdirSync(path.join(repo, 'package-staging/AppEndO-Pkg-Hawiety'), { recursive: true });
-    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Hawiety/README.md'), 'new\n');
+    fs.mkdirSync(path.join(repo, 'package-staging/AppEndO-Pkg-Shop'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Shop/README.md'), 'new\n');
     git(repo, ['init', '-b', 'main']);
     git(repo, ['config', 'user.email', 'ada@example.com']);
     git(repo, ['config', 'user.name', 'Ada Lovelace']);
     git(repo, ['add', '-A']);
     git(repo, ['commit', '-m', 'platform']);
     const code = syncPackageCommand(
-      { positional: ['hawiety'], flags: { 'initial-setup': true, main: true } },
+      { positional: ['shop'], flags: { 'initial-setup': true, main: true } },
       {
         repoRoot: repo,
         log: () => undefined,
         remoteUrl: () => bare,
         packages: [{
-          id: 'hawiety',
-          repo: 'mirshahreza/AppEndO-Pkg-Hawiety',
-          devBranch: 'hawiety-dev-mohsen',
-          stagingDir: 'package-staging/AppEndO-Pkg-Hawiety',
+          id: 'shop',
+          repo: 'mirshahreza/AppEndO-Pkg-Shop',
+          devBranch: 'shop-dev-mohsen',
+          stagingDir: 'package-staging/AppEndO-Pkg-Shop',
         }],
       },
     );
     expect(code).toBe(0);
-    const dev = spawnSync('git', ['rev-parse', 'hawiety-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
+    const dev = spawnSync('git', ['rev-parse', 'shop-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
     const mainSha = spawnSync('git', ['rev-parse', 'main'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
     expect(dev).toBe(mainSha);
     expect(spawnSync('git', ['rev-parse', `${dev}^`], { cwd: bare, encoding: 'utf8' }).stdout.trim()).toBe(parent);
     expect(spawnSync('git', ['log', '-1', '--format=%an', dev], { cwd: bare, encoding: 'utf8' }).stdout.trim()).toBe('Ada Lovelace');
     const again = syncPackageCommand(
-      { positional: ['hawiety'], flags: { 'initial-setup': true, main: true } },
+      { positional: ['shop'], flags: { 'initial-setup': true, main: true } },
       {
         repoRoot: repo,
         log: () => undefined,
         remoteUrl: () => bare,
         packages: [{
-          id: 'hawiety',
-          repo: 'mirshahreza/AppEndO-Pkg-Hawiety',
-          devBranch: 'hawiety-dev-mohsen',
-          stagingDir: 'package-staging/AppEndO-Pkg-Hawiety',
+          id: 'shop',
+          repo: 'mirshahreza/AppEndO-Pkg-Shop',
+          devBranch: 'shop-dev-mohsen',
+          stagingDir: 'package-staging/AppEndO-Pkg-Shop',
         }],
       },
     );
     expect(again).toBe(0);
-    expect(spawnSync('git', ['rev-parse', 'hawiety-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim()).toBe(dev);
+    expect(spawnSync('git', ['rev-parse', 'shop-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim()).toBe(dev);
     fs.rmSync(root, { recursive: true, force: true });
   });
 
@@ -336,7 +338,7 @@ describe('package sync', () => {
     const devSeed = path.join(root, 'dev');
     const mainSeed = path.join(root, 'main-seed');
     fs.mkdirSync(devSeed, { recursive: true });
-    git(devSeed, ['init', '-b', 'cms-dev-mohsen']);
+    git(devSeed, ['init', '-b', 'blog-dev-mohsen']);
     git(devSeed, ['config', 'user.email', 'ada@example.com']);
     git(devSeed, ['config', 'user.name', 'Ada Lovelace']);
     fs.writeFileSync(path.join(devSeed, 'README.md'), 'dev-old\n');
@@ -344,7 +346,7 @@ describe('package sync', () => {
     git(devSeed, ['commit', '-m', 'dev']);
     const devParent = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: devSeed, encoding: 'utf8' }).stdout.trim();
     git(devSeed, ['remote', 'add', 'origin', bare]);
-    git(devSeed, ['push', 'origin', 'HEAD:refs/heads/cms-dev-mohsen']);
+    git(devSeed, ['push', 'origin', 'HEAD:refs/heads/blog-dev-mohsen']);
     fs.mkdirSync(mainSeed, { recursive: true });
     git(mainSeed, ['init', '-b', 'main']);
     git(mainSeed, ['config', 'user.email', 'ada@example.com']);
@@ -355,24 +357,24 @@ describe('package sync', () => {
     const mainParent = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: mainSeed, encoding: 'utf8' }).stdout.trim();
     git(mainSeed, ['remote', 'add', 'origin', bare]);
     git(mainSeed, ['push', 'origin', 'HEAD:refs/heads/main']);
-    fs.mkdirSync(path.join(repo, 'package-staging/AppEndO-Pkg-Cms'), { recursive: true });
-    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Cms/README.md'), 'shared\n');
+    fs.mkdirSync(path.join(repo, 'package-staging/AppEndO-Pkg-Blog'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Blog/README.md'), 'shared\n');
     git(repo, ['init', '-b', 'main']);
     git(repo, ['config', 'user.email', 'ada@example.com']);
     git(repo, ['config', 'user.name', 'Ada Lovelace']);
     git(repo, ['add', '-A']);
     git(repo, ['commit', '-m', 'platform']);
     const packages = [{
-      id: 'cms',
-      repo: 'mirshahreza/AppEndO-Pkg-Cms',
-      devBranch: 'cms-dev-mohsen',
-      stagingDir: 'package-staging/AppEndO-Pkg-Cms',
+      id: 'blog',
+      repo: 'mirshahreza/AppEndO-Pkg-Blog',
+      devBranch: 'blog-dev-mohsen',
+      stagingDir: 'package-staging/AppEndO-Pkg-Blog',
     }];
     expect(syncPackageCommand(
-      { positional: ['cms'], flags: { 'initial-setup': true, main: true } },
+      { positional: ['blog'], flags: { 'initial-setup': true, main: true } },
       { repoRoot: repo, log: () => undefined, remoteUrl: () => bare, packages },
     )).toBe(0);
-    const dev = spawnSync('git', ['rev-parse', 'cms-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
+    const dev = spawnSync('git', ['rev-parse', 'blog-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
     const mainSha = spawnSync('git', ['rev-parse', 'main'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
     expect(dev).not.toBe(mainSha);
     expect(spawnSync('git', ['rev-parse', `${dev}^`], { cwd: bare, encoding: 'utf8' }).stdout.trim()).toBe(devParent);
@@ -389,27 +391,27 @@ describe('package sync', () => {
     git(orphan, ['add', '-A']);
     git(orphan, ['commit', '-m', 'orphan']);
     git(orphan, ['remote', 'add', 'origin', bare]);
-    git(orphan, ['push', '--force', 'origin', 'HEAD:refs/heads/cms-dev-mohsen']);
-    const wiped = spawnSync('git', ['rev-parse', 'cms-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
+    git(orphan, ['push', '--force', 'origin', 'HEAD:refs/heads/blog-dev-mohsen']);
+    const wiped = spawnSync('git', ['rev-parse', 'blog-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
     expect(spawnSync('git', ['rev-parse', `${wiped}^`], { cwd: bare, encoding: 'utf8' }).status).not.toBe(0);
     expect(() => syncPackageCommand(
-      { positional: ['cms'], flags: { 'initial-setup': true, 'repair-history': `cms-dev-mohsen=${devParent}` } },
+      { positional: ['blog'], flags: { 'initial-setup': true, 'repair-history': `blog-dev-mohsen=${devParent}` } },
       { repoRoot: repo, log: () => undefined, remoteUrl: () => bare, packages },
     )).toThrow(/confirm-force/);
-    expect(spawnSync('git', ['rev-parse', 'cms-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim()).toBe(wiped);
-    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Cms/README.md'), 'different\n');
+    expect(spawnSync('git', ['rev-parse', 'blog-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim()).toBe(wiped);
+    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Blog/README.md'), 'different\n');
     const refused = syncPackageCommand(
-      { positional: ['cms'], flags: { 'initial-setup': true, 'repair-history': `cms/cms-dev-mohsen=${devParent}`, 'confirm-force': true } },
+      { positional: ['blog'], flags: { 'initial-setup': true, 'repair-history': `blog/blog-dev-mohsen=${devParent}`, 'confirm-force': true } },
       { repoRoot: repo, log: () => undefined, remoteUrl: () => bare, packages },
     );
     expect(refused).toBe(1);
-    expect(spawnSync('git', ['rev-parse', 'cms-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim()).toBe(wiped);
-    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Cms/README.md'), 'shared\n');
+    expect(spawnSync('git', ['rev-parse', 'blog-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim()).toBe(wiped);
+    fs.writeFileSync(path.join(repo, 'package-staging/AppEndO-Pkg-Blog/README.md'), 'shared\n');
     expect(syncPackageCommand(
-      { positional: ['cms'], flags: { 'initial-setup': true, 'repair-history': `cms/cms-dev-mohsen=${devParent}`, 'confirm-force': true } },
+      { positional: ['blog'], flags: { 'initial-setup': true, 'repair-history': `blog/blog-dev-mohsen=${devParent}`, 'confirm-force': true } },
       { repoRoot: repo, log: () => undefined, remoteUrl: () => bare, packages },
     )).toBe(0);
-    const repaired = spawnSync('git', ['rev-parse', 'cms-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
+    const repaired = spawnSync('git', ['rev-parse', 'blog-dev-mohsen'], { cwd: bare, encoding: 'utf8' }).stdout.trim();
     expect(repaired).not.toBe(wiped);
     expect(spawnSync('git', ['rev-parse', `${repaired}^`], { cwd: bare, encoding: 'utf8' }).stdout.trim()).toBe(devParent);
     expect(spawnSync('git', ['rev-parse', `${repaired}^{tree}`], { cwd: bare, encoding: 'utf8' }).stdout.trim())

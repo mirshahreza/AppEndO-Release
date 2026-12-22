@@ -1,12 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Loader2, Search, Shield, UserPlus, X } from 'lucide-react';
+import { Loader2, Shield, UserPlus, X } from 'lucide-react';
 import { useRolesListQuery } from '../../../shared/api/queries/roles';
 import {
   AppButton,
+  AppSearchBox,
   CreateEditModalShell,
-  UiInput,
+  QueryErrorPanel,
 } from '../../../shared/ui';
+import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
+import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
 import { cn } from '../../../lib/utils';
+import { PickerSelectRow } from '../../../shared/ui/PickerSelectRow';
+import {
+  BORDER_DEFAULT_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+} from '../../../shared/ui/neutralTones';
 
 type OrgGeoRolePickerDialogProps = {
   open: boolean;
@@ -23,6 +34,8 @@ export const OrgGeoRolePickerDialog: React.FC<OrgGeoRolePickerDialogProps> = ({
   onClose,
   onAdd,
 }) => {
+  const t = useOptionalCultureT();
+  const locale = useOptionalCulture()?.locale;
   const rolesQuery = useRolesListQuery();
   const [search, setSearch] = useState('');
   const [selectedNames, setSelectedNames] = useState<Set<string>>(new Set());
@@ -60,38 +73,28 @@ export const OrgGeoRolePickerDialog: React.FC<OrgGeoRolePickerDialogProps> = ({
   };
 
   const handleAdd = async () => {
-    if (selectedCount === 0) {
-      setError('Select at least one role.');
-      return;
-    }
+    if (selectedCount === 0 || busy) return;
     setError(null);
     try {
       await onAdd(Array.from(selectedNames));
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add roles.');
+      setError(formatDeleteErrorMessage(err, t, 'orgGeo.picker.addRolesFailed'));
     }
   };
 
   return (
     <CreateEditModalShell
       size="lg"
+      ariaLabel={t('orgGeo.picker.addRoles')}
       title={(
         <span className="flex min-w-0 items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700">
-            <Shield className="h-3.5 w-3.5" aria-hidden />
-          </span>
-          <span className="truncate">Add roles</span>
+          <Shield className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+          <span className="truncate">{t('orgGeo.picker.addRoles')}</span>
         </span>
       )}
-      subtitle={(
-        <span className="text-xs text-slate-500">
-          Roles assigned here grant this node to all users who have that role.
-          {selectedCount > 0 ? ` · ${selectedCount} selected` : ''}
-        </span>
-      )}
-      onClose={onClose}
-      onBackdropClick={busy ? undefined : onClose}
+      subtitle={<span className={cn('text-xs', TEXT_MUTED_CLASS)}>{t('orgGeo.picker.rolesHint')}</span>}
+      onClose={busy ? () => undefined : onClose}
       closeOnEscape={!busy}
       shellClassName="flex flex-col overflow-hidden"
       bodyOuterClassName="flex min-h-0 flex-1 flex-col"
@@ -100,7 +103,7 @@ export const OrgGeoRolePickerDialog: React.FC<OrgGeoRolePickerDialogProps> = ({
         <>
           <AppButton intent="cancel" size="sm" disabled={busy} onClick={onClose}>
             <X className="h-3.5 w-3.5" />
-            Cancel
+            {t('actions.cancel')}
           </AppButton>
           <AppButton
             intent="primary"
@@ -113,77 +116,66 @@ export const OrgGeoRolePickerDialog: React.FC<OrgGeoRolePickerDialogProps> = ({
             ) : (
               <UserPlus className="h-3.5 w-3.5" />
             )}
-            Add {selectedCount > 0 ? `(${selectedCount})` : ''}
+            {busy
+              ? t('orgGeo.picker.adding')
+              : selectedCount > 0
+                ? interpolateOperationsTemplate(t('orgGeo.picker.addCount'), { count: selectedCount.toLocaleString(locale) })
+                : t('orgGeo.picker.add')}
           </AppButton>
         </>
       )}
     >
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="shrink-0 space-y-2 border-b border-slate-200 bg-slate-50/80 px-[15px] py-3">
-          <div className="relative">
-            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <UiInput
-              size="sm"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search roles…"
-              ariaLabel="Search roles"
-              className="!ps-8"
-              autoFocus
-              aiAssist={false}
-            />
-          </div>
-          {error ? <p className="text-xs text-rose-600">{error}</p> : null}
+        <div className={cn('shrink-0 space-y-2 border-b px-[15px] py-3', BORDER_DEFAULT_CLASS)}>
+          <AppSearchBox
+            value={search}
+            onChange={setSearch}
+            placeholder={t('orgGeo.picker.searchRolesPlaceholder')}
+            ariaLabel={t('orgGeo.picker.searchRoles')}
+          />
+          {error ? <p role="alert" className="text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p> : null}
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {rolesQuery.isLoading ? (
-            <div className="flex h-full min-h-[12rem] items-center justify-center gap-2 text-sm text-slate-500">
+            <div className={cn('flex h-full min-h-[12rem] items-center justify-center gap-2 text-sm', TEXT_MUTED_CLASS)}>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Loading roles…
+              {t('orgGeo.members.loadingRoles')}
             </div>
+          ) : rolesQuery.isError ? (
+            <QueryErrorPanel
+              message={t('orgGeo.members.loadRolesFailed')}
+              onRetry={() => { void rolesQuery.refetch(); }}
+              isRetrying={rolesQuery.isFetching}
+            />
           ) : filteredRoles.length === 0 ? (
-            <div className="flex h-full min-h-[12rem] items-center justify-center px-4 text-sm text-slate-500">
-              {search.trim() ? 'No matching roles.' : 'No roles available to add.'}
+            <div className={cn('flex h-full min-h-[12rem] items-center justify-center px-4 text-sm', TEXT_MUTED_CLASS)}>
+              {t(search.trim() ? 'orgGeo.picker.noMatches' : 'orgGeo.picker.noRoles')}
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className={cn('divide-y', DIVIDE_SUBTLE_CLASS)}>
               {filteredRoles.map((role) => {
                 const selected = selectedNames.has(role.name);
                 return (
                   <li key={role.name}>
-                    <button
-                      type="button"
+                    <PickerSelectRow
+                      selected={selected}
                       disabled={busy}
-                      onClick={() => toggle(role.name)}
-                      className={cn(
-                        'flex w-full items-center gap-3 px-[15px] py-2.5 text-start transition-colors',
-                        selected ? 'bg-emerald-50/80' : 'hover:bg-slate-50',
-                        busy && 'opacity-60',
-                      )}
+                      label={role.name}
+                      onToggle={() => toggle(role.name)}
+                      className="px-[15px]"
                     >
-                      <span
-                        className={cn(
-                          'flex h-5 w-5 shrink-0 items-center justify-center rounded border',
-                          selected
-                            ? 'border-emerald-600 bg-emerald-600 text-white'
-                            : 'border-slate-300 bg-white text-transparent',
-                        )}
-                        aria-hidden
-                      >
-                        <Check className="h-3 w-3" />
-                      </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-slate-800">
-                          {role.name}
+                        <span className={cn('block truncate text-sm font-semibold', TEXT_STRONG_CLASS)}>
+                          <bdi>{role.name}</bdi>
                         </span>
                         {role.note ? (
-                          <span className="mt-0.5 block truncate text-xs text-slate-500">
-                            {role.note}
+                          <span className={cn('mt-0.5 block truncate text-xs', TEXT_MUTED_CLASS)}>
+                            <bdi>{role.note}</bdi>
                           </span>
                         ) : null}
                       </span>
-                    </button>
+                    </PickerSelectRow>
                   </li>
                 );
               })}

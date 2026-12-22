@@ -27,7 +27,7 @@ vi.mock('../../../../shared/ui/HeroFieldControls', async (importOriginal) => {
         {children}
       </select>
     ),
-    UiCheckbox: ({ checked, onChange, 'aria-label': ariaLabel }: any) => (
+    UiCheckbox: ({ checked, onChange, ariaLabel }: any) => (
       <input
         type="checkbox"
         aria-label={ariaLabel}
@@ -232,6 +232,39 @@ describe('Binding wizard dialogs (T1-15)', () => {
 
     expect(screen.getByLabelText('API path')).toHaveValue('/api/sales');
     expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it.each(['grid', 'chart', 'form'] as const)('%s wizard keeps the newly connected resource after Connect', async (kind) => {
+    let initial = createInitialDesignerState();
+    const item = { grid: 'heroui.data-grid', chart: 'viz.chart-bar', form: 'html.form' }[kind];
+    const insert = insertNode(initial, item, initial.document.rootNodeId);
+    initial = designerReducer(insert.state, {
+      type: 'set-data-source',
+      dataSourceId: 'products',
+      dataSource: { id: 'products', name: 'Products', endpoint: '/api/products', fields: ['id', 'name'] },
+    });
+    routesQueryState.data = [{ id: 'route-2', path: '/api/orders', method: 'GET', name: 'Orders', folder: 'sales' }];
+    fetchEndpointResponseFields.mockResolvedValue(['month', 'total']);
+    fetchEndpointFormFields.mockResolvedValue([{ name: 'total' }]);
+
+    const Harness = () => {
+      const [state, dispatch] = React.useReducer(designerReducer, initial);
+      const node = state.document.nodes[insert.nodeId]!;
+      const shared = { open: true, onClose: vi.fn(), document: state.document, bindingDefinitions: state.bindingDefinitions, dispatch };
+      if (kind === 'grid') return <BindingGridWizardDialog {...shared} gridNode={node} />;
+      if (kind === 'chart') return <BindingChartWizardDialog {...shared} chartNode={node} />;
+      return <BindingFormWizardDialog {...shared} regionNode={node} />;
+    };
+    render(<Harness />);
+
+    fireEvent.change(screen.getByLabelText('API path'), { target: { value: '/api/orders' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Connect' })).toBeEnabled();
+      expect(screen.getAllByRole('combobox').some((select) => (select as HTMLSelectElement).value === 'orders')).toBe(true);
+    });
+    expect(screen.getByLabelText('API path')).toHaveValue('/api/orders');
   });
 
   it('BindingGridWizardDialog applies bindings end-to-end', async () => {

@@ -158,7 +158,6 @@ export const EdgeModelModelerRelationsSection: React.FC<EdgeModelModelerRelation
     <>
       <FormSection
         title={t('dataStudio.modeler.relations.title')}
-        ink="complement"
         divided
         hint={t('dataStudio.modeler.relations.hint')}
         headerExtra={(

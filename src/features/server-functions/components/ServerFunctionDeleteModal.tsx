@@ -1,19 +1,25 @@
 import React from 'react';
-import { Trash2, X } from 'lucide-react';
-import { AppButton, ConfirmDialogShell, DestructiveConfirmBody } from '../../../shared/ui';
+import { Trash2 } from 'lucide-react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
+import { ConfirmDialogShell, DestructiveConfirmBody } from '../../../shared/ui';
 import type { ServerFunctionItem } from '../../../shared/api/contracts/server-functions/types';
 
 type ServerFunctionDeleteModalProps = {
   target: ServerFunctionItem | null;
+  deleteError?: string | null;
+  isDeleting?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 };
 
 export const ServerFunctionDeleteModal: React.FC<ServerFunctionDeleteModalProps> = ({
   target,
+  deleteError,
+  isDeleting = false,
   onCancel,
   onConfirm,
 }) => {
+  const t = useOptionalCultureT();
   if (!target) {
     return null;
   }
@@ -21,24 +27,17 @@ export const ServerFunctionDeleteModal: React.FC<ServerFunctionDeleteModalProps>
   return (
     <ConfirmDialogShell
       size="md"
-      title="Delete Server Function"
+      title={t('confirmDelete.serverFunction.title')}
       icon={<Trash2 className="h-4 w-4" />}
       onClose={onCancel}
-      footer={(
-        <>
-          <AppButton intent="cancel" size="sm" onClick={onCancel}>
-            <X className="h-3.5 w-3.5" />
-            Cancel
-          </AppButton>
-          <AppButton intent="destructive" size="sm" onClick={() => void onConfirm()}>
-            <Trash2 className="h-3.5 w-3.5" />
-            Delete
-          </AppButton>
-        </>
-      )}
+      onConfirm={onConfirm}
+      confirmLabel={t('confirmDelete.serverFunction.title')}
+      confirmingLabel={t('actions.deleting')}
+      error={deleteError}
+      isConfirming={isDeleting}
     >
       <DestructiveConfirmBody
-        question="Are you sure you want to delete this server function?"
+        question={t('confirmDelete.serverFunction.question')}
         entityName={target.name}
         entityDetail={target.path}
       />

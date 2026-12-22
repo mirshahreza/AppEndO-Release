@@ -14,7 +14,16 @@ import {
   useRerunDbEnrichmentObjectMutation,
 } from '../../../shared/api/queries/dbEnrichment';
 import { useCultureT } from '../../../core/culture/CultureContext';
-import { AppButton, showAppFeedbackToast } from '../../../shared/ui';
+import {
+  AppButton,
+  showAppFeedbackToast,
+  TEXT_MUTED_CLASS,
+  TEXT_STRONG_CLASS,
+  TEXT_SUBTLE_CLASS,
+  TYPE_CAPTION_CLASS,
+  TYPE_EYEBROW_CLASS,
+  TYPE_IDENTIFIER_CLASS,
+} from '../../../shared/ui';
 import { cn } from '../../../lib/utils';
 import {
   BADGE_BASE_CLASS,
@@ -25,7 +34,7 @@ import {
 } from '../utils/dbEnrichmentLabels';
 import { DbEnrichmentEditableText } from './DbEnrichmentEditableText';
 
-const SECTION_TITLE_CLASS = 'text-[11px] font-semibold uppercase tracking-wide text-slate-500';
+const SECTION_TITLE_CLASS = `${TYPE_EYEBROW_CLASS} ${TEXT_MUTED_CLASS}`;
 
 const objectKey = (ref: DbEnrichmentObjectRef): string => `${ref.objectType}:${ref.objectName}`;
 
@@ -78,20 +87,20 @@ const LineageRow: React.FC<{
   if (entries.length === 0) return null;
   return (
     <div>
-      <p className="flex items-center gap-1 text-[11px] font-medium text-slate-600">{icon}{title}</p>
+      <p className={`flex items-center gap-1 ${TYPE_CAPTION_CLASS} font-semibold text-slate-600`}>{icon}{title}</p>
       <div className="mt-0.5 flex flex-wrap gap-1.5">
         {entries.map((entry) => (entry.ref ? (
           <button
             key={objectKey(entry.ref)}
             type="button"
             onClick={() => onOpen(entry.ref!)}
-            className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-700 hover:border-violet-300 hover:text-violet-700"
+            className={`rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 ${TYPE_IDENTIFIER_CLASS} text-slate-700 hover:border-violet-300 hover:text-violet-700`}
             dir="ltr"
           >
             {entry.ref.objectName}
           </button>
         ) : (
-          <span key={entry.name} className="rounded border border-dashed border-slate-200 px-1.5 py-0.5 font-mono text-[11px] text-slate-400" dir="ltr">
+          <span key={entry.name} className={`rounded border border-dashed border-slate-200 px-1.5 py-0.5 ${TYPE_IDENTIFIER_CLASS} ${TEXT_SUBTLE_CLASS}`} dir="ltr">
             {entry.name}
           </span>
         )))}
@@ -125,12 +134,12 @@ const ColumnFacts: React.FC<{ column: DbEnrichmentColumnKnowledge }> = ({ column
   return (
     <>
       {glossary.length > 0 ? (
-        <p className="mt-0.5 text-[11px] text-slate-500">
+        <p className={`mt-0.5 ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>
           {glossary.map((entry) => `${entry.value} = ${entry.meaning}`).join(' · ')}
         </p>
       ) : null}
       {profile ? (
-        <p className="mt-0.5 flex flex-wrap gap-x-2 text-[10px] text-slate-400">
+        <p className={`mt-0.5 flex flex-wrap gap-x-2 ${TYPE_CAPTION_CLASS} ${TEXT_SUBTLE_CLASS}`}>
           <span>{t(`dbEnrichment.category.${profile.category}`)}</span>
           {profile.nullRatio !== null ? <span>{t('dbEnrichment.explorer.nulls').replace('{value}', formatPercent(profile.nullRatio))}</span> : null}
           {profile.distinctCount !== null ? <span>{t('dbEnrichment.explorer.distinct').replace('{value}', String(profile.distinctCount))}</span> : null}
@@ -146,7 +155,7 @@ const TextList: React.FC<{ title: string; entries: string[] }> = ({ title, entri
   if (entries.length === 0) return null;
   return (
     <div>
-      <p className="text-[11px] font-medium text-slate-600">{title}</p>
+      <p className={`${TYPE_CAPTION_CLASS} font-semibold text-slate-600`}>{title}</p>
       <ul className="mt-0.5 list-disc space-y-0.5 ps-4 text-xs text-slate-700">
         {entries.map((entry, index) => <li key={`${index}-${entry}`}>{entry}</li>)}
       </ul>
@@ -161,28 +170,28 @@ const DefinitionInsightSection: React.FC<{ insight: DbEnrichmentDefinitionInsigh
     <section className="flex flex-col gap-2" data-testid="db-enrichment-definition-insight">
       <h4 className={SECTION_TITLE_CLASS}>{t('dbEnrichment.explorer.insight')}</h4>
       {!insight.grounded ? (
-        <p className="flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">
+        <p className={`flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 ${TYPE_CAPTION_CLASS} text-amber-800`}>
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>{t('dbEnrichment.explorer.ungrounded').replace('{names}', insight.ungroundedNames.join(', '))}</span>
         </p>
       ) : null}
-      {insight.truncated ? <p className="text-[11px] text-slate-500">{t('dbEnrichment.explorer.truncated')}</p> : null}
+      {insight.truncated ? <p className={`${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{t('dbEnrichment.explorer.truncated')}</p> : null}
       {insight.output ? (
-        <p className="text-xs text-slate-700"><span className="font-medium text-slate-600">{t('dbEnrichment.explorer.output')}: </span>{insight.output}</p>
+        <p className="text-xs text-slate-700"><span className="font-semibold text-slate-600">{t('dbEnrichment.explorer.output')}: </span>{insight.output}</p>
       ) : null}
       <TextList title={t('dbEnrichment.explorer.filters')} entries={insight.filters} />
       <TextList title={t('dbEnrichment.explorer.rules')} entries={insight.rules} />
       {insight.whenToUse ? (
-        <p className="text-xs text-slate-700"><span className="font-medium text-slate-600">{t('dbEnrichment.explorer.whenToUse')}: </span>{insight.whenToUse}</p>
+        <p className="text-xs text-slate-700"><span className="font-semibold text-slate-600">{t('dbEnrichment.explorer.whenToUse')}: </span>{insight.whenToUse}</p>
       ) : null}
       {insight.exampleCall ? (
         <div>
-          <p className="text-[11px] font-medium text-slate-600">{t('dbEnrichment.explorer.example')}</p>
-          <pre className="mt-0.5 overflow-auto rounded-md border border-slate-100 bg-slate-50 p-2 font-mono text-[11px] text-slate-700" dir="ltr">{insight.exampleCall}</pre>
+          <p className={`${TYPE_CAPTION_CLASS} font-semibold text-slate-600`}>{t('dbEnrichment.explorer.example')}</p>
+          <pre className={`mt-0.5 overflow-auto rounded-md border border-slate-100 bg-slate-50 p-2 ${TYPE_IDENTIFIER_CLASS} text-slate-700`} dir="ltr">{insight.exampleCall}</pre>
         </div>
       ) : null}
       {insight.probe ? (
-        <p className={cn('text-[11px]', insight.probe === 'ok' ? 'text-emerald-700' : 'text-rose-700')}>
+        <p className={cn(TYPE_CAPTION_CLASS, insight.probe === 'ok' ? 'text-emerald-700' : 'text-rose-700')}>
           {t(insight.probe === 'ok' ? 'dbEnrichment.explorer.probeOk' : 'dbEnrichment.explorer.probeFailed')}
         </p>
       ) : null}
@@ -248,7 +257,7 @@ export const DbEnrichmentObjectDetail: React.FC<DbEnrichmentObjectDetailProps> =
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="min-w-0 truncate font-mono text-sm font-semibold text-slate-900" dir="ltr">{item.objectName}</h3>
-          <span className="text-[11px] text-slate-500">{t(OBJECT_TYPE_LABEL_KEY[item.objectType])}</span>
+          <span className={`${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{t(OBJECT_TYPE_LABEL_KEY[item.objectType])}</span>
           <span className={`${BADGE_BASE_CLASS} ${ITEM_STATUS_BADGE_CLASS[item.status]}`}>{t(ITEM_STATUS_LABEL_KEY[item.status])}</span>
           <AppButton
             className="ms-auto"
@@ -262,7 +271,7 @@ export const DbEnrichmentObjectDetail: React.FC<DbEnrichmentObjectDetailProps> =
             {t('dbEnrichment.explorer.rerun')}
           </AppButton>
         </div>
-        <p className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-slate-500">
+        <p className={`mt-1 flex flex-wrap gap-x-3 ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>
           {item.rowCount !== null ? <span>{t('dbEnrichment.explorer.rows').replace('{value}', item.rowCount.toLocaleString('en-US'))}</span> : null}
           {item.queryExecutions ? (
             <span title={t('dbEnrichment.explorer.queryExecutionsHint')}>
@@ -286,7 +295,7 @@ export const DbEnrichmentObjectDetail: React.FC<DbEnrichmentObjectDetailProps> =
           />
         </div>
         {item.existingComment ? (
-          <p className="mt-1 text-[11px] text-slate-500">{t('dbEnrichment.explorer.existingComment').replace('{value}', item.existingComment)}</p>
+          <p className={`mt-1 ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>{t('dbEnrichment.explorer.existingComment').replace('{value}', item.existingComment)}</p>
         ) : null}
       </div>
 
@@ -298,11 +307,11 @@ export const DbEnrichmentObjectDetail: React.FC<DbEnrichmentObjectDetailProps> =
               {item.columns.map((column) => (
                 <tr key={column.columnName} className="align-top" data-testid={`db-enrichment-column-${column.columnName}`}>
                   <td className="w-1/3 py-1.5 pe-2">
-                    <p className="truncate font-mono text-[11px] font-medium text-slate-800" dir="ltr" title={column.columnName}>
+                    <p className={`truncate ${TYPE_IDENTIFIER_CLASS} ${TEXT_STRONG_CLASS}`} dir="ltr" title={column.columnName}>
                       {column.isPrimaryKey ? <KeyRound className="me-1 inline h-3 w-3 text-amber-500" aria-label={t('dbEnrichment.explorer.primaryKey')} /> : null}
                       {column.columnName}
                     </p>
-                    <p className="truncate font-mono text-[10px] text-slate-400" dir="ltr">{column.dataType ?? ''}</p>
+                    <p className={`truncate ${TYPE_IDENTIFIER_CLASS} ${TEXT_SUBTLE_CLASS}`} dir="ltr">{column.dataType ?? ''}</p>
                     {column.status ? (
                       <span className={`${BADGE_BASE_CLASS} ${ITEM_STATUS_BADGE_CLASS[column.status]} mt-1`}>{t(ITEM_STATUS_LABEL_KEY[column.status])}</span>
                     ) : null}
@@ -332,8 +341,8 @@ export const DbEnrichmentObjectDetail: React.FC<DbEnrichmentObjectDetailProps> =
             {item.parameters.map((parameter) => (
               <li key={parameter.name} className="flex gap-2 py-1.5">
                 <div className="w-1/3 min-w-0">
-                  <p className="truncate font-mono text-[11px] text-slate-800" dir="ltr">{parameter.name}</p>
-                  <p className="truncate font-mono text-[10px] text-slate-400" dir="ltr">{parameter.dataType}</p>
+                  <p className={`truncate ${TYPE_IDENTIFIER_CLASS} ${TEXT_STRONG_CLASS}`} dir="ltr">{parameter.name}</p>
+                  <p className={`truncate ${TYPE_IDENTIFIER_CLASS} ${TEXT_SUBTLE_CLASS}`} dir="ltr">{parameter.dataType}</p>
                 </div>
                 <div className="min-w-0 flex-1">
                   <DbEnrichmentEditableText
@@ -360,10 +369,10 @@ export const DbEnrichmentObjectDetail: React.FC<DbEnrichmentObjectDetailProps> =
               return (
                 <li key={relationName} className="py-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-[11px] text-slate-800" dir="ltr">{relation.fromColumn} → </span>
+                    <span className={`${TYPE_IDENTIFIER_CLASS} ${TEXT_STRONG_CLASS}`} dir="ltr">{relation.fromColumn} → </span>
                     <button
                       type="button"
-                      className="font-mono text-[11px] text-violet-700 hover:underline"
+                      className={`${TYPE_IDENTIFIER_CLASS} text-violet-700 hover:underline`}
                       dir="ltr"
                       onClick={() => onOpen({ objectType: 'TABLE', objectName: relation.toTable })}
                     >
@@ -405,7 +414,7 @@ export const DbEnrichmentObjectDetail: React.FC<DbEnrichmentObjectDetailProps> =
       {item.definition ? (
         <section>
           <h4 className={SECTION_TITLE_CLASS}>{t('dbEnrichment.explorer.definition')}</h4>
-          <pre className="mt-1 max-h-96 overflow-auto rounded-md border border-slate-100 bg-slate-50 p-2 font-mono text-[11px] leading-relaxed text-slate-700" dir="ltr">
+          <pre className={`mt-1 max-h-96 overflow-auto rounded-md border border-slate-100 bg-slate-50 p-2 ${TYPE_IDENTIFIER_CLASS} leading-relaxed text-slate-700`} dir="ltr">
             {item.definition}
           </pre>
         </section>

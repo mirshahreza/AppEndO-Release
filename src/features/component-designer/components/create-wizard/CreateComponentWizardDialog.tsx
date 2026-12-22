@@ -16,6 +16,10 @@ import {
   parseCatalogKind,
   type CatalogKind,
 } from '../../../../domain/component-designer/layout-presets/catalogSystemTags';
+import { TEXT_MUTED_CLASS } from '../../../../shared/ui/neutralTones';
+import { formatDeleteErrorMessage } from '../../../../shared/api/mutationErrorMessage';
+import { useViewportTier } from '../../../../shared/lib/useViewportTier';
+import { buildWizardSteps, useWizardText, WizardStepError } from '../bindingWizardParts';
 import { sanitizeDesignerComponentNameInput } from '../../utils/componentName';
 import { CreateTemplatesStep } from './CreateTemplatesStep';
 import {
@@ -25,7 +29,7 @@ import {
 } from './catalogCreateKinds';
 import {
   CreateCrudSetWizardSteps,
-  CRUD_SET_WIZARD_CONTENT_STEPS,
+  CRUD_SET_WIZARD_STEP_ICONS,
   type CreateCrudSetWizardHandle,
 } from './CreateCrudSetWizardSteps';
 import type { CrudSetSpec } from '../../../../domain/component-designer/crudSetSpec';
@@ -45,44 +49,28 @@ type CreateComponentWizardDialogProps = {
   open: boolean;
   initialKind: CatalogCreateKind;
   onClose: () => void;
-  onComplete: (result: CreateComponentWizardResult) => void;
+  /** The wizard stays open and shows the error when this rejects. */
+  onComplete: (result: CreateComponentWizardResult) => void | Promise<void>;
 };
 
-const TEMPLATES_STEP: StepWizardStepDef = {
-  title: 'Templates',
-  icon: LayoutTemplate,
-  description: 'Pick a starter layout from the gallery.',
+const COPY_KEY: Record<CatalogCreateKind, string> = {
+  'crud-set': 'designer.createWizard.crudSet',
+  templates: 'designer.createWizard.templates',
+  empty: 'designer.createWizard.empty',
 };
 
-const NAME_STEP: StepWizardStepDef = {
-  title: 'Name',
-  icon: Tag,
-  description: 'Name the component and choose Custom, Shell, or Template.',
-};
+const buildSteps = (kind: CatalogCreateKind, t: (key: string) => string): readonly StepWizardStepDef[] => (
+  buildWizardSteps(t, 'designer.createWizard', [
+    ...(kind === 'templates' ? [['templates', LayoutTemplate] as const] : []),
+    ...(kind === 'crud-set' ? CRUD_SET_WIZARD_STEP_ICONS : []),
+    ['name', Tag] as const,
+  ])
+);
 
-const WIZARD_COPY: Record<CatalogCreateKind, { title: string; subtitle: string }> = {
-  'crud-set': {
-    title: 'Create CRUD Set',
-    subtitle: 'Collect CrudSet options, then name it. The wizard only sets CrudSet props.',
-  },
-  templates: {
-    title: 'Create component',
-    subtitle: 'Pick a starter layout, then name it.',
-  },
-  empty: {
-    title: 'Create component',
-    subtitle: 'Name the blank canvas.',
-  },
-};
-
-const buildSteps = (kind: CatalogCreateKind): readonly StepWizardStepDef[] => {
-  if (kind === 'templates') {
-    return [TEMPLATES_STEP, NAME_STEP];
-  }
-  if (kind === 'crud-set') {
-    return [...CRUD_SET_WIZARD_CONTENT_STEPS, NAME_STEP];
-  }
-  return [NAME_STEP];
+const CATALOG_KIND_KEYS: Record<(typeof CATALOG_OPERATOR_KIND_OPTIONS)[number]['value'], string> = {
+  custom: 'designer.createWizard.kindCustom',
+  shell: 'designer.catalog.kind.shell',
+  template: 'designer.catalog.kind.template',
 };
 
 export const CreateComponentWizardDialog: React.FC<CreateComponentWizardDialogProps> = ({
@@ -91,6 +79,8 @@ export const CreateComponentWizardDialog: React.FC<CreateComponentWizardDialogPr
   onClose,
   onComplete,
 }) => {
+  const { t } = useWizardText();
+  const isPhone = useViewportTier() === 'phone';
   const [step, setStep] = React.useState(0);
   const [kind, setKind] = React.useState<CatalogCreateKind>(initialKind);
   const [componentName, setComponentName] = React.useState('');
@@ -98,6 +88,8 @@ export const CreateComponentWizardDialog: React.FC<CreateComponentWizardDialogPr
   const [selectedCategory, setSelectedCategory] = React.useState<NewLayoutPresetCategory>('all');
   const [selectedPresetId, setSelectedPresetId] = React.useState<NewLayoutPresetId | null>(null);
   const [validationError, setValidationError] = React.useState<string | null>(null);
+
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const crudSetRef = React.useRef<CreateCrudSetWizardHandle>(null);
 
@@ -114,12 +106,12 @@ export const CreateComponentWizardDialog: React.FC<CreateComponentWizardDialogPr
     setValidationError(null);
   }, [initialKind, open]);
 
-  const steps = React.useMemo(() => buildSteps(kind), [kind]);
+  const steps = React.useMemo(() => buildSteps(kind, t), [kind, t]);
   const lastStepIndex = steps.length - 1;
   const isNameStep = step === lastStepIndex;
   const showTemplates = kind === 'templates' && !isNameStep;
   const nameInvalid = isNameStep && componentName.trim() === '';
-  const copy = WIZARD_COPY[kind];
+  const copyKey = COPY_KEY[kind];
 
   const validateCurrentStep = (): boolean => {
     if (kind === 'crud-set' && !isNameStep) {
@@ -138,7 +130,7 @@ export const CreateComponentWizardDialog: React.FC<CreateComponentWizardDialogPr
     }
     if (kind === 'templates' && !isNameStep) {
       if (!selectedPresetId) {
-        setValidationError('Pick a template before continuing.');
+        setValidationError(t('designer.createWizard.templateRequired'));
         return false;
       }
       setValidationError(null);
@@ -152,7 +144,7 @@ export const CreateComponentWizardDialog: React.FC<CreateComponentWizardDialogPr
   const collectIdentity = (): CreateComponentIdentity | null => {
     const name = componentName.trim();
     if (!name) {
-      setValidationError('Component name is required.');
+      setValidationError(t('designer.draft.nameRequired'));
       return null;
     }
     return {
@@ -161,7 +153,22 @@ export const CreateComponentWizardDialog: React.FC<CreateComponentWizardDialogPr
     };
   };
 
-  const handleCreate = () => {
+  const submit = async (result: CreateComponentWizardResult) => {
+    setValidationError(null);
+    setIsSubmitting(true);
+    try {
+      await onComplete(result);
+    } catch (error) {
+      setValidationError(formatDeleteErrorMessage(error, t, 'designer.createWizard.createFailed'));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCreate = async () => {
+    if (isSubmitting) {
+      return;
+    }
     const identity = collectIdentity();
     if (!identity) {
       return;
@@ -169,11 +176,11 @@ export const CreateComponentWizardDialog: React.FC<CreateComponentWizardDialogPr
 
     if (kind === 'templates') {
       if (!selectedPresetId) {
-        setValidationError('Pick a template before creating.');
+        setValidationError(t('designer.createWizard.templateRequired'));
         setStep(0);
         return;
       }
-      onComplete({ kind: 'templates', presetId: selectedPresetId, identity });
+      await submit({ kind: 'templates', presetId: selectedPresetId, identity });
       return;
     }
     if (kind === 'crud-set') {
@@ -181,11 +188,11 @@ export const CreateComponentWizardDialog: React.FC<CreateComponentWizardDialogPr
       if (!spec) {
         return;
       }
-      onComplete({ kind: 'crud-set', spec, identity });
+      await submit({ kind: 'crud-set', spec, identity });
       return;
     }
 
-    onComplete({ kind: 'empty', identity });
+    await submit({ kind: 'empty', identity });
   };
 
   const canFinish = !nameInvalid && (kind !== 'templates' || Boolean(selectedPresetId));
@@ -197,33 +204,30 @@ export const CreateComponentWizardDialog: React.FC<CreateComponentWizardDialogPr
   return (
     <StepWizardShell
       size="maximized"
-      title={copy.title}
+      title={t(`${copyKey}.title`)}
       titleIcon={Plus}
-      subtitle={copy.subtitle}
+      subtitle={t(`${copyKey}.subtitle`)}
       steps={steps}
+      isBusy={isSubmitting}
+      {...(isPhone && kind === 'crud-set' ? { marker: 'number' as const, showStepLabels: false } : {})}
       step={step}
       onStepChange={(next) => {
         setValidationError(null);
         setStep(next);
       }}
       onClose={onClose}
-      onBackdropClick={onClose}
       onNext={() => validateCurrentStep()}
       canMoveNext={step < lastStepIndex}
       canActivateStep={(index) => index <= step}
       bodyInnerClassName={showTemplates ? '!overflow-hidden flex flex-col min-h-0' : undefined}
       finalStepAction={{
-        label: 'Create',
-        icon: <Plus className="h-3.5 w-3.5" strokeWidth={2} />,
+        label: t('actions.create'),
+        icon: <Plus className="h-3.5 w-3.5" aria-hidden />,
         onClick: handleCreate,
         disabled: !canFinish,
       }}
     >
-      {validationError ? (
-        <div className="mb-3 shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-          {validationError}
-        </div>
-      ) : null}
+      <WizardStepError message={validationError} />
 
       {showTemplates ? (
         <CreateTemplatesStep
@@ -238,32 +242,36 @@ export const CreateComponentWizardDialog: React.FC<CreateComponentWizardDialogPr
       ) : null}
 
       {kind === 'crud-set' ? (
-        <div className={isNameStep ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}>
+        <div className={isNameStep ? 'empty:hidden' : 'flex min-h-0 flex-1 flex-col'}>
           <CreateCrudSetWizardSteps ref={crudSetRef} open={open} visibleStep={step} />
         </div>
       ) : null}
 
       {isNameStep ? (
-        <FormSection title="Identity" ink="accent">
-          <FormField label="Component Name" required error={nameInvalid ? 'Component name is required.' : undefined}>
+        <FormSection title={t('designer.createWizard.identity')}>
+          <FormField label={t('designer.draft.nameLabel')} required>
             <UiInput
               size="sm"
               autoDir={false}
               value={componentName}
               onChange={(event) => setComponentName(sanitizeDesignerComponentNameInput(event.target.value))}
-              ariaLabel="Component name"
-              placeholder="e.g. order-summary"
+              ariaLabel={t('designer.draft.nameLabel')}
+              disabled={isSubmitting}
+              dir="ltr"
+              placeholder="order-summary"
             />
+            <p className={`ps-[4px] pt-1 text-xs ${TEXT_MUTED_CLASS}`}>{t('designer.createWizard.nameHint')}</p>
           </FormField>
-          <FormField label="Type" required>
+          <FormField label={t('designer.catalog.kind.label')} required>
             <UiSelect
               size="sm"
-              ariaLabel="Type"
+              ariaLabel={t('designer.catalog.kind.label')}
+              disabled={isSubmitting}
               value={catalogKind}
               onChange={(event) => setCatalogKind(parseCatalogKind(event.target.value))}
             >
               {CATALOG_OPERATOR_KIND_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
+                <option key={option.value} value={option.value}>{t(CATALOG_KIND_KEYS[option.value])}</option>
               ))}
             </UiSelect>
           </FormField>

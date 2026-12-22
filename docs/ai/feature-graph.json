@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "generatedAt": "2026-12-19T02:04:34.788Z",
+  "generatedAt": "2026-12-21T13:25:40.546Z",
   "source": {
     "navigation": "src/config/platform-registry/navigation/studio.json",
     "pageModulesDir": "src/config/platform-registry/page-modules"
@@ -593,35 +593,6 @@
       "notes": null
     },
     {
-      "pageKey": "my-workbooks",
-      "label": "my-workbooks",
-      "menuGroup": null,
-      "routePattern": "my-workbooks",
-      "inStudioMenu": false,
-      "ui": {
-        "pageModule": "src/config/platform-registry/page-modules/my-workbooks.json",
-        "loaderRef": "core:MyWorkbooks",
-        "page": "src/features/workbooks/MyWorkbooksPage.tsx",
-        "feature": "src/features/workbooks/",
-        "domain": null,
-        "workspace": "WorkbooksWorkspace"
-      },
-      "api": {
-        "routes": [
-          "src/server/routes/workbooks.routes.ts"
-        ],
-        "apiPrefixes": [
-          "/api/workbooks"
-        ],
-        "contracts": "src/shared/api/contracts/workbooks/",
-        "services": [
-          "src/server/services/workbooks/"
-        ]
-      },
-      "tests": "src/features/workbooks/__tests__/",
-      "notes": null
-    },
-    {
       "pageKey": "organization-chart",
       "label": "organization-chart",
       "menuGroup": null,
@@ -858,7 +829,7 @@
         "contracts": "src/shared/api/contracts/scheduler/",
         "services": []
       },
-      "tests": null,
+      "tests": "src/features/scheduled-tasks/__tests__/",
       "notes": null
     },
     {
@@ -1082,35 +1053,6 @@
         ]
       },
       "tests": "src/features/users/__tests__/",
-      "notes": null
-    },
-    {
-      "pageKey": "workbooks",
-      "label": "Workbooks",
-      "menuGroup": "Records",
-      "routePattern": "workbooks",
-      "inStudioMenu": true,
-      "ui": {
-        "pageModule": "src/config/platform-registry/page-modules/workbooks.json",
-        "loaderRef": "core:Workbooks",
-        "page": "src/features/workbooks/WorkbooksPage.tsx",
-        "feature": "src/features/workbooks/",
-        "domain": null,
-        "workspace": "WorkbooksWorkspace"
-      },
-      "api": {
-        "routes": [
-          "src/server/routes/workbooks.routes.ts"
-        ],
-        "apiPrefixes": [
-          "/api/workbooks"
-        ],
-        "contracts": "src/shared/api/contracts/workbooks/",
-        "services": [
-          "src/server/services/workbooks/"
-        ]
-      },
-      "tests": "src/features/workbooks/__tests__/",
       "notes": null
     },
     {

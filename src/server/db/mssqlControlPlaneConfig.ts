@@ -45,7 +45,8 @@ export const buildMssqlConfigFromControlPlaneUrl = (url: string): MssqlConfig =>
       min: pool.min,
       idleTimeoutMillis: pool.idle,
       acquireTimeoutMillis: pool.acquire,
-      evictionRunIntervalMillis: pool.evict,
+      // tarn's name for the idle check interval; it throws on any option it does not know
+      reapIntervalMillis: pool.evict,
     },
   };
 };

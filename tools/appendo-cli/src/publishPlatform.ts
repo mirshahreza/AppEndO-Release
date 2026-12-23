@@ -198,7 +198,8 @@ function runtimeDependencies(sourceRoot: string): Record<string, string> {
     const pkg = JSON.parse(fs.readFileSync(path.join(sourceRoot, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> };
     const deps: Record<string, string> = {};
     for (const [name, range] of Object.entries(pkg.dependencies ?? {})) {
-      if (!/^[~^]?\d/.test(range) && range !== '*') continue;
+      // Left out: `file:` shims, which exist only in this repo. An `npm:` alias is a registry package the server requires.
+      if (!/^(npm:.+@)?[~^]?\d/.test(range) && range !== '*') continue;
       deps[name] = range;
     }
     if (!deps.esbuild) deps.esbuild = fallback.esbuild;

@@ -139,7 +139,11 @@ describe('publish platform', () => {
     fs.writeFileSync(path.join(source, 'sdk/ui/src/index.ts'), 'export const ui = 1;\n');
     fs.mkdirSync(path.join(source, 'sdk/cli/src'), { recursive: true });
     fs.writeFileSync(path.join(source, 'sdk/cli/src/main.ts'), 'export {}\n');
-    fs.writeFileSync(path.join(source, 'package.json'), JSON.stringify({ dependencies: { esbuild: '^0.28.2' } }));
+    fs.writeFileSync(path.join(source, 'package.json'), JSON.stringify({ dependencies: {
+      esbuild: '^0.28.2',
+      'typescript-api': 'npm:typescript@~6.0.3',
+      'local-shim': 'file:./tools/local-shim',
+    } }));
     fs.mkdirSync(path.join(source, 'dist'), { recursive: true });
     fs.writeFileSync(path.join(source, 'dist/server.cjs'), 'start\n');
     fs.mkdirSync(path.join(source, 'dist/notes'), { recursive: true });
@@ -149,6 +153,9 @@ describe('publish platform', () => {
     const stage = path.join(root, 'stage-ok');
     stagePlatformPackage(source, stage, '0.0.25');
     expect(fs.existsSync(path.join(stage, 'bin/appendo-platform.mjs'))).toBe(true);
+    // The server requires an aliased package by its alias; without it the published platform does not start.
+    expect((JSON.parse(fs.readFileSync(path.join(stage, 'package.json'), 'utf8')) as { dependencies: unknown }).dependencies)
+      .toEqual({ esbuild: '^0.28.2', 'typescript-api': 'npm:typescript@~6.0.3' });
     expect(fs.existsSync(path.join(stage, 'host/appendo-host.d.ts'))).toBe(true);
     expect(fs.existsSync(path.join(stage, 'src'))).toBe(false);
     fs.rmSync(root, { recursive: true, force: true });

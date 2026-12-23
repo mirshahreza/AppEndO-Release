@@ -5,6 +5,7 @@ import path from 'node:path';
 import AdmZip from 'adm-zip';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { computePackageArtifactHashFromZip } from '../../../src/core/packages/packageArtifactHash';
+import { buildPackageZipBuffer } from '../../../src/core/packages/testkit/packageZipBuilder';
 import { validateManifest } from '../../../src/core/packages/PackageManifestValidator';
 import { stagePlatformAgentKit } from '../src/publishPlatform';
 
@@ -195,6 +196,55 @@ describe('appendo-platform pack public UI modules', () => {
     const bad = spawnSync(process.execPath, [stagedBin, 'pack', '--package', pkg], { encoding: 'utf8' });
     expect(bad.status).not.toBe(0);
     expect(bad.stderr).toContain('demo-missing');
+    fs.rmSync(pkg, { recursive: true, force: true });
+  }, 120_000);
+
+  it('ships the operations catalog with its texts, checks them as install does, and refuses a field it does not ship', () => {
+    const pkg = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-pack-catalog-'));
+    const repo = {
+      id: 'demo',
+      name: 'Demo',
+      version: '1.0.0',
+      requiredAppVersion: '>=0.0.1',
+      serverModules: [{ id: 'main', source: 'server/main.ts' }],
+      cultureDir: 'culture',
+      cultureKeys: ['us', 'ir', 'iq'].map((bundleId) => ({ source: `culture/${bundleId}.json`, bundleId })),
+      apiCatalog: 'api-catalog/operations.json',
+    };
+    const pack = (manifest: Record<string, unknown>) => {
+      write(path.join(pkg, 'appendo.package.json'), JSON.stringify(manifest));
+      return spawnSync(process.execPath, [stagedBin, 'pack', '--package', pkg], { encoding: 'utf8' });
+    };
+    const sample = new AdmZip(buildPackageZipBuffer({ packageId: 'demo', name: 'Demo', version: '1.0.0', uiRoutes: [], apiCatalog: {} }));
+    for (const entry of ['culture/us.json', 'culture/ir.json', 'culture/iq.json', 'api-catalog/operations.json']) {
+      write(path.join(pkg, entry), sample.readAsText(entry));
+    }
+    write(path.join(pkg, 'server/main.ts'), 'export function mount(): void {}');
+
+    const ok = pack(repo);
+    expect(ok.status, ok.stderr).toBe(0);
+    const zip = new AdmZip(path.join(pkg, 'dist/demo-1.0.0.zip'));
+    const manifest = JSON.parse(zip.readAsText('package.json'));
+    expect(validateManifest(manifest).errors).toEqual([]);
+    expect(manifest.capabilities.api_catalog).toEqual([{ entry: 'api-catalog/operations.json' }]);
+    expect(manifest.capabilities.culture_keys).toEqual(['us', 'ir', 'iq'].map((bundleId) => ({ entry: `culture/${bundleId}.json`, bundleId })));
+    expect(JSON.parse(zip.readAsText('api-catalog/operations.json'))).toEqual(JSON.parse(sample.readAsText('api-catalog/operations.json')));
+    expect(zip.getEntries().filter((entry) => entry.entryName.startsWith('culture/'))).toHaveLength(3);
+    expect(manifest.integrity.artifactHash).toBe(computePackageArtifactHashFromZip(zip));
+
+    write(path.join(pkg, 'other/ir.json'), '{"demo.title":"نمونه"}');
+    const clash = pack({ ...repo, cultureKeys: [{ source: 'other/ir.json', bundleId: 'ir' }] });
+    expect(clash.status).not.toBe(0);
+    expect(clash.stderr).toContain('culture/ir.json');
+
+    write(path.join(pkg, 'culture/ir.json'), '{}');
+    const undescribed = pack(repo);
+    expect(undescribed.status).not.toBe(0);
+    expect(undescribed.stderr).toContain('demo.echo');
+
+    const unknown = pack({ ...repo, navigationPatches: [] });
+    expect(unknown.status).not.toBe(0);
+    expect(unknown.stderr).toContain('"navigationPatches"');
     fs.rmSync(pkg, { recursive: true, force: true });
   }, 120_000);
 });

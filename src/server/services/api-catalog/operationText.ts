@@ -32,6 +32,15 @@ export const resolveOperationText = (key: string, cultureId: string): string | u
   return all[cultureId]?.[key] ?? all.us?.[key];
 };
 
+/** Words (phrases, one per line) that mark a question about a number, and the filler around them, in every culture. */
+export const countQuestionPhrases = (): { count: string[]; filler: string[] } => {
+  const all = getBundles();
+  const phrases = (key: string) => OPERATION_TEXT_CULTURES.flatMap((cultureId) => (all[cultureId]?.[key] ?? '').split('\n'))
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return { count: phrases('apiCatalog.search.countWords'), filler: phrases('apiCatalog.search.fillerWords') };
+};
+
 type OperationTextSource = Pick<OperationDefinition, 'titleKey' | 'examplesKey' | 'texts'>;
 
 const inlineText = (texts: OperationInlineTexts, cultureId: string, part: 'title' | 'examples'): string | undefined => (

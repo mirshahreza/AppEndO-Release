@@ -1,7 +1,5 @@
 import { hashPassword } from '../../utils/bcryptAsync';
 import {
-  deleteUser,
-  deleteUserProfile,
   findUserId,
   findUserIdBuiltin,
   findUserIdEmailUsername,
@@ -30,6 +28,7 @@ import {
   assertPersonTypeCodeUnchanged,
 } from '../../utils/profilePersonTypeGuard';
 import { normalizeRolesInput, toOptionalTrimmed } from '../../utils/usersHelpers';
+import { deleteUserWithData } from './deleteUserData.service';
 import { actorId } from './shared';
 import { upsertUserProfile } from './userProfile.service';
 import { invalidateSessionContextIfProfileFieldsChanged } from '../attributes/profileInvalidation';
@@ -208,8 +207,7 @@ export async function deleteUserRecord(userId: number) {
     throw new HttpError(400, 'Built-in users cannot be deleted.');
   }
 
-  await deleteUserProfile(userId);
-  await deleteUser(userId);
+  await deleteUserWithData(userId);
   const policy = await resolveFunctionChangeReason('DELETE', '/api/users/:id', USERS_PROFILE_CHANGE_REASON);
   await emitUserDeletedHistory(userId, policy);
 

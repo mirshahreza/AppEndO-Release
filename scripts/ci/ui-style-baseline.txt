@@ -6,7 +6,7 @@ font-medium	src/components/ai/VibeProposalPanel.tsx	3
 font-medium	src/components/endo-panel/AgentProgressDetails.tsx	5
 font-medium	src/components/endo-panel/ChatContextResources.tsx	2
 font-medium	src/components/endo-panel/ChatHistoryPanel.tsx	1
-font-medium	src/components/endo-panel/ChatMessageRow.tsx	2
+font-medium	src/components/endo-panel/ChatMessageRow.tsx	1
 font-medium	src/components/endo-panel/endoPanelAttachments.tsx	1
 font-medium	src/components/endo-panel/endoPanelChrome.tsx	2
 font-medium	src/components/ui/BaseTreeGrid.tsx	2
@@ -199,7 +199,7 @@ neutral-literal	src/components/auth/AuthPublicShell.tsx	7
 neutral-literal	src/components/endo-panel/AgentProgressDetails.tsx	24
 neutral-literal	src/components/endo-panel/ChatContextResources.tsx	1
 neutral-literal	src/components/endo-panel/ChatHistoryPanel.tsx	6
-neutral-literal	src/components/endo-panel/ChatMessageRow.tsx	11
+neutral-literal	src/components/endo-panel/ChatMessageRow.tsx	7
 neutral-literal	src/components/endo-panel/endoPanelAttachments.tsx	5
 neutral-literal	src/components/endo-panel/endoPanelChrome.tsx	25
 neutral-literal	src/components/endo-panel/endoPanelTokens.tsx	1
@@ -1236,7 +1236,7 @@ text-arbitrary-px	src/components/ai/VibeProposalPanel.tsx	12
 text-arbitrary-px	src/components/endo-panel/AgentProgressDetails.tsx	9
 text-arbitrary-px	src/components/endo-panel/ChatContextResources.tsx	2
 text-arbitrary-px	src/components/endo-panel/ChatHistoryPanel.tsx	1
-text-arbitrary-px	src/components/endo-panel/ChatMessageRow.tsx	7
+text-arbitrary-px	src/components/endo-panel/ChatMessageRow.tsx	5
 text-arbitrary-px	src/components/endo-panel/endoPanelAttachments.tsx	1
 text-arbitrary-px	src/components/endo-panel/endoPanelChrome.tsx	3
 text-arbitrary-px	src/components/profile/profileDrawerUi.tsx	2
@@ -1342,7 +1342,7 @@ text-arbitrary-px	src/features/data-studio/components/EdgeModelModelerSidePanel.
 text-arbitrary-px	src/features/data-studio/components/EdgeModelModelerStorySection.tsx	1
 text-arbitrary-px	src/features/data-studio/components/EdgeModelModelerWorkspace.tsx	2
 text-arbitrary-px	src/features/data-studio/components/EdgeSchemaRelationsDiagram.tsx	5
-text-arbitrary-px	src/features/endo/components/AgentActivityFeed.tsx	5
+text-arbitrary-px	src/features/endo/components/AgentActivityFeed.tsx	4
 text-arbitrary-px	src/features/endo/components/AgentTodoListWidget.tsx	2
 text-arbitrary-px	src/features/endo/components/ChangeGraphPanel.tsx	5
 text-arbitrary-px	src/features/endo/components/ChatDataResultTable.tsx	3

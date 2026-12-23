@@ -17,6 +17,11 @@ export type ChatDataResultToolStep = {
 
 type ResultRow = { rowKey: number; values: Record<string, unknown> };
 
+/** The chat panel is narrow: columns keep a readable width and the table scrolls sideways. */
+const COLUMN_WIDTH_PX = 140;
+
+const isEmptyCell = (value: unknown): boolean => value === null || value === undefined || value === '';
+
 const cellText = (value: unknown): string => {
   if (value === null || value === undefined) return '';
   if (typeof value === 'object') return JSON.stringify(value);
@@ -30,13 +35,17 @@ const ResultTable: React.FC<{ attachment: ToolResultTableAttachment }> = ({ atta
     [attachment.rows],
   );
   const columns = useMemo<Array<AppTableGridColumnDef<ResultRow>>>(
-    () => attachment.columns.map((column) => ({
-      id: column,
-      label: column,
-      textDirection: 'ltr',
-      renderCell: (row) => cellText(row.values[column]),
-    })),
-    [attachment.columns],
+    () => attachment.columns
+      .filter((column) => shownRows.length === 0 || shownRows.some((row) => !isEmptyCell(row.values[column])))
+      .map((column) => ({
+        id: column,
+        label: column,
+        width: COLUMN_WIDTH_PX,
+        minWidth: COLUMN_WIDTH_PX,
+        textDirection: 'ltr',
+        renderCell: (row) => cellText(row.values[column]),
+      })),
+    [attachment.columns, shownRows],
   );
   const cut = attachment.truncated || attachment.rows.length > shownRows.length;
 
@@ -54,6 +63,7 @@ const ResultTable: React.FC<{ attachment: ToolResultTableAttachment }> = ({ atta
             size="xs"
             ariaLabel={t('endo.dataResult.title')}
             scrollOwner="panel"
+            presentation="table-scroll"
             stickyHeader={false}
             columns={columns}
             rows={shownRows}

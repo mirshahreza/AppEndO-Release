@@ -3983,7 +3983,7 @@ const bundle: Record<string, string> = {
   'apiCatalog.ops.core.users.create.title': "ایجاد کاربر",
   'apiCatalog.ops.core.users.delete.examples': "کاربر علی را حذف کن\nاین حساب را پاک کن",
   'apiCatalog.ops.core.users.delete.title': "حذف کاربر",
-  'apiCatalog.ops.core.users.list.examples': "کاربر علی را پیدا کن\nفهرست همه کاربران\nچه کسی نقش ویرایشگر دارد",
+  'apiCatalog.ops.core.users.list.examples': "کاربر علی را پیدا کن\nفهرست همه کاربران\nچه کسی نقش ویرایشگر دارد\nچند کاربر فعال در سیستم داریم",
   'apiCatalog.ops.core.users.list.title': "فهرست کاربران",
   'apiCatalog.ops.core.users.lock.examples': "حساب علی را قفل کن\nاین کاربر را مسدود کن\nجلوی ورود کاربر را بگیر",
   'apiCatalog.ops.core.users.lock.title': "قفل کردن کاربر",
@@ -12104,6 +12104,13 @@ const bundle: Record<string, string> = {
   'settings.mcp.inbound.who.everyone': "همه",
   'settings.mcp.inbound.who.hint': "هر شخص کلید برنامه‌ی خودش را در پنل گفتگو، بخش «سپرده به دستیار»، می‌سازد. برنامه بیشتر از همان شخص اجازه ندارد.",
   'settings.mcp.inbound.who.label': "چه کسانی برنامه وصل کنند",
+  'apiCatalog.search.countWords': "چند\nچندتا\nچند تا\nتعداد\nچه تعداد\nشمار",
+  'apiCatalog.search.fillerWords': "داریم\nدارد\nداره\nهست\nهستند\nوجود دارد\nدر\nسامانه\nسیستم",
+  'sharedUi.datePicker.time': "ساعت",
+  'sharedUi.unsavedClose.cancel': "ادامهٔ ویرایش",
+  'sharedUi.unsavedClose.confirm': "بستن بدون ذخیره",
+  'sharedUi.unsavedClose.message': "تغییرهای شما ذخیره نشده‌اند. اگر الان ببندید از بین می‌روند.",
+  'sharedUi.unsavedClose.title': "بدون ذخیره بسته شود؟",
 };
 
 export default bundle;

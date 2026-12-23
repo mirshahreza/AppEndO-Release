@@ -1,5 +1,5 @@
 import React from 'react';
-import { SquarePen } from 'lucide-react';
+import { LogOut, SquarePen } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import type { PlatformRouteBinding, PlatformRuntimeConfig } from '../../shared/api/contracts/platform/types';
@@ -14,6 +14,8 @@ import { lookupEmbeddedEnglish } from '../../core/culture/embeddedTranslationBun
 import { resolveNavLabel } from '../../core/culture/cultureShellKeys';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { NavigationIcon } from '../../shared/lib/navigationIcons/NavigationIcon';
+import { EditorCloseGuardProvider, useEditorCloseGuard } from '../../shared/context/EditorCloseGuardContext';
+import { ConfirmDialogShell } from '../../shared/ui/ConfirmDialogShell';
 import { CreateEditModalShell } from '../../shared/ui/CreateEditModalShell';
 import { DynamicOutlet } from './DynamicOutlet';
 import { resolveRouteBindingForPortalRemainder } from './platformConfigHelpers';
@@ -94,6 +96,8 @@ export const ProductPortalEditorDialog: React.FC<{
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const t = useOptionalCultureT();
+  const { setUnsaved, hasUnsavedChanges } = useEditorCloseGuard();
+  const [confirmingClose, setConfirmingClose] = React.useState(false);
   const title = resolveProductPortalEditorDialogTitle({
     pageKey: binding.pageKey,
     pathname,
@@ -110,11 +114,24 @@ export const ProductPortalEditorDialog: React.FC<{
       )}
       ariaLabel={title}
       size="maximized"
-      onClose={() => navigate(listPath)}
+      onClose={() => (hasUnsavedChanges() ? setConfirmingClose(true) : navigate(listPath))}
       feedbackSurfacePageKey={binding.pageKey}
       bodyClassName="flex min-h-0 flex-1 flex-col p-0"
     >
-      <DynamicOutlet binding={binding} />
+      <EditorCloseGuardProvider value={setUnsaved}>
+        <DynamicOutlet binding={binding} />
+      </EditorCloseGuardProvider>
+      <ConfirmDialogShell
+        open={confirmingClose}
+        title={t('sharedUi.unsavedClose.title')}
+        confirmLabel={t('sharedUi.unsavedClose.confirm')}
+        confirmIcon={<LogOut className="h-3.5 w-3.5 rtl:-scale-x-100" />}
+        cancelLabel={t('sharedUi.unsavedClose.cancel')}
+        onClose={() => setConfirmingClose(false)}
+        onConfirm={() => navigate(listPath)}
+      >
+        {t('sharedUi.unsavedClose.message')}
+      </ConfirmDialogShell>
     </CreateEditModalShell>
   );
 };

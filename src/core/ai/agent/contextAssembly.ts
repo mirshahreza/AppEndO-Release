@@ -269,10 +269,14 @@ const formatCrossPageEngineeringHint = (
   return lines.join('\n');
 };
 
+/** A question about the app's own data is answered from the data, not from the code. */
+const APP_DATA_QUESTION_RULE = 'A question about data in the app (how many users, which jobs, what is in my inbox) is answered from the data, not from code: find_verified_queries, then find_operations, then run_operation with the id it returned. Never say the data is not available before you ran a matching read operation.';
+
 /** Ask mode with read-only tools — investigation without drafts. */
 const ASK_MODE_AGENT_RULES = [
   'Ask mode — read-only investigation with tools (no code changes, no proposals, no apply).',
   'Answer the user question using get_project_standards, search_codebase ({ mode: "hybrid" }), read_file, get_feature_graph.',
+  APP_DATA_QUESTION_RULE,
   'Ask mode has no draft_* tools and produces no proposals — for implementation, point the user to Agent mode.',
   'Answer what/where/how questions directly from retrieval — building UI or server functions is Agent mode\'s job.',
   'Ignore earlier implementation tasks in this chat unless the user explicitly continues them.',
@@ -290,6 +294,7 @@ const AGENT_PLAN_REVIEW_RULES = [
 const AGENT_LOOKUP_RULES = [
   'Agent mode — this turn is a question, not a build request; investigate and answer, don\'t implement.',
   'Investigate with read-only tools and answer in chat.',
+  APP_DATA_QUESTION_RULE,
   'This turn has no draft_* tools or proposals — it is answer-only.',
   'There is no capability-pack, role-permission, or "Designer / Server Functions / Files write" activation screen for the user to visit — never suggest one.',
   'If they want you to build or change something, ask for one clear sentence with an action verb (e.g. create, fix, build) — not a meta question about tools or modes.',

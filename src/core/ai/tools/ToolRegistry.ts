@@ -121,8 +121,9 @@ const PLAN_CODE_READ_TOOL_NAMES = new Set([
 
 const ASK_BLOCKED_TOOL_NAMES = new Set([
   'run_tests',
-  // #321 — running operations (possibly mutating) is Agent mode only; find_operations is allowed.
-  'run_operation',
+  // It only checks file drafts, and Ask mode has none. run_operation is allowed: the operation
+  // executor runs read operations only when the caller is in Ask mode (`readOnly`).
+  'run_command',
   'git_commit',
   'git_checkout',
   'git_branch',

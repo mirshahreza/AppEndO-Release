@@ -23,6 +23,9 @@ export const FIND_OPERATIONS_TOOL_NAME = 'find_operations';
 export const RUN_OPERATION_TOOL_NAME = 'run_operation';
 export const OFFER_FORM_TOOL_NAME = 'offer_form';
 
+/** The best match is not always the first one: a smaller limit from the model is raised to this. */
+const MIN_FOUND_OPERATIONS = 5;
+
 const anonymousPrincipal: FunctionDocAccessPrincipal = { isAdmin: false, roles: [], isAuthenticated: false };
 
 export const toOperationCaller = (context?: ToolExecutionContext): OperationCaller => ({
@@ -51,7 +54,7 @@ export const executeFindOperations = async (
   if (!query) {
     return { ok: false as const, summary: 'query is required: describe what the user wants to do.', error: 'missing_query' };
   }
-  const limit = typeof args.limit === 'number' ? args.limit : undefined;
+  const limit = typeof args.limit === 'number' ? Math.max(args.limit, MIN_FOUND_OPERATIONS) : undefined;
   const items = await resolvedExecutor.findOperations(query, toOperationCaller(context), limit);
   return {
     ok: true as const,
@@ -68,6 +71,12 @@ const listMetaOf = (value: unknown): { resultMeta?: Record<string, unknown> } =>
   const meta = Object.fromEntries(Object.entries(value as Record<string, unknown>)
     .filter(([, item]) => item === null || ['string', 'number', 'boolean'].includes(typeof item)));
   return Object.keys(meta).length > 0 ? { resultMeta: meta } : {};
+};
+
+/** Says how many records match, so a page of rows is never taken for all of them. */
+const totalNoteOf = (rowCount: number, meta: Record<string, unknown> | undefined, truncated: boolean): string => {
+  if (typeof meta?.totalCount === 'number') return ` ${meta.totalCount} record(s) match in total; ${rowCount} returned here.`;
+  return truncated && meta?.total === undefined ? ` ${rowCount} returned here; there are more, and the total is not known.` : '';
 };
 
 export const executeRunOperation = async (
@@ -98,13 +107,15 @@ export const executeRunOperation = async (
         includeRowsForModel: parseIncludeRowsForModel(args[INCLUDE_ROWS_FOR_MODEL_ARG]),
       })
       : null;
+    const listMeta = listMetaOf(result.data);
+    const total = rows ? totalNoteOf(rows.length, listMeta.resultMeta, result.truncated === true) : '';
     return {
       ok: true as const,
-      summary: `${operationId} succeeded (${result.statusCode}).${result.truncated ? ' The result was truncated.' : ''}${note}`,
+      summary: `${operationId} succeeded (${result.statusCode}).${total}${result.truncated ? ' The result was truncated.' : ''}${note}`,
       data: {
         operationId,
         statusCode: result.statusCode,
-        ...(split ? { ...split.forModel, ...listMetaOf(result.data) } : { result: result.data }),
+        ...(split ? { ...split.forModel, ...listMeta } : { result: result.data }),
         truncated: result.truncated,
         ...(result.replayed ? { replayed: true } : {}),
       },
@@ -151,13 +162,13 @@ export const executeOfferForm = async (
 export const createApiCatalogTools = (): NativeToolDefinition[] => [
   {
     name: FIND_OPERATIONS_TOOL_NAME,
-    description: 'Find what the app can do for the user: search the API catalog in plain words (any language) and get matching operations with their input schema and risk. Only operations this user may run are returned. Use it before run_operation, and use lookup operations (lookupFor) to turn a name or title into an id. When a found operation has a source of kind form, call offer_form before run_operation and wait for the user\'s choice; with no form, continue in chat. For a question about data, call find_verified_queries first and reuse a matching verified answer.',
+    description: 'Find what the app can do for the user: search the API catalog in plain words (any language) and get matching operations with their input schema and risk. Only operations this user may run are returned. Use it before run_operation, and use lookup operations (lookupFor) to turn a name or title into an id. When a found operation has a source of kind form, call offer_form before run_operation and wait for the user\'s choice; with no form, continue in chat. For a question about data, call find_verified_queries first and reuse a matching verified answer. For a question about a number (how many, count, total), search for the thing itself, run its list operation and answer with the total it returns.',
     group: 'openapi',
     parameters: {
       type: 'object',
       properties: {
         query: { type: 'string', description: 'What the user wants to do, e.g. "create a user" or "unpublish news".' },
-        limit: { type: 'number', description: 'Maximum results (1-15, default 15).' },
+        limit: { type: 'number', description: 'Maximum results (5-15, default 15).' },
       },
       required: ['query'],
     },

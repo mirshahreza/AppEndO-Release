@@ -18,6 +18,8 @@ type AgentActivityStep = {
 type AgentActivityFeedProps = {
   steps?: AgentActivityStep[];
   thinking?: string;
+  /** Technical remarks about the run (turn profile, routing), listed above the steps. */
+  notes?: string[];
   isActive?: boolean;
   defaultExpanded?: boolean;
   copyStepsText?: string;
@@ -48,6 +50,7 @@ const summarizeSteps = (steps: AgentActivityStep[], t: Translate): string => {
 export const AgentActivityFeed = ({
   steps = [],
   thinking,
+  notes = [],
   isActive = false,
   defaultExpanded,
   copyStepsText,
@@ -59,7 +62,7 @@ export const AgentActivityFeed = ({
   const [copyFeedbackVisible, setCopyFeedbackVisible] = useState(false);
   const copyFeedbackTimerRef = useRef<number | null>(null);
   const hasSteps = steps.length > 0;
-  const hasExpandableDetails = Boolean(thinking) || hasSteps;
+  const hasExpandableDetails = Boolean(thinking) || hasSteps || notes.length > 0;
   const canCopySteps = Boolean(copyStepsText?.trim()) && !isRunning && hasSteps;
   const showExpanded = expanded;
 
@@ -151,14 +154,15 @@ export const AgentActivityFeed = ({
       ) : null}
 
       {showExpanded && hasExpandableDetails ? (
-        <ol className="mt-1.5 space-y-1 border-s border-slate-200 ps-2.5">
+        <ol className="mt-1.5 space-y-1 border-s border-slate-200 ps-2.5 text-[10px] leading-relaxed">
+          {notes.map((note) => <li key={note}>{note}</li>)}
           {thinking && isRunning ? (
-            <li className="text-[10px] leading-relaxed text-amber-700">{thinking}</li>
+            <li className="text-amber-700">{thinking}</li>
           ) : null}
           {steps.map((step) => {
             const title = step.activityTitle || step.name;
             return (
-              <li key={step.id} className="flex items-start gap-1.5 text-[10px] leading-relaxed">
+              <li key={step.id} className="flex items-start gap-1.5">
                 {step.status === 'running' ? (
                   <Loader2 className="mt-0.5 h-3 w-3 shrink-0 animate-spin text-cyan-600" />
                 ) : step.status === 'error' || step.result?.ok === false ? (

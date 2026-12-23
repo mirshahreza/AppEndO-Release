@@ -169,3 +169,17 @@ describe('wave 1 composite operations', () => {
     });
   });
 });
+
+describe('counting users (core.users.list)', () => {
+  it('sends the active filter to the route and returns the total', async () => {
+    const calls: DispatchRequest[] = [];
+    const result = await runOperation(op('core.users.list'), { locked: false, pageSize: 1 }, {
+      dispatch: async (request) => {
+        calls.push(request);
+        return { statusCode: 200, body: { items: [], totalCount: 7 } };
+      },
+    });
+    expect(calls).toEqual([expect.objectContaining({ method: 'GET', path: '/api/users', query: { locked: 'false', pageSize: '1' } })]);
+    expect(result.body).toMatchObject({ totalCount: 7 });
+  });
+});

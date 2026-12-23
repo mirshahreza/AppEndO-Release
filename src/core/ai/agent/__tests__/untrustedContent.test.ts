@@ -44,9 +44,17 @@ const buildRegistry = (mode: AgentMode) => {
 };
 
 describe('untrusted-content gate', () => {
-  it('allows everything until untrusted content arrives, and always in Ask mode', () => {
+  it('allows everything until untrusted content arrives, and always in Ask mode for outside content', () => {
     expect(decideUntrustedContentGate({ toolName: 'web_search', source: 'native', mode: 'agent', untrustedSources: [] })).toBe('allow');
     expect(decideUntrustedContentGate({ toolName: 'web_search', source: 'native', mode: 'ask', untrustedSources: ['fetch_url'] })).toBe('allow');
+  });
+
+  it('closes outbound tools in Ask mode once records of the app were read', () => {
+    const after = { source: 'native' as const, mode: 'ask' as const, untrustedSources: ['run_operation'] };
+    for (const toolName of ['fetch_url', 'web_search', 'screenshot_url', 'http_request']) {
+      expect(decideUntrustedContentGate({ toolName, ...after })).toBe('outbound_closed');
+    }
+    expect(decideUntrustedContentGate({ toolName: 'run_operation', ...after })).toBe('allow');
   });
 
   it('closes outbound tools and asks for unasked writes after untrusted content', () => {

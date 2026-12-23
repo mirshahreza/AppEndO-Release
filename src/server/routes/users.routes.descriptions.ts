@@ -58,19 +58,20 @@ export const setOneAttribute = (pathOf: (args: Record<string, unknown>) => strin
 export const USERS_OPERATIONS: OperationDefinition[] = [
   describe('core.users.list', {
     routes: [{ method: 'GET', path: '/api/users' }],
-    summary: 'Lists user accounts, optionally filtered by text.',
-    purpose: 'Find a user by username, email or name before changing it, or answer questions about users.',
+    summary: 'Lists user accounts, optionally filtered by text or active state.',
+    purpose: 'Find a user by username, email or name before changing it, or answer questions about users. For active users, send locked: false.',
     lookupFor: 'user',
     input: {
       type: 'object',
       properties: {
         search: { type: 'string', description: 'Text matched against username, email and name.', maxLength: 200 },
+        locked: { type: 'boolean', description: 'false: only active users (an active user is an account that is not locked); true: only locked accounts; leave out for all accounts.' },
         page: { type: 'integer', description: 'Page number, from 1.', minimum: 1 },
         pageSize: { type: 'integer', description: 'Rows per page (default 50).', minimum: 1, maximum: 100 },
       },
       additionalProperties: false,
     },
-    output: { fields: [{ name: 'items', description: 'Users: id, username, email, roles, locked.' }, { name: 'totalCount', description: 'All matches.' }] },
+    output: { fields: [{ name: 'items', description: 'Users: id, username, email, roles, locked.' }, { name: 'totalCount', description: 'Number of users that match, on all pages: the answer to how many users.' }] },
     risk: 'read',
     tags: ['idempotent'],
   }),

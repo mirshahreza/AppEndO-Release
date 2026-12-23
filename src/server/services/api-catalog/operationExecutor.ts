@@ -246,9 +246,38 @@ export const mergeApprovedArguments = (
   };
 };
 
+/** The first items of the list that fit the budget, in characters of JSON. */
+const itemsThatFit = (items: readonly unknown[], budget: number): unknown[] => {
+  const kept: unknown[] = [];
+  let used = 0;
+  for (const item of items) {
+    used += JSON.stringify(item ?? null).length + 1;
+    if (used > budget) break;
+    kept.push(item);
+  }
+  return kept;
+};
+
+/** A list too long for the chat loses its last rows, not its shape: the total next to it stays. */
+const capList = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    const kept = itemsThatFit(value, OPERATION_RESULT_MAX_CHARS - 2);
+    return kept.length > 0 ? kept : null;
+  }
+  if (!value || typeof value !== 'object') return null;
+  const lists = Object.entries(value).filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]));
+  if (lists.length !== 1) return null;
+  const [key, items] = lists[0]!;
+  const rest = JSON.stringify({ ...value, [key]: [] }).length;
+  const kept = itemsThatFit(items, OPERATION_RESULT_MAX_CHARS - rest);
+  return kept.length > 0 ? { ...value, [key]: kept } : null;
+};
+
 export const capResult = (value: unknown): { data: unknown; truncated: boolean } => {
   const serialized = JSON.stringify(value ?? null);
   if (serialized.length <= OPERATION_RESULT_MAX_CHARS) return { data: value, truncated: false };
+  const list = capList(value);
+  if (list) return { data: list, truncated: true };
   return { data: `${serialized.slice(0, OPERATION_RESULT_MAX_CHARS)}…`, truncated: true };
 };
 

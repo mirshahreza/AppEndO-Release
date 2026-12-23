@@ -1067,6 +1067,26 @@ input[type="reset"]:disabled,
 	gap: 0.5rem;
 }
 
+/* HeroUI pins the progress fill to the left edge. In a right-to-left area it starts from the right.
+   Kept here, not in UiProgress: Designer pages render the plain HeroUI ProgressBar. */
+.progress-bar .progress-bar__fill:dir(rtl) {
+  left: auto;
+  right: 0;
+}
+
+.progress-bar:not([aria-valuenow]) .progress-bar__fill:dir(rtl) {
+  animation-name: progress-bar-indeterminate-rtl;
+}
+
+@keyframes progress-bar-indeterminate-rtl {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(-350%);
+  }
+}
+
 /* Workspace document tabs: HeroUI .tabs__panel ships padding + horizontal-orientation top margin. */
 [data-workspace-tabs] [data-slot="tabs-panel"],
 [data-workspace-tabs] .tabs__panel {

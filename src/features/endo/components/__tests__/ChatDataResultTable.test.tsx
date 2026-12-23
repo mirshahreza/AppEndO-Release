@@ -41,6 +41,19 @@ describe('ChatDataResultTables', () => {
     expect(within(table).queryByText('endo.dataResult.truncated')).toBeNull();
   });
 
+  it('leaves out columns with no value in any row', () => {
+    const step = tableStep('q2');
+    step.result!.uiAttachment = {
+      ...step.result!.uiAttachment!,
+      columns: ['city', 'locked_by', 'locked'],
+      rows: [{ city: 'Tehran', locked_by: null, locked: false }, { city: 'Shiraz', locked_by: '', locked: false }],
+    };
+    render(<ChatDataResultTables toolSteps={[step]} />);
+    expect(screen.getByText('city')).toBeTruthy();
+    expect(screen.getByText('locked')).toBeTruthy();
+    expect(screen.queryByText('locked_by')).toBeNull();
+  });
+
   it('notes a truncated result, and shows nothing for steps without a table, failed or still running', () => {
     render(
       <ChatDataResultTables

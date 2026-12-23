@@ -124,6 +124,18 @@ describe('operation executor', () => {
     const big = { text: 'x'.repeat(OPERATION_RESULT_MAX_CHARS + 10) };
     expect(capResult(big).truncated).toBe(true);
   });
+
+  it('cuts a long list at whole rows and keeps the total next to it', () => {
+    const items = Array.from({ length: 50 }, (_, id) => ({ id, text: 'x'.repeat(1_000) }));
+    const capped = capResult({ success: true, items, totalCount: 100 });
+    expect(capped.truncated).toBe(true);
+    const data = capped.data as { items: unknown[]; totalCount: number };
+    expect(data.totalCount).toBe(100);
+    expect(data.items.length).toBeGreaterThan(0);
+    expect(data.items).toEqual(items.slice(0, data.items.length));
+    expect(JSON.stringify(data).length).toBeLessThanOrEqual(OPERATION_RESULT_MAX_CHARS);
+    expect(Array.isArray(capResult(items).data)).toBe(true);
+  });
 });
 
 /** #31 (decision 18) — the approval form and the missing-arguments ask. */

@@ -4,8 +4,6 @@ import { NON_SELF_DELETABLE_ROLES } from '../../../shared/api/contracts/roles/co
 
 import {
   clearLoginFailCount,
-  deleteUser,
-  deleteUserProfile,
   findAuthUserById,
   findAuthUserRecordById,
   findUserIdBuiltin,
@@ -802,15 +800,15 @@ export const deleteMyAccount = async (input: {
 
   await revokeUserRefreshTokens(userId);
 
-  await deleteUserProfile(userId);
-
-  await deleteUser(userId);
+  const { deleteUserWithData } = await import('../users/deleteUserData.service');
+  await deleteUserWithData(userId);
 
 
 
   await logAuthEvent(audit, 'DELETE_ACCOUNT', {
 
-    userId,
+    // The user is gone, so the log cannot point at them.
+    metadata: { deletedUserId: userId },
 
     email,
 

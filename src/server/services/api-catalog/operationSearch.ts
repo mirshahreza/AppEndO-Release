@@ -1,5 +1,5 @@
 import type { OperationDefinition } from './operationRegistry';
-import { OPERATION_TEXT_CULTURES, operationExamples, operationTitle } from './operationText';
+import { countQuestionPhrases, OPERATION_TEXT_CULTURES, operationExamples, operationTitle } from './operationText';
 
 /**
  * #321 R7 — find_operations ranking: BM25 over each operation's summary, purpose, id, and its
@@ -12,6 +12,8 @@ export const MAX_OPERATION_SEARCH_RESULTS = 15;
 const MIN_TERM_LENGTH = 2;
 const PREFIX_MIN_LENGTH = 3;
 const PREFIX_MATCH_WEIGHT = 0.6;
+/** A question about a number is answered by a list (its total), so lists go up. */
+const COUNT_QUESTION_LIST_BOOST = 1.6;
 const BM25_K1 = 1.2;
 const BM25_B = 0.75;
 
@@ -73,6 +75,46 @@ const prefixRelated = (left: string, right: string): boolean => (
   && (left.startsWith(right) || right.startsWith(left))
 );
 
+/** The terms without every occurrence of the phrases; longer phrases first. */
+const withoutPhrases = (terms: readonly string[], phrases: readonly string[]): string[] => {
+  let rest = [...terms];
+  const sequences = phrases.map(tokenizeSearchText).filter((item) => item.length > 0).sort((a, b) => b.length - a.length);
+  for (const sequence of sequences) {
+    const next: string[] = [];
+    for (let at = 0; at < rest.length;) {
+      if (sequence.every((term, offset) => rest[at + offset] === term)) {
+        at += sequence.length;
+      } else {
+        next.push(rest[at]!);
+        at += 1;
+      }
+    }
+    rest = next;
+  }
+  return rest;
+};
+
+/**
+ * "How many X do we have" names X and nothing else: the count words and the filler are dropped, so
+ * they do not pull in unrelated operations that happen to use them. Any other query stays as it is.
+ */
+const readQuery = (query: string): { terms: string[]; asksForCount: boolean } => {
+  const terms = tokenizeSearchText(query);
+  const { count, filler } = countQuestionPhrases();
+  const withoutCount = withoutPhrases(terms, count);
+  if (withoutCount.length === terms.length) return { terms, asksForCount: false };
+  const subject = withoutPhrases(withoutCount, filler);
+  return subject.length > 0 ? { terms: subject, asksForCount: true } : { terms, asksForCount: false };
+};
+
+const LIST_OUTPUT_FIELDS = new Set(['items', 'total', 'totalCount']);
+
+const isListOperation = (operation: OperationDefinition): boolean => operation.risk === 'read' && (
+  Boolean(operation.lookupFor)
+  || /^list/i.test(operation.id.split('.').at(-1) ?? '')
+  || (operation.output?.fields ?? []).some((field) => LIST_OUTPUT_FIELDS.has(field.name))
+);
+
 /** Ranks the given (already visible) operations for the query; at most 15, best first. */
 export const searchOperations = (
   query: string,
@@ -80,7 +122,8 @@ export const searchOperations = (
   limit = MAX_OPERATION_SEARCH_RESULTS,
 ): OperationDefinition[] => {
   const cap = Math.max(1, Math.min(limit, MAX_OPERATION_SEARCH_RESULTS));
-  const queryTerms = [...new Set(tokenizeSearchText(query))];
+  const { terms, asksForCount } = readQuery(query);
+  const queryTerms = [...new Set(terms)];
   if (queryTerms.length === 0 || operations.length === 0) return [];
 
   const indexed: IndexedOperation[] = operations.map((operation) => {
@@ -111,7 +154,7 @@ export const searchOperations = (
       }
       score += best;
     }
-    return { operation: item.operation, score };
+    return { operation: item.operation, score: asksForCount && isListOperation(item.operation) ? score * COUNT_QUESTION_LIST_BOOST : score };
   });
 
   return scored

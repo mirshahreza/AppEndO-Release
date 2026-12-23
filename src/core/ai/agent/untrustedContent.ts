@@ -12,7 +12,8 @@ import type { AgentMode } from '../../../shared/api/contracts/ai/agentTypes';
  * - outbound requests (web search, URL fetch, HTTP) are closed for the rest of the run, so nothing
  *   the run has read can be sent out.
  *
- * Ask mode cannot write, so the rule does not apply there. Repository reads, the platform's own
+ * Ask mode cannot write, so the rule applies there only to records of this app: once run_operation
+ * has read some, outbound requests are closed in Ask mode too. Repository reads, the platform's own
  * help/catalog/standards and the user's own function test output count as trusted. Operations
  * that write already ask every time (operationExecutor), and draft_* tools only make proposals the
  * user accepts, so neither is gated again here.
@@ -68,7 +69,10 @@ export const decideUntrustedContentGate = (input: {
   mode: AgentMode;
   untrustedSources: readonly string[];
 }): UntrustedContentGate => {
-  if (input.mode === 'ask' || input.untrustedSources.length === 0) return 'allow';
+  if (input.untrustedSources.length === 0) return 'allow';
+  if (input.mode === 'ask') {
+    return OUTBOUND_TOOL_NAMES.has(input.toolName) && input.untrustedSources.includes('run_operation') ? 'outbound_closed' : 'allow';
+  }
   if (OUTBOUND_TOOL_NAMES.has(input.toolName)) return 'outbound_closed';
   if (input.source === 'mcp' || UNASKED_WRITE_TOOL_NAMES.has(input.toolName)) return 'needs_approval';
   return 'allow';

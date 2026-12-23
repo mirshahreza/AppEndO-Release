@@ -13,7 +13,7 @@ The assistant searches and reads documents people keep in the app, and makes Wor
 
 "My" level `owned` ([my-ownership.md](../standards/my-ownership.md), assumed). One function, `mayRead`, decides for the list, the search, the text and the download. The search picks the documents the user may read **before** it looks at any text, so an excerpt never comes from another one. What a user may not read is 404. The assistant has no way around this: it calls the same routes as the user, also in the background under a grant.
 
-Deleting a document deletes its file. A user who still has files or documents cannot be deleted, as with chat files.
+Deleting a document deletes its file. Deleting a user (`deleteUserData.service.ts`) deletes their own documents, files, chats and assistant runs in one transaction. Documents of the organization they added stay, in the name of the built-in administrator.
 
 ## Finding and reading
 

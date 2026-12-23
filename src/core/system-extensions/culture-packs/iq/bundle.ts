@@ -3981,7 +3981,7 @@ const bundle: Record<string, string> = {
   'apiCatalog.ops.core.users.create.title': "إنشاء مستخدم",
   'apiCatalog.ops.core.users.delete.examples': "احذف المستخدم علي\nأزل هذا الحساب",
   'apiCatalog.ops.core.users.delete.title': "حذف المستخدم",
-  'apiCatalog.ops.core.users.list.examples': "ابحث عن المستخدم علي\nاعرض كل المستخدمين\nمن لديه دور المحرر",
+  'apiCatalog.ops.core.users.list.examples': "ابحث عن المستخدم علي\nاعرض كل المستخدمين\nمن لديه دور المحرر\nكم مستخدم نشط لدينا\nعدد المستخدمين النشطين",
   'apiCatalog.ops.core.users.list.title': "قائمة المستخدمين",
   'apiCatalog.ops.core.users.lock.examples': "اقفل حساب علي\nاحظر هذا المستخدم",
   'apiCatalog.ops.core.users.lock.title': "قفل المستخدم",
@@ -4245,7 +4245,7 @@ const bundle: Record<string, string> = {
   'apiCatalog.ops.core.dataApi.publish.title': "نشر واجهة بيانات",
   'apiCatalog.ops.core.dataApi.unpublish.examples': "أوقف واجهة الطلبات\nألغِ نشر واجهة الأعضاء القديمة",
   'apiCatalog.ops.core.dataApi.unpublish.title': "إلغاء نشر واجهة بيانات",
-  'apiCatalog.ops.core.dataSources.list.examples': "ما قواعد البيانات المتصلة\nاعرض مصادر البيانات",
+  'apiCatalog.ops.core.dataSources.list.examples': "ما قواعد البيانات المتصلة\nاعرض مصادر البيانات\nكم قاعدة بيانات لدينا",
   'apiCatalog.ops.core.dataSources.list.title': "قواعد البيانات",
   'apiCatalog.ops.core.dataSources.test.examples': "هل يمكننا الوصول إلى قاعدة التقارير\nاختبر الاتصال بقاعدة الأرشيف",
   'apiCatalog.ops.core.dataSources.test.title': "اختبار اتصال قاعدة البيانات",
@@ -12104,6 +12104,13 @@ const bundle: Record<string, string> = {
   'settings.mcp.inbound.who.everyone': "الجميع",
   'settings.mcp.inbound.who.hint': "ينشئ كل شخص مفتاح برنامجه في لوحة المحادثة ضمن «موكول إلى المساعد». لا يمكن للبرنامج فعل أكثر من ذلك الشخص.",
   'settings.mcp.inbound.who.label': "من يمكنه ربط البرامج",
+  'apiCatalog.search.countWords': "كم\nكم عدد\nعدد\nإجمالي",
+  'apiCatalog.search.fillerWords': "لدينا\nيوجد\nهناك\nفي\nالنظام",
+  'sharedUi.datePicker.time': "الوقت",
+  'sharedUi.unsavedClose.cancel': "متابعة التعديل",
+  'sharedUi.unsavedClose.confirm': "إغلاق دون حفظ",
+  'sharedUi.unsavedClose.message': "لم تُحفظ تغييراتك. إذا أغلقت الآن فستفقدها.",
+  'sharedUi.unsavedClose.title': "الإغلاق دون حفظ؟",
 };
 
 export default bundle;

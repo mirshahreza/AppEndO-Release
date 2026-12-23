@@ -99,14 +99,19 @@ describe('EndO catalog tools', () => {
     expect(single.ok && single.uiAttachment).toBeUndefined();
   });
 
-  it('Ask mode keeps find_operations and blocks run_operation', () => {
+  it('Ask mode offers find_operations and run_operation, which runs as a read-only caller', async () => {
     const registry = createPhase1ToolRegistry('ask', ['openapi']);
     registerBuiltinCapabilityPacks(registry, ['appendo-openapi']);
     const names = registry.listDefinitions().map((tool) => tool.name);
     expect(names).toContain('find_operations');
     expect(names).toContain('search_help');
-    expect(names).not.toContain('run_operation');
+    expect(names).toContain('run_operation');
     expect(names).not.toContain('call_api');
     expect(names).not.toContain('list_openapi_routes');
+
+    // The executor refuses every change of a read-only caller (operationExecutor.test.ts).
+    const run = vi.fn(async () => ({ ok: false as const, operationId: 'core.users.create', error: 'read_only_mode' as const, message: 'read only' }));
+    await executeRunOperation({ operationId: 'core.users.create' }, { mode: 'ask', allowedGroups: [] }, { run } as unknown as OperationExecutor);
+    expect(run).toHaveBeenCalledWith('core.users.create', {}, expect.objectContaining({ readOnly: true }), {});
   });
 });

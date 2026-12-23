@@ -457,6 +457,7 @@ export const DesignerDatePickerField: React.FC<DesignerDatePickerFieldProps> = (
   onBlur,
   onMouseEnter,
 }) => {
+  const t = useOptionalCultureT();
   const calendarSystem = normalizeDesignerDatePickerCalendarSystem(calendarSystemProp);
   const granularity = normalizeDesignerDatePickerGranularity(granularityProp);
   const hourCycle = normalizeDesignerDatePickerHourCycle(hourCycleProp);
@@ -593,9 +594,9 @@ export const DesignerDatePickerField: React.FC<DesignerDatePickerFieldProps> = (
           />
           {showTimeField ? (
             <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-2.5 py-2">
-              <HLabel className="text-xs font-semibold uppercase tracking-wide text-slate-500">Time</HLabel>
+              <HLabel className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('sharedUi.datePicker.time')}</HLabel>
               <HTimeField
-                aria-label="Time"
+                aria-label={t('sharedUi.datePicker.time')}
                 granularity={timeGranularity}
                 hideTimeZone={hideTimeZone}
                 shouldForceLeadingZeros={shouldForceLeadingZeros}

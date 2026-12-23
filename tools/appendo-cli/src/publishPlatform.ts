@@ -173,22 +173,25 @@ export async function stagePlatformDb(sourceRoot: string, dest: string, env: Nod
 
 /**
  * The UI touchstone half of the tarball (#116): agent-kit/ (skill and standards that update-platform copies into the
- * package repo) and bin/ui-check.mjs (the P0 check behind `appendo-platform ui-check` and `pack`). esbuild and
+ * package repo), bin/ui-check.mjs (the P0 check behind `appendo-platform ui-check` and `pack`) and
+ * bin/content-check.mjs (the install-time check of operations and agents, run by `pack`). esbuild and
  * typescript stay imports: they are runtime dependencies of the tarball. Returns the number of kit files.
  */
 export async function stagePlatformAgentKit(sourceRoot: string, dest: string, version: string): Promise<number> {
   const kit = buildAgentKit({ repoRoot: sourceRoot, outDir: path.join(dest, 'agent-kit'), version });
   const esbuild = await import('esbuild');
-  await esbuild.build({
-    entryPoints: [path.join(sourceRoot, 'scripts', 'package-ui-check.ts')],
-    outfile: path.join(dest, 'bin', 'ui-check.mjs'),
-    absWorkingDir: sourceRoot,
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    external: ['esbuild', 'typescript'],
-    logLevel: 'silent',
-  });
+  for (const [script, bin] of [['package-ui-check.ts', 'ui-check.mjs'], ['package-content-check.ts', 'content-check.mjs']]) {
+    await esbuild.build({
+      entryPoints: [path.join(sourceRoot, 'scripts', script)],
+      outfile: path.join(dest, 'bin', bin),
+      absWorkingDir: sourceRoot,
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      external: ['esbuild', 'typescript'],
+      logLevel: 'silent',
+    });
+  }
   return kit.files.length;
 }
 

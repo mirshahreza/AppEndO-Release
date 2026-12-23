@@ -65,6 +65,13 @@ describe('AgentActivityFeed', () => {
     expect(screen.getByText('Reading src/foo.ts')).toBeTruthy();
   });
 
+  it('lists the run notes only inside the details', () => {
+    render(<AgentActivityFeed isActive notes={['Implementing your request']} />);
+    expect(screen.queryByText('Implementing your request')).toBeNull();
+    fireEvent.click(screen.getByTestId('agent-activity-details-toggle'));
+    expect(screen.getByText('Implementing your request')).toBeTruthy();
+  });
+
   it('says that a step failed without opening the details', () => {
     const { rerender } = render(<AgentActivityFeed isActive steps={[{ ...doneStep, status: 'running' }]} />);
     rerender(<AgentActivityFeed isActive={false} steps={[{ ...doneStep, status: 'error' }]} />);

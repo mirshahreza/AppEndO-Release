@@ -82,6 +82,23 @@ const CASES: SearchCase[] = [
   { operation: 'core.workItems.comment', en: 'leave a note on task 18', fa: 'روی کار ۱۸ یادداشت بگذار' },
 ];
 
+/** Questions about a number, for lists across the catalog: the answer is the total of the list. */
+const COUNT_CASES: Array<SearchCase & { ar: string }> = [
+  { operation: 'core.users.list', en: 'how many active users do we have', fa: 'چند کاربر فعال در سامانه داریم؟', ar: 'كم عدد المستخدمين النشطين' },
+  { operation: 'core.users.list', en: 'count users', fa: 'تعداد کاربران', ar: 'كم مستخدم لدينا' },
+  { operation: 'core.roles.list', en: 'how many roles are there', fa: 'چند نقش داریم', ar: 'كم عدد الأدوار' },
+  { operation: 'core.workflows.list', en: 'number of workflows', fa: 'تعداد گردش‌کارها', ar: 'كم عدد سير العمل' },
+  { operation: 'core.dataSources.list', en: 'how many databases are there', fa: 'چند پایگاه داده داریم', ar: 'كم قاعدة بيانات لدينا' },
+  { operation: 'core.dataApi.list', en: 'how many data APIs do we have', fa: 'چند Data API داریم', ar: 'كم عدد واجهات البيانات' },
+  { operation: 'core.jobs.list', en: 'how many background jobs are there', fa: 'چند کار پس‌زمینه داریم', ar: 'كم عدد المهام الخلفية' },
+  { operation: 'core.scheduler.list', en: 'how many scheduled tasks do we have', fa: 'چند کار زمان‌بندی‌شده داریم', ar: 'كم عدد المهام المجدولة' },
+  { operation: 'core.documents.list', en: 'how many documents do I have', fa: 'چند سند دارم', ar: 'كم عدد مستنداتي' },
+  { operation: 'core.serverFunctions.list', en: 'how many server functions do we have', fa: 'چند سرور فانکشن داریم', ar: 'كم عدد دوال الخادم' },
+  { operation: 'core.httpConnections.list', en: 'how many HTTP connections are there', fa: 'چند اتصال HTTP داریم', ar: 'كم عدد اتصالات HTTP' },
+  { operation: 'core.notifications.unreadCount', en: 'how many unread notifications do I have', fa: 'چند اعلان خوانده‌نشده دارم', ar: 'كم عدد الإشعارات غير المقروءة' },
+  { operation: 'core.platform.listWebFonts', en: 'how many web fonts are there', fa: 'چند قلم وب داریم', ar: 'كم عدد خطوط الويب' },
+];
+
 /** Floors per language (share of cases), at the rates of 2026-12-19 with every platform route described; raise them when search gets better. */
 const FLOORS = {
   en: { top1: 0.73, top5: 0.88 },
@@ -104,6 +121,15 @@ describe('find_operations search quality, Persian and English (#31 Phase 2)', ()
     const ids = new Set(OPERATIONS.map((operation) => operation.id));
     expect(CASES.filter((item) => !ids.has(item.operation)).map((item) => item.operation)).toEqual([]);
   });
+
+  for (const language of ['en', 'fa', 'ar'] as const) {
+    it(`${language}: a question about a number finds the list it counts among the first five`, () => {
+      const ranks = COUNT_CASES.map((item) => `${item.operation} "${item[language]}": ${rank(item[language], item.operation) + 1}`);
+      console.log(`[count questions] ${language}\n${ranks.join('\n')}`);
+      expect(ranks.filter((line) => line.endsWith(': 0'))).toEqual([]);
+      expect(rank(COUNT_CASES[0]![language], 'core.users.list')).toBe(0);
+    });
+  }
 
   for (const language of ['en', 'fa'] as const) {
     it(`${language}: finds the right operation often enough`, () => {

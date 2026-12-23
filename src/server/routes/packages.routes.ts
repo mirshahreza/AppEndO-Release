@@ -5,6 +5,7 @@ import { requireRole } from '../middleware/auth.middleware';
 import { PackagesService, type PackagesServiceDeps } from '../services/packages.service';
 import { PACKAGE_ARTIFACT_MAX_BYTES } from '../../core/packages/packageArtifactLimits';
 import { isAnonymousPackageUiModule } from '../../core/packages/packagePublicUiAccess';
+import { userCanLoadPackageUiModule } from '../services/package-runtime/packageUiModuleAccess';
 import { readPackageUiModuleKeyFromParams } from '../../shared/api/contracts/package-manifest/extensionUiRoutes';
 
 const packageUpload = multer({
@@ -35,7 +36,8 @@ export const mountPackagesRoutes = (app: Express, deps: PackagesServiceDeps): vo
   publicRouter.get('/:id/ui/*', (req, res, next) => {
     const packageId = String(req.params.id || '');
     const componentKey = readPackageUiModuleKeyFromParams(req.params);
-    if (!isAnonymousPackageUiModule(packageId, componentKey)) {
+    if (!isAnonymousPackageUiModule(packageId, componentKey)
+      && !userCanLoadPackageUiModule(packageId, componentKey, req.auth)) {
       next('router');
       return;
     }

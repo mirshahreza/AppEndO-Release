@@ -7549,6 +7549,11 @@
     "risk": "read",
     "fields": [
       {
+        "name": "locked",
+        "type": "boolean",
+        "required": false
+      },
+      {
         "name": "page",
         "type": "integer",
         "required": false

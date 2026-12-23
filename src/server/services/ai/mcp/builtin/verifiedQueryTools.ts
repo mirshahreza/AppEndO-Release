@@ -35,7 +35,7 @@ export const executeFindVerifiedQueries = async (
     ok: true as const,
     summary: items.length > 0
       ? `Found ${items.length} verified quer${items.length === 1 ? 'y' : 'ies'} for "${question}". Reuse the closest answer, adapting only its arguments (dates, names, filters) to this question.`
-      : `No verified query matches "${question}". Answer it as usual.`,
+      : `No verified query matches "${question}". That is normal and says nothing about the data: now call find_operations, then run_operation, and answer from its result.`,
     data: { items },
   };
 };

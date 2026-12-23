@@ -29,4 +29,25 @@ describe('ToolRegistry ask mode', () => {
     expect(names).toContain('read_file');
     expect(names).not.toContain('draft_file_patch');
   });
+
+  it('offers run_operation, which is told it is read-only, and not run_command', async () => {
+    const registry = new ToolRegistry({ mode: 'ask', allowedGroups: ['openapi'] });
+    let seenMode: string | undefined;
+    for (const [name, group] of [['run_operation', 'openapi'], ['run_command', 'read']] as const) {
+      registry.register({
+        name,
+        description: name,
+        group,
+        parameters: { type: 'object', properties: {} },
+        execute: async (_args, context) => {
+          seenMode = context?.mode;
+          return { ok: true, summary: 'ok' };
+        },
+      });
+    }
+    expect(registry.listDefinitions().map((tool) => tool.name)).toEqual(['run_operation']);
+    await registry.execute('run_operation', {}, {});
+    // toOperationCaller turns this mode into readOnly; the executor then refuses every change.
+    expect(seenMode).toBe('ask');
+  });
 });

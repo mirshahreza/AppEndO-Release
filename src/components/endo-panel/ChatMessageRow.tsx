@@ -54,6 +54,14 @@ import { AI_PANEL_ASSISTANT_AVATAR_CLASS, withCultureVars } from './endoPanelChr
 import { buildMessageCopyText, formatToolStepsCopyText } from './endoPanelCopyText';
 import type { ChatEditConfirmAction, ChatMessage } from './endoPanelTypes';
 
+/** Technical remarks about a run; the activity feed shows them only in its details. */
+const runNotes = ({ turnProfileLabel, engineeringRouting: routing }: ChatMessage): string[] => [
+  ...(turnProfileLabel ? [turnProfileLabel] : []),
+  ...(routing && !routing.useEngineeringPipeline && routing.requestClass === 'ENGINEERING_CHANGE'
+    ? ['Direct agent path — changes via proposals in this panel (no architecture pipeline)']
+    : []),
+];
+
 export const ChatMessageRow: React.FC<{
   message: ChatMessage;
   messageIndex: number;
@@ -352,15 +360,13 @@ export const ChatMessageRow: React.FC<{
             galleryImages={galleryImages}
           />
         ) : null}
-        {message.turnProfileLabel ? (
-          <p className="mb-1 text-[10px] font-medium text-slate-500">{message.turnProfileLabel}</p>
-        ) : null}
         {message.agentTodos?.length ? (
           <AgentTodoListWidget todos={message.agentTodos} />
         ) : null}
         <AgentActivityFeed
           steps={message.toolSteps}
           thinking={message.agentThinking}
+          notes={runNotes(message)}
           isActive={!isUser && isLastMessage && isProcessing}
           copyStepsText={
             !isUser && (message.toolSteps?.length ?? 0) > 0
@@ -443,13 +449,6 @@ export const ChatMessageRow: React.FC<{
         ) : null}
         {message.vibeVerification ? (
           <VibeVerificationPanel verification={message.vibeVerification} />
-        ) : null}
-        {message.engineeringRouting
-          && !message.engineeringRouting.useEngineeringPipeline
-          && message.engineeringRouting.requestClass === 'ENGINEERING_CHANGE' ? (
-          <p className="mb-1.5 rounded border border-slate-200 bg-slate-50/80 px-2 py-1 text-[10px] text-slate-600">
-            Direct agent path — changes via proposals in this panel (no architecture pipeline)
-          </p>
         ) : null}
         {message.engineeringRouting?.useEngineeringPipeline ? (
           <ContextUnderstandingPanel

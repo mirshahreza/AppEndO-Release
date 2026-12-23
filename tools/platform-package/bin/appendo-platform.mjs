@@ -207,7 +207,9 @@ function artifactHash(files) {
  * the UI modules a signed-out visitor may load (capabilities.public_ui_modules: uiPages entries with
  * surface: 'public', any pageKey in publicUiModules, and the client boot module; the page must also sit in a portal
  * whose auth is public, because a portal that requires sign-in sends a signed-out visitor to the login page)
- * and the manifest.
+ * the operations the assistant may run (apiCatalog, shipped as api-catalog/operations.json), its agents (agents,
+ * agentSkills, agentSkillScores, agentEvents, shipped under agents/), the translation keys install puts in the culture
+ * bundles (cultureKeys: [{ source, bundleId }]) and the manifest. A field it does not ship stops the pack.
  * Install it with POST /api/packages/upload.
  */
 /** The P0 part of the UI touchstone on the package's `uiPages` (scripts/package-ui-check.ts, bundled by the release). */
@@ -235,7 +237,39 @@ async function noticeStaleAgentKit(packageDir) {
   console.log(`The UI agent kit of @appendo/platform ${shipped} is not in this repo. Run: npx appendo-platform sync-agent-kit`);
 }
 
+/** Every field of appendo.package.json this packer ships or reads. */
+const PACKED_FIELDS = new Set([
+  'id', 'name', 'version', 'requiredAppVersion', 'description', 'serverModules', 'serverEntry', 'uiPages', 'clientBoot',
+  'publicUiModules', 'staticAssets', 'migrationsDir', 'files', 'cultureDir', 'cultureKeys', 'portals', 'navigations',
+  'designerPages', 'edgeModels', 'edgeApis', 'dbObjects', 'apiCatalog', 'agents', 'agentSkills', 'agentSkillScores', 'agentEvents',
+]);
+
+/** A field that would be left out of the zip stops the pack: a package must not lose a part without a word. */
+function refuseUnpackedFields(repo) {
+  const left = Object.keys(repo).filter((field) => field !== '$schema' && !PACKED_FIELDS.has(field));
+  for (const item of [...(repo.serverModules ?? []), ...(repo.uiPages ?? [])]) {
+    if (item.bundleNpm) left.push(`${item.pageKey ?? item.id}.bundleNpm`);
+    if (item.surface === 'personal') left.push(`${item.pageKey}.surface personal`);
+  }
+  if (left.length > 0) {
+    throw new Error(`appendo-platform pack does not ship ${left.map((field) => `"${field}"`).join(', ')} from appendo.package.json. Remove it, or pack with "npm run package:pack" in the platform repository.`);
+  }
+}
+
+/** The check install runs on the manifest, the operations' descriptions and the agents, bundled by the release. */
+async function checkPackageContent(manifest, files) {
+  const { api_catalog: catalog, agents, agent_skills: skills, agent_events: events } = manifest.capabilities;
+  if (!catalog && !agents && !skills && !events) return;
+  const file = path.join(platformRoot, 'bin/content-check.mjs');
+  if (!fs.existsSync(file)) throw new Error('This @appendo/platform has no content check. Take a newer release.');
+  const { packageContentProblems } = await import(pathToFileURL(file).href);
+  const text = new Map(files.map((item) => [item.name, item.data]));
+  const problems = packageContentProblems(manifest, (entry) => text.get(entry)?.toString('utf8') ?? null);
+  if (problems.length > 0) throw new Error(problems.join('\n'));
+}
+
 async function packPackage(packageDir) {
+  refuseUnpackedFields(packageManifest(packageDir));
   await checkPackageUi(packageDir);
   const buildDir = await buildPackage(packageDir);
   const repo = packageManifest(packageDir);
@@ -317,6 +351,25 @@ async function packPackage(packageDir) {
     const text = fs.readFileSync(abs, 'utf8').replace(/^\uFEFF/, '');
     return { text, json: JSON.parse(text) };
   };
+  const cultureKeys = (repo.cultureKeys ?? []).map((keys) => {
+    const { text } = readJsonFile(keys.source, 'cultureKeys');
+    const entry = `culture/${keys.bundleId ?? 'us'}.json`;
+    const packed = files.find((file) => file.name === entry);
+    // cultureDir and cultureKeys may name the same file; two different ones would hide each other.
+    if (packed && packed.data.toString('utf8') !== text) throw new Error(`cultureKeys "${keys.source}" and cultureDir both give ${entry} with different texts.`);
+    if (!packed) add(entry, Buffer.from(text, 'utf8'));
+    return keys.bundleId ? { entry, bundleId: keys.bundleId } : { entry };
+  });
+  const packDocument = (field, entry) => {
+    if (!repo[field]) return undefined;
+    add(entry, Buffer.from(readJsonFile(repo[field], field).text, 'utf8'));
+    return [{ entry }];
+  };
+  const apiCatalog = packDocument('apiCatalog', 'api-catalog/operations.json');
+  const agents = packDocument('agents', 'agents/agents.json');
+  const agentSkills = packDocument('agentSkills', 'agents/skills.json');
+  const agentSkillScores = packDocument('agentSkillScores', 'agents/skill-scores.json');
+  const agentEvents = packDocument('agentEvents', 'agents/events.json');
   const portals = (repo.portals ?? []).map((portal) => {
     const { text, json } = readJsonFile(portal.file, 'portals');
     if (json.segment !== portal.segment) throw new Error(`${portal.file}: segment "${json.segment}" is not "${portal.segment}".`);
@@ -398,12 +451,19 @@ async function packPackage(packageDir) {
       edge_model_studio_meta: [],
       install_hooks: [],
       ...(serverModules.length ? { server_modules: serverModules } : {}),
+      ...(apiCatalog ? { api_catalog: apiCatalog } : {}),
+      ...(agents ? { agents } : {}),
+      ...(agentSkills ? { agent_skills: agentSkills } : {}),
+      ...(agentSkillScores ? { agent_skill_scores: agentSkillScores } : {}),
+      ...(agentEvents ? { agent_events: agentEvents } : {}),
+      ...(cultureKeys.length ? { culture_keys: cultureKeys } : {}),
       ...(publicUiModules.length ? { public_ui_modules: publicUiModules } : {}),
       ...(staticAssets.length ? { static_assets: staticAssets } : {}),
     },
     overridePolicy: { apis: 'deny', ui_components: 'deny', db_objects: 'deny', mcp_servers: 'deny' },
     integrity: { algorithm: 'sha256', artifactHash: artifactHash(files) },
   };
+  await checkPackageContent(manifest, files);
   const { default: AdmZip } = await import('adm-zip');
   const zip = new AdmZip();
   for (const file of files) zip.addFile(file.name, file.data);
@@ -412,7 +472,7 @@ async function packPackage(packageDir) {
   fs.mkdirSync(outDir, { recursive: true });
   const zipPath = path.join(outDir, `${repo.id}-${repo.version}.zip`);
   fs.writeFileSync(zipPath, zip.toBuffer());
-  console.log(`packed ${path.relative(packageDir, zipPath)}: ${serverModules.length} server module(s), ${uiRoutes.length} UI page(s), ${files.length - serverModules.length - uiRoutes.length} own file(s)`);
+  console.log(`packed ${path.relative(packageDir, zipPath)}: ${serverModules.length} server module(s), ${uiRoutes.length} UI page(s), ${files.length - serverModules.length - uiRoutes.length} own file(s)${apiCatalog ? ', operations catalog' : ''}`);
   return zipPath;
 }
 

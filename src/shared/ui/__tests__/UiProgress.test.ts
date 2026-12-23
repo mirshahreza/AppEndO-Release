@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   UI_PROGRESS_FILL_TONE_CLASS,
@@ -17,5 +19,18 @@ describe('UiProgress tokens', () => {
     expect(UI_PROGRESS_FILL_TONE_CLASS.accent).toBe('bg-primary');
     expect(UI_PROGRESS_FILL_TONE_CLASS.success).toContain('emerald');
     expect(UI_PROGRESS_FILL_TONE_CLASS.warning).toContain('amber');
+  });
+});
+
+describe('progress fill direction', () => {
+  const css = readFileSync(path.resolve(__dirname, '../../../index.css'), 'utf8');
+
+  it('starts from the right in a right-to-left area', () => {
+    expect(css).toMatch(/\.progress-bar__fill:dir\(rtl\) \{\s*left: auto;\s*right: 0;/);
+  });
+
+  it('mirrors the indeterminate animation too', () => {
+    expect(css).toMatch(/:not\(\[aria-valuenow\]\) \.progress-bar__fill:dir\(rtl\) \{\s*animation-name: progress-bar-indeterminate-rtl;/);
+    expect(css).toContain('@keyframes progress-bar-indeterminate-rtl');
   });
 });

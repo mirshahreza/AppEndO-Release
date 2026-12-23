@@ -81,8 +81,8 @@ export const BaseInfoTableGrid: React.FC<BaseInfoTableGridProps> = ({ page }) =>
                 <button
                   onClick={() => page.openCreateChildModal(item.row)}
                   disabled={page.isMoving || page.isSaving || page.isDeleting || Boolean(page.editingId) || page.isCreateModalOpen || Boolean(page.deleteTarget)}
-                  className="h-5 w-5 inline-flex items-center justify-center rounded transition-colors cursor-pointer text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
-                  aria-label={`Create child under ${item.row.id}`}
+                  className="h-5 w-5 max-md:h-11 max-md:w-11 inline-flex items-center justify-center rounded transition-colors cursor-pointer text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+                  aria-label={`${t('baseInfo.action.createChild')} ${item.row.id}`}
                   title={t('baseInfo.action.createChild')}
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -91,8 +91,8 @@ export const BaseInfoTableGrid: React.FC<BaseInfoTableGridProps> = ({ page }) =>
                 <button
                   onClick={() => page.openEditModal(item.row)}
                   disabled={page.isMoving || page.isDeleting}
-                  className="h-5 w-5 inline-flex items-center justify-center rounded transition-colors cursor-pointer text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
-                  aria-label={`Edit ${item.row.id}`}
+                  className="h-5 w-5 max-md:h-11 max-md:w-11 inline-flex items-center justify-center rounded transition-colors cursor-pointer text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                  aria-label={`${t('baseInfo.action.edit')} ${item.row.id}`}
                   title={t('baseInfo.action.edit')}
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -102,12 +102,12 @@ export const BaseInfoTableGrid: React.FC<BaseInfoTableGridProps> = ({ page }) =>
                   onClick={() => page.openDeleteModal(item.row)}
                   disabled={Boolean(item.row.has_children) || page.isMoving || page.isDeleting}
                   className={cn(
-                    'h-5 w-5 inline-flex items-center justify-center rounded transition-colors',
+                    'h-5 w-5 max-md:h-11 max-md:w-11 inline-flex items-center justify-center rounded transition-colors',
                     item.row.has_children
                       ? 'text-slate-400 cursor-not-allowed'
                       : 'cursor-pointer text-rose-600 hover:text-rose-700 hover:bg-rose-50',
                   )}
-                  aria-label={`Delete ${item.row.id}`}
+                  aria-label={`${t('baseInfo.action.delete')} ${item.row.id}`}
                   title={item.row.has_children ? t('baseInfo.action.deleteDisabledChildren') : t('baseInfo.action.delete')}
                 >
                   <Trash2 className="h-3.5 w-3.5" />

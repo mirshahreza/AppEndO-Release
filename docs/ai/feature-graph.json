@@ -1,40 +1,11 @@
 {
   "version": "1",
-  "generatedAt": "2026-12-21T13:25:40.546Z",
+  "generatedAt": "2026-12-23T06:52:35.349Z",
   "source": {
     "navigation": "src/config/platform-registry/navigation/studio.json",
     "pageModulesDir": "src/config/platform-registry/page-modules"
   },
   "nodes": [
-    {
-      "pageKey": "api-talk",
-      "label": "api-talk",
-      "menuGroup": null,
-      "routePattern": "api-talk",
-      "inStudioMenu": false,
-      "ui": {
-        "pageModule": "src/config/platform-registry/page-modules/api-talk.json",
-        "loaderRef": "core:ApiTalk",
-        "page": "src/features/api-talk/ApiTalkPage.tsx",
-        "feature": "src/features/api-talk/",
-        "domain": null,
-        "workspace": null
-      },
-      "api": {
-        "routes": [
-          "src/server/routes/api-talk.routes.ts"
-        ],
-        "apiPrefixes": [
-          "/api/api-talk"
-        ],
-        "contracts": null,
-        "services": [
-          "src/server/services/http-connections/collectionsStore.ts"
-        ]
-      },
-      "tests": "src/features/api-talk/__tests__/",
-      "notes": null
-    },
     {
       "pageKey": "appearance",
       "label": "Appearance",
@@ -60,10 +31,10 @@
     },
     {
       "pageKey": "base-components",
-      "label": "Base Components",
-      "menuGroup": "Development",
-      "routePattern": "base-components/*",
-      "inStudioMenu": true,
+      "label": "base-components",
+      "menuGroup": null,
+      "routePattern": "base-components",
+      "inStudioMenu": false,
       "ui": {
         "pageModule": "src/config/platform-registry/page-modules/base-components.json",
         "loaderRef": "core:BaseComponents",
@@ -957,10 +928,10 @@
     },
     {
       "pageKey": "studio-insights-ops",
-      "label": "studio-insights-ops",
-      "menuGroup": null,
-      "routePattern": "studio-insights-ops",
-      "inStudioMenu": false,
+      "label": "Studio operations",
+      "menuGroup": "Insights",
+      "routePattern": "insights/operations",
+      "inStudioMenu": true,
       "ui": {
         "pageModule": "src/config/platform-registry/page-modules/studio-insights-ops.json",
         "loaderRef": "general/studio-insights-ops@v1",
@@ -980,10 +951,10 @@
     },
     {
       "pageKey": "studio-insights-people",
-      "label": "studio-insights-people",
-      "menuGroup": null,
-      "routePattern": "studio-insights-people",
-      "inStudioMenu": false,
+      "label": "People and access",
+      "menuGroup": "Insights",
+      "routePattern": "insights/people",
+      "inStudioMenu": true,
       "ui": {
         "pageModule": "src/config/platform-registry/page-modules/studio-insights-people.json",
         "loaderRef": "general/studio-insights-people@v1",
@@ -1003,10 +974,10 @@
     },
     {
       "pageKey": "studio-insights-work",
-      "label": "studio-insights-work",
-      "menuGroup": null,
-      "routePattern": "studio-insights-work",
-      "inStudioMenu": false,
+      "label": "Work queue",
+      "menuGroup": "Insights",
+      "routePattern": "insights/work",
+      "inStudioMenu": true,
       "ui": {
         "pageModule": "src/config/platform-registry/page-modules/studio-insights-work.json",
         "loaderRef": "general/studio-insights-work@v1",

@@ -17,6 +17,7 @@ import { exportBaseComponentConfig } from '../catalog/exportBaseComponentConfig'
 import { resolveBaseComponentConfig } from '../catalog/resolveBaseComponentConfig';
 import type { BaseComponentOptionMeta } from '../catalog/baseComponentOptionTypes';
 import { PRIMITIVE_SECTION_IDS } from '../catalog/sections/primitiveSections.options';
+import { CultureProvider } from '../../../core/culture/CultureContext';
 import { PrimitiveLivingPreview } from '../primitives/PrimitiveLivingPreview';
 import type { SectionId } from '../types';
 
@@ -47,11 +48,13 @@ const renderPrimitive = (sectionId: string, values: Record<string, unknown>) => 
   const resolution = resolveBaseComponentConfig(options, values);
   const exported = exportBaseComponentConfig(options, resolution.values);
   return render(
-    <PrimitiveLivingPreview
-      sectionId={sectionId as SectionId}
-      label={sectionId}
-      publicProps={exported.public}
-    />,
+    <CultureProvider cultureId="us" translationBundleSource="embedded">
+      <PrimitiveLivingPreview
+        sectionId={sectionId as SectionId}
+        label={sectionId}
+        publicProps={exported.public}
+      />
+    </CultureProvider>,
   );
 };
 

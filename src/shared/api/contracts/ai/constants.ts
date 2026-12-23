@@ -1,6 +1,7 @@
 import type {
   AiAgentSettings,
   AiHttpSettings,
+  AiMcpInboundHostSettings,
   AiMcpSettings,
   AiModelCapabilities,
   AiModelEntry,
@@ -567,12 +568,16 @@ export const DEFAULT_AI_AGENT_SETTINGS: AiAgentSettings = {
   routeSimpleTasksToLocalModel: false,
   // #31 decision 27 — chats are deleted 180 days after their last activity.
   chatRetentionDays: 0,
+  backgroundRunsAtOnce: 8,
+  backgroundRunMaxMinutes: 30,
 };
 
 export const QUERY_READONLY_TIMEOUT_SECONDS_RANGE = { min: 1, max: 300 } as const;
 export const QUERY_READONLY_MAX_ROWS_RANGE = { min: 1, max: 5000 } as const;
 /** #31 decision 27 — `agent.chatRetentionDays`: 0 (keep forever) or within this range. */
 export const CHAT_RETENTION_DAYS_RANGE = { min: 1, max: 3650 } as const;
+export const BACKGROUND_RUNS_AT_ONCE_RANGE = { min: 1, max: 30 } as const;
+export const BACKGROUND_RUN_MAX_MINUTES_RANGE = { min: 1, max: 240 } as const;
 
 export const DEFAULT_AI_MCP_SERVERS: AiMcpServerConfig[] = [];
 
@@ -592,12 +597,10 @@ export const DEFAULT_AI_HTTP_SETTINGS: AiHttpSettings = {
   allowedHostnames: [],
 };
 
-export const DEFAULT_INBOUND_MCP_SERVICE_ROLE = 'DEVELOPER' as const;
-
-export const DEFAULT_AI_MCP_INBOUND_HOST_SETTINGS = {
+export const DEFAULT_AI_MCP_INBOUND_HOST_SETTINGS: AiMcpInboundHostSettings = {
   enabled: false,
-  serviceRoleName: DEFAULT_INBOUND_MCP_SERVICE_ROLE,
-} as const;
+  whoMayConnect: 'developers',
+};
 
 export const DEFAULT_AI_MCP_SETTINGS: AiMcpSettings = {
   stdioAllowlist: [],

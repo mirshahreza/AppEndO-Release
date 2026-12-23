@@ -13,9 +13,9 @@ export const DialogHeaderTitle: React.FC<{
   title: string;
   name?: string | null;
 }> = ({ icon: Icon, iconClassName = 'text-indigo-600', title, name }) => (
-  // On a phone the name wraps to its own line; it is always cut at its end, never at its start.
+  // On a phone the name wraps to its own line. When space is short the name gives way, not the title.
   <span className="flex min-w-0 flex-wrap items-center gap-x-2 sm:flex-nowrap">
-    <span className="flex min-w-0 max-w-full items-center gap-2">
+    <span className="flex min-w-0 max-w-full items-center gap-2 sm:shrink-0">
       <Icon className={cn('h-4 w-4 shrink-0', iconClassName)} aria-hidden="true" />
       <span className="min-w-0 truncate">{title}</span>
     </span>

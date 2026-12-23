@@ -2066,7 +2066,7 @@ export const OrgChartCanvas: React.FC<OrgChartCanvasProps> = ({
               <AppButton
                 key={mode}
                 type="button"
-                intent={active ? 'secondary' : 'utility'}
+                intent={active ? 'toggle-on' : 'toggle-off'}
                 size="icon-sm"
                 className={cn(active && 'ring-1 ring-slate-300')}
                 disabled={isLoading}

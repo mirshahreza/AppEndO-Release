@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { AppButton } from '../../../../shared/ui';
 import { pageGuideLocalProps } from '../../../../shared/ui/shell/pageGuide/pageGuideChrome';
 import {
@@ -27,13 +28,15 @@ export const LiveDesignerDockToggleRail: React.FC<LiveDesignerDockToggleRailProp
   onToggle,
   side,
   className,
-}) => (
+}) => {
+  const t = useOptionalCultureT();
+  return (
   <AppButton
     type="button"
     size="sm"
     intent={open ? 'toggle-on' : 'toggle-off'}
     aria-pressed={open}
-    aria-label={open ? `Hide ${label}` : `Show ${label}`}
+    aria-label={t(open ? 'designer.live.hidePanel' : 'designer.live.showPanel').replace('{name}', label)}
     title={label}
     className={cn(
       LIVE_DESIGNER_DOCK_TOGGLE_RAIL_CLASS,
@@ -52,7 +55,8 @@ export const LiveDesignerDockToggleRail: React.FC<LiveDesignerDockToggleRailProp
       {label}
     </span>
   </AppButton>
-);
+  );
+};
 
 export const LiveDesignerDockColumn: React.FC<{
   testId: string;

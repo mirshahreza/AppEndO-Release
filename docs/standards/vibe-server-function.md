@@ -38,11 +38,12 @@ Catalog tags persist in `metadataJson.catalogTags` (not OpenAPI `apiDoc.tags`).
 
 If the user message already states what to build (e.g. POST, inputs, logic), **do not** respond with "tell me what function you want". After retrieve:
 
-1. `list_server_functions` — check for similar functions
-2. `get_server_function` / `read_file` — read closest example (`useServerFunctionActions.handleCreateFunction`, `templates.ts`)
-3. **`draft_server_function`** — name, folder, method, path, source, testPayload
-4. **`test_server_function`** — verify on live runtime. On the editor, pass `source` + `payload` from the snapshot so the run matches Test Console Execute (unsaved Monaco + current payload). Read `lastRun.output` / `lastRun.logs` in the snapshot before guessing.
-5. Proposal → the Server Functions editor AI panel writes `function_source_patch` / `draft_server_function` source into Monaco (Agent auto-applies). Catalog Save is still the operator Save button. Do not claim the editor changed without that apply. In the editor AI column, assistant code fences and apply cards show a **changed-line diff** against the current Monaco source (`codeDiffBaseline`), collapsed after five displayed lines — not a full handler dump.
+1. `get_sandbox_reference` — sandbox globals, limits and snippets (same content as Studio → Developer Reference); load the topic of every global you use
+2. `list_server_functions` — check for similar functions
+3. `get_server_function` / `read_file` — read closest example (`useServerFunctionActions.handleCreateFunction`, `templates.ts`)
+4. **`draft_server_function`** — name, folder, method, path, source, testPayload
+5. **`test_server_function`** — verify on live runtime. On the editor, pass `source` + `payload` from the snapshot so the run matches Test Console Execute (unsaved Monaco + current payload). Read `lastRun.output` / `lastRun.logs` in the snapshot before guessing.
+6. Proposal → the Server Functions editor AI panel writes `function_source_patch` / `draft_server_function` source into Monaco (Agent auto-applies). Catalog Save is still the operator Save button. Do not claim the editor changed without that apply. In the editor AI column, assistant code fences and apply cards show a **changed-line diff** against the current Monaco source (`codeDiffBaseline`), collapsed after five displayed lines — not a full handler dump.
 
 ## Source template
 

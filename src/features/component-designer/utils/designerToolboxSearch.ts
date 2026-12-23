@@ -14,6 +14,8 @@ import {
 
 type ToolboxSearchableItem = Pick<DesignerPaletteItem, 'id' | 'label' | 'category'> & {
   sourceRef?: string | null;
+  /** English name of an item whose label is translated, so both names find it. */
+  englishLabel?: string;
 };
 
 /** Field priority: exact/stronger match on label outranks any match on lower fields. */
@@ -84,6 +86,7 @@ const scoreToolboxPaletteItem = (
 
   const fields: Array<{ field: SearchField; text: string }> = [
     { field: 'label', text: item.label },
+    { field: 'label', text: item.englishLabel ?? '' },
     { field: 'id', text: item.id },
     {
       field: 'sourceRef',

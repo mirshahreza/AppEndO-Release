@@ -1,18 +1,33 @@
 import type { ChatMessageMedia } from '../../../core/ai/IAiProvider';
 import type { AgentMessageAttachment } from '../../../shared/api/contracts/ai/agentMessageAttachments';
+import { EXCEL_MIME_TYPE, WORD_MIME_TYPE } from '../../../shared/api/contracts/documents/types';
+import { readDocumentText } from '../documents/documentText';
 import { findStoredFileForUser, readStoredFileBytes } from '../files/fileStore.service';
 
 /**
  * #31 — the model boundary for a message's files. A message holds File Store references; here they
- * become what the model can take: images and PDFs as media parts (vision models), text files as
- * text, and a short note for anything the model cannot take, so it knows the file is there.
+ * become what the model can take: images and PDFs as media parts (vision models), text, Word and
+ * Excel files as text, and a short note for anything the model cannot take, so it knows the file is there.
  */
 
 /** Bytes sent to the model for one request, newest messages first; older files become notes. */
 const MAX_MEDIA_BYTES_PER_REQUEST = 30 * 1024 * 1024;
 const MAX_TEXT_FILE_CHARS = 60_000;
 
-const TEXT_MIME_TYPES = new Set(['text/plain', 'text/markdown', 'text/csv', 'application/json']);
+const TEXT_MIME_TYPES = new Set(['text/plain', 'text/markdown', 'text/csv', 'application/json', WORD_MIME_TYPE, EXCEL_MIME_TYPE]);
+
+/** A file never changes and is sent again with every step of a run: its text is read out once. */
+const MAX_REMEMBERED_TEXTS = 30;
+const rememberedTexts = new Map<string, string>();
+const officeText = async (fileId: string, bytes: Buffer, mimeType: string): Promise<string | null> => {
+  const known = rememberedTexts.get(fileId);
+  if (known !== undefined) return known;
+  const text = await readDocumentText(bytes, mimeType).then((read) => read.text, () => null);
+  if (text === null) return null;
+  rememberedTexts.set(fileId, text);
+  if (rememberedTexts.size > MAX_REMEMBERED_TEXTS) rememberedTexts.delete(rememberedTexts.keys().next().value!);
+  return text;
+};
 
 export type ResolvedMessageFiles = {
   /** Text to append to the message: text files' contents and notes for files the model cannot take. */
@@ -52,7 +67,9 @@ const resolveOne = async (
   if (!bytes) return { text: note(attachment, 'The file is no longer available.') };
   budget.remaining -= bytes.byteLength;
   if (isText) {
-    const content = bytes.toString('utf8');
+    const isOffice = record.mimeType === WORD_MIME_TYPE || record.mimeType === EXCEL_MIME_TYPE;
+    const content = isOffice ? await officeText(attachment.fileId, bytes, record.mimeType) : bytes.toString('utf8');
+    if (content === null) return { text: note(attachment, 'The file could not be read: it is damaged, protected or too large.') };
     const clipped = content.length > MAX_TEXT_FILE_CHARS;
     return {
       text: [

@@ -76,7 +76,7 @@ const createSession = async (input: {
 
 /** A run in the chat with stored stream events; `status` changes it afterwards. */
 const createRun = async (userId: number, sessionId: number, status: 'completed' | 'running' | 'waiting_approval' | 'stale') => {
-  const run = await startAgentRun({ userId, trigger: 'chat', chatSessionId: sessionId });
+  const run = await startAgentRun({ agent: TEST_AGENT, userId, trigger: 'chat', chatSessionId: sessionId });
   await run.publish({ type: 'tool_start', toolCallId: 'c1', name: 'read_file' });
   await run.publish({ type: 'done', text: 'secret-free answer' });
   if (status === 'completed') {
@@ -167,6 +167,8 @@ afterEach(async () => {
   resetRecordEventModelCacheForTests();
   await sequelize.close();
 });
+
+const TEST_AGENT = { key: 'core.studio-assistant', version: 1 };
 
 describe('purgeChatSessions', () => {
   it('deletes the chat and everything that holds its content, and nothing of other chats', async () => {

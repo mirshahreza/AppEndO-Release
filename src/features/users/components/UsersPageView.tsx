@@ -30,7 +30,6 @@ type UsersPageViewProps = {
 
 export const UsersPageView: React.FC<UsersPageViewProps> = ({ page, renderDirectMessage }) => {
   const t = useOptionalCultureT();
-  const timelineCopy = useRecordSubjectTimelineCopy();
   const [directMessageUser, setDirectMessageUser] = useState<UserRecord | null>(null);
   return (
   <ListPageShell onGridScroll={page.onGridScroll}>
@@ -185,7 +184,7 @@ export const UsersPageView: React.FC<UsersPageViewProps> = ({ page, renderDirect
 
     <UserHistoryDialog
       userId={page.historyUser?.id ?? null}
-      title={page.historyUser ? `${timelineCopy.title} · ${page.historyUser.username}` : timelineCopy.title}
+      subjectName={page.historyUser?.username}
       open={Boolean(page.historyUser)}
       onClose={page.closeHistory}
     />

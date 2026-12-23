@@ -81,7 +81,7 @@ export const ACTIONS_NAVIGATION_USAGE_CARDS = [
     ],
     look: [
       'Labeled buttons are size sm (h-8, px-3) with 6px control radius, 12px semibold label and a leading h-3.5 w-3.5 Lucide icon; text-only labeled buttons are invalid.',
-      'Primary and create fill with the accent 600 stop (Tier 1); every other intent is a soft outline in its fixed palette hue, never a second filled color.',
+      'Primary and create fill with the accent 600 stop (Tier 1); secondary, utility and cancel are neutral slate outlines; confirm, warning and destructive-soft are soft outlines in their fixed hue.',
       'Icon-only buttons are square: icon-sm (h-7 w-7) in dense rows and icon-md (h-8 w-8) in page toolbars.',
       'WorkspaceBackIcon is ghost slate at rest with an h-6 w-6 ArrowLeft on an h-8 w-8 target, no border or fill.',
     ],

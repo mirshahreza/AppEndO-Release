@@ -88,13 +88,6 @@ import {
 import { readPackageRegistryProposalPreview } from './extensionUiRoutes.service';
 import { isExtensionUiRoutesPreview } from '../../../shared/api/contracts/package-manifest/deploymentPreview';
 import { rollbackPluginDeployment } from './packageDeployment.service';
-// appendo-package:private-vertical:start
-import { isCanonicalVerticalPackageId } from '../../../config/verticalPackageRuntime';
-import {
-  publishVerticalProductPlatformRegistryFromSnapshot,
-  unpublishVerticalProductPlatformRegistry,
-} from '../../verticals/serverVerticalImportBridge';
-// appendo-package:private-vertical:end
 import { runPackageInstallDbScripts, runPluginUninstallDbScripts } from './packageDbScripts.service';
 import { rollbackFailedExtensionInstall, emptyExtensionInstallProgress } from './packageInstallRollback.service';
 import { parseInstallOptionalRecordsFlag } from '../../../core/packages/packageDbObjectInstallMode';
@@ -427,11 +420,6 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
         }
 
         deploymentStatus = finalized.deploymentStatus;
-        // appendo-package:private-vertical:start
-        if (isCanonicalVerticalPackageId(packageId) && finalized.deploymentStatus === 'applied') {
-          publishVerticalProductPlatformRegistryFromSnapshot();
-        }
-        // appendo-package:private-vertical:end
         smokeTestPayload = {
           smokeTestWarnings: finalized.smokeWarnings,
           deploymentStatus: finalized.deploymentStatus,
@@ -830,11 +818,6 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
 
       if (removeScope.files) {
         await rollbackPluginDeployment(packageId);
-        // appendo-package:private-vertical:start
-        if (isCanonicalVerticalPackageId(packageId)) {
-          unpublishVerticalProductPlatformRegistry();
-        }
-        // appendo-package:private-vertical:end
       }
 
       // Edge data (models/APIs) shares the "files" gate with ui_routes — no dedicated scope toggle.
@@ -1105,11 +1088,6 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
       }
 
       this.deps.installState.updateDeploymentStatus(packageId, 'applied');
-      // appendo-package:private-vertical:start
-      if (isCanonicalVerticalPackageId(packageId)) {
-        publishVerticalProductPlatformRegistryFromSnapshot();
-      }
-      // appendo-package:private-vertical:end
       this.deps.installState.emitInstallSucceeded(ctx, {
         deploymentApplied: true,
       });

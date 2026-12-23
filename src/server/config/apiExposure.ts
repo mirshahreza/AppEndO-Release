@@ -158,7 +158,7 @@ export const CORE_PUBLIC_API_RULES: readonly PublicApiRule[] = [
 
   // External callers with their own credentials (checked by the route).
   { id: 'core.workflow-hooks', methods: '*', path: '/workflow-hooks/**', group: 'webhook', consumers: ['webhook'], note: 'Inbound webhooks; the URL secret is the credential.' },
-  { id: 'core.mcp', methods: '*', path: '/mcp', group: 'external-api', consumers: ['external-system'], note: 'Inbound MCP; admin-issued API key.' },
+  { id: 'core.mcp', methods: '*', path: '/mcp', group: 'external-api', consumers: ['external-system'], note: 'Inbound MCP; the key a user made for the program.' },
 
   // Installed package ZIP — anonymous package UI modules for the public site.
   { id: 'package.client-boot-modules', methods: ['GET'], path: '/packages/client-boot-modules', group: 'public-read', consumers: ['public-site', 'panel-login'], note: 'Which installed packages run client code at boot (#163); lists URLs only.' },

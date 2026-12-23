@@ -87,7 +87,7 @@ const executeGitCommit = async (args: Record<string, unknown>) => {
 
   return {
     ok: true as const,
-    summary: `Drafted git commit (${stageSummary}).`,
+    summary: `Drafted git commit (${stageSummary}). Nothing is committed until the user accepts.`,
     data: {
       draftId: draft.id,
       message: draft.message,

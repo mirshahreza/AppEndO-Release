@@ -12,7 +12,10 @@ export type AiAgentSettingsUpdate = Pick<
   | 'sendSampleDataToCloudModels'
   | 'routeSimpleTasksToLocalModel'
   | 'simpleTaskLocalModelId'
+  | 'fallbackModelId'
   | 'chatRetentionDays'
+  | 'backgroundRunsAtOnce'
+  | 'backgroundRunMaxMinutes'
 >;
 
 export function useUpdateAiAgentSettingsMutation() {

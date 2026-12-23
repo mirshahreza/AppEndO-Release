@@ -106,16 +106,16 @@ describe('LiveDesignerToolboxPanel window chrome', () => {
       />,
     );
 
-    expect(screen.getByPlaceholderText('toolbox…')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('components…')).toBeInTheDocument();
     expect(TOOLBOX_PANEL_SEARCH_HOST_CLASS).toContain('select-none');
     expect(screen.queryByRole('button', { name: 'Close floating window' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Maximize floating window' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Minimize floating window' }));
-    expect(screen.queryByPlaceholderText('toolbox…')).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('components…')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Restore floating window' }));
-    expect(screen.getByPlaceholderText('toolbox…')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('components…')).toBeInTheDocument();
   });
 
   it('uses violet chrome so it does not blend into the canvas', () => {
@@ -176,7 +176,7 @@ describe('LiveDesignerToolboxPanel window chrome', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Minimize floating window' }));
     const panel = screen.getByText('Toolbox').closest('aside');
     expect(panel).toBeTruthy();
-    expect(screen.queryByPlaceholderText('toolbox…')).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('components…')).not.toBeInTheDocument();
     expect(panel!.style.height).toBe('40px');
     expect(Number.parseInt(panel!.style.top, 10)).toBeGreaterThan(700);
     expect(Number.parseInt(panel!.style.right, 10)).toBeGreaterThan(900);
@@ -300,7 +300,7 @@ describe('LiveDesignerToolboxPanel window chrome', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Restore floating window' }));
     const panel = screen.getByText('Toolbox').closest('aside');
     expect(panel).toBeTruthy();
-    expect(screen.getByPlaceholderText('toolbox…')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('components…')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Maximize floating window' })).not.toBeInTheDocument();
 
     expect(Number.parseInt(panel!.style.right, 10)).toBe(

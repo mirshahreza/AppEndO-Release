@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from 'typescript-api';
 
 const unwrapJsxExpression = (expression: ts.Expression): ts.Expression => {
   if (ts.isParenthesizedExpression(expression)) {

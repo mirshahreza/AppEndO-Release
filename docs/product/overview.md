@@ -37,7 +37,7 @@ Capabilities can ship as **ZIP packages**: themes, API extensions, page modules,
 
 ### AI and MCP
 
-The in-app **AppEndO Agent** supports **Ask**, **Plan**, and **Agent** modes with **built-in MCP capability packs** and optional remote MCP servers. An **inbound MCP host** (`/api/mcp`, API-key protected) lets external clients (e.g. Cursor) use platform tools against a running instance.
+The in-app **AppEndO Agent** supports **Ask**, **Plan**, and **Agent** modes with **built-in MCP capability packs** and optional remote MCP servers. An **inbound MCP host** (`/api/mcp`, one key per program with the access of its user) lets external clients (e.g. Cursor) use platform tools against a running instance.
 
 ## Platform areas (mental map)
 

@@ -120,7 +120,7 @@ const AppEndLogoImage = ({
     <img
       src={resolvedSrc}
       alt={alt}
-      className={cn('object-contain', sizeClassName)}
+      className={cn('appendo-logo-custom object-contain', sizeClassName)}
       draggable={false}
     />
   );

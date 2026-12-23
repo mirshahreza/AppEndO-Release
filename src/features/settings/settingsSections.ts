@@ -74,6 +74,7 @@ export function hasDedicatedSettingsSave(id: SectionId): boolean {
     || id === 'web-fonts'
     || id === 'feedback'
     || id === 'route-loading'
+    || id === 'studio-tools'
     || id === 'platform-transfer'
     || id === 'production-guide'
     || id === 'api-catalog'

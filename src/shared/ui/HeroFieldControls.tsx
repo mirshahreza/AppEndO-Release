@@ -1494,14 +1494,13 @@ export const UiRadioGroup: React.FC<UiRadioGroupProps> = ({
             cn(isHorizontal && '!w-auto shrink-0', optionClassName),
           )}
         >
-          <div className={resolveUiRadioRowClass(isHorizontal ? '!w-auto' : undefined)}>
+          {/* Content is the only label: the dot has to be inside it to be clickable. */}
+          <HeroRadio.Content className={resolveUiRadioRowClass(isHorizontal ? '!w-auto' : undefined)}>
             <HeroRadio.Control className={cn(sizeTokens.radioControlClass, 'shrink-0')}>
               <HeroRadio.Indicator />
             </HeroRadio.Control>
-            <HeroRadio.Content className={resolveUiRadioLabelClass(size)}>
-              {option.label}
-            </HeroRadio.Content>
-          </div>
+            <span className={resolveUiRadioLabelClass(size)}>{option.label}</span>
+          </HeroRadio.Content>
         </HeroRadio>
       ))}
     </HeroRadioGroup>

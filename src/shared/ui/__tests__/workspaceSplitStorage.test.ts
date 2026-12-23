@@ -33,13 +33,13 @@ describe('workspaceSplitStorage', () => {
   });
 
   it('persists ratio panel state', () => {
-    persistWorkspaceSplitRatioState(WORKSPACE_SPLIT_PANEL_KEYS.gitChangesDiff, {
+    persistWorkspaceSplitRatioState(WORKSPACE_SPLIT_PANEL_KEYS.sandboxNav, {
       ratio: 0.35,
       collapsed: false,
       expandedRatio: 0.35,
     });
 
-    expect(readWorkspaceSplitRatioState(WORKSPACE_SPLIT_PANEL_KEYS.gitChangesDiff, {
+    expect(readWorkspaceSplitRatioState(WORKSPACE_SPLIT_PANEL_KEYS.sandboxNav, {
       ratio: 0.4,
       collapsed: false,
       expandedRatio: 0.4,

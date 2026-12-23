@@ -46,7 +46,7 @@ export function createCacheGridColumns(
     {
       id: 'cacheKey',
       label: t(columnCommonKey('cacheKey')),
-      cellClassName: 'font-mono font-medium text-slate-900',
+      cellClassName: 'font-mono font-normal text-slate-900',
       card: { role: 'title' },
       // Cache keys are Latin identifiers: keep them left-to-right inside RTL pages.
       renderCell: (item) => (

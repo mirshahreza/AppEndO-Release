@@ -13,6 +13,7 @@ import type {
 } from '../endo/semanticPlanAuthority.types';
 import type { ApplicationScopeKind } from '../endo/applicationScope.types';
 import type { OperationSource } from '../api-catalog/types';
+import type { GrantProposal } from './delegatedGrant';
 
 /** Interaction mode — maps to Cursor Ask / Agent / Plan. */
 export type AgentMode = 'ask' | 'agent' | 'plan';
@@ -511,6 +512,9 @@ export type AgentStreamIterationLimitEvent = {
   iterationCount: number;
 };
 
+/** #203 — the budget of the run's user is spent: the answer only says so, the work was not done. */
+export type AgentStreamBudgetSpentEvent = { type: 'budget_spent' };
+
 export type AgentStreamClarifyingQuestionEvent = {
   type: 'clarifying_question';
   question: string;
@@ -603,6 +607,9 @@ export type EndoFormOffer = {
 
 export type AgentStreamFormOfferEvent = { type: 'form_offer' } & EndoFormOffer;
 
+/** #243 — the assistant proposes a background task; the user starts it from the card. */
+export type AgentStreamGrantProposalEvent = { type: 'grant_proposal' } & GrantProposal;
+
 /** #31 — first event of a run: the id the Stop button sends to POST /api/ai/agent/stop. */
 export type AgentStreamRunStartedEvent = {
   type: 'run_started';
@@ -640,12 +647,14 @@ export type AgentStreamEvent =
   | AgentStreamValidationResultEvent
   | AgentStreamMcpWarningEvent
   | AgentStreamIterationLimitEvent
+  | AgentStreamBudgetSpentEvent
   | AgentStreamClarifyingQuestionEvent
   | AgentStreamActivityNoteEvent
   | AgentStreamAgentRepairEvent
   | AgentStreamTodoUpdateEvent
   | AgentStreamApprovalRequestEvent
   | AgentStreamFormOfferEvent
+  | AgentStreamGrantProposalEvent
   | AgentStreamRunStartedEvent
   | AgentStreamDoneEvent
   | AgentStreamErrorEvent;

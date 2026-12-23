@@ -21,9 +21,8 @@ import type { JsonValue } from '../../../../domain/workflow/awm/types';
  * text/date, web fetch/search, identity reads, AI calls, read-only DB queries, ...). An Action with
  * a real external write effect (record writes, email sends, ...) is excluded — those still require a
  * real workflow definition, consistent with this agent's existing draft-then-confirm posture for
- * anything that writes. `AGENTIC` executionMode actions are excluded too (none exist in the
- * catalog today, per `types.ts`'s own doc comment on why AGENTIC is unused — excluding by
- * construction rather than assuming that never changes).
+ * anything that writes. `AGENTIC` executionMode actions (`ai.agent-step`) are excluded too:
+ * they need a workflow node that can wait, and the assistant does not start itself this way.
  */
 
 export const LIST_WORKFLOW_ACTIONS_TOOL_NAME = 'list_workflow_actions';
@@ -132,6 +131,9 @@ export const executeInvokeWorkflowAction = async (args: Record<string, unknown>)
 
   if (result.status === 'SUCCEEDED') {
     return { ok: true as const, summary: `Action "${actionKey}@${actionVersion}" succeeded.`, data: { output: result.output } };
+  }
+  if (result.status === 'WAITING') {
+    return { ok: false as const, summary: `Action "${actionKey}@${actionVersion}" waits for a result and needs a real workflow.`, error: 'action_not_invocable' };
   }
   return { ok: false as const, summary: `Action "${actionKey}@${actionVersion}" failed: ${result.safeMessage}`, error: result.errorCode };
 };

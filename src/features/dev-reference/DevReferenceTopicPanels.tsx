@@ -23,7 +23,7 @@ import {
   REGEX_USAGE_SNIPPET,
   SCHEMA_USAGE_SNIPPET,
   type ServerUtilityTopicId,
-} from './devReferenceTopics';
+} from '../../domain/dev-reference/devReferenceTopics';
 import type { RunResult, SandboxExecuteOptions } from './devReferenceShared';
 import {
   AsyncHandlerPanel,

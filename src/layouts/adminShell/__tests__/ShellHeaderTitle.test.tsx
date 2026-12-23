@@ -64,7 +64,8 @@ describe('ShellHeaderTitle', () => {
     expect(spans[0]?.className).toContain('text-slate-800');
     expect(spans[0]?.className).toContain('truncate');
     expect(spans[0]?.className).toContain('flex-1');
-    expect(heading.getAttribute('dir')).toBe('auto');
+    // Follows the page direction: `auto` laid a Persian title that starts with "API" out left-to-right.
+    expect(heading.getAttribute('dir')).toBeNull();
     expect(heading.className).toContain('flex');
   });
 

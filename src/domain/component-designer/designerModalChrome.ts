@@ -18,8 +18,7 @@ import {
   DIALOG_PRIMARY_HEADER_DANGER_TITLE_CLASS,
   DIALOG_PRIMARY_HEADER_LAYOUT_CLASS,
   DIALOG_PRIMARY_HEADER_TITLE_CLASS,
-  ICON_ACTION_BUTTON_SM_CLASS,
-  ICON_ACTION_CANCEL_CLASS,
+  ICON_ACTION_CLOSE_CLASS,
   type CreateEditModalSize,
 } from '../../shared/ui/surfaceClasses';
 import type { DesignerNode } from './types';
@@ -38,9 +37,8 @@ export const DESIGNER_MODAL_TITLE_CLASS = DIALOG_PRIMARY_HEADER_TITLE_CLASS;
 
 export const DESIGNER_MODAL_TITLE_DANGER_CLASS = DIALOG_PRIMARY_HEADER_DANGER_TITLE_CLASS;
 
-/** Matches AppButton `closeIcon` (icon-sm + cancel hue). */
-export const DESIGNER_MODAL_CLOSE_BUTTON_CLASS =
-  `${ICON_ACTION_BUTTON_SM_CLASS} ${ICON_ACTION_CANCEL_CLASS} rounded p-1`;
+/** Matches AppButton `closeIcon` chrome. */
+export const DESIGNER_MODAL_CLOSE_BUTTON_CLASS = ICON_ACTION_CLOSE_CLASS;
 
 /** Modal.Body — edge-aligned under shell padding; children own field/footer padding. */
 export const DESIGNER_MODAL_BODY_CLASS = '-mx-[15px] flex min-h-0 flex-1 flex-col overflow-hidden p-0';

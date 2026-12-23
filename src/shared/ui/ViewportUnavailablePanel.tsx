@@ -24,6 +24,8 @@ const MonitorIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
 export type ViewportUnavailablePanelProps = {
   title?: string;
   message?: string;
+  /** Replaces the monitor icon when the reason is not the screen size. */
+  icon?: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
 };
@@ -35,6 +37,7 @@ const DEFAULT_MESSAGE =
 export const ViewportUnavailablePanel: React.FC<ViewportUnavailablePanelProps> = ({
   title = DEFAULT_TITLE,
   message = DEFAULT_MESSAGE,
+  icon,
   action,
   className,
 }) => (
@@ -46,7 +49,7 @@ export const ViewportUnavailablePanel: React.FC<ViewportUnavailablePanelProps> =
     )}
   >
     <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50">
-      <MonitorIcon className="h-7 w-7 text-slate-400" />
+      {icon ?? <MonitorIcon className="h-7 w-7 text-slate-400" />}
     </div>
     <div className="max-w-md space-y-2">
       <h2 className="text-lg font-bold tracking-tight text-slate-800">{title}</h2>

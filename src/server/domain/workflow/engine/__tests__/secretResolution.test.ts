@@ -133,6 +133,7 @@ describe('invokeActionExecutorWithDeadline — secret substitution before execut
       executor,
       executionTimeoutMs: 5_000,
       idempotencyGuarantee: 'NONE',
+      mayWait: false,
       secretReferenceFields,
     };
   }

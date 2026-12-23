@@ -44,7 +44,7 @@ describe('resolveNavigationHeadingClaim', () => {
 describe('applyNavigationPatchUninstall', () => {
   const contents = { pageKey: 'shop-contents-list', label: 'Contents', routePattern: 'shop/contents' };
   const settings = { pageKey: 'shop-settings', label: 'Settings', routePattern: 'shop/settings/*' };
-  const apiTalk = { pageKey: 'api-talk', label: 'API Talk', routePattern: 'api-talk' };
+  const callsTool = { pageKey: 'net-calls', label: 'Calls', routePattern: 'net-calls' };
   const filesTool = { pageKey: 'files-tool', label: 'Files Tool', routePattern: 'files-tool/*' };
   const shellTool = { pageKey: 'shell-tool', label: 'Shell Tool', routePattern: 'shell-tool/*' };
 
@@ -65,14 +65,14 @@ describe('applyNavigationPatchUninstall', () => {
   it('keeps untracked leftover items when uninstalling hubs from Net tools', () => {
     const groups = applyNavigationPatchUninstall(
       [
-        { heading: 'Net tools', items: [apiTalk, filesTool, shellTool] },
+        { heading: 'Net tools', items: [callsTool, filesTool, shellTool] },
       ],
       {
         heading: 'Net tools',
         itemPageKeys: ['files-tool', 'shell-tool', 'desk-tool'],
       },
     );
-    expect(groups).toEqual([{ heading: 'Net tools', items: [apiTalk] }]);
+    expect(groups).toEqual([{ heading: 'Net tools', items: [callsTool] }]);
   });
 
   it('removes only tracked items when the heading was not created by this package', () => {

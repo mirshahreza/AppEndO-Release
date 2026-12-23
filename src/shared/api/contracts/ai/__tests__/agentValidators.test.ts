@@ -380,28 +380,14 @@ describe('normalizeAiMcpSettings', () => {
       stdioAllowlist: ['npx', 'node', 'npx'],
     })).toMatchObject({
       stdioAllowlist: ['npx', 'node'],
-      inboundHost: { enabled: false, hasApiKey: false, serviceRoleName: 'DEVELOPER' },
+      inboundHost: { enabled: false, whoMayConnect: 'developers' },
     });
   });
 
   it('normalizes inbound host settings', () => {
-    expect(normalizeAiMcpSettings({
-      inboundHost: {
-        enabled: true,
-        apiKey: 'appendo-inbound-key-01',
-      },
-    }).inboundHost).toEqual({
-      enabled: true,
-      apiKey: 'appendo-inbound-key-01',
-      hasApiKey: true,
-      serviceRoleName: 'DEVELOPER',
-    });
-  });
-
-  it('rejects short inbound host API keys', () => {
-    expect(() => normalizeAiMcpSettings({
-      inboundHost: { enabled: true, apiKey: 'short' },
-    })).toThrow(/at least 16 characters/i);
+    expect(normalizeAiMcpSettings({ inboundHost: { enabled: true, whoMayConnect: 'everyone' } }).inboundHost)
+      .toEqual({ enabled: true, whoMayConnect: 'everyone' });
+    expect(() => normalizeAiMcpSettings({ inboundHost: { enabled: true, whoMayConnect: 'anyone' } })).toThrow(/whoMayConnect/);
   });
 });
 

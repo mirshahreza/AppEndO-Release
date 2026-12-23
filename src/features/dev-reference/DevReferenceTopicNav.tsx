@@ -14,7 +14,7 @@ import {
   SERVER_UTILITY_TOPIC_GROUPS,
   SERVER_UTILITY_TOPICS,
   type ServerUtilityTopicId,
-} from './devReferenceTopics';
+} from '../../domain/dev-reference/devReferenceTopics';
 
 type DevReferenceTopicNavProps = {
   activeTopic: ServerUtilityTopicId;

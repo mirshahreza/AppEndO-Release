@@ -310,7 +310,7 @@ describe('T1-23b HeroUI Forms & Inputs audit (part 2)', () => {
     expect(() => render(<>{renderDesignerDocumentPreview(state.document)}</>)).not.toThrow();
   });
 
-  it('reflects date-picker label and calendarSystem in canvas preview and export', () => {
+  it('reflects date-picker label and calendarSystem in canvas preview and export', async () => {
     let state = insertItem(createInitialDesignerState(), 'heroui.date-picker');
     const nodeId = lastChildId(state, state.document.rootNodeId);
 
@@ -334,8 +334,9 @@ describe('T1-23b HeroUI Forms & Inputs audit (part 2)', () => {
     });
 
     const { container } = render(<>{renderDesignerDocumentPreview(state.document)}</>);
+    // The field loads on first use.
+    await waitFor(() => expect(container.textContent).toContain('Start date'), { timeout: 10_000 });
     expect(container.querySelector('[data-designer-component="heroui.date-picker"]')).toBeTruthy();
-    expect(container.textContent).toContain('Start date');
 
     const tsx = generateDesignerTsx(state.document, state.bindingDefinitions);
     expect(tsx).toContain('DesignerDatePickerField');
@@ -417,7 +418,7 @@ describe('T1-23b HeroUI Forms & Inputs audit (part 2)', () => {
     expect(tsx).toContain('blue');
   });
 
-  it('reflects color-control label and value in canvas preview and export', () => {
+  it('reflects color-control label and value in canvas preview and export', async () => {
     let state = insertItem(createInitialDesignerState(), 'heroui.color-control');
     const nodeId = lastChildId(state, state.document.rootNodeId);
 
@@ -435,7 +436,8 @@ describe('T1-23b HeroUI Forms & Inputs audit (part 2)', () => {
     });
 
     const { container } = render(<>{renderDesignerDocumentPreview(state.document)}</>);
-    expect(container.textContent).toContain('Brand color');
+    // The field loads on first use.
+    await waitFor(() => expect(container.textContent).toContain('Brand color'), { timeout: 10_000 });
 
     const tsx = generateDesignerTsx(state.document, state.bindingDefinitions);
     expect(tsx).toContain('DesignerColorEditorField');

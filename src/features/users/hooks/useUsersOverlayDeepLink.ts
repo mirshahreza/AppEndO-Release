@@ -9,6 +9,8 @@ import {
 } from '../lib/usersWorkspaceOverlay';
 
 type Args = {
+  /** False while the users load, so a link that names a user waits for it. */
+  enabled: boolean;
   showCreateModal: boolean;
   openCreateIndividualModal: () => void;
   filterDialogOpen: boolean;
@@ -52,5 +54,5 @@ export function useUsersOverlayDeepLink(args: Args): void {
     }
   }, [args]);
 
-  useWorkspaceOverlayDeepLink({ enabled: true, activeToken, openFromUrl });
+  useWorkspaceOverlayDeepLink({ enabled: args.enabled, activeToken, openFromUrl });
 }

@@ -11,7 +11,7 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 
 | Path | Count |
 | --- | --- |
-| Numbered changes (`changes/*.sql`) | 22 |
+| Numbered changes (`changes/*.sql`) | 29 |
 | App files with Sequelize `sync` (alter at boot) | 19 |
 | App files with `CREATE TABLE` | 7 |
 | App files with `ALTER TABLE` | 9 |
@@ -89,9 +89,6 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 ## Numbered changes
 
 - `changes/0001_base_app_feedback_review_columns.sql`
-- `changes/0002_family_household_indexes.sql`
-- `changes/0003_officials_title_path_index.sql`
-- `changes/0004_title_path_length_guard.sql`
 - `changes/0011_feedback_unified_status.sql`
 - `changes/0012_feedback_drop_review_delivery_columns.sql`
 - `changes/0013_base_users_must_change_password.sql`
@@ -110,3 +107,13 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 - `changes/0026_db_enrichment_embeddings.sql`
 - `changes/0027_db_enrichment_query_patterns.sql`
 - `changes/0028_db_enrichment_query_suggestions.sql`
+- `changes/0029_base_ai_agent_runs_agent.sql`
+- `changes/0030_base_ai_agent_overrides.sql`
+- `changes/0031_base_ai_delegated_grants.sql`
+- `changes/0032_base_api_call_log_grant.sql`
+- `changes/0033_base_ai_scheduled_actions.sql`
+- `changes/0034_base_ai_workflow_steps.sql`
+- `changes/0035_base_documents.sql`
+- `changes/0036_base_ai_agent_stops.sql`
+- `changes/0037_base_ai_mcp_clients.sql`
+- `changes/0038_base_api_call_log_mcp_client.sql`

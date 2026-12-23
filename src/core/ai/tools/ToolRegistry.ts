@@ -15,9 +15,11 @@ import {
 import {
   PRODUCT_AUDIENCE_TOOL_REFUSAL,
   stripStudioLinksDeep,
-  toolAllowedForAudience,
   type AssistantAudienceScope,
 } from '../../../shared/api/contracts/ai/assistantAudience';
+import { toolAllowedForAgent } from '../../../shared/api/contracts/ai/agentDefinition';
+import { agentRegistry } from '../agents/agentRegistry';
+import { builderAreaForTool, builderAreaRefusal } from '../../../server/services/settings/builderAreaGate';
 import type { ToolExecutionContext } from '../agent/types';
 import type { TurnExecutionProfile } from '../agent/turnExecutionProfile';
 import { isLookupProfile } from '../agent/turnExecutionProfile';
@@ -158,6 +160,11 @@ export class ToolRegistry {
     this.tools.set(tool.name, { ...tool, source: 'mcp' });
   }
 
+  /** Takes tools out of this run, whatever registered them. */
+  withdraw(names: readonly string[]): void {
+    names.forEach((name) => this.tools.delete(name));
+  }
+
   /** V5 Phase P11 § V5-23 — lets a caller (e.g. `AgentOrchestrator`) classify trust/capability by provenance, not just tool name. */
   getToolSource(name: string): 'native' | 'mcp' | undefined {
     return this.tools.get(name)?.source;
@@ -172,7 +179,7 @@ export class ToolRegistry {
 
     return [...this.tools.values()]
       .filter((tool) => this.isToolAllowed(tool))
-      .filter((tool) => toolAllowedForAudience(this.config.audience, tool.name, tool.source))
+      .filter((tool) => this.isToolAllowedForAgent(tool))
       .filter((tool) => (
         options?.principal === undefined
         || tool.source !== 'native'
@@ -187,7 +194,14 @@ export class ToolRegistry {
       .map(({ name, description, parameters }) => ({ name, description, parameters }));
   }
 
+  /** The audience and the run's agent (#242) both allow the tool. */
+  private isToolAllowedForAgent(tool: RegisteredTool): boolean {
+    return toolAllowedForAgent(agentRegistry.forAudience(this.config.audience), this.config.audience, tool.name, tool.source);
+  }
+
   isToolAllowed(tool: RegisteredTool): boolean {
+    // Settings → Studio tools: tools of a closed builder area are not offered.
+    if (tool.source === 'native' && builderAreaRefusal(builderAreaForTool(tool.name))) return false;
     if (this.config.mode === 'ask') {
       if (tool.source === 'mcp') return false;
       if (ASK_BLOCKED_TOOL_NAMES.has(tool.name) || tool.name.startsWith('draft_')) return false;
@@ -246,7 +260,7 @@ export class ToolRegistry {
   ): Promise<EndoApprovalAsk | null> {
     const tool = this.tools.get(name);
     if (!tool || !this.isToolAllowed(tool)) return null;
-    if (!toolAllowedForAudience(this.config.audience, name, tool.source)) return null;
+    if (!this.isToolAllowedForAgent(tool)) return null;
     const gate = decideUntrustedContentGate({
       toolName: name,
       source: tool.source,
@@ -283,6 +297,11 @@ export class ToolRegistry {
       return { ok: false, summary: `Unknown tool "${name}".`, error: 'tool_not_found' };
     }
 
+    const areaRefusal = tool.source === 'native' ? builderAreaRefusal(builderAreaForTool(name)) : null;
+    if (areaRefusal) {
+      return { ok: false, summary: areaRefusal, error: 'builder_area_off' };
+    }
+
     if (!this.isToolAllowed(tool)) {
       return {
         ok: false,
@@ -292,7 +311,7 @@ export class ToolRegistry {
     }
 
     // #31 decision 26 — in a product portal only the product tools run, even for ADMIN / DEVELOPER.
-    if (!toolAllowedForAudience(this.config.audience, name, tool.source)) {
+    if (!this.isToolAllowedForAgent(tool)) {
       return { ok: false, summary: PRODUCT_AUDIENCE_TOOL_REFUSAL, error: 'studio_only' };
     }
 

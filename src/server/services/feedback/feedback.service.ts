@@ -299,6 +299,8 @@ export class FeedbackService {
       allowAttachments: policy.allowAttachments,
       widgetPlacement: policy.widgetPlacement,
       showOnDashboard: policy.showOnDashboard,
+      showCommentAdd: policy.showCommentAdd,
+      showCommentList: policy.showCommentList,
       pageKeyDenylist: policy.pageKeyDenylist,
       roleAccess: policy.roleAccess,
       subjects,

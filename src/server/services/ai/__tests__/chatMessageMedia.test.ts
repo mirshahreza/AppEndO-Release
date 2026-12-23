@@ -17,6 +17,7 @@ vi.mock('../../files/fileStore.service', () => ({
   readStoredFileBytes: async (record: { fileKey: string }) => files[record.fileKey]!.bytes,
 }));
 
+const { writeDocument } = await import('../../documents/documentWriter');
 const { resolveMessagesFiles, withFilesText } = await import('../chatMessageMedia');
 
 const ref = (id: string, kind: AgentMessageAttachment['kind'], mimeType: string, name: string): AgentMessageAttachment => ({
@@ -51,6 +52,16 @@ describe('#31 message files at the model boundary', () => {
     const [other] = await resolveMessagesFiles([{ attachments: [ref('1', 'image', 'image/png', 'photo.png')] }], 8, { vision: true });
     expect(other!.media).toEqual([]);
     expect(other!.text).toContain('no longer available');
+  });
+
+  it('reads a Word file as text for every model, and says when it cannot be read', async () => {
+    const { bytes, mimeType } = await writeDocument('docx', 'Plan', 'Meet on **Monday**.');
+    files['aaaaaaaa-0000-4000-8000-000000000005'] = { ownerUserId: 7, name: 'plan.docx', mimeType, bytes };
+    files['aaaaaaaa-0000-4000-8000-000000000006'] = { ownerUserId: 7, name: 'bad.docx', mimeType, bytes: Buffer.from('x') };
+    const [resolved] = await resolveMessagesFiles([{ attachments: [ref('5', 'file', mimeType, 'plan.docx'), ref('6', 'file', mimeType, 'bad.docx')] }], 7, { vision: false });
+    expect(resolved!.media).toEqual([]);
+    expect(resolved!.text).toContain('[Attached file: plan.docx]\n```\n# Plan\nMeet on Monday.\n```');
+    expect(resolved!.text).toMatch(/bad\.docx.*could not be read/);
   });
 
   it('leaves messages without files alone', async () => {

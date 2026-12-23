@@ -124,8 +124,6 @@ export function resolveVerticalMemberShellIdentityOverlay(): null { return null;
 export function buildVerticalSessionContextPackageEntries(): readonly never[] { return []; }
 export async function resolveAvatarUsernamesForUserIds(): Promise<Map<number, string>> { return new Map(); }
 export function resolveVerticalCoursesActivitiesApiAllowRoles(): string[] { return []; }
-export async function publishVerticalProductPlatformRegistryFromSnapshot(): Promise<void> {}
-export async function unpublishVerticalProductPlatformRegistry(): Promise<void> {}
 export function isVerticalProductRuntimeEnabled(): boolean { return false; }
 export function filterVerticalProductHostRowsUnlessInstalled<T>(rows: T[]): T[] { return rows; }
 export function filterVerticalProductNavigationsUnlessInstalled<T>(rows: T[]): T[] { return rows; }

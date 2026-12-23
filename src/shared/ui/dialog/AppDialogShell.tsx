@@ -7,6 +7,8 @@ import { isCompactChromeTier } from '../../lib/viewportTokens';
 import { OrbitBorderFrame } from '../OrbitBorderFrame';
 import { SurfaceChromeProvider } from '../SurfaceChromeContext';
 import { DialogHostProvider } from './DialogHostContext';
+import { useEscapeLayer } from './escapeLayers';
+import { useDialogFocus } from './useDialogFocus';
 import { INLINE_TRANSLATION_SCAN_ROOT_ATTR } from '../shell/inlineTranslationScanRoot';
 import {
   DIALOG_SHELL_CHROME_BORDER_CLASS,
@@ -147,23 +149,15 @@ export const AppDialogShell: React.FC<AppDialogShellProps> = ({
   const shellPanelStyle = shellOrbitBorder ? undefined : chrome.shellStyle;
 
   const isAdminBackdrop = backdrop !== 'designer';
+  const panelRef = React.useRef<HTMLDivElement | null>(null);
+  // The native <dialog> of the designer backdrop manages focus itself; a contained sample is not modal.
+  const handlePanelKeyDown = useDialogFocus(panelRef, {
+    enabled: open && isAdminBackdrop && !contained,
+    focusFirstField: !isCompactChromeTier(viewportTier),
+  });
 
-  React.useEffect(() => {
-    if (!open || !isAdminBackdrop || !closeOnEscape || !onClose) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open, isAdminBackdrop, closeOnEscape, onClose]);
+  // The designer backdrop closes through the native <dialog>; its layer only shields the ones below.
+  useEscapeLayer(open && (isAdminBackdrop || !contained), isAdminBackdrop && closeOnEscape ? onClose : undefined);
 
   if (!open) {
     return null;
@@ -219,6 +213,9 @@ export const AppDialogShell: React.FC<AppDialogShellProps> = ({
     <SurfaceChromeProvider colorSource={colorSource} tone={tone} customColorHex={customColorHex}>
       <DialogHostProvider>
         <div
+          ref={panelRef}
+          tabIndex={contained ? undefined : -1}
+          onKeyDown={contained ? undefined : handlePanelKeyDown}
           role={role}
           aria-modal={contained ? undefined : true}
           aria-label={ariaLabel}
@@ -226,7 +223,7 @@ export const AppDialogShell: React.FC<AppDialogShellProps> = ({
           {...{ [INLINE_TRANSLATION_SCAN_ROOT_ATTR]: true }}
           data-overlay-kind={dialogMotion['data-overlay-kind']}
           data-overlay-origin={dialogMotion['data-overlay-origin']}
-          className={shellPanelClassName}
+          className={cn(shellPanelClassName, 'outline-none')}
           style={shellPanelStyle}
           onClick={(event) => event.stopPropagation()}
         >

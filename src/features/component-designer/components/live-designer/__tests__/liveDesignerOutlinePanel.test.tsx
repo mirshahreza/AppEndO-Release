@@ -68,7 +68,7 @@ describe('LiveDesignerOutlinePanel drag', () => {
     expect(containerButton).toHaveAttribute('draggable', 'true');
     expect(screen.getByTestId('live-designer-dock-panel-title')).toHaveTextContent('Outline');
     expect(screen.getByTestId('live-designer-dock-panel-title').parentElement?.querySelectorAll('p')).toHaveLength(1);
-    expect(screen.getByPlaceholderText('outline…')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /outline/i })).toBeInTheDocument();
     expect(rootRow?.contains(screen.getByRole('button', { name: 'Expand all' }))).toBe(true);
     expect(rootRow?.contains(screen.getByRole('button', { name: 'Collapse all' }))).toBe(true);
 

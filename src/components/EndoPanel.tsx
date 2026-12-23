@@ -2,6 +2,8 @@ import {
     AlertTriangle,
     Bot,
     Brain,
+    FileText,
+    KeyRound,
     Check,
     ChevronDown,
     Clock,
@@ -20,6 +22,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCultureT, useOptionalCulture } from '../core/culture/CultureContext';
+import { useBuilderAreaOpen } from '../shared/hooks/useBuilderAreaOpen';
 import type { ProposalRejectReasonTag } from '../shared/api/contracts/ai/proposalOutcomeTypes';
 import { ChatModeDropdown, useAiChatStream, type PanelChatMode } from '../features/ai-chat';
 import { buildDesignerHandoffUrl } from '../features/component-designer/lib/designerDraftPath';
@@ -126,6 +129,10 @@ import {
 } from '../shared/ui/surfaceClasses';
 import { AgentCapabilityDropdown } from './ai/AgentCapabilityDropdown';
 import { MyAssistantMemoryDialog } from '../features/endo/components/MyAssistantMemoryDialog';
+import { MyDocumentsDialog } from '../features/endo/components/MyDocumentsDialog';
+import { MyGrantsDialog } from '../features/endo/components/MyGrantsDialog';
+import type { GrantProposal } from '../shared/api/contracts/ai/delegatedGrant';
+import { startGrantedTask } from '../shared/api/queries/myGrants';
 import { AiPanelMessageList } from './ai/AiPanelMessageList';
 import { VibeAppliedChangesFooter } from './ai/VibeAppliedChangesFooter';
 import {
@@ -311,6 +318,9 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
   const [isHistoryPanelOpen, setIsHistoryPanelOpen] = useState(false);
   // #31 decision 22 — My assistant memory (the signed-in user's own memories).
   const [isMyMemoryOpen, setIsMyMemoryOpen] = useState(false);
+  // #243 — what the user let the assistant do without them.
+  const [isMyGrantsOpen, setIsMyGrantsOpen] = useState(false);
+  const [isMyDocumentsOpen, setIsMyDocumentsOpen] = useState(false);
   const [historyFilterQuery, setHistoryFilterQuery] = useState('');
   const [isLoadingSession, setIsLoadingSession] = useState(false);
   const [chatEditConfirm, setChatEditConfirm] = useState<ChatEditConfirmAction | null>(null);
@@ -788,6 +798,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
     && availableModels.length > 0
     && (chatMode === 'ask' || supportsAgentMode);
 
+  const clientComponentsOpen = useBuilderAreaOpen('clientComponents');
   const handleDesignerHandoff = useCallback((item: DesignerHandoffPayload) => {
     onClose();
     const mountPrefix = resolveStudioMountPathPrefix(
@@ -1601,6 +1612,14 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                     formOffers: [...(last.formOffers ?? []).filter((item) => item.operationId !== offer.operationId), offer],
                   }))
                 ));
+              } else if (event.type === 'grant_proposal') {
+                const { type: _type, ...proposal } = event;
+                applyPinnedTurnUpdate(messagesRef, setMessages, userMessageIndex, userTurnSnapshot, (prefix) => (
+                  updateTurnAssistantMessage(prefix, (last) => ({
+                    ...last,
+                    grantProposals: [...(last.grantProposals ?? []).filter((item) => item.proposalId !== proposal.proposalId), proposal],
+                  }))
+                ));
               } else if (event.type === 'clarifying_question') {
                 applyPinnedTurnUpdate(messagesRef, setMessages, userMessageIndex, userTurnSnapshot, (prefix) => (
                   updateTurnAssistantMessage(prefix, (last) => ({
@@ -2219,6 +2238,21 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
     persistChatSession,
   ]);
 
+  /** #243 — the user confirmed a proposal card: the task starts, and its answer comes to this chat. */
+  const handleStartGrantedTask = useCallback(async (proposal: GrantProposal) => {
+    await persistChatSession(messagesRef.current);
+    await startGrantedTask({
+      proposalId: proposal.proposalId,
+      title: proposal.title,
+      instructions: proposal.instructions,
+      ...(proposal.skillId ? { skillId: proposal.skillId } : {}),
+      ...(proposal.schedule ? { schedule: proposal.schedule } : {}),
+      operations: proposal.operations.map(({ operationId, preApproval }) => ({ operationId, ...(preApproval ? { preApproval } : {}) })),
+      ...(activeSessionIdRef.current ? { sessionId: activeSessionIdRef.current } : {}),
+      ...(activeModelId ? { modelId: activeModelId } : {}),
+    });
+  }, [activeModelId, persistChatSession]);
+
   const addPendingAttachmentsFromFiles = useCallback(async (files: File[]) => {
     if (!files.length) return;
     const nextAttachments = await filesToAttachments(files);
@@ -2503,23 +2537,23 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
             )}
           >
             {!isOverlayShell && !isSideDocked ? (
-              <GripHorizontal className="pointer-events-none mr-1 h-3 w-3 text-slate-300" />
+              <GripHorizontal className="pointer-events-none me-1 h-3 w-3 text-slate-300" />
             ) : null}
             {endoIconUrl ? (
-              <img src={endoIconUrl} alt="" aria-hidden className="pointer-events-none mr-1.5 h-3 w-3 rounded-sm object-contain" />
+              <img src={endoIconUrl} alt="" aria-hidden className="pointer-events-none me-1.5 h-3 w-3 rounded-sm object-contain" />
             ) : (
-              <Bot className="pointer-events-none mr-1.5 h-3 w-3 text-primary-500" />
+              <Bot className="pointer-events-none me-1.5 h-3 w-3 text-primary-500" />
             )}
             <span className="pointer-events-none truncate text-[11px] font-semibold tracking-tight text-slate-800">{endoDisplayName}</span>
 
             {isProcessing && !messages[messages.length - 1]?.agentThinking ? (
-              <div className="ml-auto flex items-center gap-1 text-[10px] font-medium text-amber-600 pointer-events-none">
+              <div className="ms-auto flex items-center gap-1 text-[10px] font-medium text-amber-600 pointer-events-none">
                 <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden />
                 <ThinkingAnimatedLabel />
               </div>
             ) : null}
 
-            <div className={cn('flex items-center gap-0.5', !(isProcessing && !messages[messages.length - 1]?.agentThinking) && 'ml-auto')} data-panel-maximize>
+            <div className={cn('flex items-center gap-0.5', !(isProcessing && !messages[messages.length - 1]?.agentThinking) && 'ms-auto')} data-panel-maximize>
               {!isOverlayShell ? (
                 <>
                   <div className="flex items-center gap-1" data-panel-dock>
@@ -2763,6 +2797,30 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
               >
                 <Brain className="h-3 w-3" />
               </AppButton>
+
+              <AppButton
+                closeIcon
+                aria-label={t('endo.grants.title')}
+                aria-pressed={isMyGrantsOpen}
+                title={t('endo.grants.title')}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => setIsMyGrantsOpen(true)}
+                className={cn(AI_PANEL_HEADER_ICON_BUTTON_CLASS, 'shrink-0')}
+              >
+                <KeyRound className="h-3 w-3" />
+              </AppButton>
+
+              <AppButton
+                closeIcon
+                aria-label={t('endo.documents.title')}
+                aria-pressed={isMyDocumentsOpen}
+                title={t('endo.documents.title')}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => setIsMyDocumentsOpen(true)}
+                className={cn(AI_PANEL_HEADER_ICON_BUTTON_CLASS, 'shrink-0')}
+              >
+                <FileText className="h-3 w-3" />
+              </AppButton>
               </div>
             </div>
           </div>
@@ -2869,7 +2927,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                       onRevertProposalZone={msg.vibeProposal
                         ? (changeSetId, zone) => { handleRevertProposalZone(idx, changeSetId, zone); }
                         : undefined}
-                      onDesignerHandoff={handleDesignerHandoff}
+                      onDesignerHandoff={clientComponentsOpen ? handleDesignerHandoff : undefined}
                       onApproveSemanticPlan={(bindingId, messageIndex) => {
                         void handleSemanticPlanApproval(bindingId, messageIndex);
                       }}
@@ -2883,6 +2941,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                       onContinueAgentTurn={handleContinueAgentTurn}
                       onClarifyingReply={handleClarifyingReply}
                       onOpenFormOffer={handleOpenFormOffer}
+                      onStartGrantedTask={handleStartGrantedTask}
                       verifiedQueryQuestion={
                         mayVerifyQueries && msg.role === 'assistant' && messages[idx - 1]?.role === 'user'
                           ? sanitizeUserMessageForUi({ role: 'user', content: messages[idx - 1]!.content }).content
@@ -3144,6 +3203,8 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
             onConfirm={() => { void handleConfirmDeleteAllChatHistory(); }}
           />
           <MyAssistantMemoryDialog open={isMyMemoryOpen} onClose={() => setIsMyMemoryOpen(false)} />
+          <MyGrantsDialog open={isMyGrantsOpen} onClose={() => setIsMyGrantsOpen(false)} />
+          <MyDocumentsDialog open={isMyDocumentsOpen} isAdmin={isAdmin} onClose={() => setIsMyDocumentsOpen(false)} />
         </>
       )}
     </AnimatePresence>

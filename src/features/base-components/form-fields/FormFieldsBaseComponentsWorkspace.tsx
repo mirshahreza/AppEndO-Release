@@ -487,6 +487,7 @@ type FormFieldsCheckboxPreviewProps = {
 };
 
 const FormFieldsCheckboxPreview: React.FC<FormFieldsCheckboxPreviewProps> = ({ size, disabled }) => {
+  const idPrefix = React.useId();
   const [checkedById, setCheckedById] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(
       BEHAVIOR_CHECKBOX_OPTIONS.map((option) => [option.id, option.defaultChecked]),
@@ -495,7 +496,7 @@ const FormFieldsCheckboxPreview: React.FC<FormFieldsCheckboxPreviewProps> = ({ s
 
   return (
     <UiCheckboxChoiceList
-      idPrefix="behavior-checkbox"
+      idPrefix={idPrefix}
       size={size}
       disabled={disabled}
       options={BEHAVIOR_CHECKBOX_OPTIONS.map((option) => ({

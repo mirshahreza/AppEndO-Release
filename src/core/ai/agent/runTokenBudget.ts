@@ -18,3 +18,6 @@ export const resolveRunTokenBudget = (
     : Number.POSITIVE_INFINITY;
   return Math.min(budget, window);
 };
+
+/** Ask-mode loop limit when the settings leave it unset. */
+export const DEFAULT_MAX_ITERATIONS_ASK = 8;

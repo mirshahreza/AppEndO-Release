@@ -10,6 +10,7 @@ import type {
   DesignerNode,
 } from '../../../../domain/component-designer/types';
 import { computeVisibleTreeNodeIds } from '../../hooks/designerUtils';
+import { translateToolboxItem } from '../../utils/translateToolboxItem';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 
 export type LiveDesignerOutlineRow = {
@@ -22,10 +23,18 @@ export type LiveDesignerOutlineRow = {
   treeLabel: string;
 };
 
+const keepKey = (key: string): string => key;
+
 export function useLiveDesignerOutline(
   document: DesignerDocument,
   bindingDefinitions: DesignerBindingDefinitions,
+  /** Translator for widget names; without it they stay English. */
+  t: (key: string) => string = keepKey,
 ) {
+  const widgetName = React.useCallback((node: DesignerNode): string => {
+    const item = getPaletteItemForNode(node);
+    return item ? translateToolboxItem(item, t).label?.trim() || '' : '';
+  }, [t]);
   const [search, setSearch] = React.useState('');
   const debouncedSearch = useDebouncedValue(search, 160);
   const [collapsedNodeIds, setCollapsedNodeIds] = React.useState<ReadonlySet<string>>(() => new Set());
@@ -46,8 +55,9 @@ export function useLiveDesignerOutline(
       document.rootNodeId,
       debouncedSearch,
       bindingDefinitions,
+      widgetName,
     ),
-    [bindingDefinitions, debouncedSearch, document.nodes, document.rootNodeId],
+    [bindingDefinitions, debouncedSearch, document.nodes, document.rootNodeId, widgetName],
   );
 
   const rows = React.useMemo<LiveDesignerOutlineRow[]>(() => {
@@ -67,7 +77,7 @@ export function useLiveDesignerOutline(
 
       const hasChildren = isContainerNode(node) && node.children.length > 0;
       const baseDisplay = resolveOutlineNodeDisplay(node, bindingDefinitions);
-      const paletteLabel = getPaletteItemForNode(node)?.label?.trim() || '';
+      const paletteLabel = widgetName(node);
       const display = paletteLabel
         ? { ...baseDisplay, componentLabel: paletteLabel }
         : baseDisplay;
@@ -99,7 +109,7 @@ export function useLiveDesignerOutline(
 
     walk(document.rootNodeId, 0);
     return next;
-  }, [bindingDefinitions, collapsedNodeIds, debouncedSearch, document, visibleNodeIds]);
+  }, [bindingDefinitions, collapsedNodeIds, debouncedSearch, document, visibleNodeIds, widgetName]);
 
   const expandedById = React.useMemo(() => {
     const searching = debouncedSearch.trim().length > 0;

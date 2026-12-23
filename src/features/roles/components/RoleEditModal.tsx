@@ -46,7 +46,6 @@ export const RoleEditModal: React.FC<RoleEditModalProps> = ({
     { field: 'name', label: t('columns.common.name'), formPlacement: 'main' },
     { field: 'note', label: t('columns.common.note'), formPlacement: 'main' },
   ], [t]);
-  const timelineCopy = useRecordSubjectTimelineCopy();
   const history = useRecordSubjectHistory({
     subjectKind: 'base_roles',
     subjectId: role?.id,
@@ -129,7 +128,7 @@ export const RoleEditModal: React.FC<RoleEditModalProps> = ({
       </CreateEditModalShell>
       <RecordEventHistoryDialog
         open={history.dialogOpen}
-        title={history.dialogField ? `${timelineCopy.title} · ${historyFieldLabel}` : timelineCopy.title}
+        subjectName={history.dialogField ? historyFieldLabel : null}
         subjectKind="base_roles"
         subjectId={role.id}
         field={history.dialogField}

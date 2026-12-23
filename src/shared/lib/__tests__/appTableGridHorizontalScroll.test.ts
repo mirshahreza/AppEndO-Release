@@ -1,13 +1,22 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   applyAppTableGridHorizontalScrollOffset,
   normalizeAppTableGridHorizontalScrollOffset,
   resolveHorizontalThumbDragDelta,
   resolveSplitTableHeaderTransform,
 } from '../appTableGridHorizontalScroll';
+
+/** `getComputedStyle` gives no direction for an element outside the document. */
+function createConnectedHost(): HTMLDivElement {
+  return document.body.appendChild(document.createElement('div'));
+}
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
 
 function mockScrollHost(options: {
   direction: 'ltr' | 'rtl';
@@ -16,7 +25,7 @@ function mockScrollHost(options: {
   scrollLeft: number;
   rtlType?: 'negative' | 'reverse';
 }): HTMLDivElement {
-  const host = document.createElement('div');
+  const host = createConnectedHost();
   host.style.direction = options.direction;
   Object.defineProperty(host, 'scrollWidth', { configurable: true, value: options.scrollWidth });
   Object.defineProperty(host, 'clientWidth', { configurable: true, value: options.clientWidth });
@@ -67,7 +76,7 @@ describe('appTableGridHorizontalScroll', () => {
   });
 
   it('normalizes RTL negative scrollLeft for split header transform', () => {
-    const host = document.createElement('div');
+    const host = createConnectedHost();
     host.style.direction = 'rtl';
     Object.defineProperty(host, 'scrollWidth', { configurable: true, value: 1200 });
     Object.defineProperty(host, 'clientWidth', { configurable: true, value: 400 });
@@ -101,7 +110,7 @@ describe('appTableGridHorizontalScroll', () => {
   });
 
   it('writes RTL negative scrollLeft from normalized offset', () => {
-    const host = document.createElement('div');
+    const host = createConnectedHost();
     host.style.direction = 'rtl';
     Object.defineProperty(host, 'scrollWidth', { configurable: true, value: 900 });
     Object.defineProperty(host, 'clientWidth', { configurable: true, value: 300 });
@@ -119,7 +128,7 @@ describe('appTableGridHorizontalScroll', () => {
   });
 
   it('inverts horizontal thumb drag delta in rtl', () => {
-    const host = document.createElement('div');
+    const host = createConnectedHost();
     host.style.direction = 'rtl';
     expect(resolveHorizontalThumbDragDelta(host, -80)).toBe(80);
     expect(resolveHorizontalThumbDragDelta(host, 40)).toBe(-40);

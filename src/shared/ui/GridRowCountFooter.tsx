@@ -21,7 +21,7 @@ export function GridRowCountFooter({ count }: GridRowCountFooterProps) {
 
   return (
     <div className={cn(GRID_PAGING_FOOTER_CLASS, 'min-h-11 items-center')}>
-      <span className="font-medium text-slate-600">{label}</span>
+      <span className="font-normal text-slate-600">{label}</span>
     </div>
   );
 }

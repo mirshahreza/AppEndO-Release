@@ -17,9 +17,9 @@ export const BaseComponentsResetButton: React.FC<{
   onClick: () => void;
   disabled?: boolean;
 }> = ({ onClick, disabled }) => (
-  <AppButton intent="utility" size="sm" disabled={disabled} onClick={onClick}>
+  <AppButton intent="utility" size="sm" aria-label="Reset" disabled={disabled} onClick={onClick}>
     <RotateCcw className="h-3.5 w-3.5" />
-    Reset
+    <span className="max-sm:hidden">Reset</span>
   </AppButton>
 );
 
@@ -86,9 +86,9 @@ export const BaseComponentsConfigToolbarControls: React.FC<BaseComponentsConfigT
       <BaseComponentsToolbarSeparator />
       <BaseComponentsPreviewViewportSelect />
       <BaseComponentsToolbarSeparator />
-      <AppButton intent="utility" size="sm" onClick={() => setConfigOpen(true)}>
+      <AppButton intent="utility" size="sm" aria-label="Preview config" onClick={() => setConfigOpen(true)}>
         <Braces className="h-3.5 w-3.5" />
-        Preview config
+        <span className="max-sm:hidden">Preview config</span>
       </AppButton>
       <BaseComponentsConfigDialog
         sectionId={sectionId}

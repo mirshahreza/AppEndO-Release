@@ -55,6 +55,18 @@ describe('designerRichTextMarkdownDir', () => {
     expect(root.innerHTML).toBe('<p dir="rtl">سلام</p>');
   });
 
+  // prosemirror-markdown 1.14 with tiptap-markdown 0.9 dropped two letters here.
+  it.each([
+    'Hello **world**',
+    '- one **two**\n- *three*',
+    '# Head **b**',
+    '> quote **b** end',
+  ])('keeps every letter of marked text on save: %s', (source) => {
+    editor = createEditor(source);
+    const saved = (editor.storage as { markdown: { getMarkdown: () => string } }).markdown.getMarkdown();
+    expect(saved).toBe(source);
+  });
+
   it('persists paragraph direction across markdown save/reload', () => {
     editor = createEditor('Hello **world**');
     editor.chain().selectAll().setTextDirection('rtl').run();

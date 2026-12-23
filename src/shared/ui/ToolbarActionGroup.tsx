@@ -174,7 +174,7 @@ export const ToolbarActionGroup: React.FC<ToolbarActionGroupProps> = ({
   compactOverflowActions = [],
   overflowSecondary = 'compact',
   trailing,
-  ariaLabel = 'Page actions',
+  ariaLabel,
   nested = false,
 }) => {
   const t = useOptionalCultureT();
@@ -230,7 +230,7 @@ export const ToolbarActionGroup: React.FC<ToolbarActionGroupProps> = ({
     <div
       ref={rootRef}
       role={isToolbar ? 'toolbar' : undefined}
-      aria-label={isToolbar ? ariaLabel : undefined}
+      aria-label={isToolbar ? ariaLabel ?? t('sharedUi.toolbar.pageActions') : undefined}
       onKeyDown={isToolbar ? onKeyDown : undefined}
       onFocus={isToolbar ? onFocus : undefined}
       className="flex shrink-0 flex-nowrap items-center gap-2"

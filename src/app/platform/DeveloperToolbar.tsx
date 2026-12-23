@@ -20,6 +20,7 @@ import {
   resolveStudioMountPathPrefix,
 } from '../../features/component-designer/lib/designerDraftPath';
 import { STUDIO_PORTAL_SEGMENT } from '../../shared/api/contracts/platform/mountConstants';
+import { useBuilderAreaOpen } from '../../shared/hooks/useBuilderAreaOpen';
 import { useOptionalPortal } from './PortalContext';
 
 type ImpersonateActorMode = 'role' | 'user';
@@ -48,6 +49,7 @@ export const DeveloperToolbar: React.FC = () => {
   const { currentUser } = useAuth();
   const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
   const portal = useOptionalPortal();
+  const clientComponentsOpen = useBuilderAreaOpen('clientComponents');
   const isStudioShell = portal?.shellKey === STUDIO_PORTAL_SEGMENT;
   const settingsQuery = useAppSettingsQuery({ enabled: isAdmin && !isStudioShell });
   const { activePage, lastApiCall, impersonation } = useDevToolbarSnapshot();
@@ -83,7 +85,7 @@ export const DeveloperToolbar: React.FC = () => {
     return null;
   }
 
-  const clientComponentsUrl = activePage?.loaderKind === 'designer' && typeof window !== 'undefined'
+  const clientComponentsUrl = clientComponentsOpen && activePage?.loaderKind === 'designer' && typeof window !== 'undefined'
     ? buildDesignerHandoffUrl(
       resolveStudioMountPathPrefix(window.location.pathname),
       {

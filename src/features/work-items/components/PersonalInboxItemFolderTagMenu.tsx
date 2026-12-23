@@ -204,7 +204,7 @@ export const PersonalInboxItemFolderTagMenu: React.FC<PersonalInboxItemFolderTag
       >
         <div className="flex flex-col gap-3 px-3 py-3">
           <section>
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
               {systemHeading}
             </p>
             <ul className="space-y-1">
@@ -240,7 +240,7 @@ export const PersonalInboxItemFolderTagMenu: React.FC<PersonalInboxItemFolderTag
                         strokeWidth={1.75}
                         aria-hidden
                       />
-                      <span className="min-w-0 flex-1 text-xs font-medium text-slate-800">{option.label}</span>
+                      <span className="min-w-0 flex-1 text-xs font-normal text-slate-800">{option.label}</span>
                     </label>
                   </li>
                 );
@@ -251,11 +251,11 @@ export const PersonalInboxItemFolderTagMenu: React.FC<PersonalInboxItemFolderTag
           <div className="h-px bg-slate-200/90" role="separator" />
 
           <section className="min-h-0">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
               {myFoldersHeading}
             </p>
             {userFolders.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-500">
+              <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-3 py-2.5 text-xs leading-relaxed text-slate-500">
                 {personalEmptyLabel}
               </p>
             ) : (
@@ -287,7 +287,7 @@ export const PersonalInboxItemFolderTagMenu: React.FC<PersonalInboxItemFolderTag
                           <span className="sr-only">{folder.name}</span>
                         </UiCheckbox>
                         <FolderOpen className="h-3.5 w-3.5 shrink-0 text-slate-500" strokeWidth={1.75} aria-hidden />
-                        <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-800">{folder.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-xs font-normal text-slate-800">{folder.name}</span>
                       </label>
                     </li>
                   );

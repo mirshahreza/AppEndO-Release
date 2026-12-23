@@ -40,12 +40,12 @@ export const BaseComponentsMobileSectionPicker: React.FC<BaseComponentsMobileSec
       />
       <div className="px-3 py-2.5">
         {matchCount === 0 ? (
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             {`No components match “${query.trim()}”.`}
           </p>
         ) : (
           <label className="flex flex-col gap-[2px] ps-[4px]">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Section
             </span>
             <UiSelect

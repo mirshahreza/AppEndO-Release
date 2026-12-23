@@ -4,6 +4,8 @@ import {
   AI_CAPABILITY_PACK_BY_ID,
   type AiCapabilityPackId,
 } from '../../../../../shared/api/contracts/ai/capabilityPacks';
+import { isProductAudience, type AssistantAudienceScope } from '../../../../../shared/api/contracts/ai/assistantAudience';
+import type { McpClientAccess } from '../../../../../shared/api/contracts/ai/mcpClient';
 import { formatProjectStandardsContextBlock } from '../../../../../shared/api/contracts/ai/chatContextResources';
 
 export const INBOUND_MCP_RESOURCE_URIS = {
@@ -16,16 +18,23 @@ export const INBOUND_MCP_PROMPT_NAMES = {
   agentBrief: 'appendo_agent_brief',
 } as const;
 
+/** What one program gets: its packs, the tools really offered to it, and as whom. */
+export type InboundMcpOffer = {
+  packIds: readonly AiCapabilityPackId[];
+  toolNames: readonly string[];
+  audience: AssistantAudienceScope;
+  access: McpClientAccess;
+};
+
 type InboundCapabilityPackSnapshot = {
   id: AiCapabilityPackId;
   label: string;
   description: string;
   toolNames: readonly string[];
-  hasWriteTools: boolean;
 };
 
 export const buildInboundCapabilityPackSnapshot = (
-  packIds: readonly AiCapabilityPackId[],
+  { packIds, toolNames }: Pick<InboundMcpOffer, 'packIds' | 'toolNames'>,
 ): InboundCapabilityPackSnapshot[] => (
   packIds.map((packId) => {
     const pack = AI_CAPABILITY_PACK_BY_ID[packId];
@@ -33,67 +42,81 @@ export const buildInboundCapabilityPackSnapshot = (
       id: packId,
       label: pack.label,
       description: pack.description,
-      toolNames: pack.toolNames,
-      hasWriteTools: pack.hasWriteTools,
+      toolNames: pack.toolNames.filter((name) => toolNames.includes(name)),
     };
-  })
+  }).filter((pack) => pack.toolNames.length > 0)
 );
 
-export const buildInboundAgentBriefPromptText = (
-  packIds: readonly AiCapabilityPackId[],
-): string => {
-  const packs = buildInboundCapabilityPackSnapshot(packIds);
-  const toolLines = packs.flatMap((pack) => (
-    pack.toolNames.map((toolName) => `- ${toolName} (${pack.label})`)
-  ));
-
+export const buildInboundAgentBriefPromptText = (offer: InboundMcpOffer): string => {
+  const packs = buildInboundCapabilityPackSnapshot(offer);
   return [
-    'You are connected to AppEndO via inbound MCP.',
-    'Use the exposed tools for workspace files, standards, git, data, and other enabled capability packs.',
-    'Write and git-write tools are excluded from inbound MCP — use the in-app Agent for confirm-gated changes.',
+    'You are connected to AppEndO over MCP. You work as the user who made your key, with their access and nothing more.',
+    offer.access === 'write'
+      ? 'Your key may read and change data. A change runs at once, without asking: be sure it is what the user wants.'
+      : 'Your key may only read. To change data the user makes another key, or does it in the app.',
+    'What needs the user there (sensitive operations, drafts, code changes) is not open to you: they do it in the app.',
+    ...(offer.toolNames.includes('find_operations') ? ['To do something in the app, call find_operations first, then run_operation.'] : []),
     '',
-    'Enabled capability packs:',
-    ...packs.map((pack) => `- ${pack.label} (${pack.id}): ${pack.description}`),
-    '',
-    'Available tools:',
-    ...toolLines,
+    'Your tools:',
+    ...packs.flatMap((pack) => pack.toolNames.map((toolName) => `- ${toolName} (${pack.label})`)),
   ].join('\n');
 };
 
 export const wireInboundResourcesAndPrompts = (
   server: McpServer,
-  packIds: readonly AiCapabilityPackId[],
+  offer: InboundMcpOffer,
 ): {
   resourceCount: number;
   promptCount: number;
 } => {
-  server.registerResource(
-    'project-standards',
-    INBOUND_MCP_RESOURCE_URIS.projectStandards,
-    {
-      description: 'AppEndO project coding standards (machine-readable JSON from /api/project-standards).',
-      mimeType: 'application/json',
-    },
-    async () => ({
-      contents: [{
-        uri: INBOUND_MCP_RESOURCE_URIS.projectStandards,
+  // The standards are about building the app: not for programs of users who do not build it.
+  const withStandards = !isProductAudience(offer.audience);
+  if (withStandards) {
+    server.registerResource(
+      'project-standards',
+      INBOUND_MCP_RESOURCE_URIS.projectStandards,
+      {
+        description: 'AppEndO project coding standards (machine-readable JSON from /api/project-standards).',
         mimeType: 'application/json',
-        text: JSON.stringify(PROJECT_STANDARDS, null, 2),
-      }],
-    }),
-  );
+      },
+      async () => ({
+        contents: [{
+          uri: INBOUND_MCP_RESOURCE_URIS.projectStandards,
+          mimeType: 'application/json',
+          text: JSON.stringify(PROJECT_STANDARDS, null, 2),
+        }],
+      }),
+    );
+
+    server.registerPrompt(
+      INBOUND_MCP_PROMPT_NAMES.projectStandards,
+      {
+        title: 'Project standards',
+        description: 'Summarized AppEndO coding standards for external MCP clients.',
+      },
+      async () => ({
+        messages: [{
+          role: 'user',
+          content: {
+            type: 'text',
+            text: formatProjectStandardsContextBlock(),
+          },
+        }],
+      }),
+    );
+  }
 
   server.registerResource(
     'capability-packs',
     INBOUND_MCP_RESOURCE_URIS.capabilityPacks,
     {
-      description: 'Builtin capability packs exposed on this inbound MCP host (from ai.mcp.defaultCapabilityPackIds).',
+      description: 'The capability packs and tools offered to this program.',
       mimeType: 'application/json',
     },
     async () => {
       const payload = {
-        packIds,
-        packs: buildInboundCapabilityPackSnapshot(packIds),
+        packIds: offer.packIds,
+        packs: buildInboundCapabilityPackSnapshot(offer),
       };
 
       return {
@@ -107,23 +130,6 @@ export const wireInboundResourcesAndPrompts = (
   );
 
   server.registerPrompt(
-    INBOUND_MCP_PROMPT_NAMES.projectStandards,
-    {
-      title: 'Project standards',
-      description: 'Summarized AppEndO coding standards for external MCP clients.',
-    },
-    async () => ({
-      messages: [{
-        role: 'user',
-        content: {
-          type: 'text',
-          text: formatProjectStandardsContextBlock(),
-        },
-      }],
-    }),
-  );
-
-  server.registerPrompt(
     INBOUND_MCP_PROMPT_NAMES.agentBrief,
     {
       title: 'AppEndO agent brief',
@@ -134,11 +140,11 @@ export const wireInboundResourcesAndPrompts = (
         role: 'user',
         content: {
           type: 'text',
-          text: buildInboundAgentBriefPromptText(packIds),
+          text: buildInboundAgentBriefPromptText(offer),
         },
       }],
     }),
   );
 
-  return { resourceCount: 2, promptCount: 2 };
+  return withStandards ? { resourceCount: 2, promptCount: 2 } : { resourceCount: 1, promptCount: 1 };
 };

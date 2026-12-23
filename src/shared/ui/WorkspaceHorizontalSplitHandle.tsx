@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import {
   WORKSPACE_VERTICAL_SPLIT_HANDLE_RESIZING_CLASS,
@@ -27,20 +28,24 @@ export const WorkspaceHorizontalSplitHandle: React.FC<WorkspaceHorizontalSplitHa
   onPointerDown,
   displayClassName = 'hidden xl:block',
   className,
-  title = 'Drag to resize',
-}) => (
-  <div className={cn(WORKSPACE_HORIZONTAL_SPLIT_HANDLE_WRAPPER_CLASS, displayClassName)}>
-    <div
-      onMouseDown={onPointerDown ? undefined : onMouseDown}
-      onPointerDown={onPointerDown}
-      className={cn(
-        WORKSPACE_HORIZONTAL_SPLIT_HANDLE_TRACK_CLASS,
-        isResizing && WORKSPACE_VERTICAL_SPLIT_HANDLE_RESIZING_CLASS,
-        className,
-      )}
-      title={title}
-      role="separator"
-      aria-orientation="horizontal"
-    />
-  </div>
-);
+  title: titleProp,
+}) => {
+  const t = useOptionalCultureT();
+  const title = titleProp ?? t('grid.dragToResize');
+  return (
+    <div className={cn(WORKSPACE_HORIZONTAL_SPLIT_HANDLE_WRAPPER_CLASS, displayClassName)}>
+      <div
+        onMouseDown={onPointerDown ? undefined : onMouseDown}
+        onPointerDown={onPointerDown}
+        className={cn(
+          WORKSPACE_HORIZONTAL_SPLIT_HANDLE_TRACK_CLASS,
+          isResizing && WORKSPACE_VERTICAL_SPLIT_HANDLE_RESIZING_CLASS,
+          className,
+        )}
+        title={title}
+        role="separator"
+        aria-orientation="horizontal"
+      />
+    </div>
+  );
+};

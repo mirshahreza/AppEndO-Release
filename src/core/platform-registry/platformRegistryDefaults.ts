@@ -35,6 +35,12 @@ const ENTITY_DIRS = ['mounts', 'shells', 'page-modules', 'shell-rules', 'route-b
 /** Core navigation manifests shipped with the app — always mirror src/config on boot. */
 const CORE_NAVIGATION_SYNC_IDS = ['studio'] as const;
 
+/**
+ * Core pages that left the Studio sidebar. The merge below keeps live items the defaults do not
+ * list (package items), so an older install would keep these entries without this list.
+ */
+const RETIRED_STUDIO_NAV_PAGE_KEYS: ReadonlySet<string> = new Set(['base-components', 'dev-reference', 'api-talk', 'git']);
+
 /** Core page modules + route bindings always mirrored from src/config on boot. */
 const CORE_REGISTRY_SYNC_PAGE_KEYS = [
   'platform-transfer',
@@ -187,7 +193,10 @@ function syncCoreNavigationManifests(): void {
         ? (liveGroup as { items: unknown[] }).items
         : [];
       const defaultKeys = new Set(defaultItems.map(navItemKey));
-      const extraItems = liveItems.filter((item) => !defaultKeys.has(navItemKey(item)));
+      const extraItems = liveItems.filter((item) => {
+        const key = navItemKey(item);
+        return !defaultKeys.has(key) && !RETIRED_STUDIO_NAV_PAGE_KEYS.has(key);
+      });
       if (extraItems.length === 0) {
         return defaultGroup;
       }
@@ -702,26 +711,10 @@ export function applyPlatformRegistryCanonicalRenames(): void {
     fs.rmSync(legacySandboxModulePath, { force: true });
   }
 
-  const legacyHttpConnectionsModulePath = path.join(pageModulesDir, 'http-connections.json');
-  const canonicalApiTalkModulePath = path.join(pageModulesDir, 'api-talk.json');
-  if (fs.existsSync(legacyHttpConnectionsModulePath) || fs.existsSync(canonicalApiTalkModulePath)) {
-    const legacyModule = fs.existsSync(legacyHttpConnectionsModulePath)
-      ? readJsonFile<Record<string, unknown>>(legacyHttpConnectionsModulePath)
-      : readJsonFile<Record<string, unknown>>(canonicalApiTalkModulePath);
-    const canonicalDefaults = readJsonFile<Record<string, unknown>>(
-      path.join(PLATFORM_REGISTRY_DEFAULTS_ROOT, 'page-modules', 'api-talk.json'),
-    );
-
-    writeJsonFile(canonicalApiTalkModulePath, {
-      ...(legacyModule ?? {}),
-      ...(canonicalDefaults ?? {}),
-      pageKey: 'api-talk',
-      title: 'API Talk',
-      loaderRef: 'core:ApiTalk',
-    });
-    fs.rmSync(legacyHttpConnectionsModulePath, { force: true });
-  }
-
+  // API Talk and Git moved to the Dev Tools package.
+  fs.rmSync(path.join(pageModulesDir, 'http-connections.json'), { force: true });
+  fs.rmSync(path.join(pageModulesDir, 'api-talk.json'), { force: true });
+  fs.rmSync(path.join(pageModulesDir, 'git.json'), { force: true });
   fs.rmSync(path.join(pageModulesDir, 'layouts.json'), { force: true });
   fs.rmSync(path.join(pageModulesDir, 'layout-templates.json'), { force: true });
 
@@ -798,17 +791,8 @@ export function applyPlatformRegistryCanonicalRenames(): void {
       continue;
     }
 
-    if (binding.pageKey === 'http-connections' || binding.routePattern === 'http-connections') {
-      writeJsonFile(bindingPath, {
-        ...binding,
-        pageKey: 'api-talk',
-        routePattern: 'api-talk',
-        nav: {
-          ...(typeof binding.nav === 'object' && binding.nav != null ? binding.nav as object : {}),
-          label: 'API Talk',
-          description: 'Send HTTP requests, organize collections, and inspect responses from Studio.',
-        },
-      });
+    if (binding.pageKey === 'http-connections' || binding.pageKey === 'api-talk' || binding.pageKey === 'git') {
+      fs.rmSync(bindingPath, { force: true });
       continue;
     }
 

@@ -20,6 +20,7 @@ import { HttpError } from '../../errors/HttpError';
 import { apiCatalogRepository } from '../../domain/api-catalog/apiCatalogRepository';
 import { apiCatalogCallLimitsRepository } from '../../domain/api-catalog/apiCatalogCallLimitsRepository';
 import { getAiSettings, mergeAiAgentSettings } from '../../db/aiSettingsStore';
+import { loadMcpClientNames } from '../ai/mcpClients.service';
 import { awaitBuiltInOperationsRegistered } from './builtInOperations';
 import { effectiveRisk, operationRegistry } from './operationRegistry';
 import { ensureRuntimeOperationsFresh } from './runtimeOperations';
@@ -190,12 +191,14 @@ export class ApiCatalogAdminService {
     const page = query.page!;
     const pageSize = query.pageSize!;
     const { rows, totalCount } = await apiCatalogRepository.listCallLog({ ...query, page, pageSize });
+    const programs = await loadMcpClientNames([...new Set(rows.map((row) => row.mcpClientId).filter((id): id is string => Boolean(id)))]);
     return {
       items: rows.map((row) => ({
         id: row.id,
         userId: Number(row.userId),
         username: row.username,
         chatSessionId: row.chatSessionId,
+        programName: row.mcpClientId ? programs.get(row.mcpClientId) ?? row.mcpClientId : null,
         operationId: row.operationId,
         argsRedacted: row.argsRedacted,
         approval: row.approval as ApiCatalogCallLogPageDto['items'][number]['approval'],

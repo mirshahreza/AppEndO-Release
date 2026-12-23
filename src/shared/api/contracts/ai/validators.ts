@@ -17,6 +17,7 @@ import { parseFunctionAccessControl } from '../server-functions/accessControl';
 import { normalizeAiAgentSettings, normalizeAiMcpServerConfig, normalizeAiMcpServers, normalizeCapabilityPackIds } from './agentValidators';
 import type { AiCapabilityPackId } from './capabilityPacks';
 import { AiValidationError } from './errors';
+import { MCP_WHO_MAY_CONNECT, type McpWhoMayConnect } from './mcpClient';
 import { migrateModelRequestParams, sanitizeRequestParams } from '../../../../core/ai/providers/modelRequestParams';
 import { normalizeEuaAssistSettings } from './euaAssistSettings';
 import { normalizeAiModelProfile } from './modelProfile';
@@ -28,9 +29,7 @@ import type {
   AiModelPublicEntry,
   AiMcpServerConfig,
   AiMcpServerPublicConfig,
-  AiMcpInboundHostPublicSettings,
   AiMcpInboundHostSettings,
-  AiMcpPublicSettings,
   AiMcpSettings,
   AiProviderConfig,
   AiProviderKind,
@@ -282,49 +281,16 @@ export const normalizeAiHttpSettings = (raw: unknown): AiHttpSettings => {
   return { allowedHostnames };
 };
 
-const INBOUND_MCP_SERVICE_ROLE_NAMES = ['ADMIN', 'DEVELOPER'] as const;
-
-const normalizeInboundMcpServiceRoleName = (raw: unknown): string | undefined => {
-  const value = parseOptionalString(raw)?.trim();
-  if (!value) {
-    return undefined;
-  }
-  const normalized = value.toUpperCase();
-  if (!INBOUND_MCP_SERVICE_ROLE_NAMES.includes(normalized as typeof INBOUND_MCP_SERVICE_ROLE_NAMES[number])) {
-    throw new AiValidationError(
-      `mcp.inboundHost.serviceRoleName must be one of: ${INBOUND_MCP_SERVICE_ROLE_NAMES.join(', ')}.`,
-    );
-  }
-  return normalized;
-};
-
-const normalizeAiMcpInboundHostSettings = (
-  raw: unknown,
-  options?: { requireApiKeyWhenEnabled?: boolean },
-): AiMcpInboundHostSettings => {
+const normalizeAiMcpInboundHostSettings = (raw: unknown): AiMcpInboundHostSettings => {
   const defaults = DEFAULT_AI_MCP_INBOUND_HOST_SETTINGS;
   const input = isRecord(raw) ? raw : {};
-  const enabled = Boolean(input.enabled ?? defaults.enabled);
-  const apiKeyRaw = parseOptionalString(input.apiKey)?.trim() || undefined;
-  const apiKey = !apiKeyRaw || apiKeyRaw === REDACTED_API_KEY ? undefined : apiKeyRaw;
-  const hasApiKey = Boolean(input.hasApiKey) || Boolean(apiKey);
-  const serviceRoleName = normalizeInboundMcpServiceRoleName(
-    input.serviceRoleName ?? defaults.serviceRoleName,
-  );
-
-  if (options?.requireApiKeyWhenEnabled && enabled && !apiKey && !hasApiKey) {
-    throw new AiValidationError('mcp.inboundHost.apiKey is required when inbound MCP host is enabled.');
+  const whoMayConnect = input.whoMayConnect ?? defaults.whoMayConnect;
+  if (!MCP_WHO_MAY_CONNECT.includes(whoMayConnect as McpWhoMayConnect)) {
+    throw new AiValidationError(`mcp.inboundHost.whoMayConnect must be one of: ${MCP_WHO_MAY_CONNECT.join(', ')}.`);
   }
-
-  if (apiKey && apiKey.length < 16) {
-    throw new AiValidationError('mcp.inboundHost.apiKey must be at least 16 characters.');
-  }
-
   return {
-    enabled,
-    apiKey,
-    hasApiKey,
-    serviceRoleName,
+    enabled: Boolean(input.enabled ?? defaults.enabled),
+    whoMayConnect: whoMayConnect as McpWhoMayConnect,
   };
 };
 
@@ -447,6 +413,9 @@ export const normalizeAiSettings = (raw: unknown): AiSettings => {
   if (agent.simpleTaskLocalModelId && !models.some((model) => model.id === agent.simpleTaskLocalModelId)) {
     throw new AiValidationError(`agent.simpleTaskLocalModelId "${agent.simpleTaskLocalModelId}" does not match any model.`);
   }
+  if (agent.fallbackModelId && !models.some((model) => model.id === agent.fallbackModelId)) {
+    throw new AiValidationError(`agent.fallbackModelId "${agent.fallbackModelId}" does not match any model.`);
+  }
 
   return {
     enabled: input.enabled !== undefined ? Boolean(input.enabled) : defaults.enabled,
@@ -516,27 +485,6 @@ const redactAiWebSearchSettings = (entry: AiWebSearchSettings): AiWebSearchPubli
   };
 };
 
-export const redactAiMcpInboundHostSettings = (
-  entry: AiMcpInboundHostSettings,
-): AiMcpInboundHostPublicSettings => {
-  const hasApiKey = Boolean(entry.hasApiKey) || Boolean(entry.apiKey?.trim());
-  return {
-    enabled: entry.enabled,
-    apiKey: hasApiKey ? REDACTED_API_KEY : '',
-    hasApiKey,
-    serviceRoleName: entry.serviceRoleName,
-  };
-};
-
-const redactAiMcpSettings = (entry: AiMcpSettings): AiMcpPublicSettings => ({
-  stdioAllowlist: entry.stdioAllowlist,
-  defaultCapabilityPackIds: entry.defaultCapabilityPackIds,
-  resourceAccessControl: entry.resourceAccessControl,
-  inboundHost: entry.inboundHost
-    ? redactAiMcpInboundHostSettings(entry.inboundHost)
-    : redactAiMcpInboundHostSettings(DEFAULT_AI_MCP_INBOUND_HOST_SETTINGS),
-});
-
 export const redactAiSettings = (settings: AiSettings): AiSettingsResponse => ({
   ...settings,
   providers: settings.providers.map(redactAiProviderConfig),
@@ -544,7 +492,6 @@ export const redactAiSettings = (settings: AiSettings): AiSettingsResponse => ({
   mcpServers: settings.mcpServers.map(redactAiMcpServerConfig),
   webSearch: redactAiWebSearchSettings(settings.webSearch),
   http: settings.http,
-  mcp: redactAiMcpSettings(settings.mcp),
 });
 
 export const mergeProviderApiKey = (
@@ -595,21 +542,6 @@ export const mergeMcpServerEnv = (
   return { ...incoming, hasEnv: true };
 };
 
-export const mergeInboundHostApiKey = (
-  incoming: AiMcpInboundHostSettings,
-  existing: AiMcpInboundHostSettings | undefined,
-): AiMcpInboundHostSettings => {
-  const incomingKey = incoming.apiKey?.trim() ?? '';
-  if (!incomingKey || incomingKey === REDACTED_API_KEY) {
-    return {
-      ...incoming,
-      apiKey: existing?.apiKey?.trim() || undefined,
-      hasApiKey: Boolean(existing?.hasApiKey) || Boolean(existing?.apiKey?.trim()) || Boolean(incoming.hasApiKey),
-    };
-  }
-  return { ...incoming, hasApiKey: true };
-};
-
 export const mergeWebSearchApiKey = (
   incoming: AiWebSearchSettings,
   existing: AiWebSearchSettings | undefined,
@@ -625,17 +557,9 @@ export const mergeWebSearchApiKey = (
   return { ...incoming, hasApiKey: true };
 };
 
-export const validateAiInboundHostPayload = (
-  payload: unknown,
-  existing?: AiMcpInboundHostSettings,
-): AiMcpInboundHostSettings => {
-  const normalized = normalizeAiMcpInboundHostSettings(payload);
-  const merged = mergeInboundHostApiKey(normalized, existing);
-  if (merged.enabled && !merged.apiKey?.trim() && !merged.hasApiKey && !existing?.hasApiKey) {
-    throw new AiValidationError('mcp.inboundHost.apiKey is required when inbound MCP host is enabled.');
-  }
-  return merged;
-};
+export const validateAiInboundHostPayload = (payload: unknown): AiMcpInboundHostSettings => (
+  normalizeAiMcpInboundHostSettings(payload)
+);
 
 export const validateAiWebSearchPayload = (payload: unknown): AiWebSearchSettings => (
   normalizeAiWebSearchSettings(payload)

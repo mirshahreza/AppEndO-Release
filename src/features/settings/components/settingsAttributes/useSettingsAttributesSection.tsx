@@ -314,6 +314,7 @@ export function useSettingsAttributesSection(scope: AttributeScope) {
   };
 
   useSettingsAttributesOverlayDeepLink({
+    enabled: !isLoading,
     showCreateModal,
     openCreateModal,
     editingRecord,

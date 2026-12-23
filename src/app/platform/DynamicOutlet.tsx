@@ -6,6 +6,12 @@ import { RequireRouteBindingAccess } from '../guards/RequireRouteBindingAccess';
 import type { PlatformRouteBinding } from '../../shared/api/contracts/platform/types';
 import { usePlatformMount } from './PlatformMountContext';
 import { usePlatformConfig } from './PlatformConfigProvider';
+import { useAppBootQuery } from '../../shared/api/queries/boot';
+import {
+  normalizePlatformStudioToolsConfig,
+  resolveClosedBuilderPageKeys,
+} from '../../shared/api/contracts/studioTools/config';
+import { BuilderAreaClosedPage } from './BuilderAreaClosedPage';
 import { DesktopOnlyGate } from '../../layouts/adminShell/DesktopOnlyGate';
 import { isBindingAllowedForViewport } from '../../shared/lib/resolveBindingMinViewport';
 import { useViewportTier } from '../../shared/lib/useViewportTier';
@@ -147,6 +153,7 @@ export const DynamicOutlet: React.FC<DynamicOutletProps> = ({ binding }) => {
   const { config } = usePlatformConfig();
   const { toMountPath } = usePlatformMount();
   const viewportTier = useViewportTier();
+  const studioTools = useAppBootQuery(false).data?.studioTools;
   const activeBinding = getRouteBindingById(config, binding.id) ?? binding;
   const componentAlonePath = parseComponentAloneRoutePattern(activeBinding.routePattern);
   const pageModule = getPageModuleByKey(config, activeBinding.pageKey);
@@ -184,13 +191,16 @@ export const DynamicOutlet: React.FC<DynamicOutletProps> = ({ binding }) => {
     return <MountRuntimeMissingPage pageKey={activeBinding.pageKey} />;
   }
 
-  const page = componentAlonePath
+  const isClosed = !componentAlonePath
+    && resolveClosedBuilderPageKeys(normalizePlatformStudioToolsConfig(studioTools)).has(activeBinding.pageKey);
+  const openPage = componentAlonePath
     ? <PublishedDesignerPage slug={componentAlonePath} />
     : pageModule!.loaderKind === 'designer'
       ? <PublishedDesignerPage slug={pageModule.loaderRef} />
       : pageModule!.loaderKind === 'package'
         ? <PackagePageModule loaderRef={pageModule.loaderRef} />
         : <ResolvedPage loaderRef={pageModule!.loaderRef} />;
+  const page = isClosed ? <BuilderAreaClosedPage /> : openPage;
 
   return (
     <RequireRouteBindingAccess

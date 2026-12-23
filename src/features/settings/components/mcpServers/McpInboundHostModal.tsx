@@ -1,7 +1,8 @@
 import React from 'react';
 import { PlugZap, Save } from 'lucide-react';
-import { BASE_ROLES } from '../../../../shared/api/contracts/roles/constants';
-import { FeatureToggleField, UiInput, UiSelect } from '../../../../shared/ui';
+import { MCP_WHO_MAY_CONNECT, type McpWhoMayConnect } from '../../../../shared/api/contracts/ai/mcpClient';
+import type { AiMcpInboundHostSettings } from '../../../../shared/api/contracts/ai/types';
+import { FeatureToggleField, UiSelect } from '../../../../shared/ui';
 import { CreateEditModalShell } from '../../../../shared/ui/CreateEditModalShell';
 import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
 import { TEXT_SECONDARY_CLASS } from '../../../../shared/ui/neutralTones';
@@ -19,29 +20,22 @@ import {
   isolateText,
   settingsDialogCloseProps,
 } from '../form/SettingsDialogParts';
-
-type McpInboundHostDraft = {
-  enabled: boolean;
-  apiKey: string;
-  serviceRoleName: string;
-};
+import { McpClientsList } from './McpClientsList';
 
 type McpInboundHostModalProps = {
   open: boolean;
-  draft: McpInboundHostDraft;
+  draft: AiMcpInboundHostSettings;
   formError: string | null;
-  hasStoredApiKey: boolean;
   isSaving: boolean;
   onClose: () => void;
   onSubmit: () => void;
-  onDraftChange: (next: McpInboundHostDraft) => void;
+  onDraftChange: (next: AiMcpInboundHostSettings) => void;
 };
 
 export const McpInboundHostModal: React.FC<McpInboundHostModalProps> = ({
   open,
   draft,
   formError,
-  hasStoredApiKey,
   isSaving,
   onClose,
   onSubmit,
@@ -54,7 +48,7 @@ export const McpInboundHostModal: React.FC<McpInboundHostModalProps> = ({
 
   return (
     <CreateEditModalShell
-      size="xl"
+      size="4xl"
       title={<SettingsDialogTitle icon={<PlugZap className="h-4 w-4 text-emerald-600" />}>{title}</SettingsDialogTitle>}
       ariaLabel={title}
       {...settingsDialogCloseProps(isSaving, onClose)}
@@ -89,35 +83,22 @@ export const McpInboundHostModal: React.FC<McpInboundHostModalProps> = ({
           description={t('settings.mcp.inbound.enabledHint')}
         />
 
-        <SettingsField label={t('settings.mcp.inbound.role.label')} hint={t('settings.mcp.inbound.role.hint')}>
+        <SettingsField label={t('settings.mcp.inbound.who.label')} hint={t('settings.mcp.inbound.who.hint')}>
           <UiSelect
             size="sm"
             className={SETTINGS_CONTROL_CLASS}
-            value={draft.serviceRoleName}
-            ariaLabel={t('settings.mcp.inbound.role.label')}
-            onChange={(event) => onDraftChange({ ...draft, serviceRoleName: event.target.value })}
+            value={draft.whoMayConnect}
+            ariaLabel={t('settings.mcp.inbound.who.label')}
+            onChange={(event) => onDraftChange({ ...draft, whoMayConnect: event.target.value as McpWhoMayConnect })}
             disabled={!draft.enabled}
           >
-            {BASE_ROLES.map((roleName) => (
-              <option key={roleName} value={roleName}>{roleName}</option>
+            {MCP_WHO_MAY_CONNECT.map((who) => (
+              <option key={who} value={who}>{t(`settings.mcp.inbound.who.${who}`)}</option>
             ))}
           </UiSelect>
         </SettingsField>
 
-        <SettingsField label={t('settings.mcp.apiKey.label')}>
-          <UiInput
-            dir={draft.apiKey ? 'ltr' : undefined}
-            size="sm"
-            type="password"
-            autoComplete="off"
-            className={SETTINGS_CONTROL_CLASS}
-            value={draft.apiKey}
-            ariaLabel={t('settings.mcp.apiKey.label')}
-            onChange={(event) => onDraftChange({ ...draft, apiKey: event.target.value })}
-            placeholder={t(hasStoredApiKey ? 'settings.mcp.apiKey.stored' : 'settings.mcp.inbound.apiKeyPlaceholder')}
-            disabled={!draft.enabled}
-          />
-        </SettingsField>
+        <McpClientsList />
       </div>
     </CreateEditModalShell>
   );

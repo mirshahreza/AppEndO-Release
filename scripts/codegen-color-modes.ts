@@ -109,7 +109,8 @@ shared.push(
   '--color-surface-modal-gradient-top: var(--cm-surface);',
   '--color-surface-modal-gradient-mid: var(--cm-surface);',
   '--color-surface-modal-gradient-bottom: var(--cm-surface);',
-  '--color-border-field: var(--cm-border-strong);',
+  // Input and select edge: the strong border alone is faint on the mode surface.
+  '--color-border-field: color-mix(in oklab, var(--color-slate-300), var(--color-slate-400));',
   // Checkbox / radio edge: at least 3:1 on the mode surface.
   '--color-border-control: color-mix(in oklab, var(--color-slate-400), var(--color-slate-500));',
   // Ink helpers for mixed colors in classes and CSS (light values: index.css :root).
@@ -207,6 +208,11 @@ for (const h of HUES) utilities.push(rule([`.text-${h}-400`, `.text-${h}-500`], 
 utilities.push(rule(['.text-primary-500', '.text-primary-600', `.${esc('hover:text-primary-600')}:hover`], 'color: var(--color-primary-700);'));
 // Thin icon strokes in the subtle ink fade on dark surfaces; icons take the muted ink. Disabled buttons stay quiet.
 utilities.push(rule(['svg.text-slate-400', 'button.text-slate-400:not(:disabled, [aria-disabled="true"])'], 'color: var(--color-slate-500);'));
+// Outlined buttons (Cancel) and the underline of the selected tab: the light-mode shades disappear on dark surfaces.
+utilities.push(rule(['button.border-slate-200'], 'border-color: var(--color-slate-300);'));
+const selected = (cls: string) => `.data-\\[selected\\]\\:${cls}[data-selected]`;
+utilities.push(rule([selected('border-b-primary-500')], 'border-bottom-color: var(--color-primary-700);'));
+utilities.push(rule([selected('border-primary-500')], 'border-color: var(--color-primary-700);'));
 // Dialog scrims darken the page, as in light mode.
 for (const s of ['800', '900', '950']) for (const a of ['10', '12', '20', '25', '30', '35', '40', '50', '60', '70', '80']) {
   utilities.push(rule([`.${esc(`bg-slate-${s}/${a}`)}`], `background-color: color-mix(in oklab, ${val.slate[s]} ${a}%, transparent);`));
@@ -219,12 +225,13 @@ utilities.push(rule(['.text-white'], 'color: #ffffff;'), rule([`.${esc('text-whi
 utilities.push(rule([`.${esc('bg-white/10')}`], 'background-color: rgb(255 255 255 / 0.1);'));
 L.push(`@layer utilities {\n${utilities.join('\n')}\n}`);
 
-// Dark panes (code, tooltips) are dark in every mode, so inside them the light-mode palette applies unchanged:
+// Dark panes (code, tooltips, dark gradient heroes) are dark in every mode, so inside them the light-mode palette applies unchanged:
 // text-slate-100 or text-emerald-300 on bg-slate-900 looks exactly as it does in light mode.
-const paneVars = ['--color-white: #ffffff;'];
+// A white button on such a pane is white again: index.css paints .bg-white with --app-surface-soft.
+const paneVars = ['--color-white: #ffffff;', '--app-surface-soft: #ffffff;'];
 for (const s of STEPS) paneVars.push(`--color-slate-${s}: ${val.slate[s]};`);
 for (const h of HUES) for (const s of STEPS) if (!['400', '500'].includes(s)) paneVars.push(`--color-${h}-${s}: ${val[h][s]};`);
-const PANES = [...['600', '700', '800', '900', '950'].map((s) => `.bg-slate-${s}`), '.bg-surface-dark', '.\\[\\&_pre\\]\\:bg-slate-900 pre'];
+const PANES = [...['600', '700', '800', '900', '950'].map((s) => `.bg-slate-${s}`), ...['700', '800', '900', '950'].map((s) => `.from-slate-${s}`), '.bg-surface-dark', '.\\[\\&_pre\\]\\:bg-slate-900 pre'];
 L.push(`${PANES.map((sel) => `${MODES} ${sel}`).join(',\n')} {\n${paneVars.map((v) => `\t${v}`).join('\n')}\n}`);
 
 // Closed sidebar group: the light ink instead of the button accent.
@@ -236,6 +243,11 @@ L.push(`${MODES} .switch__thumb {\n\tbackground-color: #ffffff;\n}`);
 // the letters change), and brand icons (`text-[#…]`, e.g. database engines) get brighter.
 L.push(`${MODES} .appendo-logo-themed {\n\tbackground-image: linear-gradient(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.5)), var(--gradient-app-logo);\n}`);
 L.push(`${MODES} svg[class*="text-[#"] {\n\tfilter: contrast(0.6) brightness(1.7);\n}`);
+// Uploaded pictures are often dark ink on a transparent ground: their preview keeps white paper (outside the
+// utilities layer: index.css sets .bg-white with !important).
+L.push(`${MODES} img.bg-white {\n\tbackground-color: #ffffff !important;\n}`);
+// A portal's own logo keeps its colors; a thin light edge keeps dark ink readable on the dark shell.
+L.push(`${MODES} .appendo-logo-custom {\n\tfilter: drop-shadow(0 0 1px rgb(255 255 255 / 0.9)) drop-shadow(0 0 1px rgb(255 255 255 / 0.6));\n}`);
 // Sidebar: the chevron of a closed group is as clear as the open one, and the search icon takes the muted ink.
 L.push(`${MODES} .admin-nav-group-header > svg {\n\topacity: 0.8;\n}`);
 L.push(`${MODES} .admin-sidebar-nav-search-addon {\n\tcolor: var(--color-slate-500);\n}`);

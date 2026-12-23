@@ -259,11 +259,11 @@ The wrong widget for the data is a touchstone failure even when the page looks c
 
 A package page has no baseline: the pack refuses it on the first P0 hit.
 
-- **Command:** `npm run package:ui-check -- <package-repo-dir>` (`scripts/package-ui-check.ts`) scans every repo file the `uiPages` entries bundle. npm packages and `appendo-ui-host:` imports are not the package's source.
+- **Command:** `npm run package:ui-check -- <package-repo-dir>` (`scripts/package-ui-check.ts`) scans every repo file the `uiPages` entries bundle. npm packages and `appendo-ui-host:` imports are not the package's source. A package repo runs the same check from its installed platform: `npx appendo-platform ui-check`.
 - **Rules:** `raw-form-control`, `raw-hex`, `rounded-arbitrary`, `shadow-adhoc`, `toolbar-destructive-icon-only` (the patterns above), plus `hardcoded-text`: JSX text, or a string literal in a visible-text prop (`label`, `title`, `placeholder`, `aria-label`, …), with letters in it. Visible text comes from `culture.t(key)`.
 - **Hex outside components:** in a `.ts` file a hex color counts only inside a Tailwind class (`text-[#…]`); a helper that writes a standalone exported document may use literal colors.
-- **Pack gate:** `npm run package:pack` runs the same check before it builds and refuses the ZIP, the same way it refuses a missing API description.
-- **Agent kit:** `npm run release:agent-kit -- --out <dir>` assembles the `appendo-ui` skill and the shards it links to (with this file, so the widget table §8 and the rubric §11 come along). Each file carries a "do not edit; comes from @appendo/platform <version>" header. Carrying it in the platform tarball and syncing it with `update-platform` follow the tarball line.
+- **Pack gate:** `npm run package:pack` and `appendo-platform pack` run the same check before the build and refuse the ZIP, the same way `package:pack` refuses a missing API description.
+- **Agent kit:** `npm run release:agent-kit -- --out <dir>` assembles the `appendo-ui` skill and the shards it links to (with this file, so the widget table §8 and the rubric §11 come along). Each file carries a "do not edit; comes from @appendo/platform <version>" header. `appendo publish-platform` ships it as `agent-kit/` in the tarball. `npm run update-platform` in a package repo copies it in after the install and keeps one pointer line in the package `AGENTS.md`; a file without the generated header belongs to the package and is never overwritten. Coming from a platform without the kit, run `npx appendo-platform sync-agent-kit` once (the build says so). A package `.gitignore` must not exclude `.claude/skills`.
 
 ## 11. Touchstone rubric (#116 step 5)
 

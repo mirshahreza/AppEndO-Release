@@ -367,7 +367,7 @@ export function useWorkflowsPage() {
   };
 
   useWorkflowsListOverlayDeepLink({
-    enabled: openDefinitionId === null,
+    enabled: openDefinitionId === null && !isLoading,
     definitions,
     deadLettersOpen,
     setDeadLettersOpen,

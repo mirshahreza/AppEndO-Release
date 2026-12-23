@@ -13,6 +13,7 @@ import type { ServerFunctionMetadataJson } from '../../../shared/api/contracts/s
 import { resolvePackageBadgeLabel } from '../../../shared/packages/packageBadgeLabel';
 import { ServerFunctionDeleteModal } from './ServerFunctionDeleteModal';
 import { ServerFunctionUnusedDialog } from './ServerFunctionUnusedDialog';
+import { useOpenStudioPage } from '../../../shared/ui/shell/useOpenStudioPage';
 import { useServerFunctionEditorShellHeader } from '../hooks/useServerFunctionEditorShellHeader';
 import {
   SURFACE_BG_CLASS,
@@ -26,6 +27,7 @@ function renderServerFunctionWorkspace(page: ServerFunctionsPageState) {
 
 export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageState }) {
   const t = useCultureT();
+  const openStudioPage = useOpenStudioPage();
   const {
     functions,
     activeId, setActiveId, activeFn, draftFn, setDraftFn,
@@ -61,6 +63,7 @@ export function ServerFunctionsPageView({ page }: { page: ServerFunctionsPageSta
         page={page}
         workspace={renderServerFunctionWorkspace(page)}
         onOpenUnusedFunctions={() => page.setIsUnusedFunctionsDialogOpen(true)}
+        onOpenDevReference={() => openStudioPage('dev-reference')}
       />
 
       <ServerFunctionUnusedDialog

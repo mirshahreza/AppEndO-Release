@@ -1,5 +1,6 @@
 import type { AgentMode, AgentStreamEvent } from '../../shared/api/contracts/ai/agentTypes';
-import { resolveCodingModelId } from './agent/codingModelRoute';
+import { resolveAgentModelId, resolveCodingModelId } from './agent/codingModelRoute';
+import { resolveFallbackModelId } from './agent/fallbackModelRoute';
 import type { AiAgentSettings, AiModelEntry, AiProviderKind, AiRemoteModelSummary, AiSettings } from '../../shared/api/contracts/ai/types';
 import {
   DEFAULT_AI_CAPABILITIES,
@@ -26,13 +27,16 @@ import {
   type AssistantAudienceScope,
 } from '../../shared/api/contracts/ai/assistantAudience';
 import { registerNativeTools } from './tools/native/registerNativeTools';
+import { agentRegistry } from './agents/agentRegistry';
+import { capByAgent } from '../../shared/api/contracts/ai/agentDefinition';
+import { DEFAULT_MAX_ITERATIONS_ASK } from './agent/runTokenBudget';
 import type { ToolRegistry } from './tools/ToolRegistry';
 import type { AiPageContext } from '../../shared/api/contracts/ai/pageContext';
 import type { AiChatContextResourceId } from '../../shared/api/contracts/ai/chatContextResources';
 import type { AiCapabilityPackId } from '../../shared/api/contracts/ai/capabilityPacks';
 import type { McpAccessContextSnapshot } from '../../shared/api/contracts/ai/mcpAccess';
 import type { FunctionDocAccessPrincipal } from '../../shared/api/openapi/buildManagedFunctionOpenApi';
-import { maskPromptBlockForModel } from '../../server/services/ai/privacy/cloudModelPrivacy';
+import { isLocalAiModelId, maskPromptBlockForModel } from '../../server/services/ai/privacy/cloudModelPrivacy';
 import { listEdgeModels } from '../../server/services/data-api/edgeModelStore';
 import { resolveRuntimeModelProfile } from '../../server/services/ai/localModels/modelProfileRuntime';
 import { resolveRunEvalBarKeys } from '../../shared/lib/endo/evalAutonomy';
@@ -253,6 +257,7 @@ export class AiManager {
     useEngineeringPipeline?: boolean;
     prepareRegistry?: (registry: ToolRegistry) => Promise<void>;
     onEvent?: (event: AgentStreamEvent) => void;
+    beforeFinish?: AgentRunConfig['beforeFinish'];
     /**
      * V5 Phase P11 § V5-21 — a stable pair lets `AgentOrchestrator.run()` resume/reconcile a
      * prior attempt's event log (P09 § V5-13) instead of starting a fresh random one. Only the
@@ -275,14 +280,20 @@ export class AiManager {
       throw new Error('AI is disabled in platform settings.');
     }
 
+    const agent = agentRegistry.forAudience(input.audience);
     // #201 phase 2 — coding runs use agent.codingModelId when the model was an automatic choice.
-    const effectiveModelId = resolveCodingModelId({
-      mode: input.mode,
-      executionProfile: input.executionProfile,
-      requestedModelId: input.modelId,
-      codingModelId: settings.agent?.codingModelId,
-      defaultModelId: settings.defaultModelId,
-      models: settings.models ?? [],
+    const modelChoice = { defaultModelId: settings.defaultModelId, models: settings.models ?? [] };
+    const effectiveModelId = resolveAgentModelId({
+      ...modelChoice,
+      requestedModelId: resolveCodingModelId({
+        ...modelChoice,
+        mode: input.mode,
+        executionProfile: input.executionProfile,
+        requestedModelId: input.modelId,
+        codingModelId: settings.agent?.codingModelId,
+      }),
+      agentModelId: agent.modelId,
+      needsTools: true,
     });
     const { entry, provider } = this.resolveModel(effectiveModelId);
     if (!isAiModelChatCapable(entry)) {
@@ -296,7 +307,13 @@ export class AiManager {
       );
     }
 
-    const agentSettings: AiAgentSettings = settings.agent;
+    const agentSettings: AiAgentSettings = {
+      ...settings.agent,
+      maxIterations: capByAgent(settings.agent.maxIterations, agent.limits?.maxIterations),
+      maxIterationsVibe: capByAgent(settings.agent.maxIterationsVibe, agent.limits?.maxIterations),
+      maxIterationsAsk: capByAgent(settings.agent.maxIterationsAsk ?? DEFAULT_MAX_ITERATIONS_ASK, agent.limits?.maxIterations),
+      maxToolCallsPerTurn: capByAgent(settings.agent.maxToolCallsPerTurn, agent.limits?.maxToolCallsPerTurn),
+    };
     const toolRegistry = createPhase1ToolRegistry(
       input.mode,
       agentSettings.allowedNativeToolGroups,
@@ -318,7 +335,10 @@ export class AiManager {
       contextWorkingTurns: agentSettings.contextWorkingTurns,
       // #31 A5 — history is condensed to the model profile's context size, and the profile caps
       // how many tools one turn sends.
-      maxTokensPerRun: resolveRunTokenBudget(agentSettings.maxTokensPerRun, modelProfile.contextWindowTokens),
+      maxTokensPerRun: capByAgent(
+        resolveRunTokenBudget(agentSettings.maxTokensPerRun, modelProfile.contextWindowTokens),
+        agent.limits?.maxTokensPerRun,
+      ),
       maxToolsPerTurn: modelProfile.maxToolsPerTurn,
       planIssueNumber: input.planIssueNumber,
       planIssueBody: input.planIssueBody,
@@ -340,6 +360,7 @@ export class AiManager {
       attemptId: input.attemptId,
       actorUserId: input.actorUserId,
       ...(input.resume ? { resume: input.resume } : {}),
+      ...(input.beforeFinish ? { beforeFinish: input.beforeFinish } : {}),
       ...(input.audience ? { audience: input.audience } : {}),
       governanceDepth: agentSettings.governanceDepth ?? 'AUTO',
       repoMapBlock: !productAudience && input.mode === 'agent' && input.executionProfile === 'agent_implement'
@@ -347,9 +368,18 @@ export class AiManager {
         : undefined,
     };
 
+    const fallbackModelId = resolveFallbackModelId({
+      modelId: entry.id,
+      fallbackModelId: settings.agent.fallbackModelId,
+      models: settings.models ?? [],
+      isLocal: (id) => isLocalAiModelId(settings, id),
+      hasMedia: input.messages.some((message) => message.media?.length),
+    });
+    const fallback = fallbackModelId ? this.models.get(fallbackModelId) : undefined;
     const orchestrator = new AgentOrchestrator({
       provider,
       modelId: entry.id,
+      ...(fallback ? { fallbackModels: [{ modelId: fallback.entry.id, provider: fallback.provider }] } : {}),
       toolRegistry,
       policy: createOrchestrationPolicy(agentSettings.orchestrationPolicy ?? 'react'),
     });
@@ -369,8 +399,9 @@ export class AiManager {
     } catch (error) {
       if (!isAiBudgetExceededError(error)) throw error;
       const text = await aiBudgetSpentReply(resolveRunCultureContext({ cultureId: input.cultureId }).language);
+      input.onEvent?.({ type: 'budget_spent' });
       input.onEvent?.({ type: 'text_delta', text });
-      return { text, modelId: entry.id, iterationCount: 0, traces: [] };
+      return { text, modelId: entry.id, iterationCount: 0, traces: [], unfinished: 'budget' };
     }
   }
 

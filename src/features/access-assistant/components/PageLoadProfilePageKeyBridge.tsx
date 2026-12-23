@@ -9,7 +9,7 @@ import {
 import { useStudioToolsGate } from '../hooks/useStudioToolsGate';
 
 export const PageLoadProfilePageKeyBridge: React.FC<{ pageKey?: string | null }> = ({ pageKey }) => {
-  const gate = useStudioToolsGate();
+  const gate = useStudioToolsGate('pageLoadProfile');
   const { pathname } = useLocation();
   const normalizedPath = normalizeProfilePath(pathname);
 

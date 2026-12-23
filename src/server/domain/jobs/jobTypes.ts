@@ -74,6 +74,14 @@ export type AgentTaskJobEnvelope = {
   title?: string;
   /** #31 decision 26 — the audience the task was started in; it runs in the same one. */
   audience?: AssistantAudienceScope;
+  /** #243 — the user's grant the task acts under; without one its operations are refused. */
+  grantId?: string;
+  /** #203 — a run of the user's scheduled action; `taskId` is then the id of that run. */
+  scheduled?: { actionId: string; timeZone: string; fromEvent?: boolean };
+  /** #203 — an agent step of a workflow; `taskId` is then the id of that step and `subjectId` what its grant is for. */
+  workflowStep?: { subjectId: string; timeZone?: string };
+  /** #243 — goes on with this run, which waited for the user's approval, instead of starting one. */
+  resumeRunId?: string;
 };
 
 export type EnqueueAgentTaskJobInput = {
@@ -92,6 +100,9 @@ export type EnqueueAgentTaskJobInput = {
   title?: string;
   createdBy?: number | null;
   audience?: AssistantAudienceScope;
+  grantId?: string;
+  scheduled?: AgentTaskJobEnvelope['scheduled'];
+  workflowStep?: AgentTaskJobEnvelope['workflowStep'];
 };
 
 /** DB Enricher — one job per DbEnrichmentRun row. */

@@ -22,12 +22,13 @@ const contextPackFixture = {
   selectionExplanations: [],
 };
 
+vi.mock('../agentOverrides.service', () => ({ refreshAgentOverrides: async () => {} }));
 vi.mock('../../../../core/ai/AiManager', () => ({
   aiManager: {
     getSettings: () => ({
       enabled: true,
       mcpServers: [],
-      mcp: { stdioAllowlist: [], inboundHost: { enabled: false, serviceRoleName: 'DEVELOPER' } },
+      mcp: { stdioAllowlist: [], inboundHost: { enabled: false, whoMayConnect: 'developers' } },
       agent: { maxIterationsAsk: 8 },
     }),
     isModelToolsCapable: () => true,
@@ -94,7 +95,7 @@ vi.mock('../mcp/builtin', async () => {
 
 vi.mock('../mcp/mcpToolAdapter', () => ({
   registerMcpTools: vi.fn(async () => ({ warnings: [] })),
-  disconnectMcpServers: vi.fn(async () => {}),
+  holdMcpServers: vi.fn(() => async () => {}),
 }));
 
 vi.mock('../pageContextPreload.service', () => ({

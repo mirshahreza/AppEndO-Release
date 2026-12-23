@@ -43,7 +43,6 @@ Refresh this table from `src/config/platform-registry/navigation/studio.json` + 
 | 33 | `geographic-divisions` | `/us/studio/geographic-divisions` | T0–T2 | PASS | Same org-geo workspace fix |
 | 34 | `data-studio` | `/us/studio/data-studio` | T0–T3 | PASS | T3 skip (no fixture object) |
 | 35 | `sql-console` | `/us/studio/sql-console` | T0–T1 | PASS | |
-| 36 | `api-talk` | `/us/studio/api-talk` | T0–T1 | PASS | |
 | 37 | `theme-designer` | `/us/studio/appearance` | T0–T2 | PASS | |
 | 38 | `base-components` | `/us/studio/base-components` | T0–T2 | PASS | |
 | 39 | `dev-reference` | `/us/studio/dev-reference` | t0-t1 | PASS | |

@@ -93,6 +93,11 @@ export const registerMcpTools = async (
   };
 };
 
-export const disconnectMcpServers = async (serverIds: string[]): Promise<void> => {
-  await Promise.all(serverIds.map((serverId) => mcpConnectionManager.disconnect(serverId)));
+/**
+ * #203 — runs share one connection per server. A run holds its servers while it goes on; the
+ * returned release (call it once the run ended) closes those no other run holds.
+ */
+export const holdMcpServers = (serverIds: string[]): (() => Promise<void>) => {
+  const releases = serverIds.map((serverId) => mcpConnectionManager.hold(serverId));
+  return async () => { await Promise.all(releases.map((release) => release())); };
 };

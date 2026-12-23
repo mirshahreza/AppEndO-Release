@@ -317,6 +317,7 @@ export function useRolesPage() {
   );
 
   useRolesOverlayDeepLink({
+    enabled: !isLoading,
     roles,
     showCreateModal,
     openCreateModal,

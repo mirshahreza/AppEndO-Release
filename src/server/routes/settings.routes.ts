@@ -4,6 +4,7 @@ import { PerformanceSettingsController } from '../controllers/performanceSetting
 import { MessagingSettingsController } from '../controllers/messagingSettings.controller';
 import { ApiExposureStatusController } from '../controllers/apiExposureStatus.controller';
 import { RouteLoadingController } from '../controllers/routeLoading.controller';
+import { StudioToolsSettingsController } from '../controllers/studioToolsSettings.controller';
 import { SessionContextSettingsController } from '../controllers/session-context-settings.controller';
 import { createBuiltInRouteGuard } from '../middleware/builtInFunctionAccess.middleware';
 import { RouteLoadingService } from '../services/routeLoading/routeLoading.service';
@@ -21,6 +22,7 @@ export const mountSettingsRoutes = (app: Express, deps: SettingsServiceDeps): vo
   const performanceController = new PerformanceSettingsController();
   const apiExposureStatusController = new ApiExposureStatusController(deps.settingsPath);
   const messagingController = new MessagingSettingsController();
+  const studioToolsController = new StudioToolsSettingsController(deps.settingsPath);
 
   router.get('/node', controller.getNodeSettings);
   router.put('/node', controller.putNodeSettings);
@@ -44,6 +46,8 @@ export const mountSettingsRoutes = (app: Express, deps: SettingsServiceDeps): vo
   router.post('/messaging/test', messagingController.test);
   router.get('/route-loading/config', routeLoadingController.getAdminConfig);
   router.put('/route-loading/config', routeLoadingController.putAdminConfig);
+  router.get('/studio-tools/config', studioToolsController.get);
+  router.put('/studio-tools/config', studioToolsController.put);
   router.get('/', controller.get);
   router.post('/', controller.post);
 

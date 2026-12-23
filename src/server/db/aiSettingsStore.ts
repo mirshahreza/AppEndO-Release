@@ -6,7 +6,6 @@ import {
 } from '../services/ai/aiSettingsCatalogRepair';
 import {
   AiValidationError,
-  mergeInboundHostApiKey,
   mergeMcpServerEnv,
   mergeProviderApiKey,
   mergeWebSearchApiKey,
@@ -376,14 +375,12 @@ export const mergeInboundHostSettings = async (
   inboundHost: AiMcpInboundHostSettings,
 ): Promise<AiSettings> => {
   const current = getAiSettings(settingsPath);
-  const normalized = validateAiInboundHostPayload(inboundHost, current.mcp.inboundHost);
-  const merged = mergeInboundHostApiKey(normalized, current.mcp.inboundHost);
 
   return persistAiSettings(settingsPath, {
     ...current,
     mcp: {
       ...current.mcp,
-      inboundHost: merged,
+      inboundHost: validateAiInboundHostPayload(inboundHost),
     },
   });
 };

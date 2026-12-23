@@ -274,6 +274,7 @@ export function useUsersPage() {
   }, [list.users, modals]);
 
   useUsersOverlayDeepLink({
+    enabled: !list.isLoading,
     showCreateModal: modals.showCreateModal,
     openCreateIndividualModal: modals.openCreateIndividualModal,
     filterDialogOpen: listFilter.filterOpen,

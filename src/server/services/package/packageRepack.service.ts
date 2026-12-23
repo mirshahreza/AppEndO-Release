@@ -24,7 +24,7 @@ import {
   type PackageManifest,
 } from '../../../core/packages/PackageManifestValidator';
 import { resolveApiMetaEntryPath } from '../../../core/packages/packageApiMetaSidecar';
-import { checkPackageApiCatalogDescriptions } from '../../../core/packages/packageApiCatalogDescriptions';
+import { checkPackageAssistantContent } from '../../../core/packages/packageAgentContent';
 import { uploadPackageArtifact, applyPackageCatalogMerge } from '../../../core/packages/PackageArtifactService';
 import { compareSemver, isValidSemver, maxSemver } from '../../../shared/lib/semver';
 import {
@@ -1622,7 +1622,7 @@ export async function executePackageRepack(
   zipEntries.set('package.json', finalManifestBuffer);
 
   if (!isVerticalAppManifest(manifestClone)) {
-    const apiCatalogCheck = checkPackageApiCatalogDescriptions(
+    const apiCatalogCheck = checkPackageAssistantContent(
       context.packageId,
       manifestClone as PackageManifest,
       (entry) => zipEntries.get(normalizeZipEntryName(entry))?.toString('utf8') ?? null,

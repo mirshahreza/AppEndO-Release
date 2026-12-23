@@ -7,7 +7,10 @@ import {
 } from './workspaceOverlayDeepLink';
 
 type UseWorkspaceOverlayDeepLinkOptions = {
-  /** When false, URL is not read or written (e.g. wrong route segment). */
+  /**
+   * When false, URL is not read or written (e.g. wrong route segment). Keep it false until the
+   * records a token can name are loaded: each URL token is offered to `openFromUrl` once.
+   */
   enabled?: boolean;
   /** Current overlay token derived from UI state; null when no overlay should be reflected. */
   activeToken: string | null;
@@ -18,12 +21,18 @@ type UseWorkspaceOverlayDeepLinkOptions = {
 /**
  * Keeps `?overlay=` in sync with workspace floating panels / modal shells.
  * Path segments still own primary record identity (`…/edit/{item}`).
+ *
+ * One page may mount several instances (page, dialogs, a section). They share the parameter, so an
+ * instance writes only when its own overlay changes and clears only a token that it showed itself.
  */
 export function useWorkspaceOverlayDeepLink(options: UseWorkspaceOverlayDeepLinkOptions): void {
   const { enabled = true, activeToken, openFromUrl } = options;
   const [searchParams, setSearchParams] = useSearchParams();
-  const skipUrlToStateRef = useRef(false);
-  const lastOpenedFromUrlRef = useRef<string | null>(null);
+  /** Last URL token this instance opened, wrote, or passed over because it belongs to another one. */
+  const handledTokenRef = useRef<string | null>(null);
+  /** URL token that matches (or matched) this instance's open overlay. */
+  const ownedTokenRef = useRef<string | null>(null);
+  const lastActiveTokenRef = useRef<string | null>(null);
   const openFromUrlRef = useRef(openFromUrl);
 
   openFromUrlRef.current = openFromUrl;
@@ -32,56 +41,52 @@ export function useWorkspaceOverlayDeepLink(options: UseWorkspaceOverlayDeepLink
   const normalizedActive = normalizeWorkspaceOverlayToken(activeToken);
 
   useEffect(() => {
-    if (urlToken && urlToken === normalizedActive) {
-      lastOpenedFromUrlRef.current = urlToken;
-    }
-  }, [normalizedActive, urlToken]);
+    const writeToken = (token: string | null) => {
+      handledTokenRef.current = token;
+      setSearchParams(
+        (current) => setWorkspaceOverlayOnSearchParams(current, token),
+        { replace: true },
+      );
+    };
 
-  useEffect(() => {
     if (!enabled) {
+      if (urlToken && urlToken === ownedTokenRef.current) {
+        ownedTokenRef.current = null;
+        writeToken(null);
+      }
       return;
     }
-    if (skipUrlToStateRef.current) {
-      skipUrlToStateRef.current = false;
+
+    const activeChanged = normalizedActive !== lastActiveTokenRef.current;
+    lastActiveTokenRef.current = normalizedActive;
+
+    if (urlToken === normalizedActive) {
+      handledTokenRef.current = urlToken;
+      ownedTokenRef.current = urlToken;
       return;
     }
     if (!urlToken) {
-      lastOpenedFromUrlRef.current = null;
+      handledTokenRef.current = null;
+      ownedTokenRef.current = null;
+      writeToken(normalizedActive);
       return;
     }
-    if (urlToken === lastOpenedFromUrlRef.current) {
+    if (urlToken !== handledTokenRef.current) {
+      handledTokenRef.current = urlToken;
+      void Promise.resolve(openFromUrlRef.current(urlToken));
       return;
     }
-    lastOpenedFromUrlRef.current = urlToken;
-    void Promise.resolve(openFromUrlRef.current(urlToken));
-  }, [enabled, urlToken]);
-
-  useEffect(() => {
-    if (!enabled) {
+    if (normalizedActive) {
+      if (activeChanged) {
+        writeToken(normalizedActive);
+      }
       return;
     }
-    if (urlToken === normalizedActive) {
-      return;
+    if (urlToken === ownedTokenRef.current) {
+      ownedTokenRef.current = null;
+      writeToken(null);
     }
-    if (!normalizedActive && urlToken && lastOpenedFromUrlRef.current !== urlToken) {
-      return;
-    }
-    skipUrlToStateRef.current = true;
-    setSearchParams(
-      (current) => setWorkspaceOverlayOnSearchParams(current, normalizedActive),
-      { replace: true },
-    );
   }, [enabled, normalizedActive, setSearchParams, urlToken]);
-
-  useEffect(() => {
-    if (!enabled && urlToken) {
-      skipUrlToStateRef.current = true;
-      setSearchParams(
-        (current) => setWorkspaceOverlayOnSearchParams(current, null),
-        { replace: true },
-      );
-    }
-  }, [enabled, setSearchParams, urlToken]);
 }
 
 function useClearWorkspaceOverlayParam(): () => void {

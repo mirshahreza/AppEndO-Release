@@ -65,6 +65,8 @@ export function useSaveFeedbackSettingsConfigMutation() {
             allowAttachments: config.policy.allowAttachments,
             widgetPlacement: config.policy.widgetPlacement,
             showOnDashboard: config.policy.showOnDashboard,
+            showCommentAdd: config.policy.showCommentAdd,
+            showCommentList: config.policy.showCommentList,
             pageKeyDenylist: config.policy.pageKeyDenylist,
           },
         };

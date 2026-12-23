@@ -14,7 +14,7 @@ export const resolveFeedbackCapabilities = (
   policy: Pick<
     PlatformFeedbackPolicy,
     'enabled' | 'allowAuthenticated' | 'allowAnonymous' | 'widgetPlacement' | 'pageKeyDenylist' | 'roleAccess'
-  >,
+  > & Partial<Pick<PlatformFeedbackPolicy, 'showCommentAdd' | 'showCommentList'>>,
   context: { roles: string[]; userId?: number | null },
   options?: { pageKey?: string | null; viewportTier?: 'phone' | 'tablet' | 'desktop' },
 ): FeedbackCapabilities => {
@@ -37,6 +37,8 @@ export const resolveFeedbackCapabilities = (
   const accept = policy.enabled && (admin || hasRole(roles, access.deliveryAcceptRoleNames));
 
   const placement = policy.widgetPlacement;
+  const showCommentAdd = policy.showCommentAdd !== false;
+  const showCommentList = policy.showCommentList !== false;
   const isPhone = options?.viewportTier === 'phone';
 
   return {
@@ -46,8 +48,10 @@ export const resolveFeedbackCapabilities = (
     canApproveExecution: execution,
     canManageDelivery: delivery,
     canAcceptDelivery: accept,
-    showPageToolbar: canSubmit && (placement === 'page-toolbar' || placement === 'header-menu'),
-    showShellHeader: canSubmit && !isPhone && (placement === 'header-menu' || placement === 'fab'),
-    showShellFab: canSubmit && (isPhone || placement === 'fab'),
+    showCommentAdd,
+    showCommentList,
+    showPageToolbar: canSubmit && (showCommentAdd || showCommentList) && (placement === 'page-toolbar' || placement === 'header-menu'),
+    showShellHeader: canSubmit && showCommentAdd && !isPhone && (placement === 'header-menu' || placement === 'fab'),
+    showShellFab: canSubmit && showCommentAdd && (isPhone || placement === 'fab'),
   };
 };

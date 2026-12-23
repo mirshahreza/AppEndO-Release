@@ -160,7 +160,7 @@ const INBOX_GRID_ACTION_BTN_CLASS =
   'box-border !h-7 !w-7 !min-h-7 !min-w-7 !max-h-7 !max-w-7 shrink-0 !p-0';
 
 const INBOX_CORRESPONDENCE_BADGE_BASE_CLASS =
-  'shrink-0 rounded px-1 py-px text-[9px] font-medium leading-none ring-1 ring-inset';
+  'shrink-0 rounded px-1 py-px text-xs font-normal leading-none ring-1 ring-inset';
 const INBOX_REPLIED_BADGE_CLASS = cn(
   INBOX_CORRESPONDENCE_BADGE_BASE_CLASS,
   'bg-cyan-50/70 text-cyan-700 ring-cyan-200/50',
@@ -1369,7 +1369,7 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
         <AppButton
           type="button"
           size="sm"
-          intent={attentionToggles.unread ? 'secondary' : 'utility'}
+          intent={attentionToggles.unread ? 'toggle-on' : 'toggle-off'}
           aria-pressed={attentionToggles.unread}
           onClick={toggleAttentionUnread}
         >
@@ -1378,7 +1378,7 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
         <AppButton
           type="button"
           size="sm"
-          intent={attentionToggles.read ? 'secondary' : 'utility'}
+          intent={attentionToggles.read ? 'toggle-on' : 'toggle-off'}
           aria-pressed={attentionToggles.read}
           onClick={toggleAttentionRead}
         >
@@ -1429,6 +1429,7 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
 
   const platformInboxToolbarActionsEnd = (
     <>
+      <ListPageToolbarActionsEnd separatorBefore={false} />
       {legacyFieldFiltersVisible ? inboxToolbarActionGroup : (
         <ToolbarActionGroupWithRefresh
           ariaLabel={manageFoldersAria}
@@ -1437,7 +1438,6 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
           isRefreshing={isRefreshing}
         />
       )}
-      <ListPageToolbarActionsEnd separatorBefore />
     </>
   );
 

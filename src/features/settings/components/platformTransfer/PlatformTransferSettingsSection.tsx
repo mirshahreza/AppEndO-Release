@@ -4,7 +4,7 @@ import { AppButton, UiCheckboxChoice, UiSegmentedControl } from '../../../../sha
 import { ConfirmDialogShell } from '../../../../shared/ui/ConfirmDialogShell';
 import { cn } from '../../../../lib/utils';
 import { useCultureT } from '../../../../core/culture/CultureContext';
-import { TEXT_DEFAULT_CLASS } from '../../../../shared/ui/neutralTones';
+import { BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS, TEXT_DEFAULT_CLASS } from '../../../../shared/ui/neutralTones';
 import type { PlatformTransferCatalogEntry, PlatformTransferGroupId, PlatformTransferSectionKey } from '../../../../shared/api/contracts/settings/platformTransfer';
 import {
   SETTINGS_PANEL_PADDING_X_CLASS,
@@ -16,7 +16,7 @@ import { usePlatformTransferPage } from './usePlatformTransferPage';
 const TRANSFER_CARD_GRID_CLASS = 'grid grid-cols-1 items-start gap-1.5 sm:grid-cols-2 2xl:grid-cols-3';
 const TRANSFER_CARD_CLASS = '!flex items-start gap-2 self-stretch rounded-md border px-2.5 py-1.5 text-start';
 const SENSITIVE_BADGE_CLASS =
-  'ms-1 inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-amber-800';
+  'ms-1 inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-px text-xs font-normal text-amber-800';
 const TRANSFER_FOOTER_CLASS = 'mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3';
 const TRANSFER_SHELL_PADDING_CLASS = cn(SETTINGS_PANEL_PADDING_X_CLASS, 'py-4');
 
@@ -78,7 +78,7 @@ export const PlatformTransferSettingsSection: React.FC = () => {
           </span>
         ) : null}
       </span>
-      <span className="mt-[2px] block line-clamp-1 text-[11px] leading-snug text-slate-500">{entry.description}</span>
+      <span className="mt-[2px] block line-clamp-1 text-xs leading-snug text-slate-500">{entry.description}</span>
     </span>
   );
 
@@ -95,7 +95,8 @@ export const PlatformTransferSettingsSection: React.FC = () => {
       onChange={(checked) => page.toggleKey(entry.key, checked)}
       className={cn(
         TRANSFER_CARD_CLASS,
-        page.selectedSet.has(entry.key) ? 'border-cyan-200 bg-cyan-50/50' : 'border-slate-200 bg-white',
+        SURFACE_BG_CLASS,
+        page.selectedSet.has(entry.key) ? 'border-cyan-500' : BORDER_DEFAULT_CLASS,
       )}
     >
       {renderEntryBody(localizeEntry(entry))}
@@ -110,7 +111,7 @@ export const PlatformTransferSettingsSection: React.FC = () => {
   }) => (
     <div
       key={entry.key}
-      className={cn(TRANSFER_CARD_CLASS, 'border-cyan-200 bg-cyan-50/50')}
+      className={cn(TRANSFER_CARD_CLASS, SURFACE_BG_CLASS, BORDER_DEFAULT_CLASS)}
     >
       {renderEntryBody(localizeEntry(entry))}
     </div>
@@ -142,7 +143,7 @@ export const PlatformTransferSettingsSection: React.FC = () => {
             <p className="min-w-0 text-xs leading-snug text-slate-600 sm:flex-1">
               {t('platformTransfer.introBefore')}
               {' '}
-              <code className="rounded bg-slate-100 px-1 py-px text-[11px]">settings.json</code>
+              <code className="rounded bg-slate-100 px-1 py-px text-xs">settings.json</code>
               {' '}
               {t('platformTransfer.introAfter')}
             </p>

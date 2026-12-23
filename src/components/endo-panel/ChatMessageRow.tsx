@@ -22,6 +22,8 @@ import { EngineeringWorkspacePanel } from '../../features/endo/components/Engine
 import { EndoDetailsPanel } from '../../features/endo/components/EndoDetailsPanel';
 import { EndoApprovalCard } from '../../features/endo/components/EndoApprovalCard';
 import { EndoFormOfferCard } from '../../features/endo/components/EndoFormOfferCard';
+import { GrantProposalCard } from '../../features/endo/components/GrantProposalCard';
+import type { GrantProposal } from '../../shared/api/contracts/ai/delegatedGrant';
 import { SaveVerifiedQueryAction } from '../../features/endo/components/SaveVerifiedQueryAction';
 import { ChatDataResultTables } from '../../features/endo/components/ChatDataResultTable';
 import { EndoLink } from '../../features/endo/components/EndoLink';
@@ -82,6 +84,7 @@ export const ChatMessageRow: React.FC<{
   onClarifyingReply?: (answer: string) => void;
   /** #31 (decision 18) — open an offered form pre-filled. */
   onOpenFormOffer?: (offer: EndoFormOffer) => void;
+  onStartGrantedTask?: (proposal: GrantProposal) => Promise<void>;
   /**
    * #31 decision 16 — the user's question this answer replies to, given only to admins and
    * developers: the answer then offers "Save as verified query".
@@ -112,6 +115,7 @@ export const ChatMessageRow: React.FC<{
   onContinueAgentTurn,
   onClarifyingReply,
   onOpenFormOffer,
+  onStartGrantedTask,
   verifiedQueryQuestion,
   verifiedQueryCulture,
 }) => {
@@ -382,6 +386,9 @@ export const ChatMessageRow: React.FC<{
             onContinueInChat={onClarifyingReply}
           />
         ))}
+        {message.grantProposals?.map((proposal) => (
+          <GrantProposalCard key={proposal.proposalId} proposal={proposal} onStart={onStartGrantedTask} />
+        ))}
         {message.clarifyingQuestion ? (
           <div className="mb-2 rounded border border-sky-200 bg-sky-50/80 px-2.5 py-2 text-[11px] text-sky-950">
             {message.clarifyingQuestion.reason ? (
@@ -534,14 +541,14 @@ export const ChatMessageRow: React.FC<{
         {message.stoppedByUser ? (
           <p className="mt-1 text-[11px] text-slate-500">{t('endo.panel.runStopped')}</p>
         ) : null}
-        {message.designerHandoff?.length ? (
+        {onDesignerHandoff && message.designerHandoff?.length ? (
           <div className="mt-2 flex flex-wrap gap-2">
             {message.designerHandoff.map((item) => (
               <AppButton
                 key={item.layoutId}
                 intent="confirm"
                 size="sm"
-                onClick={() => onDesignerHandoff?.(item)}
+                onClick={() => onDesignerHandoff(item)}
               >
                 <Blocks className="h-3.5 w-3.5" />
                 Open {item.name} in Designer

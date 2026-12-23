@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, ListTree } from 'lucide-react';
 import { AppButton, AppSearchBox } from '../../../../shared/ui';
 import { ICON_ACTION_BUTTON_SM_CLASS, TOOLBOX_PANEL_SEARCH_HOST_CLASS, UI_CHROME_NO_SELECT_CLASS } from '../../../../shared/ui/surfaceClasses';
@@ -110,7 +111,8 @@ export const LiveDesignerOutlinePanel: React.FC<LiveDesignerOutlinePanelProps> =
   onClose,
   width,
 }) => {
-  const outline = useLiveDesignerOutline(document, bindingDefinitions);
+  const t = useOptionalCultureT();
+  const outline = useLiveDesignerOutline(document, bindingDefinitions, t);
   const selectedRowRef = React.useRef<HTMLButtonElement | null>(null);
   const listRef = React.useRef<HTMLDivElement | null>(null);
   const overlayRef = React.useRef<HTMLDivElement | null>(null);
@@ -312,9 +314,9 @@ export const LiveDesignerOutlinePanel: React.FC<LiveDesignerOutlinePanelProps> =
       data-testid="live-designer-outline-panel"
     >
       <LiveDesignerDockPanelHeader
-        title="Outline"
+        title={t('designer.live.outline')}
         titleIcon={<ListTree className="h-3.5 w-3.5" />}
-        closeAriaLabel="Close outline"
+        closeAriaLabel={t('designer.live.closeOutline')}
         onClose={onClose}
       />
 
@@ -322,8 +324,8 @@ export const LiveDesignerOutlinePanel: React.FC<LiveDesignerOutlinePanelProps> =
         <AppSearchBox
           value={outline.search}
           onChange={outline.setSearch}
-          placeholder="outline…"
-          ariaLabel="Search outline"
+          placeholder={t('designer.live.outlineSearch')}
+          ariaLabel={t('designer.live.outlineSearch')}
           className="!min-h-0 w-full gap-1.5 px-2 py-1 [&>svg:first-child]:h-3 [&>svg:first-child]:w-3"
         />
       </div>
@@ -341,7 +343,7 @@ export const LiveDesignerOutlinePanel: React.FC<LiveDesignerOutlinePanelProps> =
           onDrop={interactionEnabled ? handleListDrop : undefined}
         >
           {outline.rows.length === 0 ? (
-            <p className="px-3 py-2 text-[11px] text-slate-400">No matching nodes.</p>
+            <p className="px-3 py-2 text-[11px] text-slate-400">{t('designer.live.outlineEmpty')}</p>
           ) : (
             outline.rows.map((row) => {
               const selected = selectedNodeIds.includes(row.id) || selectedNodeId === row.id;
@@ -363,7 +365,7 @@ export const LiveDesignerOutlinePanel: React.FC<LiveDesignerOutlinePanelProps> =
                     <button
                       type="button"
                       className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-100"
-                      aria-label={expanded ? 'Collapse' : 'Expand'}
+                      aria-label={t(expanded ? 'designer.live.collapse' : 'designer.live.expand')}
                       onClick={() => outline.toggleCollapsed(row.id)}
                     >
                       {expanded
@@ -378,7 +380,7 @@ export const LiveDesignerOutlinePanel: React.FC<LiveDesignerOutlinePanelProps> =
                     type="button"
                     draggable={interactionEnabled && !row.isRoot}
                     className={cn(
-                      'min-w-0 flex-1 truncate py-1 text-left text-[11px] leading-tight select-none',
+                      'min-w-0 flex-1 truncate py-1 text-start text-[11px] leading-tight select-none',
                       interactionEnabled && !row.isRoot && 'cursor-grab active:cursor-grabbing',
                     )}
                     onClick={() => onSelectNode(row.id)}
@@ -402,8 +404,8 @@ export const LiveDesignerOutlinePanel: React.FC<LiveDesignerOutlinePanelProps> =
                           'text-slate-400 opacity-0 hover:bg-slate-100 hover:text-slate-600',
                           'group-hover/outline-root:opacity-100 group-focus-within/outline-root:opacity-100 focus-visible:opacity-100',
                         )}
-                        aria-label="Expand all"
-                        title="Expand all"
+                        aria-label={t('designer.live.expandAll')}
+                        title={t('designer.live.expandAll')}
                         onClick={(event) => {
                           event.stopPropagation();
                           outline.expandAll();
@@ -418,8 +420,8 @@ export const LiveDesignerOutlinePanel: React.FC<LiveDesignerOutlinePanelProps> =
                           'text-slate-400 opacity-0 hover:bg-slate-100 hover:text-slate-600',
                           'group-hover/outline-root:opacity-100 group-focus-within/outline-root:opacity-100 focus-visible:opacity-100',
                         )}
-                        aria-label="Collapse all"
-                        title="Collapse all"
+                        aria-label={t('designer.live.collapseAll')}
+                        title={t('designer.live.collapseAll')}
                         onClick={(event) => {
                           event.stopPropagation();
                           outline.collapseAll();

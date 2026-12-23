@@ -89,15 +89,6 @@ export const CURSOR_FEATURE_RULE_SPECS: CursorFeatureRuleOverride[] = [
     ],
   },
   {
-    pageKey: 'git',
-    extraGlobs: [
-      'packages/git/workspace/server/**',
-    ],
-    docLines: [
-      '- **Tests:** `packages/git/workspace/features/git/__tests__/`',
-    ],
-  },
-  {
     pageKey: 'users',
     extraGlobs: [
       'src/server/routes/profile.routes.ts',

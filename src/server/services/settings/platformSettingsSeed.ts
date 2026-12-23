@@ -6,6 +6,7 @@ import { loadAuthSecrets } from '../../config/authSecrets';
 import type { PlatformBlobSectionKey } from '../../../shared/api/contracts/settings/scopes';
 import { DEFAULT_PLATFORM_FEEDBACK_POLICY } from '../../../shared/api/contracts/feedback/constants';
 import { DEFAULT_PLATFORM_ROUTE_LOADING_CONFIG } from '../../../shared/api/contracts/routeLoading/constants';
+import { DEFAULT_PLATFORM_STUDIO_TOOLS_CONFIG } from '../../../shared/api/contracts/studioTools/config';
 import {
   getCachedPlatformBlob,
   isPlatformSettingsCacheInitialized,
@@ -43,6 +44,7 @@ export const readPlatformBlobSeedsFromExample = (): Partial<Record<PlatformBlobS
       routingRules: [],
     },
     platformRouteLoading: DEFAULT_PLATFORM_ROUTE_LOADING_CONFIG as unknown as Record<string, unknown>,
+    platformStudioTools: DEFAULT_PLATFORM_STUDIO_TOOLS_CONFIG,
     'identity-providers': { identityProviders: Array.isArray(identityProviders) ? identityProviders : [] },
     security: security as Record<string, unknown>,
     scheduler: example.scheduler && typeof example.scheduler === 'object'

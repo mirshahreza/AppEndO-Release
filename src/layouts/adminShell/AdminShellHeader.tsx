@@ -83,7 +83,7 @@ export const AdminShellHeader: React.FC<AdminShellHeaderProps> = ({
         type="button"
         className={adminShellHamburgerButtonClass({ visibleOnDesktop: desktopNavigationMenu })}
         onClick={() => onMobileMenuOpenChange(!isMobileMenuOpen)}
-        aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+        aria-label={tShell(isMobileMenuOpen ? 'shell.closeNavMenu' : 'shell.openNavMenu')}
         aria-expanded={isMobileMenuOpen}
         aria-controls="admin-shell-sidebar"
         {...pageGuideChromeProps(tShell, 'menu', 18)}

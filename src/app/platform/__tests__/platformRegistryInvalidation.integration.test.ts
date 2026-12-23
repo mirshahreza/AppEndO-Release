@@ -160,9 +160,9 @@ describe('platform registry invalidation integration', () => {
       auth: { accessMode: 'specific', allowRoles: ['USER'], allowUsers: [], denyRoles: [], denyUsers: [] },
     };
 
-    expect(getRouteBindingById(config, 10)?.auth?.roles).toEqual(['ADMIN']);
-    expect(getRouteBindingById(config, staleBinding.id)?.auth?.roles).not.toEqual(
-      staleBinding.auth?.roles,
+    expect(getRouteBindingById(config, 10)?.auth?.allowRoles).toEqual(['ADMIN']);
+    expect(getRouteBindingById(config, staleBinding.id)?.auth?.allowRoles).not.toEqual(
+      staleBinding.auth?.allowRoles,
     );
   });
 });

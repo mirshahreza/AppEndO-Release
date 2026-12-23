@@ -1,6 +1,6 @@
 # Control-plane baseline (SQL Server)
 
-`0000_baseline.sql` creates every control-plane table (`base_*`: 116 tables)
+`0000_baseline.sql` creates every control-plane table (`base_*`: 124 tables)
 as the current install paths build them. It is step 2 of the schema plan, in which `changes/*.sql` becomes
 the only way to change the SQL Server schema.
 
@@ -49,6 +49,18 @@ which is why the e2e database is the source and the boot-only database of check 
 Regenerated in full on 2026-12-23 (116 tables) from the SQL Server e2e database: DB Enrichment tables and run columns (`changes/0022`-`0028`),
 `base_ai_*`, `base_files` and `base_verified_queries` were missing, so a new install had no `base_db_enrichment_runs.mode`, `stage`,
 `resource_status_json` and `options_json`. `base_db_enrichment_knowledge` is gone (dropped by `0022`). `check` and `verify` show no differences.
+
+#242 added `agent_key`, `agent_version` and `skill_id` to `base_ai_agent_runs` (`changes/0029`) in both files by hand; the release-time `sqlserver-baseline.ts check` confirms them.
+
+#242 also added `base_ai_agent_overrides` (`changes/0030`) to both files by hand, the same way.
+
+#243 added `base_ai_delegated_grants` (`changes/0031`) and `base_api_call_log.grant_id` (`changes/0032`) to both files by hand, the same way.
+
+#203 added `base_ai_scheduled_actions` and `base_ai_scheduled_runs` (`changes/0033`), `base_ai_workflow_steps` (`changes/0034`), `base_documents` (`changes/0035`), `base_ai_agent_stops` (`changes/0036`), `base_ai_mcp_clients` (`changes/0037`) and `base_api_call_log.mcp_client_id` (`changes/0038`) to both files by hand, the same way.
+
+#111 removed `changes/0002`-`0004`: they indexed tables and columns only an installed package has, and that package
+ships its own indexes in `db/install`. Their numbers stay unused. A database that already recorded them is not affected:
+the runner compares checksums only for the files it ships.
 
 ## Regenerate
 

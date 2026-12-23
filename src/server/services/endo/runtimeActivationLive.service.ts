@@ -1,3 +1,4 @@
+import { builderAreaRefusal } from '../settings/builderAreaGate';
 import { insertManagedFunctionToStore } from '../../../core/functions/FunctionFileStore';
 import { buildManagedFunctionId } from '../../../core/functions/functionNaming';
 import type {
@@ -41,6 +42,9 @@ const persistServerFunctionTarget = (
   if (record.status !== 'ACTIVATED' || !target.workspacePath.endsWith('.ts')) {
     return record;
   }
+
+  const refusal = builderAreaRefusal('serverFunctions');
+  if (refusal) return failRecord(record, refusal);
 
   const sourcePath = target.workspacePath;
   const metadataPath = sourcePath.replace(/\.ts$/, '.metadata.json');

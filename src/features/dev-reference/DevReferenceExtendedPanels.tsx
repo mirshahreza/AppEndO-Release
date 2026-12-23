@@ -41,7 +41,7 @@ import {
   ENGINE_TYPES_SNIPPET,
   WORKFLOW_BRIDGE_SNIPPET,
   CONNECTORS_BRIDGE_SNIPPET,
-} from './devReferenceTopics';
+} from '../../domain/dev-reference/devReferenceTopics';
 import type { RunResult, SandboxExecuteOptions } from './devReferenceShared';
 import { cn } from '../../lib/utils';
 

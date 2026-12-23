@@ -119,7 +119,7 @@ export const enqueueRetentionJob = async (input: EnqueueRetentionJobInput): Prom
 };
 
 /** V5 Phase P11 § V5-21 — same envelope-build/parse pattern as `buildServerFunctionJobPayload`. */
-export const buildAgentTaskJobPayload = (input: EnqueueAgentTaskJobInput): string => {
+export const buildAgentTaskJobPayload = (input: EnqueueAgentTaskJobInput & Pick<AgentTaskJobEnvelope, 'resumeRunId'>): string => {
   const envelope: AgentTaskJobEnvelope = {
     taskId: input.taskId,
     attemptId: input.attemptId,
@@ -135,6 +135,10 @@ export const buildAgentTaskJobPayload = (input: EnqueueAgentTaskJobInput): strin
     enabledMcpServerIds: input.enabledMcpServerIds,
     title: input.title ?? `Agent task ${input.taskId}`,
     ...(input.audience ? { audience: input.audience } : {}),
+    ...(input.grantId ? { grantId: input.grantId } : {}),
+    ...(input.scheduled ? { scheduled: input.scheduled } : {}),
+    ...(input.workflowStep ? { workflowStep: input.workflowStep } : {}),
+    ...(input.resumeRunId ? { resumeRunId: input.resumeRunId } : {}),
   };
   return JSON.stringify(envelope);
 };
@@ -165,39 +169,45 @@ export const parseAgentTaskJobPayload = (raw: string | null): AgentTaskJobEnvelo
         : undefined,
       title: parsed.title ? String(parsed.title) : undefined,
       audience: parseAssistantAudienceScope(parsed.audience),
+      ...(typeof parsed.grantId === 'string' && parsed.grantId ? { grantId: parsed.grantId } : {}),
+      ...(parsed.scheduled && typeof parsed.scheduled.actionId === 'string' ? {
+        scheduled: {
+          actionId: parsed.scheduled.actionId,
+          timeZone: String(parsed.scheduled.timeZone ?? 'UTC'),
+          ...(parsed.scheduled.fromEvent ? { fromEvent: true } : {}),
+        },
+      } : {}),
+      ...(parsed.workflowStep && typeof parsed.workflowStep.subjectId === 'string' ? {
+        workflowStep: {
+          subjectId: parsed.workflowStep.subjectId,
+          ...(typeof parsed.workflowStep.timeZone === 'string' ? { timeZone: parsed.workflowStep.timeZone } : {}),
+        },
+      } : {}),
+      ...(typeof parsed.resumeRunId === 'string' && parsed.resumeRunId ? { resumeRunId: parsed.resumeRunId } : {}),
     };
   } catch {
     return null;
   }
 };
 
-/** p-102 — a background chat turn is cheap to request repeatedly; cap concurrent runs per user. */
-const MAX_CONCURRENT_AGENT_TASK_JOBS_PER_USER = 2;
+/** #203 — how many background agent tasks of one user run at once; the user's others wait. */
+export const MAX_RUNNING_AGENT_TASKS_PER_USER = 2;
+/** p-102 — a background chat turn is cheap to request repeatedly; cap what one user has waiting and running. */
+export const MAX_OPEN_AGENT_TASKS_PER_USER = 10;
 
 const countActiveAgentTaskJobsForUser = async (actorUserId: number): Promise<number> => {
-  const rows = await getJobModel().findAll({
-    attributes: ['payloadJson'],
+  return getJobModel().count({
     where: {
       jobType: 'agent_task',
       status: { [Op.in]: ['pending', 'running'] },
+      createdBy: toDbBigint(actorUserId),
     },
-    limit: 500,
-    raw: true,
   });
-  return rows.filter((row) => parseAgentTaskJobPayload(row.payloadJson)?.actorUserId === actorUserId).length;
 };
 
-export const enqueueAgentTaskJob = async (input: EnqueueAgentTaskJobInput): Promise<number> => {
-  const activeCount = await countActiveAgentTaskJobsForUser(input.actorUserId);
-  if (activeCount >= MAX_CONCURRENT_AGENT_TASK_JOBS_PER_USER) {
-    throw new Error(
-      `You already have ${activeCount} background agent task(s) in progress (limit ${MAX_CONCURRENT_AGENT_TASK_JOBS_PER_USER}). Wait for one to finish before starting another.`,
-    );
-  }
-
-  const payloadJson = buildAgentTaskJobPayload(input);
-  const actor = input.createdBy !== undefined && input.createdBy !== null ? toDbBigint(input.createdBy) : null;
-
+/** The job's `createdBy` is the user it runs as: their share and their turn are counted by it. */
+const createAgentTaskJobRow = async (payloadJson: string, actorUserId: number): Promise<number> => {
+  const actor = toDbBigint(actorUserId);
   const row = await getJobModel().create({
     jobType: 'agent_task',
     status: 'pending',
@@ -209,9 +219,48 @@ export const enqueueAgentTaskJob = async (input: EnqueueAgentTaskJobInput): Prom
     attemptCount: 0,
     maxAttempts: 1, // V5-13's idempotency gate is target/tool-scoped, not job-retry-scoped — see agentTaskJobExecutor.ts doc comment.
   });
-
+  const { wakeJobWorker } = await import('../../services/jobs/jobWorker.service');
+  wakeJobWorker();
   return fromDbId(row.get('id'));
 };
+
+export const enqueueAgentTaskJob = async (input: EnqueueAgentTaskJobInput): Promise<number> => {
+  const activeCount = await countActiveAgentTaskJobsForUser(input.actorUserId);
+  if (activeCount >= MAX_OPEN_AGENT_TASKS_PER_USER) {
+    throw new Error(
+      `You already have ${activeCount} background agent task(s) in progress (limit ${MAX_OPEN_AGENT_TASKS_PER_USER}). Wait for one to finish before starting another.`,
+    );
+  }
+
+  return createAgentTaskJobRow(buildAgentTaskJobPayload(input), input.actorUserId);
+};
+
+/**
+ * #243 — the user decided what a background task waited for: a new job goes on with its run. Not
+ * capped: the task was let in when it started, and a refusal here would lose the user's decision.
+ */
+export const enqueueAgentTaskResumeJob = async (
+  envelope: AgentTaskJobEnvelope & { resumeRunId: string },
+): Promise<number> => createAgentTaskJobRow(buildAgentTaskJobPayload(envelope), envelope.actorUserId);
+
+/** #203 — which agent run a running background task has, so a task cut off by a restart is found. */
+export const noteJobAgentRun = async (jobId: number, runId: string): Promise<void> => {
+  await getJobModel().update({ resultJson: JSON.stringify({ runId }) }, { where: { id: toDbBigint(jobId), status: 'running' } });
+};
+
+/** #203 — background agent tasks marked running that started before `before`. */
+export const listRunningAgentTaskJobs = async (before: Date): Promise<JobRecord[]> => (
+  await getJobModel().findAll({
+    where: { jobType: 'agent_task', status: 'running', startedAt: { [Op.lt]: before } }, order: [['id', 'ASC']], limit: 200, raw: true,
+  })
+).map(mapJobRecord);
+
+/** #203 — the newest background agent tasks of one user, with what came of them. */
+export const listAgentTaskJobsOfUser = async (userId: number, limit = 100): Promise<JobRecord[]> => (
+  await getJobModel().findAll({
+    where: { jobType: 'agent_task', createdBy: toDbBigint(userId) }, order: [['id', 'DESC']], limit, raw: true,
+  })
+).map(mapJobRecord);
 
 export const buildDbEnrichmentJobPayload = (input: EnqueueDbEnrichmentJobInput): string => {
   const envelope: DbEnrichmentJobEnvelope = {
@@ -344,12 +393,84 @@ export const enqueueScheduledCronJob = async (
   return { jobId: resolution.keepId, created: resolution.created };
 };
 
+/** Marks one pending job running; undefined when another worker took it first. */
+const claimPendingJob = async (id: string | number): Promise<JobRecord | undefined> => {
+  const jobs = getJobModel();
+  const [updatedCount] = await jobs.update(
+    {
+      status: 'running',
+      startedAt: new Date(),
+      updatedAt: new Date(),
+      progress: 5,
+      attemptCount: literal('attempt_count + 1') as unknown as number,
+    },
+    { where: { id: toDbBigint(id), status: 'pending' } },
+  );
+  if (updatedCount !== 1) return undefined;
+  const row = await jobs.findOne({ where: { id: toDbBigint(id) }, raw: true });
+  return row ? mapJobRecord(row) : undefined;
+};
+
+const AGENT_TURN_WINDOW_MS = 60 * 60_000;
+
+/**
+ * #203 — the next background agent task, in a fair turn: the user with the fewest running tasks
+ * first, then the one served longest ago, then the oldest task. A user at their share is passed
+ * over, and so are the `held` users (an emergency stop). Undefined when nothing waits, or
+ * everything that waits belongs to such users.
+ */
+export const claimNextAgentTaskJob = async (held: readonly number[] = []): Promise<JobRecord | undefined> => {
+  const jobs = getJobModel();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const waiting = await jobs.findAll({
+      attributes: ['id', 'createdBy'],
+      where: { jobType: 'agent_task', status: 'pending', ...(held.length > 0 ? { createdBy: { [Op.notIn]: held.map(toDbBigint) } } : {}) },
+      order: [['queuedAt', 'ASC'], ['id', 'ASC']], limit: 1_000, raw: true,
+    });
+    if (waiting.length === 0) return undefined;
+    const running = await jobs.findAll({
+      attributes: ['createdBy'], where: { jobType: 'agent_task', status: 'running' }, raw: true,
+    });
+    const served = await jobs.findAll({
+      attributes: ['createdBy', 'startedAt'],
+      where: { jobType: 'agent_task', startedAt: { [Op.gte]: new Date(Date.now() - AGENT_TURN_WINDOW_MS) } },
+      order: [['startedAt', 'DESC']],
+      limit: 1_000,
+      raw: true,
+    });
+    const runningOf = new Map<string, number>();
+    for (const row of running) runningOf.set(String(row.createdBy), (runningOf.get(String(row.createdBy)) ?? 0) + 1);
+    const servedAt = new Map<string, number>();
+    for (const row of served) {
+      const user = String(row.createdBy);
+      if (!servedAt.has(user) && row.startedAt) servedAt.set(user, new Date(row.startedAt).getTime());
+    }
+    const seen = new Set<string>();
+    const next = waiting
+      // The oldest task of every user below their share.
+      .filter((row) => {
+        const user = String(row.createdBy);
+        if (seen.has(user) || (runningOf.get(user) ?? 0) >= MAX_RUNNING_AGENT_TASKS_PER_USER) return false;
+        seen.add(user);
+        return true;
+      })
+      // Stable: equal users keep the order of the queue.
+      .sort((a, b) => (runningOf.get(String(a.createdBy)) ?? 0) - (runningOf.get(String(b.createdBy)) ?? 0)
+        || (servedAt.get(String(a.createdBy)) ?? 0) - (servedAt.get(String(b.createdBy)) ?? 0))[0];
+    if (!next) return undefined;
+    const job = await claimPendingJob(next.id);
+    if (job) return job;
+  }
+  return undefined;
+};
+
+/** The next job of any kind but background agent tasks, which have their own places. */
 export const claimNextPendingJob = async (): Promise<JobRecord | undefined> => {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const jobs = getJobModel();
     const candidate = await jobs.findOne({
       attributes: ['id'],
-      where: { status: 'pending' },
+      where: { status: 'pending', jobType: { [Op.ne]: 'agent_task' } },
       order: [
         ['queuedAt', 'ASC'],
         ['createdAt', 'ASC'],
@@ -357,22 +478,8 @@ export const claimNextPendingJob = async (): Promise<JobRecord | undefined> => {
       raw: true,
     });
     if (!candidate) return undefined;
-
-    const [updatedCount] = await jobs.update(
-      {
-        status: 'running',
-        startedAt: new Date(),
-        updatedAt: new Date(),
-        progress: 5,
-        attemptCount: literal('attempt_count + 1') as unknown as number,
-      },
-      { where: { id: toDbBigint(candidate.id), status: 'pending' } },
-    );
-
-    if (updatedCount === 1) {
-      const row = await jobs.findOne({ where: { id: toDbBigint(candidate.id) }, raw: true });
-      return row ? mapJobRecord(row) : undefined;
-    }
+    const job = await claimPendingJob(candidate.id);
+    if (job) return job;
   }
 
   return undefined;

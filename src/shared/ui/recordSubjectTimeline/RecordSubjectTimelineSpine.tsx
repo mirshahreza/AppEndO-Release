@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 
+import { useOptionalCulture } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import { SHADOW_RAISED } from '../surfaceClasses';
 import {
@@ -20,7 +21,7 @@ const SpineYearBadge: React.FC<{ year: number }> = ({ year }) => (
     className={cn(
       'relative z-[3] inline-flex min-w-[3rem] shrink-0 items-center justify-center',
       'rounded-full border border-slate-200/90 bg-gradient-to-b from-white to-slate-50',
-      'px-2.5 py-0.5 text-[10px] font-bold tabular-nums tracking-tight text-slate-800',
+      'px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-800',
       'shadow-sm ring-2 ring-white',
     )}
   >
@@ -123,9 +124,10 @@ export function RecordSubjectTimelineSpine<TEvent extends { id: string; occurred
   preserveEventOrder,
   className,
 }: RecordSubjectTimelineSpineProps<TEvent>): React.ReactElement {
+  const calendar = useOptionalCulture()?.calendar;
   const timelineRows = useMemo(
-    () => buildRecordSubjectTimelineSpineRows(events, direction, { preserveEventOrder }),
-    [events, direction, preserveEventOrder],
+    () => buildRecordSubjectTimelineSpineRows(events, direction, { preserveEventOrder, calendar }),
+    [calendar, events, direction, preserveEventOrder],
   );
   const lastRowIndex = timelineRows.length - 1;
 
@@ -209,7 +211,7 @@ export const RecordSubjectTimelineCardDetailLines: React.FC<{
           key={`${line.label}:${line.value}`}
           className="grid grid-cols-[minmax(0,42%)_minmax(0,1fr)] items-start gap-x-2 gap-y-0"
         >
-          <dt className="min-w-0 text-[11px] font-semibold leading-snug text-slate-500 line-clamp-2">
+          <dt className="min-w-0 text-xs font-normal leading-snug text-slate-500 line-clamp-2">
             {line.label}
           </dt>
           <dd className="min-w-0 text-xs font-semibold leading-snug text-slate-800 line-clamp-4 break-words whitespace-pre-wrap">

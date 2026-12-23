@@ -102,7 +102,7 @@ export async function runSagaCompensationForFailedInstance(workflowInstanceId: n
         resolvedConfig = substituted.config;
         resolvedInput = substituted.actionInput;
       }
-      const result = await provider.executor.execute(
+      const answer = await provider.executor.execute(
         {
           workflowInstanceId: String(workflowInstanceId),
           nodeInstanceId: `compensation:${node.key}`,
@@ -117,6 +117,9 @@ export async function runSagaCompensationForFailedInstance(workflowInstanceId: n
         resolvedConfig,
         resolvedInput,
       );
+      const result = answer.status === 'WAITING'
+        ? { status: 'FAILED' as const, errorCode: 'WF_EXEC_ACTION_OUTPUT_INVALID', safeMessage: 'This action cannot wait inside a compensation.' }
+        : answer;
 
       if (result.status === 'SUCCEEDED') {
         compensated += 1;

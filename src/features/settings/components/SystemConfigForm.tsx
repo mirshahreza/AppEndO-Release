@@ -89,6 +89,10 @@ const RouteLoadingSettingsSection = lazy(async () => {
   const module = await import('./routeLoading/RouteLoadingSettingsSection');
   return { default: module.RouteLoadingSettingsSection };
 });
+const StudioToolsSettingsSection = lazy(async () => {
+  const module = await import('./studioTools/StudioToolsSettingsSection');
+  return { default: module.StudioToolsSettingsSection };
+});
 const PlatformTransferSettingsSection = lazy(async () => {
   const module = await import('./platformTransfer/PlatformTransferSettingsSection');
   return { default: module.PlatformTransferSettingsSection };
@@ -245,6 +249,16 @@ export const SystemConfigForm: React.FC<SystemConfigFormProps> = ({ page }) => {
         <Suspense fallback={<AppRouteLoading variant="embedded" />}>
           <RouteLoadingSettingsSection page={page.routeLoadingSettings} />
         </Suspense>
+      </SettingsFormShell>
+    );
+  }
+
+  if (page.activeSection === 'studio-tools') {
+    return (
+      <SettingsFormShell>
+        <SectionSuspense>
+          <StudioToolsSettingsSection page={page.studioToolsSettings} />
+        </SectionSuspense>
       </SettingsFormShell>
     );
   }

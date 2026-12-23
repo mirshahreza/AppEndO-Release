@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import { ActionTooltip } from './ActionTooltip';
 import { DevelopmentCatalogCardBadge } from './DevelopmentCatalogCards';
@@ -44,13 +45,14 @@ export const CatalogSystemTagBadge: React.FC<CatalogSystemTagBadgeProps> = ({
   className,
   ...spanProps
 }) => {
+  const t = useOptionalCultureT();
   const key: CatalogSystemTagKey = isCatalogSystemTagKey(tag) ? tag : 'custom';
   return (
     <DevelopmentCatalogCardBadge
       {...spanProps}
       className={cn(CATALOG_SYSTEM_TAG_CLASS[key], className)}
     >
-      {children ?? tag}
+      {children ?? (tag === 'builtin' ? t('grid.badge.builtin') : tag)}
     </DevelopmentCatalogCardBadge>
   );
 };

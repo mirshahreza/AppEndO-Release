@@ -49,7 +49,6 @@ export function interpolateCultureTemplate(
 /** Shortcuts that are not already represented as dashboard KPIs or health drill-ins. */
 const DASHBOARD_QUICK_ACTION_PAGE_KEYS = new Set([
   'cache',
-  'git',
   'settings',
 ]);
 

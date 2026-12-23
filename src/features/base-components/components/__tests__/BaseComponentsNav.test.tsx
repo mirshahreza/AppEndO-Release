@@ -34,6 +34,13 @@ function renderNav() {
   );
 }
 
+/** Enter applies the typed search at once instead of after the typing delay. */
+function searchFor(value: string) {
+  const box = screen.getByRole('textbox', { name: 'Search base components' });
+  fireEvent.change(box, { target: { value } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+}
+
 describe('BaseComponentsNav search', () => {
   afterEach(cleanup);
 
@@ -44,9 +51,7 @@ describe('BaseComponentsNav search', () => {
     expect(screen.getByRole('link', { name: 'Toolbar' })).toHaveAttribute('href', '/studio/base-components/toolbar');
     expect(screen.getByRole('link', { name: 'Buttons' })).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search base components' }), {
-      target: { value: 'where builder' },
-    });
+    searchFor('where builder');
 
     expect(screen.getByRole('link', { name: 'Where builder' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Toolbar' })).not.toBeInTheDocument();
@@ -56,9 +61,7 @@ describe('BaseComponentsNav search', () => {
   it('shows an empty state when nothing matches', () => {
     renderNav();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search base components' }), {
-      target: { value: 'no-such-component' },
-    });
+    searchFor('no-such-component');
 
     expect(screen.getByText('No components match “no-such-component”.')).toBeInTheDocument();
   });

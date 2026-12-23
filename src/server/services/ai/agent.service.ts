@@ -19,7 +19,7 @@ import { HttpError } from '../../errors/HttpError';
 import type { AuthRequestContext } from '../../middleware/auth.middleware';
 import { resolveChatContextEntityBlock } from './chatContextEntity.service';
 import { auditContextualChatLaunch } from './chatContextEntityLaunchAudit';
-import { disconnectMcpServers } from './mcp/mcpToolAdapter';
+import { holdMcpServers } from './mcp/mcpToolAdapter';
 import { resolveEnabledMcpServers } from './mcp/McpBridge';
 import { resolveEffectiveMcpServers } from './mcp/packageMcpRegistry';
 import {
@@ -38,7 +38,9 @@ import { ingestPerceivedLatencySample } from '../../../shared/lib/endo/chatPerce
 import { semanticPlanApprovalService } from '../endo/semanticPlanApproval.service';
 import { agentRuntime } from './AgentRuntime';
 import { getUserRolesForRequest } from '../../domain/users/userRoleRepository';
-import { resolveAutonomyTierForRun } from '../../../core/ai/agent/autonomyTier';
+import { refreshAgentOverrides } from './agentOverrides.service';
+import { agentRegistry } from '../../../core/ai/agents/agentRegistry';
+import { clampAutonomyTier, resolveAutonomyTierForRun } from '../../../core/ai/agent/autonomyTier';
 import { resolveRecordedEvalCeilings } from '../../../core/ai/eval/recordedEvalCeilings';
 import { resolveRunAutonomyCeiling } from '../../../shared/lib/endo/evalAutonomy';
 import type { AiPageContext } from '../../../shared/api/contracts/ai/pageContext';
@@ -98,6 +100,8 @@ export const resolveAgentRunContext = async (
   if (!settings?.enabled) {
     throw new HttpError(503, 'AI is disabled in platform settings.');
   }
+  // #242 — also when a waiting run goes on: today's settings hold, not those of the day it stopped.
+  await refreshAgentOverrides();
 
   // #31 — files go to the model as media parts (or text for text files), read from the File Store.
   const files = await resolveMessagesFiles(request.messages, actorUserId, { vision: modelSeesMedia(request.modelId) });
@@ -179,7 +183,10 @@ export const resolveAgentRunContext = async (
   const actorRoles = await getUserRolesForRequest(actorUserId);
   // #31 decision 20 — capped again by the eval ceiling of the run's kind of work (from its page).
   const evalCeiling = resolveRunAutonomyCeiling(request.pageContext as AiPageContext | undefined, resolveRecordedEvalCeilings());
-  const autonomyTier = resolveAutonomyTierForRun(actorRoles, request.autonomyTier, evalCeiling.maxTier);
+  const autonomyTier = clampAutonomyTier(
+    resolveAutonomyTierForRun(actorRoles, request.autonomyTier, evalCeiling.maxTier),
+    agentRegistry.forAudience(audience).autonomyMax,
+  );
 
   return {
     settings,
@@ -271,6 +278,7 @@ export class AgentService {
       userMemoryBlock,
     } = await resolveAgentRunContext(request, actorUserId, options?.audience);
 
+    const releaseMcpServers = holdMcpServers(enabledMcpServers.map((server) => server.id));
     try {
       return await agentRuntime.runTrajectory({
         request,
@@ -304,7 +312,7 @@ export class AgentService {
       }
       throw error;
     } finally {
-      await disconnectMcpServers(enabledMcpServers.map((server) => server.id));
+      await releaseMcpServers();
     }
   }
 

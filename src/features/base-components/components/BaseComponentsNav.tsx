@@ -4,7 +4,7 @@ import { useOptionalPlatformMount } from '../../../app/platform/PlatformMountCon
 import { buildMountAbsolutePath } from '../../../app/platform/platformConfigHelpers';
 import { STUDIO_MOUNT_ID, STUDIO_PORTAL_SEGMENT } from '../../../shared/api/contracts/platform/mountConstants';
 import { cn } from '../../../lib/utils';
-import { ICON_TONE_CLASS } from '../../../shared/ui/paletteHues';
+import { TEXT_SECONDARY_CLASS } from '../../../shared/ui/neutralTones';
 import {
   AppSearchBox,
   WORKSPACE_SECTION_NAV_LINK_ACTIVE_CLASS,
@@ -95,7 +95,7 @@ export const BaseComponentsNav: React.FC<BaseComponentsNavProps> = ({ page }) =>
           <div className="space-y-3">
             {groups.map(({ group, sections }) => (
               <div key={group.id} className="space-y-0.5">
-                <p className={cn('px-2 pt-1 text-[11px] font-semibold uppercase tracking-wide', ICON_TONE_CLASS[group.hue])}>
+                <p className={cn('px-2 pt-1 text-xs font-semibold uppercase tracking-wide', TEXT_SECONDARY_CLASS)}>
                   {group.label}
                 </p>
                 {sections.map((section) => (

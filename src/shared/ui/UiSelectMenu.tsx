@@ -7,6 +7,8 @@ import {
   useFixedDropDownMenuStyle,
 } from './AppSplitButton';
 import { useIsInsideDialogHost } from './dialog/DialogHostContext';
+import { useEscapeLayer } from './dialog/escapeLayers';
+import { useMenuFocus } from './useMenuFocus';
 import { useDesignerDialogHost } from './designerDialogHostContext';
 import {
   HEROUI_FIELD_RADIUS_CLASS,
@@ -72,6 +74,7 @@ const UiSelectMenuPortaled: React.FC<UiSelectMenuProps> = ({
   placeholder,
 }) => {
   const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelStyle = useFixedDropDownMenuStyle(open, triggerRef, {
@@ -87,6 +90,8 @@ const UiSelectMenuPortaled: React.FC<UiSelectMenuProps> = ({
   );
   const resolvedValueClass = cn(resolveHeroUiFieldSelectValueClass(size), valueClassName);
 
+  useEscapeLayer(open, () => setOpen(false));
+  useMenuFocus(open, rootRef, [panelRef], () => setOpen(false));
   useEffect(() => {
     if (!open) {
       return;
@@ -98,16 +103,9 @@ const UiSelectMenuPortaled: React.FC<UiSelectMenuProps> = ({
       }
       setOpen(false);
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-      }
-    };
     window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
     };
   }, [open]);
 
@@ -132,7 +130,7 @@ const UiSelectMenuPortaled: React.FC<UiSelectMenuProps> = ({
             role="option"
             aria-selected={option.id === selectedKey}
             className={cn(
-              'flex w-full min-w-0 px-2.5 py-1.5 text-start text-xs font-medium text-slate-700',
+              'flex w-full min-w-0 px-2.5 py-1.5 text-start text-xs font-normal text-slate-700',
               option.className,
               option.id === selectedKey
                 ? 'bg-indigo-50 text-indigo-700'
@@ -159,7 +157,7 @@ const UiSelectMenuPortaled: React.FC<UiSelectMenuProps> = ({
     );
 
   return (
-    <div className={cn('min-w-0', className)}>
+    <div ref={rootRef} className={cn('min-w-0', className)}>
       <NativeButton
         ref={triggerRef}
         type="button"

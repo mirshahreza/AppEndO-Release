@@ -15,8 +15,8 @@ export const TEXT_DEFAULT_CLASS = 'text-slate-700';
 export const TEXT_SECONDARY_CLASS = 'text-slate-600';
 /** Hints, captions, counts. */
 export const TEXT_MUTED_CLASS = 'text-slate-500';
-/** Meta labels, loading and empty-state lines, de-emphasized prefixes. */
-export const TEXT_SUBTLE_CLASS = 'text-slate-400';
+/** Meta labels, loading and empty-state lines, de-emphasized prefixes. Readable text, so never lighter than AA (slate-400 is 2.6:1). */
+export const TEXT_SUBTLE_CLASS = 'text-slate-500';
 
 /** Card / panel fill. */
 export const SURFACE_BG_CLASS = 'bg-white';

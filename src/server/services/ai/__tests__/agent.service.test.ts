@@ -7,7 +7,7 @@ vi.mock('../../../../core/ai/AiManager', () => ({
     getSettings: () => ({
       enabled: true,
       mcpServers: [],
-      mcp: { stdioAllowlist: [], inboundHost: { enabled: false, serviceRoleName: 'DEVELOPER' } },
+      mcp: { stdioAllowlist: [], inboundHost: { enabled: false, whoMayConnect: 'developers' } },
       agent: { maxIterationsAsk: 8 },
     }),
     isModelToolsCapable: () => false,

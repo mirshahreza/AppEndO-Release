@@ -69,6 +69,30 @@ describe('platform registry boot ensures are idempotent on the committed tree', 
     runBootEnsures();
     expect(changedFiles(afterFirst, snapshot(registryDir))).toEqual([]);
   });
+
+  it('takes retired core pages out of an older live sidebar and keeps package items', async () => {
+    const livePath = path.join(tempRoot, 'workspace/platform-registry/navigation/studio.json');
+    type Item = { pageKey?: string; order?: number; separatorBefore?: boolean; children?: Item[] };
+    type Manifest = { groups: Array<{ heading?: string | null; items: Item[] }> };
+    const read = () => JSON.parse(fs.readFileSync(livePath, 'utf8')) as Manifest;
+    const development = (manifest: Manifest) => manifest.groups.find((group) => group.heading === 'Development')!.items;
+
+    const live = read();
+    development(live).push({ pageKey: 'base-components', order: 4 }, { pageKey: 'sample-package-page', order: 90 });
+    development(live).find((item) => item.pageKey === 'server-functions')!.children = [{ pageKey: 'api-talk' }, { pageKey: 'dev-reference' }];
+    development(live).find((item) => item.pageKey === 'jobs')!.separatorBefore = true;
+    fs.writeFileSync(livePath, JSON.stringify(live, null, 2));
+
+    const defaults = await import('../platformRegistryDefaults');
+    defaults.restoreCoreNavigationManifests();
+
+    const items = development(read());
+    const keys = items.map((item) => item.pageKey);
+    expect(keys).not.toContain('base-components');
+    expect(keys).toContain('sample-package-page');
+    expect(items.find((item) => item.pageKey === 'server-functions')?.children).toBeUndefined();
+    expect(items.find((item) => item.pageKey === 'jobs')?.separatorBefore).toBeUndefined();
+  });
 });
 describe('navigation item order', () => {
   it('is unique inside each group, so a sort never swaps two items', () => {

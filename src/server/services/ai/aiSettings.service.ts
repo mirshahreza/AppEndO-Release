@@ -5,7 +5,6 @@ import {
   normalizeAiGlobalSettings,
   normalizeAiSettings,
   redactAiSettings,
-  redactAiMcpInboundHostSettings,
   validateAiModelPayload,
   validateAiMcpServerPayload,
   validateAiProviderPayload,
@@ -408,17 +407,13 @@ export class AiSettingsService {
   }
 
   async updateInboundHostSettings(payload: unknown) {
-    const current = this.readSettings();
-    const task = validateAiInboundHostPayload(payload, current.mcp.inboundHost);
+    const task = validateAiInboundHostPayload(payload);
     const saved = await mergeInboundHostSettings(this.deps.settingsPath, task);
     await this.publishSettings(saved);
-    const inboundHost = saved.mcp.inboundHost
-      ? redactAiMcpInboundHostSettings(saved.mcp.inboundHost)
-      : redactAiMcpInboundHostSettings({ enabled: false });
     return {
       body: {
         success: true as const,
-        inboundHost,
+        inboundHost: saved.mcp.inboundHost,
         ai: redactAiSettings(saved),
       },
     };

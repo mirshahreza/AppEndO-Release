@@ -6,6 +6,9 @@ import {
   getAccessTokenSecret,
   getRefreshTokenSecret,
 } from '../constants/auth';
+import { delegationIdOf } from '../../core/ai/agent/runAttribution';
+import { readAssistantDispatchMark } from '../domain/client-context/assistantDispatchMark';
+import { withGuardRoles } from './routeGuardRoles';
 
 type JwtAuthPayload = {
   sub: number;
@@ -15,6 +18,8 @@ type JwtAuthPayload = {
   type: 'access' | 'refresh';
   jti?: string;
   mustChangePassword: boolean;
+  /** #243 — a background run's token: the grant it acts under. */
+  delegatedGrantId?: string;
 };
 
 export type AuthRequestContext = {
@@ -46,10 +51,11 @@ export const isPasswordChangeAllowedRoute = (method: string, originalUrl: string
 
 export const toJwtAuthPayload = (decoded: string | jwt.JwtPayload): JwtAuthPayload | null => {
   if (!decoded || typeof decoded === 'string') return null;
-  const { sub, email, role, roles, type, jti, mustChangePassword } = decoded as Record<string, unknown>;
+  const { sub, email, role, roles, type, jti, mustChangePassword, dg } = decoded as Record<string, unknown>;
   if ((type !== 'access' && type !== 'refresh') || typeof email !== 'string' || typeof role !== 'string') {
     return null;
   }
+  if (dg !== undefined && (typeof dg !== 'string' || !dg)) return null;
   const userId = typeof sub === 'number' ? sub : Number(sub);
   if (!Number.isFinite(userId)) {
     return null;
@@ -64,8 +70,18 @@ export const toJwtAuthPayload = (decoded: string | jwt.JwtPayload): JwtAuthPaylo
     type,
     jti: typeof jti === 'string' ? jti : undefined,
     mustChangePassword: mustChangePassword === true,
+    ...(typeof dg === 'string' ? { delegatedGrantId: dg } : {}),
   };
 };
+
+/**
+ * #243 — a background run's token counts only on the request this process made for that run: the
+ * signed mark must name the same grant (or, #203, the same outside program). Every place that verifies an access token asks this.
+ */
+export const isAccessTokenForRequest = (req: Request, payload: JwtAuthPayload): boolean => (
+  payload.type === 'access'
+  && (payload.delegatedGrantId === undefined || delegationIdOf(readAssistantDispatchMark(req)) === payload.delegatedGrantId)
+);
 
 export const getAccessTokenFromRequest = (req: Request) => {
   const authHeader = req.header('authorization') || '';
@@ -106,7 +122,7 @@ export const tryAttachAuth = (req: Request): boolean => {
   try {
     const decoded = jwt.verify(token, getAccessTokenSecret());
     const payload = toJwtAuthPayload(decoded);
-    if (!payload || payload.type !== 'access') {
+    if (!payload || !isAccessTokenForRequest(req, payload)) {
       return false;
     }
     if (payload.mustChangePassword && !isPasswordChangeAllowedRoute(req.method, req.originalUrl || req.url || '')) {
@@ -156,6 +172,8 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction) => 
   res.status(401).json({ success: false, error: 'Access token expired or invalid.' });
 };
 
+withGuardRoles(requireAuth, []);
+
 /** Attach auth when valid; allow anonymous when no token; 401 only for stale credentials. */
 export const optionalAuth = (req: Request, res: Response, next: NextFunction) => {
   if (tryAttachAuth(req)) {
@@ -190,10 +208,11 @@ export const requireAdminOrDeveloper = (req: Request, res: Response, next: NextF
   }
   res.status(403).json({ success: false, error: 'Forbidden.' });
 };
+withGuardRoles(requireAdminOrDeveloper, ['ADMIN', 'DEVELOPER']);
 
 export const requireRole = (...roles: string[]) => {
   const normalized = roles.map((role) => role.toUpperCase());
-  return (req: Request, res: Response, next: NextFunction) => {
+  return withGuardRoles((req: Request, res: Response, next: NextFunction) => {
     const authRoles = normalizeAuthRoles(req);
     if (authRoles.length === 0) {
       res.status(401).json({ success: false, error: 'Unauthorized.' });
@@ -204,5 +223,5 @@ export const requireRole = (...roles: string[]) => {
       return;
     }
     next();
-  };
+  }, normalized);
 };

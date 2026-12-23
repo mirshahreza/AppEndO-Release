@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { EMPTY_GRID_QUERY } from '../../../shared/lib/appTableGridQuery';
 import {
   createGridListResourceBindingDefinition,
@@ -20,10 +20,16 @@ import {
   serializeRoleFilterSelection,
   USERS_GRID_TOOLBAR_PRESET,
 } from '../designerGridToolbarConfig';
+import { registerDesignerGridVerticalExtension } from '../designerGridVerticalExtension';
+import { mergeVerticalMemberDirectoryLegacyFilterQueryParams as platformMerge } from '../platformDesignerGridVerticalStub';
 import { resolveHydrationTargetUrl } from '../designerPreviewHydration';
 import type { PreviewDataSourceHydrationTarget } from '../bindingDynamicActionsCodegen';
 
 describe('designerGridToolbarConfig', () => {
+  afterEach(() => {
+    registerDesignerGridVerticalExtension({ mergeVerticalMemberDirectoryLegacyFilterQueryParams: platformMerge });
+  });
+
   it('parses the generic standard toolbar preset without Users-specific filters', () => {
     const parsed = parseDesignerGridToolbarConfig(JSON.stringify(DEFAULT_GRID_TOOLBAR_PRESET));
     expect(parsed?.enabled).toBe(true);
@@ -237,6 +243,13 @@ describe('designerGridToolbarConfig', () => {
   });
 
   it('merges member-directory legacy field filters into hydration URLs', () => {
+    // The installed package adds its own field filters to the request.
+    registerDesignerGridVerticalExtension({
+      mergeVerticalMemberDirectoryLegacyFilterQueryParams: (queryParams: Record<string, string>) => ({
+        ...queryParams,
+        'filter[username][contains]': 'gridToolbar.legacy.username',
+      }),
+    });
     const target: PreviewDataSourceHydrationTarget = {
       dataSourceId: 'vertical',
       dataVar: 'gridData_members',

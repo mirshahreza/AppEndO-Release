@@ -9,6 +9,8 @@ import {
 } from '../lib/settingsAttributesOverlay';
 
 type Args = {
+  /** False while the definitions load, so a link that names one waits for it. */
+  enabled: boolean;
   showCreateModal: boolean;
   openCreateModal: () => void;
   editingRecord: SettingsAttributeRecord | null;
@@ -47,5 +49,5 @@ export function useSettingsAttributesOverlayDeepLink(args: Args): void {
     }
   }, [args.definitions, args.openCreateModal, args.requestDelete, args.startEdit]);
 
-  useWorkspaceOverlayDeepLink({ enabled: true, activeToken, openFromUrl });
+  useWorkspaceOverlayDeepLink({ enabled: args.enabled, activeToken, openFromUrl });
 }

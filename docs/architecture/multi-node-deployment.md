@@ -123,6 +123,9 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # WebSockets of installed packages; needs the map in docs/standards/api-exposure.md
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $appendo_connection;
     }
 
     location /api/ready {

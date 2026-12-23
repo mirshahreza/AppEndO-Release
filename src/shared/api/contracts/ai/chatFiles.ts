@@ -2,6 +2,8 @@
  * #31 — files a chat message can carry. The bytes are in the File Store; a message holds only the
  * reference (`fileId`). One list for the upload route, the panel's file picker and the model boundary.
  */
+import { EXCEL_MIME_TYPE, WORD_MIME_TYPE } from '../documents/types';
+
 export type ChatFileKind = 'image' | 'audio' | 'file';
 
 const MB = 1024 * 1024;
@@ -17,6 +19,8 @@ export const CHAT_FILE_TYPES: Readonly<Record<string, { kind: ChatFileKind; maxB
   'audio/webm': { kind: 'audio', maxBytes: 25 * MB },
   'audio/ogg': { kind: 'audio', maxBytes: 25 * MB },
   'application/pdf': { kind: 'file', maxBytes: 20 * MB },
+  [WORD_MIME_TYPE]: { kind: 'file', maxBytes: 10 * MB },
+  [EXCEL_MIME_TYPE]: { kind: 'file', maxBytes: 10 * MB },
   'text/plain': { kind: 'file', maxBytes: 2 * MB },
   'text/markdown': { kind: 'file', maxBytes: 2 * MB },
   'text/csv': { kind: 'file', maxBytes: 2 * MB },
@@ -36,6 +40,8 @@ const MIME_BY_EXTENSION: Readonly<Record<string, string>> = {
   mp3: 'audio/mpeg',
   wav: 'audio/wav',
   pdf: 'application/pdf',
+  docx: WORD_MIME_TYPE,
+  xlsx: EXCEL_MIME_TYPE,
 };
 
 /** The accepted MIME type for an upload, or null when the file type is not allowed. */

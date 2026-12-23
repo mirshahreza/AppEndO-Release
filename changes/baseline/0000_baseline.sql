@@ -18,6 +18,33 @@ IF OBJECT_ID(N'dbo.base_ai_agent_apply_snapshots', N'U') IS NULL
     CONSTRAINT [base_ai_agent_apply_snapshots_pkey] PRIMARY KEY CLUSTERED ([id])
   );
 
+IF OBJECT_ID(N'dbo.base_ai_agent_overrides', N'U') IS NULL
+  CREATE TABLE dbo.[base_ai_agent_overrides] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [target_kind] nvarchar(16) NOT NULL,
+    [target_key] nvarchar(200) NOT NULL,
+    [enabled] bit NOT NULL DEFAULT ((1)),
+    [model_id] nvarchar(128) NULL,
+    [autonomy_max] nvarchar(16) NULL,
+    [extra_instructions] nvarchar(max) NULL,
+    [limits] nvarchar(max) NULL,
+    [updated_by_user_id] bigint NULL,
+    [created_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    [updated_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    PRIMARY KEY CLUSTERED ([id])
+  );
+
+IF OBJECT_ID(N'dbo.base_ai_agent_stops', N'U') IS NULL
+  CREATE TABLE dbo.[base_ai_agent_stops] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [scope] nvarchar(16) NOT NULL,
+    [target_key] nvarchar(200) NOT NULL,
+    [reason] nvarchar(500) NULL,
+    [created_by_user_id] bigint NULL,
+    [created_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    PRIMARY KEY CLUSTERED ([id])
+  );
+
 IF OBJECT_ID(N'dbo.base_ai_agent_runs', N'U') IS NULL
   CREATE TABLE dbo.[base_ai_agent_runs] (
     [id] bigint IDENTITY(1,1) NOT NULL,
@@ -32,6 +59,9 @@ IF OBJECT_ID(N'dbo.base_ai_agent_runs', N'U') IS NULL
     [started_at] datetimeoffset(7) NULL DEFAULT (getdate()),
     [ended_at] datetimeoffset(7) NULL,
     [resume_state] nvarchar(max) NULL,
+    [agent_key] nvarchar(200) NULL,
+    [agent_version] int NULL,
+    [skill_id] nvarchar(200) NULL,
     PRIMARY KEY CLUSTERED ([id])
   );
 
@@ -75,6 +105,98 @@ IF OBJECT_ID(N'dbo.base_ai_chat_sessions', N'U') IS NULL
     CONSTRAINT [base_ai_chat_sessions_pkey] PRIMARY KEY CLUSTERED ([id])
   );
 
+IF OBJECT_ID(N'dbo.base_ai_delegated_grants', N'U') IS NULL
+  CREATE TABLE dbo.[base_ai_delegated_grants] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [grant_key] nvarchar(36) NOT NULL,
+    [owner_user_id] bigint NOT NULL,
+    [subject_kind] nvarchar(32) NOT NULL,
+    [subject_id] nvarchar(128) NOT NULL,
+    [title] nvarchar(200) NOT NULL,
+    [agent_key] nvarchar(200) NULL,
+    [skill_id] nvarchar(200) NULL,
+    [skill_version] int NULL,
+    [operations] nvarchar(max) NOT NULL,
+    [max_risk] nvarchar(16) NOT NULL,
+    [created_via] nvarchar(16) NOT NULL,
+    [expires_at] datetimeoffset(7) NOT NULL,
+    [renewal_reminded_at] datetimeoffset(7) NULL,
+    [last_used_at] datetimeoffset(7) NULL,
+    [revoked_at] datetimeoffset(7) NULL,
+    [revoked_by_user_id] bigint NULL,
+    [created_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    [updated_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    PRIMARY KEY CLUSTERED ([id])
+  );
+
+IF OBJECT_ID(N'dbo.base_ai_mcp_clients', N'U') IS NULL
+  CREATE TABLE dbo.[base_ai_mcp_clients] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [client_key] nvarchar(36) NOT NULL,
+    [owner_user_id] bigint NOT NULL,
+    [name] nvarchar(100) NOT NULL,
+    [key_hash] nvarchar(64) NOT NULL,
+    [key_hint] nvarchar(8) NOT NULL,
+    [access] nvarchar(16) NOT NULL,
+    [expires_at] datetimeoffset(7) NOT NULL,
+    [last_used_at] datetimeoffset(7) NULL,
+    [revoked_at] datetimeoffset(7) NULL,
+    [revoked_by_user_id] bigint NULL,
+    [created_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    PRIMARY KEY CLUSTERED ([id])
+  );
+
+IF OBJECT_ID(N'dbo.base_ai_scheduled_actions', N'U') IS NULL
+  CREATE TABLE dbo.[base_ai_scheduled_actions] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [action_key] nvarchar(36) NOT NULL,
+    [owner_user_id] bigint NOT NULL,
+    [kind] nvarchar(16) NOT NULL,
+    [title] nvarchar(200) NOT NULL,
+    [instructions] nvarchar(max) NOT NULL,
+    [trigger_kind] nvarchar(16) NOT NULL,
+    [cron] nvarchar(120) NULL,
+    [run_at] datetimeoffset(7) NULL,
+    [event_type] nvarchar(200) NULL,
+    [time_zone] nvarchar(64) NOT NULL,
+    [grant_key] nvarchar(36) NULL,
+    [skill_id] nvarchar(200) NULL,
+    [model_id] nvarchar(200) NULL,
+    [audience] nvarchar(1000) NULL,
+    [status] nvarchar(16) NOT NULL,
+    [status_reason] nvarchar(64) NULL,
+    [next_run_at] datetimeoffset(7) NULL,
+    [last_run_at] datetimeoffset(7) NULL,
+    [failure_streak] int NOT NULL DEFAULT ((0)),
+    [created_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    [updated_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    PRIMARY KEY CLUSTERED ([id])
+  );
+
+IF OBJECT_ID(N'dbo.base_ai_scheduled_runs', N'U') IS NULL
+  CREATE TABLE dbo.[base_ai_scheduled_runs] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [run_key] nvarchar(36) NOT NULL,
+    [action_id] bigint NOT NULL,
+    [slot_key] nvarchar(200) NOT NULL,
+    [due_at] datetimeoffset(7) NOT NULL,
+    [is_late] bit NOT NULL DEFAULT ((0)),
+    [event_text] nvarchar(max) NULL,
+    [status] nvarchar(24) NOT NULL,
+    [reason] nvarchar(64) NULL,
+    [attempt] int NOT NULL DEFAULT ((1)),
+    [not_before] datetimeoffset(7) NOT NULL,
+    [job_id] bigint NULL,
+    [agent_run_id] nvarchar(36) NULL,
+    [result_text] nvarchar(max) NULL,
+    [error] nvarchar(1000) NULL,
+    [started_at] datetimeoffset(7) NULL,
+    [finished_at] datetimeoffset(7) NULL,
+    [created_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    [updated_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    PRIMARY KEY CLUSTERED ([id])
+  );
+
 IF OBJECT_ID(N'dbo.base_ai_usage', N'U') IS NULL
   CREATE TABLE dbo.[base_ai_usage] (
     [id] bigint IDENTITY(1,1) NOT NULL,
@@ -106,6 +228,36 @@ IF OBJECT_ID(N'dbo.base_ai_user_memories', N'U') IS NULL
     PRIMARY KEY CLUSTERED ([id])
   );
 
+IF OBJECT_ID(N'dbo.base_ai_workflow_steps', N'U') IS NULL
+  CREATE TABLE dbo.[base_ai_workflow_steps] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [step_key] nvarchar(36) NOT NULL,
+    [invocation_id] nvarchar(64) NOT NULL,
+    [owner_user_id] bigint NOT NULL,
+    [workflow_instance_id] bigint NOT NULL,
+    [node_instance_id] bigint NOT NULL,
+    [workflow_name] nvarchar(200) NOT NULL,
+    [title] nvarchar(200) NOT NULL,
+    [spec] nvarchar(max) NOT NULL,
+    [subject_id] nvarchar(128) NOT NULL,
+    [grant_key] nvarchar(36) NULL,
+    [status] nvarchar(24) NOT NULL,
+    [reason] nvarchar(64) NULL,
+    [attempt] int NOT NULL DEFAULT ((1)),
+    [is_delivered] bit NOT NULL DEFAULT ((0)),
+    [not_before] datetimeoffset(7) NOT NULL,
+    [job_id] bigint NULL,
+    [agent_run_id] nvarchar(36) NULL,
+    [result_text] nvarchar(max) NULL,
+    [outcome] nvarchar(64) NULL,
+    [error] nvarchar(1000) NULL,
+    [started_at] datetimeoffset(7) NULL,
+    [finished_at] datetimeoffset(7) NULL,
+    [created_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    [updated_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    PRIMARY KEY CLUSTERED ([id])
+  );
+
 IF OBJECT_ID(N'dbo.base_api_call_log', N'U') IS NULL
   CREATE TABLE dbo.[base_api_call_log] (
     [id] nvarchar(36) NOT NULL,
@@ -118,6 +270,8 @@ IF OBJECT_ID(N'dbo.base_api_call_log', N'U') IS NULL
     [status_code] int NULL,
     [duration_ms] int NULL,
     [created_at] datetimeoffset(7) NOT NULL,
+    [grant_id] nvarchar(36) NULL,
+    [mcp_client_id] nvarchar(36) NULL,
     PRIMARY KEY CLUSTERED ([id])
   );
 
@@ -687,6 +841,25 @@ IF OBJECT_ID(N'dbo.base_direct_message_threads', N'U') IS NULL
     [last_message_preview] nvarchar(500) NULL,
     [created_at] datetimeoffset(7) NOT NULL,
     [updated_at] datetimeoffset(7) NOT NULL,
+    PRIMARY KEY CLUSTERED ([id])
+  );
+
+IF OBJECT_ID(N'dbo.base_documents', N'U') IS NULL
+  CREATE TABLE dbo.[base_documents] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [document_key] nvarchar(36) NOT NULL,
+    [owner_user_id] bigint NOT NULL,
+    [scope] nvarchar(16) NOT NULL,
+    [roles] nvarchar(max) NULL,
+    [title] nvarchar(200) NOT NULL,
+    [file_key] nvarchar(64) NOT NULL,
+    [file_name] nvarchar(260) NOT NULL,
+    [mime_type] nvarchar(120) NOT NULL,
+    [size_bytes] bigint NOT NULL,
+    [body_text] nvarchar(max) NOT NULL,
+    [search_text] nvarchar(max) NOT NULL,
+    [is_cut] bit NOT NULL DEFAULT ((0)),
+    [created_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
     PRIMARY KEY CLUSTERED ([id])
   );
 
@@ -1903,6 +2076,11 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_agent_apply_snapshots') AND name = N'idx_ai_agent_apply_snapshots_user')
   CREATE NONCLUSTERED INDEX [idx_ai_agent_apply_snapshots_user] ON dbo.[base_ai_agent_apply_snapshots] ([user_id], [applied_at] DESC);
 
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_agent_overrides') AND name = N'uq_ai_agent_overrides_target')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_ai_agent_overrides_target] ON dbo.[base_ai_agent_overrides] ([target_kind], [target_key]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_agent_stops') AND name = N'uq_ai_agent_stops_target')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_ai_agent_stops_target] ON dbo.[base_ai_agent_stops] ([scope], [target_key]);
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_agent_runs') AND name = N'idx_ai_agent_runs_session_started')
   CREATE NONCLUSTERED INDEX [idx_ai_agent_runs_session_started] ON dbo.[base_ai_agent_runs] ([chat_session_id], [started_at] DESC);
 
@@ -1921,6 +2099,39 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_chat_sessions') AND name = N'idx_ai_chat_sessions_user_updated')
   CREATE NONCLUSTERED INDEX [idx_ai_chat_sessions_user_updated] ON dbo.[base_ai_chat_sessions] ([user_id], [updated_at] DESC);
 
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_delegated_grants') AND name = N'idx_ai_delegated_grants_owner_created')
+  CREATE NONCLUSTERED INDEX [idx_ai_delegated_grants_owner_created] ON dbo.[base_ai_delegated_grants] ([owner_user_id], [created_at] DESC);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_delegated_grants') AND name = N'uq_ai_delegated_grants_grant_key')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_ai_delegated_grants_grant_key] ON dbo.[base_ai_delegated_grants] ([grant_key]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_mcp_clients') AND name = N'idx_ai_mcp_clients_owner_created')
+  CREATE NONCLUSTERED INDEX [idx_ai_mcp_clients_owner_created] ON dbo.[base_ai_mcp_clients] ([owner_user_id], [created_at] DESC);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_mcp_clients') AND name = N'uq_ai_mcp_clients_client_key')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_ai_mcp_clients_client_key] ON dbo.[base_ai_mcp_clients] ([client_key]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_mcp_clients') AND name = N'uq_ai_mcp_clients_key_hash')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_ai_mcp_clients_key_hash] ON dbo.[base_ai_mcp_clients] ([key_hash]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_scheduled_actions') AND name = N'idx_ai_scheduled_actions_owner_created')
+  CREATE NONCLUSTERED INDEX [idx_ai_scheduled_actions_owner_created] ON dbo.[base_ai_scheduled_actions] ([owner_user_id], [created_at] DESC);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_scheduled_actions') AND name = N'idx_ai_scheduled_actions_status_next')
+  CREATE NONCLUSTERED INDEX [idx_ai_scheduled_actions_status_next] ON dbo.[base_ai_scheduled_actions] ([status], [next_run_at]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_scheduled_actions') AND name = N'uq_ai_scheduled_actions_action_key')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_ai_scheduled_actions_action_key] ON dbo.[base_ai_scheduled_actions] ([action_key]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_scheduled_runs') AND name = N'idx_ai_scheduled_runs_status_not_before')
+  CREATE NONCLUSTERED INDEX [idx_ai_scheduled_runs_status_not_before] ON dbo.[base_ai_scheduled_runs] ([status], [not_before]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_scheduled_runs') AND name = N'uq_ai_scheduled_runs_action_slot')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_ai_scheduled_runs_action_slot] ON dbo.[base_ai_scheduled_runs] ([action_id], [slot_key]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_scheduled_runs') AND name = N'uq_ai_scheduled_runs_run_key')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_ai_scheduled_runs_run_key] ON dbo.[base_ai_scheduled_runs] ([run_key]);
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_usage') AND name = N'idx_ai_usage_occurred')
   CREATE NONCLUSTERED INDEX [idx_ai_usage_occurred] ON dbo.[base_ai_usage] ([occurred_at]);
 
@@ -1932,6 +2143,18 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_user_memories') AND name = N'idx_ai_user_memories_user_updated')
   CREATE NONCLUSTERED INDEX [idx_ai_user_memories_user_updated] ON dbo.[base_ai_user_memories] ([user_id], [updated_at] DESC);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_workflow_steps') AND name = N'idx_ai_workflow_steps_owner_status')
+  CREATE NONCLUSTERED INDEX [idx_ai_workflow_steps_owner_status] ON dbo.[base_ai_workflow_steps] ([owner_user_id], [status]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_workflow_steps') AND name = N'idx_ai_workflow_steps_status_not_before')
+  CREATE NONCLUSTERED INDEX [idx_ai_workflow_steps_status_not_before] ON dbo.[base_ai_workflow_steps] ([status], [not_before]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_workflow_steps') AND name = N'uq_ai_workflow_steps_invocation')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_ai_workflow_steps_invocation] ON dbo.[base_ai_workflow_steps] ([invocation_id]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_ai_workflow_steps') AND name = N'uq_ai_workflow_steps_step_key')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_ai_workflow_steps_step_key] ON dbo.[base_ai_workflow_steps] ([step_key]);
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_api_call_log') AND name = N'ix_api_call_log_created')
   CREATE NONCLUSTERED INDEX [ix_api_call_log_created] ON dbo.[base_api_call_log] ([created_at]);
@@ -2088,6 +2311,12 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_direct_message_threads') AND name = N'uq_direct_message_thread_participants')
   CREATE UNIQUE NONCLUSTERED INDEX [uq_direct_message_thread_participants] ON dbo.[base_direct_message_threads] ([participant_low_user_id], [participant_high_user_id]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_documents') AND name = N'idx_documents_scope_owner')
+  CREATE NONCLUSTERED INDEX [idx_documents_scope_owner] ON dbo.[base_documents] ([scope], [owner_user_id]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_documents') AND name = N'uq_documents_document_key')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_documents_document_key] ON dbo.[base_documents] ([document_key]);
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_endo_proposal_outcomes') AND name = N'ix_endo_proposal_outcomes_created')
   CREATE NONCLUSTERED INDEX [ix_endo_proposal_outcomes_created] ON dbo.[base_endo_proposal_outcomes] ([created_at]);
@@ -2410,8 +2639,23 @@ IF OBJECT_ID(N'dbo.base_ai_agent_traces_user_id_fkey', N'F') IS NULL
 IF OBJECT_ID(N'dbo.base_ai_chat_sessions_user_id_fkey', N'F') IS NULL
   ALTER TABLE dbo.[base_ai_chat_sessions] ADD CONSTRAINT [base_ai_chat_sessions_user_id_fkey] FOREIGN KEY ([user_id]) REFERENCES dbo.[base_users] ([id]) ON DELETE CASCADE ON UPDATE CASCADE;
 
+IF OBJECT_ID(N'dbo.base_ai_delegated_grants_owner_user_id_fkey', N'F') IS NULL
+  ALTER TABLE dbo.[base_ai_delegated_grants] ADD CONSTRAINT [base_ai_delegated_grants_owner_user_id_fkey] FOREIGN KEY ([owner_user_id]) REFERENCES dbo.[base_users] ([id]) ON DELETE CASCADE;
+
+IF OBJECT_ID(N'dbo.base_ai_mcp_clients_owner_user_id_fkey', N'F') IS NULL
+  ALTER TABLE dbo.[base_ai_mcp_clients] ADD CONSTRAINT [base_ai_mcp_clients_owner_user_id_fkey] FOREIGN KEY ([owner_user_id]) REFERENCES dbo.[base_users] ([id]) ON DELETE CASCADE;
+
+IF OBJECT_ID(N'dbo.base_ai_scheduled_actions_owner_user_id_fkey', N'F') IS NULL
+  ALTER TABLE dbo.[base_ai_scheduled_actions] ADD CONSTRAINT [base_ai_scheduled_actions_owner_user_id_fkey] FOREIGN KEY ([owner_user_id]) REFERENCES dbo.[base_users] ([id]) ON DELETE CASCADE;
+
+IF OBJECT_ID(N'dbo.base_ai_scheduled_runs_action_id_fkey', N'F') IS NULL
+  ALTER TABLE dbo.[base_ai_scheduled_runs] ADD CONSTRAINT [base_ai_scheduled_runs_action_id_fkey] FOREIGN KEY ([action_id]) REFERENCES dbo.[base_ai_scheduled_actions] ([id]) ON DELETE CASCADE;
+
 IF OBJECT_ID(N'dbo.base_ai_user_memories_user_id_fkey', N'F') IS NULL
   ALTER TABLE dbo.[base_ai_user_memories] ADD CONSTRAINT [base_ai_user_memories_user_id_fkey] FOREIGN KEY ([user_id]) REFERENCES dbo.[base_users] ([id]) ON DELETE CASCADE;
+
+IF OBJECT_ID(N'dbo.base_ai_workflow_steps_owner_user_id_fkey', N'F') IS NULL
+  ALTER TABLE dbo.[base_ai_workflow_steps] ADD CONSTRAINT [base_ai_workflow_steps_owner_user_id_fkey] FOREIGN KEY ([owner_user_id]) REFERENCES dbo.[base_users] ([id]) ON DELETE CASCADE;
 
 IF OBJECT_ID(N'dbo.base_app_feedback_duplicate_of_id_fkey', N'F') IS NULL
   ALTER TABLE dbo.[base_app_feedback] ADD CONSTRAINT [base_app_feedback_duplicate_of_id_fkey] FOREIGN KEY ([duplicate_of_id]) REFERENCES dbo.[base_app_feedback] ([id]);
@@ -2481,6 +2725,9 @@ IF OBJECT_ID(N'dbo.base_db_enrichment_settings_updated_by_fkey', N'F') IS NULL
 
 IF OBJECT_ID(N'dbo.base_db_enrichment_terms_updated_by_fkey', N'F') IS NULL
   ALTER TABLE dbo.[base_db_enrichment_terms] ADD CONSTRAINT [base_db_enrichment_terms_updated_by_fkey] FOREIGN KEY ([updated_by]) REFERENCES dbo.[base_users] ([id]) ON DELETE SET NULL;
+
+IF OBJECT_ID(N'dbo.base_documents_owner_user_id_fkey', N'F') IS NULL
+  ALTER TABLE dbo.[base_documents] ADD CONSTRAINT [base_documents_owner_user_id_fkey] FOREIGN KEY ([owner_user_id]) REFERENCES dbo.[base_users] ([id]);
 
 IF OBJECT_ID(N'dbo.base_files_owner_user_id_fkey', N'F') IS NULL
   ALTER TABLE dbo.[base_files] ADD CONSTRAINT [base_files_owner_user_id_fkey] FOREIGN KEY ([owner_user_id]) REFERENCES dbo.[base_users] ([id]);

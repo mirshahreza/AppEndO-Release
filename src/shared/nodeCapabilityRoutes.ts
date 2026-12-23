@@ -114,10 +114,6 @@ const CAPABILITY_ROUTE_RULES: CapabilityRouteRule[] = [
     capabilities: ['platform'],
   },
   {
-    test: (path) => matchesPrefix(path, '/git'),
-    capabilities: ['platform'],
-  },
-  {
     test: (path) => matchesPrefix(path, '/logs'),
     capabilities: ['platform'],
   },

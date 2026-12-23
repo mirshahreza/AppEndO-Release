@@ -23,7 +23,6 @@ export function isExcludedOssSourceRel(rel: string): boolean {
   if (norm.includes('package-private-vertical')) return true;
   if (norm.endsWith('docs/standards/release-cut.md')) return true;
   if (norm.endsWith('docs/release/local-release-cut.md')) return true;
-  if (norm === 'scripts/_test-api-talk-vertical.mts') return true;
   if (isScratchExportRel(norm)) return true;
   return false;
 }

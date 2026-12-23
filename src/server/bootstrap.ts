@@ -24,6 +24,8 @@ import {
   setupGracefulShutdown,
 } from './app';
 import { stopClusterBackgroundWorkers } from './services/background-workers/clusterBackgroundWorkers';
+import { attachPackageWebSockets } from './services/package-runtime/packageWebSocketUpgrade';
+import { disposePackageServerModules } from './services/package-runtime/packageServerModuleRuntime.service';
 import {
   resolveHttpMethodLogId,
   sanitizeClientPayloadForLog,
@@ -371,6 +373,7 @@ export async function startServer() {
     const listenHost = resolveListenHost(defaultRuntimeListenHost(env.isProduction));
     const portAttempts = !env.isProduction && isOperatorDevPortStrict() ? 1 : 25;
     const { port: activePort, server } = await listenOnAvailablePort(app, PORT, portAttempts, listenHost);
+    attachPackageWebSockets(server);
     bootMark(`Listening on 127.0.0.1:${activePort}`);
     if (!env.isProduction) {
       devServerListening = true;
@@ -389,6 +392,7 @@ export async function startServer() {
     }
 
     setupGracefulShutdown(server, {
+      onShutdownStart: disposePackageServerModules,
       onCleanup: async () => {
         viteChild?.stop();
         await stopClusterBackgroundWorkers();

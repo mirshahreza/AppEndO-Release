@@ -1,3 +1,4 @@
+import type { GrantProposal } from '../../shared/api/contracts/ai/delegatedGrant';
 import { type PanelChatMode } from '../../features/ai-chat';
 import type { AgentPlanActMode, AgentPlanPayload, AgentStreamEngineeringPipelineEvent, AgentStreamRequestRoutingEvent, AgentTodoListItem, ChangeSet, DesignerHandoffPayload, EndoApprovalForm, EndoApprovalKind, EndoFormOffer, PostApplyVerificationResult, PromptTaskDecompositionPayload, ProposalViolation, ToolResult } from '../../shared/api/contracts/ai/agentTypes';
 import {
@@ -36,6 +37,8 @@ export interface ChatMessage {
   approvalRequests?: Array<{ approvalId: string; kind: EndoApprovalKind; subject: string; detail?: string; titleKey?: string; titleTexts?: Record<string, string>; form?: EndoApprovalForm }>;
   /** #31 (decision 18) — operations that have a form: open it pre-filled, or continue in chat. */
   formOffers?: EndoFormOffer[];
+  /** #243 — background tasks the assistant proposed; the user starts them from the card. */
+  grantProposals?: GrantProposal[];
   iterationLimitOffer?: { message: string; iterationCount: number };
   agentTodos?: AgentTodoListItem[];
   taskDecomposition?: PromptTaskDecompositionPayload;

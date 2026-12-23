@@ -41,6 +41,7 @@ describe('Core Action pack registration', () => {
       ['ai.embedding', '1'],
       ['ai.vector-upsert', '1'],
       ['ai.vector-search', '1'],
+      ['ai.agent-step', '1'],
       ['crypto.hmac-verify', '1'],
       ['data.html-to-text', '1'],
       ['data.rss-parse', '1'],

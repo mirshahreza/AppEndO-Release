@@ -112,16 +112,3 @@ describe('numbered change requirements', () => {
     }
   });
 });
-
-describe('title-path search column changes', () => {
-  it('0003 and 0004 build an indexable persisted NVARCHAR(800) search column and rebuild an NVARCHAR(MAX) one', () => {
-    const changesDir = path.resolve(__dirname, '../../../changes');
-    for (const file of ['0003_officials_title_path_index.sql', '0004_title_path_length_guard.sql']) {
-      const sql = fs.readFileSync(path.join(changesDir, file), 'utf8');
-      expect(sql, file).toContain('AS (CONVERT(NVARCHAR(800), LEFT(title_path_ar, 800))) PERSISTED');
-      expect(sql, file).not.toMatch(/ADD title_path_ar_search AS \(LEFT\(/);
-      expect(sql, file).toMatch(/c\.max_length = 1600/);
-      expect(sql, file).toMatch(/DROP COLUMN title_path_ar_search/);
-    }
-  });
-});

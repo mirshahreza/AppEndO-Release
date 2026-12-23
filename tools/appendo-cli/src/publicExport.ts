@@ -37,7 +37,6 @@ const PRIVATE_PRODUCT_STEMS = [SHORT_STEM, ...LONG_STEMS];
 export const PUBLIC_EXPORT_LEAK_SEGMENTS: readonly string[] = [
   ...PRIVATE_PRODUCT_STEMS,
   ...retiredPackageSegments(),
-  'git-workspace',
   'package-staging',
   'dist-staging',
 ];

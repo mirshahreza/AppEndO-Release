@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { BUTTON_INTENT_CLASS, type ButtonIntent } from './buttonSemantics';
+import { BORDER_DEFAULT_CLASS } from './neutralTones';
 import { NativeButton } from './NativeButton';
+import { useEscapeLayer } from './dialog/escapeLayers';
+import { useMenuFocus } from './useMenuFocus';
 import { PAGE_GUIDE_EN } from '../../core/culture/translations/pageGuideEn';
 import { pageGuideLocalProps } from './shell/pageGuide/pageGuideChrome';
 import {
@@ -199,11 +202,13 @@ export function useFixedDropUpMenuStyle(
         overflowY: 'auto',
       };
 
-      if (align === 'end') {
-        next.right = window.innerWidth - rect.right;
-      } else {
-        next.left = rect.left;
-      }
+      // `start` / `end` follow the reading direction; the clamp keeps the menu inside the viewport.
+      const isRtl = getComputedStyle(anchor).direction === 'rtl';
+      const pinRight = (align === 'end') !== isRtl;
+      const margin = FIXED_OVERLAY_VIEWPORT_MARGIN_PX;
+      const maxInset = Math.max(margin, window.innerWidth - (minWidth ?? 0) - margin);
+      const inset = pinRight ? window.innerWidth - rect.right : rect.left;
+      next[pinRight ? 'right' : 'left'] = Math.max(margin, Math.min(inset, maxInset));
 
       if (minWidth) {
         next.minWidth = minWidth;
@@ -310,10 +315,10 @@ const SPLIT_BUTTON_SEGMENT_BASE_CLASS =
 const SPLIT_BUTTON_DIVIDER_CLASS: Partial<Record<ButtonIntent, string>> = {
   create: 'border-primary-500/30',
   primary: 'border-primary-500/30',
-  utility: 'border-cyan-300/60',
+  utility: BORDER_DEFAULT_CLASS,
   'toggle-on': 'border-cyan-300/60',
-  secondary: 'border-indigo-300/60',
-  'toggle-off': 'border-indigo-300/60',
+  secondary: BORDER_DEFAULT_CLASS,
+  'toggle-off': BORDER_DEFAULT_CLASS,
   confirm: 'border-emerald-300/60',
   'destructive-soft': 'border-rose-300/60',
 };
@@ -324,6 +329,8 @@ export function useSplitButtonMenu(
   extraContainRefs: ReadonlyArray<React.RefObject<HTMLElement | null>> = [],
 ): React.RefObject<HTMLDivElement | null> {
   const menuRef = React.useRef<HTMLDivElement | null>(null);
+  useEscapeLayer(isOpen, () => onOpenChange(false));
+  useMenuFocus(isOpen, menuRef, extraContainRefs, () => onOpenChange(false));
 
   React.useEffect(() => {
     if (!isOpen) {
@@ -341,17 +348,9 @@ export function useSplitButtonMenu(
       onOpenChange(false);
     };
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onOpenChange(false);
-      }
-    };
-
     window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
     };
   }, [extraContainRefs, isOpen, onOpenChange]);
 

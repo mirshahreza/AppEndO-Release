@@ -86,7 +86,6 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, 'src'),
-        '@git-workspace': path.resolve(__dirname, 'packages/git/workspace'),
       },
       // Chart host registers renderers via `echarts/core` `use()`. Duplicated copies
       // leave init() without CanvasRenderer and the plot box stays blank.
@@ -227,8 +226,17 @@ export default defineConfig(() => {
             ) {
               return 'xlsx';
             }
+            // Shared CommonJS helpers: left alone, they land in the largest chunk that uses them
+            // (the compiler), and every other user then downloads that chunk.
+            if (/commonjsHelpers|commonjs-dynamic-modules/.test(normalized)) {
+              return 'vendor-react';
+            }
             if (!normalized.includes('node_modules')) {
               return undefined;
+            }
+            // Parses designer code (TypeScript 6 API; TypeScript 7 ships none). Only the designer needs it.
+            if (normalized.includes('/node_modules/typescript-api/')) {
+              return 'typescript-api';
             }
             if (normalized.includes('@monaco-editor') || normalized.includes('monaco-editor')) {
               return 'monaco';

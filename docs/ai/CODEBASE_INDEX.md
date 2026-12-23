@@ -1,7 +1,7 @@
 # Codebase Index (AI Navigation)
 
 > **Generated** — do not edit tables by hand. Regenerate: `npm run codegen:ai-index`
-> **Source:** `src/config/platform-registry/navigation/studio.json` · 2026-12-21T13:25:40.546Z
+> **Source:** `src/config/platform-registry/navigation/studio.json` · 2026-12-23T06:52:35.349Z
 
 This map answers **where things live**. Constraints: `AGENTS.md` + one `docs/standards/` shard (`docs/standards/INDEX.md`). Human-only bulk docs: `docs/archive/` (AI-index excluded).
 
@@ -42,7 +42,6 @@ See [`docs/architecture/experience-routing.md`](../architecture/experience-routi
 | pageKey | Label | Feature | API prefix | Workspace |
 |---------|-------|---------|------------|-----------|
 | `appearance` | Appearance | `src/features/appearance/` | — | `AppearanceWorkspace` |
-| `base-components` | Base Components | `src/features/base-components/` | — | `BaseComponentsWorkspace` |
 | `cache` | Cache Control | `src/features/cache/` | /api/cache | `CacheWorkspace` |
 | `client-components` | Client Components | `src/features/component-designer/` | /api/component-designer | `ComponentDesignerWorkspace` |
 | `data-studio` | Data Studio | `src/features/data-studio/` | /api/data-api, /api/data-sources | `EdgeModelModelerWorkspace` |
@@ -56,6 +55,14 @@ See [`docs/architecture/experience-routing.md`](../architecture/experience-routi
 | `server-functions` | Server Functions | `src/features/server-functions/` | /api/core/server-functions, /api/functions | `ServerFunctionsWorkspace` |
 | `settings` | Settings | `src/features/settings/` | /api/settings, /api/ai, /api/mcp | `SettingsWorkspace` |
 | `workflows` | Workflows | `src/features/workflows/` | /api/workflows | `WorkflowEditorWorkspace` |
+
+### Insights
+
+| pageKey | Label | Feature | API prefix | Workspace |
+|---------|-------|---------|------------|-----------|
+| `studio-insights-ops` | Studio operations | `—` | — | `—` |
+| `studio-insights-people` | People and access | `—` | — | `—` |
+| `studio-insights-work` | Work queue | `—` | — | `—` |
 
 ### Records
 
@@ -73,7 +80,7 @@ See [`docs/architecture/experience-routing.md`](../architecture/experience-routi
 
 | pageKey | Label | Feature | Notes |
 |---------|-------|---------|-------|
-| `api-talk` | api-talk | `src/features/api-talk/` | — |
+| `base-components` | base-components | `src/features/base-components/` | — |
 | `db-enrichment` | db-enrichment | `src/features/db-enrichment/` | — |
 | `dev-reference` | dev-reference | `src/features/dev-reference/` | — |
 | `feedback-inbox` | feedback-inbox | `—` | — |
@@ -87,9 +94,6 @@ See [`docs/architecture/experience-routing.md`](../architecture/experience-routi
 | `scheduled-tasks` | scheduled-tasks | `src/features/scheduled-tasks/` | — |
 | `sources` | sources | `src/features/data-sources/` | — |
 | `sql-console` | sql-console | `src/features/sql-console/` | — |
-| `studio-insights-ops` | studio-insights-ops | `—` | — |
-| `studio-insights-people` | studio-insights-people | `—` | — |
-| `studio-insights-work` | studio-insights-work | `—` | — |
 
 ## Machine-readable graph
 

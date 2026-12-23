@@ -194,7 +194,9 @@ Mapping (node input, config, END output): {"type":"OBJECT","fields":{"name":{"ty
   communication.notification-send (userId or roleId, title, body, severity?, href?);
   communication.email-send (to, subject, text, channelKey? = email channel key, default email channel when left out); integration.internal-api-call (functionId "folder.name", payload?);
   data.record-get / data.record-create / data.record-update (config apiKey = Data API key; input pk or fields);
-  integration.http-request; text.template; date.now.
+  integration.http-request; text.template; date.now;
+  ai.agent-step (title, instructions, operations {"<operation id>":{}}, data?, outcomes?): the assistant does the step in the name of the
+  user who started the workflow, after they allow it; output text, outcome and note (no_change | some_failed, or left out). Not inside FOR_EACH or LOOP.
 - WORK_ITEM {key, workItemType APPROVAL|REVIEW|DATA_ENTRY|DECISION|CONFIRMATION|EXCEPTION,
   assignment {strategy:"ROLE",roleId:"<role name>"} or {strategy:"USER",userId:"<id>"},
   allowedOutcomes, title (expression), input (mapping), outputSchema {"type":"INLINE","schema":{...}},

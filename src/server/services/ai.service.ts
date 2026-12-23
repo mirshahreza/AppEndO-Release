@@ -1,5 +1,10 @@
 import type { ChatMessage } from '../../core/ai/IAiProvider';
 import { aiManager } from '../../core/ai/AiManager';
+import { agentRegistry } from '../../core/ai/agents/agentRegistry';
+import { resolveAgentModelId } from '../../core/ai/agent/codingModelRoute';
+import type { AiSettings } from '../../shared/api/contracts/ai/types';
+import { refreshAgentOverrides } from './ai/agentOverrides.service';
+import { agentInstructionsBlock } from '../../shared/api/contracts/ai/agentDefinition';
 import { AiValidationError } from '../../shared/api/contracts/ai/validators';
 import {
   APPENDO_ASK_BASE_CONTEXT,
@@ -20,7 +25,6 @@ import { buildAiSystemContext } from '../../shared/api/contracts/ai/pageContext'
 import {
   createStudioLinkStreamGuard,
   isProductAudience,
-  PRODUCT_AUDIENCE_IDENTITY,
   PRODUCT_AUDIENCE_RULES,
   stripStudioLinks,
   type AssistantAudienceScope,
@@ -57,7 +61,10 @@ const buildSystemContext = async (
 
   // #31 decision 26 — a product portal gets the product assistant: no standards, code, notes or Studio preloads.
   if (isProductAudience(entityOptions?.audience)) {
-    const productParts = [buildAiSystemContext(normalizedPageContext, PRODUCT_AUDIENCE_IDENTITY), '', PRODUCT_AUDIENCE_RULES];
+    const agent = agentRegistry.forAudience(entityOptions?.audience);
+    const productParts = [buildAiSystemContext(normalizedPageContext, agent.identity), '', PRODUCT_AUDIENCE_RULES];
+    const agentInstructions = agentInstructionsBlock(agent);
+    if (agentInstructions) productParts.push('', agentInstructions);
     if (entityBlock?.trim()) productParts.push('', entityBlock.trim());
     return productParts.join('\n');
   }
@@ -70,6 +77,8 @@ const buildSystemContext = async (
   );
 
   const parts = [base];
+  const agentInstructions = agentInstructionsBlock(agentRegistry.forAudience(entityOptions?.audience));
+  if (agentInstructions) parts.push('', agentInstructions);
   if (entityBlock?.trim()) {
     parts.push('', entityBlock.trim());
   }
@@ -149,6 +158,15 @@ const withAskFiles = async (
   }));
 };
 
+/** The model the user picked, else the one the admin chose for this agent (#242), else none: the default. */
+const askModelId = (settings: AiSettings, modelId: unknown, entityOptions?: AiChatEntityOptions): string | undefined => resolveAgentModelId({
+  requestedModelId: typeof modelId === 'string' ? modelId : undefined,
+  agentModelId: agentRegistry.forAudience(entityOptions?.audience).modelId,
+  needsTools: false,
+  defaultModelId: settings.defaultModelId,
+  models: settings.models ?? [],
+});
+
 export class AiService {
   async chat(
     messages: unknown,
@@ -162,9 +180,8 @@ export class AiService {
       throw new HttpError(503, 'AI is disabled in platform settings.');
     }
 
-    const resolvedModelId = typeof modelId === 'string' && modelId.trim()
-      ? modelId.trim()
-      : undefined;
+    await refreshAgentOverrides();
+    const resolvedModelId = askModelId(settings, modelId, entityOptions);
 
     // Outside the try: a record the user may not read must surface as its own 403/404.
     const normalizedMessages = await withAskFiles(normalizeAskMessagesForModel(messages), resolvedModelId, entityOptions);
@@ -203,9 +220,8 @@ export class AiService {
       throw new HttpError(503, 'AI is disabled in platform settings.');
     }
 
-    const resolvedModelId = typeof modelId === 'string' && modelId.trim()
-      ? modelId.trim()
-      : undefined;
+    await refreshAgentOverrides();
+    const resolvedModelId = askModelId(settings, modelId, entityOptions);
 
     // Outside the try: a record the user may not read must surface as its own 403/404.
     const normalizedMessages = await withAskFiles(normalizeAskMessagesForModel(messages), resolvedModelId, entityOptions);

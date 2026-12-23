@@ -1,3 +1,4 @@
+import { builderAreaRefusal } from '../settings/builderAreaGate';
 import os from 'os';
 import path from 'path';
 import { prepareDesignerDocumentForPersist } from '../../../domain/component-designer/documentPersist';
@@ -218,6 +219,9 @@ const persistDesignerDraftTarget = async (
     return record;
   }
 
+  const refusal = builderAreaRefusal('clientComponents');
+  if (refusal) return failRecord(record, refusal);
+
   const draftPath = target.workspacePath;
   const draft = workspaceArtifactStore.read(draftPath);
   if (!draft) {
@@ -271,6 +275,9 @@ const persistDesignerDraftTargetSync = (
   if (shouldSkipOperatorCatalogPublish()) {
     return record;
   }
+
+  const refusal = builderAreaRefusal('clientComponents');
+  if (refusal) return failRecord(record, refusal);
 
   const draftPath = target.workspacePath;
   const draft = workspaceArtifactStore.read(draftPath);

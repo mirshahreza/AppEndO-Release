@@ -23,7 +23,6 @@
 این feature sliceها در کد دیده می‌شوند:
 
 - `ai-chat`
-- `api-talk`
 - `endo`
 - `attributes`
 - `base-components`

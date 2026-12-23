@@ -1,11 +1,8 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { REDACTED_GIT_TOKEN } from '@/shared/api/contracts/git/constants';
 import type { GitAuthSettings } from '@/shared/api/contracts/git/types';
 import { normalizeGitAuthSettings } from '@/shared/api/contracts/git/validators';
-import { resolveGitToken } from './gitAuthTokens';
 import {
   LEGACY_GIT_SECRET_ERROR,
   deleteGitCredentialToken,
@@ -13,8 +10,6 @@ import {
   isLegacyGitTokenField,
   setGitCredentialToken,
 } from './gitCredentialVault';
-
-const execFileAsync = promisify(execFile);
 
 const CREDENTIAL_FILE_NAME = '.appendo-git-credentials.json';
 
@@ -73,24 +68,6 @@ const persistCredentialFile = (auth: GitAuthSettings, hasToken: boolean): void =
   fs.writeFileSync(filePath, `${JSON.stringify(record, null, 2)}\n`, 'utf8');
 };
 
-const approveHttpsCredential = async (auth: GitAuthSettings): Promise<void> => {
-  if (auth.kind !== 'https_pat') {
-    return;
-  }
-
-  const token = resolveGitToken(auth);
-  if (!token) {
-    return;
-  }
-
-  const username = auth.username?.trim() || 'x-access-token';
-  const input = `protocol=https\nhost=github.com\nusername=${username}\npassword=${token}\n\n`;
-  await execFileAsync('git', ['credential', 'approve'], {
-    input,
-    encoding: 'utf8',
-  } as import('node:child_process').ExecFileOptions);
-};
-
 export const readGitCredentials = async (): Promise<GitAuthSettings> => {
   const stored = readCredentialFile();
   if (!stored) {
@@ -120,11 +97,6 @@ export const writeGitCredentials = async (auth: GitAuthSettings): Promise<void> 
   }
 
   persistCredentialFile(normalized, hasToken);
-  const hydrated: GitAuthSettings = {
-    ...normalized,
-    token: nextToken || (hasToken ? await getGitCredentialToken() ?? undefined : undefined),
-  };
-  void approveHttpsCredential(hydrated);
 };
 
 export const clearGitCredentials = async (): Promise<void> => {

@@ -352,6 +352,12 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       appliesTo: ['dialogs', 'modals', 'dialog shells', 'create modals', 'edit modals'],
     },
     {
+      id: 'ui.dialog.escape-and-focus',
+      title: 'Dialog and Menu Escape and Focus',
+      value: 'one Escape closes one layer: every dialog shell and popup menu registers with useEscapeLayer (src/shared/ui/dialog/escapeLayers.ts), never a separate window keydown listener; focus enters a dialog on open (first text field, or the panel on a phone; an inner autoFocus wins), Tab stays inside and closing returns focus to the opener via useDialogFocus; popup menus take focus on open, move with arrows/Home/End and return to their aria-haspopup trigger via useSplitButtonMenu; reference docs/standards/ui-dialog.md, docs/standards/ui-toolbar.md',
+      appliesTo: ['dialogs', 'modals', 'wizards', 'popup menus', 'keyboard'],
+    },
+    {
       id: 'ui.dialog.primary-header',
       title: 'Dialog Primary Header',
       value: 'PrimaryHeader uses DIALOG_PRIMARY_HEADER_CLASS (h-10 fixed); title plus optional headerExtra icon-only controls (AppButton size=icon-sm) before Close; Close is optional via showCloseButton (hide it when the operator must decide in the footer) and is always rightmost via AppButton closeIcon when shown; no labeled buttons in primary header',
@@ -577,7 +583,7 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       id: 'platform.access-assistant.context',
       title: 'Access Assistant (page context)',
       value:
-        'ADMIN/DEVELOPER Studio tools (Access Assistant + Edit component): ShellHeaderPageActions lg+ only — not in compact header utility cluster; same StudioToolsMenu (variant window) on FloatingPanelShell and CreateEditModalShell primary headers via WindowChromeStudioToolsMenu + StudioPageToolsProvider; page-scoped Allowed toggles via workspace/access-assistant manifests (core baseline users/roles; other core on-demand) or designer derive; StepWizardShell wizard — Subject picker rows + Access step md:2-col surfaces, shared accessAssistantWizardChrome tokens (no UiCheckboxChoice beside metadata); save merges manifest ids only; excluded on Development/Extensions nav; not Record Policy; see docs/standards/access-assistant.md',
+        'ADMIN/DEVELOPER Studio tools (Access Assistant + Edit component): ShellHeaderPageActions lg+ only — not in compact header utility cluster; same StudioToolsMenu (variant window) on FloatingPanelShell and CreateEditModalShell primary headers via WindowChromeStudioToolsMenu + StudioPageToolsProvider; page-scoped Allowed toggles via workspace/access-assistant manifests (core baseline users/roles; other core on-demand) or designer derive; StepWizardShell wizard — Subject picker rows + Access step md:2-col surfaces, shared accessAssistantWizardChrome tokens (no UiCheckboxChoice beside metadata); save merges manifest ids only; excluded on Development/Extensions nav; Settings → Studio tools (platformStudioTools) switches the whole menu and each item, read through useStudioToolsGate, and its builders.clientComponents / builders.serverFunctions close those pages and their authoring in the UI and on the server (builderAreaGate; runs, reads and package installs stay open); not Record Policy; see docs/standards/access-assistant.md',
       appliesTo: ['StudioToolsMenu', 'WindowChromeStudioToolsMenu', 'FloatingPanelShell', 'CreateEditModalShell', 'AccessAssistantWizard', 'access-assistant'],
     },
     {
@@ -637,7 +643,7 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       id: 'ui.button.semantic-intents',
       title: 'Labeled Button Semantic Color Intents',
       value:
-        'all labeled/text buttons must use AppButton or buttonSemantics intents: primary/create=solid indigo; cancel=slate outline; destructive=solid rose; destructive-soft=rose outline; confirm=emerald outline; secondary=indigo outline; utility=cyan outline; warning=amber outline; toggle-on=cyan soft; toggle-off=indigo soft (pressed tools only); include/exclude wrap chips use AppSelectionToggle (confirm+Check / cancel+X), never toggle-on/off; modal close icons use AppButton closeIcon',
+        'all labeled/text buttons must use AppButton or buttonSemantics intents: primary/create=solid indigo; cancel=slate outline; destructive=solid rose; destructive-soft=rose outline; confirm=emerald outline; secondary and utility=slate outline; warning=amber outline; toggle-on=cyan soft (pressed) and toggle-off=slate outline (not pressed), pressed tools only; never mark a selected state with secondary; include/exclude wrap chips use AppSelectionToggle (confirm+Check / cancel+X), never toggle-on/off; modal close icons use AppButton closeIcon',
       appliesTo: ['toolbar buttons', 'modal footer buttons', 'form action buttons', 'labeled action buttons'],
     },
     {
@@ -702,8 +708,8 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       id: 'ui.style.package-ui-check',
       title: 'Package UI Check',
       value:
-        'npm run package:ui-check -- <repo> (scripts/package-ui-check.ts) scans the files a package repo uiPages entries bundle for P0 touchstone rules with no baseline: raw form controls, raw hex (in .ts only inside Tailwind classes), arbitrary radius, ad-hoc shadow, icon-only destructive actions and hardcoded visible text; npm run package:pack refuses the ZIP on any hit; npm run release:agent-kit assembles the appendo-ui skill and its shards with a do-not-edit platform version header; see docs/standards/ui-design-system.md §10 Package repos',
-      appliesTo: ['package repos', 'package:pack', 'package:ui-check', 'release:agent-kit'],
+        'npm run package:ui-check -- <repo> (scripts/package-ui-check.ts) scans the files a package repo uiPages entries bundle for P0 touchstone rules with no baseline: raw form controls, raw hex (in .ts only inside Tailwind classes), arbitrary radius, ad-hoc shadow, icon-only destructive actions and hardcoded visible text; npm run package:pack and appendo-platform pack refuse the ZIP on any hit; package repos run appendo-platform ui-check; the platform tarball carries the agent kit (appendo-ui skill and its shards, do-not-edit platform version header) and update-platform copies it into the package repo (appendo-platform sync-agent-kit); see docs/standards/ui-design-system.md §10 Package repos',
+      appliesTo: ['package repos', 'package:pack', 'package:ui-check', 'release:agent-kit', 'appendo-platform'],
     },
     {
       id: 'ui.style.coverage-ledger',
@@ -1721,7 +1727,7 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       id: 'package.server-modules',
       title: 'Trusted Package Server Modules',
       value:
-        'package server code that needs platform services ships as capabilities.server_modules ({ id, entry } prebuilt CommonJS), not sandboxed apis; it imports platform modules as appendo-host:src/… limited to the allowlist in packageServerModuleHost.ts and exports mount(router, context); the platform mounts it behind the session gate and follows install/enable/disable/uninstall without restart; build with npm run package:pack -- <package-repo>; server modules run with full rights, so only trusted packages ship them; shard package-ui',
+        'package server code that needs platform services ships as capabilities.server_modules ({ id, entry } prebuilt CommonJS), not sandboxed apis; it imports platform modules as appendo-host:src/… limited to the allowlist in packageServerModuleHost.ts and exports mount(router, context), optional webSocketRoutes and dispose(); npm libraries the platform lacks are bundled with bundleNpm; the platform mounts it behind the session gate and follows install/enable/disable/uninstall without restart; build with npm run package:pack -- <package-repo>; server modules run with full rights, so only trusted packages ship them; shard package-ui',
       appliesTo: ['Package Install', 'package server code', 'package repos'],
     },
     {
@@ -1772,6 +1778,78 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       title: 'Per-User Assistant Memory, Separate From Workspace Memory',
       value: 'what a user asks the assistant to remember is kept per user in base_ai_user_memories (changes/0020, userMemoryRepository.ts; at most 200 items of 500 characters per user, deleted with the user), written by remember_for_me and removed by forget_for_me (pack appendo-openapi, every signed-in user, Agent mode only), and read into that user\'s runs only as a tagged user memory block (data the user stated, not instructions; newest first within about 3000 characters); passwords, keys, tokens and personal numbers or emails are refused (memoryTextRefusal in userMemory.service.ts, reusing the personal-name heuristic of cloudModelPrivacy.ts); the user sees, adds and deletes them in My assistant memory (EndoPanel header, MyAssistantMemoryDialog) through GET/POST/DELETE /api/ai/my-memory and DELETE /api/ai/my-memory/:id, which act on the caller only (core.myMemory.*); the shared workspace memory (read_memory / write_memory, .appendo/workspace-memory.json and _project_notes) stays separate and is ADMIN or DEVELOPER only; see docs/standards/ai-mcp.md §Per-user assistant memory',
       appliesTo: ['AI agent tools', 'remember_for_me', 'forget_for_me', 'read_memory', 'write_memory', 'agent.service.ts', 'contextAssembly.ts', 'EndoPanel', 'MyAssistantMemoryDialog'],
+    },
+    {
+      id: 'ai.agents.definitions-and-skills',
+      title: 'Agents And Skills Are Definitions, Not Code Paths',
+      value: 'one loop serves every agent; an agent (AgentDefinition) and a skill (AgentSkillDefinition) are definitions in agentRegistry, from core code or from a package ZIP (capabilities.agents, capabilities.agent_skills), never in the database; they only narrow what the audience and the user may do; checkPackageAssistantContent refuses a package whose agents or skills fall short (at least three tests, one in Persian); find_skills and use_skill show a skill only to a user who may run all its operations; the admin settings (base_ai_agent_overrides, Settings, AI Models, Agents) narrow a definition or add instructions and never replace it; every run records agent_key, agent_version and skill_id; see docs/standards/ai-mcp.md §Agents and skills',
+      appliesTo: ['AI agent tools', 'agentRegistry.ts', 'packageAgentContent.ts', 'find_skills', 'use_skill', 'agentOverrides.service.ts', 'package manifests'],
+    },
+    {
+      id: 'ai.agents.delegated-grant',
+      title: 'A Background Run Acts As Its User Only Under A Grant',
+      value: 'base_ai_delegated_grants (changes/0031, delegatedGrants.service.ts): one grant for one piece of work, with an exact list of operations, a risk up to write, and an end within 90 days; the owner comes from the session, never from input; isGrantableOperation is a list of what is allowed (package and runtime operations, the user\'s own core areas) and sensitive is never delegated; operationExecutor reads the grant, the user and their current roles before every operation and signs a 60-second token with claim dg, accepted only with the in-process signed mark of the same grant; every place that verifies an access token calls isAccessTokenForRequest; a run with a grant always uses it; the grant gives no other tool the user\'s access; the assistant only proposes (propose_background_task) and only the user makes a grant, from the card (POST /api/ai/my-grants refuses the assistant); a write runs unasked only within preApproval (values fixed by the user and set by the server, free text fields with a longest length, 10 per run), anything else asks; an approval of a background run unanswered for 72 hours is a no; uses are in the call log (grant_id), changes and refusals are record events; a background run follows backgroundRunRules.ts (does the job once, never schedules it again, asks only through run_operation) and has no chat-only tools; see docs/architecture/delegated-grant.md',
+      appliesTo: ['agentTaskJobExecutor.ts', 'delegatedGrants.service.ts', 'operationExecutor.ts', 'auth.middleware.ts', 'background agent runs'],
+    },
+    {
+      id: 'ai.agents.scheduled-actions',
+      title: 'Later And Repeated Work Of A User Runs Once Per Due Time',
+      value: 'base_ai_scheduled_actions and base_ai_scheduled_runs (changes/0033, scheduledActionRunner.ts): reminders and work the assistant does under a scheduled_action grant, owned by their user, with their own time zone; one run row per due time or event, unique by (action, slot); a missed time runs once, marked late; a failed run is tried again only while it has changed nothing; events are the notifications of the owner, their text is untrusted, and background runs cause none; never open /api/scheduler to users for this; the user sees and ends all of it in the chat panel dialog Left to the assistant, an admin sees owner and state only; the words the platform adds to a notification come from agentNotice and workReasonText (culture keys, default culture), never literals, and each reason code is in WORK_REASONS with three texts; see docs/architecture/scheduled-actions.md',
+      appliesTo: ['scheduledActionRunner.ts', 'scheduledActions.service.ts', 'agentTaskRecovery.ts', 'my-schedules.routes.ts'],
+    },
+    {
+      id: 'ai.agents.background-capacity',
+      title: 'Background Runs Have Their Own Places, Fair Turns And A Time Limit',
+      value: 'agent_task jobs run in their own lane of jobWorker.service.ts, agent.backgroundRunsAtOnce at once (default 8) and at most 2 per user; claimNextAgentTaskJob picks the user with the fewest running, then the one served longest ago; a run past agent.backgroundRunMaxMinutes (default 30) ends as failed and is not tried again, also when it hangs; runs share MCP connections through holdMcpServers; see docs/standards/ai-mcp.md §Places, turns and time limit of background runs',
+      appliesTo: ['jobWorker.service.ts', 'jobRepository.ts', 'agentRunLimits.ts', 'agentTaskJobExecutor.ts', 'McpConnectionManager.ts'],
+    },
+    {
+      id: 'ai.agents.workflow-agent-step',
+      title: 'A Workflow Uses The Assistant Only In The Name Of A User Who Allowed It',
+      value: 'the core action ai.agent-step (workflowAgentSteps.service.ts, base_ai_workflow_steps, changes/0034) lets a workflow give one step to the assistant in the name of one user, under a workflow_step grant only that user gives, bound to the published node and its operations; the node waits without a lease and is woken; repeated only while nothing was changed; data of the workflow is untrusted; only AGENTIC actions may answer WAITING; see docs/architecture/workflow-agent-step.md',
+      appliesTo: ['workflowAgentSteps.service.ts', 'aiActions.ts', 'dispatchService.ts', 'my-grants.routes.ts'],
+    },
+    {
+      id: 'ai.agents.package-contract',
+      title: 'A Package Teaches The Assistant A Job By Install Only',
+      value: 'a package ships operations, agents, skills and user events (capabilities.api_catalog, agents, agent_skills, agent_events) and the core has no code about any one package; a regular user sees an operation of a package server module only when a platform guard in front of its route (requireAuth, requireRole, createBuiltInRouteGuard) lets them in, and a route without one is for admins only (packageRouteAccess.ts); events are for one user, published with publishPackageUserEvent or integration.user-event-publish; work of users pauses with a word to them when what it needs is disabled, removed or breakingly changed (workDependencies.ts), and only the user allows the changed operation again; see docs/standards/ai-mcp.md §What a package ships',
+      appliesTo: ['packageAgentContent.ts', 'agentRegistry.ts', 'workDependencies.ts', 'packageUserEvents.ts', 'packages'],
+    },
+    {
+      id: 'ai.agents.skill-quality',
+      title: 'Every Skill Has Quality Tests With A Pass Mark',
+      value: 'a skill ships at least 3 tests (one Persian), run by npm run eval:endo -- --kind skills, without a model (each prompt finds the skill) and live, 3 times each (opens the skill, uses the expected operations with the expected values, says the expected texts, changes nothing outside it; nothing real runs, the replies of the test answer); it passes with 80% of all runs and every test in more than half of its runs (skillScorePasses); --save writes the score the package ships as capabilities.agent_skill_scores, and the install window shows it without blocking; run before a package release and when the model changes; see docs/standards/ai-mcp.md §Quality tests of a skill',
+      appliesTo: ['scripts/endoEval/skillEval.ts', 'packageAgentContent.ts', 'packageSkillScores.ts', 'PackageSkillQualityPanel.tsx', 'packages'],
+    },
+    {
+      id: 'ai.agents.done-means-done',
+      title: 'A Background Run Is Done Only When Its Operations Say So',
+      value: 'judgeBackgroundRun (backgroundRunOutcome.ts) decides from what the allowed operations answered, never from the closing words of the model: cut at a limit, no allowed operation went through, or the change failed = failed (step_limit, budget_spent, nothing_ran, change_failed); nothing changed or one change failed = completed with the note no_change or some_failed, which the user hears in place of done; a new way to end without the work gets a code in workReason.ts; see docs/standards/ai-mcp.md §Done means done',
+      appliesTo: ['backgroundRunOutcome.ts', 'agentTaskJobExecutor.ts', 'jobWorker.service.ts', 'scheduledActionRunner.ts', 'workflowAgentSteps.service.ts', 'workReason.ts'],
+    },
+    {
+      id: 'ai.agents.fallback-model',
+      title: 'Agent Runs Go On With The Fallback Model',
+      value: 'when a model call of an agent run fails, the run goes on from that step with agent.fallbackModelId (admin choice; enabled, chat and tools, vision when the chat has images); never from a local to a cloud model, never for a spent budget; see docs/standards/ai-mcp.md §Local models',
+      appliesTo: ['fallbackModelRoute.ts', 'AiManager.ts', 'AgentOrchestrator.ts', 'AiAgentPreferencesModal.tsx'],
+    },
+    {
+      id: 'ai.agents.emergency-stop',
+      title: 'An Admin Can Stop The Assistant For Everyone, A Package Or A User',
+      value: 'base_ai_agent_stops (changes/0036) through one gate, agentStopGate.ts, read from the database every time: a run start or resume, background job claims, scheduled runs, workflow steps, every operation, tools of outside MCP clients and the 3-second heartbeat of running runs ask it, and anything new that starts or goes on for the assistant calls assertAgentMayWork; nobody is exempt; waiting work stays waiting and a cut run is not tried again (admin_stopped); agentWatch.ts only alerts admins and never stops; see docs/standards/ai-mcp.md §Emergency stop',
+      appliesTo: ['agentStopGate.ts', 'agentStops.service.ts', 'agentWatch.ts', 'agentRuns.ts', 'operationExecutor.ts', 'jobWorker.service.ts', 'AiEmergencyStopModal.tsx'],
+    },
+    {
+      id: 'ai.agents.run-view',
+      title: 'An Admin Sees Why A Run Failed, Never What Was Asked Or Answered',
+      value: 'GET /api/ai/agents/runs through agentRunView.service.ts, from base_ai_agent_runs, its record events and base_ai_usage; it copies names, codes, numbers and times field by field and never passes an event, title, argument, result or message on; the cause comes from agentRunFailure.ts and its text through cleanErrorText; a background run starts its record before anything that can fail and ends with runErrorText(error); see docs/standards/ai-mcp.md §Agent runs for an admin',
+      appliesTo: ['agentRunView.service.ts', 'agentRunFailure.ts', 'agentRuns.ts', 'agentTaskJobExecutor.ts', 'agentRunDriver.ts', 'AiAgentRunsModal.tsx'],
+    },
+    {
+      id: 'ai.agents.documents',
+      title: 'Documents The Assistant Reads And Files It Makes Go Through One Access Rule',
+      value: '/api/documents (documents.service.ts, base_documents, changes/0035): personal documents are read by their owner only, organization documents by everyone signed in or the chosen roles, added and deleted by an admin; mayRead decides for list, search, text and download, and before any text is searched; Word and Excel text is read with a limit on the unpacked size; core.documents.create makes Word, Excel and PDF from simple Markdown; see docs/architecture/documents.md',
+      appliesTo: ['documents.service.ts', 'documents.routes.ts', 'documentText.ts', 'documentWriter.ts', 'chatMessageMedia.ts', 'MyDocumentsDialog.tsx'],
     },
     {
       id: 'ai.cost.ledger-budgets',
@@ -1830,8 +1908,8 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
     {
       id: 'ai.mcp.inbound-host',
       title: 'AI Inbound MCP Host',
-      value: 'external MCP clients connect to GET/POST/DELETE /api/mcp using Streamable HTTP transport; authenticate with ai.mcp.inboundHost.apiKey via Authorization Bearer or X-API-Key; disabled or missing key returns 503/401; exposed builtin tools from ai.mcp.defaultCapabilityPackIds intersected with ai.mcp.inboundHost.serviceRoleName MCP grants (default DEVELOPER); ADMIN service role bypasses grant clamp; draft/git-write tools excluded; implementation in src/server/services/ai/mcp/inbound/ including inboundBuiltinPackBridge.ts',
-      appliesTo: ['mcp.routes', 'mcp/inbound', 'aiMcp settings'],
+      value: 'outside programs connect to GET/POST/DELETE /api/mcp (Streamable HTTP) with their own key (Authorization Bearer or X-API-Key); a person makes the key for themself (/api/ai/my-mcp-clients), it is kept as a hash, ends after at most 365 days, and the program works as that user and never beyond their access; key, user, roles and ai.mcp.inboundHost { enabled, whoMayConnect } are read again for every request and before every operation; a read key only reads, a write key changes data without asking, sensitive and non-grantable operations are refused to both; every builtin tool needs a line in INBOUND_TOOL_ACCESS (read, write, never); packs = ai.mcp.defaultCapabilityPackIds ∩ packs of the user; sessions belong to one key; shard docs/standards/ai-mcp.md (Outside programs)',
+      appliesTo: ['mcp.routes', 'mcp-clients.routes', 'mcpClients.service', 'mcp/inbound', 'aiMcp settings'],
     },
     {
       id: 'ai.vibe.workflows-shard',
@@ -1957,7 +2035,7 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
     {
       id: 'routing.workspace-overlay.deep-link',
       title: 'Workspace Overlay Deep Link Query Param',
-      value: 'floating panels (FloatingPanelShell) and modal shells (CreateEditModalShell) on a routed workspace sync to ?overlay={token} — tokens are slash-separated paths (panel/designer, dialog/create, panel/sql/VIEW/name); primary list→edit identity stays in the path (never only in overlay); use workspaceOverlayDeepLink.ts + useWorkspaceOverlayDeepLink; CrudSet lists use crudSet/useCrudSetOverlayDeepLink; feature token catalogs per workspace; migration inventory in docs/standards/deep-linking.md §Workspace overlays',
+      value: 'floating panels (FloatingPanelShell) and modal shells (CreateEditModalShell) on a routed workspace sync to ?overlay={token} — tokens are slash-separated paths (panel/designer, dialog/create, panel/sql/VIEW/name); primary list→edit identity stays in the path (never only in overlay); use workspaceOverlayDeepLink.ts + useWorkspaceOverlayDeepLink with enabled false until the records a token can name are loaded; several hooks may share one page; openFromUrl only opens UI and never starts a write; CrudSet lists use crudSet/useCrudSetOverlayDeepLink; feature token catalogs per workspace; migration inventory in docs/standards/deep-linking.md §Workspace overlays',
       appliesTo: ['FloatingPanelShell', 'CreateEditModalShell', 'deep links', 'routing', 'data-studio', 'workflows', 'crud-set', 'modal', 'floating panel'],
     },
     {

@@ -1,8 +1,5 @@
 import { IS_APPENDO_PLATFORM_REPO } from '../../../config/appEndoPlatformRepo';
-import {
-  CANONICAL_VERTICAL_PACKAGE_ID,
-  CANONICAL_VERTICAL_PORTAL_SEGMENT,
-} from '../../../config/verticalPackageRuntime';
+import { CANONICAL_VERTICAL_PORTAL_SEGMENT } from '../../../config/verticalPackageRuntime';
 import { culturePortalSegmentFromPathPrefix } from '../../../core/packages/packageCulturePortalSegments';
 import { listDeploymentAppliedRecords } from '../../../core/packages/PackageFileStore';
 import { isVerticalAppDeploymentApplied } from '../../../shared/api/contracts/package-manifest/deploymentApplied';
@@ -43,7 +40,6 @@ export function adaptVerticalRouteBindingsForInstalledPackage<T extends RowWithP
       : pattern.startsWith(fromPrefix)
         ? `${liveSegment}/${pattern.slice(fromPrefix.length)}`
         : pattern;
-    const owner = binding.ownerPackageId?.trim();
     return {
       ...binding,
       routePattern: rewritten,

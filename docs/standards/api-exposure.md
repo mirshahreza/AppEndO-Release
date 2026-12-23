@@ -56,6 +56,23 @@ proxy_set_header X-Real-IP $remote_addr;
   bucket per group with `limit × unknownIpLimitMultiplier` (default 20): a missing header neither
   blocks everyone at the per-IP limit nor removes the cap.
 
+## WebSockets behind nginx
+
+An installed package can open WebSockets under `/api/` (`webSocketRoutes`, see
+[`package-ui.md`](package-ui.md) §Trusted server modules). nginx drops the upgrade unless the location
+that proxies to the app passes it on. Without a package that uses them these lines change nothing:
+
+```nginx
+# http {} context
+map $http_upgrade $appendo_connection { default upgrade; '' ''; }
+
+# the location that proxies to the app
+proxy_http_version 1.1;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection $appendo_connection;
+proxy_read_timeout 1h;
+```
+
 ## Rate limits
 
 - Fixed window per group and per key. Keys: client IP, plus the signed-in user when there is a

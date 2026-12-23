@@ -6,13 +6,20 @@
  *
  * Reads `appendo.package.json` in the repo:
  *   id, name, version, requiredAppVersion, description,
- *   serverModules: [{ id, source }]   — TypeScript entry exporting mount(router, context)
+ *   serverModules: [{ id, source, bundleNpm? }] — TypeScript entry exporting mount(router, context);
+ *                  bundleNpm lists npm packages to ship inside the module (the platform does not have
+ *                  them), installed in the package repo. Their optional native parts are left out.
  *   uiPages:       [{ pageKey, entry, route }] — must pass the UI check (package-ui-check.ts: the P0
  *                  rules of the UI touchstone, ui-design-system §11) or the ZIP is refused
  *   dbObjects:     [CapabilityDbObject] — script paths relative to the repo
  *   apiCatalog:    path of the chat operation catalog (appendo-package-api-catalog JSON); every operation
  *                  must meet the chat description bar with the titles and examples in cultureKeys
+ *   agents, agentSkills, agentEvents: paths of the package's agents, skills and user events
+ *   agentSkillScores: path of the skills' test scores, written by eval:endo --kind skills --mode live --save
+ *                  (docs/standards/ai-mcp.md §Agents and skills); titles and examples come from cultureKeys too
  *   cultureKeys:   [{ source, bundleId? }] — JSON of translation keys, one per bundle (us, ir, iq)
+ *   navigationPatches: [{ navigationId, source }] — JSON of the menu group the package adds (package-ui.md
+ *                  §Studio nav group); only this package's own pages
  *   sessionContext: [{ key, scope, visibility, label, description? }] — session-context keys a server
  *                  module supplies (copied to capabilities.session_context as written)
  *   staticAssets:  [{ assetKey, path, mime?, public? }] — copied into the ZIP and listed on
@@ -28,7 +35,7 @@ import path from 'node:path';
 import AdmZip from 'adm-zip';
 import * as esbuild from 'esbuild';
 import { computePackageArtifactHashFromZip } from '../src/core/packages/packageArtifactHash';
-import { checkPackageApiCatalogDescriptions } from '../src/core/packages/packageApiCatalogDescriptions';
+import { checkPackageAssistantContent } from '../src/core/packages/packageAgentContent';
 import {
   validateManifest,
   type CapabilityDbObject,
@@ -43,7 +50,7 @@ type RepoManifest = {
   version: string;
   requiredAppVersion: string;
   description?: string;
-  serverModules?: Array<{ id: string; source: string }>;
+  serverModules?: Array<{ id: string; source: string; bundleNpm?: string[] }>;
   uiPages?: Array<{
     pageKey: string;
     entry: string;
@@ -55,7 +62,12 @@ type RepoManifest = {
   }>;
   dbObjects?: CapabilityDbObject[];
   apiCatalog?: string;
+  agents?: string;
+  agentSkills?: string;
+  agentSkillScores?: string;
+  agentEvents?: string;
   cultureKeys?: Array<{ source: string; bundleId?: string }>;
+  navigationPatches?: Array<{ navigationId: string; source: string }>;
   sessionContext?: NonNullable<PackageManifest['capabilities']['session_context']>;
   publicUiModules?: string[];
   personalShortcuts?: NonNullable<PackageManifest['capabilities']['personal_shortcuts']>;
@@ -87,6 +99,28 @@ const serverHostExternalPlugin: esbuild.Plugin = {
     }));
   },
 };
+
+/**
+ * Server npm imports stay external (the platform's install supplies them) except the ones the package
+ * lists, which are bundled with everything they import. Native add-ons cannot travel in a bundle: a
+ * library that treats them as optional gets a normal "module not found" and uses its JS path.
+ */
+const serverNpmPlugin = (bundled: readonly string[]): esbuild.Plugin => ({
+  name: 'appendo-server-npm',
+  setup(build) {
+    build.onResolve({ filter: /\.node$/ }, () => ({ path: 'native-addon', namespace: 'appendo-native-addon' }));
+    build.onLoad({ filter: /.*/, namespace: 'appendo-native-addon' }, () => ({
+      contents: "const error = new Error('Native add-ons are not available in a package.'); error.code = 'MODULE_NOT_FOUND'; throw error;",
+      loader: 'js',
+    }));
+    build.onResolve({ filter: /^[^./]/ }, (args) => {
+      if (/^[A-Za-z]:/.test(args.path) || args.kind === 'entry-point' || args.path.startsWith('appendo-')) return undefined;
+      if (/[\\/]node_modules[\\/]/.test(args.importer)) return undefined;
+      const name = args.path.split('/').slice(0, args.path.startsWith('@') ? 2 : 1).join('/');
+      return bundled.includes(name) ? undefined : { path: args.path, external: true };
+    });
+  },
+});
 
 const uiOptionalPeerStubPlugin: esbuild.Plugin = {
   name: 'appendo-package-ui-optional-peers',
@@ -152,8 +186,7 @@ async function main(): Promise<void> {
       platform: 'node',
       format: 'cjs',
       target: 'node20',
-      packages: 'external',
-      plugins: [serverHostExternalPlugin],
+      plugins: [serverHostExternalPlugin, serverNpmPlugin(serverModule.bundleNpm ?? [])],
     });
     const entry = `server/${serverModule.id}.cjs`;
     zip.addFile(entry, Buffer.from(code, 'utf8'));
@@ -214,6 +247,17 @@ async function main(): Promise<void> {
     apiCatalog.push({ entry });
   }
 
+  // #242 — the package's agents and skills, checked below like its operations.
+  const packDocument = (source: string | undefined, entry: string): Array<{ entry: string }> => {
+    if (!source) return [];
+    zip.addFile(entry, Buffer.from(`${JSON.stringify(readRepoJson(repoDir, source), null, 2)}\n`, 'utf8'));
+    return [{ entry }];
+  };
+  const agents = packDocument(repo.agents, 'agents/agents.json');
+  const agentSkills = packDocument(repo.agentSkills, 'agents/skills.json');
+  const agentSkillScores = packDocument(repo.agentSkillScores, 'agents/skill-scores.json');
+  const agentEvents = packDocument(repo.agentEvents, 'agents/events.json');
+
   const staticAssets: NonNullable<PackageManifest['capabilities']['static_assets']> = [];
   for (const asset of repo.staticAssets ?? []) {
     const absPath = path.join(repoDir, asset.path);
@@ -231,6 +275,14 @@ async function main(): Promise<void> {
     const entry = `culture/${bundleId}.json`;
     zip.addFile(entry, Buffer.from(`${JSON.stringify(document, null, 2)}\n`, 'utf8'));
     cultureKeys.push(keys.bundleId ? { entry, bundleId: keys.bundleId } : { entry });
+  }
+
+  const navigationPatches: NonNullable<PackageManifest['capabilities']['navigation_patches']> = [];
+  for (const patch of repo.navigationPatches ?? []) {
+    const document = readRepoJson(repoDir, patch.source);
+    const entry = `platform/navigation-patches/${patch.navigationId}.json`;
+    zip.addFile(entry, Buffer.from(`${JSON.stringify(document, null, 2)}\n`, 'utf8'));
+    navigationPatches.push({ navigationId: patch.navigationId, entry });
   }
 
   const manifest: PackageManifest = {
@@ -253,7 +305,12 @@ async function main(): Promise<void> {
       install_hooks: [],
       ...(serverModules.length ? { server_modules: serverModules } : {}),
       ...(apiCatalog.length ? { api_catalog: apiCatalog } : {}),
+      ...(agents.length ? { agents } : {}),
+      ...(agentSkills.length ? { agent_skills: agentSkills } : {}),
+      ...(agentSkillScores.length ? { agent_skill_scores: agentSkillScores } : {}),
+      ...(agentEvents.length ? { agent_events: agentEvents } : {}),
       ...(cultureKeys.length ? { culture_keys: cultureKeys } : {}),
+      ...(navigationPatches.length ? { navigation_patches: navigationPatches } : {}),
       ...(repo.sessionContext?.length ? { session_context: repo.sessionContext } : {}),
       ...(() => {
         const publicUiModules = [...new Set([
@@ -276,7 +333,7 @@ async function main(): Promise<void> {
   }
 
   // The same check install runs: the catalog is valid and every operation meets the description bar.
-  const catalogCheck = checkPackageApiCatalogDescriptions(
+  const catalogCheck = checkPackageAssistantContent(
     repo.id,
     manifest,
     (entry) => zip.getEntry(entry)?.getData().toString('utf8') ?? null,

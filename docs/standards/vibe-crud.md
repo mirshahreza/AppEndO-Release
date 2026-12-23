@@ -18,10 +18,11 @@ If the user already described the CRUD (entity, columns, API), after retrieve ca
 
 ## Tool order
 
-1. `get_feature_graph({ pageKey: "client-components" })`
-2. `search_codebase` + `read_file` — similar layout/template
-3. **`draft_component_layout`** (single screen) **or** **`draft_application_scaffold`** (multi-page + shell + menu)
-4. Proposal → confirm → apply → **Designer handoff**
+1. `get_base_component_guide` — `query` per control, then `componentId` for the ones you use (same content as Studio → Base Components)
+2. `get_feature_graph({ pageKey: "client-components" })`
+3. `search_codebase` + `read_file` — similar layout/template
+4. **`draft_component_layout`** (single screen) **or** **`draft_application_scaffold`** (multi-page + shell + menu)
+5. Proposal → confirm → apply → **Designer handoff**
 
 ## UI rules (mandatory)
 

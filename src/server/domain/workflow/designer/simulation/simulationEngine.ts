@@ -27,7 +27,7 @@ import {
   resolveCapabilityProviderWithPackages as resolveCapabilityProvider,
 } from '../../actions/actionResolutionWithPackages';
 import type { ResolvedActionNodeBinding } from '../../publication/validationTypes';
-import type { ActionExecutorContext } from '../../actions/types';
+import type { ActionExecutionResult, ActionExecutorContext } from '../../actions/types';
 import { canExecuteLiveUnderSimulationPolicy } from './simulationFixtures';
 import type { WorkflowSimulationFixtureSet, NodeSimulationFixture, SimulationEvidenceEntry, SimulationExecutionResult, SimulationExecutionOutcome } from './simulationTypes';
 
@@ -125,6 +125,12 @@ const syntheticActionExecutorContext = (nodeKey: string, cursor: SimulationCurso
   writeTraceMetadata: () => {},
 });
 
+/** #203 — a simulation cannot wait for work that goes on elsewhere; such a step needs a fixture. */
+const finishedInSimulation = (nodeKey: string, result: ActionExecutionResult): Exclude<ActionExecutionResult, { status: 'WAITING' }> => {
+  if (result.status !== 'WAITING') return result;
+  throw new WorkflowDomainError('WF_SIM_MISSING_FIXTURE', `Node "${nodeKey}" waits for its result and needs a simulation fixture.`, { nodeKey });
+};
+
 type ProviderActionResolutionRef = Exclude<ActionResolutionRef, { type: 'INLINE_CODE' }>;
 
 /** Inline-code steps are never approved PURE Actions, so without a fixture they cannot be simulated. */
@@ -165,7 +171,7 @@ async function resolveActionOutcome(
       ? resolveExactProvider(actionRef.actionKey, actionRef.actionVersion, resolutionRef.providerId, resolutionRef.providerVersion)
       : resolveCapabilityProvider(actionRef.actionKey, actionRef.actionVersion, resolutionRef.requiredCapabilities, () => true).winner;
 
-  const result = await provider.executor.execute(syntheticActionExecutorContext(node.key, cursor), config, input);
+  const result = finishedInSimulation(node.key, await provider.executor.execute(syntheticActionExecutorContext(node.key, cursor), config, input));
   cursor.record({ type: 'ACTION_LIVE_PURE_EXECUTED', nodeKey: node.key, detail: { actionRef: actionRef as unknown as JsonValue, result: result as unknown as JsonValue } });
   return result;
 }
@@ -264,7 +270,7 @@ async function walk(model: WorkflowModel, actionBindings: readonly ResolvedActio
         for (let i = 0; i < items.length; i += 1) {
           const itemContext: EvaluationContext = { ...baseContext, currentItem: items[i], currentItemIndex: i };
           const itemInput = evaluateMapping(node.input, itemContext);
-          const result = await provider.executor.execute(syntheticActionExecutorContext(`${node.key}[${i}]`, cursor), config, itemInput);
+          const result = finishedInSimulation(node.key, await provider.executor.execute(syntheticActionExecutorContext(`${node.key}[${i}]`, cursor), config, itemInput));
           results.push(result.status === 'SUCCEEDED' ? { index: i, status: 'SUCCEEDED', output: result.output } : { index: i, status: 'FAILED', errorCode: result.errorCode, errorClass: result.errorClass, safeMessage: result.safeMessage });
         }
         cursor.record({ type: 'FOR_EACH_EXECUTED', nodeKey: node.key, detail: { totalItems: items.length, succeededCount: results.filter((r) => r.status === 'SUCCEEDED').length } });
@@ -335,7 +341,7 @@ async function walk(model: WorkflowModel, actionBindings: readonly ResolvedActio
           const itemContext: EvaluationContext = { ...baseContext, currentItem: previousOutput, currentItemIndex: i };
           if (!evaluateBooleanExpression(node.condition, itemContext)) break;
           const itemInput = evaluateMapping(node.input, itemContext);
-          const result = await provider.executor.execute(syntheticActionExecutorContext(`${node.key}[${i}]`, cursor), config, itemInput);
+          const result = finishedInSimulation(node.key, await provider.executor.execute(syntheticActionExecutorContext(`${node.key}[${i}]`, cursor), config, itemInput));
           if (result.status !== 'SUCCEEDED') {
             results.push({ index: i, status: 'FAILED', errorCode: result.errorCode, errorClass: result.errorClass, safeMessage: result.safeMessage });
             const errEdge = outgoingEdgesOf(model, node.key).find((e) => e.selector.type === 'ON_ERROR');

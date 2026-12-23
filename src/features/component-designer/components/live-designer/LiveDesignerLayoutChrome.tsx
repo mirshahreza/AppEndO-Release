@@ -1,6 +1,8 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { Plus } from 'lucide-react';
 import type { LayoutStructureHint, LayoutTrackAxis } from '../../../../domain/component-designer/layoutStructure';
+import { translateLayoutTrackLabel } from '../../utils/layoutTrackLabelKeys';
 import { cn } from '../../../../lib/utils';
 import type { LiveDesignerOutlineRect } from './liveDesignerHitTest';
 
@@ -18,6 +20,11 @@ export const LiveDesignerLayoutChrome: React.FC<LiveDesignerLayoutChromeProps> =
   hint,
   onAddTrack,
 }) => {
+  const t = useOptionalCultureT();
+  const trackLabel = (label: string, place: 'Above' | 'Below' | 'Before' | 'After') => (
+    t(`designer.live.track${place}`).replace('{action}', translateLayoutTrackLabel(label, t))
+  );
+
   const stop = (event: React.SyntheticEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -46,7 +53,7 @@ export const LiveDesignerLayoutChrome: React.FC<LiveDesignerLayoutChromeProps> =
           <button
             type="button"
             className={cn(CHIP_CLASS, 'absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2')}
-            aria-label={`${hint.addRowLabel} above`}
+            aria-label={trackLabel(hint.addRowLabel, 'Above')}
             onPointerDown={stop}
             onClick={add('row', 'before')}
           >
@@ -55,7 +62,7 @@ export const LiveDesignerLayoutChrome: React.FC<LiveDesignerLayoutChromeProps> =
           <button
             type="button"
             className={cn(CHIP_CLASS, 'absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2')}
-            aria-label={`${hint.addRowLabel} below`}
+            aria-label={trackLabel(hint.addRowLabel, 'Below')}
             onPointerDown={stop}
             onClick={add('row', 'after')}
           >
@@ -68,7 +75,7 @@ export const LiveDesignerLayoutChrome: React.FC<LiveDesignerLayoutChromeProps> =
           <button
             type="button"
             className={cn(CHIP_CLASS, 'absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2')}
-            aria-label={`${hint.addColumnLabel} before`}
+            aria-label={trackLabel(hint.addColumnLabel, 'Before')}
             onPointerDown={stop}
             onClick={add('column', 'before')}
           >
@@ -77,7 +84,7 @@ export const LiveDesignerLayoutChrome: React.FC<LiveDesignerLayoutChromeProps> =
           <button
             type="button"
             className={cn(CHIP_CLASS, 'absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2')}
-            aria-label={`${hint.addColumnLabel} after`}
+            aria-label={trackLabel(hint.addColumnLabel, 'After')}
             onPointerDown={stop}
             onClick={add('column', 'after')}
           >

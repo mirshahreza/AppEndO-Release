@@ -15,6 +15,8 @@ import { interpolateOperationsTemplate } from '../operations/operationsI18n';
 import { AppButton } from './AppButton';
 import { SPLIT_BUTTON_MENU_PANEL_FIXED_CLASS } from './AppSplitButton';
 import { CreateEditModalShell } from './CreateEditModalShell';
+import { useEscapeLayer } from './dialog/escapeLayers';
+import { useMenuFocus } from './useMenuFocus';
 import {
   DEFAULT_FIELD_FEEDBACK_PLACEMENT,
   FieldFeedbackShell,
@@ -183,6 +185,8 @@ const TreeRow: React.FC<TreeRowProps> = ({
         </button>
         <button
           type="button"
+          role="option"
+          aria-selected={isSelected}
           className="min-w-0 flex-1 truncate py-0.5 text-start"
           onClick={() => onSelect(node.id)}
         >
@@ -354,6 +358,8 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
     };
   }, [open]);
 
+  useEscapeLayer(open, () => setOpen(false));
+  useMenuFocus(open, rootRef, [panelRef]);
   useEffect(() => {
     if (!open) return undefined;
     const onPointerDown = (event: MouseEvent) => {
@@ -363,14 +369,9 @@ export const UiTreeSelect: React.FC<UiTreeSelectProps> = ({
       }
       setOpen(false);
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
     document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
     };
   }, [open]);
 

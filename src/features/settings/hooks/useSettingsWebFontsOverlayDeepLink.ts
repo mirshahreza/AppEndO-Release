@@ -6,6 +6,8 @@ import {
 } from '../lib/settingsWebFontsOverlay';
 
 type Args = {
+  /** False while the fonts load, so a link that names one waits for it. */
+  enabled: boolean;
   deleteTargetId: string | null;
   setDeleteTargetId: (id: string | null) => void;
   fontIds: string[];
@@ -24,5 +26,5 @@ export function useSettingsWebFontsOverlayDeepLink(args: Args): void {
     }
   }, [args.fontIds, args.setDeleteTargetId]);
 
-  useWorkspaceOverlayDeepLink({ enabled: true, activeToken, openFromUrl });
+  useWorkspaceOverlayDeepLink({ enabled: args.enabled, activeToken, openFromUrl });
 }

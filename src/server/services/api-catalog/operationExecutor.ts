@@ -27,8 +27,24 @@ import {
   type OperationRegistry,
   type RouteAccessChecker,
 } from './operationRegistry';
+import { isSecretOperationField, SECRET_NAME_PATTERN } from './operationSecrets';
 import { createRouteAccessChecker } from './routeAccess';
 import { dispatchInProcess, resolveDispatchIdentity, type DispatchIdentity } from './inProcessDispatch';
+import {
+  DelegatedGrantRefusedError,
+  grantRefusalFor,
+  grantRefusalMessage,
+  markDelegatedGrantUsed,
+  openCurrentRunGrant,
+  recordDelegatedGrantRefusal,
+  runMayWriteUnasked,
+  type OpenDelegatedGrant,
+} from '../ai/delegatedGrants.service';
+import { AGENT_STOPPED_MESSAGE, readActiveAgentStops, stopThatHolds } from '../ai/agentStopGate';
+import { mcpClientRefusalFor, McpClientRefusedError, openCurrentMcpClient, type OpenMcpClient } from '../ai/mcpClients.service';
+import { applyPreApproval } from '../ai/grantPreApproval';
+import { currentRunAttribution } from '../../../core/ai/agent/runAttribution';
+import type { DelegatedGrantRefusal } from '../../../shared/api/contracts/ai/delegatedGrant';
 import { searchOperations } from './operationSearch';
 import {
   operationSourceForAudience,
@@ -52,7 +68,6 @@ export const OPERATION_RESULT_MAX_CHARS = 20_000;
 /** #31 decision 26 — run_operation / offer_form on a Studio-only operation from a product portal. */
 const STUDIO_ONLY_OPERATION_MESSAGE = 'This operation is for Studio and is not available in this portal.';
 
-const SECRET_NAME_PATTERN = /pass(word)?|secret|token|api[-_]?key|credential/i;
 const REDACTED = '***';
 
 export type OperationCaller = {
@@ -72,11 +87,34 @@ export type OperationExecutorDeps = {
   canAccessRoute: RouteAccessChecker;
   resolveIdentity: (actorUserId: number | undefined) => DispatchIdentity | null;
   dispatch: (identity: DispatchIdentity, request: DispatchRequest) => Promise<DispatchResponse>;
+  /**
+   * #243 — the grant of the background run this call belongs to, read again for every call; null
+   * for a run without one. A run with a grant acts only through it, whatever request is around.
+   */
+  openGrant?: (actorUserId: number | undefined) => Promise<OpenDelegatedGrant | null>;
+  /** #203 — the outside program this call belongs to, read again for every call; null for any other call. */
+  openMcpClient?: () => Promise<OpenMcpClient | null>;
+  onGrantUsed?: (grantId: string) => Promise<void>;
+  /**
+   * #243 — writes this run may still do under the grant without asking; `reserve` takes one.
+   * Left out, every write asks.
+   */
+  unaskedWrites?: (grantId: string, reserve: boolean) => Promise<boolean>;
+  onGrantRefused?: (grantId: string, reason: DelegatedGrantRefusal, actorUserId: number | undefined, operationId?: string) => Promise<void>;
   writeCallLog: (row: Parameters<typeof apiCatalogRepository.insertCallLog>[0]) => Promise<void>;
   /** #582 — quotas and idempotency keys. Left out, neither applies. */
   limits?: CallLimits;
+  /** #203 — whether an emergency stop holds this operation for this user. Read for every call. */
+  isStopped?: (operationId: string, actorUserId: number | undefined) => Promise<boolean>;
   /** #31 — the page or form each operation comes from. Left out, only an operation's own `source` shows. */
   loadSources?: () => Promise<OperationSourceIndex>;
+};
+
+/** What an operation takes, in one line: a caller that guessed can correct itself without a new search. */
+const acceptedArguments = ({ input }: OperationDefinition): string => {
+  const fields = Object.entries(input.properties)
+    .map(([name, field]) => `${name} (${field.type}${input.required?.includes(name) ? ', required' : ''})`);
+  return fields.length > 0 ? `It takes only: ${fields.join(', ')}.` : 'It takes no arguments: send {}.';
 };
 
 export type RunOperationOptions = {
@@ -89,7 +127,7 @@ export type RunOperationResult =
   | {
     ok: false;
     operationId: string;
-    error: 'unknown_operation' | 'refused' | 'invalid_arguments' | 'read_only_mode' | 'approval_required' | 'no_identity' | 'request_failed'
+    error: 'unknown_operation' | 'refused' | 'invalid_arguments' | 'read_only_mode' | 'approval_required' | 'no_identity' | 'grant_refused' | 'program_refused' | 'stopped' | 'request_failed'
       | 'quota_exceeded' | 'invalid_idempotency_key' | 'idempotency_conflict' | 'idempotency_in_progress';
     message: string;
     statusCode?: number;
@@ -117,13 +155,9 @@ export type OfferFormResult =
   | { ok: true; offer: EndoFormOffer }
   | { ok: false; error: 'unknown_operation' | 'refused' | 'no_form'; message: string };
 
-const isSecretField = (name: string, operation: OperationDefinition): boolean => (
-  SECRET_NAME_PATTERN.test(name) || (operation.secretFields ?? []).includes(name)
-);
-
 export const redactArguments = (operation: OperationDefinition, args: Record<string, unknown>): Record<string, unknown> => {
   const output: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(args)) output[key] = isSecretField(key, operation) ? REDACTED : value;
+  for (const [key, value] of Object.entries(args)) output[key] = isSecretOperationField(key, operation) ? REDACTED : value;
   return output;
 };
 
@@ -153,7 +187,7 @@ export const buildApprovalForm = (
   const values: Record<string, unknown> = {};
   for (const [name, property] of Object.entries(operation.input.properties)) {
     if (property.type === 'array' || property.type === 'object') continue;
-    const secret = isSecretField(name, operation);
+    const secret = isSecretOperationField(name, operation);
     fields.push({
       name,
       type: property.type,
@@ -228,12 +262,48 @@ const errorMessageOf = (body: unknown): string => {
   return typeof body === 'string' && body ? body.slice(0, 500) : 'The request failed.';
 };
 
+const preApprovedArguments = (grant: OpenDelegatedGrant, operationId: string, args: Record<string, unknown>) => {
+  const allowed = grant.grant.operations.find((item) => item.operationId === operationId);
+  return allowed ? applyPreApproval(allowed, args) : null;
+};
+
 export const createOperationExecutor = (deps: OperationExecutorDeps) => {
-  const visibleOperations = async (caller: OperationCaller): Promise<Array<{ operation: OperationDefinition; risk: OperationRisk }>> => {
+  type GrantedCaller = {
+    caller: OperationCaller;
+    grant: OpenDelegatedGrant | null;
+    refused?: DelegatedGrantRefusal;
+    program?: OpenMcpClient;
+    programRefused?: string;
+  };
+
+  /**
+   * #243 — under a grant, the caller is the grant's user as they are now, not who the run says.
+   * #203 — the same for an outside program: the caller is the user of its key, as they are now.
+   */
+  const underGrant = async (caller: OperationCaller): Promise<GrantedCaller> => {
+    try {
+      const program = await deps.openMcpClient?.() ?? null;
+      if (program) {
+        return { caller: { ...caller, principal: program.principal, actorUserId: program.ownerUserId, audience: program.audience }, grant: null, program };
+      }
+      const grant = await deps.openGrant?.(caller.actorUserId) ?? null;
+      return { caller: grant ? { ...caller, principal: grant.principal } : caller, grant };
+    } catch (error) {
+      if (error instanceof DelegatedGrantRefusedError) return { caller, grant: null, refused: error.reason };
+      if (error instanceof McpClientRefusedError) return { caller, grant: null, programRefused: error.message };
+      throw error;
+    }
+  };
+
+  const visibleOperations = async (rawCaller: OperationCaller): Promise<Array<{ operation: OperationDefinition; risk: OperationRisk }>> => {
+    const { caller, grant, refused, program, programRefused } = await underGrant(rawCaller);
+    if (refused || programRefused) return [];
     const [catalogState, overrides] = await Promise.all([deps.loadCatalogState(), deps.loadOverrides()]);
     const visible: Array<{ operation: OperationDefinition; risk: OperationRisk }> = [];
     for (const operation of deps.registry.list()) {
       const override = overrides.get(operation.id);
+      if (grant && grantRefusalFor(grant.grant, operation, effectiveRisk(operation, override))) continue;
+      if (program && mcpClientRefusalFor(program, operation, effectiveRisk(operation, override))) continue;
       const check = await checkOperationVisibility({
         operation, principal: caller.principal, catalogState, override, canAccessRoute: deps.canAccessRoute,
       });
@@ -263,16 +333,16 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
   const run = async (
     operationId: string,
     rawArgs: unknown,
-    caller: OperationCaller,
+    rawCaller: OperationCaller,
     options: RunOperationOptions = {},
   ): Promise<RunOperationResult> => {
     const started = Date.now();
+    const { caller, grant, refused, program, programRefused } = await underGrant(rawCaller);
     const operation = deps.registry.get(operationId);
     if (!operation) {
       return { ok: false, operationId, error: 'unknown_operation', message: 'No such operation. Use find_operations first.' };
     }
-    const args = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs as Record<string, unknown> : {};
-    const redactedArgs = JSON.stringify(redactArguments(operation, args));
+    let args = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs as Record<string, unknown> : {};
     let approval: ApiCatalogCallApproval = 'none';
 
     const log = async (outcome: ApiCatalogCallOutcome, statusCode: number | null) => {
@@ -282,16 +352,39 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
           userId: caller.actorUserId,
           chatSessionId: caller.chatSessionId ?? null,
           operationId,
-          argsRedacted: redactedArgs,
+          argsRedacted: JSON.stringify(redactArguments(operation, args)),
           approval,
           outcome,
           statusCode,
           durationMs: Date.now() - started,
+          grantId: currentRunAttribution()?.grantId ?? null,
+          mcpClientId: currentRunAttribution()?.mcpClientId ?? null,
         });
       } catch (error) {
         console.warn('[api-catalog] call log write failed:', error instanceof Error ? error.message : error);
       }
     };
+
+    const refuseByGrant = async (reason: DelegatedGrantRefusal): Promise<RunOperationResult> => {
+      await log('refused', null);
+      const grantId = currentRunAttribution()?.grantId;
+      if (grantId) {
+        await deps.onGrantRefused?.(grantId, reason, caller.actorUserId, operationId).catch((error: unknown) => {
+          console.warn('[api-catalog] grant refusal event failed:', error instanceof Error ? error.message : error);
+        });
+      }
+      return { ok: false, operationId, error: 'grant_refused', message: grantRefusalMessage(reason), details: { reason } };
+    };
+    const refuseProgram = async (message: string): Promise<RunOperationResult> => {
+      await log('refused', null);
+      return { ok: false, operationId, error: 'program_refused', message };
+    };
+    if (programRefused) return refuseProgram(programRefused);
+    if (await deps.isStopped?.(operationId, caller.actorUserId)) {
+      await log('refused', null);
+      return { ok: false, operationId, error: 'stopped', message: AGENT_STOPPED_MESSAGE };
+    }
+    if (refused) return refuseByGrant(refused);
 
     if (!operationVisibleToAudience(operation, caller.audience)) {
       await log('refused', null);
@@ -300,6 +393,11 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
 
     const [catalogState, overrides] = await Promise.all([deps.loadCatalogState(), deps.loadOverrides()]);
     const override = overrides.get(operation.id);
+    const notCovered = grant ? grantRefusalFor(grant.grant, operation, effectiveRisk(operation, override)) : null;
+    if (notCovered) return refuseByGrant(notCovered);
+    // #243 — a call within the user's pre-approval runs with the values they fixed, without asking.
+    const preApproved = grant ? preApprovedArguments(grant, operation.id, args) : null;
+    if (preApproved) args = preApproved;
     const visibility = await checkOperationVisibility({
       operation, principal: caller.principal, catalogState, override, canAccessRoute: deps.canAccessRoute,
     });
@@ -319,10 +417,12 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
     const validation = validateJsonSchema(operation.input, args);
     if (!validation.valid) {
       await log('refused', null);
-      return { ok: false, operationId, error: 'invalid_arguments', message: 'The arguments do not match the operation input.', details: validation.errors };
+      return { ok: false, operationId, error: 'invalid_arguments', message: `The arguments do not match the operation input. ${acceptedArguments(operation)}`, details: validation.errors };
     }
 
     const risk = effectiveRisk(operation, override);
+    const programMayNot = program ? mcpClientRefusalFor(program, operation, risk) : null;
+    if (programMayNot) return refuseProgram(programMayNot);
     if (risk !== 'read' && caller.readOnly) {
       await log('refused', null);
       return { ok: false, operationId, error: 'read_only_mode', message: 'Ask mode runs read operations only. Switch to Agent mode.' };
@@ -401,23 +501,28 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
     }
 
     // #31 — a write or sensitive call runs only as a call the user approved (`approvalAsk` asked
-    // before it ran; the run waited for the decision).
+    // before it ran; the run waited for the decision). #203 — a key that may write is that approval,
+    // given ahead for what `mcpClientRefusalFor` lets through.
     if (risk !== 'read') {
-      if (!isApprovedToolCall()) {
+      const unasked = program !== undefined
+        || (!isApprovedToolCall() && preApproved !== null && await deps.unaskedWrites?.(grant!.grant.id, true) === true);
+      if (!unasked && !isApprovedToolCall()) {
         approval = 'denied';
         await releaseKey();
         await log('refused', null);
         return { ok: false, operationId, error: 'approval_required', message: APPROVAL_REQUIRED_SUMMARY };
       }
-      approval = 'approved';
+      approval = unasked ? 'pre_approved' : 'approved';
     }
 
-    const identity = deps.resolveIdentity(caller.actorUserId);
+    const identity = program ? program.identity() : grant ? grant.identity() : deps.resolveIdentity(caller.actorUserId);
     if (!identity) {
       await releaseKey();
       await log('refused', null);
       return { ok: false, operationId, error: 'no_identity', message: 'Operations run only inside a signed-in chat.' };
     }
+
+    if (grant) await deps.onGrantUsed?.(grant.grant.id);
 
     try {
       const response = await runOperation(operation, args, { dispatch: (request) => deps.dispatch(identity, request) });
@@ -457,10 +562,14 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
    * model's arguments; arguments that lack only required fields ask the user to fill them in, for
    * read operations too.
    */
-  const approvalAsk = async (operationId: string, rawArgs: unknown, caller: OperationCaller): Promise<EndoApprovalAsk | null> => {
+  const approvalAsk = async (operationId: string, rawArgs: unknown, rawCaller: OperationCaller): Promise<EndoApprovalAsk | null> => {
+    const { caller, grant, refused, program, programRefused } = await underGrant(rawCaller);
+    // #203 — an outside program has nobody to ask: `run` decides.
+    if (refused || program || programRefused) return null;
     const operation = deps.registry.get(operationId);
     if (!operation || !operationVisibleToAudience(operation, caller.audience)) return null;
-    const args = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs as Record<string, unknown> : {};
+    if (await deps.isStopped?.(operationId, caller.actorUserId)) return null;
+    let args = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs as Record<string, unknown> : {};
     const [catalogState, overrides] = await Promise.all([deps.loadCatalogState(), deps.loadOverrides()]);
     const override = overrides.get(operation.id);
     const visibility = await checkOperationVisibility({
@@ -468,7 +577,15 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
     });
     if (!visibility.visible) return null;
     const risk = effectiveRisk(operation, override);
+    // #243 — nothing to ask about what the grant does not cover: `run` refuses it.
+    if (grant && grantRefusalFor(grant.grant, operation, risk)) return null;
     if (risk !== 'read' && caller.readOnly) return null;
+    // #243 — within the pre-approval nothing is asked, until the run has used up its unasked writes.
+    const preApproved = grant && risk !== 'read' ? preApprovedArguments(grant, operation.id, args) : null;
+    if (preApproved) {
+      args = preApproved;
+      if (validateJsonSchema(operation.input, args).valid && await deps.unaskedWrites?.(grant!.grant.id, false) === true) return null;
+    }
     let missing: string[] = [];
     if (!validateJsonSchema(operation.input, args).valid) {
       // Only missing required fields can be asked for; any other mistake is refused by `run`.
@@ -530,7 +647,7 @@ export const createOperationExecutor = (deps: OperationExecutorDeps) => {
     const args = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs as Record<string, unknown> : {};
     const values: Record<string, unknown> = {};
     for (const name of Object.keys(operation.input.properties)) {
-      if (args[name] !== undefined && !isSecretField(name, operation)) values[name] = args[name];
+      if (args[name] !== undefined && !isSecretOperationField(name, operation)) values[name] = args[name];
     }
     return {
       ok: true,
@@ -601,8 +718,14 @@ export const getOperationExecutor = (isLayerEnabled: () => boolean): OperationEx
       canAccessRoute: createRouteAccessChecker(),
       resolveIdentity: (actorUserId) => resolveDispatchIdentity(actorUserId),
       dispatch: (identity, request) => dispatchInProcess(identity, request),
+      openGrant: openCurrentRunGrant,
+      openMcpClient: openCurrentMcpClient,
+      onGrantUsed: markDelegatedGrantUsed,
+      unaskedWrites: runMayWriteUnasked,
+      onGrantRefused: recordDelegatedGrantRefusal,
       writeCallLog: (row) => apiCatalogRepository.insertCallLog(row),
       limits: getCallLimits(),
+      isStopped: async (operationId, userId) => stopThatHolds(await readActiveAgentStops(), { userId, operationIds: [operationId] }) !== null,
       loadSources: loadOperationSourceIndex,
     });
   }

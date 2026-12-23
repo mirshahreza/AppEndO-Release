@@ -10,9 +10,9 @@ import { BuiltInBadge, CatalogSystemTagBadge, CatalogSystemTagDot } from '../Cat
 describe('CatalogSystemTagBadge', () => {
   it('renders the builtin catalog chip chrome and label', () => {
     render(<BuiltInBadge />);
-    const badge = screen.getByText('builtin');
+    const badge = screen.getByText('Built-in');
     expect(badge).toHaveClass('border-amber-200', 'bg-amber-50', 'text-amber-800');
-    expect(badge).toHaveClass('rounded', 'text-[10px]', 'font-bold', 'uppercase');
+    expect(badge).toHaveClass('rounded', 'text-xs', 'font-semibold', 'uppercase');
   });
 
   it('falls back to custom chrome for unknown tags', () => {

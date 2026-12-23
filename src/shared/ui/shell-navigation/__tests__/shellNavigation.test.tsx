@@ -4,6 +4,7 @@
 import * as React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_LIST_SEARCH_DEBOUNCE_MS } from '../../../lib/useDebouncedValue';
 import * as ShellNavigation from '..';
 import {
   ShellMobileDrawerNavigation,
@@ -201,6 +202,8 @@ describe('navigation search', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Search navigation' }), {
       target: { value: 'users' },
     });
+    // The search box debounces typing, then the filter debounces its result.
+    act(() => vi.advanceTimersByTime(DEFAULT_LIST_SEARCH_DEBOUNCE_MS));
     act(() => vi.advanceTimersByTime(150));
     expect(onFilteredGroupsChange).toHaveBeenLastCalledWith([
       expect.objectContaining({

@@ -4,8 +4,8 @@ import { formatDisplayDateYmd, formatGridDateForCalendar } from '../gridDateForm
 describe('formatDisplayDateYmd', () => {
   it('formats ISO timestamps as Gregorian YYYY-MM-DD (UTC)', () => {
     expect(formatDisplayDateYmd('2026-06-15T14:30:00.000Z')).toBe('2026-06-15');
-    expect(formatDisplayDateYmd(null)).toBe('-');
-    expect(formatDisplayDateYmd('invalid')).toBe('-');
+    expect(formatDisplayDateYmd(null)).toBe('—');
+    expect(formatDisplayDateYmd('invalid')).toBe('—');
   });
 });
 
@@ -25,8 +25,8 @@ describe('formatGridDateForCalendar', () => {
   });
 
   it('returns dash for empty or invalid values', () => {
-    expect(formatGridDateForCalendar(null, 'jalali')).toBe('-');
-    expect(formatGridDateForCalendar(undefined, 'gregorian')).toBe('-');
-    expect(formatGridDateForCalendar('invalid', 'gregorian')).toBe('-');
+    expect(formatGridDateForCalendar(null, 'jalali')).toBe('—');
+    expect(formatGridDateForCalendar(undefined, 'gregorian')).toBe('—');
+    expect(formatGridDateForCalendar('invalid', 'gregorian')).toBe('—');
   });
 });

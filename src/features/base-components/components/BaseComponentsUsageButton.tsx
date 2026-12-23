@@ -17,7 +17,7 @@ export const BaseComponentsUsageButton: React.FC<{ sectionId: string; sectionLab
     <>
       <AppButton intent="utility" size="sm" onClick={() => setOpen(true)} aria-label={`Usage rules for ${sectionLabel}`}>
         <BookOpenCheck className="h-3.5 w-3.5" />
-        Usage
+        <span className="max-sm:hidden">Usage</span>
       </AppButton>
       {open ? (
         <AppDialogShell size="2xl" onClose={close} onBackdropClick={close} ariaLabel={`Usage — ${sectionLabel}`} shellDirection="ltr">

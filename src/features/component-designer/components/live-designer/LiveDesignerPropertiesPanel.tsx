@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { Plus, SlidersHorizontal } from 'lucide-react';
 import {
   isChartNode,
@@ -99,6 +100,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
   viewportPreset = 'desktop',
   showShellLayout = false,
 }) => {
+  const t = useOptionalCultureT();
   const [fieldSearchQuery, setFieldSearchQuery] = React.useState('');
   const [expandedSectionId, setExpandedSectionId] = React.useState<AccordionSectionId | null>(() => {
     const prefs = readLiveDesignerPropertiesAccordionPrefs();
@@ -299,11 +301,11 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
     && sectionMatchesSearch(advancedSection),
   );
   const showBehavior = hasBehaviorTargets && (
-    !searchNeedle || 'behavior'.includes(searchNeedle) || 'event'.includes(searchNeedle) || 'interaction'.includes(searchNeedle)
+    !searchNeedle || t('designer.inspector.section.behavior').toLowerCase().includes(searchNeedle) || 'behavior'.includes(searchNeedle) || 'event'.includes(searchNeedle) || 'interaction'.includes(searchNeedle)
   );
   const showData = !searchNeedle || 'data'.includes(searchNeedle) || 'binding'.includes(searchNeedle) || 'connection'.includes(searchNeedle);
   const showConditionals = Boolean(node) && (
-    !searchNeedle || 'condition'.includes(searchNeedle) || 'visibility'.includes(searchNeedle)
+    !searchNeedle || t('designer.inspector.section.visibility').toLowerCase().includes(searchNeedle) || 'condition'.includes(searchNeedle) || 'visibility'.includes(searchNeedle)
   );
   // Document-scoped panels only when nothing is selected — they are not element properties.
   const showDocumentPanels = !node && (
@@ -459,9 +461,9 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
       data-testid="live-designer-properties-panel"
     >
       <LiveDesignerDockPanelHeader
-        title="Properties"
+        title={t('designer.inspector.title')}
         titleIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
-        closeAriaLabel="Close properties"
+        closeAriaLabel={t('designer.inspector.closeAria')}
         onClose={onClose}
         {...pageGuideLocalProps(
           PAGE_GUIDE_EN['pageGuide.page.properties.title'],
@@ -474,8 +476,8 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
         <AppSearchBox
           value={fieldSearchQuery}
           onChange={setFieldSearchQuery}
-          placeholder="fields…"
-          ariaLabel="Search inspector fields"
+          placeholder={t('designer.inspector.searchPlaceholder')}
+          ariaLabel={t('designer.inspector.searchAria')}
           className="!min-h-0 w-full gap-1.5 px-2 py-1 [&>svg:first-child]:h-3 [&>svg:first-child]:w-3"
         />
       </div>
@@ -524,7 +526,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showContent && contentSection
                 ? renderAccordionSection(
                   'content',
-                  contentSection.title,
+                  t('designer.inspector.section.content'),
                   (
                     <InspectorPropFields
                       key={`content:${node.id}`}
@@ -543,7 +545,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showStyle && styleSection
                 ? renderAccordionSection(
                   'style',
-                  styleSection.title,
+                  t('designer.inspector.section.style'),
                   (
                     <InspectorPropFields
                       key={`style:${node.id}`}
@@ -563,7 +565,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showBehavior
                 ? renderAccordionSection(
                   'behavior',
-                  'Behavior',
+                  t('designer.inspector.section.behavior'),
                   (
                     <InspectorInteractionsSection
                       key={`interactions:${node.id}`}
@@ -581,7 +583,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showConditionals
                 ? renderAccordionSection(
                   'visibility',
-                  'Visibility',
+                  t('designer.inspector.section.visibility'),
                   (
                     <InspectorConditionalsPanel
                       key={`conditionals:${node.id}`}
@@ -596,7 +598,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showData && hasDataRegion
                 ? renderAccordionSection(
                   'data-region',
-                  'Form Data Connection',
+                  t('designer.inspector.section.formDataConnection'),
                   (
                     <>
                       {resolveInspectorSectionHelp('data-region') ? (
@@ -620,7 +622,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showData && hasDataGrid
                 ? renderAccordionSection(
                   'data-grid',
-                  'Grid Data Connection',
+                  t('designer.inspector.section.gridDataConnection'),
                   (
                     <InspectorGridBindingPanel
                       key={`grid-binding:${node.id}`}
@@ -637,7 +639,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showData && hasDataRepeater
                 ? renderAccordionSection(
                   'data-repeater',
-                  'Repeater Data Connection',
+                  t('designer.inspector.section.repeaterDataConnection'),
                   (
                     <InspectorRepeaterBindingPanel
                       key={`repeater-binding:${node.id}`}
@@ -654,7 +656,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showData && hasDataChart
                 ? renderAccordionSection(
                   'data-chart',
-                  'Chart Data Connection',
+                  t('designer.inspector.section.chartDataConnection'),
                   (
                     <InspectorChartBindingPanel
                       key={`chart-binding:${node.id}`}
@@ -671,7 +673,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showData && hasDataViz
                 ? renderAccordionSection(
                   'data-viz',
-                  'Widget Data Connection',
+                  t('designer.inspector.section.widgetDataConnection'),
                   (
                     <InspectorVizBindingPanel
                       key={`viz-binding:${node.id}`}
@@ -688,7 +690,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showData && hasDataDualMode
                 ? renderAccordionSection(
                   'data-dual-mode',
-                  'Content Data Mode',
+                  t('designer.inspector.section.contentDataMode'),
                   (
                     <InspectorDualModeDataPanel
                       key={`dual-mode:${node.id}`}
@@ -705,7 +707,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showAdvanced && advancedSection
                 ? renderAccordionSection(
                   'advanced',
-                  advancedSection.title,
+                  t('designer.inspector.section.advanced'),
                   (
                     <InspectorPropFields
                       key={`advanced:${node.id}`}
@@ -724,12 +726,12 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showNodeBinding
                 ? renderAccordionSection(
                   'node-binding',
-                  `Node Binding (${nodeBindingEntries.length})`,
+                  `${t('designer.inspector.section.nodeBinding')} (${nodeBindingEntries.length})`,
                   (
                     <>
                       <div className="flex items-start justify-between gap-2">
                         <p className={`${INSPECTOR_TEXT_XS} leading-relaxed text-slate-500`}>
-                          Raw per-node binding AST. Prefer fx toggles on fields and the Interactions panel for declarative setup.
+                          {t('designer.inspector.nodeBindingHint')}
                         </p>
                         {resolveInspectorSectionHelp('node-binding') ? (
                           <InspectorFieldHelpLink help={resolveInspectorSectionHelp('node-binding')!} />
@@ -751,7 +753,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
                           }
                         >
                           <Plus className="mr-0.5 h-3 w-3" strokeWidth={2} />
-                          Add
+                          {t('designer.inspector.propsOverride.add')}
                         </AppButton>
                       </div>
                       {nodeBindingEntries.map(([bindingKey, definition]) => (
@@ -772,7 +774,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showDashboardWidget
                 ? renderAccordionSection(
                   'dashboard-widget',
-                  'Dashboard widget',
+                  t('designer.inspector.section.dashboardWidget'),
                   (
                     <InspectorDashboardWidgetPanel
                       document={document}
@@ -790,7 +792,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
               {showShellLayout
                 ? renderAccordionSection(
                   'shell-layout',
-                  'Shell layout',
+                  t('designer.inspector.section.shellLayout'),
                   (
                     <LiveDesignerShellLayoutPropertiesSection
                       document={document}
@@ -802,7 +804,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
 
               {renderAccordionSection(
                 'access-control',
-                'Access Control',
+                t('designer.inspector.section.accessControl'),
                 (
                   <DesignerInspectorRouteGuardPanel
                     document={document}
@@ -813,7 +815,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
 
               {renderAccordionSection(
                 'data-resources',
-                'Data Resources',
+                t('designer.inspector.section.dataResources'),
                 (
                   <InspectorSharedComponentsPanel
                     bindingDefinitions={bindingDefinitions}
@@ -824,7 +826,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
 
               {renderAccordionSection(
                 'global-store',
-                'Global State Store',
+                t('designer.inspector.section.globalStateStore'),
                 (
                   <InspectorStorePanel
                     bindingDefinitions={bindingDefinitions}
@@ -836,7 +838,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
 
               {renderAccordionSection(
                 'binding-definitions',
-                'Binding Definitions',
+                t('designer.inspector.section.bindingDefinitions'),
                 (
                   <>
                     <div className="flex items-center justify-between gap-2">
@@ -855,13 +857,13 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
                           })
                         }
                       >
-                        Add Definition
+                        {t('designer.inspector.bindingDefinitions.add')}
                       </AppButton>
                     </div>
                     {Object.keys(documentBindingDefinitions).length === 0 ? (
                       <InspectorBindingEmptyState
-                        title="No document bindings yet"
-                        description="Add shared data sources such as API refs or expressions used by multiple nodes."
+                        title={t('designer.inspector.bindingDefinitions.emptyTitle')}
+                        description={t('designer.inspector.bindingDefinitions.emptyDescription')}
                       />
                     ) : (
                       (Object.entries(documentBindingDefinitions) as Array<[string, DesignerBindingDefinition]>).map(([bindingKey, definition]) => (
@@ -881,7 +883,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
 
               {renderAccordionSection(
                 'dashboard-domain',
-                'Dashboard Domain',
+                t('designer.inspector.section.dashboardDomain'),
                 (
                   <InspectorDashboardDomainPanel
                     document={document}
@@ -894,7 +896,7 @@ export const LiveDesignerPropertiesPanel: React.FC<LiveDesignerPropertiesPanelPr
 
           {visibleSectionIds.length === 0 ? (
             <p className={`px-3 py-4 ${INSPECTOR_TEXT_XS} text-slate-400`}>
-              No properties match “{fieldSearchQuery.trim()}”.
+              {t('designer.inspector.noMatch').replace('{query}', fieldSearchQuery.trim())}
             </p>
           ) : null}
         </div>

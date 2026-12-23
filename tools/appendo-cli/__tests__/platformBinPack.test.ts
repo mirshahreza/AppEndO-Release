@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { computePackageArtifactHashFromZip } from '../../../src/core/packages/packageArtifactHash';
 import { validateManifest } from '../../../src/core/packages/PackageManifestValidator';
+import { stagePlatformAgentKit } from '../src/publishPlatform';
 
 const repoRoot = path.resolve(__dirname, '../../..');
 const bin = path.join(repoRoot, 'tools/platform-package/bin/appendo-platform.mjs');
@@ -155,6 +156,16 @@ describe('appendo-platform pack dbObjects (#111)', () => {
 });
 
 describe('appendo-platform pack public UI modules', () => {
+  // A package with uiPages needs the UI check the tarball carries (#116). The stage sits inside the repo, so it finds
+  // esbuild and typescript as the installed platform does.
+  const stage = fs.mkdtempSync(path.join(repoRoot, 'tools/platform-package/.stage-'));
+  const stagedBin = path.join(stage, 'bin/appendo-platform.mjs');
+  beforeAll(async () => {
+    fs.cpSync(path.dirname(bin), path.dirname(stagedBin), { recursive: true });
+    await stagePlatformAgentKit(repoRoot, stage, '1.0.0');
+  }, 60_000);
+  afterAll(() => fs.rmSync(stage, { recursive: true, force: true }));
+
   it('lists uiPages with surface public and publicUiModules in public_ui_modules, and refuses an unknown key', () => {
     const pkg = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-pack-public-'));
     const repo = {
@@ -174,14 +185,14 @@ describe('appendo-platform pack public UI modules', () => {
       write(path.join(pkg, `ui/${name}.tsx`), `export default function ${name}() { return null; }\n`);
     }
 
-    const ok = spawnSync(process.execPath, [bin, 'pack', '--package', pkg], { encoding: 'utf8' });
+    const ok = spawnSync(process.execPath, [stagedBin, 'pack', '--package', pkg], { encoding: 'utf8' });
     expect(ok.status, ok.stderr).toBe(0);
     const manifest = JSON.parse(new AdmZip(path.join(pkg, 'dist/demo-1.0.0.zip')).readAsText('package.json'));
     expect(validateManifest(manifest).errors).toEqual([]);
     expect(manifest.capabilities.public_ui_modules).toEqual(['demo-catalog', 'demo-item']);
 
     write(path.join(pkg, 'appendo.package.json'), JSON.stringify({ ...repo, publicUiModules: ['demo-missing'] }));
-    const bad = spawnSync(process.execPath, [bin, 'pack', '--package', pkg], { encoding: 'utf8' });
+    const bad = spawnSync(process.execPath, [stagedBin, 'pack', '--package', pkg], { encoding: 'utf8' });
     expect(bad.status).not.toBe(0);
     expect(bad.stderr).toContain('demo-missing');
     fs.rmSync(pkg, { recursive: true, force: true });

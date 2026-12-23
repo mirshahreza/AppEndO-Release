@@ -46,7 +46,7 @@ const NavSectionGroup: React.FC<{
   return (
     <div className="space-y-0.5">
       <div className="flex items-center gap-0.5 px-2 pt-1">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{title}</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</p>
         <SettingsNavScopeHint hint={hint} label={title} />
       </div>
       {sections.map((sec) => {
@@ -66,7 +66,7 @@ const NavSectionGroup: React.FC<{
               )}
             >
               <SettingsSectionIcon sectionId={sec.id} />
-              <span className="truncate">{sectionLabel(sec.id)}</span>
+              <span className="truncate" title={sectionLabel(sec.id)}>{sectionLabel(sec.id)}</span>
             </NavLink>
           </React.Fragment>
         );

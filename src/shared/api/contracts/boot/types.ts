@@ -6,6 +6,7 @@ import type { PlatformWebFontsResponse } from '../platform/webFonts';
 import type { PwaSettings } from '../settings/pwa';
 import type { FeedbackBootPolicy } from '../feedback/types';
 import type { PlatformRouteLoadingConfig } from '../routeLoading/schema';
+import type { PlatformStudioToolsConfig } from '../studioTools/config';
 import type {
   PackagePersonalShortcut,
   PackagePublicPage,
@@ -34,4 +35,5 @@ export type AppBootResponse = {
   webFonts: PlatformWebFontsResponse['fonts'];
   feedbackPolicy: FeedbackBootPolicy;
   routeLoading: PlatformRouteLoadingConfig;
+  studioTools: PlatformStudioToolsConfig;
 };

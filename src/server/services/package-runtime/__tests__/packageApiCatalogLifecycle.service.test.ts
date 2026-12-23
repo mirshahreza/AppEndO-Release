@@ -113,6 +113,8 @@ describe('packageApiCatalogLifecycle.service', () => {
     resetApiCatalogModelsForTests();
     holder.sequelize = new Sequelize({ dialect: 'sqlite', storage: ':memory:', logging: false });
     await ensureApiCatalogTables(holder.sequelize);
+    const { getAgentOverrideModel } = await import('../../../domain/ai/agentOverrideSequelizeModels');
+    await getAgentOverrideModel(holder.sequelize).sync();
   });
 
   afterEach(async () => {
@@ -149,6 +151,47 @@ describe('packageApiCatalogLifecycle.service', () => {
     const after = await apiCatalogRepository.listCatalogs();
     expect(after.some((row) => row.id === packageId)).toBe(false);
     expect(operationRegistry.get(`${packageId}.echo`)).toBeUndefined();
+  });
+
+  it('#242 — registers the skills of the package, replaces them on upgrade and removes them with it', async () => {
+    const { syncPackageApiCatalogFromInstall, removePackageApiCatalog, checkPackageApiCatalogBeforeInstall } = await import('../packageApiCatalogLifecycle.service');
+    const { agentRegistry } = await import('../../../../core/ai/agents/agentRegistry');
+    const operationId = `${packageId}.echo`;
+    const skill = {
+      id: `${packageId}.checks.echo`,
+      version: 1,
+      titleKey,
+      examplesKey,
+      summary: 'Checks the demo.',
+      purpose: 'Use when the user wants to know that the demo works.',
+      input: { type: 'object', properties: {}, additionalProperties: false },
+      instructions: 'Run the echo and say what came back.',
+      operations: [operationId],
+      runModes: ['chat'],
+      result: 'message',
+      tests: ['نمونه را بررسی کن', 'Check the demo', 'Is the demo fine'].map((prompt) => ({ prompt, expectOperations: [operationId] })),
+    };
+    const withSkills: PackageManifest = { ...manifest, capabilities: { ...manifest.capabilities, agent_skills: [{ entry: 'agents/skills.json' }] } };
+    const write = (over: Record<string, unknown>) => writeArtifact({
+      'api-catalog/operations.json': catalogJson,
+      ...cultureFiles,
+      'agents/skills.json': { schema: 'appendo-package-agent-skills', schemaVersion: '1.0.0', skills: [{ ...skill, ...over }] },
+    });
+
+    write({});
+    expect(await syncPackageApiCatalogFromInstall(packageId, version, withSkills)).toEqual({ ok: true });
+    expect(agentRegistry.getSkill(skill.id)).toMatchObject({ version: 1, packageId });
+    write({ version: 2 });
+    await syncPackageApiCatalogFromInstall(packageId, version, withSkills);
+    expect(agentRegistry.listSkills().map((item) => item.version)).toEqual([2]);
+    write({ tests: [] });
+    expect(checkPackageApiCatalogBeforeInstall(packageId, version, withSkills)).toMatchObject({ ok: false });
+    const { getAgentOverrideModel } = await import('../../../domain/ai/agentOverrideSequelizeModels');
+    const overrides = getAgentOverrideModel(holder.sequelize!);
+    await overrides.create({ targetKind: 'skill', targetKey: skill.id, enabled: false });
+    await removePackageApiCatalog(packageId);
+    expect(agentRegistry.listSkills({ includeDisabled: true })).toEqual([]);
+    expect(await overrides.count()).toBe(0);
   });
 
   it('refuses an under-described package at install and registers nothing', async () => {

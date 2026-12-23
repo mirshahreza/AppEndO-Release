@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useSplitButtonMenu } from './AppSplitButton';
 import { NativeButton } from './NativeButton';
 
 export type FooterLabelDropdownOption<TValue extends string | number> = {
@@ -46,42 +47,17 @@ export function FooterLabelDropdown<TValue extends string | number>({
   showChevron = false,
 }: FooterLabelDropdownProps<TValue>) {
   const [isOpen, setIsOpen] = React.useState(false);
-  const menuRef = React.useRef<HTMLDivElement>(null);
+  const menuRef = useSplitButtonMenu(isOpen, setIsOpen);
   const selectedOption = options.find((option) => option.value === value);
   const displayLabel = activeLabel ?? selectedOption?.label ?? String(value);
   const resolvedMenuAlign = resolveFooterMenuAlign(menuAlign);
-
-  React.useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
-
-    window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
 
   return (
     <div ref={menuRef} className="relative">
       <NativeButton
         type="button"
         className={cn(
-          'inline-flex items-center border-0 bg-transparent p-0 text-xs font-medium transition-colors cursor-pointer',
+          'inline-flex min-h-6 items-center border-0 bg-transparent p-0 text-xs font-normal transition-colors cursor-pointer',
           showChevron ? 'gap-1' : 'gap-0.5',
           triggerClassName ?? 'text-slate-600 hover:text-indigo-700',
           disabled && 'cursor-not-allowed opacity-40 hover:text-slate-600',
@@ -123,7 +99,7 @@ export function FooterLabelDropdown<TValue extends string | number>({
               role="option"
               aria-selected={option.value === value}
               className={cn(
-                'flex w-full items-center px-2.5 py-1.5 text-start text-xs font-medium transition-colors cursor-pointer',
+                'flex w-full items-center px-2.5 py-1.5 text-start text-xs font-normal transition-colors cursor-pointer',
                 option.value === value
                   ? 'bg-indigo-50 text-indigo-700'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-indigo-700',

@@ -24,8 +24,30 @@ export const resolveCodingModelId = (input: {
   if (input.executionProfile !== 'agent_implement' && input.executionProfile !== 'agent_implement_governed') return requested;
   const entry = input.models.find((model) => model.id === coding);
   if (!entry || !entry.enabled || !isAiModelChatCapable(entry) || !entry.capabilities.tools) return requested;
-  const automatic = !requested
-    || requested === input.defaultModelId
-    || requested === resolvePreferredAgentModelId(input.models, input.defaultModelId);
-  return automatic ? coding : requested;
+  return isAutomaticModelChoice(requested, input) ? coding : requested;
+};
+
+/** Empty, the platform default, or the auto-picked preferred agent model: the user picked nothing. */
+const isAutomaticModelChoice = (
+  requested: string | undefined,
+  settings: { defaultModelId: string; models: readonly AiModelEntry[] },
+): boolean => !requested
+  || requested === settings.defaultModelId
+  || requested === resolvePreferredAgentModelId(settings.models, settings.defaultModelId);
+
+/**
+ * #242 — the model the admin chose for the run's agent, used the same way: only when the user
+ * picked nothing, and only while it is enabled and fits (`needsTools`: an agent run).
+ */
+export const resolveAgentModelId = (input: {
+  requestedModelId?: string;
+  agentModelId?: string;
+  needsTools: boolean;
+  defaultModelId: string;
+  models: readonly AiModelEntry[];
+}): string | undefined => {
+  const requested = input.requestedModelId?.trim() || undefined;
+  const entry = input.agentModelId ? input.models.find((model) => model.id === input.agentModelId) : undefined;
+  if (!entry?.enabled || !isAiModelChatCapable(entry) || (input.needsTools && !entry.capabilities.tools)) return requested;
+  return isAutomaticModelChoice(requested, input) ? entry.id : requested;
 };

@@ -1,4 +1,6 @@
 import { createRequire } from 'module';
+import type { IncomingMessage } from 'node:http';
+import type { Duplex } from 'node:stream';
 import path from 'path';
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import { openPackageFiles, packageFilesSignature, type PackageFiles } from './packageFiles.service';
@@ -33,6 +35,9 @@ import {
  * A bundle may also export `publicApiRules` (endpoints that need no session, such as a public sign-up)
  * and `rateLimitedInternalApiRules`; the API exposure guard applies them next to the core rules while
  * the package is enabled (#111).
+ *
+ * `webSocketRoutes` declares WebSocket paths (#262, packageWebSocketUpgrade.ts), and `dispose` runs when
+ * the module is unloaded (package disabled, removed or replaced), so it can close sockets and timers.
  */
 
 export type PackageServerModuleContext = {
@@ -62,11 +67,29 @@ export type PackageSessionContextProvider = {
   application?: (input: PackageSessionContextInput) => PackageSessionContextValues | Promise<PackageSessionContextValues>;
 };
 
+export type PackageWebSocketAuth = { userId: number; email: string; roles: string[] };
+
+/** A WebSocket path of a package. The platform checks origin, session and roles before `handleUpgrade`. */
+export type PackageWebSocketRoute = {
+  /** Exact path under `/api/`. */
+  path: string;
+  /** Any one of these roles; empty means every signed-in user. */
+  roles: readonly string[];
+  handleUpgrade: (
+    req: IncomingMessage,
+    socket: Duplex,
+    head: Buffer,
+    auth: PackageWebSocketAuth,
+  ) => void | Promise<void>;
+};
+
 type PackageServerModuleExports = {
   mount?: (router: Router, context: PackageServerModuleContext) => void | Promise<void>;
   sessionContext?: PackageSessionContextProvider;
   publicApiRules?: readonly PublicApiRule[];
   rateLimitedInternalApiRules?: readonly RateLimitedInternalApiRule[];
+  webSocketRoutes?: readonly PackageWebSocketRoute[];
+  dispose?: () => void | Promise<void>;
 };
 
 export type LoadedPackageServerModule = {
@@ -79,6 +102,8 @@ export type LoadedPackageServerModule = {
   sessionContextKeys: CapabilitySessionContextKey[];
   publicApiRules: readonly PublicApiRule[];
   rateLimitedInternalApiRules: readonly RateLimitedInternalApiRule[];
+  webSocketRoutes: readonly PackageWebSocketRoute[];
+  dispose: (() => void | Promise<void>) | null;
 };
 
 type LoadedModule = LoadedPackageServerModule;
@@ -182,13 +207,35 @@ export function evaluateServerModuleBundle(
     return requireFromPlatform(specifier);
   };
   // Trusted code by contract (capabilities.server_modules): it runs with the platform's rights.
-  const factory = new Function('require', 'module', 'exports', `${code}\n//# sourceURL=${filename}`) as (
+  // __filename and __dirname are labels, not files on disk: npm code bundled in the module reads them on load.
+  const factory = new Function(
+    'require', 'module', 'exports', '__filename', '__dirname',
+    `${code}\n//# sourceURL=${filename}`,
+  ) as (
     req: typeof requireForBundle,
     mod: typeof moduleRef,
     exp: PackageServerModuleExports,
+    file: string,
+    dir: string,
   ) => void;
-  factory(requireForBundle, moduleRef, moduleRef.exports);
+  factory(requireForBundle, moduleRef, moduleRef.exports, filename, path.posix.dirname(filename));
   return moduleRef.exports;
+}
+
+function readWebSocketRoutes(value: unknown, label: string): PackageWebSocketRoute[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error(`${label}: webSocketRoutes must be an array.`);
+  return value.map((entry: Partial<PackageWebSocketRoute> | null) => {
+    if (
+      typeof entry?.path !== 'string'
+      || !entry.path.startsWith('/api/')
+      || !Array.isArray(entry.roles)
+      || typeof entry.handleUpgrade !== 'function'
+    ) {
+      throw new Error(`${label}: a WebSocket route needs a path under /api/, roles and handleUpgrade.`);
+    }
+    return entry as PackageWebSocketRoute;
+  });
 }
 
 async function loadPackageModules(
@@ -239,6 +286,8 @@ async function loadPackageModules(
       rateLimitedInternalApiRules: Array.isArray(exports.rateLimitedInternalApiRules)
         ? exports.rateLimitedInternalApiRules
         : [],
+      webSocketRoutes: readWebSocketRoutes(exports.webSocketRoutes, `Server module "${serverModule.id}" of ${packageId}`),
+      dispose: typeof exports.dispose === 'function' ? exports.dispose : null,
     });
   }
   return loaded;
@@ -261,6 +310,17 @@ const runtime: {
   reloading: Promise<void> | null;
 } = { deps: null, modules: [], signature: null, lastCheckAt: 0, reloading: null };
 
+const disposeModules = async (modules: readonly LoadedModule[]): Promise<void> => {
+  for (const item of modules) {
+    try {
+      await item.dispose?.();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.warn('PackageServerModules', `dispose() of ${item.packageId}:${item.moduleId} failed: ${message}`);
+    }
+  }
+};
+
 const reload = async (deps: RuntimeDeps, enabled: Map<string, string>, nextSignature: string): Promise<void> => {
   const next: LoadedModule[] = [];
   for (const [packageId, version] of enabled) {
@@ -275,6 +335,7 @@ const reload = async (deps: RuntimeDeps, enabled: Map<string, string>, nextSigna
     }
   }
   const previousSignature = runtime.signature;
+  const replaced = runtime.modules;
   runtime.modules = next;
   runtime.signature = nextSignature;
   if (next.length > 0) {
@@ -282,6 +343,7 @@ const reload = async (deps: RuntimeDeps, enabled: Map<string, string>, nextSigna
       modules: next.map((item) => `${item.packageId}:${item.moduleId}`),
     });
   }
+  await disposeModules(replaced);
   // A package added, removed or upgraded can change the session-context keys every user carries.
   if (previousSignature !== null) {
     await invalidateAllSessionContexts().catch(() => undefined);
@@ -315,6 +377,13 @@ export function packageServerModulePublicApiRules(): PublicApiRule[] {
 /** Rate-limited internal endpoints of the enabled packages' server modules. */
 export function packageServerModuleRateLimitedInternalApiRules(): RateLimitedInternalApiRule[] {
   return runtime.modules.flatMap((item) => item.rateLimitedInternalApiRules);
+}
+
+/** Runs every loaded module's `dispose` at shutdown, so open sockets do not hold the process. */
+export async function disposePackageServerModules(): Promise<void> {
+  const modules = runtime.modules;
+  runtime.modules = [];
+  await disposeModules(modules);
 }
 
 export function resetPackageServerModulesRuntimeForTests(): void {

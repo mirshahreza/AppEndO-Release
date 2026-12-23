@@ -34,7 +34,9 @@ export function resolveFeedbackShellVisibility(
   const canShowShellEntry = isVisibleOnPage && canSubmit;
   const isPhone = options?.viewportTier === 'phone';
 
-  const pageToolbar = canShowShellEntry && (
+  const canShowAdd = canShowShellEntry && policy.showCommentAdd !== false;
+
+  const pageToolbar = canShowShellEntry && (canShowAdd || policy.showCommentList !== false) && (
     policy.widgetPlacement === 'page-toolbar' || policy.widgetPlacement === 'header-menu'
   );
 
@@ -42,9 +44,9 @@ export function resolveFeedbackShellVisibility(
     isVisibleOnPage,
     canSubmit,
     showPageToolbar: pageToolbar,
-    showHeaderButton: canShowShellEntry && !isPhone && (
+    showHeaderButton: canShowAdd && !isPhone && (
       policy.widgetPlacement === 'header-menu' || policy.widgetPlacement === 'fab'
     ),
-    showFab: canShowShellEntry && (isPhone || policy.widgetPlacement === 'fab'),
+    showFab: canShowAdd && (isPhone || policy.widgetPlacement === 'fab'),
   };
 }

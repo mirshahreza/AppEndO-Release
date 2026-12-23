@@ -9,9 +9,10 @@ import {
   INSPECTOR_RAIL_INNER_CLASS,
   INSPECTOR_RAIL_TITLE_CLASS,
   QueryErrorPanel,
-  ToolbarFilterCheckbox,
+  UiSwitch,
   ToolbarSearchInput,
 } from '../../shared/ui';
+import { TEXT_SECONDARY_CLASS } from '../../shared/ui/neutralTones';
 import { ActionTooltip } from '../../shared/ui/ActionTooltip';
 import { useCultureT } from '../../core/culture/CultureContext';
 import { operationsKey } from '../../core/culture/translations/cultureKeyHelpers';
@@ -69,7 +70,7 @@ export const ScheduledTasksSchedulesRail: React.FC<ScheduledTasksSchedulesRailPr
               ) : null}
             </span>
           </div>
-          {showBody ? <p className="text-xs text-slate-500">{t('nav.scheduled-tasks.description')}</p> : null}
+          {showBody ? <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('nav.scheduled-tasks.description')}</p> : null}
         </div>
 
         {showBody ? (
@@ -80,14 +81,12 @@ export const ScheduledTasksSchedulesRail: React.FC<ScheduledTasksSchedulesRailPr
           placeholder={t(operationsKey('scheduler.filterPlaceholder'))}
         />
 
-        <ToolbarFilterCheckbox
-          id="background-tasks-scheduler-enabled"
-          checked={page.scheduler?.enabled ?? false}
+        <UiSwitch
+          isSelected={page.scheduler?.enabled ?? false}
           onChange={(checked) => { void page.handleToggleScheduler(checked); }}
           isDisabled={page.isTogglingScheduler}
-        >
-          {t(operationsKey('scheduler.enabled'))}
-        </ToolbarFilterCheckbox>
+          label={t(operationsKey('scheduler.enabled'))}
+        />
 
         {page.isError && page.error ? (
           <QueryErrorPanel
@@ -100,13 +99,13 @@ export const ScheduledTasksSchedulesRail: React.FC<ScheduledTasksSchedulesRailPr
 
         <div className="min-h-0 flex-1 space-y-1 overflow-y-auto ui-scroll-area-hide-thumb">
           {page.isLoading ? (
-            <div className="flex items-center gap-2 py-4 text-xs text-slate-500">
+            <div className={cn('flex items-center gap-2 py-4 text-xs', TEXT_SECONDARY_CLASS)}>
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
               {t(operationsKey('scheduler.loading'))}
             </div>
           ) : null}
           {!page.isLoading && !page.isError && tasks.length === 0 ? (
-            <p className="py-4 text-xs text-slate-500">
+            <p className={cn('py-4 text-xs', TEXT_SECONDARY_CLASS)}>
               {t(operationsKey(page.searchInput.trim() ? 'scheduler.empty' : 'scheduler.emptyNone'))}
             </p>
           ) : null}

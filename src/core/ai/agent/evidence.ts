@@ -81,7 +81,7 @@ export class EvidenceStore {
  */
 const RETRIEVE_TOOL_NAMES = new Set([
   'read_file', 'search_codebase', 'glob_files', 'list_dir', 'get_feature_graph',
-  'get_project_standards', 'get_server_function', 'get_page_context', 'list_server_functions',
+  'get_project_standards', 'get_base_component_guide', 'get_sandbox_reference', 'get_server_function', 'get_page_context', 'list_server_functions',
 ]);
 export const VERIFY_TOOL_NAMES = new Set(['run_tests', 'test_server_function']);
 

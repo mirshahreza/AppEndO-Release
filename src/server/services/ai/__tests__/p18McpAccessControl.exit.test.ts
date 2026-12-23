@@ -15,6 +15,7 @@ const accessStore = vi.hoisted(() => ({
   roleGrants: new Map<string, Array<{ resource_kind: string; resource_id: string }>>(),
 }));
 
+vi.mock('../agentOverrides.service', () => ({ refreshAgentOverrides: async () => {} }));
 vi.mock('../../../domain/users/userRoleRepository', () => ({
   getUserRolesForRequest: async (userId: number, fallbackRole?: string) => {
     const roles = accessStore.userRoles.get(userId);
@@ -207,48 +208,26 @@ describe('p-18 MCP access control exit criteria', () => {
     });
   });
 
-  describe('inbound MCP ∩ role grants', () => {
-    it('exposes only inbound default packs allowed for the configured service role', async () => {
-      seedBuiltinGrants('DEVELOPER', USER_DEFAULT_BUILTIN_PACK_IDS);
-
+  describe('inbound MCP ∩ grants of the user of the key', () => {
+    const packsOf = async (userId: number) => {
       const { aiManager } = await import('../../../../core/ai/AiManager');
       aiManager.reloadFromSettings({
         ...DEFAULT_AI_SETTINGS,
-        mcp: {
-          ...DEFAULT_AI_SETTINGS.mcp,
-          defaultCapabilityPackIds: ['appendo-standards', 'appendo-git'],
-          inboundHost: {
-            ...DEFAULT_AI_SETTINGS.mcp.inboundHost,
-            serviceRoleName: 'DEVELOPER',
-          },
-        },
+        mcp: { ...DEFAULT_AI_SETTINGS.mcp, defaultCapabilityPackIds: ['appendo-standards', 'appendo-git'] },
       });
+      const { resolveMcpClientPackIds } = await import('../mcpAccess.service');
+      return resolveMcpClientPackIds({ userId });
+    };
 
-      const { resolveInboundMcpCapabilityPackIds } = await import('../mcpAccess.service');
-      const effectivePackIds = await resolveInboundMcpCapabilityPackIds();
-
-      expect(effectivePackIds).toEqual(['appendo-standards']);
-      expect(effectivePackIds).not.toContain('appendo-git');
+    it('exposes only the default packs the user may use', async () => {
+      seedBuiltinGrants('DEVELOPER', USER_DEFAULT_BUILTIN_PACK_IDS);
+      accessStore.userRoles.set(71, ['DEVELOPER']);
+      expect(await packsOf(71)).toEqual(['appendo-standards']);
     });
 
-    it('returns all configured inbound packs when service role is ADMIN', async () => {
-      const { aiManager } = await import('../../../../core/ai/AiManager');
-      aiManager.reloadFromSettings({
-        ...DEFAULT_AI_SETTINGS,
-        mcp: {
-          ...DEFAULT_AI_SETTINGS.mcp,
-          defaultCapabilityPackIds: ['appendo-standards', 'appendo-git'],
-          inboundHost: {
-            ...DEFAULT_AI_SETTINGS.mcp.inboundHost,
-            serviceRoleName: 'ADMIN',
-          },
-        },
-      });
-
-      const { resolveInboundMcpCapabilityPackIds } = await import('../mcpAccess.service');
-      const effectivePackIds = await resolveInboundMcpCapabilityPackIds();
-
-      expect(effectivePackIds).toEqual(['appendo-standards', 'appendo-git']);
+    it('returns all default packs for an admin', async () => {
+      accessStore.userRoles.set(72, ['ADMIN']);
+      expect(await packsOf(72)).toEqual(['appendo-standards', 'appendo-git']);
     });
   });
 

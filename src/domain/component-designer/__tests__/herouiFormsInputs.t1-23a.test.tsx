@@ -508,7 +508,7 @@ describe('T1-23a HeroUI Forms & Inputs audit (part 1)', () => {
     expect(container.textContent).toContain('Masked Input');
   });
 
-  it('reflects form.calculator label in canvas preview', () => {
+  it('reflects form.calculator label in canvas preview', async () => {
     let state = insertItem(createInitialDesignerState(), 'form.calculator');
     const nodeId = lastChildId(state, state.document.rootNodeId);
 
@@ -520,7 +520,8 @@ describe('T1-23a HeroUI Forms & Inputs audit (part 1)', () => {
     });
 
     const { container } = render(<>{renderDesignerDocumentPreview(state.document)}</>);
-    expect(container.textContent).toContain('Invoice total');
+    // The field loads on first use.
+    await waitFor(() => expect(container.textContent).toContain('Invoice total'), { timeout: 10_000 });
     expect(container.querySelector('[data-designer-component="form.calculator"]')).toBeTruthy();
   });
 

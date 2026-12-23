@@ -5,8 +5,9 @@ import { PROJECT_STANDARDS } from '../../../config/projectStandards';
 import type { ReleaseChangelogPayload, ReleaseInfoPayload } from '../../../shared/api/contracts/releaseInfo/types';
 import { parseChangelogMarkdown } from '../../../shared/lib/releaseInfo/parseChangelogMarkdown';
 import { readReleaseVersionsFile, resolveRepoRoot } from '../../../shared/lib/releaseInfo/readReleaseVersions';
-import { readInstallStateV1 } from '../../domain/package-domain/installStateRepository';
-import { legacyVerticalPackageManifestId } from '../../../config/verticalPackageRuntime';
+import { buildPackagePortalSegmentOwnerMap, listDeploymentAppliedRecords } from '../../../core/packages/PackageFileStore';
+import { isVerticalAppDeploymentApplied } from '../../../shared/api/contracts/package-manifest/deploymentApplied';
+import { getEnabledInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
 
 type ReleaseInfoFile = {
   releaseTag: string;
@@ -19,15 +20,15 @@ type ReleaseInfoFile = {
 
 const SENSITIVE_JSON_KEY = /(path|connection|secret|password|dsn|url)$/i;
 
-function installedPackageVersion(packageId: string): string {
-  const direct = readInstallStateV1(packageId)?.activeVersion?.trim() ?? '';
-  if (direct) {
-    return direct;
-  }
-  if (packageId === 'private-vertical') {
-    return readInstallStateV1(legacyVerticalPackageManifestId())?.activeVersion?.trim() ?? '';
-  }
-  return '';
+/** Version of the enabled package that serves a product portal, whatever its id (first by id when several do). */
+function installedProductPackageVersion(): string {
+  const enabled = getEnabledInstalledVersionsMap();
+  const portalOwners = [
+    ...listDeploymentAppliedRecords().filter(isVerticalAppDeploymentApplied).map((record) => record.packageId),
+    ...buildPackagePortalSegmentOwnerMap().values(),
+  ].sort();
+  const owner = portalOwners.find((packageId) => enabled.has(packageId));
+  return owner ? enabled.get(owner)!.trim() : '';
 }
 
 function readGitHeadSha(repoRoot: string): string {
@@ -82,7 +83,7 @@ function readReleaseInfoFile(repoRoot: string): ReleaseInfoFile | null {
 function fallbackReleaseInfo(repoRoot: string): ReleaseInfoFile {
   const versions = readReleaseVersionsFile(repoRoot);
   const platformVersion = versions?.platform ?? '0.0.0';
-  const fromInstall = installedPackageVersion('private-vertical');
+  const fromInstall = installedProductPackageVersion();
   const packageVersion = fromInstall || versions?.packages?.['private-vertical'] || '';
   return {
     releaseTag: `release/v${platformVersion}`,
@@ -96,7 +97,7 @@ function fallbackReleaseInfo(repoRoot: string): ReleaseInfoFile {
 
 function toPayload(file: ReleaseInfoFile, repoRoot: string): ReleaseInfoPayload {
   void repoRoot;
-  const fromInstall = installedPackageVersion('private-vertical');
+  const fromInstall = installedProductPackageVersion();
   return {
     success: true,
     releaseTag: file.releaseTag,

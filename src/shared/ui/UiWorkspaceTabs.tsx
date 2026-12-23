@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Tabs } from '@heroui/react';
 import type { LucideIcon } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import {
   ChevronLeft,
   ChevronRight,
@@ -62,14 +63,15 @@ export type UiWorkspaceTabsProps = {
 };
 
 function WorkspaceStatus({ status }: { status?: UiWorkspaceTabStatus }) {
+  const t = useOptionalCultureT();
   if (!status || status === 'none') return null;
   if (status === 'loading') {
-    return <LoaderCircle aria-label="Loading" className="h-3 w-3 shrink-0 animate-spin text-cyan-600" />;
+    return <LoaderCircle aria-label={t('sharedUi.tabs.loading')} className="h-3 w-3 shrink-0 animate-spin text-cyan-600" />;
   }
   if (status === 'warning') {
-    return <TriangleAlert aria-label="Warning" className="h-3 w-3 shrink-0 text-amber-600" />;
+    return <TriangleAlert aria-label={t('sharedUi.tabs.warning')} className="h-3 w-3 shrink-0 text-amber-600" />;
   }
-  return <CircleAlert aria-label="Error" className="h-3 w-3 shrink-0 text-rose-600" />;
+  return <CircleAlert aria-label={t('sharedUi.tabs.error')} className="h-3 w-3 shrink-0 text-rose-600" />;
 }
 
 export const UiWorkspaceTabs = React.forwardRef<HTMLDivElement, UiWorkspaceTabsProps>(
@@ -95,10 +97,18 @@ export const UiWorkspaceTabs = React.forwardRef<HTMLDivElement, UiWorkspaceTabsP
     },
     ref,
   ) {
+    const t = useOptionalCultureT();
     const stripFallbackRef = React.useRef<HTMLDivElement | null>(null);
     const addButtonRef = React.useRef<HTMLButtonElement | null>(null);
     const tabRefs = React.useRef(new Map<string, HTMLElement>());
     const pendingFocusKey = React.useRef<string | null>(null);
+
+    // HeroUI names its two scroll buttons in English and takes no prop for them.
+    React.useEffect(() => {
+      const scrollButtons = stripFallbackRef.current?.querySelectorAll<HTMLButtonElement>(':scope > button');
+      scrollButtons?.[0]?.setAttribute('aria-label', t('sharedUi.tabs.scrollBack'));
+      scrollButtons?.[1]?.setAttribute('aria-label', t('sharedUi.tabs.scrollForward'));
+    }, [t]);
 
     React.useLayoutEffect(() => {
       const target = pendingFocusKey.current;
@@ -219,15 +229,15 @@ export const UiWorkspaceTabs = React.forwardRef<HTMLDivElement, UiWorkspaceTabsP
                     )}
                   >
                     {Icon ? <Icon aria-hidden className="h-3.5 w-3.5 shrink-0" /> : null}
-                    {item.pinned ? <Pin aria-label="Pinned" className="h-3 w-3 shrink-0 text-indigo-500" /> : null}
+                    {item.pinned ? <Pin aria-label={t('sharedUi.tabs.pinned')} className="h-3 w-3 shrink-0 text-indigo-500" /> : null}
                     <span className="truncate" title={item.hint}>{item.label}</span>
                     {item.dirty ? (
-                      <span aria-label="Unsaved changes" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+                      <span aria-label={t('sharedUi.tabs.unsaved')} className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
                     ) : null}
                     <WorkspaceStatus status={item.status} />
                     {item.closeable ? (
                       <AppButton
-                        aria-label={`Close ${item.label}`}
+                        aria-label={t('sharedUi.tabs.closeNamed').replace('{name}', item.label)}
                         className={cn(
                           ICON_ACTION_BUTTON_SM_CLASS,
                           ICON_ACTION_CANCEL_CLASS,
@@ -251,7 +261,7 @@ export const UiWorkspaceTabs = React.forwardRef<HTMLDivElement, UiWorkspaceTabsP
           {allowReorder && onReorder ? (
             <div className="flex shrink-0 items-center border-s border-slate-200 px-1">
               <AppButton
-                aria-label="Move selected tab previous"
+                aria-label={t('sharedUi.tabs.movePrevious')}
                 className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_CANCEL_CLASS)}
                 disabled={selectedIndex <= 0}
                 onClick={() => moveSelected(-1)}
@@ -259,7 +269,7 @@ export const UiWorkspaceTabs = React.forwardRef<HTMLDivElement, UiWorkspaceTabsP
                 <ChevronLeft aria-hidden className="h-3.5 w-3.5 rtl:rotate-180" />
               </AppButton>
               <AppButton
-                aria-label="Move selected tab next"
+                aria-label={t('sharedUi.tabs.moveNext')}
                 className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_CANCEL_CLASS)}
                 disabled={selectedIndex < 0 || selectedIndex >= items.length - 1}
                 onClick={() => moveSelected(1)}
@@ -271,7 +281,7 @@ export const UiWorkspaceTabs = React.forwardRef<HTMLDivElement, UiWorkspaceTabsP
 
           {allowPin && selectedItem ? (
             <AppButton
-              aria-label={selectedItem.pinned ? `Unpin ${selectedItem.label}` : `Pin ${selectedItem.label}`}
+              aria-label={t(selectedItem.pinned ? 'sharedUi.tabs.unpinNamed' : 'sharedUi.tabs.pinNamed').replace('{name}', selectedItem.label)}
               className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_CANCEL_CLASS, 'mx-1 shrink-0')}
               disabled={!onPinChange}
               onClick={() => onPinChange?.(selectedItem.id, !selectedItem.pinned)}
@@ -287,7 +297,7 @@ export const UiWorkspaceTabs = React.forwardRef<HTMLDivElement, UiWorkspaceTabsP
           {showAllTabsMenu ? (
             <details className="relative shrink-0">
               <summary
-                aria-label="Show all open tabs"
+                aria-label={t('sharedUi.tabs.showAll')}
                 className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded text-slate-500 outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-primary-400"
               >
                 <Ellipsis aria-hidden className="h-3.5 w-3.5" />
@@ -318,7 +328,7 @@ export const UiWorkspaceTabs = React.forwardRef<HTMLDivElement, UiWorkspaceTabsP
           {addSlot ?? (showAddButton && onAdd ? (
             <AppButton
               ref={addButtonRef}
-              aria-label="Add tab"
+              aria-label={t('sharedUi.tabs.add')}
               className={cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_CANCEL_CLASS, 'mx-1 shrink-0')}
               onClick={onAdd}
             >

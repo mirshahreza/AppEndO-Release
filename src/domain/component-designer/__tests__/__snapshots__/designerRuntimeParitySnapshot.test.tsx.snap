@@ -123,7 +123,6 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
             class="link breadcrumbs__link"
             data-rac=""
             data-react-aria-pressable="true"
-            data-slot="link"
             href="#"
             tabindex="0"
           >
@@ -131,6 +130,7 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
           </a>
           <svg
             aria-hidden="true"
+            aria-label="Chevron right icon"
             class="breadcrumbs__separator"
             data-slot="breadcrumbs-separator"
             fill="none"
@@ -157,7 +157,6 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
             class="link breadcrumbs__link"
             data-rac=""
             data-react-aria-pressable="true"
-            data-slot="link"
             href="#"
             tabindex="0"
           >
@@ -165,6 +164,7 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
           </a>
           <svg
             aria-hidden="true"
+            aria-label="Chevron right icon"
             class="breadcrumbs__separator"
             data-slot="breadcrumbs-separator"
             fill="none"
@@ -197,7 +197,6 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
             data-disabled="true"
             data-rac=""
             data-react-aria-pressable="true"
-            data-slot="link"
             role="link"
           >
             Current
@@ -272,7 +271,7 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
             data-slot="checkbox-content"
           >
             <span
-              style="border: 0px; clip: rect(0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;"
+              style="border: 0px; clip: rect(0px 0px 0px 0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;"
             >
               <input
                 checked=""
@@ -326,7 +325,7 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
             data-slot="checkbox-content"
           >
             <span
-              style="border: 0px; clip: rect(0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;"
+              style="border: 0px; clip: rect(0px 0px 0px 0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;"
             >
               <input
                 data-react-aria-pressable="true"
@@ -379,7 +378,7 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
             data-slot="checkbox-content"
           >
             <span
-              style="border: 0px; clip: rect(0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;"
+              style="border: 0px; clip: rect(0px 0px 0px 0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;"
             >
               <input
                 data-react-aria-pressable="true"
@@ -420,7 +419,6 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
         <div
           class="pagination__summary"
           data-slot="pagination-summary"
-          dir="auto"
         >
           Page 
           2
@@ -532,7 +530,7 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
             data-slot="radio-content"
           >
             <span
-              style="border: 0px; clip: rect(0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;"
+              style="border: 0px; clip: rect(0px 0px 0px 0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;"
             >
               <input
                 checked=""
@@ -569,7 +567,7 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
             data-slot="radio-content"
           >
             <span
-              style="border: 0px; clip: rect(0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;"
+              style="border: 0px; clip: rect(0px 0px 0px 0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;"
             >
               <input
                 data-react-aria-pressable="true"
@@ -605,7 +603,7 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
             data-slot="radio-content"
           >
             <span
-              style="border: 0px; clip: rect(0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;"
+              style="border: 0px; clip: rect(0px 0px 0px 0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px; white-space: nowrap;"
             >
               <input
                 data-react-aria-pressable="true"
@@ -731,7 +729,6 @@ exports[`designer runtime parity snapshots > renders HeroUI preview markup for h
           class="link inline-flex !rounded-md border border-dashed border-slate-300 !px-2 !py-1 !text-xs text-slate-700 no-underline"
           data-rac=""
           data-react-aria-pressable="true"
-          data-slot="link"
           href="#"
           tabindex="0"
           target="_self"

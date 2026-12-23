@@ -15,7 +15,7 @@ Operator-facing map for Git commits after live authoring (p-37 RLE-5).
 
 ## Git page presets
 
-Use **Platform registry**, **Designer**, and **Edge functions** filters on `/studio/git` to review scoped diffs before commit.
+Use **Platform registry**, **Designer**, and **Edge functions** filters on the Git page of the Dev Tools package to review scoped diffs before commit.
 
 ## Ignored paths
 

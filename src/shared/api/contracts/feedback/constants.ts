@@ -111,6 +111,8 @@ export const DEFAULT_PLATFORM_FEEDBACK_POLICY: PlatformFeedbackPolicy = {
   retentionDays: 365,
   notifyAdminOnNew: false,
   showOnDashboard: true,
+  showCommentAdd: true,
+  showCommentList: true,
   dashboardPreviewLimit: 5,
   allowSubmitterReplies: true,
   maxMessagesPerTicket: 50,

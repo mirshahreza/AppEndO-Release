@@ -8,7 +8,16 @@ import { AsyncLocalStorage } from 'async_hooks';
 export type RunAttribution = {
   runId: string;
   chatSessionId?: number;
+  /** #243 — the user's grant a background run acts under. */
+  grantId?: string;
+  /** #203 — the outside program (inbound MCP key) the call was made for. */
+  mcpClientId?: string;
 };
+
+/** What a call that acts for a user without their session is bound to: its token counts only with it. */
+export const delegationIdOf = (attribution: Pick<RunAttribution, 'grantId' | 'mcpClientId'> | null | undefined): string | undefined => (
+  attribution?.grantId ?? (attribution?.mcpClientId ? `mcp:${attribution.mcpClientId}` : undefined)
+);
 
 const runAttributionStorage = new AsyncLocalStorage<RunAttribution>();
 

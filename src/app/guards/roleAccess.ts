@@ -42,8 +42,8 @@ function authUserToPrincipal(user: AuthUserLike): ManagedFunctionAccessPrincipal
   };
 }
 
-export function formatAuthRolesLabel(auth?: PlatformRouteBindingAuth | null): string {
-  return formatAccessControlLabel(parsePlatformRouteBindingAuth(auth));
+export function formatAuthRolesLabel(auth?: PlatformRouteBindingAuth | null, t?: (key: string) => string): string {
+  return formatAccessControlLabel(parsePlatformRouteBindingAuth(auth), t);
 }
 
 function normalizeAuthRoles(auth?: PlatformRouteBindingAuth | null): string[] | null {

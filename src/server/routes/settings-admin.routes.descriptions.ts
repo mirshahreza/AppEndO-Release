@@ -1,4 +1,5 @@
 import type { OperationDefinition } from '../services/api-catalog/operationRegistry';
+import { STUDIO_BUILDER_AREA_IDS, STUDIO_TOOLS_ITEM_IDS } from '../../shared/api/contracts/studioTools/config';
 import { coreOperation, NO_INPUT } from '../services/api-catalog/coreOperation';
 
 /**
@@ -50,7 +51,7 @@ const PERFORMANCE_KEYS = [
 const ROUTE_LOADING_KEYS = ['showLogo', 'logoSize', 'logoGlow', 'logoBreathe', 'stackGapRem'] as const;
 const FEEDBACK_POLICY_KEYS = [
   'enabled', 'allowAuthenticated', 'allowAnonymous', 'requireSubject', 'requireTitle', 'allowAttachments',
-  'notifyAdminOnNew', 'showOnDashboard', 'allowSubmitterReplies', 'rateLimitPerUserPerHour', 'rateLimitPerIpPerHour',
+  'notifyAdminOnNew', 'showOnDashboard', 'showCommentAdd', 'showCommentList', 'allowSubmitterReplies', 'rateLimitPerUserPerHour', 'rateLimitPerIpPerHour',
   'retentionDays',
 ] as const;
 const EUA_SETTING_KEYS = ['piiWarningEnabled', 'piiOptInRequired', 'userRateLimitPerMinute', 'defaultTextModelId', 'defaultVisionModelId'] as const;
@@ -420,6 +421,66 @@ export const SETTINGS_ADMIN_OPERATIONS: OperationDefinition[] = [
     },
   }),
 
+  // Studio tools (developer menu in the page header).
+  coreOperation('core.settings.studioTools', {
+    routes: [{ method: 'GET', path: '/api/settings/studio-tools/config' }],
+    summary: 'Reads which Studio tools and builder areas are on: the header menu, each tool in it, Client Components and Server Functions (admins).',
+    purpose: 'Answer "why is the Studio tools menu missing" or "why can I not edit components". Even when on, only administrators and developers see the menu.',
+    input: NO_INPUT,
+    output: {
+      fields: [
+        { name: 'config.enabled', description: 'Whether the menu is offered at all.' },
+        { name: 'config.items.accessAssistant', description: 'Whether Access Assistant is in the menu.' },
+        { name: 'config.items.inlineTranslations', description: 'Whether Inline translations is in the menu.' },
+        { name: 'config.items.editComponent', description: 'Whether Edit component is in the menu.' },
+        { name: 'config.items.pageLoadProfile', description: 'Whether Page load profile is in the menu.' },
+        { name: 'config.builders.clientComponents', description: 'Whether Client Components and Base Components are open, and components can be changed.' },
+        { name: 'config.builders.serverFunctions', description: 'Whether Server Functions and Developer Reference are open, and functions can be changed.' },
+      ],
+    },
+    risk: 'read',
+    tags: ['idempotent'],
+  }),
+  coreOperation('core.settings.updateStudioTools', {
+    routes: [
+      { method: 'GET', path: '/api/settings/studio-tools/config' },
+      { method: 'PUT', path: '/api/settings/studio-tools/config' },
+    ],
+    summary: 'Turns the Studio tools menu, single tools in it, or the Client Components and Server Functions areas on or off (admins).',
+    purpose: 'Hide or show the menu or one tool, or close a builder area for everyone and for the assistant. Published pages and functions keep running. Fields left out keep their value.',
+    input: {
+      type: 'object',
+      properties: {
+        enabled: { type: 'boolean', description: 'Offer the menu. Off hides it whatever the tool switches say.' },
+        accessAssistant: { type: 'boolean', description: 'Offer Access Assistant.' },
+        inlineTranslations: { type: 'boolean', description: 'Offer Inline translations.' },
+        editComponent: { type: 'boolean', description: 'Offer Edit component.' },
+        pageLoadProfile: { type: 'boolean', description: 'Offer Page load profile.' },
+        clientComponents: { type: 'boolean', description: 'Open Client Components and Base Components, and allow creating, changing and publishing components.' },
+        serverFunctions: { type: 'boolean', description: 'Open Server Functions and Developer Reference, and allow creating and changing functions.' },
+      },
+      additionalProperties: false,
+    },
+    risk: 'sensitive',
+    tags: ['idempotent'],
+    run: async (args, { dispatch }) => {
+      const path = '/api/settings/studio-tools/config';
+      const current = await dispatch({ method: 'GET', path });
+      if (current.statusCode >= 300) return current;
+      const config = bodyOf<{ config?: { items?: Args; builders?: Args } & Args }>(current)?.config ?? {};
+      return dispatch({
+        method: 'PUT',
+        path,
+        body: {
+          ...config,
+          ...pick(args, ['enabled']),
+          items: { ...config.items, ...pick(args, STUDIO_TOOLS_ITEM_IDS) },
+          builders: { ...config.builders, ...pick(args, STUDIO_BUILDER_AREA_IDS) },
+        },
+      });
+    },
+  }),
+
   // Feedback configuration.
   coreOperation('core.settings.feedbackConfig', {
     routes: [{ method: 'GET', path: '/api/settings/feedback/config' }],
@@ -428,7 +489,7 @@ export const SETTINGS_ADMIN_OPERATIONS: OperationDefinition[] = [
     input: NO_INPUT,
     output: {
       fields: [
-        { name: 'config.policy', description: 'Policy: enabled, allowAuthenticated, allowAnonymous, requireSubject, requireTitle, allowAttachments, attachment limits, rate limits per hour, retentionDays, notifyAdminOnNew, showOnDashboard, allowSubmitterReplies, widgetPlacement, defaultRoutingTarget.' },
+        { name: 'config.policy', description: 'Policy: enabled, allowAuthenticated, allowAnonymous, requireSubject, requireTitle, allowAttachments, attachment limits, rate limits per hour, retentionDays, notifyAdminOnNew, showOnDashboard, showCommentAdd and showCommentList (the comment buttons on pages), allowSubmitterReplies, widgetPlacement, defaultRoutingTarget.' },
         { name: 'config.routingRules', description: 'Routing rules: priority, subjectId, portalSlug, target (user, role or unassigned), notifyTarget.' },
       ],
     },
@@ -453,6 +514,8 @@ export const SETTINGS_ADMIN_OPERATIONS: OperationDefinition[] = [
         allowAttachments: { type: 'boolean', description: 'Files may be attached.' },
         notifyAdminOnNew: { type: 'boolean', description: 'Admins are notified of new feedback.' },
         showOnDashboard: { type: 'boolean', description: 'Recent feedback is shown on the admin dashboard.' },
+        showCommentAdd: { type: 'boolean', description: 'Show the add-comment button on pages and windows.' },
+        showCommentList: { type: 'boolean', description: 'Show the comment-list button on pages and windows.' },
         allowSubmitterReplies: { type: 'boolean', description: 'The sender may reply in the thread.' },
         rateLimitPerUserPerHour: { type: 'integer', minimum: 0, description: 'Most feedback a signed-in user may send per hour.' },
         rateLimitPerIpPerHour: { type: 'integer', minimum: 0, description: 'Most feedback one IP address may send per hour.' },

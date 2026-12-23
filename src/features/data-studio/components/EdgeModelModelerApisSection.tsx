@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { CheckCircle2, Hourglass, Pencil, Plus, Settings, Trash2, Webhook } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import { useCultureT } from '../../../core/culture/CultureContext';
+import { useBuilderAreaOpen } from '../../../shared/hooks/useBuilderAreaOpen';
 import type { ServerFunctionItem } from '../../../shared/api/contracts/server-functions/types';
 import { isPackageServerFunction } from '../../../shared/api/contracts/server-functions/packageFunctions';
 import type { EdgeApiDefinition } from '../../../shared/api/contracts/data-api';
@@ -106,6 +107,7 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
   onDeleteApi,
 }) => {
   const t = useCultureT();
+  const functionsEditable = useBuilderAreaOpen('serverFunctions');
   const definitionsQuery = useEdgeApiDefinitionsQuery();
   const modelsQuery = useEdgeModelsQuery();
   const functionsQuery = useServerFunctionsCatalogQuery();
@@ -175,7 +177,7 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
             <div className={cn(MODELER_CARD_SURFACE_CLASS, 'overflow-hidden')}>
               <div className="divide-y divide-slate-100">
                 {visible.map((row) => {
-                  const canEdit = Boolean(row.definition || row.function);
+                  const canEdit = Boolean(row.definition || (row.function && functionsEditable));
                   const handleOpenEditor = () => {
                     if (row.definition) {
                       onEditApi(row.definition.id);
@@ -216,7 +218,7 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
                       </span>
                     </>
                   );
-                  const rowActions = row.definition || row.function ? (
+                  const rowActions = canEdit ? (
                       <div
                         className={cn(
                           'pointer-events-none absolute inset-y-0 end-0 z-10 flex items-center pe-1',
@@ -234,7 +236,7 @@ export const EdgeModelModelerApisSection: React.FC<EdgeModelModelerApisSectionPr
                           aria-hidden="true"
                         />
                         <div className="relative flex items-center gap-0.5 ps-5">
-                        {row.function ? (
+                        {row.function && functionsEditable ? (
                           <>
                             <NativeButton
                               type="button"

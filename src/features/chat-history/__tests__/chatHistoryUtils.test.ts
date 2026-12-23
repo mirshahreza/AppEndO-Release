@@ -28,8 +28,8 @@ const sampleSession = (overrides: Partial<AiChatSessionAdminSummary> = {}): AiCh
 describe('chat-history utils', () => {
   it('formats dates as YYYY-MM-DD', () => {
     expect(formatDateYmd('2026-06-15T14:30:00.000Z')).toBe('2026-06-15');
-    expect(formatDateYmd(null)).toBe('-');
-    expect(formatDateYmd('invalid')).toBe('-');
+    expect(formatDateYmd(null)).toBe('—');
+    expect(formatDateYmd('invalid')).toBe('—');
   });
 
   it('extracts mutation errors', () => {

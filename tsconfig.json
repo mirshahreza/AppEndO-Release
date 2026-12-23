@@ -24,9 +24,6 @@
       ],
       "@/*": [
         "./src/*"
-      ],
-      "@git-workspace/*": [
-        "./packages/git/workspace/*"
       ]
     },
     "allowImportingTsExtensions": true,

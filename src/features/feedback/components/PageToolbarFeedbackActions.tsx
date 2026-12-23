@@ -76,25 +76,31 @@ export const PageToolbarFeedbackActions: React.FC<PageToolbarFeedbackActionsProp
         <span className={PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS} aria-hidden />
       ) : null}
       <div ref={twinRef} className={FEEDBACK_TOOLBAR_TWIN_SHELL} role="group" aria-label={twinGroupAria}>
-        <NativeButton
-          type="button"
-          className={cn(FEEDBACK_TOOLBAR_TWIN_HIT, 'text-cyan-800 hover:bg-cyan-50/90')}
-          aria-label={submitTitle}
-          title={submitHint}
-          onClick={() => setSubmitOpen(true)}
-        >
-          <MessageSquarePlusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        </NativeButton>
-        <span className="w-px shrink-0 self-stretch bg-sky-200/90" aria-hidden />
-        <NativeButton
-          type="button"
-          className={cn(FEEDBACK_TOOLBAR_TWIN_HIT, 'text-indigo-800 hover:bg-indigo-50/90')}
-          aria-label={surfaceNotesListTitle}
-          title={surfaceNotesListHint}
-          onClick={() => setNotesOpen(true)}
-        >
-          <List className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        </NativeButton>
+        {access.showCommentAdd ? (
+          <NativeButton
+            type="button"
+            className={cn(FEEDBACK_TOOLBAR_TWIN_HIT, 'text-cyan-800 hover:bg-cyan-50/90')}
+            aria-label={submitTitle}
+            title={submitHint}
+            onClick={() => setSubmitOpen(true)}
+          >
+            <MessageSquarePlusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          </NativeButton>
+        ) : null}
+        {access.showCommentAdd && access.showCommentList ? (
+          <span className="w-px shrink-0 self-stretch bg-sky-200/90" aria-hidden />
+        ) : null}
+        {access.showCommentList ? (
+          <NativeButton
+            type="button"
+            className={cn(FEEDBACK_TOOLBAR_TWIN_HIT, 'text-indigo-800 hover:bg-indigo-50/90')}
+            aria-label={surfaceNotesListTitle}
+            title={surfaceNotesListHint}
+            onClick={() => setNotesOpen(true)}
+          >
+            <List className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          </NativeButton>
+        ) : null}
       </div>
       {separatorAfter ? (
         <span className={PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS} aria-hidden />

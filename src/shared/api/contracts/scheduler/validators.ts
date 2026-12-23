@@ -37,9 +37,9 @@ const parseCronExpression = (cron: string, timezone: string) => {
   }
 };
 
-export const previewCronRuns = (cron: string, timezone: string, count = 5): string[] => {
+export const previewCronRuns = (cron: string, timezone: string, count = 5, fromDate = new Date()): string[] => {
   parseCronExpression(cron, timezone);
-  return previewCronRunTimes(cron, timezone, count);
+  return previewCronRunTimes(cron, timezone, count, fromDate);
 };
 
 const normalizeTaskEntry = (input: unknown, index: number, defaultTimezone: string): ScheduledTaskEntry => {

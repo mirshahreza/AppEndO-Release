@@ -19,7 +19,6 @@ This tree was copied from [mirshahreza/AppEndO](https://github.com/mirshahreza/A
 Git history was not imported. The source history contains package content, and this repository must not contain that content. The paths left out of the copy are:
 
 - `packages/` (every package source tree)
-- package ZIP artifacts such as `scripts/git-pack/*.zip`
 - `packages-storage/` and `packages-storage-overlay/` (runtime storage; not part of the source tree, and not allowed in this repo)
 
 Package implementation that still lives inside the platform tree stays until a later extraction. Removing it now would change runtime behavior.

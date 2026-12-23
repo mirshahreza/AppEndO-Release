@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Copy, Pencil, Plus, Tags, Trash2, Unplug } from 'lucide-react';
+import { Component, Copy, Pencil, Plus, Tags, Trash2, Unplug } from 'lucide-react';
 import {
   AppButton,
   AppSplitButton,
@@ -352,6 +352,7 @@ type DesignerPaletteSidebarProps = {
   loadingComponentId: string | null;
   onOpenLiveDesigner?: (draftId: string) => void;
   onOpenUnusedComponents?: () => void;
+  onOpenBaseComponents?: () => void;
 };
 
 export const DesignerPaletteSidebar: React.FC<DesignerPaletteSidebarProps> = ({
@@ -374,6 +375,7 @@ export const DesignerPaletteSidebar: React.FC<DesignerPaletteSidebarProps> = ({
   loadingComponentId,
   onOpenLiveDesigner,
   onOpenUnusedComponents,
+  onOpenBaseComponents,
 }) => {
   const t = useCultureT();
   const [sortBy, setSortBy] = React.useState<ComponentSortField>('updatedAt');
@@ -466,6 +468,33 @@ export const DesignerPaletteSidebar: React.FC<DesignerPaletteSidebarProps> = ({
           />
         </div>
         <div className={PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS}>
+          <ToolbarActionGroupWithRefresh
+            onRefresh={() => {
+              onRefreshComponents();
+              void usageCatalogQuery.refetch();
+            }}
+            isRefreshing={isDraftsLoading || usageCatalogQuery.isFetching}
+            actions={[
+              ...(onOpenBaseComponents
+                ? [{
+                  id: 'open-base-components',
+                  label: t('nav.base-components'),
+                  icon: <Component className="h-3.5 w-3.5" aria-hidden="true" />,
+                  intent: 'secondary' as const,
+                  onClick: onOpenBaseComponents,
+                }]
+                : []),
+              ...(onOpenUnusedComponents
+                ? [{
+                  id: 'unused-components',
+                  label: t('designer.catalog.findUnused'),
+                  icon: <Unplug className="h-3.5 w-3.5" aria-hidden="true" />,
+                  intent: 'secondary' as const,
+                  onClick: onOpenUnusedComponents,
+                }]
+                : []),
+            ]}
+          />
           <span className="inline-flex" data-testid="catalog-create">
             <AppSplitButton
               intent="create"
@@ -496,33 +525,17 @@ export const DesignerPaletteSidebar: React.FC<DesignerPaletteSidebarProps> = ({
               })}
             </AppSplitButton>
           </span>
-          <ToolbarActionGroupWithRefresh
-            onRefresh={() => {
-              onRefreshComponents();
-              void usageCatalogQuery.refetch();
-            }}
-            isRefreshing={isDraftsLoading || usageCatalogQuery.isFetching}
-            actions={onOpenUnusedComponents
-              ? [{
-                id: 'unused-components',
-                label: t('designer.catalog.findUnused'),
-                icon: <Unplug className="h-3.5 w-3.5" aria-hidden="true" />,
-                intent: 'secondary',
-                onClick: onOpenUnusedComponents,
-              }]
-              : []}
-          />
         </div>
       </ListPageToolbarFrame>
 
       <div className="min-h-0 flex-1 overflow-auto" onScroll={handleGridScroll}>
         {isDraftsLoading ? (
-          <div className="flex h-40 items-center justify-center text-sm font-medium text-slate-400">
+          <div className="flex h-40 items-center justify-center text-sm text-slate-500">
             {t('designer.catalog.loading')}
           </div>
         ) : sortedItems.length === 0 ? (
           <div className="flex h-40 flex-col items-center justify-center gap-1 px-5 text-center">
-            <p className="text-sm font-medium text-slate-400">
+            <p className="text-sm text-slate-500">
               {t('designer.catalog.empty.title')}
             </p>
             <p className="text-xs font-medium text-slate-500">

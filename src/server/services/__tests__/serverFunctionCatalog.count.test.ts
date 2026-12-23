@@ -11,7 +11,6 @@ import { mountDashboardRoutes } from '../../routes/dashboard.routes';
 import { mountDataSourcesRoutes } from '../../routes/data-sources.routes';
 import { mountDocsRoutes } from '../../routes/docs.routes';
 import { mountFunctionsRoutes } from '../../routes/functions.routes';
-import { mountGitRoutes } from '../../routes/git.routes';
 import { mountJobsRoutes } from '../../routes/jobs.routes';
 import { mountLogsRoutes } from '../../routes/logs.routes';
 import { mountMcpRoutes } from '../../routes/mcp.routes';
@@ -49,7 +48,6 @@ const mountRepresentativeApiRoutes = (app: express.Express) => {
   });
   mountPackagesRoutes(app, { discoverSystemRoutes });
   mountCacheRoutes(app);
-  mountGitRoutes(app);
   mountLogsRoutes(app, { settingsPath });
   mountSettingsRoutes(app, { settingsPath });
   mountSettingsAttributesRoutes(app);

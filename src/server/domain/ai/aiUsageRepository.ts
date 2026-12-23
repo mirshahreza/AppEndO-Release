@@ -226,3 +226,25 @@ export const groupAiUsageByRunAndModel = async (runKeys: string[]): Promise<AiUs
     ...toTotals(row),
   }));
 };
+
+export type AiUsageRunCall = {
+  occurredAt: string;
+  modelId: string;
+  inputTokens: number;
+  outputTokens: number;
+  costMicros: number;
+  currency: string;
+};
+
+/** #203 — the last `limit` model calls of one run, oldest first. */
+export const listAiUsageCallsOfRun = async (runKey: string, limit: number): Promise<AiUsageRunCall[]> => {
+  const rows = await model().findAll({ where: { runKey }, order: [['id', 'DESC']], limit });
+  return rows.reverse().map((row) => ({
+    occurredAt: fromDbDate(row.occurredAt)?.toISOString() ?? '',
+    modelId: row.modelId,
+    inputTokens: num(row.inputTokens),
+    outputTokens: num(row.outputTokens),
+    costMicros: num(row.costMicros),
+    currency: row.currency,
+  }));
+};

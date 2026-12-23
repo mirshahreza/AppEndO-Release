@@ -149,8 +149,22 @@ export const apiCatalogRepository = {
     outcome: ApiCatalogCallOutcome;
     statusCode: number | null;
     durationMs: number | null;
+    grantId?: string | null;
+    mcpClientId?: string | null;
   }): Promise<void> {
     await getApiCatalogModels().callLog.create({ id: randomUUID(), createdAt: new Date(), ...row });
+  },
+
+  /** #243 — writes done under this grant without asking, since the run started. */
+  async countPreApprovedCalls(grantId: string, since: Date): Promise<number> {
+    return getApiCatalogModels().callLog.count({ where: { grantId, approval: 'pre_approved', createdAt: { [Op.gte]: since } } });
+  },
+
+  /** #203 — changes made or tried under this grant since then, asked for or not. */
+  async countWritesUnderGrant(grantId: string, since: Date): Promise<number> {
+    return getApiCatalogModels().callLog.count({
+      where: { grantId, approval: { [Op.in]: ['approved', 'pre_approved'] }, createdAt: { [Op.gte]: since } },
+    });
   },
 
   async listCallLog(query: Required<Pick<ApiCatalogCallLogQuery, 'page' | 'pageSize'>> & ApiCatalogCallLogQuery): Promise<{

@@ -15,6 +15,11 @@ Contextual **Allowed** toggles for server functions on the **current page**, for
 
 ## Gate and exclusions
 
+- **Settings:** Settings → **Studio tools** (`/settings/studio-tools`, blob `platformStudioTools`) has one switch for the whole menu and one per item. All on by default. The value reaches the shell in the boot payload; `useVisibleStudioTools()` / `useStudioToolsGate(item?)` combine it with the role check. An item that is off also stops its background work (inline translation, page-load timing). No item on = no menu. The menu switches hide UI only; they do not change who may call an API.
+- **Builder areas:** the same page, blob and API have a second group, `builders`, independent of the menu's master switch: `clientComponents` (pages Client Components and Base Components, and the menu's Edit component) and `serverFunctions` (pages Server Functions and Developer Reference). Both on by default. Off means:
+  - **UI:** the pages leave every menu, links to the editor are hidden, and a direct address shows `BuilderAreaClosedPage`.
+  - **Server:** `builderAreaGate.ts` refuses authoring with 403 `builder_area_off`: create, change, delete, publish, rollback, the assistant's tools, its change sets and live activation. A new authoring route in these areas takes `requireBuilderArea(area)`.
+  - **Still works:** reads, table export (`/api/component-designer/export`), draft by path, connector queries, running functions, published pages, workflows, Data API, and package install or update. Never put the gate on these, or on the whole `/api/component-designer` path.
 - **Roles:** `isAdminUser` or `DEVELOPER`.
 - **Pages:** all eligible `pageKey`s except navigation under **Development** and **Extensions** (`navigation/studio.json` ancestry) — menu hidden or disabled with English tooltip.
 - **No manifest / derive:** disabled · «No access map for this page — use Server Functions».

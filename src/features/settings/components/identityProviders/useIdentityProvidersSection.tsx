@@ -139,6 +139,7 @@ export function useIdentityProvidersSection(options?: { enabled?: boolean }) {
   };
 
   useSettingsIdentityProvidersOverlayDeepLink({
+    enabled: enabled && !providersQuery.isLoading,
     formOpen,
     activeKind: formOpen ? form.kind : null,
     providerKinds: rows.map((row) => row.kind),

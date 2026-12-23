@@ -378,14 +378,15 @@ export const isPublicFunctionAccessControl = (
 
 export const formatAccessControlLabel = (
   accessControl: Partial<FunctionAccessControl> | null | undefined,
+  t?: (key: string) => string,
 ): string => {
   const mode = resolveFunctionAccessMode(accessControl);
   if (mode === 'public') {
-    return 'Public';
+    return t ? t('accessControl.mode.public') : 'Public';
   }
 
   if (mode === 'authenticated') {
-    return 'Logged in users';
+    return t ? t('accessControl.mode.authenticated') : 'Logged in users';
   }
 
   const acl = normalizeFunctionAccessControl(accessControl);

@@ -33,7 +33,7 @@ type ExpressRouteLayer = {
   regexp?: RegExp;
 };
 
-type ExpressStackLayer = ExpressRouteLayer;
+export type ExpressStackLayer = ExpressRouteLayer;
 
 const SUPPORTED_HTTP_METHODS = new Set<SystemFunctionHttpMethod>([
   'GET',
@@ -54,7 +54,7 @@ export const joinRoutePaths = (basePath: string, routePath: string): string => {
   return base ? `${base}/${routePath}` : `/${routePath}`;
 };
 
-const getRouterMountPath = (layer: ExpressRouteLayer): string => {
+export const getRouterMountPath = (layer: ExpressRouteLayer): string => {
   if (typeof layer.path === 'string' && layer.path.length > 0) {
     return layer.path;
   }

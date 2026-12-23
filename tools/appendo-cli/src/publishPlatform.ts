@@ -11,6 +11,7 @@ import {
   PUBLIC_EXPORT_DEFAULT_REF,
   PUBLIC_EXPORT_REPO,
 } from './publicExport';
+import { buildAgentKit } from '../../../scripts/release-cut/agentKit';
 import { bundleDbRunner, bundleDbTask } from './artifact';
 import { readSteps, validateSteps } from './schemaSteps';
 import { CliError, GIT_MAX_BUFFER } from './util';
@@ -114,7 +115,7 @@ export function stagePlatformPackage(sourceRoot: string, dest: string, version: 
   copyTree(path.join(sourceRoot, 'sdk/cli'), path.join(dest, 'sdk/cli'));
   const binDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../platform-package/bin');
   fs.mkdirSync(path.join(dest, 'bin'), { recursive: true });
-  for (const name of ['appendo-platform.mjs', 'platform-update.mjs']) {
+  for (const name of ['appendo-platform.mjs', 'platform-update.mjs', 'agent-kit.mjs']) {
     fs.copyFileSync(path.join(binDir, name), path.join(dest, 'bin', name));
   }
   fs.chmodSync(path.join(dest, 'bin/appendo-platform.mjs'), 0o755);
@@ -168,6 +169,27 @@ export async function stagePlatformDb(sourceRoot: string, dest: string, env: Nod
   );
   fs.copyFileSync(path.join(TOOL_DIR, 'server', 'no-legacy-guard.cjs'), path.join(db, 'tasks', 'no-legacy-guard.cjs'));
   return steps.map((step) => step.fileName);
+}
+
+/**
+ * The UI touchstone half of the tarball (#116): agent-kit/ (skill and standards that update-platform copies into the
+ * package repo) and bin/ui-check.mjs (the P0 check behind `appendo-platform ui-check` and `pack`). esbuild and
+ * typescript stay imports: they are runtime dependencies of the tarball. Returns the number of kit files.
+ */
+export async function stagePlatformAgentKit(sourceRoot: string, dest: string, version: string): Promise<number> {
+  const kit = buildAgentKit({ repoRoot: sourceRoot, outDir: path.join(dest, 'agent-kit'), version });
+  const esbuild = await import('esbuild');
+  await esbuild.build({
+    entryPoints: [path.join(sourceRoot, 'scripts', 'package-ui-check.ts')],
+    outfile: path.join(dest, 'bin', 'ui-check.mjs'),
+    absWorkingDir: sourceRoot,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    external: ['esbuild', 'typescript'],
+    logLevel: 'silent',
+  });
+  return kit.files.length;
 }
 
 function runtimeDependencies(sourceRoot: string): Record<string, string> {

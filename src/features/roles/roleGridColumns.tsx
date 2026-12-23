@@ -167,7 +167,7 @@ export function createRoleGridColumns(
 
           className={cn(
 
-            `font-mono text-xs font-semibold ${TEXT_STRONG_CLASS} underline-offset-2 disabled:cursor-default`,
+            `min-h-6 min-w-6 text-start font-mono text-xs font-semibold ${TEXT_STRONG_CLASS} underline-offset-2 disabled:cursor-default`,
 
             isAdminRoleName(role.name) ? '' : 'hover:underline',
 

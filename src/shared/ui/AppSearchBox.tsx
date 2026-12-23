@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Search, X } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import { PAGE_GUIDE_EN } from '../../core/culture/translations/pageGuideEn';
 import { pageGuideLocalProps } from './shell/pageGuide/pageGuideChrome';
@@ -44,6 +45,7 @@ export const AppSearchBox: React.FC<AppSearchBoxProps> = ({
   debounceMs = DEFAULT_LIST_SEARCH_DEBOUNCE_MS,
   minFilterLength = 0,
 }) => {
+  const t = useOptionalCultureT();
   const hostRef = React.useRef<HTMLDivElement>(null);
   const {
     draft,
@@ -99,7 +101,7 @@ export const AppSearchBox: React.FC<AppSearchBoxProps> = ({
               focusInput(hostRef.current);
             }}
             className={cn(APP_SEARCH_BOX_CLEAR_BUTTON_CLASS, 'end-0', !draft && 'pointer-events-none invisible')}
-            aria-label={`Clear ${ariaLabel}`}
+            aria-label={t('sharedUi.search.clearNamed').replace('{name}', ariaLabel)}
             aria-hidden={!draft}
             tabIndex={draft ? 0 : -1}
           >

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { AlertTriangle, Accessibility, CircleAlert, Info } from 'lucide-react';
 import {
   filterDiagnosticsByCategory,
@@ -15,25 +16,25 @@ type DesignerDiagnosticsPanelProps = {
 
 const CATEGORY_META: Record<
   DesignerDiagnosticCategory,
-  { label: string; empty: string; icon: React.ReactNode; tone: string; activeTone: string }
+  { labelKey: string; emptyKey: string; icon: React.ReactNode; tone: string; activeTone: string }
 > = {
   errors: {
-    label: 'Errors',
-    empty: 'No errors.',
+    labelKey: 'designer.live.diagnostics.errors',
+    emptyKey: 'designer.live.diagnostics.noErrors',
     icon: <CircleAlert className="h-3 w-3" />,
     tone: 'text-rose-700 border-rose-200',
     activeTone: 'bg-rose-50 border-rose-300 text-rose-800',
   },
   warnings: {
-    label: 'Warnings',
-    empty: 'No warnings.',
+    labelKey: 'designer.live.diagnostics.warnings',
+    emptyKey: 'designer.live.diagnostics.noWarnings',
     icon: <AlertTriangle className="h-3 w-3" />,
     tone: 'text-amber-700 border-amber-200',
     activeTone: 'bg-amber-50 border-amber-300 text-amber-800',
   },
   accessibility: {
-    label: 'Accessibility',
-    empty: 'No accessibility issues.',
+    labelKey: 'designer.live.diagnostics.accessibility',
+    emptyKey: 'designer.live.diagnostics.noAccessibility',
     icon: <Accessibility className="h-3 w-3" />,
     tone: 'text-sky-700 border-sky-200',
     activeTone: 'bg-sky-50 border-sky-300 text-sky-800',
@@ -55,6 +56,7 @@ export const DesignerDiagnosticsPanel: React.FC<DesignerDiagnosticsPanelProps> =
   onSelectNode,
   className,
 }) => {
+  const t = useOptionalCultureT();
   const [category, setCategory] = React.useState<DesignerDiagnosticCategory>('errors');
 
   const counts = React.useMemo(() => ({
@@ -77,7 +79,7 @@ export const DesignerDiagnosticsPanel: React.FC<DesignerDiagnosticsPanelProps> =
     >
       <div
         role="tablist"
-        aria-label="Diagnostics filters"
+        aria-label={t('designer.live.diagnostics.filtersAria')}
         className="flex flex-wrap gap-1"
         data-testid="designer-diagnostics-filters"
       >
@@ -98,7 +100,7 @@ export const DesignerDiagnosticsPanel: React.FC<DesignerDiagnosticsPanelProps> =
               onClick={() => setCategory(key)}
             >
               {meta.icon}
-              <span>{meta.label}</span>
+              <span>{t(meta.labelKey)}</span>
               <span className="tabular-nums opacity-80">({counts[key]})</span>
             </button>
           );
@@ -113,7 +115,7 @@ export const DesignerDiagnosticsPanel: React.FC<DesignerDiagnosticsPanelProps> =
         {filtered.length === 0 ? (
           <p className="flex items-center gap-1 text-[11px] text-emerald-700">
             <Info className="h-3 w-3" />
-            {CATEGORY_META[category].empty}
+            {t(CATEGORY_META[category].emptyKey)}
           </p>
         ) : (
           filtered.map((diagnostic) => (
@@ -144,7 +146,7 @@ export const DesignerDiagnosticsPanel: React.FC<DesignerDiagnosticsPanelProps> =
                   rel="noopener noreferrer"
                   className="shrink-0 text-[10px] font-medium underline opacity-80 hover:opacity-100"
                 >
-                  Help
+                  {t('designer.inspector.preview.help')}
                 </a>
               </div>
             </div>

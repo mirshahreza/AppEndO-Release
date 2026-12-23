@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_TOKENS_PER_RUN } from './runTokenBudget';
+import { DEFAULT_MAX_ITERATIONS_ASK, DEFAULT_MAX_TOKENS_PER_RUN } from './runTokenBudget';
 import { createHash } from 'crypto';
 import type {
   ChatWithToolsMessage,
@@ -62,6 +62,8 @@ import {
   type ModelBoundToolResultGuard,
 } from '../../../server/services/ai/privacy/cloudModelPrivacy';
 import { listEdgeModels } from '../../../server/services/data-api/edgeModelStore';
+import { serverText } from '../../culture/serverText';
+import { replyLanguageOf } from './runCultureContext';
 import { extractToolCallIntention, stripToolCallMetaArgs } from './toolCallMeta';
 import { ASK_CLARIFYING_QUESTION_TOOL_NAME } from '../tools/native/askClarifyingQuestion';
 import { UPDATE_TODO_LIST_TOOL_NAME } from '../tools/native/updateTodoList';
@@ -116,6 +118,7 @@ import {
 } from './evidence';
 import { HypothesisLedger, type Hypothesis } from './hypothesisLedger';
 import { throwIfRunAborted } from './runAbort';
+import { runErrorText } from './runErrorText';
 import { noteUntrustedContent, runWithUntrustedContentGuard, untrustedContentSources, UNTRUSTED_OUTPUT_NOTICE } from './untrustedContent';
 import { PROPOSE_HYPOTHESIS_TOOL_NAME } from '../tools/native/proposeHypothesis';
 
@@ -146,8 +149,8 @@ type AgentOrchestratorDeps = {
   modelId: string;
   toolRegistry: ToolRegistry;
   policy?: OrchestrationPolicy;
-  /** V5 P01 § V5-2b — optional fallback providers tried in order if `provider.chatWithTools` throws. */
-  fallbackProviders?: IAiProvider[];
+  /** #203 — models tried in order when a model call fails; the run stays on the one that answered. */
+  fallbackModels?: ReadonlyArray<{ modelId: string; provider: IAiProvider }>;
   /**
    * #31 decisions 17 and 27 — runs on every tool result before the model sees it (the UI still
    * gets the full result). Default: personal values masked unless the model is local.
@@ -237,6 +240,8 @@ const RETRIEVE_TOOL_NAMES = new Set([
   'list_dir',
   'get_feature_graph',
   'get_project_standards',
+  'get_base_component_guide',
+  'get_sandbox_reference',
   'get_server_function',
   'get_page_context',
 ]);
@@ -298,14 +303,17 @@ const VERIFY_BEFORE_FINISH_REMINDER = 'Before finishing: your file drafts change
 export class AgentOrchestrator {
   private policy: OrchestrationPolicy;
   private readonly toolResultGuard: ModelBoundToolResultGuard;
-  /** The run's own model is local (no masking of its tool results). */
+  /** Every model of the run is local (no masking of its tool results). */
   private readonly runModelLocal: boolean;
+  /** The model that answers now: the run's own, or the fallback it moved to. */
+  private activeModelId: string;
 
   constructor(private readonly deps: AgentOrchestratorDeps) {
     this.policy = deps.policy ?? defaultOrchestrationPolicy;
-    // A fallback provider may be a cloud model: with fallbacks, results are always masked.
-    this.runModelLocal = !deps.fallbackProviders?.length
-      && resolveModelPrivacyPolicy(aiManager.getSettings(), deps.modelId).local;
+    this.activeModelId = deps.modelId;
+    // Results stay unmasked only when no model of the run, fallbacks included, is a cloud model.
+    this.runModelLocal = [deps.modelId, ...(deps.fallbackModels ?? []).map((item) => item.modelId)]
+      .every((modelId) => resolveModelPrivacyPolicy(aiManager.getSettings(), modelId).local);
     this.toolResultGuard = deps.toolResultGuard
       ?? createModelBoundToolResultGuard({ local: this.runModelLocal }, { listModels: listEdgeModels });
   }
@@ -395,7 +403,7 @@ export class AgentOrchestrator {
     };
 
     const maxIterations = config.mode === 'ask'
-      ? (config.agentSettings.maxIterationsAsk ?? 8)
+      ? (config.agentSettings.maxIterationsAsk ?? DEFAULT_MAX_ITERATIONS_ASK)
       : (config.mode === 'agent' || config.mode === 'plan')
         ? config.agentSettings.maxIterationsVibe
         : config.agentSettings.maxIterations;
@@ -425,6 +433,8 @@ export class AgentOrchestrator {
     // Text already delivered to the client as live text_delta events by the most recent
     // LLM call — used to avoid re-emitting the final text a second time at finalize.
     let lastIterationStreamedText = '';
+    /** The reply shown before a later step (a test reminder, a repair) started a new one. */
+    let earlierStreamedText = '';
     type PendingHistorySummary = { done: boolean; text: string | undefined; promise: Promise<string | undefined> };
     let pendingHistorySummary: PendingHistorySummary | null = null;
     let proposalId: string | undefined;
@@ -594,7 +604,7 @@ export class AgentOrchestrator {
         contextEntity: config.contextEntity,
         contextMemory: contextMemory.asHandle(),
         docAccessPrincipal: config.docAccessPrincipal,
-        modelId: this.deps.modelId,
+        modelId: this.activeModelId,
         emit,
         actorUserId: config.actorUserId,
       });
@@ -632,9 +642,8 @@ export class AgentOrchestrator {
       }),
       executionProfile,
     ), config.maxToolsPerTurn);
-    const modelProviders = this.deps.fallbackProviders?.length
-      ? [this.deps.provider, ...this.deps.fallbackProviders]
-      : [this.deps.provider];
+    // The first one answers; a model that failed is dropped for the rest of the run.
+    const runModels = [{ modelId: this.deps.modelId, provider: this.deps.provider }, ...(this.deps.fallbackModels ?? [])];
     // True token streaming: deltas reach the client as the model generates. Narration on
     // tool-call iterations streams too (VS Code-style live commentary); the `done` event's
     // text stays authoritative for the final message, so end state is unchanged.
@@ -695,7 +704,7 @@ export class AgentOrchestrator {
 
       let assembled = assembleAgentContext(workingMessages, runConfig, contextHistorySummary);
       let llmMessages = repairToolMessageSequence(assembled.workingMessages);
-      tokensUsed = estimateMessagesTokens(llmMessages, assembled.systemPrompt, this.deps.modelId);
+      tokensUsed = estimateMessagesTokens(llmMessages, assembled.systemPrompt, this.activeModelId);
 
       // Background history summarization (vscode-copilot-chat pattern): the summary LLM
       // round-trip runs concurrently with the main model call instead of blocking every
@@ -755,13 +764,13 @@ export class AgentOrchestrator {
 
         assembled = assembleAgentContext(workingMessages, runConfig, contextHistorySummary);
         llmMessages = repairToolMessageSequence(assembled.workingMessages);
-        tokensUsed = estimateMessagesTokens(llmMessages, assembled.systemPrompt, this.deps.modelId);
+        tokensUsed = estimateMessagesTokens(llmMessages, assembled.systemPrompt, this.activeModelId);
 
         if (tokensUsed > maxTokensPerRun) {
           if (tokenBudgetHardStop) {
             traces.push({
               iteration,
-              modelId: this.deps.modelId,
+              modelId: this.activeModelId,
               policyAction: 'stop',
               tokensEstimate: tokensUsed,
               summary: 'token_budget_hard_stop',
@@ -781,7 +790,7 @@ export class AgentOrchestrator {
       }
 
       emit({ type: 'thinking', status: formatAgentPlanningStatus(displayLocale) });
-      recordRuntimeEvent('ModelInvocationStarted', { iteration, providerCount: modelProviders.length });
+      recordRuntimeEvent('ModelInvocationStarted', { iteration, providerCount: runModels.length });
       return { kind: 'ready', systemContext: assembled.systemPrompt, messages: llmMessages };
     };
 
@@ -793,7 +802,7 @@ export class AgentOrchestrator {
       contextEntity: config.contextEntity,
       contextMemory: contextMemory.asHandle(),
       docAccessPrincipal: config.docAccessPrincipal,
-      modelId: this.deps.modelId,
+      modelId: this.activeModelId,
       emit,
       actorUserId: config.actorUserId,
     });
@@ -880,7 +889,7 @@ export class AgentOrchestrator {
       emit({ type: 'tool_result', toolCallId: call.id, result });
       traces.push({
         iteration,
-        modelId: this.deps.modelId,
+        modelId: this.activeModelId,
         policyAction: 'tool_call',
         toolName: call.name,
         argsHash: hashToolArgs(execArgs),
@@ -915,7 +924,7 @@ export class AgentOrchestrator {
         untrustedSources: [...untrustedContentSources()],
         iteration,
         ...(contextHistorySummary ? { contextHistorySummary } : {}),
-      }, this.deps.modelId);
+      }, this.activeModelId);
     };
 
     /** #31 — one model turn, after the model call ended: decide, then run its tool calls. */
@@ -934,7 +943,7 @@ export class AgentOrchestrator {
       if (decision.action === 'stop') {
         traces.push({
           iteration,
-          modelId: this.deps.modelId,
+          modelId: this.activeModelId,
           policyAction: 'stop',
           tokensEstimate: tokensUsed,
           summary: decision.reason,
@@ -949,7 +958,7 @@ export class AgentOrchestrator {
       if (toolCalls.length === 0) {
         traces.push({
           iteration,
-          modelId: this.deps.modelId,
+          modelId: this.activeModelId,
           policyAction: 'respond',
           tokensEstimate: tokensUsed,
           ok: true,
@@ -990,7 +999,7 @@ export class AgentOrchestrator {
               contextEntity: config.contextEntity,
               contextMemory: contextMemory.asHandle(),
               docAccessPrincipal: config.docAccessPrincipal,
-              modelId: this.deps.modelId,
+              modelId: this.activeModelId,
             }),
           });
         });
@@ -1273,7 +1282,7 @@ export class AgentOrchestrator {
 
         traces.push({
           iteration,
-          modelId: this.deps.modelId,
+          modelId: this.activeModelId,
           policyAction: 'tool_call',
           toolName: call.name,
           argsHash,
@@ -1348,7 +1357,7 @@ export class AgentOrchestrator {
      * #31 — up to `maxSteps` model steps on the provider's tool loop (the AI SDK runs the steps).
      * Each step is prepared here (compaction, budget), and each model turn is decided and its tool
      * calls run here before any result reaches the model. If a model call fails, the same step is
-     * tried on the next fallback provider, which then runs the rest of these steps.
+     * tried on the next fallback model, which then runs the rest of the run.
      */
     const runSteps = async (maxSteps: number, options: { recordPolicy?: boolean } = {}): Promise<IterationOutcome> => {
       let outcome: IterationOutcome = { kind: 'tool_calls' };
@@ -1373,6 +1382,7 @@ export class AgentOrchestrator {
             }
             prepared = next;
           }
+          if (lastIterationStreamedText.trim()) earlierStreamedText = lastIterationStreamedText;
           // Reset per attempt so a fallback provider's re-generation starts a clean slate.
           lastIterationStreamedText = '';
           return {
@@ -1405,7 +1415,9 @@ export class AgentOrchestrator {
         onTextDelta: onLlmTextDelta,
       };
       const failures: string[] = [];
-      for (const provider of modelProviders) {
+      for (;;) {
+        const { modelId, provider } = runModels[0]!;
+        this.activeModelId = modelId;
         try {
           if (!provider.runToolLoop) {
             // A provider that is not a model signs nothing: the approved calls run before its first step.
@@ -1425,16 +1437,22 @@ export class AgentOrchestrator {
           if (ownError !== undefined) throw ownError;
           throwIfRunAborted();
           // #31 decision 28 — a spent budget is not a provider failure: no fallback model.
-          if (modelProviders.length === 1 || isAiBudgetExceededError(error)) throw error;
-          failures.push(`${provider.getProviderName()}: ${error instanceof Error ? error.message : String(error)}`);
+          if (isAiBudgetExceededError(error)) throw error;
+          if (runModels.length === 1 && failures.length === 0) throw error;
+          failures.push(`${provider.getProviderName()}: ${runErrorText(error)}`);
+          if (runModels.length === 1) throw new Error(`All providers failed — ${failures.join(' | ')}`);
+          runModels.shift();
+          logger.warn('AgentOrchestrator', 'The model failed; the run goes on with the fallback model', {
+            modelId, fallbackModelId: runModels[0]!.modelId, error: failures.at(-1),
+          });
         }
       }
-      throw new Error(`All providers failed — ${failures.join(' | ')}`);
     };
 
     // How the loop ended, for the terminal runtime event (TaskCompleted / TaskBlocked / TaskFailed).
     let runEnd: { kind: 'respond' } | { kind: 'stop'; reason: string } | { kind: 'exhausted' } = { kind: 'exhausted' };
     let verifyReminderCount = 0;
+    let finishChecked = false;
     while (iteration < maxIterations) {
       const outcome = await runSteps(Number.POSITIVE_INFINITY, { recordPolicy: true });
       if (outcome.kind === 'stop') {
@@ -1471,6 +1489,13 @@ export class AgentOrchestrator {
           verifyReminderCount += 1;
           workingMessages.push({ role: 'assistant', content: outcome.text ?? '' });
           workingMessages.push({ role: 'user', content: VERIFY_BEFORE_FINISH_REMINDER });
+          continue;
+        }
+        const finishReminder = finishChecked || iteration >= maxIterations ? null : config.beforeFinish?.();
+        finishChecked = true;
+        if (finishReminder) {
+          workingMessages.push({ role: 'assistant', content: outcome.text ?? '' });
+          workingMessages.push({ role: 'user', content: wrapSystemReminder(finishReminder) });
           continue;
         }
         recordRuntimeEvent('ProgressRecorded', { iteration, tokensEstimate: tokensUsed, policyRecommendation });
@@ -1600,6 +1625,8 @@ export class AgentOrchestrator {
             // (positively-worded) final reply; see formatUnresolvedValidationNotice.
             finalText = `${finalText}\n\n${formatUnresolvedValidationNotice(displayLocale)}`;
           }
+          // The model may still report a draft as done; this line is always true and always shown.
+          finalText = `${finalText}\n\n${await serverText('endo.agent.proposalPending', replyLanguageOf(originalUserIntent))}`;
         }
       }
       }
@@ -1607,8 +1634,12 @@ export class AgentOrchestrator {
 
     // Skip re-emitting text the last LLM call already streamed live; constructed texts
     // (proposal summaries, stop reasons, governance messages) still stream chunked here.
+    // A line added after the streamed text is sent alone, so the reply does not show twice.
     if (finalText.trim() !== lastIterationStreamedText.trim()) {
-      for (const chunk of chunkTextForStream(finalText)) {
+      const shown = [lastIterationStreamedText, earlierStreamedText]
+        .map((text) => text.trimEnd())
+        .find((text) => text && finalText.startsWith(text)) ?? '';
+      for (const chunk of chunkTextForStream(finalText.slice(shown.length))) {
         emit({ type: 'text_delta', text: chunk });
       }
     }
@@ -1641,9 +1672,10 @@ export class AgentOrchestrator {
 
     return {
       text: finalText,
-      modelId: this.deps.modelId,
+      modelId: this.activeModelId,
       iterationCount: iteration,
       traces,
+      ...(runEnd.kind === 'respond' ? {} : { unfinished: 'limit' as const }),
       tokensEstimate: tokensUsed,
       tokensBudget: maxTokensPerRun,
       proposalId,

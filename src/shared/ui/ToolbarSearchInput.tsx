@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { useCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import { UiInput } from './ai-field-assist/AiAssistInput';
@@ -90,7 +91,7 @@ export const ToolbarSearchInput: React.FC<ToolbarSearchInputProps> = React.memo(
               'flex h-5 w-5 cursor-pointer items-center justify-center border-none bg-transparent p-0 text-indigo-700 outline-none transition-colors hover:text-cyan-700',
               !clearVisible && 'pointer-events-none invisible',
             )}
-            aria-label={`Clear ${resolvedAriaLabel.toLowerCase()}`}
+            aria-label={t('sharedUi.search.clearNamed').replace('{name}', resolvedAriaLabel.toLowerCase())}
             aria-hidden={!clearVisible}
           >
             <X className="h-3 w-3" />

@@ -70,6 +70,8 @@ export const computeVisibleTreeNodeIds = (
   rootNodeId: string,
   searchTerm: string,
   bindingDefinitions: DesignerBindingDefinitions,
+  /** Extra text a node is found by, such as its translated widget name. */
+  extraSearchText?: (node: DesignerNode) => string,
 ): ReadonlySet<string> | null => {
   const term = searchTerm.trim().toLowerCase();
   if (!term) {
@@ -81,7 +83,7 @@ export const computeVisibleTreeNodeIds = (
     if (node.id === rootNodeId) {
       continue;
     }
-    const haystack = resolveOutlineNodeSearchText(node, bindingDefinitions).toLowerCase();
+    const haystack = `${resolveOutlineNodeSearchText(node, bindingDefinitions)} ${extraSearchText?.(node) ?? ''}`.toLowerCase();
     if (haystack.includes(term) || node.type.toLowerCase().includes(term)) {
       visible.add(node.id);
       let ancestorId = nodes[node.id]?.parentId;

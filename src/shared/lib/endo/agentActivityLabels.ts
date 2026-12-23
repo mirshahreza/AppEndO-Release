@@ -41,6 +41,14 @@ export const formatAgentActivityArgsOneLiner = (
       if (readStringArg(args, 'shard')) push('shard', readStringArg(args, 'shard'));
       else if (readStringArg(args, 'query')) push('query', readStringArg(args, 'query'));
       break;
+    case 'get_base_component_guide':
+      if (readStringArg(args, 'componentId')) push('componentId', readStringArg(args, 'componentId'));
+      else if (readStringArg(args, 'query')) push('query', readStringArg(args, 'query'));
+      break;
+    case 'get_sandbox_reference':
+      if (readStringArg(args, 'topic')) push('topic', readStringArg(args, 'topic'));
+      else if (readStringArg(args, 'query')) push('query', readStringArg(args, 'query'));
+      break;
     case 'draft_server_function':
       push('name', readStringArg(args, 'name') || readStringArg(args, 'functionId'));
       break;
@@ -78,6 +86,7 @@ const toolKind = (toolName: string): AgentActivityKind => {
   if (toolName.startsWith('git_')) return 'git';
   if (toolName === 'search_codebase' || toolName === 'read_file' || toolName === 'glob_files'
     || toolName === 'list_dir' || toolName === 'get_feature_graph' || toolName === 'get_project_standards'
+    || toolName === 'get_base_component_guide' || toolName === 'get_sandbox_reference'
     || toolName === 'get_server_function' || toolName === 'get_page_context') {
     return 'retrieve';
   }
@@ -128,6 +137,26 @@ const formatEn = (toolName: string, args: Record<string, unknown>): AgentActivit
         titleEn: `Loading standards ${target}`,
         detail: target,
         intention: 'To follow project conventions before implementing',
+      };
+    }
+    case 'get_base_component_guide': {
+      const target = readStringArg(args, 'componentId') || readStringArg(args, 'query') || 'components';
+      return {
+        kind,
+        title: `Reading Base Components guide: ${target}`,
+        titleEn: `Reading Base Components guide: ${target}`,
+        detail: target,
+        intention: 'To pick the right control before building UI',
+      };
+    }
+    case 'get_sandbox_reference': {
+      const target = readStringArg(args, 'topic') || readStringArg(args, 'query') || 'globals';
+      return {
+        kind,
+        title: `Reading Developer Reference: ${target}`,
+        titleEn: `Reading Developer Reference: ${target}`,
+        detail: target,
+        intention: 'To use only what the sandbox supports',
       };
     }
     case 'draft_server_function': {
@@ -356,7 +385,7 @@ export const formatProposalFinalizeMessage = (
   _locale: 'fa' | 'en',
 ): string => (
   validationOk
-    ? `${summary}\n\nChanges are built and will be applied automatically.`
+    ? summary
     : `${summary}\n\nThe proposal has validation errors — fix them before approving.`
 );
 

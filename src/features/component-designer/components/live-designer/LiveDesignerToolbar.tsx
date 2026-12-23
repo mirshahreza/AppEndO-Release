@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import {
   Loader2,
   Redo2,
@@ -48,7 +49,9 @@ export const LiveDesignerToolbar: React.FC<LiveDesignerToolbarProps> = ({
   showAi = false,
   aiOpen = false,
   onToggleAi,
-}) => (
+}) => {
+  const t = useOptionalCultureT();
+  return (
   <div
     className={cn(PAGE_TOOLBAR_SINGLE_ROW_CLASS, 'shrink-0 border-b border-slate-200 bg-white')}
     data-testid="live-designer-toolbar"
@@ -56,8 +59,8 @@ export const LiveDesignerToolbar: React.FC<LiveDesignerToolbarProps> = ({
   >
     <div className={PAGE_TOOLBAR_FILTERS_CLUSTER_CLASS}>
       <WorkspaceBackIcon
-        ariaLabel="Back to Client Components list"
-        title="Back to list"
+        ariaLabel={t('designer.live.backAria')}
+        title={t('designer.live.backTitle')}
         onClick={onBack}
       />
       {itemLabel?.trim() ? (
@@ -74,9 +77,9 @@ export const LiveDesignerToolbar: React.FC<LiveDesignerToolbarProps> = ({
       <AppButton
         size="icon-md"
         intent="utility"
-        aria-label="Undo"
+        aria-label={t('designer.toolbar.undo')}
         disabled={!canUndo}
-        title="Undo"
+        title={t('designer.toolbar.undo')}
         onClick={onUndo}
         {...pageGuideLocalProps(
           PAGE_GUIDE_EN['pageGuide.page.undo.title'],
@@ -89,9 +92,9 @@ export const LiveDesignerToolbar: React.FC<LiveDesignerToolbarProps> = ({
       <AppButton
         size="icon-md"
         intent="utility"
-        aria-label="Redo"
+        aria-label={t('designer.toolbar.redo')}
         disabled={!canRedo}
-        title="Redo"
+        title={t('designer.toolbar.redo')}
         onClick={onRedo}
         {...pageGuideLocalProps(
           PAGE_GUIDE_EN['pageGuide.page.redo.title'],
@@ -109,8 +112,8 @@ export const LiveDesignerToolbar: React.FC<LiveDesignerToolbarProps> = ({
           size="icon-md"
           intent={aiOpen ? 'toggle-on' : 'toggle-off'}
           className="shrink-0"
-          aria-label={aiOpen ? 'Hide AI assistant' : 'Show AI assistant'}
-          title={aiOpen ? 'Hide AI assistant' : 'Show AI assistant'}
+          aria-label={t(aiOpen ? 'designer.ai.hide' : 'designer.ai.show')}
+          title={t(aiOpen ? 'designer.ai.hide' : 'designer.ai.show')}
           aria-pressed={aiOpen}
           {...pageGuideLocalProps(
             PAGE_GUIDE_EN['pageGuide.page.aiAssistant.title'],
@@ -129,10 +132,10 @@ export const LiveDesignerToolbar: React.FC<LiveDesignerToolbarProps> = ({
       <AppButton
         size="sm"
         intent="primary"
-        aria-label="Save draft"
+        aria-label={t('designer.toolbar.saveDraft')}
         aria-busy={isSaving}
         disabled={!canSave || isSaving}
-        title={canSave ? 'Save draft' : 'No changes to save'}
+        title={t(canSave ? 'designer.toolbar.saveDraft' : 'designer.live.noChanges')}
         {...pageGuideLocalProps(
           'Save',
           'Writes the current layout draft so Live Designer and published pages can use it.',
@@ -145,8 +148,9 @@ export const LiveDesignerToolbar: React.FC<LiveDesignerToolbarProps> = ({
         ) : (
           <Save className="h-3.5 w-3.5" />
         )}
-        <span>Save</span>
+        <span>{t('actions.save')}</span>
       </AppButton>
     </div>
   </div>
-);
+  );
+};

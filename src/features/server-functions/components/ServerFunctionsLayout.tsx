@@ -16,12 +16,14 @@ type ServerFunctionsLayoutProps = {
   page: ServerFunctionsPageState;
   workspace: React.ReactNode;
   onOpenUnusedFunctions?: () => void;
+  onOpenDevReference?: () => void;
 };
 
 export const ServerFunctionsLayout: React.FC<ServerFunctionsLayoutProps> = ({
   page,
   workspace,
   onOpenUnusedFunctions,
+  onOpenDevReference,
 }) => {
   const isListMode = !page.editSlugFromUrl;
   const aiSettingsQuery = useAiSettingsQuery();
@@ -34,6 +36,7 @@ export const ServerFunctionsLayout: React.FC<ServerFunctionsLayoutProps> = ({
           page={page}
           layout="page"
           onOpenUnusedFunctions={onOpenUnusedFunctions}
+          onOpenDevReference={onOpenDevReference}
         />
       </div>
     );

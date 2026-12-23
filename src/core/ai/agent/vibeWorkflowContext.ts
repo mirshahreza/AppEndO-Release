@@ -23,6 +23,7 @@ type VibeWorkflowContext = {
 
 const WF1_TOOL_ORDER = [
   'get_project_standards({ shard: "vibe-server-function" })',
+  'get_sandbox_reference() then get_sandbox_reference({ topic }) for every global the handler uses',
   'list_server_functions / get_server_function when a similar function exists',
   'read_file on related contract or example (retrieve gate)',
   'draft_server_function → test_server_function → editor AI panel writes Monaco',
@@ -30,6 +31,7 @@ const WF1_TOOL_ORDER = [
 
 const WF2_TOOL_ORDER = [
   'get_project_standards({ shard: "vibe-crud" })',
+  'get_base_component_guide({ query }) for each control, then get_base_component_guide({ componentId }) for the ones you use',
   'get_feature_graph({ pageKey: "client-components" })',
   'search_codebase + read_file on similar template',
   'draft_component_layout (single screen) OR draft_application_scaffold (multi-page + shell + menu) → user Accept → Designer handoff',
@@ -38,6 +40,7 @@ const WF2_TOOL_ORDER = [
 const WF3_TOOL_ORDER = [
   'get_project_standards({ shard: "vibe-designer-edit" })',
   'get_page_context — layoutId, selectedNodeId',
+  'get_base_component_guide({ query | componentId }) before adding or replacing a control',
   'designer_set_prop / designer_insert_palette_item or draft_component_layout with baseLayoutId',
   'validateProposal → user Accept / Reject → Designer handoff',
 ];

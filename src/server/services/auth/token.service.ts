@@ -19,6 +19,20 @@ export const signAccessToken = (user: AuthUser) => jwt.sign(
   { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
 );
 
+/** #243 — one operation of a background run: long enough to dispatch it, and no longer. */
+const DELEGATED_TOKEN_TTL_SECONDS = 60;
+
+/**
+ * #243 — the token of a call that acts for its user without their session: a background run under a
+ * grant, or an outside program (#203). `dg` is its `delegationIdOf`. It is accepted only together with
+ * this process's own signed mark for the same one, so a leaked token opens nothing.
+ */
+export const signDelegatedAccessToken = (user: AuthUser, delegationId: string) => jwt.sign(
+  { sub: user.id, email: user.email, role: user.role, roles: user.roles, type: 'access', dg: delegationId },
+  getAccessTokenSecret(),
+  { expiresIn: DELEGATED_TOKEN_TTL_SECONDS },
+);
+
 export const signRefreshToken = (user: AuthUser, jti: string) => jwt.sign(
   { sub: user.id, email: user.email, role: user.role, roles: user.roles, type: 'refresh', jti, ...mustChangePasswordClaim(user) },
   getRefreshTokenSecret(),

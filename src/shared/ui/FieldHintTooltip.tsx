@@ -3,6 +3,7 @@ import { Tooltip } from '@heroui/react';
 import { Info } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { pageGuideProps } from './shell/pageGuide/pageGuide.attrs';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { FormAccessorySlot } from './formTabOrder';
 import { MarkdownPreview } from './MarkdownPreview';
 import { stripSimpleMarkdownForPageGuide } from '../lib/dataHelpTranslations';
@@ -37,6 +38,7 @@ export const FieldHintTooltip: React.FC<FieldHintTooltipProps> = ({
   ink,
   markdown = false,
 }) => {
+  const t = useOptionalCultureT();
   const [isOpen, setIsOpen] = useState(false);
   const pageGuideHint = markdown ? stripSimpleMarkdownForPageGuide(hint) : hint;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -70,14 +72,16 @@ export const FieldHintTooltip: React.FC<FieldHintTooltipProps> = ({
               type="button"
               tabIndex={-1}
               className={cn(
-                'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full',
+                'relative inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full',
+                // 24px target around the 16px mark, so neighbouring labels keep their alignment.
+                "before:absolute before:-inset-1 before:content-['']",
                 'transition-colors',
                 ink
                   ? FORM_THEME_INK_HINT_CLASS[ink]
-                  : 'text-slate-400 hover:bg-indigo-50 hover:text-indigo-600',
+                  : 'text-slate-500 hover:bg-indigo-50 hover:text-indigo-600',
                 isOpen && (ink ? FORM_THEME_INK_HINT_OPEN_CLASS[ink] : 'bg-indigo-50 text-indigo-600'),
               )}
-              aria-label={`About ${label}`}
+              aria-label={t('sharedUi.fieldHint.about').replace('{label}', label)}
               aria-expanded={isOpen}
               aria-controls={hintId}
               onClick={(event) => {
@@ -96,7 +100,7 @@ export const FieldHintTooltip: React.FC<FieldHintTooltipProps> = ({
             placement="top"
             className={cn(
               'z-[9999] max-w-[18rem] border border-slate-700/70 bg-slate-900 px-3 py-2.5',
-              'text-[11px] font-medium leading-relaxed text-slate-100 shadow-xl shadow-slate-900/25',
+              'text-xs font-normal leading-relaxed text-slate-100 shadow-xl shadow-slate-900/25',
               contentClassName,
             )}
           >

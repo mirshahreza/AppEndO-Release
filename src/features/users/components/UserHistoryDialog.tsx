@@ -5,20 +5,20 @@ import { restoreUserHistoryEvent } from '../restoreUserHistoryEvent';
 
 type UserHistoryDialogProps = {
   userId: number | null;
-  title?: string;
+  subjectName?: string;
   open: boolean;
   onClose: () => void;
 };
 
 export const UserHistoryDialog: React.FC<UserHistoryDialogProps> = ({
   userId,
-  title,
+  subjectName,
   open,
   onClose,
 }) => (
   <RecordEventHistoryDialog
     open={open && userId != null}
-    title={title}
+    subjectName={subjectName}
     subjectKind="base_users"
     subjectId={userId}
     fieldMap={USER_PROFILE_HISTORY_FIELD_MAP}

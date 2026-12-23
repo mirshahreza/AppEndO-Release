@@ -11,6 +11,11 @@ import {
 } from './dialogs';
 import { CreateComponentWizardDialog } from './create-wizard/CreateComponentWizardDialog';
 import { useOptionalPortal } from '../../../app/platform/PortalContext';
+import { useOpenStudioPage } from '../../../shared/ui/shell/useOpenStudioPage';
+import {
+  BASE_COMPONENTS_NAV_LANDING_SECTION,
+  BASE_COMPONENTS_PAGE_KEY,
+} from '../../../shared/api/contracts/platform/mountConstants';
 import { AppToast } from '../../../shared/ui';
 import { resolveDesignerDraftPageKey } from '../../../shared/platform-navigations/useNavigationEditorOptions';
 import { sanitizeDesignerComponentNameInput } from '../utils/componentName';
@@ -25,6 +30,7 @@ type ComponentDesignerViewProps = UseDesignerStateResult
 
 /** Client Components catalog list — Live Designer is the only editor surface. */
 export const ComponentDesignerView: React.FC<ComponentDesignerViewProps> = (props) => {
+  const openStudioPage = useOpenStudioPage();
   const {
     state,
     dispatch,
@@ -120,6 +126,7 @@ export const ComponentDesignerView: React.FC<ComponentDesignerViewProps> = (prop
           loadingComponentId={loadingComponentId}
           onOpenLiveDesigner={onOpenLiveDesigner}
           onOpenUnusedComponents={() => setIsUnusedComponentsDialogOpen(true)}
+          onOpenBaseComponents={() => openStudioPage(`${BASE_COMPONENTS_PAGE_KEY}/${BASE_COMPONENTS_NAV_LANDING_SECTION}`)}
         />
       </div>
 

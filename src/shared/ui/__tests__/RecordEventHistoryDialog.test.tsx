@@ -122,14 +122,13 @@ describe('RecordEventHistoryDialog', () => {
     render(
       <RecordEventHistoryDialog
         open
-        title="Record timeline"
         subjectKind="base_sample_mock_records"
         subjectId="1"
         onClose={() => undefined}
       />,
     );
 
-    expect(screen.getByRole('dialog', { name: 'Record timeline' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'platform.recordSubjectTimeline.title' })).toBeInTheDocument();
     expect(screen.getByLabelText('recordEvents.history.eventKind')).toBeInTheDocument();
     expect(screen.getByLabelText('recordEvents.history.filterByField')).toBeInTheDocument();
     expect(screen.getByLabelText('recordEvents.history.fromDate')).toBeInTheDocument();
@@ -145,7 +144,7 @@ describe('RecordEventHistoryDialog', () => {
     render(
       <RecordEventHistoryDialog
         open
-        title="Record timeline · firstName"
+        subjectName="firstName"
         subjectKind="base_users"
         subjectId="7"
         field="firstName"

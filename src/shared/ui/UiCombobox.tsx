@@ -120,6 +120,9 @@ export const UiCombobox: React.FC<UiComboboxProps> = ({
   );
 
   const [inputValue, setInputValue] = useState(() => selectedItem?.textValue ?? '');
+  /** The text was typed over a selection: clearing the value must not clear what was typed. */
+  const clearedByTypingRef = useRef(false);
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(0);
   /**
@@ -173,8 +176,24 @@ export const UiCombobox: React.FC<UiComboboxProps> = ({
   }, [inputValue, items, menuTrigger]);
 
   useEffect(() => {
+    const clearedByTyping = clearedByTypingRef.current;
+    clearedByTypingRef.current = false;
+    if (clearedByTyping && !value) {
+      return;
+    }
     setInputValue(selectedItem?.textValue ?? (allowCustomValue ? value : ''));
   }, [allowCustomValue, selectedItem?.textValue, value]);
+
+  // Tags-list parents take the pick and keep `value=""`: their text field starts empty again.
+  useEffect(() => {
+    if (pickedId === null) {
+      return;
+    }
+    setPickedId(null);
+    if (!allowCustomValue && value !== pickedId) {
+      setInputValue('');
+    }
+  }, [allowCustomValue, pickedId, value]);
 
   const autoDirEnabled = resolveAutoDirEnabled(autoDir);
   const resolvedDir = resolveFieldTextDirection(dir, autoDirEnabled, inputValue, placeholder);
@@ -212,8 +231,18 @@ export const UiCombobox: React.FC<UiComboboxProps> = ({
 
     // Typing clears a stale selection when the text no longer matches the selected label.
     if (selectedItem && next.trim() !== selectedItem.textValue) {
+      clearedByTypingRef.current = true;
       onChange?.({ target: { value: '' } });
     }
+  };
+
+  // Text that names no item must not look like a chosen value once the field is left.
+  const handleBlur = (event: React.FocusEvent<HTMLElement>) => {
+    if (!allowCustomValue && !onCommitInputValue && !selectedItem && inputValue) {
+      setInputValue('');
+      onInputValueChange?.('');
+    }
+    onBlur?.(event);
   };
 
   const selectDialogItem = (item: UiComboboxItem) => {
@@ -297,15 +326,10 @@ export const UiCombobox: React.FC<UiComboboxProps> = ({
 
     const nextId = String(key);
     onChange?.({ target: { value: nextId } });
-    // Tags-list parents keep `value=""` and need the input cleared. Size pickers
-    // (`allowCustomValue`) keep the selected id — write the label now so we don't flash
-    // empty text, which reopens a `menuTrigger="focus"` list while the input is still focused.
-    if (allowCustomValue) {
-      const selected = items.find((item) => item.id === nextId);
-      setInputValue(selected?.textValue ?? nextId);
-    } else {
-      setInputValue('');
-    }
+    // Write the label in the same update as the value. HeroUI reopens the list whenever the text
+    // changes while it is closed, so clearing the text first would open it again after the pick.
+    setInputValue(items.find((item) => item.id === nextId)?.textValue ?? (allowCustomValue ? nextId : ''));
+    setPickedId(nextId);
     closeMenuAfterSelect();
   };
 
@@ -350,7 +374,7 @@ export const UiCombobox: React.FC<UiComboboxProps> = ({
               }}
               onBlur={(event) => {
                 setListOpen(false);
-                onBlur?.(event);
+                handleBlur(event);
               }}
             />
             {items.length > 0 && menuTrigger !== 'input' ? (
@@ -422,7 +446,7 @@ export const UiCombobox: React.FC<UiComboboxProps> = ({
           onOpenChange={handleOpenChange}
           onInputChange={handleInputChange}
           onSelectionChange={handleSelectionChange}
-          onBlur={onBlur}
+          onBlur={handleBlur}
           isDisabled={isControlDisabled}
           isInvalid={isInvalid}
           errorMessage={heroErrorMessage}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronLeft, ChevronRight, Loader2, X, type LucideIcon } from 'lucide-react';
 import { useOptionalCulture, useOptionalCultureT } from '../../core/culture/CultureContext';
@@ -13,6 +13,8 @@ import type { ButtonIntent } from './buttonSemantics';
 import { PAGE_GUIDE_EN } from '../../core/culture/translations/pageGuideEn';
 import { pageGuideLocalProps } from './shell/pageGuide/pageGuideChrome';
 import { DialogHostProvider } from './dialog/DialogHostContext';
+import { useEscapeLayer } from './dialog/escapeLayers';
+import { useDialogFocus } from './dialog/useDialogFocus';
 import { SurfaceChromeProvider } from './SurfaceChromeContext';
 import { INLINE_TRANSLATION_SCAN_ROOT_ATTR } from './shell/inlineTranslationScanRoot';
 import { WindowChromeStudioToolsMenu } from './shell/registeredStudioToolsMenu';
@@ -348,22 +350,13 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
             : size === 'maximized' || size === 'full'
               ? undefined
               : STEP_WIZARD_SHELL_HEIGHT_CLASS;
-  useEffect(() => {
-    if (embedded || closeBlocked) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [closeBlocked, embedded, onClose]);
+  useEscapeLayer(!embedded, closeBlocked ? undefined : onClose);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const isModal = !embedded && !contained;
+  const handlePanelKeyDown = useDialogFocus(panelRef, {
+    enabled: isModal,
+    focusFirstField: !isCompactChromeTier(viewportTier),
+  });
 
   // Phase 14: single outer border from CREATE_EDIT_MODAL_SHELL_CLASS only —
   // do not also apply DIALOG_SHELL_CHROME_BORDER_CLASS (was dual border width).
@@ -379,13 +372,16 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
   const shellPanelStyle = shellOrbitBorder ? undefined : chrome.shellStyle;
   const shellPanel = (
     <div
+      ref={panelRef}
+      tabIndex={isModal ? -1 : undefined}
+      onKeyDown={isModal ? handlePanelKeyDown : undefined}
       role="dialog"
-      aria-modal={embedded || contained ? undefined : true}
+      aria-modal={isModal ? true : undefined}
       aria-label={title}
       {...{ [INLINE_TRANSLATION_SCAN_ROOT_ATTR]: true }}
       data-overlay-kind={dialogMotion['data-overlay-kind']}
       data-overlay-origin={dialogMotion['data-overlay-origin']}
-      className={shellPanelClassName}
+      className={cn(shellPanelClassName, 'outline-none')}
       style={shellPanelStyle}
       onClick={(event) => event.stopPropagation()}
     >

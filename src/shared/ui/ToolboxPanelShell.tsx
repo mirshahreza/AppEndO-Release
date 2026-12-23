@@ -316,7 +316,7 @@ export const ToolboxPanelItem: React.FC<ToolboxPanelItemProps> = ({
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className={cn('block truncate text-xs leading-tight', TEXT_DEFAULT_CLASS)}>{label}</span>
+        <span dir="auto" className={cn('block w-fit max-w-full truncate text-xs leading-tight', TEXT_DEFAULT_CLASS)}>{label}</span>
         {showInlineDescription ? (
           <span
             ref={descriptionRef}

@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { Copy, LayoutGrid, Loader2, Lock, Plus, Save, Trash2, X } from 'lucide-react';
 import { formatQueryError } from '../../../shared/api/client';
+import { useBuilderAreaOpen } from '../../../shared/hooks/useBuilderAreaOpen';
 import { useComponentDesignerDraftsQuery } from '../../../shared/api/queries/component-designer';
 import type { DesignerVersionSummary } from '../../../shared/api/queries/component-designer';
 import type {
@@ -153,6 +154,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
   const cultureId = page.manifestQuery.data?.cultureId ?? cultureOptions[0] ?? 'us';
   const designerDrafts = (componentDraftsQuery.data ?? []) as DesignerVersionSummary[];
 
+  const clientComponentsOpen = useBuilderAreaOpen('clientComponents');
   const resolveEditLayoutHref = useCallback(
     (row: ExperienceManifestPortal) => buildCanonicalPortalLayoutDesignerHref(
       cultureId,
@@ -191,7 +193,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
       setPendingLogoFile(null);
       setPendingAssistantIconFile(null);
     },
-    resolveEditLayoutHref,
+    resolveEditLayoutHref: clientComponentsOpen ? resolveEditLayoutHref : null,
     onAccess: (_index, application) => {
       setAccessTarget(application);
     },
@@ -218,7 +220,7 @@ export const PortalsPageView: React.FC<PortalsPageViewProps> = ({ page, renderNa
       setDeleteError(null);
       setDeleteSegment(row.segment);
     },
-  }), [page, resolveEditLayoutHref, resolveRowIndex, t]);
+  }), [clientComponentsOpen, page, resolveEditLayoutHref, resolveRowIndex, t]);
 
   const columns = useMemo(() => createPortalGridColumns(gridHandlers, t), [gridHandlers, t]);
 

@@ -160,7 +160,8 @@ export type WorkflowNodeInstanceCommand =
   | 'TERMINAL_FAILURE'
   | 'CANCEL'
   | 'WAIT_WINNER_COMPLETES'
-  | 'COMPENSATE_CREATION_FAILURE';
+  | 'COMPENSATE_CREATION_FAILURE'
+  | 'WAKE_ACTION';
 
 const NODE_INSTANCE_ROWS = [
   ['PENDING', 'ELIGIBILITY_SATISFIED', 'READY'],
@@ -177,6 +178,8 @@ const NODE_INSTANCE_ROWS = [
   // for a reason other than losing a legitimate concurrent CAS race returns to READY — additive,
   // does not touch any existing row (per p-60's own "additive union members only" risk mitigation).
   ['RUNNING', 'COMPENSATE_CREATION_FAILURE', 'READY'],
+  // #203: an AGENTIC Action that waits for its agent run is dispatched again when the run ended.
+  ['WAITING', 'WAKE_ACTION', 'READY'],
 ] as const satisfies ReadonlyArray<
   readonly [WorkflowNodeInstanceStatus | readonly WorkflowNodeInstanceStatus[], WorkflowNodeInstanceCommand, WorkflowNodeInstanceStatus]
 >;

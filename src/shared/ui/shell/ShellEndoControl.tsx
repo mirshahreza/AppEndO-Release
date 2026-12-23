@@ -1,4 +1,5 @@
 import React from 'react';
+import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { AppToast } from '../AppToast';
 import { ShellAppEndOButton, type ShellAppEndOButtonProps } from './ShellAppEndOButton';
 import { usePortalAssistantBrand } from '../../../app/platform/usePortalAssistantBrand';
@@ -23,6 +24,7 @@ export const ShellEndoControl: React.FC<ShellEndoControlProps> = ({
   ...buttonProps
 }) => {
   const { aiEnabled, handleOpenChange, toast } = useEndoShell(isOpen, onOpenChange);
+  const t = useOptionalCultureT();
   const displayName = useEndoDisplayName();
   const portalAssistant = usePortalAssistantBrand();
 
@@ -36,8 +38,8 @@ export const ShellEndoControl: React.FC<ShellEndoControlProps> = ({
         {...buttonProps}
         isOpen={isOpen}
         onOpenChange={handleOpenChange}
-        openAriaLabel={`Open ${displayName}`}
-        closeAriaLabel={`Close ${displayName}`}
+        openAriaLabel={t('sharedUi.assistant.openNamed').replace('{name}', displayName)}
+        closeAriaLabel={t('sharedUi.assistant.closeNamed').replace('{name}', displayName)}
         displayName={displayName}
         iconUrl={portalAssistant.iconUrl}
       />

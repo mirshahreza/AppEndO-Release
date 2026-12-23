@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from 'typescript-api';
 import { DESIGNER_PALETTE, getPaletteItemById } from './catalog';
 import {
   extractDataContextPathFromExpression,

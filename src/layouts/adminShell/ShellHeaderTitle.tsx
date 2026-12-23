@@ -20,7 +20,6 @@ const renderTitleTrail = (titleTrail: string[], className?: string) => {
 
   return (
     <h1
-      dir="auto"
       className={cn(stripTruncateClass(className), 'flex min-w-0 flex-1 items-center text-ink-room font-bold')}
       title={fullTitle}
     >
@@ -85,14 +84,14 @@ export const ShellHeaderTitle: React.FC<ShellHeaderTitleProps> = ({
 
   if (!groupLabel) {
     return (
-      <h1 dir="auto" className={cn(className, 'truncate text-ink-room whitespace-nowrap font-bold text-slate-800')} title={title}>
+      <h1 className={cn(className, 'truncate text-ink-room whitespace-nowrap font-bold text-slate-800')} title={title}>
         {label}
       </h1>
     );
   }
 
   return (
-    <h1 dir="auto" className={cn(className, 'flex min-w-0 items-center text-ink-room whitespace-nowrap font-bold')} title={title}>
+    <h1 className={cn(className, 'flex min-w-0 items-center text-ink-room whitespace-nowrap font-bold')} title={title}>
       <span className="hidden min-w-0 shrink truncate text-ink-room font-semibold text-slate-500 lg:inline">{groupLabel}</span>
       <span aria-hidden="true" className={ADMIN_SHELL_HEADER_TITLE_TRAIL_SEPARATOR_CLASS}>
         /

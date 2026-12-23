@@ -33,6 +33,15 @@ export const isValidTimeZone = (value: string | undefined): value is string => {
   }
 };
 
+/**
+ * The language a server-written line must have to match the assistant's reply, which follows the
+ * user's message and not the culture of the page. Persian has letters that Arabic does not.
+ */
+export const replyLanguageOf = (userText: string): 'en' | 'fa' | 'ar' => {
+  if (!/[\u0600-\u06FF]/.test(userText)) return 'en';
+  return /[\u067E\u0686\u0698\u06A9\u06AF\u06CC]/.test(userText) ? 'fa' : 'ar';
+};
+
 const serverTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 /**

@@ -24,6 +24,7 @@ import {
   type GridListMode,
 } from '../lib/gridPagingConstants';
 import { formatGridInfiniteRange } from '../lib/useGridListPresentation';
+import { ShellResponsivePopover } from './shell-foundation/ShellResponsivePopover';
 import { NativeButton } from './NativeButton';
 import { FooterLabelDropdown } from './FooterLabelDropdown';
 import { PAGE_GUIDE_EN } from '../../core/culture/translations/pageGuideEn';
@@ -100,54 +101,26 @@ type FooterMoreMenuProps = {
 
 function FooterMoreMenu({ ariaLabel, children }: FooterMoreMenuProps) {
   const [isOpen, setIsOpen] = React.useState(false);
-  const menuRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
-
-    window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
-
   return (
-    <div ref={menuRef} className="relative md:hidden">
-      <NativeButton
-        type="button"
-        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
-        aria-label={ariaLabel}
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen((previous) => !previous)}
+    <div className="md:hidden">
+      <ShellResponsivePopover
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        placement="top-start"
+        ariaLabel={ariaLabel}
+        className="flex min-w-[10rem] flex-col gap-2 !overflow-visible !p-2.5"
+        trigger={(
+          <NativeButton
+            type="button"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
+            aria-label={ariaLabel}
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </NativeButton>
+        )}
       >
-        <MoreHorizontal className="h-4 w-4" />
-      </NativeButton>
-      {isOpen ? (
-        <div
-          className="absolute bottom-full start-0 z-20 mb-1 flex min-w-[10rem] flex-col gap-2 rounded-md border border-slate-200 bg-white p-2.5 shadow-md"
-          role="menu"
-          aria-label={ariaLabel}
-        >
-          {children}
-        </div>
-      ) : null}
+        {children}
+      </ShellResponsivePopover>
     </div>
   );
 }
@@ -349,7 +322,7 @@ export function GridPagingFooter<TSort extends string>({
       )}
     >
       <div className={GRID_PAGING_FOOTER_CONTROLS_CLASS}>
-        {showSummary ? <span className="font-medium text-slate-600">{rangeLabel}</span> : null}
+        {showSummary ? <span className="font-normal text-slate-600">{rangeLabel}</span> : null}
         {showSummary && leftControlParts.length > 0 ? (
           <span
             className={cn(
@@ -418,7 +391,7 @@ export function GridPagingFooter<TSort extends string>({
             ))}
           </div> : null}
           <span className={cn(
-            'px-1 text-[11px] font-semibold text-slate-500',
+            'px-1 text-xs font-semibold text-slate-600',
             responsiveMode === 'desktop' && showPageNumbers ? 'hidden' : responsiveMode ? 'inline' : 'lg:hidden',
           )}>
             {safePage}

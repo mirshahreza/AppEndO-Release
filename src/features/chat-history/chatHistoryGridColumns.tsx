@@ -125,7 +125,7 @@ export function createChatHistoryGridColumns(
       label: t(columnCommonKey('messages')),
       headerClassName: 'text-start',
       cellClassName: `text-start font-mono text-xs tabular-nums ${TEXT_DEFAULT_CLASS}`,
-      width: 80,
+      width: 104,
       card: { role: 'field', label: t(columnCommonKey('messages')) },
       renderCell: (session) => session.messageCount,
       sort: false,

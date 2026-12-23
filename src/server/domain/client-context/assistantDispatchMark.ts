@@ -32,6 +32,8 @@ const parseMark = (raw: string): RunAttribution | null => {
     return {
       runId: parsed.runId,
       ...(typeof parsed.chatSessionId === 'number' ? { chatSessionId: parsed.chatSessionId } : {}),
+      ...(typeof parsed.grantId === 'string' && parsed.grantId ? { grantId: parsed.grantId } : {}),
+      ...(typeof parsed.mcpClientId === 'string' && parsed.mcpClientId ? { mcpClientId: parsed.mcpClientId } : {}),
     };
   } catch {
     return null;

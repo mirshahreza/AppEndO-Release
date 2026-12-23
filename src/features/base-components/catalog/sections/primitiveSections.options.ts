@@ -400,18 +400,21 @@ export const PRIMITIVE_SECTION_DEFINITIONS: readonly PrimitiveSectionDefinition[
     ['gridNewlineStackedLines.textAlign', 'layout', 'public-prop', 'select', 'start', ['start', 'center'], 'textAlign'],
   ]),
   opt('grid-count-badge-button', 'Grid count badge', 'data', 'Participant-style count badge button for grid columns.', [
-    ['gridCountBadge.count', 'content', 'public-prop', 'number-step', 3, undefined, 'count'],
+    ['gridCountBadge.count', 'content', 'public-prop', 'number-step', 3, [0, 1, 2, 3, 5, 9, 12, 99], 'count'],
     ['gridCountBadge.chrome', 'appearance', 'public-prop', 'select', 'badge', ['badge', 'plainUntilHover'], 'chrome'],
     ['gridCountBadge.ariaLabel', 'accessibility', 'public-prop', 'text', 'Participant count', undefined, 'ariaLabel'],
   ]),
   opt('toolbar-field-filters-mode-toggle', 'Field filters mode toggle', 'actions', 'Toolbar control that switches field-by-field filter mode.', [
     ['toolbarFieldFiltersMode.presentation', 'layout', 'public-prop', 'select', 'icon', ['icon', 'labeled'], 'presentation'],
     ['toolbarFieldFiltersMode.separatorBefore', 'layout', 'public-prop', 'checkbox', false, bool, 'separatorBefore'],
-    ['toolbarFieldFiltersMode.bindVerticalLegacyFieldFilterBar', 'behavior', 'public-prop', 'checkbox', true, bool, 'bindVerticalLegacyFieldFilterBar'],
-    ['toolbarFieldFiltersMode.fieldFiltersStorageKey', 'behavior', 'public-prop', 'text', '', undefined, 'fieldFiltersStorageKey'],
   ]),
-  opt('field-rows-filter-stack', 'Field rows filter stack', 'actions', 'Vertical stack of filter panel rows for toolbar mode 2.', []),
-  opt('collapsible-field-filter-panel', 'Collapsible field filter panel', 'actions', 'Secondary toolbar panel hosting membership and field-filter rows.', []),
+  opt('field-rows-filter-stack', 'Field rows filter stack', 'actions', 'Vertical stack of filter panel rows for toolbar mode 2.', [
+    ['fieldRowsFilterStack.testId', 'accessibility', 'public-prop', 'text', 'field-rows-filter-stack', undefined, 'testId'],
+  ]),
+  opt('collapsible-field-filter-panel', 'Collapsible field filter panel', 'actions', 'Secondary toolbar panel hosting membership and field-filter rows.', [
+    ['collapsibleFieldFilterPanel.membershipRow', 'content', 'public-prop', 'text', 'Membership filters', undefined, 'membershipRow'],
+    ['collapsibleFieldFilterPanel.fieldFilterRow', 'content', 'public-prop', 'text', 'Field filters host', undefined, 'fieldFilterRow'],
+  ]),
   opt('filter-panel-section', 'Filter panel section', 'actions', 'Single host row inside a field-by-field filter stack.', [
     ['filterPanelSection.sectionKey', 'content', 'public-prop', 'text', 'identity', undefined, 'sectionKey'],
   ]),
@@ -436,7 +439,7 @@ export const PRIMITIVE_SECTION_DEFINITIONS: readonly PrimitiveSectionDefinition[
   opt('inline-breadcrumb-links', 'Inline breadcrumb links', 'data', 'Multi-line path with optional sky link buttons per segment.', [
     ['inlineBreadcrumbLinks.line1', 'content', 'public-prop', 'text', 'Province | District', undefined, 'line1'],
     ['inlineBreadcrumbLinks.line2', 'content', 'public-prop', 'text', 'Circle | School', undefined, 'line2'],
-    ['inlineBreadcrumbLinks.clickableSegmentCount', 'behavior', 'public-prop', 'number-step', 2, undefined, 'clickableSegmentCount'],
+    ['inlineBreadcrumbLinks.clickableSegmentCount', 'behavior', 'public-prop', 'number-step', 2, [0, 1, 2, 3], 'clickableSegmentCount'],
   ]),
   opt('status-chip-with-nested-date', 'Status chip with nested date', 'data', 'Status pill with an optional nested inset chip (e.g. decision date).', [
     ['statusChipNestedDate.statusLabel', 'content', 'public-prop', 'text', 'Approved', undefined, 'statusLabel'],
@@ -444,7 +447,7 @@ export const PRIMITIVE_SECTION_DEFINITIONS: readonly PrimitiveSectionDefinition[
     ['statusChipNestedDate.nestedDateText', 'content', 'public-prop', 'text', '1403/09/12', undefined, 'nestedDateText'],
   ]),
   opt('grid-thread-affordance', 'Grid thread affordance', 'data', 'Open a message thread from a grid cell with count badge and preview.', [
-    ['gridThreadAffordance.messageCount', 'content', 'public-prop', 'number-step', 2, undefined, 'messageCount'],
+    ['gridThreadAffordance.messageCount', 'content', 'public-prop', 'number-step', 2, [0, 1, 2, 3, 5, 9, 12, 99], 'messageCount'],
     ['gridThreadAffordance.previewText', 'content', 'public-prop', 'text', 'Latest thread preview line', undefined, 'previewText'],
     ['gridThreadAffordance.previewMuted', 'appearance', 'public-prop', 'checkbox', false, bool, 'previewMuted'],
     ['gridThreadAffordance.composeHint', 'content', 'public-prop', 'text', 'Start thread', undefined, 'composeHint'],
@@ -454,7 +457,7 @@ export const PRIMITIVE_SECTION_DEFINITIONS: readonly PrimitiveSectionDefinition[
   opt('avatar-with-caption', 'Avatar with caption', 'identity', 'Avatar image or gender placeholder with a mono caption beneath.', [
     ['avatarWithCaption.caption', 'content', 'public-prop', 'text', '123456', undefined, 'caption'],
     ['avatarWithCaption.captionTone', 'appearance', 'public-prop', 'select', 'info', ['neutral', 'info', 'danger'], 'captionTone'],
-    ['avatarWithCaption.avatarSizePx', 'layout', 'public-prop', 'number-step', 43, undefined, 'avatarSizePx'],
+    ['avatarWithCaption.avatarSizePx', 'layout', 'public-prop', 'number-step', 43, [24, 32, 40, 43, 48, 56, 64], 'avatarSizePx'],
     ['avatarWithCaption.captionMaxWidthClass', 'layout', 'public-prop', 'text', 'max-w-[3.75rem]', undefined, 'captionMaxWidthClass'],
   ]),
   opt('user-card', 'User card', 'identity', 'Avatar, name, and short description as one identity block.', [

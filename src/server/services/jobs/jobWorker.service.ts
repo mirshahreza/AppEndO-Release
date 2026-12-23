@@ -1,10 +1,12 @@
 import { logger } from '../../../core/logging/Logger';
 import {
+  claimNextAgentTaskJob,
   claimNextPendingJob,
   completeJob,
   failJob,
   isJobCancelRequested,
   markJobCancelled,
+  noteJobAgentRun,
   parseAgentTaskJobPayload,
   parseDbEnrichmentJobPayload,
   parseServerFunctionJobPayload,
@@ -19,35 +21,35 @@ import type { JobRecord } from '../../domain/jobs/jobTypes';
 import type { EdgeDbQueryFn } from '../server-function.service';
 import type { DataSourcesService } from '../data-sources.service';
 import { executeManagedFunctionForJob } from './jobServerFunctionExecutor';
+import { noteScheduledAgentRun, settleScheduledRun } from '../ai/scheduledActionRunner';
+import { noteWorkflowStepAgentRun, settleWorkflowStep } from '../ai/workflowAgentSteps.service';
 import { executeAgentTaskForJob, type AgentTaskJobResult } from './agentTaskJobExecutor';
+import { AgentStoppedError, readActiveAgentStops } from '../ai/agentStopGate';
+import { AgentRunTimeoutError, backgroundRunsAtOnce } from './agentRunLimits';
 import { runEnrichment } from '../db-enrichment/dbEnrichmentService';
 import { findChatSessionForUser, updateChatSession } from '../../domain/ai/chatHistoryRepository';
 import { dispatchNotification } from '../notifications/notificationDispatch';
 import type { AgentTaskJobEnvelope } from '../../domain/jobs/jobTypes';
+import { agentNotice, workReasonText } from '../ai/agentNotices';
+import { AgentRunNotDoneError } from './backgroundRunOutcome';
+import type { WorkDoneNote } from '../../../shared/api/contracts/ai/workReason';
+import { stopAgentRun } from '../ai/agentRuns';
 
 type JobWorkerDeps = {
   edgeDbQuery: EdgeDbQueryFn;
   dataSourcesService: DataSourcesService;
 };
 
-let workerTimer: ReturnType<typeof setTimeout> | null = null;
-let workerRunning = false;
-let workerActive = false;
-let idleStreak = 0;
-
 const JOB_WORKER_IDLE_POLL_MS = 5000;
-const JOB_WORKER_BUSY_POLL_MS = 250;
+
+let workerActive = false;
+let lastDeps: JobWorkerDeps | null = null;
+let lastPollMs = JOB_WORKER_IDLE_POLL_MS;
+
 const JOB_WORKER_IDLE_POLL_MAX_MS = 60_000;
 
-/** Idle polls start at 5s and double until 30s. A claimed job schedules the next claim within 250ms. */
-export function jobWorkerBackoffMs(
-  pollIntervalMs: number,
-  foundJob: boolean,
-  streak: number,
-): number {
-  if (foundJob) {
-    return Math.min(JOB_WORKER_BUSY_POLL_MS, Math.max(1, pollIntervalMs));
-  }
+/** Idle polls start at 5s and double until 60s. A finished job looks for the next one at once. */
+export function jobWorkerBackoffMs(pollIntervalMs: number, streak: number): number {
   const step = Math.max(1, streak);
   const base = Math.max(JOB_WORKER_IDLE_POLL_MS, pollIntervalMs);
   return Math.min(JOB_WORKER_IDLE_POLL_MAX_MS, base * (2 ** (step - 1)));
@@ -128,17 +130,18 @@ const writeAgentTaskResultBackToSession = async (
 /** p-102 — no dedicated background-tasks dashboard in V1; the notification is the result surface. */
 const notifyAgentTaskOutcome = async (
   envelope: AgentTaskJobEnvelope,
-  outcome: 'completed' | 'failed',
+  outcome: 'completed' | 'failed' | 'waiting_approval',
   body: string,
+  note?: WorkDoneNote,
 ): Promise<void> => {
   try {
     await dispatchNotification({
       userId: envelope.actorUserId,
-      title: outcome === 'completed'
-        ? (envelope.title ?? 'Background agent task completed')
-        : `Background agent task failed: ${envelope.title ?? envelope.taskId}`,
+      title: outcome === 'completed' && envelope.title
+        ? note ? await agentNotice(note === 'no_change' ? 'noChange' : 'someFailed', { title: envelope.title }) : envelope.title
+        : await agentNotice(outcome === 'waiting_approval' ? 'needsApproval' : outcome, { title: envelope.title ?? envelope.taskId }),
       body: body.slice(0, AGENT_TASK_NOTIFICATION_BODY_MAX),
-      severity: outcome === 'completed' ? 'info' : 'error',
+      severity: outcome === 'completed' && note !== 'some_failed' ? 'info' : outcome !== 'failed' ? 'warning' : 'error',
       eventType: 'agent_task',
       metadata: { taskId: envelope.taskId },
     });
@@ -166,23 +169,49 @@ const processAgentTaskJob = async (job: JobRecord) => {
 
   let result: AgentTaskJobResult | undefined;
   try {
-    result = await executeAgentTaskForJob(envelope);
+    result = await executeAgentTaskForJob(envelope, async (runId) => {
+      await noteJobAgentRun(job.id, runId);
+      if (envelope.scheduled) await noteScheduledAgentRun(envelope.taskId, runId);
+      if (envelope.workflowStep) await noteWorkflowStepAgentRun(envelope.taskId, runId);
+    });
 
     if (await isJobCancelRequested(job.id)) {
+      if (result.outcome === 'waiting_approval') await stopAgentRun(result.runId, envelope.actorUserId);
       await markJobCancelled(job.id);
       return;
     }
 
     await updateJobProgress(job.id, 90);
     await completeJob(job.id, result);
+    if (result.outcome !== 'completed') {
+      logger.info('JobWorker', `Job #${job.id} ended (agent task ${envelope.taskId}: ${result.outcome}).`, {
+        jobId: job.id,
+        taskId: envelope.taskId,
+        runId: result.runId,
+      });
+      if (result.outcome === 'waiting_approval') {
+        if (envelope.scheduled) await settleScheduledRun(envelope.taskId, { status: 'waiting_approval' });
+        if (envelope.workflowStep) await settleWorkflowStep(envelope.taskId, { status: 'waiting_approval' });
+        await notifyAgentTaskOutcome(envelope, 'waiting_approval', await agentNotice('needsApproval.body'));
+      }
+      return;
+    }
     logger.info('JobWorker', `Job #${job.id} completed (agent task ${envelope.taskId}).`, {
       jobId: job.id,
       taskId: envelope.taskId,
       attemptId: envelope.attemptId,
     });
 
-    await writeAgentTaskResultBackToSession(envelope, result.text);
-    await notifyAgentTaskOutcome(envelope, 'completed', result.text);
+    if (envelope.workflowStep) {
+      // The answer goes to the workflow, which decides what the user hears.
+      await settleWorkflowStep(envelope.taskId, { status: 'completed', text: result.text, note: result.note });
+      return;
+    }
+    if (envelope.scheduled) await settleScheduledRun(envelope.taskId, { status: 'completed', text: result.text, note: result.note });
+    const noteText = result.note ? await workReasonText(result.note) : null;
+    const told = [noteText, result.text].filter(Boolean).join('\n\n');
+    await writeAgentTaskResultBackToSession(envelope, told);
+    await notifyAgentTaskOutcome(envelope, 'completed', told, result.note);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Agent task job execution failed.';
     // Not reconciled here — the durable event log (AgentEventStore, P09 § V5-13) already
@@ -195,7 +224,26 @@ const processAgentTaskJob = async (job: JobRecord) => {
       attemptId: envelope.attemptId,
     });
 
-    await notifyAgentTaskOutcome(envelope, 'failed', message);
+    const reason = error instanceof AgentRunTimeoutError ? 'timeout' as const : error instanceof AgentStoppedError ? 'admin_stopped' as const : error instanceof AgentRunNotDoneError ? error.reason : null;
+    if (envelope.workflowStep) {
+      await settleWorkflowStep(envelope.taskId, { status: 'failed', error: message, ...(reason ? { reason } : {}) });
+      return;
+    }
+    if (envelope.scheduled) {
+      // The scheduled action tries again or tells the user itself.
+      await settleScheduledRun(envelope.taskId, { status: 'failed', error: message, ...(reason ? { reason } : {}) });
+      return;
+    }
+    if (await isJobCancelRequested(job.id)) {
+      // The user stopped it: they know.
+      await markJobCancelled(job.id);
+      return;
+    }
+    if (error instanceof AgentRunNotDoneError) {
+      // The chat keeps the assistant's words, after the platform's own that the work is not done.
+      await writeAgentTaskResultBackToSession(envelope, [await workReasonText(error.reason), error.text].filter(Boolean).join('\n\n'));
+    }
+    await notifyAgentTaskOutcome(envelope, 'failed', (reason && await workReasonText(reason)) || message);
   }
 };
 
@@ -296,16 +344,9 @@ const processRecordEventIntegrityJob = async (job: JobRecord) => {
   }
 };
 
-const processNextJob = async (deps: JobWorkerDeps): Promise<boolean> => {
-  if (workerRunning) return false;
-  workerRunning = true;
-  let foundJob = false;
-
+/** Runs one claimed job to its end. Never throws. */
+const runJob = async (job: JobRecord, deps: JobWorkerDeps): Promise<void> => {
   try {
-    const job = await claimNextPendingJob();
-    if (!job) return false;
-    foundJob = true;
-
     if (await isJobCancelRequested(job.id)) {
       await markJobCancelled(job.id);
       if (job.job_type === 'db_enrichment') {
@@ -329,55 +370,115 @@ const processNextJob = async (deps: JobWorkerDeps): Promise<boolean> => {
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Job worker tick failed.';
-    logger.error('JobWorker', message);
-  } finally {
-    workerRunning = false;
+    logger.error('JobWorker', message, { jobId: job.id });
   }
-  return foundJob;
 };
 
-const scheduleJobWorker = (deps: JobWorkerDeps, pollIntervalMs: number, foundJob: boolean): void => {
+/**
+ * #203 — one queue with its own places. Background agent tasks have theirs, so they neither wait
+ * for other jobs nor hold them up; the other kinds still run one after another.
+ */
+type Lane = {
+  name: string;
+  claim: () => Promise<JobRecord | undefined>;
+  places: () => number;
+  running: number;
+  filling: boolean;
+  /** Something happened while the lane was filling: look once more. */
+  again: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
+  idleStreak: number;
+};
+
+const laneOf = (name: string, claim: Lane['claim'], places: Lane['places']): Lane => ({
+  name, claim, places, running: 0, filling: false, again: false, timer: null, idleStreak: 0,
+});
+
+/** #203 — under an emergency stop the tasks it is for wait in the queue. */
+const claimAgentTask = async (): Promise<JobRecord | undefined> => {
+  const stops = await readActiveAgentStops();
+  if (stops.some((stop) => stop.scope === 'all')) return undefined;
+  return claimNextAgentTaskJob(stops.filter((stop) => stop.scope === 'user').map((stop) => Number(stop.targetKey)));
+};
+
+const lanes: Lane[] = [
+  laneOf('jobs', () => claimNextPendingJob(), () => 1),
+  laneOf('agent tasks', claimAgentTask, backgroundRunsAtOnce),
+];
+
+const scheduleLane = (lane: Lane, delayMs: number): void => {
+  if (lane.timer) clearTimeout(lane.timer);
+  lane.timer = null;
   if (!workerActive) return;
-  idleStreak = foundJob ? 0 : idleStreak + 1;
-  workerTimer = setTimeout(() => {
-    void processNextJob(deps).then((nextFound) => {
-      scheduleJobWorker(deps, pollIntervalMs, nextFound);
-    });
-  }, jobWorkerBackoffMs(pollIntervalMs, foundJob, idleStreak));
+  lane.timer = setTimeout(() => {
+    lane.timer = null;
+    void fillLane(lane);
+  }, delayMs);
+};
+
+/** Claims jobs until the lane has no free place or nothing waits. One claim at a time per lane. */
+const fillLane = async (lane: Lane): Promise<void> => {
+  const deps = lastDeps;
+  if (!workerActive || !deps) return;
+  if (lane.filling) {
+    lane.again = true;
+    return;
+  }
+  lane.filling = true;
+  try {
+    do {
+      lane.again = false;
+      while (workerActive && lane.running < lane.places()) {
+        // eslint-disable-next-line no-await-in-loop
+        const job = await lane.claim();
+        if (!job) break;
+        lane.idleStreak = 0;
+        lane.running += 1;
+        void runJob(job, deps).finally(() => {
+          lane.running -= 1;
+          void fillLane(lane);
+        });
+      }
+    } while (lane.again && workerActive);
+  } catch (error) {
+    logger.error('JobWorker', error instanceof Error ? error.message : 'Job worker tick failed.', { lane: lane.name });
+  } finally {
+    lane.filling = false;
+    // Also with every place taken: an admin may add places while long runs go on.
+    if (workerActive && !lane.timer) {
+      lane.idleStreak += 1;
+      scheduleLane(lane, jobWorkerBackoffMs(lastPollMs, lane.idleStreak));
+    }
+  }
 };
 
 export const startJobWorker = (deps: JobWorkerDeps, pollIntervalMs = JOB_WORKER_IDLE_POLL_MS): void => {
   if (workerActive) return;
   workerActive = true;
-  idleStreak = 0;
   lastDeps = deps;
   lastPollMs = pollIntervalMs;
-
-  void processNextJob(deps).then((foundJob) => {
-    scheduleJobWorker(deps, pollIntervalMs, foundJob);
-  });
+  for (const lane of lanes) {
+    lane.idleStreak = 0;
+    void fillLane(lane);
+  }
 
   logger.info('JobWorker', 'Background job worker started.', { pollIntervalMs });
 };
 
 export const wakeJobWorker = (): void => {
-  const deps = lastDeps;
-  if (!workerActive || !workerTimer || !deps) return;
-  clearTimeout(workerTimer);
-  idleStreak = 0;
-  workerTimer = setTimeout(() => {
-    void processNextJob(deps).then((foundJob) => {
-      scheduleJobWorker(deps, lastPollMs, foundJob);
-    });
-  }, 0);
+  if (!workerActive) return;
+  for (const lane of lanes) {
+    lane.idleStreak = 0;
+    if (lane.filling) lane.again = true;
+    else scheduleLane(lane, 0);
+  }
 };
 
-let lastDeps: JobWorkerDeps | null = null;
-let lastPollMs = JOB_WORKER_IDLE_POLL_MS;
-
+/** Takes no new jobs. What runs already goes on to its end. */
 export const stopJobWorker = (): void => {
   workerActive = false;
-  if (!workerTimer) return;
-  clearTimeout(workerTimer);
-  workerTimer = null;
+  for (const lane of lanes) {
+    if (lane.timer) clearTimeout(lane.timer);
+    lane.timer = null;
+  }
 };

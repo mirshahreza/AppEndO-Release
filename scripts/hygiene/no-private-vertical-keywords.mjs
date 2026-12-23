@@ -52,7 +52,6 @@ const ALLOWLIST = new Set([
   'scripts/release-cut/verticalProductEsbuildPlugin.ts',
   'src/server/verticals/platformServerVerticalStub.ts',
   'src/app/platform/platformClientVerticalStub.ts',
-  'src/config/verticalPackageRuntime.ts',
 ]);
 
 const SKIP_BINARY_LOCK_RE = /(?:^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/;

@@ -33,7 +33,6 @@ const RESERVED_API_PREFIXES = [
   '/api/core',
   '/api/packages',
   '/api/cache',
-  '/api/git',
   '/api/logs',
   '/api/vertical-product/family-household',
   '/api/vertical-product/org-membership-transfer',

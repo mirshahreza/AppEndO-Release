@@ -16,10 +16,10 @@ export const FORM_FIELD_LABEL_CLASS =
   'text-xs font-normal uppercase tracking-wider text-slate-600 ps-[4px]';
 
 export const FORM_FIELD_ERROR_CLASS =
-  'text-xs font-medium text-rose-600 ps-[4px]';
+  'text-xs font-normal text-rose-600 ps-[4px]';
 
 export const FORM_SECTION_DESC_CLASS =
-  'text-xs font-medium leading-relaxed text-slate-500 ps-[4px]';
+  'text-xs font-normal leading-relaxed text-slate-500 ps-[4px]';
 
 /** Fixed 16×16 slot so pair-grid neighbors with/without `hint` stay vertically aligned. */
 export const FORM_FIELD_HINT_SLOT_CLASS =
@@ -120,12 +120,12 @@ export const FormSection: React.FC<FormSectionProps> = ({
                 className={cn('h-3.5 w-0.5 shrink-0 rounded-full', barColorClass)}
                 aria-hidden
               />
-              <h3 className={cn('text-[11px] font-bold uppercase tracking-wider leading-none', titleColorClass)}>
+              <h3 className={cn('text-xs font-semibold uppercase tracking-wider leading-none', titleColorClass)}>
                 {title}
               </h3>
               {count != null ? (
                 <span
-                  className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-slate-200/90 px-1.5 text-[10px] font-bold tabular-nums normal-case tracking-normal text-slate-600"
+                  className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-slate-200/90 px-1.5 text-xs font-normal tabular-nums normal-case tracking-normal text-slate-600"
                   aria-label={`${count}`}
                 >
                   {count}
@@ -284,7 +284,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     <>
       <label className={resolvedLabelClass}>
         {label}
-        {required ? <span className="text-rose-500"> *</span> : null}
+        {required ? <span className="text-rose-600"> *</span> : null}
       </label>
       {showHintSlot ? (
         <span

@@ -75,7 +75,6 @@ const migrateCache = async (): Promise<number> => {
 
 const aiHasLeftover = (settings: ReturnType<typeof normalizeAiSettings>): boolean => (
   settings.providers.some((provider) => isLegacyPlaintextSecret(provider.apiKey))
-  || isLegacyPlaintextSecret(settings.mcp.inboundHost?.apiKey)
   || isLegacyPlaintextSecret(settings.webSearch.apiKey)
   || settings.mcpServers.some((server) => isLegacySecretEnvRecord(server.env))
 );

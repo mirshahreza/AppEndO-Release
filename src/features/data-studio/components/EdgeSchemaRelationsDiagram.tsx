@@ -1190,7 +1190,7 @@ const EdgeSchemaRelationsDiagramInner: React.FC<EdgeSchemaRelationsDiagramProps>
               <div className="flex items-center gap-1.5">
                 <AppButton
                   type="button"
-                  intent={showEdgeLabels ? 'secondary' : 'utility'}
+                  intent={showEdgeLabels ? 'toggle-on' : 'toggle-off'}
                   size="icon-sm"
                   className="!h-7 !min-h-7 !px-1.5 shadow-sm"
                   aria-label={t('dataStudio.relation.diagram.labels')}

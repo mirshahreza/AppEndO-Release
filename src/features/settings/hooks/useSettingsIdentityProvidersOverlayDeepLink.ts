@@ -6,6 +6,8 @@ function buildIdentityProviderConfigOverlayToken(kind: string): string {
 }
 
 type Args = {
+  /** False while the providers load, so a link that names one waits for it. */
+  enabled: boolean;
   formOpen: boolean;
   activeKind: string | null;
   providerKinds: string[];
@@ -33,5 +35,5 @@ export function useSettingsIdentityProvidersOverlayDeepLink(args: Args): void {
     }
   }, [args]);
 
-  useWorkspaceOverlayDeepLink({ enabled: true, activeToken, openFromUrl });
+  useWorkspaceOverlayDeepLink({ enabled: args.enabled, activeToken, openFromUrl });
 }

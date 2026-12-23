@@ -6,6 +6,7 @@ import {
   SPLIT_BUTTON_MENU_PANEL_FIXED_CLASS,
   useSplitButtonMenu,
 } from '../../../../shared/ui/AppSplitButton';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { cn } from '../../../../lib/utils';
 
 export type LiveDesignerContextMenuAction =
@@ -52,6 +53,7 @@ export const LiveDesignerContextMenu: React.FC<LiveDesignerContextMenuProps> = (
   onClose,
   onAction,
 }) => {
+  const t = useOptionalCultureT();
   const isOpen = menu !== null;
   const [open, setOpen] = React.useState(false);
 
@@ -86,7 +88,7 @@ export const LiveDesignerContextMenu: React.FC<LiveDesignerContextMenuProps> = (
     <div
       ref={menuRef}
       role="menu"
-      aria-label="Live Designer node actions"
+      aria-label={t('designer.live.menuAria')}
       data-testid="live-designer-context-menu"
       className={cn(SPLIT_BUTTON_MENU_PANEL_FIXED_CLASS, 'min-w-[12rem]')}
       style={{ left: position.x, top: position.y }}
@@ -98,7 +100,7 @@ export const LiveDesignerContextMenu: React.FC<LiveDesignerContextMenuProps> = (
         onClick={() => run('properties')}
       >
         <Settings2 className="h-3.5 w-3.5 text-slate-500" />
-        Properties
+        {t('designer.inspector.title')}
       </button>
       <button
         type="button"
@@ -111,7 +113,7 @@ export const LiveDesignerContextMenu: React.FC<LiveDesignerContextMenuProps> = (
         onClick={() => run('duplicate', canDuplicate)}
       >
         <CopyPlus className={cn('h-3.5 w-3.5', canDuplicate ? 'text-slate-500' : 'text-slate-400')} />
-        Duplicate
+        {t('designer.live.duplicate')}
       </button>
       <button
         type="button"
@@ -124,7 +126,7 @@ export const LiveDesignerContextMenu: React.FC<LiveDesignerContextMenuProps> = (
         onClick={() => run('copy', canCopy)}
       >
         <Copy className={cn('h-3.5 w-3.5', canCopy ? 'text-slate-500' : 'text-slate-400')} />
-        Copy
+        {t('designer.live.copy')}
       </button>
       <button
         type="button"
@@ -137,7 +139,7 @@ export const LiveDesignerContextMenu: React.FC<LiveDesignerContextMenuProps> = (
         onClick={() => run('paste', canPaste)}
       >
         <ClipboardPaste className={cn('h-3.5 w-3.5', canPaste ? 'text-slate-500' : 'text-slate-400')} />
-        Paste
+        {t('designer.live.paste')}
       </button>
       <div className="my-1 border-t border-slate-100" />
       <button
@@ -152,7 +154,7 @@ export const LiveDesignerContextMenu: React.FC<LiveDesignerContextMenuProps> = (
         onClick={() => run('delete', canDelete)}
       >
         <Trash2 className={cn('h-3.5 w-3.5', canDelete ? 'text-rose-600' : 'text-slate-400')} />
-        Delete
+        {t('actions.delete')}
       </button>
     </div>,
     document.body,

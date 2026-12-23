@@ -27,7 +27,6 @@ const CORE_PAGE_CHUNK_PRELOAD: Record<string, () => Promise<unknown>> = {
   ]),
   'core:DbEnrichment': () => import('../../features/db-enrichment/DbEnrichmentPage'),
   'core:IdeaFoundry': () => import('../../features/idea-foundry/IdeaFoundryPage'),
-  'core:ApiTalk': () => import('../../features/api-talk/ApiTalkPage'),
   'core:Cache': () => import('../../features/cache'),
   'core:FileManager': () => import('../../features/file-manager/FileManagerPage'),
   'core:Logs': () => import('../../features/logs/LogsPage'),

@@ -15,7 +15,8 @@
  * The style spec, the widget-selection table (§8) and the touchstone rubric (§11) live inside
  * ui-design-system.md, so they come along with it: there is no second copy to keep by hand.
  *
- * Wiring the kit into the platform tarball and `update-platform` waits for the tarball line (PR #109).
+ * `appendo publish-platform` puts the kit in the tarball as agent-kit/ (stagePlatformAgentKit), and
+ * `appendo-platform update-platform` copies it into the package repo (tools/platform-package/bin/agent-kit.mjs).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +28,7 @@ export const AGENT_KIT_STANDARDS_DIR = 'docs/standards';
 export const AGENT_KIT_SKILL_EXCLUDES: ReadonlySet<string> = new Set(['responsive-rollout.md']);
 
 export const AGENT_KIT_POINTER_LINE =
-  '- **UI**: every page passes the UI touchstone — load `.claude/skills/appendo-ui/SKILL.md` (build · review · responsive · polish); rules in `docs/standards/ui-design-system.md` (§8 widget choice, §11 rubric). `npm run package:pack` refuses a page that breaks a P0 rule.';
+  '- **UI**: every page passes the UI touchstone — load `.claude/skills/appendo-ui/SKILL.md` (build · review · responsive · polish); rules in `docs/standards/ui-design-system.md` (§8 widget choice, §11 rubric). Check with `npx appendo-platform ui-check`; the pack refuses a page that breaks a P0 rule.';
 
 export type AgentKitManifest = {
   kind: 'appendo-agent-kit';

@@ -8,6 +8,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { FormField, FormSection } from '../../../../shared/ui';
 import { BaseComponentsConfigAccordion } from '../BaseComponentsConfigAccordion';
 
+/** Enter applies the typed search at once instead of after the typing delay. */
+function searchFor(value: string) {
+  const box = screen.getByRole('textbox', { name: 'Search properties' });
+  fireEvent.change(box, { target: { value } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+}
+
 describe('BaseComponentsConfigAccordion search and dock', () => {
   afterEach(cleanup);
 
@@ -25,9 +32,7 @@ describe('BaseComponentsConfigAccordion search and dock', () => {
       </div>,
     );
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search properties' }), {
-      target: { value: 'tone' },
-    });
+    searchFor('tone');
 
     expect(screen.getByRole('button', { name: /bands/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^shell$/i })).not.toBeInTheDocument();
@@ -46,9 +51,7 @@ describe('BaseComponentsConfigAccordion search and dock', () => {
       </div>,
     );
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search properties' }), {
-      target: { value: 'no-such-property' },
-    });
+    searchFor('no-such-property');
 
     expect(screen.getByText('No properties match “no-such-property”.')).toBeInTheDocument();
   });

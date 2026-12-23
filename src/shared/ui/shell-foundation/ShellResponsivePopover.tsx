@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../../../lib/utils';
+import { useEscapeLayer } from '../dialog/escapeLayers';
 import {
   overlayMotionDocumentDir,
   overlayMotionPanelProps,
@@ -284,25 +285,36 @@ export const ShellResponsivePopover: React.FC<ShellResponsivePopoverProps> = ({
     const onPointerDown = (event: PointerEvent) => {
       if (dismissOnOutside && !containsTarget(event.target as Node)) onOpenChange(false);
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (dismissOnEscape && event.key === 'Escape') {
-        event.preventDefault();
-        onOpenChange(false);
-        triggerRef.current?.focus();
-      }
-    };
     document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
     const onFocusIn = (event: FocusEvent) => {
       if (dismissOnBlur && !containsTarget(event.target as Node)) onOpenChange(false);
     };
     document.addEventListener('focusin', onFocusIn);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('focusin', onFocusIn);
     };
-  }, [dismissOnBlur, dismissOnEscape, dismissOnOutside, onOpenChange, open]);
+  }, [dismissOnBlur, dismissOnOutside, onOpenChange, open]);
+
+  useEscapeLayer(open && dismissOnEscape, () => {
+    onOpenChange(false);
+    triggerRef.current?.focus();
+  });
+
+  // A panel opened from a button takes the focus, so Tab goes into it and not to the page behind.
+  // A text field that opens its own suggestions keeps the focus.
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const opener = triggerRef.current;
+    if (opener instanceof HTMLButtonElement && document.activeElement === opener) {
+      panelRef.current?.focus({ preventScroll: true });
+    }
+    return () => {
+      if (document.activeElement == null || document.activeElement === document.body) {
+        opener?.focus({ preventScroll: true });
+      }
+    };
+  }, [open]);
 
   const popoverMotion = overlayMotionPanelProps({
     kind: 'popover',
@@ -311,6 +323,7 @@ export const ShellResponsivePopover: React.FC<ShellResponsivePopoverProps> = ({
   });
   const panelClassName = cn(
     popoverMotion.className,
+    'outline-none',
     portal
       ? 'fixed flex min-h-0 min-w-48 flex-col overflow-visible rounded-medium border border-divider bg-content1 p-2 text-foreground shadow-large'
       : cn(
@@ -325,6 +338,7 @@ export const ShellResponsivePopover: React.FC<ShellResponsivePopoverProps> = ({
       ref={panelRef}
       id={popoverId}
       role="dialog"
+      tabIndex={-1}
       aria-label={ariaLabel}
       data-fallback-placement={fallbackPlacement}
       data-placement={resolvedPlacement}

@@ -61,6 +61,7 @@ const VIZ_CUSTOM_PALETTE_IDS = new Set<string>([
 ]);
 
 const LIBRARY_CUSTOM_PALETTE_IDS = new Set<string>([
+  'vertical.institute-logo-upload',
   'heroui.button-solid',
   'heroui.button-outline',
   'heroui.link',
@@ -166,6 +167,11 @@ const UNIVERSAL_CUSTOM_PALETTE_IDS = new Set<string>([
 ]);
 
 const LIBRARY_TAG_OVERRIDES: Record<string, { reactTag: string; importSymbols: string[]; importFrom?: string }> = {
+  'vertical.institute-logo-upload': {
+    reactTag: 'VerticalInstituteLogoUploadField',
+    importSymbols: ['VerticalInstituteLogoUploadField'],
+    importFrom: '@/domain/component-designer/designerGridVerticalExtension',
+  },
   'heroui.button-solid': { reactTag: 'Button', importSymbols: ['Button'] },
   'heroui.button-outline': { reactTag: 'Button', importSymbols: ['Button'] },
   'heroui.input-text': { reactTag: 'UiInput', importSymbols: ['UiInput'], importFrom: '@/shared/ui/HeroFieldControls' },

@@ -1,10 +1,45 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  registerClientVerticalExtension,
+  resetClientVerticalExtensionsForTests,
+} from '../clientVerticalExtension';
 import {
   resolveExperiencePageOutletKey,
   resolveShellFormattedRevealResetKey,
 } from '../experiencePageOutletKey';
 
+const RECORD_DETAIL_PATH = /^\/iq\/private-vertical\/[^/]+\/(view|edit)\/(\d+)/;
+
 describe('experiencePageOutletKey', () => {
+  // Portal outlet keys come from the installed package, so the test registers one.
+  beforeEach(() => {
+    const isPortalPath = (pathname: string) => pathname.startsWith('/iq/private-vertical/');
+    const recordKey = (pathname: string) => {
+      const match = RECORD_DETAIL_PATH.exec(pathname);
+      return match ? `member-dossier:${match[1]}:${match[2]}` : null;
+    };
+    registerClientVerticalExtension({
+      softNavigation: {
+        isPortalPath,
+        isPortalListPath: (pathname) => isPortalPath(pathname) && !recordKey(pathname),
+        isRecordDetailPath: (pathname) => recordKey(pathname) !== null,
+        isPortalSoftNavigation: (from, to) => isPortalPath(from) && isPortalPath(to),
+        isRecordDetailSoftNavigation: (from, to) => recordKey(from) !== null && recordKey(from) === recordKey(to),
+        resolveOutletKey: (pageKey, pathname) => {
+          if (!isPortalPath(pathname)) return null;
+          const record = recordKey(pathname);
+          return record ? `${pageKey}:${record}` : pageKey;
+        },
+        resolveFormattedRevealResetKey: recordKey,
+        shouldWarmParallelBundles: () => false,
+      },
+    });
+  });
+
+  afterEach(() => {
+    resetClientVerticalExtensionsForTests();
+  });
+
   // appendo-package:private-vertical:start
   it('keeps a stable outlet key across dossier section pathnames', () => {
     const pageKey = 'vertical-member-dossier-view';

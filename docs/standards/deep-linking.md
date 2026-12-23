@@ -95,6 +95,9 @@ Secondary UI on an already-routed page (floating studio windows, create/edit mod
 | Primary identity | Still **path only** (`…/edit/{item}`). Never encode the main list→edit slug solely in `overlay`. |
 | Extra identity in overlay | Allowed when the page is still the **list** route and the overlay targets one explorer row (SQL/Run panels on Data Studio list). Use `{panelKind}/{objectKind}/{objectName}`. |
 | Sync | `useWorkspaceOverlayDeepLink` — URL→open on load; UI close clears `overlay`; front-most floating panel wins when multiple are open. |
+| Several hooks on one page | Allowed (page + dialogs + section). Each instance writes only its own changes and clears only a token it showed itself. Never write `overlay` another way. |
+| Records that load later | Pass `enabled: false` until the records a token can name are loaded. Each URL token is offered to `openFromUrl` once, so an early call loses the link. |
+| Side effects | `openFromUrl` only opens UI. A link never starts a write (no sync, delete or run). |
 | Helpers | `workspaceOverlayDeepLink.ts` · per-feature token catalogs (e.g. `dataStudioWorkspaceOverlay.ts`) |
 
 ### Reference implementation
@@ -105,7 +108,7 @@ Secondary UI on an already-routed page (floating studio windows, create/edit mod
 
 1. Register stable overlay tokens (document in feature shard or `*WorkspaceOverlay.ts`).
 2. Wire `useWorkspaceOverlayDeepLink` with `activeToken` from panel managers / modal `open` state.
-3. Implement `openFromUrl` (resolve row/context from path + catalog before opening).
+3. Implement `openFromUrl` (resolve row/context from path + catalog before opening) and keep `enabled` false while that catalog loads.
 4. Emit links via `buildHrefWithWorkspaceOverlay` / home-widget `query` when sharing shortcuts.
 5. Tests: token builders/parsers + one URL↔open integration test where cheap.
 

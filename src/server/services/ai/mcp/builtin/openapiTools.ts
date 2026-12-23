@@ -7,6 +7,8 @@ import {
 } from '../../../../../shared/api/openapi/buildManagedFunctionOpenApi';
 import { openApiSpecService } from '../../../openApiSpec.service';
 import { createApiCatalogTools } from './apiCatalogTools';
+import { createAgentSkillTools } from './agentSkillTools';
+import { createBackgroundTaskTools } from './backgroundTaskTools';
 import { createHelpSearchTools } from './helpSearchTools';
 import { createVerifiedQueryTools } from './verifiedQueryTools';
 import { createUserMemoryTools } from './userMemoryTools';
@@ -141,6 +143,8 @@ export const executeGetOpenapiSpec = async (
 /** #321 — find_operations / run_operation replaced list_openapi_routes and call_api. */
 export const createOpenApiTools = (): NativeToolDefinition[] => [
   ...createApiCatalogTools(),
+  ...createAgentSkillTools(),
+  ...createBackgroundTaskTools(),
   ...createHelpSearchTools(),
   ...createVerifiedQueryTools(),
   ...createUserMemoryTools(),

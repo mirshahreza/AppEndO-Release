@@ -87,6 +87,8 @@ export type AgentRunConfig = {
   resume?: AgentRunResume;
   /** #31 decision 26 — Studio or product portal; decided by the server from the chat's portal. */
   audience?: AssistantAudienceScope;
+  /** #203 — asked once when the model wants to end: a reminder sends it on, null lets it end. */
+  beforeFinish?: () => string | null;
 };
 
 /** #31 — a tool call the run stopped for, until the user approves or denies it. */
@@ -184,6 +186,8 @@ export type AgentRunResult = {
   contextHistorySummary?: string;
   /** #31 — set when the run stopped for the user's approval; it ends as `waiting_approval`. */
   paused?: AgentRunPause;
+  /** #203 — the run was cut before the model ended it: at a limit of steps or tokens, or by a spent budget. `text` says so. */
+  unfinished?: 'limit' | 'budget';
   retrievalOperationCount?: number;
   draftToolCount?: number;
   /** V5 P01 — set whenever runtime events/OperationalState were recorded for this run. */

@@ -12,8 +12,15 @@ const LOGIN_AS_PATTERN = /(^|\/)[a-z0-9-]*login-as(\/|$)/i;
 /** Runs any server function by id, bypassing the operation contract. */
 const RAW_FUNCTION_EXECUTOR_PATTERN = /(^|\/)core\/server-functions\/execute(\/|$)/i;
 
+/**
+ * #203 — the one part of `/api/ai` the chat may call: the user's own reminders and planned work.
+ * Every change there still asks the user, and a background run gets 403 from the routes. The rest
+ * of `/api/ai` (settings, agents, budgets, permissions, chats, memory) stays forbidden.
+ */
+const OWN_PLANNED_WORK_PATTERN = /^\/api\/ai\/my-schedules(\/|$)/i;
+
 export const isForbiddenOperationPath = (routePath: string): boolean => (
-  FORBIDDEN_SURFACE_PATTERN.test(routePath.trim())
+  (FORBIDDEN_SURFACE_PATTERN.test(routePath.trim()) && !OWN_PLANNED_WORK_PATTERN.test(routePath.trim()))
   || RAW_FUNCTION_EXECUTOR_PATTERN.test(routePath.trim())
   || LOGIN_AS_PATTERN.test(routePath.trim())
 );

@@ -36,6 +36,7 @@ export const PLATFORM_TRANSFER_CATALOG: PlatformTransferCatalogEntry[] = [
   { key: 'platformWebFonts', group: 'platform-blobs', label: 'Web Fonts', description: 'Uploaded self-hosted web font metadata.', defaultSelected: true },
   { key: 'platformFeedback', group: 'platform-blobs', label: 'Feedback', description: 'Embedded feedback policy, topics, and routing rules.', defaultSelected: true },
   { key: 'platformRouteLoading', group: 'platform-blobs', label: 'Route loading', description: 'Boot and lazy-route loading chrome (portal logo + orbital ring).', defaultSelected: true },
+  { key: 'platformStudioTools', group: 'platform-blobs', label: 'Studio tools', description: 'Which Studio tools show in the page header, and which builder areas are open.', defaultSelected: true },
   { key: 'identity-providers', group: 'platform-blobs', label: 'Identity Providers', description: 'OAuth and external identity provider configuration.', defaultSelected: true },
   { key: 'security', group: 'platform-blobs', label: 'JWT Secrets', description: 'Platform-wide token signing secrets.', sensitive: true, defaultSelected: false },
   { key: 'scheduler', group: 'platform-blobs', label: 'Scheduler', description: 'Scheduled task definitions.', defaultSelected: true },

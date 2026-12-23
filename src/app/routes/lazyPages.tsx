@@ -98,10 +98,6 @@ export const IdeaFoundryPage = lazyNamed(
   'IdeaFoundryPage',
 );
 
-export const ApiTalkPage = lazyNamed(
-  () => import('../../features/api-talk/ApiTalkPage'),
-  'ApiTalkPage',
-);
 
 export const CachePage = lazyNamed(
   () => import('../../features/cache'),

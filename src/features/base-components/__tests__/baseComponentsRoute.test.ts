@@ -42,7 +42,7 @@ describe('baseComponentsRoute', () => {
       'crud-set',
       'edit-view',
     ]));
-    expect(BASE_COMPONENTS_SECTIONS).toHaveLength(146);
+    expect(BASE_COMPONENTS_SECTIONS).toHaveLength(152);
   });
 
   it('gives every catalog section a page-guide header hint', () => {

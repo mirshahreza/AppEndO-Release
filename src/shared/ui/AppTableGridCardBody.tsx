@@ -144,7 +144,7 @@ function renderPrimaryField<TRow>(
       className={cn(
         'min-w-0 truncate',
         options?.prominent
-          ? 'font-medium text-slate-800'
+          ? 'font-semibold text-slate-800'
           : entry.role === 'subtitle'
             ? 'text-xs text-slate-600'
             : 'text-slate-700',

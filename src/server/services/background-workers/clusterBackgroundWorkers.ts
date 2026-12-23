@@ -6,6 +6,9 @@ import {
   startWorkflowEngineWorker,
   stopWorkflowEngineWorker,
 } from '../../domain/workflow/engine/workflowEngineWorker';
+import { startBackgroundAgentSweep, stopBackgroundAgentSweep } from '../ai/backgroundAgentSweep';
+import { startAgentWatch, stopAgentWatch } from '../ai/agentWatch';
+import { startScheduledActionRunner, stopScheduledActionRunner } from '../ai/scheduledActionRunner';
 import { startFeedbackNeedsInfoSweep, stopFeedbackNeedsInfoSweep } from '../feedback/feedbackNeedsInfoSweep';
 import { startJobWorker, stopJobWorker } from '../jobs/jobWorker.service';
 import { startChatRetentionSweep, stopChatRetentionSweep } from '../ai/chatRetentionSweep';
@@ -67,6 +70,9 @@ const defaultStartWorkers = (runtime: ClusterWorkerRuntime): void => {
   startFeedbackNeedsInfoSweep(runtime.settingsPath);
   startChatRetentionSweep();
   startAiUsageRetentionSweep();
+  startBackgroundAgentSweep();
+  startScheduledActionRunner();
+  startAgentWatch();
 };
 
 const defaultStopWorkers = (): void => {
@@ -78,6 +84,9 @@ const defaultStopWorkers = (): void => {
   stopFeedbackNeedsInfoSweep();
   stopChatRetentionSweep();
   stopAiUsageRetentionSweep();
+  stopBackgroundAgentSweep();
+  stopScheduledActionRunner();
+  stopAgentWatch();
 };
 
 const defaultTryAcquireLock = async (

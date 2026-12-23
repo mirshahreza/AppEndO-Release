@@ -1,5 +1,5 @@
 /**
- * One-shot credential-vault migration for HTTP Connections and API Talk collections.
+ * One-shot credential-vault migration for HTTP Connections.
  *
  * Decrypts leftover `{ iv, authTag, ciphertext }` blobs with the old
  * HTTP_CONNECTOR_MASTER_KEY (or the JWT-derived development key) and stores
@@ -17,13 +17,12 @@ import { SETTINGS_PATH } from '../../../src/server/config/settingsFile';
 import { getAuthSecrets } from '../../../src/server/config/authSecrets';
 import { closeControlPlaneSequelize } from '../../../src/server/db/controlPlaneSequelize';
 import { applySecuritySettingsFromPlatformCache } from '../../../src/server/db/securitySettingsStore';
-import { HTTP_CONNECTIONS_INDEX_PATH, HTTP_WORKSHOP_COLLECTIONS_INDEX_PATH } from '../../../src/core/runtime/runtimePaths';
+import { HTTP_CONNECTIONS_INDEX_PATH } from '../../../src/core/runtime/runtimePaths';
 import { ensureCredentialVaultTable } from '../../../src/server/domain/security/credentialVault/credentialVaultSequelizeModel';
 import { setSecret } from '../../../src/server/domain/security/credentialVault/credentialVault';
 import {
   HTTP_CONNECTION_VAULT_OWNER_TYPE,
   HTTP_SECRET_PURPOSE,
-  HTTP_WORKSHOP_VAULT_OWNER_TYPE,
   isLegacyHttpSecretBlob,
 } from '../../../src/server/services/http-connections/httpConnectionVault';
 
@@ -85,29 +84,6 @@ const writeJsonFile = (filePath: string, value: Record<string, unknown>): void =
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 };
 
-const migrateAuth = async (
-  authValue: unknown,
-  ownerId: string,
-  masterKey: Buffer,
-): Promise<boolean> => {
-  const auth = asRecord(authValue);
-  if (!auth) {
-    return false;
-  }
-  if (!isLegacyHttpSecretBlob(auth.secret)) {
-    if ('secret' in auth) {
-      delete auth.secret;
-    }
-    auth.hasSecret = Boolean(auth.hasSecret);
-    return false;
-  }
-  const plaintext = decryptLegacyHttpSecret(auth.secret as LegacyBlob, masterKey);
-  await setSecret(HTTP_WORKSHOP_VAULT_OWNER_TYPE, ownerId, HTTP_SECRET_PURPOSE, plaintext);
-  delete auth.secret;
-  auth.hasSecret = true;
-  return true;
-};
-
 const migrateConnectionIndex = async (masterKey: Buffer): Promise<number> => {
   const parsed = readJsonFile(HTTP_CONNECTIONS_INDEX_PATH);
   if (!parsed || parsed.schema !== 'appendo-http-connections-index' || !Array.isArray(parsed.entries)) {
@@ -141,39 +117,6 @@ const migrateConnectionIndex = async (masterKey: Buffer): Promise<number> => {
   return moved;
 };
 
-const migrateWorkshopIndex = async (masterKey: Buffer): Promise<number> => {
-  const parsed = readJsonFile(HTTP_WORKSHOP_COLLECTIONS_INDEX_PATH);
-  if (!parsed || parsed.schema !== 'appendo-http-workshop-collections-index') {
-    return 0;
-  }
-  let moved = 0;
-  const walk = async (items: unknown, label: string): Promise<void> => {
-    if (!Array.isArray(items)) {
-      return;
-    }
-    for (const item of items) {
-      const entry = asRecord(item);
-      if (!entry) {
-        continue;
-      }
-      const id = String(entry.id ?? '').trim();
-      if (!id) {
-        continue;
-      }
-      const changed = await migrateAuth(entry.auth, id, masterKey);
-      if (changed) {
-        moved += 1;
-        console.log(`[credential-vault] Moved API Talk ${label} secret for "${String(entry.name ?? id)}" (${id}).`);
-      }
-    }
-  };
-  await walk(parsed.collections, 'collection');
-  await walk(parsed.folders, 'folder');
-  await walk(parsed.requests, 'request');
-  writeJsonFile(HTTP_WORKSHOP_COLLECTIONS_INDEX_PATH, parsed);
-  return moved;
-};
-
 const countLegacyBlobs = (): number => {
   let count = 0;
   const connections = readJsonFile(HTTP_CONNECTIONS_INDEX_PATH);
@@ -182,22 +125,6 @@ const countLegacyBlobs = (): number => {
       const entry = asRecord(item);
       if (entry && isLegacyHttpSecretBlob(entry.secret)) {
         count += 1;
-      }
-    }
-  }
-  const workshop = readJsonFile(HTTP_WORKSHOP_COLLECTIONS_INDEX_PATH);
-  if (workshop) {
-    for (const key of ['collections', 'folders', 'requests'] as const) {
-      const items = workshop[key];
-      if (!Array.isArray(items)) {
-        continue;
-      }
-      for (const item of items) {
-        const entry = asRecord(item);
-        const auth = asRecord(entry?.auth);
-        if (auth && isLegacyHttpSecretBlob(auth.secret)) {
-          count += 1;
-        }
       }
     }
   }
@@ -213,7 +140,7 @@ const main = async (): Promise<void> => {
 
   const leftover = countLegacyBlobs();
   if (leftover === 0) {
-    console.log('[credential-vault] No leftover HTTP/API Talk secret blobs — nothing to migrate.');
+    console.log('[credential-vault] No leftover HTTP connection secret blobs — nothing to migrate.');
     return;
   }
 
@@ -221,11 +148,10 @@ const main = async (): Promise<void> => {
   try {
     await ensureCredentialVaultTable();
     const connectionsMoved = await migrateConnectionIndex(masterKey);
-    const workshopMoved = await migrateWorkshopIndex(masterKey);
-    console.log(`[credential-vault] Moved ${connectionsMoved + workshopMoved} HTTP/API Talk secret(s) into the vault.`);
+    console.log(`[credential-vault] Moved ${connectionsMoved} HTTP connection secret(s) into the vault.`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error(`[credential-vault] HTTP/API Talk migration failed: ${message}`);
+    console.error(`[credential-vault] HTTP connection migration failed: ${message}`);
     process.exitCode = 1;
   } finally {
     await closeControlPlaneSequelize();

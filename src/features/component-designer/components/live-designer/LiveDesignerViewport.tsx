@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { FoldVertical, UnfoldVertical } from 'lucide-react';
 import type { DesignerCanvasFillMode, DesignerDocument } from '../../../../domain/component-designer/types';
 import { cn } from '../../../../lib/utils';
@@ -72,6 +73,7 @@ export const LiveDesignerViewport: React.FC<LiveDesignerViewportProps> = ({
   onAddLayoutTrack,
   canPaste = false,
 }) => {
+  const t = useOptionalCultureT();
   const [size, setSize] = React.useState<LiveDesignerViewportSize>(() => (
     clampSize(width, height)
   ));
@@ -211,7 +213,7 @@ export const LiveDesignerViewport: React.FC<LiveDesignerViewportProps> = ({
     onFillModeChangeRef.current?.(fillHeight ? 'manual' : 'fill-height');
   }, [fillHeight]);
 
-  const fillToggleLabel = fillHeight ? 'Restore canvas height' : 'Fill canvas height 100%';
+  const fillToggleLabel = t(fillHeight ? 'designer.live.restoreHeight' : 'designer.live.fillHeight');
 
   return (
     <div
@@ -269,7 +271,7 @@ export const LiveDesignerViewport: React.FC<LiveDesignerViewportProps> = ({
         >
           {showSizeLabel ? (
             <span
-              aria-label="Viewport size"
+              aria-label={t('designer.live.viewportSize')}
               className="mb-0.5 rounded-md border border-slate-200 bg-white/95 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 shadow-sm whitespace-nowrap"
             >
               <span>{size.width}px</span>
@@ -285,7 +287,7 @@ export const LiveDesignerViewport: React.FC<LiveDesignerViewportProps> = ({
             <button
               type="button"
               className={cn(
-                'flex h-4 w-4 items-center justify-center rounded-none border border-slate-300 bg-white/90 text-slate-500 hover:bg-cyan-50 hover:text-cyan-700',
+                'flex h-6 w-6 items-center justify-center rounded-none border border-slate-300 bg-white/90 text-slate-500 hover:bg-cyan-50 hover:text-cyan-700',
                 fillHeight ? 'border-cyan-300 bg-cyan-50 text-cyan-700' : '',
               )}
               aria-label={fillToggleLabel}
@@ -303,13 +305,13 @@ export const LiveDesignerViewport: React.FC<LiveDesignerViewportProps> = ({
               )}
             >
               {fillHeight
-                ? <FoldVertical className="h-3 w-3" strokeWidth={2.25} />
-                : <UnfoldVertical className="h-3 w-3" strokeWidth={2.25} />}
+                ? <FoldVertical className="h-3.5 w-3.5" strokeWidth={2.25} />
+                : <UnfoldVertical className="h-3.5 w-3.5" strokeWidth={2.25} />}
             </button>
             <button
               type="button"
-              className="h-4 w-4 cursor-se-resize rounded-none border border-s-0 border-slate-300 bg-white/90 text-slate-500 hover:bg-cyan-50 hover:text-cyan-700"
-              aria-label="Resize viewport from bottom-right corner"
+              className="h-6 w-6 cursor-se-resize rounded-none border border-s-0 border-slate-300 bg-white/90 text-slate-500 hover:bg-cyan-50 hover:text-cyan-700"
+              aria-label={t('designer.live.resizeViewport')}
               onPointerDown={handleCornerPointerDown}
               onPointerMove={handleCornerPointerMove}
               onPointerUp={endCornerResize}

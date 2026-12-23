@@ -23,18 +23,18 @@ export const BASE_COMPONENTS_PREVIEW_SHELL_CLASS = `${BASE_COMPONENTS_PREVIEW_BO
 
 /**
  * Split preview + options host.
- * Mobile: stacked (options above preview), one outer scroll.
+ * Mobile: stacked (preview above options), one outer scroll.
  * Desktop: preview fills the start column; options rail is end/right,
  * flush (`gap-0`), with a start border. The open accordion panel uses Scroll Area.
  * When the options rail is undocked (`data-bc-config-mode="floating"`), the grid
  * collapses to a single preview column.
  */
 export const BASE_COMPONENTS_SPLIT_WORKSPACE_CLASS =
-  'grid min-h-0 flex-1 grid-cols-1 gap-0 overflow-auto lg:grid-cols-[minmax(0,1fr)_minmax(0,17.5rem)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] lg:has-[[data-bc-config-mode=floating]]:grid-cols-[minmax(0,1fr)] xl:has-[[data-bc-config-mode=floating]]:grid-cols-[minmax(0,1fr)]';
+  'grid min-h-0 flex-1 grid-cols-1 gap-0 overflow-auto max-lg:auto-rows-max lg:grid-cols-[minmax(0,1fr)_minmax(0,17.5rem)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] lg:has-[[data-bc-config-mode=floating]]:grid-cols-[minmax(0,1fr)] xl:has-[[data-bc-config-mode=floating]]:grid-cols-[minmax(0,1fr)]';
 
 /** Options rail — fill-height accordion on the right (`lg+`); the open panel uses Scroll Area. */
 export const BASE_COMPONENTS_CONFIG_COLUMN_CLASS =
-  'flex min-w-0 flex-col overflow-hidden max-lg:h-[32rem] lg:min-h-0 lg:col-start-2 lg:row-start-1 lg:h-full lg:border-s lg:border-[color:var(--app-accent-border-strong)] has-[[data-bc-config-mode=floating]]:hidden';
+  'flex min-w-0 flex-col overflow-hidden max-lg:order-last max-lg:h-[32rem] lg:min-h-0 lg:col-start-2 lg:row-start-1 lg:h-full lg:border-s lg:border-[color:var(--app-accent-border-strong)] has-[[data-bc-config-mode=floating]]:hidden';
 
 /** Compact AppSearchBox sizing for the properties rail / floating properties window. */
 export const BASE_COMPONENTS_CONFIG_SEARCH_INPUT_CLASS =

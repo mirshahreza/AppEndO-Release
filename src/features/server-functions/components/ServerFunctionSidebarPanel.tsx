@@ -6,12 +6,14 @@ type ServerFunctionSidebarPanelProps = {
   page: ServerFunctionsPageState;
   layout?: 'page' | 'sidebar';
   onOpenUnusedFunctions?: () => void;
+  onOpenDevReference?: () => void;
 };
 
 export const ServerFunctionSidebarPanel: React.FC<ServerFunctionSidebarPanelProps> = ({
   page,
   layout = 'page',
   onOpenUnusedFunctions,
+  onOpenDevReference,
 }) => (
   <FunctionListSidebar
     layout={layout}
@@ -39,6 +41,7 @@ export const ServerFunctionSidebarPanel: React.FC<ServerFunctionSidebarPanelProp
     onConfigureSettings={page.openSettingsDialog}
     onDeleteFunction={page.handleDeleteFunction}
     onOpenUnusedFunctions={onOpenUnusedFunctions}
+    onOpenDevReference={onOpenDevReference}
     isFunctionActionBusy={page.isDuplicating || page.isRenaming || page.isSavingAccess || page.isSavingSettings}
   />
 );

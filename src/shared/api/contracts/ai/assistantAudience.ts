@@ -22,6 +22,8 @@ export type AssistantAudienceScope = {
   audience: AssistantAudience;
   /** Product portal segment (`orders` for `/us/orders/...`); null when not known. */
   portal?: string | null;
+  /** #242 — the agent this chat started with; set by the server only. Missing: the portal's agent. */
+  agentKey?: string;
 };
 
 export const STUDIO_AUDIENCE_SCOPE: AssistantAudienceScope = { audience: 'studio' };
@@ -84,7 +86,11 @@ export const parseAssistantAudienceScope = (value: unknown): AssistantAudienceSc
   if (!value || typeof value !== 'object') return STUDIO_AUDIENCE_SCOPE;
   const record = value as Record<string, unknown>;
   if (record.audience !== 'product') return STUDIO_AUDIENCE_SCOPE;
-  return { audience: 'product', portal: typeof record.portal === 'string' && record.portal.trim() ? record.portal.trim() : null };
+  return {
+    audience: 'product',
+    portal: typeof record.portal === 'string' && record.portal.trim() ? record.portal.trim() : null,
+    ...(typeof record.agentKey === 'string' && record.agentKey ? { agentKey: record.agentKey } : {}),
+  };
 };
 
 // ─── Tools by audience ────────────────────────────────────────────────────────────────────────
@@ -101,6 +107,11 @@ export const PRODUCT_AUDIENCE_TOOL_NAMES: readonly string[] = [
   'find_operations',
   'offer_form',
   'run_operation',
+  // Skills of installed packages: how to do a whole job with those operations (#242).
+  'find_skills',
+  'use_skill',
+  // Work without the user there: only a card, the user starts it (#243).
+  'propose_background_task',
   // Data questions through user-scoped layers: verified answers and dashboard pivots.
   'find_verified_queries',
   'query_dashboard_domain',
@@ -149,7 +160,7 @@ export const PRODUCT_AUDIENCE_TOOL_REFUSAL = 'This tool is for Studio. In a prod
 
 /**
  * Areas of the built-in `core` catalog a product user may reach (`core.<area>.<action>`): their
- * own inbox, work, messages, notifications, profile, feedback, memory and verified answers.
+ * own inbox, work, messages, notifications, profile, feedback, documents, memory and verified answers.
  * Every other core area (users and roles, settings, Designer, data builders, server functions,
  * jobs, logs, workflow design, platform admin, ...) is Studio-only.
  */
@@ -162,6 +173,10 @@ export const PRODUCT_AUDIENCE_CORE_OPERATION_AREAS: readonly string[] = [
   'profile',
   'feedback',
   'myMemory',
+  'myGrants',
+  'myMcpClients',
+  'mySchedules',
+  'documents',
   'verifiedQueries',
   'about',
 ];
@@ -300,13 +315,11 @@ export const createStudioLinkStreamGuard = (scope: AssistantAudienceScope | null
 
 // ─── Prompt ──────────────────────────────────────────────────────────────────────────────────
 
-/** Who the assistant is in a product portal (replaces the Studio coding identity). */
-export const PRODUCT_AUDIENCE_IDENTITY = 'You are the assistant of this app. You help its users get their work done and answer questions about their data.';
-
-/** The product-audience system block. */
+/** The product-audience system block: always there, whatever agent answers (its identity is in its definition). */
 export const PRODUCT_AUDIENCE_RULES = [
   '## Product portal assistant',
   'You help with operations and data questions only: find what the app can do with find_operations, offer its form with offer_form when it has one, run it with run_operation, and answer data questions with find_verified_queries, operations and dashboard queries. Use search_help for how-to questions.',
+  'For a whole job, such as a report, a routine or work on a schedule, call find_skills first. When a skill fits, open it with use_skill and follow it, and name it as skillId when you propose the job for later.',
   'You have no coding, design, database or Studio tools here. When the user asks to build or change the app (pages, forms, fields, code, reports, settings), say that this is done in Studio by a developer — do not give a link, path or steps for Studio.',
   'Never link or point to Studio (/studio or any URL under it). Links you give stay inside this portal.',
   'Reply in the user\'s language, short and plain.',

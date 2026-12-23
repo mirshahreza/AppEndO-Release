@@ -147,6 +147,11 @@ describe('evaluateServerModuleBundle', () => {
     expect(router.mounted).toEqual(['pkg', 'b', 'function']);
   });
 
+  it('gives a bundled library __filename and __dirname (#262)', () => {
+    const exports = evaluateServerModuleBundle('exports.mount = () => [__filename, __dirname];', new Map(), 'package-server-module/pkg@1/server/pkg.cjs');
+    expect((exports.mount as () => unknown)()).toEqual(['package-server-module/pkg@1/server/pkg.cjs', 'package-server-module/pkg@1/server']);
+  });
+
   it('fails when a host module was not preloaded', () => {
     expect(() => evaluateServerModuleBundle('require("appendo-host:src/core/logging/Logger.ts")', new Map(), 'test.cjs'))
       .toThrow('was not preloaded');

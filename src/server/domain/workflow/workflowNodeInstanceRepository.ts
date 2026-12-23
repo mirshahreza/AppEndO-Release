@@ -233,6 +233,28 @@ export async function reclaimStaleRunningNode(
   return (await getNodeInstanceById(id))!;
 }
 
+/** #203 — `RUNNING → WAITING` for an Action whose work goes on elsewhere: no lease, so nothing recovers or claims it. */
+export async function parkWaitingActionNode(id: number, expectedStateVersion: number): Promise<void> {
+  const result = await updateRows(
+    getWorkflowNodeInstanceModel(),
+    { status: 'WAITING', leaseOwnerId: null, leaseExpiresAt: null, nextEligibleAt: null, stateVersion: incrementColumn('state_version') },
+    { id: toId(id), stateVersion: expectedStateVersion, status: 'RUNNING' },
+  );
+  if (result.count === 0) {
+    throw new WorkflowDomainError('WF_EXEC_STALE_STATE_VERSION', 'ACTION WorkflowNodeInstance is not RUNNING at the expected version.', { nodeInstanceId: id });
+  }
+}
+
+/** #203 — `WAITING → READY`: the work of a waiting Action ended. Only for nodes `parkWaitingActionNode` parked. */
+export async function wakeWaitingActionNode(id: number): Promise<boolean> {
+  const result = await updateRows(
+    getWorkflowNodeInstanceModel(),
+    { status: 'READY', stateVersion: incrementColumn('state_version') },
+    { id: toId(id), status: 'WAITING' },
+  );
+  return result.count > 0;
+}
+
 /**
  * F-1 (p-60) compensating transition: a node that was successfully claimed (`RUNNING`) but whose
  * wait/work-item creation phase then failed for a reason other than losing a legitimate concurrent

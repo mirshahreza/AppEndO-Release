@@ -195,7 +195,7 @@ function BaseTreeGridHybridRowInner<T extends BaseTreeGridRow>({
           </div>
           {showIdColumn ? (
             <div
-              className={cn('font-mono text-[11px] text-slate-400', idColumnDirectionChrome.cellClassName)}
+              className={cn('font-mono text-xs text-slate-500', idColumnDirectionChrome.cellClassName)}
               dir={idColumnDirectionChrome.cellDir}
             >
               {row.id}
@@ -625,6 +625,39 @@ export function BaseTreeGrid<T extends BaseTreeGridRow>({
     </div>
   );
 
+  // Every hook stays above the layout returns: the layout changes with the viewport.
+  const handleTbodyDragOver = useCallback((event: React.DragEvent<HTMLTableSectionElement>) => {
+    if (moveDisabled || isDropping) return;
+    const sourceId = getActiveDragId(event);
+    if (!sourceId) return;
+
+    const targetRow = (event.target as HTMLElement).closest('tr[data-row-id]');
+    if (targetRow) return;
+    if (!canDropHere(sourceId, null, 'after')) return;
+
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    setDropTargetId(null);
+    setDropPosition('after');
+  }, [canDropHere, getActiveDragId, isDropping, moveDisabled]);
+
+  const handleTbodyDrop = useCallback((event: React.DragEvent<HTMLTableSectionElement>) => {
+    if (moveDisabled || isDropping) return;
+    const sourceId = getActiveDragId(event);
+    if (!sourceId) return;
+
+    const targetRow = (event.target as HTMLElement).closest('tr[data-row-id]');
+    if (targetRow) return;
+
+    event.preventDefault();
+    void commitDrop(sourceId, null, 'after');
+  }, [commitDrop, getActiveDragId, isDropping, moveDisabled]);
+
+  const tableTbodyDragProps = useMemo(() => ({
+    onDragOver: handleTbodyDragOver,
+    onDrop: handleTbodyDrop,
+  }), [handleTbodyDragOver, handleTbodyDrop]);
+
   if (resolvedLayout === 'hybrid-stacked') {
     const hybridBody = (
       <div role="list" className="divide-y divide-slate-100 text-xs">
@@ -759,38 +792,6 @@ export function BaseTreeGrid<T extends BaseTreeGridRow>({
       />
     </>
   );
-
-  const handleTbodyDragOver = useCallback((event: React.DragEvent<HTMLTableSectionElement>) => {
-    if (moveDisabled || isDropping) return;
-    const sourceId = getActiveDragId(event);
-    if (!sourceId) return;
-
-    const targetRow = (event.target as HTMLElement).closest('tr[data-row-id]');
-    if (targetRow) return;
-    if (!canDropHere(sourceId, null, 'after')) return;
-
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    setDropTargetId(null);
-    setDropPosition('after');
-  }, [canDropHere, getActiveDragId, isDropping, moveDisabled]);
-
-  const handleTbodyDrop = useCallback((event: React.DragEvent<HTMLTableSectionElement>) => {
-    if (moveDisabled || isDropping) return;
-    const sourceId = getActiveDragId(event);
-    if (!sourceId) return;
-
-    const targetRow = (event.target as HTMLElement).closest('tr[data-row-id]');
-    if (targetRow) return;
-
-    event.preventDefault();
-    void commitDrop(sourceId, null, 'after');
-  }, [commitDrop, getActiveDragId, isDropping, moveDisabled]);
-
-  const tableTbodyDragProps = useMemo(() => ({
-    onDragOver: handleTbodyDragOver,
-    onDrop: handleTbodyDrop,
-  }), [handleTbodyDragOver, handleTbodyDrop]);
 
   const tableTbody = (
     <tbody

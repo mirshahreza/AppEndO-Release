@@ -9,7 +9,7 @@ import {
   SCHEMA_FORMATS_DEFAULT_VALUE,
   SERVER_UTILITY_TOPICS,
   type ServerUtilityTopicId,
-} from './devReferenceTopics';
+} from '../../domain/dev-reference/devReferenceTopics';
 
 export const DevReferencePage: React.FC = () => {
   const [activeTopic, setActiveTopic] = useState<ServerUtilityTopicId>(DEFAULT_SERVER_UTILITY_TOPIC);

@@ -161,7 +161,7 @@ export const applyBaseMiddleware = (app: Express, options: BaseMiddlewareOptions
       };
       const assistant = readAssistantDispatchMark(req);
       if (assistant) {
-        logMeta.viaAssistant = { runId: assistant.runId, chatSessionId: assistant.chatSessionId ?? null };
+        logMeta.viaAssistant = { runId: assistant.runId, chatSessionId: assistant.chatSessionId ?? null, ...(assistant.grantId ? { grantId: assistant.grantId } : {}), ...(assistant.mcpClientId ? { mcpClientId: assistant.mcpClientId } : {}) };
       }
 
       if (includeRequestPayload) {
@@ -283,6 +283,8 @@ export const applyErrorMiddleware = (app: Express): void => {
 
 type GracefulShutdownOptions = {
   timeoutMs?: number;
+  /** Before the server stops: ends long-lived sockets, which `server.close` would wait for. */
+  onShutdownStart?: () => Promise<void>;
   onCleanup?: () => Promise<void>;
 };
 
@@ -305,6 +307,10 @@ export const setupGracefulShutdown = (
       process.exit(1);
     }, timeoutMs);
     forceExitTimer.unref?.();
+
+    void options.onShutdownStart?.().catch((error: unknown) => {
+      logger.warn('Server', `Shutdown start error: ${error instanceof Error ? error.message : String(error)}`);
+    });
 
     server.close(() => {
       void (async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRunCultureBlock, isValidTimeZone, resolveRunCultureContext } from '../runCultureContext';
+import { formatRunCultureBlock, isValidTimeZone, replyLanguageOf, resolveRunCultureContext } from '../runCultureContext';
 
 const NOW = new Date('2026-12-18T21:30:00Z');
 
@@ -26,5 +26,11 @@ describe('#31 run culture context', () => {
     expect(resolveRunCultureContext({ cultureId: 'iq', timeZone: 'Not/AZone' }).timeZone).toBe('Asia/Baghdad');
     expect(isValidTimeZone('Asia/Baghdad')).toBe(true);
     expect(isValidTimeZone('Not/AZone')).toBe(false);
+  });
+
+  it('reads the reply language from the message, whatever the page culture is', () => {
+    expect(replyLanguageOf('Build a hello function')).toBe('en');
+    expect(replyLanguageOf('\u06CC\u06A9 \u062A\u0627\u0628\u0639 qa-hello')).toBe('fa');
+    expect(replyLanguageOf('\u0623\u0646\u0634\u0626 \u062F\u0627\u0644\u0629')).toBe('ar');
   });
 });

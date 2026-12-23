@@ -29,8 +29,8 @@ describe('Base Components catalog metadata', () => {
       expectedBijectionSectionIds: TARGET_BASE_COMPONENT_SECTION_IDS,
       runtimeSectionIds: Object.keys(BASE_COMPONENT_SECTION_WORKSPACES),
     })).toEqual([]);
-    expect(BASE_COMPONENT_EVIDENCE_REGISTRY).toHaveLength(34);
-    expect(new Set(BASE_COMPONENT_EVIDENCE_REGISTRY.map(({ id }) => id)).size).toBe(34);
+    expect(BASE_COMPONENT_EVIDENCE_REGISTRY).toHaveLength(42);
+    expect(new Set(BASE_COMPONENT_EVIDENCE_REGISTRY.map(({ id }) => id)).size).toBe(42);
     expect(
       BASE_COMPONENT_EVIDENCE_REGISTRY.every(({ url }) => url.startsWith('https://')),
     ).toBe(true);

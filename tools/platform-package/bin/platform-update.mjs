@@ -93,6 +93,11 @@ export function writePackageJson(file, pkg) {
 }
 
 export function npmInstall(packageDir) {
-  const child = spawnSync('npm', ['install'], { cwd: packageDir, encoding: 'utf8', stdio: 'inherit' });
+  // On Windows a bare `npm` is npm.cmd, which spawnSync cannot start without a shell; `npm run` names npm's own script.
+  const npmCli = process.env.npm_execpath?.trim();
+  const viaNode = npmCli && /\.[cm]?js$/i.test(npmCli);
+  const child = viaNode
+    ? spawnSync(process.execPath, [npmCli, 'install'], { cwd: packageDir, stdio: 'inherit' })
+    : spawnSync('npm install', { cwd: packageDir, stdio: 'inherit', shell: true });
   if (child.status !== 0) throw new Error('npm install failed.');
 }

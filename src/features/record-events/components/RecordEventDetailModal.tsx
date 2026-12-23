@@ -40,7 +40,7 @@ export const RecordEventDetailModal: React.FC<RecordEventDetailModalProps> = ({ 
     return null;
   }
 
-  const actor = recordEventActorStackedLabel(item);
+  const actor = recordEventActorStackedLabel(item, t);
   const reason = recordEventReasonStackedLabel(item);
   const hasReason = Boolean(item.reasonCode || item.reasonText || item.reasonLabel);
   const outcomeKey = item.outcome ? OUTCOME_LABEL_KEYS[item.outcome] : undefined;

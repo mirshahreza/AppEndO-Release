@@ -14,7 +14,6 @@ import { SETTINGS_PATH } from '../../src/server/config/settingsFile';
 import { isPluginRuntimeEnabled } from '../../src/server/domain/package-domain/installStateRepository';
 import { getDefaultPackageLifecycleCoordinator } from '../../src/server/services/package-runtime/packageLifecycle.service';
 import { bootstrapPlatformSettingsCaches } from '../../src/server/services/settings/bootstrapPlatformSettings';
-import { legacyVerticalPackageManifestId } from '../../src/config/verticalPackageRuntime';
 import { validateManifest } from '../../src/core/packages/PackageManifestValidator';
 import { closeControlPlaneSequelize, getControlPlaneSequelize } from '../../src/server/db/controlPlaneSequelize';
 
@@ -72,7 +71,7 @@ async function main(): Promise<void> {
     throw new Error(validated.errors?.join('; ') ?? 'Invalid package manifest');
   }
   const manifest = validated.manifest;
-  const packageId = manifest.id ?? legacyVerticalPackageManifestId();
+  const packageId = manifest.id;
 
   await getControlPlaneSequelize().authenticate();
   await bootstrapPlatformSettingsCaches();

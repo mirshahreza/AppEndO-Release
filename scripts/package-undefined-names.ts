@@ -7,6 +7,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -39,7 +40,7 @@ function collectDeclarationFiles(directory: string, relative = ''): string[] {
 
 export function findUndefinedNames(repoDir: string, files: readonly string[]): UndefinedNameFinding[] {
   if (files.length === 0) return [];
-  const compiler = path.resolve(import.meta.dirname, '../node_modules/typescript/bin/tsc');
+  const compiler = path.join(path.dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin/tsc');
   const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-undefined-names-'));
   try {
     const project = path.join(configDir, 'tsconfig.json');

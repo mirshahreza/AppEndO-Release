@@ -9,7 +9,7 @@ import {
   FormField,
   NativeButton,
   SectionEmptyState,
-  UiSelect,
+  UiCombobox,
 } from '../../../shared/ui';
 import {
   BORDER_DEFAULT_CLASS,
@@ -64,6 +64,10 @@ const DataApiFieldEnrichmentDialog: React.FC<DataApiFieldEnrichmentDialogProps> 
         source: 'base_info' as const,
       }]
   ), [joinTableOptions]);
+  const joinTableItems = useMemo(
+    () => resolvedJoinTableOptions.map((option) => ({ id: option.id, textValue: option.label })),
+    [resolvedJoinTableOptions],
+  );
 
   const [state, setState] = useState(() => (
     buildFieldEnrichmentDialogState(columnName, sourceModel, resolvedJoinTableOptions, enrichment)
@@ -155,12 +159,15 @@ const DataApiFieldEnrichmentDialog: React.FC<DataApiFieldEnrichmentDialogProps> 
         <p className={cn('text-xs', TEXT_SECONDARY_CLASS)}>{t('dataStudio.enrichment.intro')}</p>
 
         <FormField label={t('dataStudio.enrichment.table')}>
-          <UiSelect
+          <UiCombobox
             size="sm"
             value={state.joinTableId || BASE_INFO_JOIN_TABLE_ID}
+            items={joinTableItems}
             ariaLabel={t('dataStudio.enrichment.table')}
             className="w-full min-w-0"
             onChange={(event) => {
+              // Empty while the person types a filter; the table changes only on a pick.
+              if (!event.target.value || event.target.value === state.joinTableId) return;
               setState(resetDialogStateForJoinTable(
                 event.target.value,
                 columnName,
@@ -169,13 +176,7 @@ const DataApiFieldEnrichmentDialog: React.FC<DataApiFieldEnrichmentDialogProps> 
               ));
               setError(null);
             }}
-          >
-            {resolvedJoinTableOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </UiSelect>
+          />
         </FormField>
 
         <FormField label={t('dataStudio.enrichment.fields')}>

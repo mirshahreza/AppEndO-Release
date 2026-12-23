@@ -16,6 +16,7 @@ export const SETTINGS_SECTION_TONE: Record<SectionId, AppSurfaceBoxTone> = {
   'web-fonts': 'violet',
   feedback: 'indigo',
   'route-loading': 'cyan',
+  'studio-tools': 'indigo',
   messaging: 'cyan',
   pwa: 'violet',
   cache: 'slate',

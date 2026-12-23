@@ -8,6 +8,7 @@ import {
   requireRole,
   tryAttachAuth,
 } from './auth.middleware';
+import { withGuardRoles } from './routeGuardRoles';
 import { builtinFunctionRegistry } from '../services/builtinFunctionRegistry.service';
 import { createBuiltInRuntimePolicyMiddleware } from './builtInFunctionRuntime.middleware';
 
@@ -37,7 +38,7 @@ export const createBuiltInRouteGuard = (...fallbackRoles: string[]) => {
     : (_req: Request, _res: Response, next: NextFunction) => next();
   const runtimePolicy = createBuiltInRuntimePolicyMiddleware();
 
-  return async (req: Request, res: Response, next: NextFunction) => {
+  const guard = async (req: Request, res: Response, next: NextFunction) => {
     try {
       await builtinFunctionRegistry.ensureLoaded();
       const pathname = normalizeRequestPath(req.originalUrl || req.url || '');
@@ -83,6 +84,7 @@ export const createBuiltInRouteGuard = (...fallbackRoles: string[]) => {
       res.status(500).json({ success: false, error: message });
     }
   };
+  return fallbackRoles.length > 0 ? withGuardRoles(guard, fallbackRoles) : guard;
 };
 
 const ensureBuiltInCatalogAccess = async (

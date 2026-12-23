@@ -4,18 +4,19 @@ import {
   handleInboundMcpGet,
   handleInboundMcpPost,
 } from '../services/ai/mcp/inbound/mcpInboundHost.service';
-import { requireInboundMcpApiKey } from '../services/ai/mcp/inbound/mcpInboundAuth';
+import { requireInboundMcpClient } from '../services/ai/mcp/inbound/mcpInboundAuth';
 
 export const mountMcpRoutes = (app: Express): void => {
   const router = Router();
 
-  router.get('/', requireInboundMcpApiKey, (req, res) => {
+  router.use(requireInboundMcpClient);
+  router.get('/', (req, res) => {
     void handleInboundMcpGet(req, res);
   });
-  router.post('/', requireInboundMcpApiKey, (req, res) => {
+  router.post('/', (req, res) => {
     void handleInboundMcpPost(req, res);
   });
-  router.delete('/', requireInboundMcpApiKey, (req, res) => {
+  router.delete('/', (req, res) => {
     void handleInboundMcpDelete(req, res);
   });
 

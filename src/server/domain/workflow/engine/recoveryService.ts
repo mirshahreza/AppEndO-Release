@@ -1,6 +1,6 @@
 import { getWorkflowInstanceById } from '../workflowInstanceRepository';
 import { getWorkflowRevisionById } from '../workflowRevisionRepository';
-import { listRunningNodesWithExpiredLease, reclaimStaleRunningNode } from '../workflowNodeInstanceRepository';
+import { listRunningNodesWithExpiredLease, reclaimStaleRunningNode, revertRunningNodeToReadyAfterCreationFailure } from '../workflowNodeInstanceRepository';
 import { getLatestAttemptForNode } from '../workflowExecutionAttemptRepository';
 import { getActionDefinition } from '../actions/registry';
 import { resolveEffectiveRetryPolicy, matchesRetryPolicy, findMatchingRetrySelectorIdentity, applyAttemptRetryContinuation, applyAttemptUnhandledFailureContinuation, applyAttemptCaughtFailureContinuation, computeRetryDelayMs } from './attemptService';
@@ -92,6 +92,10 @@ export async function recoverExpiredActionAttempt(node: WorkflowNodeInstanceReco
 
   const retryPolicy = resolveEffectiveRetryPolicy(nodeDef, model);
   const registered = attempt.actionKey && attempt.actionVersion ? getActionDefinition(attempt.actionKey, attempt.actionVersion) : undefined;
+  // #203 — an agent step keeps its own record by invocation id, so asking it again is always safe.
+  if (registered?.definition.executionMode === 'AGENTIC') {
+    return (await revertRunningNodeToReadyAfterCreationFailure(node.id, node.stateVersion)) ? 'SAFE_REPLAY_SCHEDULED' : 'SKIPPED_RACE';
+  }
   const guarantee = registered?.definition.idempotency.guarantee;
   const classification = { isTimeout: true };
   const isSafeReplay = guarantee === 'DEDUPLICATED' && matchesRetryPolicy(retryPolicy, classification) && attempt.attemptNumber < retryPolicy.maxAttempts;

@@ -2,7 +2,8 @@
 /**
  * Package UI check (#116 step 5b): the P0 part of the UI touchstone, run on a package repo's
  * `uiPages` sources. `npm run package:pack` refuses the ZIP when it fails, the same way it refuses
- * a missing API description; a package author can run it alone first.
+ * a missing API description; a package author can run it alone first. The platform tarball carries it
+ * as bin/ui-check.mjs, for `appendo-platform ui-check` and `appendo-platform pack`.
  *
  * Usage: npm run package:ui-check -- <package-repo-dir>
  *
@@ -283,20 +284,24 @@ export function formatPackageUiFindings(packageId: string, result: PackageUiChec
   ].join('\n');
 }
 
+/** The check of one package repo with its printable report (also the entry of bin/ui-check.mjs). */
+export async function runPackageUiCheck(repoDir: string): Promise<{ ok: boolean; report: string }> {
+  const repo = JSON.parse(fs.readFileSync(path.join(repoDir, 'appendo.package.json'), 'utf8')) as {
+    id: string;
+    uiPages?: PackageUiPage[];
+  };
+  const result = await checkPackageUiPages(repoDir, repo.uiPages ?? []);
+  return { ok: result.ok, report: formatPackageUiFindings(repo.id, result) };
+}
+
 async function main(): Promise<void> {
   const repoArg = process.argv[2];
   if (!repoArg) {
     console.error('Usage: npm run package:ui-check -- <package-repo-dir>');
     process.exit(1);
   }
-  const repoDir = path.resolve(repoArg);
-  const repo = JSON.parse(fs.readFileSync(path.join(repoDir, 'appendo.package.json'), 'utf8')) as {
-    id: string;
-    uiPages?: PackageUiPage[];
-  };
-  const result = await checkPackageUiPages(repoDir, repo.uiPages ?? []);
-  const report = formatPackageUiFindings(repo.id, result);
-  if (result.ok) {
+  const { ok, report } = await runPackageUiCheck(path.resolve(repoArg));
+  if (ok) {
     console.log(report);
     return;
   }

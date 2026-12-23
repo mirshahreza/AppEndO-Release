@@ -100,6 +100,27 @@ export const FeedbackSettingsSection: React.FC<FeedbackSettingsSectionProps> = (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{page.formError}</div>
       ) : null}
 
+      <SettingsFormGroup title={t('settings.forms.feedback.buttonsTitle')} sectionId="feedback" divided>
+        <SettingsDisabledFieldset disabled={!config.policy.enabled}>
+          <div className={SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS}>
+            <SettingsToggleField
+              id="feedback-comment-add"
+              checked={config.policy.showCommentAdd}
+              onChange={(checked) => updatePolicy({ showCommentAdd: checked })}
+              title={t('settings.forms.feedback.showCommentAdd')}
+              description={t('settings.forms.feedback.showCommentAddInfo')}
+            />
+            <SettingsToggleField
+              id="feedback-comment-list"
+              checked={config.policy.showCommentList}
+              onChange={(checked) => updatePolicy({ showCommentList: checked })}
+              title={t('settings.forms.feedback.showCommentList')}
+              description={t('settings.forms.feedback.showCommentListInfo')}
+            />
+          </div>
+        </SettingsDisabledFieldset>
+      </SettingsFormGroup>
+
       <SettingsFormGroup title={t('settings.forms.feedback.rolesTitle')} sectionId="feedback" divided>
         <SettingsDisabledFieldset disabled={!config.policy.enabled}>
           <p className="mb-2 text-xs text-slate-600">{t('settings.forms.feedback.rolesInfo')}</p>

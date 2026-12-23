@@ -203,9 +203,9 @@ export function createRecordEventGridColumns(
       cellClassName: 'py-1.5 text-start',
       wrap: true,
       card: { role: 'field', label: t('columns.common.actor') },
-      renderCell: (item) => <RecordEventStackedLabelCell view={recordEventActorStackedLabel(item)} />,
+      renderCell: (item) => <RecordEventStackedLabelCell view={recordEventActorStackedLabel(item, t)} />,
       getSortValue: (item) => {
-        const view = recordEventActorStackedLabel(item);
+        const view = recordEventActorStackedLabel(item, t);
         return [view.title, view.subtitle].filter(Boolean).join(' ');
       },
       sort: { mode: 'server' },

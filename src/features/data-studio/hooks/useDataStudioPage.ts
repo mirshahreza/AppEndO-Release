@@ -1511,6 +1511,13 @@ export function useDataStudioPage() {
   const serverFunctions = serverFunctionsCatalogQuery.data?.functions ?? [];
 
   useDataStudioWorkspaceOverlayDeepLink({
+    enabled: !dataSourcesQuery.isLoading
+      && (Boolean(selectedDataSourceId) || dataSources.length === 0)
+      && !objectsQuery.isLoading
+      && !edgeModelsQuery.isLoading
+      && !edgeApiDefinitionsQuery.isLoading
+      && !serverFunctionsCatalogQuery.isLoading
+      && (!editSlugFromUrl || Boolean(openModelId) || resolvedRouteObjectKey !== null),
     createObjectDialog,
     designerManager,
     datasheetManager,
@@ -1526,7 +1533,6 @@ export function useDataStudioPage() {
     handleOpenRunPanel,
     rows,
     syncModelsOpen: syncModels.state.open,
-    handleSyncModels,
     deleteApiTarget,
     handleOpenDeleteApiDialog,
     edgeApiDefinitions,

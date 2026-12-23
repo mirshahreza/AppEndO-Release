@@ -712,7 +712,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
               <AppButton
                 type="button"
                 size="sm"
-                intent={viewMode === 'diagram' ? 'secondary' : 'cancel'}
+                intent={viewMode === 'diagram' ? 'toggle-on' : 'toggle-off'}
                 aria-pressed={viewMode === 'diagram'}
                 className={cn(
                   'min-w-0 !rounded-none !border-y-0 !border-s-0 !border-e',
@@ -725,7 +725,7 @@ export const EdgeModelRelationsPanel: React.FC<EdgeModelRelationsPanelProps> = (
               <AppButton
                 type="button"
                 size="sm"
-                intent={viewMode === 'datasheet' ? 'secondary' : 'cancel'}
+                intent={viewMode === 'datasheet' ? 'toggle-on' : 'toggle-off'}
                 aria-pressed={viewMode === 'datasheet'}
                 className={cn(
                   'min-w-0 !rounded-none !border-0',

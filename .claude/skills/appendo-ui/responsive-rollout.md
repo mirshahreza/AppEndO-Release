@@ -37,7 +37,6 @@
 | 27–31 | wave 3 | pending |
 | 32 | `data-studio` | pending |
 | 33 | `sql-console` | **STOP** (r21 recapture) |
-| 34 | `api-talk` | pending (r22 code: sidebar parity sql-console) |
 | 35, 38–39 | dashboard, dev-reference, platform-transfer | skip |
 | 36–37 | theme-designer, base-components | pending |
 | 40–43 | wave 5 packages | skip |
@@ -100,7 +99,6 @@
 |---|---------|-------|--------|-------|
 | 32 | `data-studio` | `/us/studio/data-studio` | **STOP** | r18 — explorer toolbar; Sync in group |
 | 33 | `sql-console` | `/us/studio/sql-console` | **STOP** | r19 code; r20 critic CONTINUE → r21 fix (no list collapse on doc toolbar; compact scripts panel) |
-| 34 | `api-talk` | `/us/studio/api-talk` | **STOP** | r22 — compact sidebar + no doc-toolbar scroll collapse (parity sql-console) |
 | 35 | `dashboard` | `/us/studio` (home) | **skip** | No `h-14` list toolbar; masonry `overflow-auto` only |
 | 36 | `theme-designer` | `/us/studio/appearance` | **STOP** | r19 — token editor sub-toolbar + scroll |
 | 37 | `base-components` | `/us/studio/base-components` | **STOP** | r19 — living toolbar sample uses refresh group |

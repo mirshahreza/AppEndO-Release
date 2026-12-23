@@ -65,9 +65,7 @@ import { mountSqlConsoleRoutes } from './routes/sql-console.routes';
 import { mountIdeaFoundryRoutes } from './routes/idea-foundry.routes';
 import { mountDevToolbarRoutes } from './routes/dev-toolbar.routes';
 import { mountHttpConnectionRoutes } from './routes/http-connections.routes';
-import { mountApiTalkRoutes } from './routes/api-talk.routes';
 import { mountFileManagerRoutes } from './routes/file-manager.routes';
-import { mountGitWorkspaceRoutesIfInstalled } from './services/git-workspace/gitWorkspaceRuntime';
 import { mountComponentDesignerRoutes } from './routes/component-designer.routes';
 import { mountComponentUsageRoutes } from './routes/component-usage.routes';
 import { mountAccessAssistantRoutes } from './routes/access-assistant.routes';
@@ -90,7 +88,12 @@ import { mountDataSourcesRoutes } from './routes/data-sources.routes';
 import { mountDashboardCanvasRoutes, mountDataSourcePivotRoute } from './routes/dashboard-canvas.routes';
 import { mountDbEnrichmentRoutes } from './routes/db-enrichment.routes';
 import { mountVerifiedQueriesRoutes } from './routes/verified-queries.routes';
+import { mountMcpClientsRoutes } from './routes/mcp-clients.routes';
+import { mountMyGrantsRoutes } from './routes/my-grants.routes';
+import { mountMySchedulesRoutes } from './routes/my-schedules.routes';
+import { mountDocumentsRoutes } from './routes/documents.routes';
 import { mountMyMemoryRoutes } from './routes/my-memory.routes';
+import { mountAiAgentsRoutes } from './routes/ai-agents.routes';
 import { mountAiCostRoutes } from './routes/ai-cost.routes';
 import { mountMyChatsRoutes } from './routes/my-chats.routes';
 import { mountDataApiRoutes } from './routes/data-api.routes';
@@ -351,8 +354,14 @@ export async function mountFullServerRoutes(
   });
   // #31 decision 22 — every signed-in user; before mountAiRoutes (user, developer and admin routers).
   mountMyMemoryRoutes(routeHost);
+  mountMyGrantsRoutes(routeHost);
+  mountMcpClientsRoutes(routeHost);
+  mountMySchedulesRoutes(routeHost);
+  mountDocumentsRoutes(routeHost);
   // #31 decision 28 — cost dashboard and budgets (admins), my usage (every user); before mountAiRoutes.
   mountAiCostRoutes(routeHost, { settingsPath });
+  // #242 — agents and skills and the admin's settings for them; before mountAiRoutes.
+  mountAiAgentsRoutes(routeHost);
   // #31 decision 27 — delete and export one's own chats; the rest of /api/ai/chats is in mountAiRoutes.
   mountMyChatsRoutes(routeHost);
   mountAiRoutes(routeHost, { settingsPath, aiChatRateLimiter, edgeDbQuery });
@@ -388,10 +397,8 @@ export async function mountFullServerRoutes(
   mountSqlConsoleRoutes(routeHost);
   mountIdeaFoundryRoutes(routeHost);
   mountDevToolbarRoutes(routeHost);
-  mountApiTalkRoutes(routeHost);
   mountHttpConnectionRoutes(routeHost);
   mountFileManagerRoutes(routeHost);
-  await mountGitWorkspaceRoutesIfInstalled(routeHost);
   mountLogsRoutes(routeHost, { settingsPath });
   for (const vertical of installedServerVerticals) {
     await vertical.mountRoutes?.(routeHost);

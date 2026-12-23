@@ -133,9 +133,9 @@ Reuse `buttonSemantics.ts` intents — no ad-hoc colors:
 | Create / Add / New (modal footer, wizards — labeled) | `create` | solid accent |
 | Create toolbar (`ToolbarCreateControl`) | `create` from `lg` (Plus + "New"), `secondary` icon-only Plus below `lg` | the toolbar's one primary; 2+ targets → Plus "New" dropdown |
 | Refresh / Reload | `utility` via `ToolbarRefreshButton` | icon-only, rightmost |
-| Test / connectivity / expand-collapse tree | `utility` | cyan outline |
+| Test / connectivity / expand-collapse tree | `utility` | slate outline |
 | Sync / positive remote reconcile | `confirm` | emerald outline — Data Studio **Sync Model** uses this (never the accent fill) |
-| Push / Pull / secondary remote | `secondary` | accent outline |
+| Push / Pull / secondary remote | `secondary` | slate outline |
 | Clear / Flush / bulk delete | `destructive-soft` | rose outline |
 | Commit / primary workflow step | `primary` | solid accent — only when the toolbar has no create action (one primary per toolbar) |
 | Cancel / dismiss | `cancel` | slate outline |
@@ -177,7 +177,7 @@ Reuse `buttonSemantics.ts` intents — no ad-hoc colors:
 - **No text-only buttons:** a labeled `AppButton` (any visible text label) is **invalid without** a leading Lucide icon `h-3.5 w-3.5` before the label — including modal footers, form actions, toolbar actions, and wizard steps. Do not ship Cancel, Save, Create, or Publish rows with text alone.
 - **Icon required:** every labeled/text `AppButton` must include that leading icon. **Exceptions only:** icon-only buttons (`size="icon-sm"` / `size="icon-md"` with no visible label) and `AppButton closeIcon`.
 - Intents from `buttonSemantics.ts` — no ad-hoc colors:
-  - `primary`/`create` (solid accent), `cancel` (slate outline), `destructive` (solid rose), `destructive-soft` (rose outline), `confirm` (emerald outline), `secondary` (accent outline), `utility` (cyan outline), `warning` (amber outline), `toggle-on`/`toggle-off` (cyan/indigo soft — **pressed tools only**).
+  - `primary`/`create` (solid accent), `cancel` (slate outline), `destructive` (solid rose), `destructive-soft` (rose outline), `confirm` (emerald outline), `secondary` and `utility` (slate outline), `warning` (amber outline), `toggle-on` (cyan soft, pressed) / `toggle-off` (slate outline, not pressed) — **pressed tools only**. Never mark a selected or pressed state with `secondary`: it looks the same as `cancel` and `utility`.
 - Modal close: `AppButton closeIcon`.
 
 ## Icon action buttons (non-grid)
@@ -192,6 +192,7 @@ Reuse `buttonSemantics.ts` intents — no ad-hoc colors:
 
 ## Split buttons
 - Use `AppSplitButton`; modes: dropdown-only or primary+menu.
+- **Keyboard (every popup menu):** focus enters on open, arrows / Home / End move, Escape closes only the menu and returns focus to its trigger. `useSplitButtonMenu` does all of it; the trigger needs `aria-haspopup`.
 - `compact` (`h-7`) in designer; `sm` (`h-8`) in page toolbars.
 - Reference: Live Designer toolbar / `AppSplitButton` samples on Base Components.
 

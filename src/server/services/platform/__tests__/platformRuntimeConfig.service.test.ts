@@ -68,15 +68,6 @@ const sampleConfig: Omit<PlatformRuntimeConfig, 'version'> = {
   ],
 };
 
-vi.mock('../../git-workspace/gitWorkspaceRuntime', () => ({
-  isGitWorkspaceRuntimeEnabled: () => false,
-  ensureGitWorkspaceNavigationIfInstalled: (manifest: unknown) => manifest,
-  filterGitWorkspaceHostRowsUnlessInstalled: (rows: unknown[]) => rows,
-  filterGitWorkspaceNavigationUnlessInstalled: (manifest: unknown) => manifest,
-  applyGitWorkspaceChromeToPageModules: (rows: unknown[]) => rows,
-  applyGitWorkspaceChromeToBindings: (rows: unknown[]) => rows,
-}));
-
 vi.mock('../../../../core/packages/PackageFileStore', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../../core/packages/PackageFileStore')>()),
   listDeploymentAppliedRecords: vi.fn(() => []),

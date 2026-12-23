@@ -93,6 +93,7 @@ const CallLog: React.FC = () => {
           <li key={row.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-xs">
             <span className="tabular-nums text-slate-500" dir="ltr">{new Date(row.createdAt).toLocaleString()}</span>
             <span className="font-medium text-slate-700">{row.username ?? `#${row.userId}`}</span>
+            {row.programName ? <bdi className="text-amber-700">{t(`${K}.callLog.program`).replace('{name}', () => row.programName!)}</bdi> : null}
             <span className="min-w-0 flex-1 truncate font-mono text-slate-600" dir="ltr" title={row.argsRedacted ?? undefined}>{row.operationId}</span>
             <span className="text-slate-500">{t(`${K}.approval.${row.approval}`)}</span>
             <UiChip size="sm" variant="soft" color={OUTCOME_COLOR[row.outcome]}>{t(`${K}.outcome.${row.outcome}`)}</UiChip>

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { useMonacoTheme } from '../../../../shared/theme/colorMode';
 import { Suspense, lazy } from 'react';
 import { Code2 } from 'lucide-react';
@@ -25,6 +26,7 @@ export const LiveDesignerCodePanel: React.FC<LiveDesignerCodePanelProps> = ({
   onClose,
   width,
 }) => {
+  const t = useOptionalCultureT();
   const monacoTheme = useMonacoTheme();
   return (
   <aside
@@ -33,9 +35,9 @@ export const LiveDesignerCodePanel: React.FC<LiveDesignerCodePanelProps> = ({
     data-testid="live-designer-code-panel"
   >
     <LiveDesignerDockPanelHeader
-      title="Code"
+      title={t('designer.live.code')}
       titleIcon={<Code2 className="h-3.5 w-3.5" />}
-      closeAriaLabel="Close code"
+      closeAriaLabel={t('designer.live.closeCode')}
       onClose={onClose}
     />
 
@@ -43,7 +45,7 @@ export const LiveDesignerCodePanel: React.FC<LiveDesignerCodePanelProps> = ({
       <Suspense
         fallback={(
           <div className="flex h-full items-center justify-center text-xs text-slate-500">
-            Loading editor…
+            {t('designer.live.codeLoading')}
           </div>
         )}
       >
@@ -63,7 +65,7 @@ export const LiveDesignerCodePanel: React.FC<LiveDesignerCodePanelProps> = ({
             fontSize: 12,
             scrollBeyondLastLine: false,
             tabSize: 2,
-            ariaLabel: 'Live Designer TSX code editor',
+            ariaLabel: t('designer.live.codeAria'),
           }}
         />
       </Suspense>

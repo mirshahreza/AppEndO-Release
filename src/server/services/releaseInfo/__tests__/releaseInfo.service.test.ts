@@ -1,12 +1,23 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReleaseInfoService } from '../releaseInfo.service';
+
+const installed = vi.hoisted(() => ({ versions: new Map<string, string>(), portals: new Map<string, string>() }));
+vi.mock('../../../domain/package-domain/installStateRepository', () => ({
+  getEnabledInstalledVersionsMap: () => installed.versions,
+}));
+vi.mock('../../../../core/packages/PackageFileStore', () => ({
+  buildPackagePortalSegmentOwnerMap: () => installed.portals,
+  listDeploymentAppliedRecords: () => [],
+}));
 
 const tempRoots: string[] = [];
 
 afterEach(() => {
+  installed.versions.clear();
+  installed.portals.clear();
   for (const root of tempRoots.splice(0)) {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -57,6 +68,14 @@ describe('ReleaseInfoService', () => {
     expect(info.buildDateUtc).toBe('2026-12-22T10:53:14.000Z');
     expect(typeof info.standardsVersion).toBe('string');
     expect(info.standardsVersion.length).toBeGreaterThan(0);
+  });
+
+  it('reports the version of the enabled package that serves a portal, by no fixed package id', () => {
+    installed.versions.set('any-tool', '9.9.9');
+    installed.versions.set('some-product', '1.2.3');
+    installed.portals.set('off', 'a-disabled-product');
+    installed.portals.set('shop', 'some-product');
+    expect(new ReleaseInfoService(miniRepo()).getReleaseInfo().verticalProductPackageVersion).toBe('1.2.3');
   });
 
   it('parses changelog sections', () => {

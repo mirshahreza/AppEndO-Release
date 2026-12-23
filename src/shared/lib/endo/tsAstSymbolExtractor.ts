@@ -1,4 +1,4 @@
-import * as ts from 'typescript';
+import * as ts from 'typescript-api';
 import type { StructuralSymbolKind, StructuralSymbolRef } from '../../api/contracts/endo/codebaseIntelligence.types';
 
 /**

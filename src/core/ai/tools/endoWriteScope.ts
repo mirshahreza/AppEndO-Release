@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { IS_APPENDO_PLATFORM_REPO } from '../../../config/appEndoPlatformRepo';
+import { builderAreaForPath, builderAreaRefusal } from '../../../server/services/settings/builderAreaGate';
 import { getRepoRoot, isDeniedPath, matchGlobPattern, normalizeRelativePath } from './pathAllowlist';
 
 const PLATFORM_ALLOWED_ENDO_PACKAGE_IDS = new Set([
@@ -141,6 +142,11 @@ export const resolveEndoWriteTarget = (input: string): EndoWriteTarget => {
       reason: 'core',
       error: `Path "${relativePath}" is platform core. EndO can only change packages, products and workspace app content.`,
     };
+  }
+
+  const areaRefusal = builderAreaRefusal(builderAreaForPath(relativePath));
+  if (areaRefusal) {
+    return { ok: false, reason: 'denied', error: areaRefusal };
   }
 
   if (relativePath.startsWith(PACKAGES_ROOT)) {

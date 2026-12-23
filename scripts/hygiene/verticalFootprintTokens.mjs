@@ -110,7 +110,6 @@ export function trackedPathCleanupRegExp() {
       `[\\\\/]features[\\\\/]${escRe(h)}-`,
       `[\\\\/]domain[\\\\/]${escRe(h)}[\\\\/]`,
       `persist-${escRe(h)}`,
-      `_test-api-talk-${escRe(h)}`,
       `_legacy-${escRe(h)}-methods`,
       'repair-vertical-designer-page-modules',
     ].join('|'),

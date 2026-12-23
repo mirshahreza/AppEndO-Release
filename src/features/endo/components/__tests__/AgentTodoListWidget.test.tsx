@@ -1,17 +1,22 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { AgentTodoListWidget } from '../AgentTodoListWidget';
+
+vi.mock('../../../../core/culture/CultureContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../core/culture/CultureContext')>()),
+  useCultureT: () => (key: string) => key,
+}));
 
 describe('AgentTodoListWidget', () => {
   afterEach(() => {
     cleanup();
   });
 
-  it('renders todo items with status', () => {
+  it('shows only the progress until the user opens the list', () => {
     render(
       <AgentTodoListWidget
         todos={[
@@ -22,6 +27,10 @@ describe('AgentTodoListWidget', () => {
     );
 
     expect(screen.getByTestId('agent-todo-list')).toBeInTheDocument();
+    expect(screen.getByText('1/2')).toBeInTheDocument();
+    expect(screen.queryByText('Read function')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button'));
     expect(screen.getByText('Read function')).toBeInTheDocument();
     expect(screen.getByText('Draft UI')).toBeInTheDocument();
   });

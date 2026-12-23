@@ -34,7 +34,7 @@ Destructive or sensitive tools (e.g. git write) may require explicit **confirmat
 
 ## Inbound MCP (integrators)
 
-A separate **inbound MCP host** (`/api/mcp`, API key) exposes platform tools to external MCP clients. Configure keys and exposure in Settings; this is not the same UI as the in-app chat panel. Details: [../standards/ai-mcp.md](../standards/ai-mcp.md), [../developer/ai-and-mcp-dev.md](../developer/ai-and-mcp-dev.md).
+A separate **inbound MCP host** (`/api/mcp`) lets outside programs use platform tools. An admin turns it on in Settings and chooses who may connect programs. Each person then makes a key for their own program in the chat panel (Left to the assistant → Programs); the program works as that person, with no more access than theirs. Details: [../standards/ai-mcp.md](../standards/ai-mcp.md), [../developer/ai-and-mcp-dev.md](../developer/ai-and-mcp-dev.md).
 
 ## Models and providers
 
@@ -49,5 +49,4 @@ Settings define **AI providers** and **models** (endpoints, keys in vault). With
 ## Related
 
 - [settings-and-security-user.md](./settings-and-security-user.md)
-- [git-workspace-user.md](./git-workspace-user.md)
 - HowTos: [how-to/ai-assistant/](../how-to/README.md)

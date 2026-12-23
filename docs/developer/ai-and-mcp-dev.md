@@ -11,7 +11,7 @@ Canonical standards: [ai-mcp.md](../standards/ai-mcp.md), operator playbook: [vi
 | Orchestrator | `src/core/ai/agent/` |
 | Chat services | `src/server/services/ai/` |
 | Builtin packs | `src/server/services/ai/mcp/builtin/` |
-| MCP HTTP host | inbound route `/api/mcp` (API key) |
+| MCP HTTP host | inbound route `/api/mcp` (one key per program, tied to its user) |
 | Client UI | `src/features/ai-chat`, `endo`, related |
 
 ## Modes
@@ -32,8 +32,10 @@ Settings allow stdio/HTTP MCP servers with **allowlists**. HTTP MCP uses guarded
 
 ## Inbound MCP for Cursor / external IDEs
 
-- Endpoint: `/api/mcp` with API key header
-- Exposes enabled tools from running instance
+- An admin turns the host on: Settings → MCP servers → Inbound MCP host, and chooses who may connect programs
+- You make a key for your program: chat panel → Left to the assistant → Programs. It is shown once
+- Endpoint: `/api/mcp` with `Authorization: Bearer <key>` (or `X-API-Key`)
+- The program works as you, with your access and no more; a read key changes nothing. Rules: [ai-mcp.md](../standards/ai-mcp.md#outside-programs-inbound-mcp)
 - Complements repository-based Cursor rules ([AGENTS.md](../../AGENTS.md))
 
 ## Change pipeline

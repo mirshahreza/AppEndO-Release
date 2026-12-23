@@ -12,4 +12,9 @@ describe('isAccessAssistantPageEligible', () => {
     expect(isAccessAssistantPageEligible('server-functions')).toBe(false);
     expect(isAccessAssistantPageEligible('package-manager')).toBe(false);
   });
+
+  it('blocks developer pages that open from a toolbar instead of the sidebar', () => {
+    expect(isAccessAssistantPageEligible('base-components')).toBe(false);
+    expect(isAccessAssistantPageEligible('dev-reference')).toBe(false);
+  });
 });

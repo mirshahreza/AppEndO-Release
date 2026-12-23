@@ -15,6 +15,8 @@ const DISABLED_CAPABILITIES: FeedbackCapabilities = {
   canManageDelivery: false,
   canAcceptDelivery: false,
   showPageToolbar: false,
+  showCommentAdd: false,
+  showCommentList: false,
   showShellHeader: false,
   showShellFab: false,
 };

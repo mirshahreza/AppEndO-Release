@@ -2,9 +2,13 @@ import studioNav from '../../../config/platform-registry/navigation/studio.json'
 import type { NavigationManifest } from '../../api/contracts/platform/navigation';
 import { collectExcludedAccessAssistantPageKeys } from './excludedNavPageKeys';
 
-const EXCLUDED_PAGE_KEYS = collectExcludedAccessAssistantPageKeys(
-  studioNav as NavigationManifest,
-);
+/** Developer pages that open from a page toolbar instead of the Studio sidebar. */
+const OFF_MENU_DEVELOPER_PAGE_KEYS = ['base-components', 'dev-reference'] as const;
+
+const EXCLUDED_PAGE_KEYS = new Set<string>([
+  ...collectExcludedAccessAssistantPageKeys(studioNav as NavigationManifest),
+  ...OFF_MENU_DEVELOPER_PAGE_KEYS,
+]);
 
 export function isAccessAssistantPageEligible(pageKey: string): boolean {
   const key = pageKey.trim();

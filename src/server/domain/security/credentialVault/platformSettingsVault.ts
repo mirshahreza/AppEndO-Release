@@ -10,7 +10,6 @@ export const PLATFORM_SETTINGS_OWNER_ID = 'app';
 export const PLATFORM_SMTP_OWNER_TYPE = 'platform_smtp';
 export const PLATFORM_REDIS_OWNER_TYPE = 'platform_redis';
 export const AI_PROVIDER_OWNER_TYPE = 'ai_provider';
-export const AI_INBOUND_HOST_OWNER_TYPE = 'ai_inbound_host';
 export const AI_WEB_SEARCH_OWNER_TYPE = 'ai_web_search';
 export const AI_MCP_SERVER_OWNER_TYPE = 'ai_mcp_server';
 export const GIT_OAUTH_OWNER_TYPE = 'git_oauth';

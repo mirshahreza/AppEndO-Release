@@ -9,7 +9,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.join(repoRoot, 'src'),
-      '@git-workspace': path.join(repoRoot, 'packages/git/workspace'),
       'virtual:pwa-register': path.join(repoRoot, 'src/test/mocks/virtualPwaRegister.ts'),
     },
   },

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreHorizontal } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 import {
   DEFAULT_GRID_MAX_VISIBLE_ACTIONS,
@@ -46,7 +47,7 @@ export type AppGridRowActionsProps = {
 };
 
 export const GRID_ROW_ACTION_BUTTON_CLASS =
-  'relative h-5 w-5 inline-flex items-center justify-center rounded-sm transition-colors cursor-pointer disabled:opacity-100 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:text-slate-400 disabled:hover:bg-transparent';
+  'relative h-5 w-5 before:absolute before:-inset-0.5 before:content-[""] inline-flex items-center justify-center rounded-sm transition-colors cursor-pointer disabled:opacity-100 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:text-slate-400 disabled:hover:bg-transparent';
 
 export const GRID_ROW_ACTION_INTENT_CLASS: Record<GridRowActionIntent, string> = {
   view: 'text-cyan-600 hover:text-cyan-700 hover:bg-cyan-50',
@@ -78,7 +79,7 @@ const GridRowActionIconButton: React.FC<{
         onClick={action.onClick}
         disabled={action.disabled}
         title={ariaLabel}
-        className="min-h-8 gap-1.5 px-2 text-xs font-medium"
+        className="min-h-8 gap-1.5 px-2 text-xs font-normal"
       >
         {action.icon}
         <span>{action.label}</span>
@@ -115,6 +116,7 @@ const GridRowActionsOverflow: React.FC<{
   actions: readonly GridRowActionItem[];
   density: 'table' | 'card';
 }> = ({ actions, density }) => {
+  const t = useOptionalCultureT();
   const [menuOpen, setMenuOpen] = useState(false);
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const menuRef = useSplitButtonMenu(menuOpen, setMenuOpen, [panelRef]);
@@ -134,7 +136,7 @@ const GridRowActionsOverflow: React.FC<{
       data-overlay-dir={menuMotion['data-overlay-dir']}
       style={fixedMenuStyle}
       role="menu"
-      aria-label="More row actions"
+      aria-label={t('actions.moreActions')}
     >
       {actions.map((action) => (
         <SplitButtonMenuItem
@@ -155,7 +157,7 @@ const GridRowActionsOverflow: React.FC<{
 
   return (
     <div ref={menuRef} className="relative inline-flex">
-      <ActionTooltip content="More actions">
+      <ActionTooltip content={t('actions.moreActions')}>
         <NativeButton
           type="button"
           onClick={() => setMenuOpen((open) => !open)}
@@ -164,7 +166,7 @@ const GridRowActionsOverflow: React.FC<{
             density === 'card' && 'h-8 w-8',
             'text-slate-500 hover:bg-slate-50 hover:text-slate-700',
           )}
-          aria-label="More actions"
+          aria-label={t('actions.moreActions')}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
         >
@@ -209,7 +211,7 @@ export const AppGridRowActions: React.FC<AppGridRowActionsProps> = ({
   }
 
   return (
-    <div className={cn('flex items-center', alignClass[align], className)}>
+    <div data-grid-row-actions="" className={cn('flex items-center', alignClass[align], className)}>
       {items}
     </div>
   );

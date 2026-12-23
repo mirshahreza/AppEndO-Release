@@ -35,6 +35,9 @@ export type FeedbackCapabilities = {
   canManageDelivery: boolean;
   canAcceptDelivery: boolean;
   showPageToolbar: boolean;
+  /** Settings → Feedback: the add-comment and comment-list buttons of pages and windows. */
+  showCommentAdd: boolean;
+  showCommentList: boolean;
   showShellHeader: boolean;
   showShellFab: boolean;
 };
@@ -65,6 +68,10 @@ export type PlatformFeedbackPolicy = {
   retentionDays: number | null;
   notifyAdminOnNew: boolean;
   showOnDashboard: boolean;
+  /** Show the add-comment button. Hides the button only; who may send feedback is set elsewhere. */
+  showCommentAdd: boolean;
+  /** Show the comment-list button. The Page comments page stays. */
+  showCommentList: boolean;
   dashboardPreviewLimit: number;
   allowSubmitterReplies: boolean;
   maxMessagesPerTicket: number;
@@ -351,6 +358,8 @@ export type FeedbackBootPolicy = Pick<
   | 'allowAttachments'
   | 'widgetPlacement'
   | 'showOnDashboard'
+  | 'showCommentAdd'
+  | 'showCommentList'
   | 'pageKeyDenylist'
   | 'roleAccess'
 > & {

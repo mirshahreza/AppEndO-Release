@@ -49,6 +49,7 @@ import {
 } from '../../domain/ai/agentApplyRepository';
 import { HttpError } from '../../errors/HttpError';
 import { logger } from '../../../core/logging/Logger';
+import { assertBuilderAreaOpen, builderAreaForPath } from '../settings/builderAreaGate';
 import { applyGitOperationChangeSet, rollbackGitOperationSnapshot, type GitOperationBeforeSnapshot } from './gitOperationApply';
 import {
   applyGithubIssueChangeSet,
@@ -131,6 +132,13 @@ const buildAppliedChangeItems = (
   });
 };
 
+/** Settings → Studio tools: the builder area a change writes to, if any. */
+const builderAreaForChange = (kind: ChangeSet['kind'], filePath: string) => {
+  if (kind === 'component_layout_patch') return 'clientComponents' as const;
+  if (kind === 'function_source_patch') return 'serverFunctions' as const;
+  return kind === 'file_patch' ? builderAreaForPath(filePath) : null;
+};
+
 export class ChangeSetService {
   async apply(
     request: AgentApplyRequest,
@@ -140,6 +148,11 @@ export class ChangeSetService {
     if (shouldBlockV1ChangeSetApply()) {
       throw new HttpError(403, V1_DIRECT_WRITE_BLOCKED_MESSAGE);
     }
+
+    // Checked for the whole proposal first, so a refused one leaves nothing half applied.
+    request.changeSets.forEach((changeSet) => assertBuilderAreaOpen(
+      builderAreaForChange(changeSet.kind, changeSet.kind === 'file_patch' ? changeSet.path : ''),
+    ));
 
     // A proposal of GitHub issues only is a Plan mode proposal (AGENTS.md rule 16).
     const applyMode = request.mode === 'plan'
@@ -285,6 +298,8 @@ export class ChangeSetService {
       throw new HttpError(404, 'No matching change sets to roll back.');
     }
 
+    toRollback.forEach((snapshot) => assertBuilderAreaOpen(builderAreaForChange(snapshot.kind, snapshot.target)));
+
     for (const snapshot of [...toRollback].reverse()) {
       await this.rollbackSnapshot(snapshot);
       snapshot.rolledBackAt = new Date().toISOString();
@@ -328,6 +343,10 @@ export class ChangeSetService {
     changeSets: ChangeSet[],
   ): Promise<AgentRollbackResult> {
     const entries = request.diffZoneRollbacks ?? [];
+    const zoneIds = new Set(entries.map((entry) => entry.changeSetId));
+    snapshots
+      .filter((snapshot) => zoneIds.has(snapshot.changeSetId))
+      .forEach((snapshot) => assertBuilderAreaOpen(builderAreaForChange(snapshot.kind, snapshot.target)));
     let rolledZoneCount = 0;
 
     for (const entry of entries) {

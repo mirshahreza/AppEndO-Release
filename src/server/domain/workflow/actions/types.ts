@@ -10,23 +10,12 @@ import type { WorkflowActorType } from '../types';
 export type ActionContributorType = 'CORE' | 'PLATFORM' | 'PACKAGE';
 
 /**
- * Slice 11 item 11h Repository Reality Audit (doc 02 section 10, doc 11 section 1 item 11h —
- * "optional AGENTIC metadata only after AI runtime Reality Audit"): AGENTIC is NOT buildable from
- * existing primitives today. `src/core/ai/agent/AgentOrchestrator.ts` provides a real, runtime-
- * enforced max-iterations/max-tool-calls-per-turn budget (satisfying `maximumTurns`/
- * `maximumToolCalls`) and a coarse tool-group/mode allowlist (`ToolRegistry.isToolAllowed`), but
- * two required contracts are genuinely absent: (1) no code re-validates caller authorization
- * per tool call mid-run — `resolveEffectiveMcpAccessForUser`/`assertAgentRunWithinMcpAccess`
- * (`src/server/services/ai/mcpAccess.service.ts`) resolve once at run start only; (2) no
- * `memoryPolicy: 'NONE' | 'GOVERNED_EXTERNAL_RESOURCE'` concept exists anywhere in
- * `src/core/ai/**`/`src/server/services/ai/**` — the only memory-adjacent primitive is the
- * opt-in `appendo-memory` MCP capability pack (a callable tool, not a runtime-enforced mode).
- * Per doc 02 section 10 ("Workflow does not build a second agent runtime"), Workflow does not
- * invent its own authorization-revalidation or memory-governance layer to close this gap — no
- * registered Action uses `executionMode: 'AGENTIC'` (every corePack Action is `DETERMINISTIC`),
- * and none should until a real platform primitive closes both findings above. This mirrors Slice
- * 3's `text.regex-match`/`communication.notification-send`/`ai.embedding` findings exactly: an
- * honest carried-forward gap, not a silently-faked capability.
+ * `AGENTIC`: the Action hands its work to the platform's own agent (doc 02 section 10: "Workflow does
+ * not build a second agent runtime"). One exists, `ai.agent-step` (#203). The two contracts it was
+ * waiting for are now the platform's: every operation of a background run is checked again against
+ * the user and their grant (docs/architecture/delegated-grant.md), and the only memory the run gets
+ * is the user's own (`memoryPolicy: 'GOVERNED_EXTERNAL_RESOURCE'`). Which operations it may use is in the step's input and in the
+ * user's grant, so `allowedToolActionRefs` stays empty.
  */
 export type ActionExecutionMode = 'DETERMINISTIC' | 'AGENTIC';
 
@@ -66,6 +55,12 @@ export type ActionDefinition = {
 
 /** Doc 04 section 8 — closed executor result union. Executor exceptions are never branching authority. */
 export type ActionExecutionResult =
+  /**
+   * #203 — AGENTIC Actions only: the work goes on elsewhere. The node waits without a lease; whoever
+   * does the work wakes it (`wakeWaitingActionNode`), and the executor is called again with the same
+   * `logicalInvocationId` and answers with the result.
+   */
+  | { status: 'WAITING' }
   | { status: 'SUCCEEDED'; output: JsonValue }
   | { status: 'FAILED'; errorCode: string; errorClass: string; safeMessage: string; classifiedDetails?: JsonValue };
 
@@ -82,6 +77,8 @@ export type ActionExecutorContext = {
   logicalInvocationId: string;
   idempotencyKey: string;
   effectiveIdentity: { type: WorkflowActorType; id: string | null };
+  /** #203 — the caller can hold a `WAITING` result: an ACTION node, not a loop, compensation or simulation. */
+  canWait?: boolean;
   cancellationSignal: AbortSignal;
   resolveSecret: (secretRef: string) => Promise<string>;
   logger: { info: (message: string, meta?: Record<string, unknown>) => void; warn: (message: string, meta?: Record<string, unknown>) => void; error: (message: string, meta?: Record<string, unknown>) => void };

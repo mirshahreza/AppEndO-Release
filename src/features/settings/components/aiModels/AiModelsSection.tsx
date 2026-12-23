@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, Coins, Gauge, Plus, Settings2 } from 'lucide-react';
+import { Bot, CalendarClock, Coins, Gauge, ListChecks, OctagonX, Plus, Settings2, Users } from 'lucide-react';
 import { BaseTreeGrid } from '../../../../components/ui/BaseTreeGrid';
 import { formatQueryError } from '../../../../shared/api/client';
 import {
@@ -20,7 +20,11 @@ import { AiProviderDeleteModal } from './AiProviderDeleteModal';
 import { AiModelDeleteModal } from './AiModelDeleteModal';
 import { AiModelFormModal } from './AiModelFormModal';
 import { AiProviderFormModal } from './AiProviderFormModal';
+import { AiAgentRunsModal } from './AiAgentRunsModal';
+import { AiAgentsModal } from './AiAgentsModal';
+import { AiBackgroundWorkModal } from './AiBackgroundWorkModal';
 import { AiBudgetsModal } from './AiBudgetsModal';
+import { AiEmergencyStopModal } from './AiEmergencyStopModal';
 import { AiCostDashboardModal } from './AiCostDashboardModal';
 import { DEFAULT_AI_COST_CURRENCY } from '../../../../shared/api/contracts/ai/aiCost';
 import type { AiModelsTreeRow } from './aiModelsTree';
@@ -39,6 +43,10 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
   // #31 decision 28 — cost dashboard and budgets open as dialogs over the models list.
   const [showCost, setShowCost] = React.useState(false);
   const [showBudgets, setShowBudgets] = React.useState(false);
+  const [showAgents, setShowAgents] = React.useState(false);
+  const [showBackgroundWork, setShowBackgroundWork] = React.useState(false);
+  const [showRuns, setShowRuns] = React.useState(false);
+  const [showStops, setShowStops] = React.useState(false);
   const costCurrency = page.settingsQuery.data?.models.find((model) => model.pricing?.currency)?.pricing?.currency
     ?? DEFAULT_AI_COST_CURRENCY;
 
@@ -68,6 +76,22 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
           <AppButton intent="utility" size="sm" onClick={() => setShowBudgets(true)}>
             <Coins className="h-3.5 w-3.5" aria-hidden="true" />
             {t('settings.ai.budgets')}
+          </AppButton>
+          <AppButton intent="utility" size="sm" onClick={() => setShowAgents(true)}>
+            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('settings.ai.agents')}
+          </AppButton>
+          <AppButton intent="utility" size="sm" onClick={() => setShowRuns(true)}>
+            <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('settings.ai.runs')}
+          </AppButton>
+          <AppButton intent="utility" size="sm" onClick={() => setShowBackgroundWork(true)}>
+            <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('settings.ai.backgroundWork')}
+          </AppButton>
+          <AppButton intent="utility" size="sm" onClick={() => setShowStops(true)}>
+            <OctagonX className="h-3.5 w-3.5 text-rose-600" aria-hidden="true" />
+            {t('settings.ai.stops')}
           </AppButton>
           <AppButton intent="utility" size="sm" onClick={page.openAgentPreferencesModal}>
             <Bot className="h-3.5 w-3.5" aria-hidden="true" />
@@ -159,6 +183,7 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
         open={page.showAgentPreferencesModal}
         draft={page.agentPreferencesDraft}
         localModelOptions={page.localChatModelOptions}
+        agentModelOptions={page.agentModelOptions}
         isSaving={page.isSavingAgentPreferences}
         settingsReady={page.settingsReady}
         formError={page.agentPreferencesError}
@@ -209,6 +234,16 @@ export const AiModelsSection: React.FC<AiModelsSectionProps> = ({ page }) => {
         onCancel={() => page.setDeleteProviderTarget(null)}
         onConfirm={() => { void page.confirmDeleteProvider(); }}
       />
+
+      <AiAgentsModal
+        open={showAgents}
+        models={page.settingsQuery.data?.models ?? []}
+        onClose={() => setShowAgents(false)}
+      />
+
+      <AiAgentRunsModal open={showRuns} onClose={() => setShowRuns(false)} />
+      <AiBackgroundWorkModal open={showBackgroundWork} onClose={() => setShowBackgroundWork(false)} />
+      <AiEmergencyStopModal open={showStops} onClose={() => setShowStops(false)} />
 
       <AiCostDashboardModal open={showCost} onClose={() => setShowCost(false)} />
 

@@ -12,6 +12,7 @@ import {
   platformTarballName,
   platformTarballUrl,
   PUBLIC_EXPORT_DEFAULT_REF,
+  stagePlatformAgentKit,
   stagePlatformDb,
   stagePlatformPackage,
   uploadPlatformRelease,
@@ -70,8 +71,10 @@ export async function publishPlatformCommand(args: Args, deps: PublishPlatformDe
     const stage = path.join(stageParent, 'package');
     stagePlatformPackage(sourceDir, stage, version);
     const dbSteps = await stagePlatformDb(sourceDir, stage, env);
+    const kitFiles = await stagePlatformAgentKit(sourceDir, stage, version);
     assertPlatformPackageClean(stage);
     log(`db: baseline and ${dbSteps.length} platform step(s)`);
+    log(`agent kit: ${kitFiles} file(s) and the UI check`);
     const tarball = packNpmTarball(stage, stageParent);
     const named = path.join(stageParent, asset);
     if (path.resolve(tarball) !== path.resolve(named)) fs.copyFileSync(tarball, named);

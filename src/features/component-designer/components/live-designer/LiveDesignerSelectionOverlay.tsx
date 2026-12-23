@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { resolveLayoutStructureHint, type LayoutTrackAxis } from '../../../../domain/component-designer/layoutStructure';
 import { resolveOutlinePrimaryLabel } from '../../../../domain/component-designer/outlineNodeDisplay';
 import type { DesignerDocument } from '../../../../domain/component-designer/types';
@@ -111,6 +112,7 @@ export const LiveDesignerSelectionOverlay: React.FC<LiveDesignerSelectionOverlay
   onAddLayoutTrack,
   canPaste = false,
 }) => {
+  const t = useOptionalCultureT();
   const overlayRef = React.useRef<HTMLDivElement | null>(null);
   const dragRef = React.useRef<DragSession | null>(null);
   const overlaySelectionLockRef = React.useRef(false);
@@ -378,7 +380,7 @@ export const LiveDesignerSelectionOverlay: React.FC<LiveDesignerSelectionOverlay
         const node = document.nodes[session.nodeId];
         const label = node
           ? resolveOutlinePrimaryLabel(node)
-          : 'Move';
+          : t('designer.live.move');
         updateDropFromPoint(event.clientX, event.clientY, { kind: 'node', nodeId: session.nodeId }, label);
         return;
       }
@@ -401,7 +403,7 @@ export const LiveDesignerSelectionOverlay: React.FC<LiveDesignerSelectionOverlay
 
     const rect = measureLiveDesignerNodeHost(hit.host, surface);
     setHoverOutline(rect ? { nodeId: effectiveId, rect } : null);
-  }, [contextMenu, document.nodes, isInspect, onHoverNodeIdChange, onSelectNodeId, updateDropFromPoint]);
+  }, [contextMenu, document.nodes, isInspect, onHoverNodeIdChange, onSelectNodeId, t, updateDropFromPoint]);
 
   const endDrag = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const overlay = overlayRef.current;

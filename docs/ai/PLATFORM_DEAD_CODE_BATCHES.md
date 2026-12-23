@@ -25,7 +25,6 @@ Removed legacy page shells superseded by the Background Tasks hub (`/studio/jobs
 | `src/features/jobs/JobsPage.tsx` | `core:Jobs` lazy-loads `BackgroundTasksPage` |
 | `src/features/scheduled-tasks/components/ScheduledTasksWorkspace.tsx` | Schedules UI lives on hub + `ScheduledTasksSchedulesRail` |
 
-**Not removed:** `src/shared/api/queries/git.ts` — consumed from `packages/git/workspace` (Knip false positive).
 
 ## Wave 3 — Component Designer (Issue #750 · PR #760)
 
@@ -39,7 +38,7 @@ Further designer dedup → new issues; scope `src/domain/component-designer` + `
 
 ## Survey (2026-12-15)
 
-`npm run hygiene:knip-platform-unused` → **0** files (Knip entry `packages/git/workspace/features/git/GitWorkspace.tsx` so `src/shared/api/queries/git.ts` is counted as used).
+`npm run hygiene:knip-platform-unused` → **0** files.
 
 ## Batch 2 (Issue #783 · Epic #709 close)
 

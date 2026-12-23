@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ChangeNode } from '../../../api/contracts/endo/changeGraph.types';
 import {
   buildServerFunctionUiDesignerDraft,
@@ -7,6 +7,12 @@ import {
   tryBuildServerFunctionUiDraftFromChangeNode,
   extractFunctionIdFromWorkspaceDraftJson,
 } from '../serverFunctionUiDraftScaffold';
+
+// The slug resolves only to a function that exists in the store.
+vi.mock('../../../../core/functions/FunctionFileStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../core/functions/FunctionFileStore')>()),
+  listManagedFunctionsFromStore: () => [{ id: 'math.sum-two-numbers' }],
+}));
 
 const sampleCreatePageNode = (evidenceIds: string[]): ChangeNode => ({
   nodeId: 'node:page:math-sum-two-numbers-ui',

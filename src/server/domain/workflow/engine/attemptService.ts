@@ -48,6 +48,8 @@ export type ResolvedActionProvider = {
   idempotencyGuarantee: 'DEDUPLICATED' | 'SUPPORTED' | 'BEST_EFFORT' | 'NONE';
   /** Doc 04 section 7 — dotted pointers (e.g. "config.headers") into the evaluated config/input where secret-reference strings may live; resolved just before the executor call (see `secretResolution.ts`). */
   secretReferenceFields: string[];
+  /** #203 — an AGENTIC Action may answer `WAITING` and is called again for its result. */
+  mayWait: boolean;
 };
 
 /** `INLINE_CODE` — no Action Registry entry to look up; the "provider" is a synthesized executor running `actionRef.code` in the Server Functions sandbox (`inlineCodeExecutor.ts`). `actionFingerprint`/`providerFingerprint` hash the code itself so a published revision's pinned fingerprint still changes when the author edits the code. */
@@ -66,6 +68,7 @@ function resolveInlineCodeProvider(actionRef: Extract<ActionResolutionRef, { typ
     executionTimeoutMs: clampTimeoutMsForInlineCode(actionRef.timeoutMs),
     idempotencyGuarantee: 'NONE',
     secretReferenceFields: [],
+    mayWait: false,
   };
 }
 
@@ -105,6 +108,7 @@ export function resolveActionProviderForNode(actionRef: ActionResolutionRef): Re
     executionTimeoutMs: registered.definition.executionTimeoutMs,
     idempotencyGuarantee: registered.definition.idempotency.guarantee,
     secretReferenceFields: registered.definition.secretReferenceFields,
+    mayWait: registered.definition.executionMode === 'AGENTIC',
   };
 }
 
@@ -171,6 +175,10 @@ export async function beginActionAttempt(input: {
   forceNewInvocation?: boolean;
 }): Promise<BegunAttempt> {
   const previous = input.forceNewInvocation ? undefined : await getLatestAttemptForNode(input.nodeInstanceId);
+  // #203 — woken after `WAITING`: the attempt that started the work is still open and goes on.
+  if (previous?.status === 'STARTED' && input.resolvedProvider.mayWait) {
+    return { attempt: previous, logicalInvocationId: previous.logicalInvocationId, idempotencyKey: previous.idempotencyKey };
+  }
   const logicalInvocationId = previous ? previous.logicalInvocationId : randomUUID();
   const idempotencyKey = previous
     ? previous.idempotencyKey
@@ -246,7 +254,8 @@ export async function beginActionAttempt(input: {
 type ExecutorRaceResult =
   | { outcome: 'SUCCEEDED'; output: JsonValue; resultMetadataJson?: string }
   | { outcome: 'FAILED'; errorCode: string; errorClass: string; safeMessage: string }
-  | { outcome: 'TIMED_OUT' };
+  | { outcome: 'TIMED_OUT' }
+  | { outcome: 'WAITING' };
 
 const noopLogger = { info: () => {}, warn: () => {}, error: () => {} };
 
@@ -320,6 +329,7 @@ export async function invokeActionExecutorWithDeadline(input: {
     logicalInvocationId: input.attempt.logicalInvocationId,
     idempotencyKey: input.attempt.idempotencyKey,
     effectiveIdentity: input.effectiveIdentity,
+    canWait: input.resolvedProvider.mayWait,
     cancellationSignal: abortController.signal,
     // Doc 04 section 8 governed secret channel: env-var indirection, reusing the one convention the
     // platform already ships (`dataSourceSecrets.ts`). Executors may also call this directly for
@@ -381,6 +391,10 @@ export async function invokeActionExecutorWithDeadline(input: {
     }
     if (result.status === 'SUCCEEDED') {
       return { outcome: 'SUCCEEDED', output: result.output };
+    }
+    if (result.status === 'WAITING') {
+      if (input.resolvedProvider.mayWait) return { outcome: 'WAITING' };
+      return { outcome: 'FAILED', errorCode: 'WF_EXEC_ACTION_OUTPUT_INVALID', errorClass: 'EXECUTOR_EXCEPTION', safeMessage: 'This action cannot wait.' };
     }
     return { outcome: 'FAILED', errorCode: result.errorCode, errorClass: result.errorClass, safeMessage: result.safeMessage };
   })();

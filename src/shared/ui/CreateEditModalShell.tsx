@@ -200,7 +200,7 @@ export const CreateEditModalShell: React.FC<CreateEditModalShellProps> = ({
     {subtitle != null ? (
       <DialogBand
         tone={subtitleTone}
-        className={cn('min-w-0 overflow-hidden py-1.5 text-[11px] text-slate-600', subtitleClassName)}
+        className={cn('min-w-0 overflow-hidden py-1.5 text-xs text-slate-600', subtitleClassName)}
       >
         {subtitle}
       </DialogBand>
@@ -208,7 +208,7 @@ export const CreateEditModalShell: React.FC<CreateEditModalShellProps> = ({
     {metaBand != null ? (
       <DialogBand
         tone={metaBandTone}
-        className={cn('min-w-0 overflow-hidden py-1.5 text-[11px] text-slate-600', metaBandClassName)}
+        className={cn('min-w-0 overflow-hidden py-1.5 text-xs text-slate-600', metaBandClassName)}
       >
         {metaBand}
       </DialogBand>
@@ -216,7 +216,7 @@ export const CreateEditModalShell: React.FC<CreateEditModalShellProps> = ({
     {secondaryMetaBand != null ? (
       <DialogBand
         tone={secondaryMetaBandTone}
-        className={cn('min-w-0 overflow-hidden py-1.5 text-[11px] text-slate-600', secondaryMetaBandClassName)}
+        className={cn('min-w-0 overflow-hidden py-1.5 text-xs text-slate-600', secondaryMetaBandClassName)}
       >
         {secondaryMetaBand}
       </DialogBand>

@@ -144,13 +144,22 @@ const getTopRightRestoredPanelBounds = (
   const rightEdge = beforeRect ? beforeRect.left - gap : window.innerWidth - gap;
   const y = Math.max(gap, (belowRect ? belowRect.bottom : 0) + gap);
   const bottomEdge = aboveRect ? aboveRect.top : window.innerHeight;
+  const x = beforeRect && isInLeftHalf(beforeRect)
+    ? window.innerWidth - (beforeRect.right + gap) - width
+    : window.innerWidth - rightEdge;
   return {
-    x: Math.max(gap, window.innerWidth - rightEdge),
+    x: Math.max(gap, x),
     y,
     width,
     height: Math.max(minHeight, bottomEdge - gap - y),
   };
 };
+
+/** An RTL page mirrors the docks. Read it from the anchor: `dir` can still be unset at first layout. */
+const isInLeftHalf = (rect: DOMRect): boolean => rect.left + rect.width / 2 < window.innerWidth / 2;
+
+/** Below this width an anchored tool panel would cover the page, so it opens minimized. */
+const ANCHORED_PANEL_MIN_VIEWPORT = 768;
 
 const queryMinimizedAnchorRect = (selector: string | undefined): DOMRect | null => {
   if (!selector || typeof document === 'undefined') {
@@ -170,8 +179,11 @@ const getBottomLeftMinimizedPanelPos = (
   const aboveRect = queryMinimizedAnchorRect(aboveSelector);
   const left = besideRect ? besideRect.right + gap : readAdminShellSidebarWidth() + gap;
   const bottomEdge = aboveRect ? aboveRect.top : window.innerHeight;
+  const x = besideRect && !isInLeftHalf(besideRect)
+    ? window.innerWidth - besideRect.left + gap
+    : window.innerWidth - left - width;
   return {
-    x: Math.max(gap, window.innerWidth - left - width),
+    x: Math.max(gap, x),
     y: Math.max(gap, bottomEdge - height - gap),
   };
 };
@@ -441,11 +453,30 @@ export function useFloatingPanel({
     if (hasLaidOutRef.current) return;
     hasLaidOutRef.current = true;
 
+    if (restoredAnchor === 'top-right') {
+      if (window.innerWidth < ANCHORED_PANEL_MIN_VIEWPORT && minimizedAnchor === 'bottom-left') {
+        setIsPanelMinimized(true);
+        setPanelSize({ width: defaultWidth, height: MINIMIZED_PANEL_HEIGHT });
+        setPanelPos(getBottomLeftMinimizedPanelPos(
+          defaultWidth,
+          MINIMIZED_PANEL_HEIGHT,
+          minimizedGap,
+          minimizedBesideSelector,
+          minimizedAboveSelector,
+        ));
+        return;
+      }
+      // Open where a restore would put it, so the panel never covers the toolbar above it.
+      applyRestoredPanelBounds(defaultWidth);
+      return;
+    }
+
     const height = getDefaultPanelHeight(defaultHeight);
     setPanelSize({ width: defaultWidth, height });
     setPanelPos(getInitialPanelPos(defaultWidth, height, initialPosition, resolvedInitialOffset));
   }, [
     applyMaximizedPanelBounds,
+    applyRestoredPanelBounds,
     defaultHeight,
     defaultWidth,
     initialPosition,
@@ -453,8 +484,13 @@ export function useFloatingPanel({
     initialOffsetY,
     isPanelMaximized,
     isPanelMinimized,
+    minimizedAboveSelector,
+    minimizedAnchor,
+    minimizedBesideSelector,
+    minimizedGap,
     open,
     resolvedInitialOffset,
+    restoredAnchor,
   ]);
 
   const startDrag = useCallback((event: React.PointerEvent<HTMLElement>) => {

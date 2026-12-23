@@ -115,7 +115,7 @@ describe('tsxComponentRegistry', () => {
     const spec = resolveTsxComponentSpec(node);
     expect(spec.kind).toBe('library-custom');
     expect(spec.reactTag).toBe('VerticalInstituteLogoUploadField');
-    expect(spec.importFrom).toBe('@/domain/vertical/VerticalInstituteLogoUploadField');
+    expect(spec.importFrom).toBe('@/domain/component-designer/designerGridVerticalExtension');
   });
 });
 

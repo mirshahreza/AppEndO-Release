@@ -34,7 +34,7 @@ const InlineTranslationContext = createContext<InlineTranslationContextValue | n
 
 export const InlineTranslationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
-  const gate = useStudioToolsGate();
+  const gate = useStudioToolsGate('inlineTranslations');
 
   const [active, setActiveState] = useState(false);
 

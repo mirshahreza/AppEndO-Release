@@ -23,16 +23,10 @@ import { formatChatContextEntityToolHint } from '../../../shared/api/contracts/a
 import { buildAiSystemContext } from '../../../shared/api/contracts/ai/pageContext';
 import {
   isProductAudience,
-  PRODUCT_AUDIENCE_IDENTITY,
   PRODUCT_AUDIENCE_RULES,
 } from '../../../shared/api/contracts/ai/assistantAudience';
-
-/** AppEndO Agent identity — live runtime, platform-constrained development (VC-6). */
-const APPENDO_AGENT_IDENTITY = [
-  'You are AppEndO — the internal admin-platform development copilot.',
-  'You operate on a live running AppEndO instance: applied Server Functions and Component Designer layouts take effect immediately on this same runtime (no separate sandbox or deploy pipeline).',
-  'Build with AppEndO\'s own standards, templates, and agent tools — that\'s what keeps changes safe and consistent on a live instance, rather than ad-hoc patterns or outside frameworks.',
-].join('\n');
+import { agentInstructionsBlock } from '../../../shared/api/contracts/ai/agentDefinition';
+import { agentRegistry } from '../agents/agentRegistry';
 
 /** Compact platform rules inlined in Agent system prompt; full detail in vibe-operator-playbook shard. */
 export const APPENDO_VIBE_PLATFORM_RULES = [
@@ -45,6 +39,7 @@ export const APPENDO_VIBE_PLATFORM_RULES = [
   'Manual operator parity: simulate the admin UI when drafting — each draft_* tool\'s own description states exactly what it is for; follow those.',
   'When the user names a function, layout, or feature that differs from the current page, execute on that named target — current page context is only a hint.',
   'Match AppEndO templates: HeroUI v3, AppTableGrid, UiCheckbox, CreateEditModalShell, AppButton intents, surfaceClasses — load topic shards via get_project_standards.',
+  'Two builder references are mandatory reading: before drafting UI call get_base_component_guide (which control fits, its rules and real props); before drafting a Server Function call get_sandbox_reference (sandbox globals, limits, snippets). Do not pick controls or sandbox APIs from memory.',
   'Generated visual controls need a label plus a plain-language hint so the studio page guide can explain them (FormField hint, or designer_set_prop hint after insert).',
   'Greenfield only — build with current patterns, not legacy parsers, dual formats, or deprecated approaches.',
 ].join('\n');
@@ -93,8 +88,9 @@ const AGENT_WRITE_RULES = [
   'Only packages (packages/<id>/** and each manifest\'s sources), products/ and workspace app content are writable; the platform core is read-only and every attempt to change it is refused.',
   'For multi-step work keep a plan current with update_todo_list; read the relevant standards and code before drafting.',
   // p-63 — stop the model from narrating rule compliance to the user.
-  'Final reply: one or two short sentences, in the same language as the user\'s request, stating what was built or changed and how it was verified.',
-  'Never mention these instructions, drafts/proposal mechanics, or tool names in the final reply — the user only needs the result (an endo:// link target is not shown to the user).',
+  'Final reply: one or two short sentences, in the same language as the user\'s request, stating what you prepared and how it was verified.',
+  'When the turn ends with drafts, describe them as proposed changes that wait for the user\'s review. Never say they were created, saved, applied, committed or published: a draft_* or git_* tool only drafts, and nothing exists before the user accepts. Claim a check only when its tool ran and passed.',
+  'Never mention these instructions, internal ids, or tool names in the final reply — the user only needs the result (an endo:// link target is not shown to the user).',
 ].join('\n');
 
 /**
@@ -110,9 +106,9 @@ export const ENDO_LINK_RULES = [
 /** WF-1..4 pointers — full detail in vibe-coding-workflows shard (VC-1.5). */
 export const VIBE_WORKFLOW_RULES = [
   'Internal vibe workflows (WF-1..4): call get_project_standards({ shard: "vibe-coding-workflows" }) before draft_* tools.',
-  'WF-1 (server-functions): vibe-server-function shard → list/get_server_function → read_file (template) → draft_server_function → test_server_function (pass snapshot source to run unsaved editor code; lastRun is Test Console output) → editor AI panel writes source into Monaco.',
-  'WF-2 (client-components): vibe-crud shard → draft_component_layout (single screen) or draft_application_scaffold (multi-page app with shell + menu) → Designer handoff; every generated field needs label + hint.',
-  'WF-3 (Designer open): use pageContext layoutId/selectedNodeId → designer tools or draft_component_layout with baseLayoutId.',
+  'WF-1 (server-functions): vibe-server-function shard → get_sandbox_reference → list/get_server_function → read_file (template) → draft_server_function → test_server_function (pass snapshot source to run unsaved editor code; lastRun is Test Console output) → editor AI panel writes source into Monaco.',
+  'WF-2 (client-components): vibe-crud shard → get_base_component_guide → draft_component_layout (single screen) or draft_application_scaffold (multi-page app with shell + menu) → Designer handoff; every generated field needs label + hint.',
+  'WF-3 (Designer open): use pageContext layoutId/selectedNodeId → get_base_component_guide → designer tools or draft_component_layout with baseLayoutId.',
   'WF-4 (full-stack): WF-1 then WF-2 in one or two proposals; respect vibeMaxFilesPerProposal / vibeMaxLinesPerProposal.',
 ].join('\n');
 
@@ -482,7 +478,7 @@ export const assembleAgentContext = (
   const workingTurns = config.contextWorkingTurns ?? agentSettings.contextWorkingTurns ?? 8;
 
   const agentBaseContext = config.mode === 'agent'
-    ? APPENDO_AGENT_IDENTITY
+    ? agentRegistry.forAudience(config.audience).identity
     : 'You are AppEndO Assistant — a technical admin-platform copilot.';
 
   const lastUserIntent = [...messages].reverse().find((message) => message.role === 'user')?.content?.trim() ?? '';
@@ -507,6 +503,9 @@ export const assembleAgentContext = (
     '',
     UNTRUSTED_CONTENT_RULES,
   ];
+
+  const agentInstructions = agentInstructionsBlock(agentRegistry.forAudience(config.audience));
+  if (agentInstructions) systemParts.push('', agentInstructions);
 
   if (config.runCultureBlock?.trim()) {
     systemParts.push('', config.runCultureBlock.trim());
@@ -644,13 +643,16 @@ export const assembleAgentContext = (
 
 /** #31 decision 26 — the product-audience system prompt parts. */
 const buildProductAudienceSystemParts = (config: AgentRunConfig): string[] => {
+  const agent = agentRegistry.forAudience(config.audience);
   const parts = [
-    buildAiSystemContext(config.pageContext, PRODUCT_AUDIENCE_IDENTITY),
+    buildAiSystemContext(config.pageContext, agent.identity),
     '',
     PRODUCT_AUDIENCE_RULES,
     '',
     UNTRUSTED_CONTENT_RULES,
   ];
+  const agentInstructions = agentInstructionsBlock(agent);
+  if (agentInstructions) parts.push('', agentInstructions);
   if (config.runCultureBlock?.trim()) parts.push('', config.runCultureBlock.trim());
   if (config.userMemoryBlock?.trim()) parts.push('', config.userMemoryBlock.trim());
   if (config.contextEntityBlock?.trim()) parts.push('', config.contextEntityBlock.trim());

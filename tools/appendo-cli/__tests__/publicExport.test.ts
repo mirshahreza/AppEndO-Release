@@ -70,7 +70,6 @@ describe('public export', () => {
       expect(isPublicExportLeakPath(`src/server/services/${segment}/routes.ts`)).toBe(true);
     }
     expect(isPublicExportLeakPath(`src/server/services/${tokenLegacyPrivateProductStem()}Api/routes.ts`)).toBe(true);
-    expect(isPublicExportLeakPath('src/server/services/git-workspace/runtime.ts')).toBe(true);
     expect(isPublicExportLeakPath(`src/server/services/${tokenLegacyOptionalProductStem()}/api.ts`)).toBe(true);
     expect(isPublicExportLeakPath('src/app/platform/main.ts')).toBe(false);
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'public-leak-'));

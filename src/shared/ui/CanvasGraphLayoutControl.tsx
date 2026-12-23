@@ -41,7 +41,7 @@ export const CanvasGraphLayoutControl: React.FC<CanvasGraphLayoutControlProps> =
         <AppButton
           key={option.value}
           type="button"
-          intent={active ? 'secondary' : 'utility'}
+          intent={active ? 'toggle-on' : 'toggle-off'}
           size="icon-sm"
           className={cn('!h-7 !min-h-7 !px-1.5', active && 'ring-1 ring-slate-300')}
           disabled={disabled}

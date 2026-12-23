@@ -49,6 +49,10 @@ export type ApiCallLogAttributes = {
   outcome: string;
   statusCode: number | null;
   durationMs: number | null;
+  /** #243 — the delegated grant a background run called it under. */
+  grantId: string | null;
+  /** #203 — the outside program (inbound MCP) it ran for. */
+  mcpClientId: string | null;
   createdAt: Date;
 };
 
@@ -303,6 +307,8 @@ export const getApiCatalogModels = (sequelize: Sequelize = getControlPlaneSequel
     statusCode: { type: DataTypes.INTEGER, allowNull: true, field: 'status_code' },
     durationMs: { type: DataTypes.INTEGER, allowNull: true, field: 'duration_ms' },
     createdAt: { type: DataTypes.DATE, allowNull: false, field: 'created_at' },
+    grantId: { type: DataTypes.STRING(36), allowNull: true, field: 'grant_id' },
+    mcpClientId: { type: DataTypes.STRING(36), allowNull: true, field: 'mcp_client_id' },
   }, {
     tableName: 'base_api_call_log',
     timestamps: false,

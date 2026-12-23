@@ -29,7 +29,8 @@ import { AppGridRowActions, type GridRowActionItem } from '../../shared/ui/AppGr
 
 export type ApplicationGridHandlers = {
   onEdit: (index: number, row: ExperienceManifestPortal) => void;
-  resolveEditLayoutHref: (row: ExperienceManifestPortal) => string;
+  /** Null when Client Components is turned off: the layout shows as text. */
+  resolveEditLayoutHref: ((row: ExperienceManifestPortal) => string) | null;
   onNavigations: (index: number, row: ExperienceManifestPortal) => void;
   onAccess: (index: number, row: ExperienceManifestPortal) => void;
   onDuplicate: (index: number, row: ExperienceManifestPortal) => void;
@@ -109,7 +110,7 @@ export function createPortalGridColumns(
                 onClick={() => handlers.onEdit(index, row)}
                 title={t(columnsPortalsKey('editPortal'))}
                 aria-label={t(columnsPortalsKey('editPortalNamed')).replace('{name}', row.name)}
-                className="text-start text-sm font-medium text-indigo-600 underline-offset-2 hover:text-indigo-700 hover:underline"
+                className="text-start text-sm font-semibold text-indigo-600 underline-offset-2 hover:text-indigo-700 hover:underline"
               >
                 {row.name}
               </NativeButton>
@@ -123,7 +124,7 @@ export function createPortalGridColumns(
                 />
               ) : null}
             </div>
-            <p className="ps-[4px] text-[10px] text-slate-500">
+            <p className="ps-[4px] text-xs text-slate-500">
               {t(columnsPortalsKey('urlPrefix'))}{' '}
               <code dir="ltr" className="font-mono text-slate-700">{url}</code>
             </p>
@@ -152,7 +153,7 @@ export function createPortalGridColumns(
 
         const layoutLabel = formatPortalLayoutDisplay(row);
 
-        if (!canOpenPortalLayoutInDesigner(row)) {
+        if (!handlers.resolveEditLayoutHref || !canOpenPortalLayoutInDesigner(row)) {
           return (
             <code dir="ltr" className="text-xs font-mono text-slate-700">
               {layoutLabel}
@@ -232,7 +233,7 @@ export function createPortalGridColumns(
         }
 
         const index = handlers.resolveRowIndex(row);
-        const accessLabel = formatAuthRolesLabel(row.auth);
+        const accessLabel = formatAuthRolesLabel(row.auth, t);
 
         return (
           <NativeButton

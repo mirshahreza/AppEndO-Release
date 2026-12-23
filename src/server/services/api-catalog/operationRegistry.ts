@@ -135,8 +135,11 @@ export class OperationRegistry {
     this.packageOperations.delete(packageId);
   }
 
-  clearPackageOperations(): void {
-    this.packageOperations.clear();
+  /** Drops the operations of every package not listed; the rest stay available while they are read again. */
+  retainPackages(packageIds: ReadonlySet<string>): void {
+    for (const packageId of this.packageOperations.keys()) {
+      if (!packageIds.has(packageId)) this.packageOperations.delete(packageId);
+    }
   }
 
   /**

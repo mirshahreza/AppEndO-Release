@@ -6,7 +6,6 @@ import type { CacheSettings } from '../../../../shared/api/contracts/cache/types
 import type { GitSettings } from '../../../../shared/api/contracts/git/types';
 import type { AuthIdentitySettings, IdentityProviderConfig } from '../../../../shared/api/contracts/auth/identityProviders';
 import {
-  AI_INBOUND_HOST_OWNER_TYPE,
   AI_MCP_SERVER_OWNER_TYPE,
   AI_PROVIDER_OWNER_TYPE,
   AI_WEB_SEARCH_OWNER_TYPE,
@@ -38,7 +37,6 @@ export const assertAiSettingsHaveNoPlaintextSecret = (settings: AiSettings): voi
   for (const provider of settings.providers) {
     assertNoLegacyPlaintextSecret(provider.apiKey, extraAiTokens);
   }
-  assertNoLegacyPlaintextSecret(settings.mcp.inboundHost?.apiKey, extraAiTokens);
   assertNoLegacyPlaintextSecret(settings.webSearch?.apiKey, extraAiTokens);
   for (const server of settings.mcpServers) {
     if (server.env) {
@@ -137,18 +135,6 @@ export async function syncAiSettingsSecrets(settings: AiSettings): Promise<AiSet
     });
   }
 
-  const inbound = settings.mcp.inboundHost;
-  let inboundHasKey = hasFlagOrValue(inbound?.hasApiKey, inbound?.apiKey);
-  if (inbound && !isBlankOrRedactedSecret(inbound.apiKey, extraAiTokens)) {
-    await setPlatformSecret(
-      AI_INBOUND_HOST_OWNER_TYPE,
-      PLATFORM_SETTINGS_OWNER_ID,
-      API_KEY_PURPOSE,
-      inbound.apiKey as string,
-    );
-    inboundHasKey = true;
-  }
-
   const webSearch = settings.webSearch;
   let webHasKey = hasFlagOrValue(webSearch.hasApiKey, webSearch.apiKey);
   if (!isBlankOrRedactedSecret(webSearch.apiKey, extraAiTokens)) {
@@ -195,16 +181,6 @@ export async function syncAiSettingsSecrets(settings: AiSettings): Promise<AiSet
       apiKey: undefined,
       hasApiKey: webHasKey,
     },
-    mcp: {
-      ...settings.mcp,
-      inboundHost: inbound
-        ? {
-          ...inbound,
-          apiKey: undefined,
-          hasApiKey: inboundHasKey,
-        }
-        : inbound,
-    },
   };
 }
 
@@ -219,16 +195,6 @@ export async function hydrateAiSettingsSecrets(settings: AiSettings): Promise<Ai
     const apiKey = await getPlatformSecret(AI_PROVIDER_OWNER_TYPE, provider.provider, API_KEY_PURPOSE) ?? undefined;
     return { ...provider, apiKey };
   }));
-
-  const inbound = settings.mcp.inboundHost;
-  let inboundApiKey = inbound?.apiKey;
-  if (inbound?.hasApiKey && isBlankOrRedactedSecret(inboundApiKey, extraAiTokens)) {
-    inboundApiKey = await getPlatformSecret(
-      AI_INBOUND_HOST_OWNER_TYPE,
-      PLATFORM_SETTINGS_OWNER_ID,
-      API_KEY_PURPOSE,
-    ) ?? undefined;
-  }
 
   let webApiKey = settings.webSearch.apiKey;
   if (settings.webSearch.hasApiKey && isBlankOrRedactedSecret(webApiKey, extraAiTokens)) {
@@ -268,12 +234,6 @@ export async function hydrateAiSettingsSecrets(settings: AiSettings): Promise<Ai
     webSearch: {
       ...settings.webSearch,
       apiKey: webApiKey,
-    },
-    mcp: {
-      ...settings.mcp,
-      inboundHost: inbound
-        ? { ...inbound, apiKey: inboundApiKey }
-        : inbound,
     },
   };
 }

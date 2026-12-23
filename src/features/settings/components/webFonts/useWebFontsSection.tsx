@@ -237,6 +237,7 @@ export function useWebFontsSection(options?: { enabled?: boolean }) {
   );
 
   useSettingsWebFontsOverlayDeepLink({
+    enabled: enabled && !fontsQuery.isLoading,
     deleteTargetId,
     setDeleteTargetId,
     fontIds,

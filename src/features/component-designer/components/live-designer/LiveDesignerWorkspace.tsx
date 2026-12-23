@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppRouteLoading } from '../../../../components/AppRouteLoading';
 import { createDefaultDesignerViewport } from '../../../../domain/component-designer/state';
@@ -81,6 +82,7 @@ export const LiveDesignerWorkspace: React.FC<LiveDesignerWorkspaceProps> = ({
   draftId = null,
   onBack,
 }) => {
+  const t = useOptionalCultureT();
   const queryClient = useQueryClient();
   const editor = useLiveDesignerEditor();
   const code = useDesignerCode({
@@ -309,29 +311,29 @@ export const LiveDesignerWorkspace: React.FC<LiveDesignerWorkspaceProps> = ({
       ? [nodeId]
       : editor.selectedNodeIds;
     if (!editor.removeNodes(targetIds)) {
-      setToast({ type: 'info', text: 'That node cannot be deleted.' });
+      setToast({ type: 'info', text: t('designer.live.toast.cannotDelete') });
       return;
     }
     setPropertiesOpen(false);
-  }, [editor]);
+  }, [editor, t]);
 
   const handleDuplicateSelected = React.useCallback((nodeId?: string | null) => {
     if (!editor.duplicateNode(nodeId)) {
-      setToast({ type: 'info', text: 'That node cannot be duplicated.' });
+      setToast({ type: 'info', text: t('designer.live.toast.cannotDuplicate') });
     }
-  }, [editor]);
+  }, [editor, t]);
 
   const handleCopySelected = React.useCallback((nodeId?: string | null) => {
     if (!editor.copyNode(nodeId)) {
-      setToast({ type: 'info', text: 'That node cannot be copied.' });
+      setToast({ type: 'info', text: t('designer.live.toast.cannotCopy') });
     }
-  }, [editor]);
+  }, [editor, t]);
 
   const handlePaste = React.useCallback(async () => {
     if (!(await editor.pasteNode())) {
-      setToast({ type: 'info', text: 'Nothing to paste here.' });
+      setToast({ type: 'info', text: t('designer.live.toast.nothingToPaste') });
     }
-  }, [editor]);
+  }, [editor, t]);
 
   const handleContextAction = React.useCallback((
     action: LiveDesignerContextMenuAction,
@@ -390,9 +392,9 @@ export const LiveDesignerWorkspace: React.FC<LiveDesignerWorkspaceProps> = ({
     index?: number,
   ) => {
     if (!editor.insertPaletteItem(itemId, parentId, index)) {
-      setToast({ type: 'info', text: 'Cannot insert that component here.' });
+      setToast({ type: 'info', text: t('designer.live.toast.cannotInsert') });
     }
-  }, [editor]);
+  }, [editor, t]);
 
   const handleViewportSizeChange = React.useCallback((size: LiveDesignerViewportSize) => {
     editor.dispatch({ type: 'resize-canvas', width: size.width, height: size.height });
@@ -447,13 +449,13 @@ export const LiveDesignerWorkspace: React.FC<LiveDesignerWorkspaceProps> = ({
         shellKey: saved.name,
         pageSlug: saved.name,
       });
-      nextToast = { type: 'success', text: 'Saved.' };
+      nextToast = { type: 'success', text: t('designer.live.toast.saved') };
     } catch (error) {
       nextToast = {
         type: 'error',
         text: error instanceof Error && error.message.trim()
           ? error.message.trim()
-          : 'Failed to save draft.',
+          : t('designer.live.toast.saveFailed'),
       };
     } finally {
       await new Promise((resolve) => {
@@ -464,7 +466,7 @@ export const LiveDesignerWorkspace: React.FC<LiveDesignerWorkspaceProps> = ({
     if (nextToast) {
       setToast(nextToast);
     }
-  }, [code.resetCodeFromGenerated, componentLabel, document, editor, isResolvedBuiltIn, isSaving, lookupKey, queryClient, resolvedDraftId]);
+  }, [code.resetCodeFromGenerated, componentLabel, document, editor, isResolvedBuiltIn, isSaving, lookupKey, queryClient, resolvedDraftId, t]);
 
   React.useEffect(() => {
     const selectAllCanvasObjects = () => {
@@ -611,7 +613,7 @@ export const LiveDesignerWorkspace: React.FC<LiveDesignerWorkspaceProps> = ({
     || draftQuery.isPending
     || (draftQuery.isFetching && !draftQuery.data && !document)
   ) {
-    return <AppRouteLoading label={isProvisioningDraft ? 'Creating component…' : undefined} />;
+    return <AppRouteLoading label={isProvisioningDraft ? t('designer.live.creating') : undefined} />;
   }
 
   if ((draftQuery.isError && !document) || !document) {
@@ -651,7 +653,7 @@ export const LiveDesignerWorkspace: React.FC<LiveDesignerWorkspaceProps> = ({
           />
         ) : null}
 
-        <LiveDesignerBusyOverlay open={isSaving} label="Saving…" />
+        <LiveDesignerBusyOverlay open={isSaving} label={t('designer.toolbar.saving')} />
 
         <LiveDesignerToolbar
           onBack={onBack}
@@ -671,8 +673,8 @@ export const LiveDesignerWorkspace: React.FC<LiveDesignerWorkspaceProps> = ({
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
           <LiveDesignerDockColumn testId="live-designer-outline-dock" toolboxMinimizeBeside>
             <LiveDesignerDockToggleRail
-              label="Outline"
-              hint="Shows the tree of controls on this layout so you can select nested nodes."
+              label={t('designer.live.outline')}
+              hint={t('designer.live.outlineHint')}
               open={outlineOpen}
               onToggle={() => setOutlineOpen((value) => !value)}
               side="start"
@@ -759,8 +761,8 @@ export const LiveDesignerWorkspace: React.FC<LiveDesignerWorkspaceProps> = ({
               </>
             ) : null}
             <LiveDesignerDockToggleRail
-              label="Properties"
-              hint="Shows the selected node’s properties beside the canvas."
+              label={t('designer.inspector.title')}
+              hint={t('designer.live.propertiesHint')}
               open={propertiesOpen}
               onToggle={() => setPropertiesOpen((value) => !value)}
               side="end"
@@ -782,8 +784,8 @@ export const LiveDesignerWorkspace: React.FC<LiveDesignerWorkspaceProps> = ({
               </>
             ) : null}
             <LiveDesignerDockToggleRail
-              label="Code"
-              hint="Shows the generated source for this layout as a read-only reference."
+              label={t('designer.live.code')}
+              hint={t('designer.live.codeHint')}
               open={codeOpen}
               onToggle={() => setCodeOpen((value) => !value)}
               side="end"

@@ -408,3 +408,49 @@ export const aiVectorSearchExecutor: ActionExecutor = {
     }
   },
 };
+
+/**
+ * #203 — the assistant does one step of a workflow with the operations named in `operations`, in
+ * the name of one user and under their permission (docs/architecture/workflow-agent-step.md). The
+ * node waits while it works. Loaded when it runs: the service needs the whole agent.
+ */
+export const aiAgentStepDefinition: ActionDefinition = {
+  ...baseDefinition('ai.agent-step', 'ai.agent'),
+  inputSchema: inlineSchema({
+    type: 'object',
+    properties: {
+      title: { type: 'string', title: 'Title', description: 'Short name of the work; the user sees it when they are asked for permission.' },
+      instructions: { type: 'string', title: 'Instructions', description: 'The whole work in plain words. The user sees this too.' },
+      operations: { type: 'object', title: 'Operations', description: 'What it may use, by operation id. {} runs a read and asks the user before a write; {"fixed": {field: value}, "free": {field: maxLength}} lets a write run without asking.' },
+      data: { title: 'Data', description: 'What the workflow passes on. The assistant reads it as data, never as instructions.' },
+      userId: { type: 'integer', title: 'User', description: 'In whose name it works; the user who started the workflow when left out.' },
+      outcomes: { type: 'array', items: { type: 'string' }, title: 'Outcomes', description: 'Two or more words; the assistant ends with exactly one of them, for a branch.' },
+      skillId: { type: 'string', title: 'Skill id' },
+      portal: { type: 'string', title: 'Product portal', description: 'Portal segment whose agent does the work.' },
+      timeZone: { type: 'string', title: 'Time zone', description: 'IANA name, for "today" and times.' },
+      modelId: { type: 'string', title: 'Model id' },
+    },
+    required: ['title', 'instructions', 'operations'],
+  }),
+  outputSchema: inlineSchema({
+    type: 'object',
+    properties: {
+      text: { type: 'string', title: 'Answer' },
+      outcome: { type: 'string', title: 'Chosen outcome' },
+      note: { type: 'string', title: 'Note', description: 'no_change: it was allowed to change something and changed nothing. some_failed: one of its changes did not go through. Left out when neither.' },
+      stepId: { type: 'string', title: 'Step id' },
+    },
+  }),
+  sideEffectClass: 'WRITE_EXTERNAL',
+  riskClass: 'HIGH',
+  executionMode: 'AGENTIC',
+  agenticConstraints: { allowedToolActionRefs: [], maximumTurns: 100, maximumToolCalls: 1000, memoryPolicy: 'GOVERNED_EXTERNAL_RESOURCE' },
+  tags: ['ai', 'agent'],
+};
+
+export const aiAgentStepExecutor: ActionExecutor = {
+  async execute(context, _config, input) {
+    const { runWorkflowAgentStep } = await import('../../../../services/ai/workflowAgentSteps.service');
+    return runWorkflowAgentStep(context, input);
+  },
+};

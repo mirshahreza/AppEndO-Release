@@ -113,7 +113,7 @@ export const createJobGridColumns = (
           <span className="flex min-w-0 max-w-full items-baseline gap-1.5">
             <bdi dir="ltr" className="shrink-0 font-mono text-xs text-slate-500">{idLabel}</bdi>
             {row.title && row.title !== idLabel ? (
-              <span className="truncate font-medium text-slate-800">{row.title}</span>
+              <span className="truncate font-semibold text-slate-800">{row.title}</span>
             ) : null}
           </span>
           {row.functionId && row.functionId !== '-' ? (

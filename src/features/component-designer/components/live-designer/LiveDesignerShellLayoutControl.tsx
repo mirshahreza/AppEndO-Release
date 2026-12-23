@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import type { DesignerAction, DesignerDocument } from '../../../../domain/component-designer/types';
 import { FooterLabelDropdown, ToolbarFilterSelect, UiCheckbox, UiSegmentedControl } from '../../../../shared/ui';
 import {
@@ -9,20 +10,20 @@ import {
 } from '../../../../shared/ui/shell-foundation/shellLayoutWidth';
 
 const WIDTH_ITEMS = [
-  { id: 'fluid', label: 'Full width' },
-  { id: 'bounded', label: 'Bounded' },
+  { id: 'fluid', labelKey: 'designer.live.shell.fluid' },
+  { id: 'bounded', labelKey: 'designer.live.shell.bounded' },
 ] as const;
 
 const SHELL_BOUNDED_MAX_OPTIONS = [
-  { value: 'sm', label: 'Narrow column' },
-  { value: 'md', label: 'Medium column' },
-  { value: 'lg', label: 'Standard column' },
+  { value: 'sm', labelKey: 'designer.live.shell.sm' },
+  { value: 'md', labelKey: 'designer.live.shell.md' },
+  { value: 'lg', labelKey: 'designer.live.shell.lg' },
 ] as const;
 
 const SHELL_BOUNDED_EDGE_OPTIONS = [
-  { value: 'outset', label: 'Outset edge' },
-  { value: 'hairline', label: 'Hairline edge' },
-  { value: 'shadow', label: 'Shadow edge' },
+  { value: 'outset', labelKey: 'designer.live.shell.outset' },
+  { value: 'hairline', labelKey: 'designer.live.shell.hairline' },
+  { value: 'shadow', labelKey: 'designer.live.shell.shadow' },
 ] as const;
 
 type LiveDesignerShellLayoutControlProps = {
@@ -61,6 +62,10 @@ export const LiveDesignerShellLayoutControl: React.FC<LiveDesignerShellLayoutCon
   dispatch,
   variant = 'toolbar',
 }) => {
+  const t = useOptionalCultureT();
+  const widthItems = WIDTH_ITEMS.map(({ id, labelKey }) => ({ id, label: t(labelKey) }));
+  const maxOptions = SHELL_BOUNDED_MAX_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }));
+  const edgeOptions = SHELL_BOUNDED_EDGE_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }));
   const layoutWidth = readShellLayoutWidth(document);
   const boundedMaxWidth = readShellBoundedMaxWidth(document);
   const boundedEdge = readShellBoundedEdge(document);
@@ -71,10 +76,10 @@ export const LiveDesignerShellLayoutControl: React.FC<LiveDesignerShellLayoutCon
     return (
       <div className="space-y-3" data-testid="live-designer-shell-layout-controls">
         <div className="space-y-1.5">
-          <span className="text-xs font-semibold text-slate-600">Default width</span>
+          <span className="text-xs font-semibold text-slate-600">{t('designer.live.shell.defaultWidth')}</span>
           <UiSegmentedControl
-            ariaLabel="Shell page width default"
-            items={[...WIDTH_ITEMS]}
+            ariaLabel={t('designer.live.shell.defaultWidth')}
+            items={widthItems}
             selectedKey={layoutWidth}
             onSelectionChange={(key) => {
               if (key === 'fluid' || key === 'bounded') {
@@ -87,9 +92,9 @@ export const LiveDesignerShellLayoutControl: React.FC<LiveDesignerShellLayoutCon
         {layoutWidth === 'bounded' ? (
           <>
             <ToolbarFilterSelect
-              ariaLabel="Bounded column width"
+              ariaLabel={t('designer.live.shell.columnWidth')}
               value={boundedMaxWidth}
-              options={SHELL_BOUNDED_MAX_OPTIONS}
+              options={maxOptions}
               onChange={(value) => {
                 if (value === 'sm' || value === 'md' || value === 'lg') {
                   patch({ boundedMaxWidth: value });
@@ -98,9 +103,9 @@ export const LiveDesignerShellLayoutControl: React.FC<LiveDesignerShellLayoutCon
               className="w-full max-w-md"
             />
             <ToolbarFilterSelect
-              ariaLabel="Bounded column edge"
+              ariaLabel={t('designer.live.shell.columnEdge')}
               value={boundedEdge}
-              options={SHELL_BOUNDED_EDGE_OPTIONS}
+              options={edgeOptions}
               onChange={(value) => {
                 if (value === 'hairline' || value === 'shadow' || value === 'outset') {
                   patch({ boundedEdge: value });
@@ -112,7 +117,7 @@ export const LiveDesignerShellLayoutControl: React.FC<LiveDesignerShellLayoutCon
               checked={layoutWidthUserControl}
               onChange={(event) => patch({ layoutWidthUserControl: event.target.checked })}
             >
-              Show expand control in header for visitors
+              {t('designer.live.shell.userControl')}
             </UiCheckbox>
           </>
         ) : null}
@@ -136,10 +141,10 @@ export const LiveDesignerShellLayoutControl: React.FC<LiveDesignerShellLayoutCon
       className="flex min-w-0 flex-wrap items-center justify-center gap-2"
       data-testid="live-designer-shell-layout-controls"
     >
-      <span className="text-xs font-semibold text-slate-600">Page width</span>
+      <span className="text-xs font-semibold text-slate-600">{t('designer.live.shell.pageWidth')}</span>
       <UiSegmentedControl
-        ariaLabel="Shell page width"
-        items={[...WIDTH_ITEMS]}
+        ariaLabel={t('designer.live.shell.pageWidth')}
+        items={widthItems}
         selectedKey={layoutWidth}
         onSelectionChange={(key) => {
           if (key === 'fluid' || key === 'bounded') {
@@ -151,9 +156,9 @@ export const LiveDesignerShellLayoutControl: React.FC<LiveDesignerShellLayoutCon
       {layoutWidth === 'bounded' ? (
         <>
           <ToolbarFilterSelect
-            ariaLabel="Bounded column width"
+            ariaLabel={t('designer.live.shell.columnWidth')}
             value={boundedMaxWidth}
-            options={SHELL_BOUNDED_MAX_OPTIONS}
+            options={maxOptions}
             onChange={(value) => {
               if (value === 'sm' || value === 'md' || value === 'lg') {
                 patch({ boundedMaxWidth: value });
@@ -162,9 +167,9 @@ export const LiveDesignerShellLayoutControl: React.FC<LiveDesignerShellLayoutCon
             className="min-w-[9.5rem]"
           />
           <ToolbarFilterSelect
-            ariaLabel="Bounded column edge"
+            ariaLabel={t('designer.live.shell.columnEdge')}
             value={boundedEdge}
-            options={SHELL_BOUNDED_EDGE_OPTIONS}
+            options={edgeOptions}
             onChange={(value) => {
               if (value === 'hairline' || value === 'shadow' || value === 'outset') {
                 patch({ boundedEdge: value });
@@ -184,18 +189,19 @@ const FooterShellLayoutControl: React.FC<{
   boundedEdge: 'hairline' | 'shadow' | 'outset';
   onPatch: ReturnType<typeof useShellLayoutPatch>;
 }> = ({ layoutWidth, boundedMaxWidth, boundedEdge, onPatch }) => {
+  const t = useOptionalCultureT();
   const widthOptions = [
-    { value: 'fluid' as const, label: 'Full width' },
-    { value: 'bounded' as const, label: 'Bounded' },
+    { value: 'fluid' as const, label: t('designer.live.shell.fluid') },
+    { value: 'bounded' as const, label: t('designer.live.shell.bounded') },
   ];
-  const maxOptions = SHELL_BOUNDED_MAX_OPTIONS.map((option) => ({ value: option.value, label: option.label }));
-  const edgeOptions = SHELL_BOUNDED_EDGE_OPTIONS.map((option) => ({ value: option.value, label: option.label }));
+  const maxOptions = SHELL_BOUNDED_MAX_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) }));
+  const edgeOptions = SHELL_BOUNDED_EDGE_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) }));
 
   return (
     <div className="flex min-w-0 items-center gap-1.5" data-testid="live-designer-shell-layout-controls">
-      <span className="shrink-0 font-medium uppercase tracking-wide text-slate-400">Page</span>
+      <span className="shrink-0 font-semibold uppercase tracking-wide text-slate-600">{t('designer.live.shell.page')}</span>
       <FooterLabelDropdown
-        ariaLabel="Shell page width"
+        ariaLabel={t('designer.live.shell.pageWidth')}
         value={layoutWidth}
         options={widthOptions}
         onChange={(next) => onPatch({ layoutWidth: next })}
@@ -204,14 +210,14 @@ const FooterShellLayoutControl: React.FC<{
       {layoutWidth === 'bounded' ? (
         <>
           <FooterLabelDropdown
-            ariaLabel="Bounded column width"
+            ariaLabel={t('designer.live.shell.columnWidth')}
             value={boundedMaxWidth}
             options={maxOptions}
             onChange={(next) => onPatch({ boundedMaxWidth: next })}
             triggerClassName="text-violet-700 hover:text-violet-800"
           />
           <FooterLabelDropdown
-            ariaLabel="Bounded column edge"
+            ariaLabel={t('designer.live.shell.columnEdge')}
             value={boundedEdge}
             options={edgeOptions}
             onChange={(next) => onPatch({ boundedEdge: next })}

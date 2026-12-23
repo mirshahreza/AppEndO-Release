@@ -98,7 +98,7 @@ export const executeDraftServerFunction = async (
 
   return {
     ok: true as const,
-    summary: `Drafted server function "${metadata.name}" (${metadata.functionId}) at ${metadata.path}.`,
+    summary: `Drafted server function "${metadata.name}" (${metadata.functionId}) at ${metadata.path}. It does not exist until the user accepts.`,
     data: {
       draftId: draft.id,
       functionId: draft.functionId,

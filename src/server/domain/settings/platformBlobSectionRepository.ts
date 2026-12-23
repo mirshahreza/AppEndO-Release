@@ -53,6 +53,7 @@ async function listPlatformBlobSections(): Promise<PlatformBlobSectionRow[]> {
           'appearancePortalDefaults',
           'appearancePortalThemes',
           'platformRouteLoading',
+          'platformStudioTools',
           'platformMessaging',
         ],
       },

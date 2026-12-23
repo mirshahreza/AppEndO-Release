@@ -64,12 +64,14 @@ const FRIENDLY_ACTION_LABELS: Record<string, string> = {
   'data.rss-parse': 'Parse RSS / Atom',
   'integration.http-request': 'HTTP request',
   'integration.event-publish': 'Publish event',
+  'integration.user-event-publish': 'Tell the assistant of an event',
   'communication.notification-send': 'In-app notification',
   'crypto.hmac-verify': 'Verify HMAC',
   'document.pdf-extract-text': 'Extract PDF text',
   'ai.embedding': 'Embed text',
   'ai.vector-upsert': 'Vector upsert',
   'ai.vector-search': 'Vector search',
+  'ai.agent-step': 'Step for the assistant',
 };
 
 export function friendlyActionLabel(actionKey: string): string {
@@ -99,12 +101,14 @@ const PALETTE_ACTION_DESCRIPTIONS: Record<string, string> = {
   'data.rss-parse': 'Parse RSS 2.0 or Atom XML into title/link/description items.',
   'integration.http-request': 'GET/POST a public URL. Raise max response bytes for larger CSV files.',
   'integration.event-publish': 'Publish onto the workflow event bus (starts EVENT workflows and wakes WAIT_EVENT).',
+  'integration.user-event-publish': 'Starts the work one user left to the assistant for this event of a package.',
   'communication.notification-send': 'Persist an in-app notification for a user or every member of a role.',
   'crypto.hmac-verify': 'Timing-safe HMAC comparison for webhook signatures.',
   'document.pdf-extract-text': 'Best-effort text extraction from a PDF (path or base64).',
   'ai.embedding': 'Turn text into an embedding vector (local or configured model).',
   'ai.vector-upsert': 'Store a document embedding in a named collection.',
   'ai.vector-search': 'Cosine-search a collection for the nearest documents.',
+  'ai.agent-step': 'The assistant does this step in the name of a user, after they allow it.',
 };
 
 export function paletteActionDescription(actionKey: string): string {

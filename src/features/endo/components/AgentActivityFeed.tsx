@@ -1,5 +1,6 @@
 import { Check, Copy, ListTree, Loader2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
 import type { ToolResult } from '../../../shared/api/contracts/ai/agentTypes';
 
@@ -22,22 +23,28 @@ type AgentActivityFeedProps = {
   copyStepsText?: string;
 };
 
-const summarizeSteps = (steps: AgentActivityStep[]): string => {
-  if (steps.length === 0) return 'Done';
-  const errorCount = steps.filter((step) => step.status === 'error' || step.result?.ok === false).length;
-  if (errorCount > 0) {
-    const successCount = steps.length - errorCount;
-    if (successCount === 0) {
-      return errorCount === 1 ? '1 step failed' : `${errorCount} steps failed`;
-    }
-    return `${successCount} step(s) completed, ${errorCount} failed`;
+type Translate = ReturnType<typeof useCultureT>;
+
+const summarizeSteps = (steps: AgentActivityStep[], t: Translate): string => {
+  if (steps.length === 0) return t('endo.thinking.done');
+  const failed = steps.filter((step) => step.status === 'error' || step.result?.ok === false).length;
+  const success = steps.length - failed;
+  if (failed === 0) {
+    return success === 1
+      ? t('endo.tools.completedOneStep')
+      : t('endo.tools.completedManySteps').replace('{count}', String(success));
   }
-  return steps.length === 1 ? '1 step completed' : `${steps.length} steps completed`;
+  if (success === 0) {
+    return failed === 1
+      ? t('endo.tools.oneStepFailed')
+      : t('endo.tools.manyStepsFailed').replace('{count}', String(failed));
+  }
+  return t(success === 1 ? 'endo.tools.completedWithFailures' : 'endo.tools.completedWithFailuresPlural')
+    .replace('{success}', String(success))
+    .replace('{failed}', String(failed));
 };
 
-const LIVE_PREVIEW_STEP_COUNT = 5;
-
-/** Vertical activity timeline — collapsed to a small live preview while running, full detail on demand (V4 UX-3). */
+/** Activity timeline — always one status line; the steps show only when the user opens them (V4 UX-3). */
 export const AgentActivityFeed = ({
   steps = [],
   thinking,
@@ -45,33 +52,22 @@ export const AgentActivityFeed = ({
   defaultExpanded,
   copyStepsText,
 }: AgentActivityFeedProps) => {
+  const t = useCultureT();
   const isRunning = isActive || Boolean(thinking) || steps.some((step) => step.status === 'running');
-  // User-controlled — running no longer forces the full list open.
+  // Only the user opens or closes the details: neither running nor failing does.
   const [expanded, setExpanded] = useState(defaultExpanded ?? false);
   const [copyFeedbackVisible, setCopyFeedbackVisible] = useState(false);
   const copyFeedbackTimerRef = useRef<number | null>(null);
-  const wasRunningRef = useRef(isRunning);
   const hasSteps = steps.length > 0;
   const hasExpandableDetails = Boolean(thinking) || hasSteps;
   const canCopySteps = Boolean(copyStepsText?.trim()) && !isRunning && hasSteps;
   const showExpanded = expanded;
-  const showLivePreview = isRunning && !expanded && hasSteps;
-  const previewSteps = showLivePreview ? steps.slice(-LIVE_PREVIEW_STEP_COUNT) : [];
-  const hasFailedSteps = steps.some((step) => step.status === 'error' || step.result?.ok === false);
 
   useEffect(() => () => {
     if (copyFeedbackTimerRef.current !== null) {
       window.clearTimeout(copyFeedbackTimerRef.current);
     }
   }, []);
-
-  // Collapse after success; keep open after failure so internal EndO status stays visible.
-  useEffect(() => {
-    if (wasRunningRef.current && !isRunning) {
-      setExpanded(hasFailedSteps);
-    }
-    wasRunningRef.current = isRunning;
-  }, [hasFailedSteps, isRunning]);
 
   const handleCopySteps = useCallback(async () => {
     if (!copyStepsText?.trim()) return;
@@ -104,7 +100,7 @@ export const AgentActivityFeed = ({
         <button
           type="button"
           className={cn(
-            'inline-flex min-w-0 flex-1 items-center gap-1.5 text-left text-[11px] text-slate-500',
+            'inline-flex min-w-0 flex-1 items-center gap-1.5 text-start text-[11px] text-slate-500',
             hasExpandableDetails && 'cursor-pointer transition-colors hover:text-slate-700',
           )}
           aria-expanded={showExpanded}
@@ -117,8 +113,8 @@ export const AgentActivityFeed = ({
           ) : null}
           <span className="min-w-0 truncate text-slate-600">
             {isRunning
-              ? (thinking || 'Working…')
-              : summarizeSteps(steps)}
+              ? t('endo.thinking.working')
+              : summarizeSteps(steps, t)}
           </span>
         </button>
         {hasExpandableDetails ? (
@@ -152,23 +148,6 @@ export const AgentActivityFeed = ({
       </div>
       {copyFeedbackVisible ? (
         <p className="mt-0.5 text-[9px] text-slate-500">Steps copied</p>
-      ) : null}
-
-      {showLivePreview ? (
-        <ol className="mt-1 space-y-0.5 border-s border-slate-200 ps-2.5">
-          {previewSteps.map((step) => (
-            <li key={step.id} className="flex items-center gap-1.5 text-[9px] leading-relaxed text-slate-500">
-              {step.status === 'running' ? (
-                <Loader2 className="h-2.5 w-2.5 shrink-0 animate-spin text-cyan-600" />
-              ) : step.status === 'error' || step.result?.ok === false ? (
-                <X className="h-2.5 w-2.5 shrink-0 text-rose-600" />
-              ) : (
-                <Check className="h-2.5 w-2.5 shrink-0 text-emerald-600" />
-              )}
-              <span className="min-w-0 truncate">{step.activityTitle || step.name}</span>
-            </li>
-          ))}
-        </ol>
       ) : null}
 
       {showExpanded && hasExpandableDetails ? (

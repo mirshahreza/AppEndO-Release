@@ -71,7 +71,6 @@ export const PAGE_KEY_TO_FEATURE: Record<string, string> = {
   jobs: 'jobs',
   workflows: 'workflows',
   cache: 'cache',
-  git: 'git',
   'file-manager': 'file-manager',
   sources: 'data-sources',
   'data-studio': 'data-studio',
@@ -87,7 +86,6 @@ export const PAGE_KEY_TO_FEATURE: Record<string, string> = {
   'sql-console': 'sql-console',
   'db-enrichment': 'db-enrichment',
   'idea-foundry': 'idea-foundry',
-  'api-talk': 'api-talk',
 };
 
 const LOADER_REF_TO_PAGE: Record<string, string> = {};
@@ -108,7 +106,6 @@ const LOADER_REF_TO_FEATURE_PAGE: Record<string, string> = {
   'core:DataStudio': 'src/widgets/data-studio/DataStudioPage.tsx',
   'core:DataSources': 'src/features/data-sources/DataSourcesPage.tsx',
   'core:Cache': 'src/features/cache/CachePage.tsx',
-  'git:git': 'packages/git/workspace/features/git/GitPage.tsx',
   'core:FileManager': 'src/features/file-manager/FileManagerPage.tsx',
   'core:Logs': 'src/features/logs/LogsPage.tsx',
   'core:Jobs': 'src/widgets/background-tasks/BackgroundTasksPage.tsx',
@@ -126,7 +123,6 @@ const LOADER_REF_TO_FEATURE_PAGE: Record<string, string> = {
   'core:SqlConsole': 'src/features/sql-console/SqlConsolePage.tsx',
   'core:DbEnrichment': 'src/features/db-enrichment/DbEnrichmentPage.tsx',
   'core:IdeaFoundry': 'src/features/idea-foundry/IdeaFoundryPage.tsx',
-  'core:ApiTalk': 'src/features/api-talk/ApiTalkPage.tsx',
   // appendo-package:private-vertical:start
   'private-vertical:vertical-member-dossier': 'src/features/vertical-member-dossier/VerticalMemberDossierPage.tsx',
   'private-vertical:vertical-member-dossier-view': 'src/features/vertical-member-dossier/VerticalMemberDossierViewPage.tsx',
@@ -223,12 +219,6 @@ const PAGE_API_MAP: Record<string, PageApiEntry> = {
     apiPrefixes: ['/api/cache'],
     contracts: 'src/shared/api/contracts/cache/',
   },
-  git: {
-    routes: ['packages/git/workspace/server/routes/git.routes.ts'],
-    apiPrefixes: ['/api/git'],
-    contracts: 'src/shared/api/contracts/git/',
-    services: ['packages/git/workspace/server/services/git/'],
-  },
   'file-manager': {
     routes: ['src/server/routes/file-manager.routes.ts'],
     apiPrefixes: ['/api/file-manager'],
@@ -270,11 +260,6 @@ const PAGE_API_MAP: Record<string, PageApiEntry> = {
     apiPrefixes: ['/api/idea-foundry'],
     contracts: 'src/shared/api/contracts/idea-foundry/',
     services: ['src/server/services/idea-foundry/'],
-  },
-  'api-talk': {
-    routes: ['src/server/routes/api-talk.routes.ts'],
-    apiPrefixes: ['/api/api-talk'],
-    services: ['src/server/services/http-connections/collectionsStore.ts'],
   },
   users: {
     routes: ['src/server/routes/users.routes.ts', 'src/server/routes/profile.routes.ts'],

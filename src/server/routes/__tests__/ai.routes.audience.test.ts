@@ -11,6 +11,7 @@ import {
   getAiAgentTraceModel,
   getAiChatSessionModel,
 } from '../../domain/ai/aiControlPlaneSequelizeModels';
+import { getAgentStopModel } from '../../domain/ai/agentStopSequelizeModels';
 import { getStoredFileModel } from '../../domain/files/storedFileSequelizeModels';
 import { configureStoredFileSequelizeForTests } from '../../domain/files/storedFileRepository';
 import {
@@ -23,6 +24,7 @@ import { configureFileStoreRootForTests } from '../../services/files/fileStore.s
 
 const holder = vi.hoisted(() => ({ sequelize: null as unknown }));
 
+vi.mock('../../services/ai/agentOverrides.service', () => ({ refreshAgentOverrides: async () => {} }));
 vi.mock('../../db/controlPlaneSequelize', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../db/controlPlaneSequelize')>()),
   getControlPlaneSequelize: () => holder.sequelize,
@@ -109,6 +111,7 @@ describe('ai.routes — user, developer and admin groups', () => {
     for (const model of [
       getAiChatSessionModel(sequelize),
       getAiAgentRunModel(sequelize),
+      getAgentStopModel(sequelize),
       getAiAgentTraceModel(sequelize),
       getAiAgentApplySnapshotModel(sequelize),
       getStoredFileModel(sequelize),

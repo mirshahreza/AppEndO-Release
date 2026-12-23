@@ -1,5 +1,8 @@
 import type { MountExperienceCalendar } from '../api/contracts/platform/types';
 
+/** The one mark for a missing or invalid date. */
+export const EMPTY_DATE_TEXT = '—';
+
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
@@ -152,7 +155,7 @@ export function normalizeGridDateInput(value: unknown): string | null {
   return parsed.toISOString();
 }
 
-export function formatDisplayDateYmd(value: string | null | undefined, empty = '-'): string {
+export function formatDisplayDateYmd(value: string | null | undefined, empty = EMPTY_DATE_TEXT): string {
   if (!value) {
     return empty;
   }
@@ -189,12 +192,12 @@ export function formatGridDateForCalendar(
   calendar: MountExperienceCalendar = 'gregorian',
 ): string {
   if (!value) {
-    return '-';
+    return EMPTY_DATE_TEXT;
   }
 
   const parts = parseUtcDateParts(value);
   if (!parts) {
-    return '-';
+    return EMPTY_DATE_TEXT;
   }
 
   if (calendar === 'jalali') {

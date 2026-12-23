@@ -29,7 +29,6 @@ export const PLATFORM_BUILTIN_PAGE_KEY_PREFIXES = [
   'endo-',
   'chat-history-',
   'record-',
-  'api-talk-',
   'my-apis-',
   'scheduled-',
   'sandbox-',

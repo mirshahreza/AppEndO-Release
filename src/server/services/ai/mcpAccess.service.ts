@@ -14,7 +14,6 @@ import {
   type AiCapabilityPackId,
   isAiCapabilityPackId,
 } from '../../../shared/api/contracts/ai/capabilityPacks';
-import { DEFAULT_INBOUND_MCP_SERVICE_ROLE } from '../../../shared/api/contracts/ai/constants';
 import type {
   EffectiveMcpAccess,
   McpAccessCatalogMcpServer,
@@ -218,55 +217,19 @@ export const buildAdminEffectiveMcpAccess = (
   ),
 });
 
-export const resolveInboundMcpServiceRoleName = (): string => {
-  const configured = aiManager.getSettings()?.mcp.inboundHost?.serviceRoleName?.trim();
-  return configured || DEFAULT_INBOUND_MCP_SERVICE_ROLE;
-};
-
-export const intersectInboundMcpPackIds = (
-  configuredPackIds: readonly AiCapabilityPackId[],
-  access: EffectiveMcpAccess,
-): AiCapabilityPackId[] => {
-  if (access.adminBypass) {
-    return [...configuredPackIds];
-  }
-
-  const allowed = new Set(access.packIds);
-  return configuredPackIds.filter((packId) => allowed.has(packId));
-};
-
-export async function resolveInboundMcpCapabilityPackIds(): Promise<AiCapabilityPackId[]> {
+/**
+ * #203 — the packs an outside program of this user gets: the platform's default packs the user's own
+ * roles also allow.
+ */
+export async function resolveMcpClientPackIds(user: { userId: number; email?: string | null }): Promise<AiCapabilityPackId[]> {
   const settings = aiManager.getSettings();
-  const configuredPackIds = resolveDefaultCapabilityPackIds(settings?.mcp.defaultCapabilityPackIds);
-  const serviceRoleName = resolveInboundMcpServiceRoleName();
-
-  if (isAdminRoleName(serviceRoleName)) {
-    return configuredPackIds;
-  }
-
-  const grantRows = await listRoleMcpGrantRows([serviceRoleName]);
-  const grantAccess = buildEffectiveMcpAccessFromGrants(grantRows, settings?.mcpServers ?? []);
-  const principal = buildManagedFunctionAccessPrincipal(0, [serviceRoleName]);
-  const access = filterEffectiveMcpAccessByResourcePolicy(
-    grantAccess,
-    principal,
-    settings?.mcpServers ?? [],
-    settings?.mcp ?? DEFAULT_AI_MCP_SETTINGS,
-  );
-  const effectivePackIds = intersectInboundMcpPackIds(configuredPackIds, access);
-
-  const deniedPackIds = configuredPackIds.filter((packId) => !effectivePackIds.includes(packId));
-  if (deniedPackIds.length > 0) {
-    logMcpAccessAudit('inbound_packs_clamped', {
-      serviceRoleName,
-      configuredPackIds,
-      effectivePackIds,
-      deniedPackIds,
-      adminBypass: access.adminBypass,
-    });
-  }
-
-  return effectivePackIds;
+  const configured = resolveDefaultCapabilityPackIds(settings?.mcp.defaultCapabilityPackIds);
+  const access = await resolveEffectiveMcpAccessForUser(user.userId, {
+    settingsMcpServers: settings?.mcpServers,
+    mcpSettings: settings?.mcp,
+    userEmail: user.email,
+  });
+  return configured.filter((packId) => access.packIds.includes(packId));
 }
 
 export const buildEffectiveMcpAccessFromGrants = (

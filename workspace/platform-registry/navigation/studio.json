@@ -143,45 +143,7 @@
             "allowUsers": [],
             "denyRoles": [],
             "denyUsers": []
-          },
-          "children": [
-            {
-              "pageKey": "api-talk",
-              "routePattern": "api-talk",
-              "label": "API Talk",
-              "icon": "tabler:IconPlugConnected",
-              "description": "Send HTTP requests, organize collections, and inspect responses from Studio.",
-              "iconColor": "text-teal-600",
-              "order": 1,
-              "auth": {
-                "accessMode": "specific",
-                "allowRoles": [
-                  "ADMIN"
-                ],
-                "allowUsers": [],
-                "denyRoles": [],
-                "denyUsers": []
-              }
-            },
-            {
-              "pageKey": "dev-reference",
-              "routePattern": "dev-reference",
-              "label": "Developer Reference",
-              "icon": "Terminal",
-              "description": "Server Function sandbox reference — globals, util.*, req/res, db, auth, and runnable examples.",
-              "iconColor": "text-emerald-500",
-              "order": 2,
-              "auth": {
-                "accessMode": "specific",
-                "allowRoles": [
-                  "ADMIN"
-                ],
-                "allowUsers": [],
-                "denyRoles": [],
-                "denyUsers": []
-              }
-            }
-          ]
+          }
         },
         {
           "pageKey": "client-components",
@@ -192,24 +154,6 @@
           "iconColor": "text-indigo-500",
           "order": 3,
           "separatorBefore": true,
-          "auth": {
-            "accessMode": "specific",
-            "allowRoles": [
-              "ADMIN"
-            ],
-            "allowUsers": [],
-            "denyRoles": [],
-            "denyUsers": []
-          }
-        },
-        {
-          "pageKey": "base-components",
-          "routePattern": "base-components/*",
-          "label": "Base Components",
-          "icon": "tabler:IconComponents",
-          "description": "Interactive catalog of shared UI components and standards previews.",
-          "iconColor": "text-violet-500",
-          "order": 4,
           "auth": {
             "accessMode": "specific",
             "allowRoles": [
@@ -286,7 +230,6 @@
           "description": "Background job runs and cron schedules in one place.",
           "iconColor": "text-indigo-500",
           "order": 7,
-          "separatorBefore": true,
           "auth": {
             "accessMode": "specific",
             "allowRoles": [

@@ -1,38 +1,19 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { aiManager } from '../../../../../core/ai/AiManager';
+import { runWithRunAttribution } from '../../../../../core/ai/agent/runAttribution';
 import { createPhase1ToolRegistry } from '../../../../../core/ai/tools/ToolRegistry';
 import type { ToolParameterSchema } from '../../../../../core/ai/tools/ToolRegistry';
 import type { ToolResult } from '../../../../../shared/api/contracts/ai/agentTypes';
-import {
-  resolveDefaultCapabilityPackIds,
-  type AiCapabilityPackId,
-} from '../../../../../shared/api/contracts/ai/capabilityPacks';
-import type { AiNativeToolGroup } from '../../../../../shared/api/contracts/ai/types';
+import type { AssistantAudienceScope } from '../../../../../shared/api/contracts/ai/assistantAudience';
+import type { AiCapabilityPackId } from '../../../../../shared/api/contracts/ai/capabilityPacks';
 import { registerBuiltinCapabilityPacks } from '../builtin';
+import { assertAgentMayWork } from '../../agentStopGate';
+import type { OpenMcpClient } from '../../mcpClients.service';
 import { AGENT_PACK_TOOL_GROUPS } from '../builtin/agentPackRuntime';
 import { listEdgeModels } from '../../../data-api/edgeModelStore';
 import { createModelBoundToolResultGuard, type ModelBoundToolResultGuard } from '../../privacy/cloudModelPrivacy';
 import { INCLUDE_ROWS_FOR_MODEL_ARG } from '../../privacy/dataResultForChat';
-
-/** Draft/git-write tools require agent confirm gate — not exposed on inbound MCP. */
-export const INBOUND_MCP_EXCLUDED_TOOL_NAMES = new Set<string>([
-  'draft_file_patch',
-  'draft_component_layout',
-  'draft_server_function',
-  'git_commit',
-  'git_checkout',
-  'git_branch',
-  'draft_github_issue',
-  // #201 verify loop: shell/typecheck in an EndO sandbox — never for outside MCP clients.
-  'verify_typecheck',
-  'run_command',
-]);
-
-const INBOUND_DOC_ACCESS_PRINCIPAL = {
-  isAdmin: true,
-  roles: ['admin'],
-} as const;
+import { inboundToolAllowed } from './inboundToolAccess';
 
 const jsonTypeToZod = (type: string): z.ZodTypeAny => {
   switch (type) {
@@ -69,18 +50,11 @@ export const toolParametersToZodShape = (
   return shape;
 };
 
-export const isInboundMcpToolExcluded = (toolName: string): boolean =>
-  INBOUND_MCP_EXCLUDED_TOOL_NAMES.has(toolName);
-
-export const resolveInboundCapabilityPackIds = (): AiCapabilityPackId[] => (
-  resolveDefaultCapabilityPackIds(aiManager.getSettings()?.mcp.defaultCapabilityPackIds)
-);
-
 export const createInboundPackToolRegistry = (
   packIds: readonly AiCapabilityPackId[],
-  allowedGroups: readonly AiNativeToolGroup[] = AGENT_PACK_TOOL_GROUPS,
+  audience?: AssistantAudienceScope,
 ) => {
-  const registry = createPhase1ToolRegistry('agent', [...allowedGroups]);
+  const registry = createPhase1ToolRegistry('agent', [...AGENT_PACK_TOOL_GROUPS], undefined, audience);
   registerBuiltinCapabilityPacks(registry, packIds);
   return registry;
 };
@@ -135,34 +109,48 @@ export const toolResultToMcpResponse = (
   };
 };
 
+const refusal = (error: string, summary: string): ToolResult => ({ ok: false, summary, error });
+
+/**
+ * Offers the pack tools this program may call and returns their names. #203 — each runs as the user
+ * of the key, whose access `requireInboundMcpClient` read for this same request.
+ */
 export const wireInboundBuiltinPackTools = (
   server: McpServer,
+  client: OpenMcpClient,
   packIds: readonly AiCapabilityPackId[],
-): number => {
-  const registry = createInboundPackToolRegistry(packIds);
-  let registeredCount = 0;
+): string[] => {
+  const registry = createInboundPackToolRegistry(packIds, client.audience);
+  const offered: string[] = [];
+  const context = { docAccessPrincipal: client.principal, actorUserId: client.ownerUserId };
 
-  registry.listDefinitions().forEach((definition) => {
-    if (isInboundMcpToolExcluded(definition.name)) {
+  registry.listDefinitions({ principal: client.principal }).forEach((definition) => {
+    if (!inboundToolAllowed(definition.name, client.access)) {
       return;
     }
 
     const inputShape = toolParametersToZodShape(inboundToolParameters(definition.parameters));
     const returnsRows = INCLUDE_ROWS_FOR_MODEL_ARG in definition.parameters.properties;
+    const call = async (execArgs: Record<string, unknown>): Promise<ToolResult> => {
+      await assertAgentMayWork({ userId: client.ownerUserId });
+      // Nobody is there to approve. An operation is decided by its risk and the key, in the executor.
+      if (await registry.approvalFor(definition.name, execArgs, context)) {
+        return refusal('approval_required', 'This needs the approval of the user. They can do it in the app.');
+      }
+      return registry.execute(definition.name, execArgs, context);
+    };
     server.tool(
       definition.name,
       returnsRows ? `${definition.description}${INBOUND_ROWS_DESCRIPTION_NOTE}` : definition.description,
       inputShape,
       async (args) => {
         const execArgs = inboundToolArguments(definition.parameters, args as Record<string, unknown>);
-        const result = await registry.execute(definition.name, execArgs, {
-          docAccessPrincipal: INBOUND_DOC_ACCESS_PRINCIPAL,
-        });
+        const result = await runWithRunAttribution({ runId: `mcp:${client.id}`, mcpClientId: client.id }, () => call(execArgs));
         return toolResultToMcpResponse(definition.name, execArgs, result);
       },
     );
-    registeredCount += 1;
+    offered.push(definition.name);
   });
 
-  return registeredCount;
+  return offered;
 };

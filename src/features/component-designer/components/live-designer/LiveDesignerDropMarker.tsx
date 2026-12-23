@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { cn } from '../../../../lib/utils';
 import type { LiveDesignerDropIndicator } from './liveDesignerDropResolve';
 
@@ -12,6 +13,7 @@ export const LiveDesignerDropMarker: React.FC<LiveDesignerDropMarkerProps> = ({
   indicator,
   position = 'absolute',
 }) => {
+  const t = useOptionalCultureT();
   const boxStyle: React.CSSProperties = {
     position,
     top: indicator.top,
@@ -47,7 +49,7 @@ export const LiveDesignerDropMarker: React.FC<LiveDesignerDropMarkerProps> = ({
             'bg-cyan-500 text-[10px] font-semibold uppercase tracking-wide text-white shadow-sm',
           )}
         >
-          Drop inside
+          {t('designer.live.dropInside')}
         </span>
       </div>
     );

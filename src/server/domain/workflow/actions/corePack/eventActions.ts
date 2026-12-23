@@ -1,4 +1,5 @@
 import { ingestWorkflowEvent } from '../../engine/eventIngressService';
+import { publishPackageUserEvent } from '../../../../services/notifications/packageUserEvents';
 import type { JsonValue } from '../../awm/types';
 import type { ActionDefinition, ActionExecutor } from '../types';
 import { inlineSchema } from './inlineSchema';
@@ -72,6 +73,44 @@ export const integrationEventPublishExecutor: ActionExecutor = {
     } catch (error) {
       const safeMessage = error instanceof Error ? error.message : 'Event publish failed.';
       return { status: 'FAILED', errorCode: 'EVENT_PUBLISH_FAILED', errorClass: 'EXTERNAL_ERROR', safeMessage };
+    }
+  },
+};
+
+/** #203 — tells the assistant's work of one user that a package event happened to them. No notification. */
+export const integrationUserEventPublishDefinition: ActionDefinition = {
+  ...integrationEventPublishDefinition,
+  key: 'integration.user-event-publish',
+  inputSchema: inlineSchema({
+    type: 'object',
+    properties: {
+      eventId: { type: 'string', title: 'Event', description: 'An event an installed package declares, such as "orders.order.shipped".' },
+      userId: { type: 'integer', title: 'User', description: 'The one user it happened to.' },
+      key: { type: 'string', title: 'Key', description: 'What it happened to, such as the order id. The same key counts once.' },
+      title: { type: 'string', title: 'Title' },
+      body: { type: 'string', title: 'Body' },
+    },
+    required: ['eventId', 'userId', 'key', 'title'],
+  }),
+  outputSchema: inlineSchema({ type: 'object', properties: { published: { type: 'boolean' } } }),
+  idempotency: { guarantee: 'DEDUPLICATED', deduplicationWindowMs: 90 * 24 * 3_600_000 },
+  riskClass: 'LOW',
+};
+
+export const integrationUserEventPublishExecutor: ActionExecutor = {
+  async execute(_context, _config, input) {
+    const rec = (input ?? {}) as Record<string, unknown>;
+    try {
+      publishPackageUserEvent({
+        eventId: String(rec.eventId ?? ''),
+        userId: Number(rec.userId),
+        key: String(rec.key ?? ''),
+        title: String(rec.title ?? ''),
+        body: String(rec.body ?? ''),
+      });
+      return { status: 'SUCCEEDED', output: { published: true } };
+    } catch (error) {
+      return { status: 'FAILED', errorCode: 'USER_EVENT_INVALID', errorClass: 'VALIDATION', safeMessage: error instanceof Error ? error.message : 'The event was not published.' };
     }
   },
 };

@@ -10,8 +10,8 @@ import { SidebarMenuSearch } from '../SidebarMenuSearch';
 import { ToolbarSearchInput } from '../ToolbarSearchInput';
 
 vi.mock('../../../core/culture/CultureContext', () => ({
-  useCultureT: () => (key: string) => key,
-  useOptionalCultureT: () => (key: string) => key,
+  useCultureT: () => (key: string) => (key === 'sharedUi.search.clearNamed' ? 'Clear {name}' : key),
+  useOptionalCultureT: () => (key: string) => (key === 'sharedUi.search.clearNamed' ? 'Clear {name}' : key),
 }));
 
 describe('search control liveness', () => {

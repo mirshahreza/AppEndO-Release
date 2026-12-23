@@ -10,12 +10,10 @@ import {
   buildMcpAccessCatalogGrantKeys,
   clampAgentCapabilityScope,
   filterEffectiveMcpAccessByResourcePolicy,
-  intersectInboundMcpPackIds,
   isAdminMcpBypass,
   isAdminRoleName,
   normalizeRoleMcpGrantInputs,
   resolveDefaultAgentCapabilityScope,
-  resolveInboundMcpServiceRoleName,
 } from '../mcpAccess.service';
 import { USER_DEFAULT_BUILTIN_PACK_IDS } from '../mcpAccessSeed';
 import { HttpError } from '../../../errors/HttpError';
@@ -141,31 +139,6 @@ describe('mcpAccess.service', () => {
         resourceKind: 'external_mcp',
       }),
     ]);
-  });
-
-  it('intersects inbound configured packs with role grants', () => {
-    const access = buildEffectiveMcpAccessFromGrants(
-      [{ resource_kind: 'builtin_pack', resource_id: 'appendo-standards' }],
-      [],
-    );
-    const effective = intersectInboundMcpPackIds(
-      ['appendo-standards', 'appendo-git'],
-      access,
-    );
-    expect(effective).toEqual(['appendo-standards']);
-  });
-
-  it('returns all configured inbound packs for ADMIN bypass access', () => {
-    const access = buildAdminEffectiveMcpAccess([]);
-    const effective = intersectInboundMcpPackIds(
-      ['appendo-standards', 'appendo-git'],
-      access,
-    );
-    expect(effective).toEqual(['appendo-standards', 'appendo-git']);
-  });
-
-  it('defaults inbound service role to DEVELOPER', () => {
-    expect(resolveInboundMcpServiceRoleName()).toBe('DEVELOPER');
   });
 
   it('filters role grants by per-resource access control', () => {

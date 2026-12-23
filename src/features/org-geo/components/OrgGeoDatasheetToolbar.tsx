@@ -104,7 +104,7 @@ export const OrgGeoDatasheetToolbar: React.FC<OrgGeoDatasheetToolbarProps> = ({
           <UiTooltip content={t('orgGeo.toolbar.canvas')} contentClassName={TOOLBAR_HINT_CLASS}>
             <AppButton
               type="button"
-              intent={viewMode === 'canvas' ? 'secondary' : 'utility'}
+              intent={viewMode === 'canvas' ? 'toggle-on' : 'toggle-off'}
               size="icon-md"
               aria-label={t('orgGeo.toolbar.canvasView')}
               aria-pressed={viewMode === 'canvas'}
@@ -116,7 +116,7 @@ export const OrgGeoDatasheetToolbar: React.FC<OrgGeoDatasheetToolbarProps> = ({
           <UiTooltip content={t('orgGeo.toolbar.datasheet')} contentClassName={TOOLBAR_HINT_CLASS}>
             <AppButton
               type="button"
-              intent={viewMode === 'datasheet' ? 'secondary' : 'utility'}
+              intent={viewMode === 'datasheet' ? 'toggle-on' : 'toggle-off'}
               size="icon-md"
               aria-label={t('orgGeo.toolbar.datasheetView')}
               aria-pressed={viewMode === 'datasheet'}

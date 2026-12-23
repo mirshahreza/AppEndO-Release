@@ -33,11 +33,11 @@ export const BUTTON_INTENT_CLASS: Record<ButtonIntent, string> = {
   destructive: SOLID_TONE_CLASS.rose,
   'destructive-soft': SOFT_TONE_CLASS.rose,
   confirm: SOFT_TONE_CLASS.emerald,
-  secondary: SOFT_TONE_CLASS.indigo,
-  utility: SOFT_TONE_CLASS.cyan,
+  secondary: SOFT_TONE_CLASS.slate,
+  utility: SOFT_TONE_CLASS.slate,
   warning: SOFT_TONE_CLASS.amber,
   'toggle-on': SOFT_TONE_CLASS.cyan,
-  'toggle-off': SOFT_TONE_CLASS.indigo,
+  'toggle-off': SOFT_TONE_CLASS.slate,
 };
 
 function getButtonBaseClassName(size: ButtonSize): string {

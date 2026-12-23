@@ -1,3 +1,4 @@
+import { EMPTY_DATE_TEXT } from '../../../../shared/lib/gridDateFormat';
 import React, { useState } from 'react';
 import { Check, GripVertical, Pencil, Trash2, X } from 'lucide-react';
 import { ActionTooltip } from '../../../../shared/ui/ActionTooltip';
@@ -329,10 +330,10 @@ export const SettingsAttributesTableGrid: React.FC<SettingsAttributesTableGridPr
                     )}
                   </td>
                   <td className={cn(BODY_CELL_CLASS, 'text-center text-slate-400 font-mono tabular-nums')}>
-                    {record.created_at ? formatDateYmd(record.created_at) : '-'}
+                    {record.created_at ? formatDateYmd(record.created_at) : EMPTY_DATE_TEXT}
                   </td>
                   <td className={cn(BODY_CELL_CLASS, 'text-center text-slate-400 font-mono tabular-nums')}>
-                    {record.updated_at ? formatDateYmd(record.updated_at) : '-'}
+                    {record.updated_at ? formatDateYmd(record.updated_at) : EMPTY_DATE_TEXT}
                   </td>
                   <td
                     className={cn(BODY_CELL_CLASS, 'text-end')}

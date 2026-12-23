@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from 'typescript-api';
 
 /**
  * Syntax-only TSX validity check, in-process, no child process or shared service.

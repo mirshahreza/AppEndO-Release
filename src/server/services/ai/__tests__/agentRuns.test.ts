@@ -1,11 +1,14 @@
 import { Sequelize } from 'sequelize';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { getAgentStopModel } from '../../../domain/ai/agentStopSequelizeModels';
 import { getAiAgentRunModel } from '../../../domain/ai/aiControlPlaneSequelizeModels';
 import {
   configureRecordEventSequelizeForTests,
   ensureRecordEventTables,
   resetRecordEventModelCacheForTests,
 } from '../../../domain/record-events/recordEventSequelizeModels';
+import { getAgentOverrideModel } from '../../../domain/ai/agentOverrideSequelizeModels';
+import { configureAgentOverridesSequelizeForTests } from '../agentOverrides.service';
 import { configureEndoApprovalRecords } from '../../../../core/ai/tools/native/endoApprovalBroker';
 import {
   claimWaitingAgentRun,
@@ -14,11 +17,14 @@ import {
   listWaitingAgentRuns,
   updateWaitingAgentRunState,
   readAgentRun,
+  recordAgentRunSkill,
   startAgentRun,
+  withChatAgent,
   stopAgentRun,
   subscribeAgentRun,
   type AgentRunStreamItem,
 } from '../agentRuns';
+import { configureAgentStopsSequelizeForTests } from '../agentStopGate';
 
 let sequelize: Sequelize;
 
@@ -27,20 +33,51 @@ beforeEach(async () => {
   sequelize = new Sequelize({ dialect: 'sqlite', storage: ':memory:', logging: false });
   configureRecordEventSequelizeForTests(sequelize);
   configureAgentRunsSequelizeForTests(sequelize);
+  configureAgentOverridesSequelizeForTests(sequelize);
+  await getAgentOverrideModel(sequelize).sync();
   await ensureRecordEventTables(sequelize);
   await getAiAgentRunModel(sequelize).sync();
+  configureAgentStopsSequelizeForTests(sequelize);
+  await getAgentStopModel(sequelize).sync();
 });
 
 afterEach(async () => {
   configureRecordEventSequelizeForTests(null);
   configureAgentRunsSequelizeForTests(null);
+  configureAgentStopsSequelizeForTests(null);
+  configureAgentOverridesSequelizeForTests(null);
   resetRecordEventModelCacheForTests();
   await sequelize.close();
 });
 
+describe('#242 — the agent of a run', () => {
+  const PRODUCT = { audience: 'product', portal: 'shop' } as const;
+
+  it('is on the run record, with the last skill it loaded', async () => {
+    const run = await startAgentRun({ agent: { key: 'shop-demo.helper', version: 3 }, userId: 7, trigger: 'chat' });
+    await recordAgentRunSkill(run.runId, 'shop-demo.reports.weekly');
+    expect(await getAiAgentRunModel(sequelize).findOne({ raw: true })).toMatchObject({
+      agentKey: 'shop-demo.helper', agentVersion: 3, skillId: 'shop-demo.reports.weekly',
+    });
+    await run.end('completed');
+  });
+
+  it('stays the same for the whole product chat; Studio and new chats are not changed', async () => {
+    const run = await startAgentRun({ agent: { key: 'shop-demo.helper', version: 3 }, userId: 7, trigger: 'chat', chatSessionId: 5 });
+    await run.end('completed');
+    const other = await startAgentRun({ agent: TEST_AGENT, userId: 7, trigger: 'chat', chatSessionId: 5 });
+    await other.end('completed');
+    expect(await withChatAgent(PRODUCT, 5)).toEqual({ ...PRODUCT, agentKey: 'shop-demo.helper' });
+    expect(await withChatAgent(PRODUCT, 6)).toEqual(PRODUCT);
+    expect(await withChatAgent({ audience: 'studio' }, 5)).toEqual({ audience: 'studio' });
+  });
+});
+
+const TEST_AGENT = { key: 'core.studio-assistant', version: 1 };
+
 describe('#31 agent run record', () => {
   it('stores the run and its events in order, and replays them after a seq', async () => {
-    const run = await startAgentRun({ userId: 7, trigger: 'chat', chatSessionId: 3 });
+    const run = await startAgentRun({ agent: TEST_AGENT, userId: 7, trigger: 'chat', chatSessionId: 3 });
     const seen: AgentRunStreamItem[] = [];
     subscribeAgentRun(run.runId, (item) => seen.push(item));
 
@@ -64,7 +101,7 @@ describe('#31 agent run record', () => {
   });
 
   it('lets only the starting user stop a run, which fires its abort signal', async () => {
-    const run = await startAgentRun({ userId: 7, trigger: 'chat', chatSessionId: 4 });
+    const run = await startAgentRun({ agent: TEST_AGENT, userId: 7, trigger: 'chat', chatSessionId: 4 });
     expect(await stopAgentRun(run.runId, 8)).toBe('not_found');
     expect(run.signal.aborted).toBe(false);
     expect(await stopAgentRun(run.runId, 7)).toBe('stopped');
@@ -89,7 +126,7 @@ describe('#31 agent run record', () => {
   });
 
   it('stores only the small fields of a very large event', async () => {
-    const run = await startAgentRun({ userId: 7, trigger: 'job' });
+    const run = await startAgentRun({ agent: TEST_AGENT, userId: 7, trigger: 'job' });
     void run.publish({ type: 'tool_result', toolCallId: 'c1', result: 'x'.repeat(100_000) });
     await run.end('completed');
     const [stored] = await listAgentRunEvents(run.runId, 1);
@@ -108,7 +145,7 @@ describe('#31 agent run record', () => {
     });
 
     it('saves a paused run, lets one process claim it back, and streams the status changes', async () => {
-      const run = await startAgentRun({ userId: 7, trigger: 'chat' });
+      const run = await startAgentRun({ agent: TEST_AGENT, userId: 7, trigger: 'chat' });
       await run.pause(state());
       expect(await readAgentRun(run.runId)).toMatchObject({ status: 'waiting_approval' });
       expect(await listWaitingAgentRuns(7)).toEqual([{ runId: run.runId, resumeState: state() }]);
@@ -137,7 +174,7 @@ describe('#31 agent run record', () => {
         store: { open: async () => 'r', decide: async () => undefined, close: async (recordId) => { closed.push(recordId); } },
         secret: Buffer.from('s'),
       });
-      const run = await startAgentRun({ userId: 7, trigger: 'chat' });
+      const run = await startAgentRun({ agent: TEST_AGENT, userId: 7, trigger: 'chat' });
       await run.pause(state());
       expect(await stopAgentRun(run.runId, 8)).toBe('not_found');
       expect(await stopAgentRun(run.runId, 7)).toBe('stopped');

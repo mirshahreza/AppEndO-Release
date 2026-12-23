@@ -129,7 +129,7 @@ export const AI_CAPABILITY_PACK_CATALOG: readonly AiCapabilityPack[] = [
     'Fetch canonical vibe-coding and project standards for the agent.',
     'p1',
     'book-open',
-    ['get_project_standards', 'get_operator_page_edit_locks', 'run_tests', 'verify_typecheck', 'run_command'],
+    ['get_project_standards', 'get_base_component_guide', 'get_sandbox_reference', 'get_operator_page_edit_locks', 'run_tests', 'verify_typecheck', 'run_command'],
     { defaultEnabled: true },
   ),
   pack(
@@ -207,10 +207,10 @@ export const AI_CAPABILITY_PACK_CATALOG: readonly AiCapabilityPack[] = [
   pack(
     'appendo-openapi',
     'OpenAPI',
-    'Do things in the app by chat (find_operations, offer_form, run_operation), reuse verified answers to data questions (find_verified_queries), keep each user\'s own memory (remember_for_me, forget_for_me), search product help (search_help), and browse OpenAPI specs.',
+    'Do things in the app by chat (find_operations, offer_form, run_operation), do whole jobs an app package describes (find_skills, use_skill), propose work to do in the background (propose_background_task), reuse verified answers to data questions (find_verified_queries), keep each user\'s own memory (remember_for_me, forget_for_me), search product help (search_help), and browse OpenAPI specs.',
     'p1',
     'file-json',
-    ['find_operations', 'offer_form', 'run_operation', 'find_verified_queries', 'remember_for_me', 'forget_for_me', 'search_help', 'get_openapi_spec'],
+    ['find_operations', 'offer_form', 'run_operation', 'find_skills', 'use_skill', 'propose_background_task', 'find_verified_queries', 'remember_for_me', 'forget_for_me', 'search_help', 'get_openapi_spec'],
     { hasWriteTools: true, defaultEnabled: true },
   ),
   pack(

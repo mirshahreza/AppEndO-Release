@@ -152,17 +152,6 @@ Run `node scripts/ci/doc-0-inventory.mjs` to refresh. Dispositions: `scripts/ci/
 | `docs/how-to/data-sources/filter-sort-data-sources-grid.md` | keep | — | Task HowTos |
 | `docs/how-to/data-sources/test-all-data-sources.md` | keep | — | Task HowTos |
 | `docs/how-to/data-sources/test-data-source-connection.md` | keep | — | Task HowTos |
-| `docs/how-to/git/configure-git-preferences.md` | keep | — | Task HowTos |
-| `docs/how-to/git/connect-git-repository.md` | keep | — | Task HowTos |
-| `docs/how-to/git/create-branch.md` | keep | — | Task HowTos |
-| `docs/how-to/git/discard-local-changes.md` | keep | — | Task HowTos |
-| `docs/how-to/git/fetch-remote.md` | keep | — | Task HowTos |
-| `docs/how-to/git/pull-from-remote.md` | keep | — | Task HowTos |
-| `docs/how-to/git/push-to-remote.md` | keep | — | Task HowTos |
-| `docs/how-to/git/stage-and-commit-changes.md` | keep | — | Task HowTos |
-| `docs/how-to/git/switch-branch.md` | keep | — | Task HowTos |
-| `docs/how-to/git/view-diff.md` | keep | — | Task HowTos |
-| `docs/how-to/git/view-git-status.md` | keep | — | Task HowTos |
 | `docs/how-to/platform-portals/create-portal.md` | keep | — | Task HowTos |
 | `docs/how-to/platform-portals/delete-portal.md` | keep | — | Task HowTos |
 | `docs/how-to/platform-portals/edit-navigation.md` | keep | — | Task HowTos |
@@ -292,7 +281,6 @@ Run `node scripts/ci/doc-0-inventory.mjs` to refresh. Dispositions: `scripts/ci/
 | `docs/product/faq-user.md` | keep | — | User conceptual docs |
 | `docs/product/feature-list.md` | keep | — | User conceptual docs |
 | `docs/product/getting-started-admin.md` | keep | — | User conceptual docs |
-| `docs/product/git-workspace-user.md` | keep | — | User conceptual docs |
 | `docs/product/jobs-and-scheduler-user.md` | keep | — | User conceptual docs |
 | `docs/product/overview.md` | keep | — | User conceptual docs |
 | `docs/product/package-studio-user.md` | keep | — | User conceptual docs |

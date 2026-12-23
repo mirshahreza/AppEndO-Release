@@ -4,6 +4,7 @@ import {
   type ManagedFunctionOpenApiInput,
 } from '../../../shared/api/openapi/buildManagedFunctionOpenApi';
 import { openApiSpecService } from '../openApiSpec.service';
+import { canReachPackageRoute } from '../package-runtime/packageRouteAccess';
 import type { RouteAccessChecker } from './operationRegistry';
 import { normalizeRouteShape } from '../../../shared/api/contracts/api-catalog/routeShape';
 import { principalMayUseRawData } from '../../../shared/api/contracts/ai/rawDataAccess';
@@ -24,7 +25,8 @@ export const isRawDataRoutePath = (path: string): boolean => RAW_DATA_ROUTE_PATT
 
 /**
  * Same access rule the route's own guard applies to catalogued routes (Function Access Control on
- * the built-in or managed function). A route that is not catalogued falls back to admin only, like
+ * the built-in or managed function). A route of a package's server module follows the guards the
+ * package put in front of it (#203); any other route that is not catalogued is for admins only, like
  * `createBuiltInRouteGuard('ADMIN')`. The Express route is still the real gate (R1); this decides
  * only what EndO may see and attempt (R2).
  */
@@ -45,7 +47,7 @@ export const createRouteAccessChecker = (
   return async (route, principal: FunctionDocAccessPrincipal) => {
     if (isRawDataRoutePath(route.path) && !principalMayUseRawData(principal)) return false;
     const input = (await getIndex()).get(routeKey(route.method, route.path));
-    if (!input) return principal.isAdmin;
+    if (!input) return canReachPackageRoute(route, principal);
     return canAccessFunctionDoc(principal, input);
   };
 };

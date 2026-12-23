@@ -195,6 +195,24 @@
       }
     },
     {
+      "id": "confirm:src/features/endo/components/MyGrantsList.tsx",
+      "kind": "confirm",
+      "source": "src/features/endo/components/MyGrantsList.tsx",
+      "status": "open"
+    },
+    {
+      "id": "confirm:src/features/endo/components/MyProgramsList.tsx",
+      "kind": "confirm",
+      "source": "src/features/endo/components/MyProgramsList.tsx",
+      "status": "open"
+    },
+    {
+      "id": "confirm:src/features/endo/components/MyWorkList.tsx",
+      "kind": "confirm",
+      "source": "src/features/endo/components/MyWorkList.tsx",
+      "status": "open"
+    },
+    {
       "id": "confirm:src/features/jobs/components/JobCancelModal.tsx",
       "kind": "confirm",
       "source": "src/features/jobs/components/JobCancelModal.tsx",
@@ -433,6 +451,12 @@
         "rubricVersion": 1,
         "date": "2026-12-21"
       }
+    },
+    {
+      "id": "confirm:src/features/settings/components/mcpServers/McpClientsList.tsx",
+      "kind": "confirm",
+      "source": "src/features/settings/components/mcpServers/McpClientsList.tsx",
+      "status": "open"
     },
     {
       "id": "confirm:src/features/settings/components/mcpServers/McpServerDeleteModal.tsx",
@@ -990,22 +1014,6 @@
           "desktop": "workspace/ui-review/screenshots/dlg-app-r5-us-2.png",
           "phone": "workspace/ui-review/screenshots/dlg-app-r5-phone-2.png",
           "ir": "workspace/ui-review/screenshots/dlg-app-r5-ir-2.png"
-        },
-        "critic": "STOP",
-        "rubricVersion": 1,
-        "date": "2026-12-21"
-      }
-    },
-    {
-      "id": "dialog:src/features/api-talk/ApiTalkModals.tsx",
-      "kind": "dialog",
-      "source": "src/features/api-talk/ApiTalkModals.tsx",
-      "status": "passed",
-      "evidence": {
-        "screenshots": {
-          "desktop": "workspace/ui-review/screenshots/dlg-rest-r4-us-1.png",
-          "phone": "workspace/ui-review/screenshots/dlg-rest-r4-phone-1.png",
-          "ir": "workspace/ui-review/screenshots/dlg-rest-r4-ir-1.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,
@@ -1765,6 +1773,18 @@
       }
     },
     {
+      "id": "dialog:src/features/endo/components/MyDocumentsDialog.tsx",
+      "kind": "dialog",
+      "source": "src/features/endo/components/MyDocumentsDialog.tsx",
+      "status": "open"
+    },
+    {
+      "id": "dialog:src/features/endo/components/MyGrantsDialog.tsx",
+      "kind": "dialog",
+      "source": "src/features/endo/components/MyGrantsDialog.tsx",
+      "status": "open"
+    },
+    {
       "id": "dialog:src/features/feedback/components/FeedbackInboxFocusPanel.tsx",
       "kind": "dialog",
       "source": "src/features/feedback/components/FeedbackInboxFocusPanel.tsx",
@@ -2373,6 +2393,12 @@
       }
     },
     {
+      "id": "dialog:src/features/settings/components/aiModels/AiAgentFormModal.tsx",
+      "kind": "dialog",
+      "source": "src/features/settings/components/aiModels/AiAgentFormModal.tsx",
+      "status": "open"
+    },
+    {
       "id": "dialog:src/features/settings/components/aiModels/AiAgentPreferencesModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/aiModels/AiAgentPreferencesModal.tsx",
@@ -2387,6 +2413,24 @@
         "rubricVersion": 1,
         "date": "2026-12-21"
       }
+    },
+    {
+      "id": "dialog:src/features/settings/components/aiModels/AiAgentRunsModal.tsx",
+      "kind": "dialog",
+      "source": "src/features/settings/components/aiModels/AiAgentRunsModal.tsx",
+      "status": "open"
+    },
+    {
+      "id": "dialog:src/features/settings/components/aiModels/AiAgentsModal.tsx",
+      "kind": "dialog",
+      "source": "src/features/settings/components/aiModels/AiAgentsModal.tsx",
+      "status": "open"
+    },
+    {
+      "id": "dialog:src/features/settings/components/aiModels/AiBackgroundWorkModal.tsx",
+      "kind": "dialog",
+      "source": "src/features/settings/components/aiModels/AiBackgroundWorkModal.tsx",
+      "status": "open"
     },
     {
       "id": "dialog:src/features/settings/components/aiModels/AiBudgetsModal.tsx",
@@ -2435,6 +2479,12 @@
         "rubricVersion": 1,
         "date": "2026-12-21"
       }
+    },
+    {
+      "id": "dialog:src/features/settings/components/aiModels/AiEmergencyStopModal.tsx",
+      "kind": "dialog",
+      "source": "src/features/settings/components/aiModels/AiEmergencyStopModal.tsx",
+      "status": "open"
     },
     {
       "id": "dialog:src/features/settings/components/aiModels/AiModelFormModal.tsx",
@@ -3496,24 +3546,6 @@
           "ir": "workspace/ui-review/screenshots/dashboard/dashboard-r3-1207-ir-home.png",
           "dim": "workspace/ui-review/screenshots/color-modes/home-dim.png",
           "dark": "workspace/ui-review/screenshots/color-modes/home-dark.png"
-        },
-        "critic": "STOP",
-        "rubricVersion": 1,
-        "date": "2026-12-20"
-      }
-    },
-    {
-      "id": "route:/studio/api-talk",
-      "kind": "route",
-      "source": "src/config/platform-registry/route-bindings/64.json",
-      "pageKey": "api-talk",
-      "route": "/studio/api-talk",
-      "status": "passed",
-      "evidence": {
-        "screenshots": {
-          "desktop": "workspace/ui-review/screenshots/api-talk/api-talk-r3-1207-response.png",
-          "phone": "workspace/ui-review/screenshots/api-talk/api-talk-r2-375-empty.png",
-          "ir": "workspace/ui-review/screenshots/api-talk/api-talk-r3-1207-ir-response.png"
         },
         "critic": "STOP",
         "rubricVersion": 1,

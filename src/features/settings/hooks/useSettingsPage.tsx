@@ -19,6 +19,7 @@ import { useWebFontsSection } from '../components/webFonts/useWebFontsSection';
 import { useCacheSettingsSection } from '../components/cache/useCacheSettingsSection';
 import { useFeedbackSettingsSection } from '../components/feedback/useFeedbackSettingsSection';
 import { useRouteLoadingSettingsSection } from '../components/routeLoading/useRouteLoadingSettingsSection';
+import { useStudioToolsSettingsSection } from '../components/studioTools/useStudioToolsSettingsSection';
 import { usePerformanceSettingsSection } from '../components/performance/usePerformanceSettingsSection';
 import { useEuaAssistSection } from '../components/euaAssist/useEuaAssistSection';
 import {
@@ -52,6 +53,7 @@ export function useSettingsPage() {
   const cacheSettings = useCacheSettingsSection({ enabled: activeSection === 'cache' });
   const feedbackSettings = useFeedbackSettingsSection({ enabled: activeSection === 'feedback' });
   const routeLoadingSettings = useRouteLoadingSettingsSection({ enabled: activeSection === 'route-loading' });
+  const studioToolsSettings = useStudioToolsSettingsSection({ enabled: activeSection === 'studio-tools' });
   const performanceSettings = usePerformanceSettingsSection({ enabled: activeSection === 'performance' });
 
   useEffect(() => {
@@ -119,6 +121,8 @@ export function useSettingsPage() {
         ? feedbackSettings.isDirty
       : activeSection === 'route-loading'
         ? routeLoadingSettings.isDirty
+      : activeSection === 'studio-tools'
+        ? studioToolsSettings.isDirty
       : activeSection === 'performance'
         ? performanceSettings.isDirty
       : activeSection === 'cultures'
@@ -137,6 +141,8 @@ export function useSettingsPage() {
         ? feedbackSettings.isSaving
       : activeSection === 'route-loading'
         ? routeLoadingSettings.isSaving
+      : activeSection === 'studio-tools'
+        ? studioToolsSettings.isSaving
       : activeSection === 'performance'
         ? performanceSettings.isSaving
       : activeSection === 'cultures'
@@ -219,6 +225,11 @@ export function useSettingsPage() {
       return;
     }
 
+    if (activeSection === 'studio-tools') {
+      await studioToolsSettings.handleSave();
+      return;
+    }
+
     if (activeSection === 'performance') {
       setSaveStatus('saving');
       try {
@@ -260,7 +271,7 @@ export function useSettingsPage() {
       console.error('Failed to save settings:', err);
       setSaveStatus('error');
     }
-  }, [activeSection, aiModels, cacheSettings, cultures, draftSettings, feedbackSettings, performanceSettings, profileFields, routeLoadingSettings, saveMutation, sessionContext]);
+  }, [activeSection, aiModels, cacheSettings, cultures, draftSettings, feedbackSettings, performanceSettings, profileFields, routeLoadingSettings, saveMutation, sessionContext, studioToolsSettings]);
 
   const discardDraft = useCallback(() => {
     setDraftSettings(settings);
@@ -283,6 +294,7 @@ export function useSettingsPage() {
     cacheSettings,
     feedbackSettings,
     routeLoadingSettings,
+    studioToolsSettings,
     performanceSettings,
     isLoading,
     saveStatus,

@@ -34,7 +34,7 @@ describe('UiTreeSelect', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Department' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Expand' })[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'Engineering' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Engineering' }));
 
     expect(onChange).toHaveBeenCalledWith('eng');
     await waitFor(() => {
@@ -65,7 +65,7 @@ describe('UiTreeSelect', () => {
 
     await waitFor(() => {
       expect(onLoadChildren).toHaveBeenCalledWith('root');
-      expect(screen.getByRole('button', { name: 'Lazy child' })).toBeTruthy();
+      expect(screen.getByRole('option', { name: 'Lazy child' })).toBeTruthy();
     });
   });
 
@@ -102,7 +102,7 @@ describe('UiTreeSelect', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Browse root in larger window' }));
 
     expect(screen.getByRole('dialog', { name: 'Browse departments' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Partners' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Partners' }));
 
     expect(onChange).toHaveBeenCalledWith('partners');
     await waitFor(() => {

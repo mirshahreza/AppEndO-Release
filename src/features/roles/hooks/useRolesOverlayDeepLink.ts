@@ -9,6 +9,8 @@ import {
 } from '../lib/rolesWorkspaceOverlay';
 
 type Args = {
+  /** False while the roles load, so a link that names a role waits for it. */
+  enabled: boolean;
   roles: RoleRecord[];
   showCreateModal: boolean;
   openCreateModal: () => void;
@@ -77,5 +79,5 @@ export function useRolesOverlayDeepLink(args: Args): void {
     }
   }, [args, findRole]);
 
-  useWorkspaceOverlayDeepLink({ enabled: true, activeToken, openFromUrl });
+  useWorkspaceOverlayDeepLink({ enabled: args.enabled, activeToken, openFromUrl });
 }

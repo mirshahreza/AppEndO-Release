@@ -6,7 +6,10 @@ import {
   validateManifest,
   normalizeArtifactManifestForValidation,
   type AnyPackageManifest,
+  type PackageManifest,
 } from '../../../core/packages/PackageManifestValidator';
+import { readPackageSkillQuality } from '../../../core/packages/packageAgentContent';
+import { readPackageZipTextEntry } from './packageWorkspaceAssetInstall.service';
 import { readPackageIndex } from '../../../core/packages/PackageFileStore';
 import { conflictMessages } from '../../domain/package-domain/conflictDetection';
 import { parseManifestFile, resolveVersionForInstall } from '../../domain/package-domain/manifestRepository';
@@ -21,10 +24,6 @@ import type {
   PackageInstallPreview,
   PackageInstallPreviewRequest,
 } from '../../../shared/api/contracts/package/artifactPreview';
-import {
-  platformPackageCatalogDisplayName,
-  platformPackageCatalogId,
-} from '../../../config/platformPackageCatalogPresentation';
 import {
   packageArtifactSizeLimitError,
 } from '../../../core/packages/packageArtifactLimits';
@@ -58,6 +57,7 @@ function buildPluginInstallPreview(
   packageId: string,
   version: string,
   manifest: AnyPackageManifest,
+  readEntry: (entry: string) => string | null,
   options: InstallPackageOptions = {},
 ): PackageInstallPreview {
   const registry = createPackageRegistryService();
@@ -87,20 +87,19 @@ function buildPluginInstallPreview(
     blockReason = 'Install blocked due to object conflicts.';
   }
 
-  const catalogPackageId = platformPackageCatalogId(packageId);
-  const catalogDisplayName = platformPackageCatalogDisplayName(packageId, manifest.name);
   return {
     schema: 'package-install-preview',
     schemaVersion: '1.0.0',
     artifactType: 'package',
-    packageId: catalogPackageId,
+    packageId,
     version,
-    displayName: catalogDisplayName,
+    displayName: manifest.name,
     pluginKind: isVerticalAppManifest(manifest) ? 'vertical-app' : 'extension',
     manifest: manifest as unknown as Record<string, unknown>,
     conflicts: mapConflictItems(conflicts, denied),
     dependencyIssues: dependencyFailure?.details ?? [],
     effectivePolicy: policy,
+    skillQuality: isVerticalAppManifest(manifest) ? [] : readPackageSkillQuality(packageId, manifest as PackageManifest, readEntry),
     installBlocked,
     blockReason,
   };
@@ -126,7 +125,7 @@ export function previewPluginInstall(
 
   return {
     ok: true,
-    preview: buildPluginInstallPreview(packageId, selected.version, manifest, {
+    preview: buildPluginInstallPreview(packageId, selected.version, manifest, (entry) => readPackageZipTextEntry(packageId, selected.version, entry), {
       version: selected.version,
       targetDataSource: request.targetDataSource,
       overridePolicy: request.overridePolicy,
@@ -238,10 +237,8 @@ export function previewZipImport(
     };
   }
 
-  const { id: rawPackageId, version, name } = parsed.manifest;
-  const duplicateVersion = packageVersionExists(rawPackageId, version);
-  const packageId = platformPackageCatalogId(rawPackageId);
-  const displayName = platformPackageCatalogDisplayName(rawPackageId, name);
+  const { id: packageId, version, name: displayName } = parsed.manifest;
+  const duplicateVersion = packageVersionExists(packageId, version);
 
   return {
     ...base,
@@ -254,7 +251,9 @@ export function previewZipImport(
     validationErrors: duplicateVersion
       ? [`Package "${packageId}" version "${version}" already exists on this node.`]
       : [],
-    installPreview: buildPluginInstallPreview(rawPackageId, version, parsed.manifest, options),
+    installPreview: buildPluginInstallPreview(
+      packageId, version, parsed.manifest, (entry) => zip.getEntry(entry)?.getData().toString('utf8') ?? null, options,
+    ),
   };
 }
 

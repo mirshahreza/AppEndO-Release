@@ -133,6 +133,8 @@ const normalizeFeedbackPolicy = (value: unknown): PlatformFeedbackPolicy => {
       : asNumber(raw.retentionDays, DEFAULT_PLATFORM_FEEDBACK_POLICY.retentionDays ?? 365),
     notifyAdminOnNew: asBoolean(raw.notifyAdminOnNew, DEFAULT_PLATFORM_FEEDBACK_POLICY.notifyAdminOnNew),
     showOnDashboard: asBoolean(raw.showOnDashboard, DEFAULT_PLATFORM_FEEDBACK_POLICY.showOnDashboard),
+    showCommentAdd: asBoolean(raw.showCommentAdd, DEFAULT_PLATFORM_FEEDBACK_POLICY.showCommentAdd),
+    showCommentList: asBoolean(raw.showCommentList, DEFAULT_PLATFORM_FEEDBACK_POLICY.showCommentList),
     dashboardPreviewLimit: asNumber(
       raw.dashboardPreviewLimit,
       DEFAULT_PLATFORM_FEEDBACK_POLICY.dashboardPreviewLimit,

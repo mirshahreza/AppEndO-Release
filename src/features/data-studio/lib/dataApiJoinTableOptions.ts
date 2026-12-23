@@ -71,7 +71,8 @@ export const buildJoinTableOptions = (
     });
   }
 
-  return options;
+  const [baseInfo, ...tables] = options;
+  return [baseInfo, ...tables.sort((left, right) => left.label.localeCompare(right.label))];
 };
 
 export const resolveEdgeModelPrimaryKeyColumn = (model: EdgeModelDefinition): string => {

@@ -6,6 +6,10 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
+import {
+  registerClientVerticalExtension,
+  resetClientVerticalExtensionsForTests,
+} from '../../../../app/platform/clientVerticalExtension';
 import { navigationGuardRegistry } from '../../../lib/navigationGuardRegistry';
 import { ShellRouteEnter } from '../ShellRouteEnter';
 import { ShellRevealProvider } from '../ShellRevealContext';
@@ -29,8 +33,27 @@ const ShellNavigateTestProviders: React.FC<{ children: React.ReactNode }> = ({ c
 
 afterEach(() => {
   resetShellNavigationPendingForTests();
+  resetClientVerticalExtensionsForTests();
   cleanup();
 });
+
+/** Soft navigation comes from the installed package, so the test registers one. */
+function registerSoftNavigationPackage() {
+  const isPortalPath = (pathname: string) => pathname.startsWith('/iq/private-vertical/');
+  const isRecordDetailPath = (pathname: string) => isPortalPath(pathname) && pathname.includes('/view/');
+  registerClientVerticalExtension({
+    softNavigation: {
+      isPortalPath,
+      isPortalListPath: (pathname) => isPortalPath(pathname) && !isRecordDetailPath(pathname),
+      isRecordDetailPath,
+      isPortalSoftNavigation: (from, to) => isPortalPath(from) && isPortalPath(to),
+      isRecordDetailSoftNavigation: (from, to) => isRecordDetailPath(from) && isRecordDetailPath(to),
+      resolveOutletKey: () => null,
+      resolveFormattedRevealResetKey: () => null,
+      shouldWarmParallelBundles: () => false,
+    },
+  });
+}
 
 describe('shellNavigationPending', () => {
   it('stores the destination path for a real in-shell jump', () => {
@@ -46,6 +69,7 @@ describe('shellNavigationPending', () => {
   });
 
   it('ignores member dossier section soft-nav', () => {
+    registerSoftNavigationPackage();
     beginShellNavigationPending(
       '/iq/private-vertical/members-all/view/42/files',
       '/iq/private-vertical/members-all/view/42/kasb',
@@ -55,6 +79,7 @@ describe('shellNavigationPending', () => {
   });
 
   it('ignores private-vertical portal sidebar jumps', () => {
+    registerSoftNavigationPackage();
     beginShellNavigationPending('/iq/private-vertical/members-all', '/iq/private-vertical/members-regular');
     render(<PendingProbe />);
     expect(screen.getByTestId('pending').textContent).toBe('');

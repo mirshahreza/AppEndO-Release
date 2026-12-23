@@ -37,7 +37,7 @@ export const createScheduledTaskGridColumns = (
     getFilterValue: (row) => row.name,
     renderCell: (row) => (
       <div className="flex flex-col">
-        <span className="font-medium text-slate-800">{row.name}</span>
+        <span className="font-semibold text-slate-800">{row.name}</span>
         {row.functionMissing ? (
           <span className="text-xs text-amber-600">{t('grid.hint.functionMissing')}</span>
         ) : null}

@@ -53,6 +53,18 @@ export const CONTROL_PLANE_TABLE_CONSTRAINTS: Readonly<Record<string, ControlPla
       },
     ],
   },
+  base_ai_agent_overrides: {
+    indexes: [
+      { name: 'uq_ai_agent_overrides_target', columns: ['target_kind', 'target_key'], unique: true },
+    ],
+    foreignKeys: [],
+  },
+  base_ai_agent_stops: {
+    indexes: [
+      { name: 'uq_ai_agent_stops_target', columns: ['scope', 'target_key'], unique: true },
+    ],
+    foreignKeys: [],
+  },
   base_ai_agent_runs: {
     indexes: [
       { name: 'uq_ai_agent_runs_run_key', columns: ['run_key'], unique: true },
@@ -132,6 +144,107 @@ export const CONTROL_PLANE_TABLE_CONSTRAINTS: Readonly<Record<string, ControlPla
       { name: 'idx_ai_usage_run_key', columns: ['run_key'], unique: false },
     ],
     foreignKeys: [],
+  },
+  base_ai_delegated_grants: {
+    indexes: [
+      { name: 'uq_ai_delegated_grants_grant_key', columns: ['grant_key'], unique: true },
+      { name: 'idx_ai_delegated_grants_owner_created', columns: ['owner_user_id', 'created_at DESC'], unique: false },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_ai_delegated_grants_owner_user_id_fkey',
+        columns: ['owner_user_id'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'CASCADE',
+        onUpdate: 'NO ACTION',
+      },
+    ],
+  },
+  base_ai_mcp_clients: {
+    indexes: [
+      { name: 'uq_ai_mcp_clients_client_key', columns: ['client_key'], unique: true },
+      { name: 'uq_ai_mcp_clients_key_hash', columns: ['key_hash'], unique: true },
+      { name: 'idx_ai_mcp_clients_owner_created', columns: ['owner_user_id', 'created_at DESC'], unique: false },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_ai_mcp_clients_owner_user_id_fkey',
+        columns: ['owner_user_id'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'CASCADE',
+        onUpdate: 'NO ACTION',
+      },
+    ],
+  },
+  base_ai_scheduled_actions: {
+    indexes: [
+      { name: 'uq_ai_scheduled_actions_action_key', columns: ['action_key'], unique: true },
+      { name: 'idx_ai_scheduled_actions_owner_created', columns: ['owner_user_id', 'created_at DESC'], unique: false },
+      { name: 'idx_ai_scheduled_actions_status_next', columns: ['status', 'next_run_at'], unique: false },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_ai_scheduled_actions_owner_user_id_fkey',
+        columns: ['owner_user_id'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'CASCADE',
+        onUpdate: 'NO ACTION',
+      },
+    ],
+  },
+  base_ai_scheduled_runs: {
+    indexes: [
+      { name: 'uq_ai_scheduled_runs_run_key', columns: ['run_key'], unique: true },
+      { name: 'uq_ai_scheduled_runs_action_slot', columns: ['action_id', 'slot_key'], unique: true },
+      { name: 'idx_ai_scheduled_runs_status_not_before', columns: ['status', 'not_before'], unique: false },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_ai_scheduled_runs_action_id_fkey',
+        columns: ['action_id'],
+        table: 'base_ai_scheduled_actions',
+        referencedColumns: ['id'],
+        onDelete: 'CASCADE',
+        onUpdate: 'NO ACTION',
+      },
+    ],
+  },
+  base_ai_workflow_steps: {
+    indexes: [
+      { name: 'uq_ai_workflow_steps_step_key', columns: ['step_key'], unique: true },
+      { name: 'uq_ai_workflow_steps_invocation', columns: ['invocation_id'], unique: true },
+      { name: 'idx_ai_workflow_steps_owner_status', columns: ['owner_user_id', 'status'], unique: false },
+      { name: 'idx_ai_workflow_steps_status_not_before', columns: ['status', 'not_before'], unique: false },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_ai_workflow_steps_owner_user_id_fkey',
+        columns: ['owner_user_id'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'CASCADE',
+        onUpdate: 'NO ACTION',
+      },
+    ],
+  },
+  base_documents: {
+    indexes: [
+      { name: 'uq_documents_document_key', columns: ['document_key'], unique: true },
+      { name: 'idx_documents_scope_owner', columns: ['scope', 'owner_user_id'], unique: false },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_documents_owner_user_id_fkey',
+        columns: ['owner_user_id'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'NO ACTION',
+        onUpdate: 'NO ACTION',
+      },
+    ],
   },
   base_ai_user_memories: {
     indexes: [

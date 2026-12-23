@@ -8,7 +8,7 @@ const loc = (pathname: string, search = '') => ({ pathname, search });
 
 describe('login brands the portal the user came from (#318)', () => {
   it('uses the relative return path on /login', () => {
-    expect(brandPathnameForLocation(loc('/login', '?return=%2Fiq%2FverticalProduct%2F'))).toBe('/iq/private-vertical/');
+    expect(brandPathnameForLocation(loc('/login', '?return=%2Fiq%2Fprivate-vertical%2F'))).toBe('/iq/private-vertical/');
     expect(guessPortalSegmentFromPathname(brandPathnameForLocation(loc('/login', '?return=/iq/private-vertical/members?x=1')))).toBe('private-vertical');
   });
 
@@ -31,7 +31,7 @@ describe('login brands the portal the user came from (#318)', () => {
       vm.runInNewContext(script as string, { window, location: { pathname, search }, URLSearchParams });
       return window.__appendoBootPath;
     };
-    expect(run('/login', '?return=%2Fiq%2FverticalProduct%2F')).toBe('/iq/private-vertical/');
+    expect(run('/login', '?return=%2Fiq%2Fprivate-vertical%2F')).toBe('/iq/private-vertical/');
     expect(run('/login', '?return=//evil.example/')).toBe('/login');
     expect(run('/ir/home', '')).toBe('/ir/home');
     expect(html.indexOf('/* Boot path:')).toBeLessThan(html.indexOf('/* First paint — portal logo'));

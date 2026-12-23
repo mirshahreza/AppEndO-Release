@@ -149,3 +149,20 @@ describe('#31 decision 18 — resume with the arguments the user edited', () => 
     expect(sent).toContain('updated');
   });
 });
+
+describe('#203 the check before a run ends', () => {
+  it('sends the model on once with the reminder, then lets it end', async () => {
+    const { registry } = setup();
+    const { provider, chatWithTools } = pausingProvider();
+    chatWithTools.mockReset()
+      .mockResolvedValueOnce({ text: 'What should the note say?', toolCalls: [] })
+      .mockResolvedValue({ text: 'Saved.', toolCalls: [] });
+    const beforeFinish = vi.fn(() => 'You did not use: orders.save.');
+    const result = await new AgentOrchestrator({ provider, modelId: 'mock', toolRegistry: registry })
+      .run([{ role: 'user', content: 'save it' }], config({ beforeFinish }), collect([]));
+    expect(result.text).toContain('Saved.');
+    expect(beforeFinish).toHaveBeenCalledTimes(1);
+    expect(chatWithTools).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(chatWithTools.mock.calls[1]?.[0])).toContain('You did not use: orders.save.');
+  });
+});

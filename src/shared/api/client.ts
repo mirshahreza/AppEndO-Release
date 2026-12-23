@@ -143,7 +143,9 @@ export const formatApiErrorMessage = (error: unknown): string => {
     : error.statusText || 'Network error';
 
   if (error.isParseError) {
-    const preview = error.bodySnippet ? ` Response preview: ${error.bodySnippet}` : '';
+    // An HTML error page (stack trace, server paths) is noise to the person reading the message.
+    const isHtml = /^\s*<(?:!doctype|html)/i.test(error.bodySnippet);
+    const preview = error.bodySnippet && !isHtml ? ` Response preview: ${error.bodySnippet}` : '';
     const looksLikeViteIndex = /<!doctype html/i.test(error.bodySnippet)
       || error.bodySnippet.includes('/@vite/client')
       || error.bodySnippet.includes('/@react-refresh');

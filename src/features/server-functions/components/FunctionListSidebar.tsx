@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Braces, RefreshCw, Plus, Unplug, X } from 'lucide-react';
+import { BookOpen, Braces, RefreshCw, Plus, Terminal, Unplug, X } from 'lucide-react';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { columnCommonKey } from '../../../core/culture/translations/cultureKeyHelpers';
 import {
@@ -103,6 +103,7 @@ type FunctionListSidebarProps = {
   onConfigureSettings: (fn: ServerFunctionItem) => void;
   onDeleteFunction: (id: string) => void;
   onOpenUnusedFunctions?: () => void;
+  onOpenDevReference?: () => void;
   isFunctionActionBusy?: boolean;
 };
 
@@ -126,6 +127,7 @@ export const FunctionListSidebar: React.FC<FunctionListSidebarProps> = ({
   onConfigureSettings,
   onDeleteFunction,
   onOpenUnusedFunctions,
+  onOpenDevReference,
   isFunctionActionBusy = false,
 }) => {
   const t = useCultureT();
@@ -198,6 +200,15 @@ export const FunctionListSidebar: React.FC<FunctionListSidebarProps> = ({
       priority: 'always',
       onClick: onCreateScript,
     },
+    ...(onOpenDevReference
+      ? [{
+        id: 'server-functions-dev-reference',
+        label: t('nav.dev-reference'),
+        icon: <Terminal className="h-3.5 w-3.5" aria-hidden="true" />,
+        intent: 'secondary' as const,
+        onClick: onOpenDevReference,
+      }]
+      : []),
     ...(onOpenUnusedFunctions
       ? [{
         id: 'server-functions-unused',

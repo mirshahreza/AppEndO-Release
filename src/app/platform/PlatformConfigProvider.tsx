@@ -21,6 +21,8 @@ import {
   getShellByKey,
   resolveExperienceMountForPathname,
 } from './platformConfigHelpers';
+import { hideClosedBuilderPages } from './closedBuilderPages';
+import { normalizePlatformStudioToolsConfig } from '../../shared/api/contracts/studioTools/config';
 import { rememberCulturePackIds } from './cultureMountSessionCache';
 import { resolveStudioPageKeyForNavigation } from './resolveStudioPageKeyForNavigation';
 import { resolvePortalShellFromPathname } from './PortalUrlResolver';
@@ -202,9 +204,14 @@ export const PlatformConfigProvider: React.FC<{ children: React.ReactNode }> = (
 
     primePortalBrandCacheFromShells(bootPayload.runtimeConfig.shells);
 
+    const config = hideClosedBuilderPages(
+      bootPayload.runtimeConfig,
+      normalizePlatformStudioToolsConfig(bootPayload.studioTools),
+    );
+
     return {
-      config: bootPayload.runtimeConfig,
-      version: bootPayload.runtimeConfig.version,
+      config,
+      version: config.version,
       enabledCulturePackIds: stableCulturePackIdsRef.current,
       refetch: async () => {
         await refetch();

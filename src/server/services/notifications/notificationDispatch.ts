@@ -10,6 +10,7 @@ import {
   mergeDispatchMetadata,
   newMessageDispatchCorrelationId,
 } from './userMessageDispatch.service';
+import { publishUserEvent } from './userEvents';
 import { PLATFORM_CHANNEL_KEY } from '../../../shared/api/contracts/messaging/constants';
 import { messagingChannelKey, splitMessagingChannelKey } from '../../../shared/api/contracts/messaging/normalizers';
 import type { MessagingChannelKey, MessagingChannelSendResult } from '../../../shared/api/contracts/messaging/types';
@@ -103,6 +104,7 @@ const ledgerBase = (input: NotificationDispatchInput, correlationId: string) => 
  */
 export async function dispatchNotification(input: NotificationDispatchInput): Promise<void> {
   const correlationId = newMessageDispatchCorrelationId();
+  publishUserEvent({ id: correlationId, userId: input.userId, type: input.eventType, title: input.title, body: input.body });
   const preference = await getUserNotificationPreference(input.userId, input.eventType);
   const emailChannel = preference?.channel === 'EMAIL' ? defaultEmailChannel() : null;
   const digest = preference?.digest ?? false;

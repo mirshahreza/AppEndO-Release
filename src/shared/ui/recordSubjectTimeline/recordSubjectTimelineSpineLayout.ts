@@ -1,11 +1,27 @@
+import type { CultureCalendarId } from '../../api/contracts/systemExtensions/types';
+
 export type RecordSubjectTimelineDirection = 'newestFirst' | 'oldestFirst';
 
-export function parseRecordSubjectTimelineYear(occurredAt: string): number | null {
+const YEAR_CALENDAR: Partial<Record<CultureCalendarId, string>> = {
+  jalali: 'persian',
+  hijri: 'islamic-umalqura',
+  hebrew: 'hebrew',
+};
+
+/** Year of the event in the calendar the culture shows its dates in. */
+export function parseRecordSubjectTimelineYear(occurredAt: string, calendar: CultureCalendarId = 'gregorian'): number | null {
   const ms = Date.parse(occurredAt);
   if (!Number.isFinite(ms)) {
     return null;
   }
-  return new Date(ms).getUTCFullYear();
+  const intlCalendar = YEAR_CALENDAR[calendar];
+  if (!intlCalendar) {
+    return new Date(ms).getUTCFullYear();
+  }
+  const year = new Intl.DateTimeFormat(`en-u-ca-${intlCalendar}`, { year: 'numeric', timeZone: 'UTC' })
+    .formatToParts(ms)
+    .find((part) => part.type === 'year');
+  return year ? Number(year.value) : null;
 }
 
 export type RecordSubjectTimelineSpineRow<TEvent extends { occurredAt: string }> =
@@ -24,12 +40,13 @@ export function orderRecordSubjectTimelineEvents<TEvent extends { occurredAt: st
 
 function resolveRecordSubjectTimelineYearDividerYears(
   events: ReadonlyArray<Pick<{ occurredAt: string }, 'occurredAt'>>,
+  calendar: CultureCalendarId | undefined,
 ): number[] {
   const years: number[] = [];
   let lastYear: number | null = null;
 
   events.forEach((event) => {
-    const year = parseRecordSubjectTimelineYear(event.occurredAt);
+    const year = parseRecordSubjectTimelineYear(event.occurredAt, calendar);
     if (year === null) {
       return;
     }
@@ -61,6 +78,8 @@ function assertRecordSubjectTimelineYearDividerOrder(
 export type BuildRecordSubjectTimelineSpineRowsOptions = {
   /** When true, `events` are already in on-screen order (parent handles direction toggles). */
   preserveEventOrder?: boolean;
+  /** Calendar of the year dividers. Default Gregorian. */
+  calendar?: CultureCalendarId;
 };
 
 /** Year divider rows + event rows in on-screen timeline order. */
@@ -69,10 +88,11 @@ export function buildRecordSubjectTimelineSpineRows<TEvent extends { occurredAt:
   direction: RecordSubjectTimelineDirection,
   options?: BuildRecordSubjectTimelineSpineRowsOptions,
 ): RecordSubjectTimelineSpineRow<TEvent>[] {
+  const calendar = options?.calendar;
   const ordered = options?.preserveEventOrder
     ? [...events]
     : orderRecordSubjectTimelineEvents([...events], direction);
-  const dividerYears = resolveRecordSubjectTimelineYearDividerYears(ordered);
+  const dividerYears = resolveRecordSubjectTimelineYearDividerYears(ordered, calendar);
   assertRecordSubjectTimelineYearDividerOrder(dividerYears, direction);
 
   const rows: RecordSubjectTimelineSpineRow<TEvent>[] = [];
@@ -80,7 +100,7 @@ export function buildRecordSubjectTimelineSpineRows<TEvent extends { occurredAt:
   let dividerSequence = 0;
 
   ordered.forEach((event, eventIndex) => {
-    const year = parseRecordSubjectTimelineYear(event.occurredAt);
+    const year = parseRecordSubjectTimelineYear(event.occurredAt, calendar);
     if (year !== null && (lastYear === null || year !== lastYear)) {
       rows.push({
         kind: 'year',

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { Component as ComponentIcon } from 'lucide-react';
 import {
   canInsertPaletteItemWithAutoWrap,
@@ -18,9 +19,9 @@ import {
 } from '../../../../shared/ui';
 import {
   buildToolboxGroupedPalette,
-  DESIGNER_TOOLBOX_GROUP_LABELS,
 } from '../../utils/designerToolboxGroups';
 import { filterAndRankToolboxPalette } from '../../utils/designerToolboxSearch';
+import { translateToolboxItem } from '../../utils/translateToolboxItem';
 import { resolvePaletteIconComponent } from '../../utils/paletteIcons';
 import {
   beginLiveDesignerExternalDrag,
@@ -48,13 +49,14 @@ export const LiveDesignerToolboxPanel = React.forwardRef<FloatingPanelShellHandl
   insertParentId,
   onInsertItem,
 }, ref) => {
+  const t = useOptionalCultureT();
   const [search, setSearch] = React.useState('');
   const [expandedSections, setExpandedSections] = React.useState<Set<string>>(() => new Set());
   const parentNode = document.nodes[insertParentId] ?? document.nodes[document.rootNodeId];
 
   const catalog = React.useMemo(
-    () => buildPublicToolboxFromCatalog(getDesignerPaletteCatalog()),
-    [],
+    () => buildPublicToolboxFromCatalog(getDesignerPaletteCatalog()).map((item) => translateToolboxItem(item, t)),
+    [t],
   );
 
   const clickInsertableIds = React.useMemo(() => {
@@ -157,12 +159,12 @@ export const LiveDesignerToolboxPanel = React.forwardRef<FloatingPanelShellHandl
       showCloseButton={false}
       enableMinimize
       dragFromHeaderOnly
-      title="Toolbox"
+      title={t('designer.toolbox.title')}
       titleIcon={<ComponentIcon className="h-3.5 w-3.5 text-violet-600" />}
       searchValue={search}
       onSearchChange={setSearch}
-      searchPlaceholder="toolbox…"
-      searchAriaLabel="Search toolbox"
+      searchPlaceholder={t('designer.toolbox.searchPlaceholder')}
+      searchAriaLabel={t('designer.toolbox.searchAria')}
       colorSource="tone"
       tone="violet"
       className={LIVE_DESIGNER_TOOLBOX_BODY_CLASS}
@@ -181,7 +183,7 @@ export const LiveDesignerToolboxPanel = React.forwardRef<FloatingPanelShellHandl
       {isSearching ? (
         filtered.length === 0 ? (
           <ToolboxPanelEmptyState>
-            No toolbox items match “{search.trim()}”.
+            {t('designer.toolbox.noMatch')}
           </ToolboxPanelEmptyState>
         ) : (
           <ToolboxPanelScrollBody>
@@ -190,7 +192,7 @@ export const LiveDesignerToolboxPanel = React.forwardRef<FloatingPanelShellHandl
         )
       ) : grouped.length === 0 ? (
         <ToolboxPanelEmptyState>
-          No components are available.
+          {t('designer.toolbox.noMatch')}
         </ToolboxPanelEmptyState>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -198,7 +200,7 @@ export const LiveDesignerToolboxPanel = React.forwardRef<FloatingPanelShellHandl
             <ToolboxPanelSection
               key={group.category}
               id={group.category}
-              label={DESIGNER_TOOLBOX_GROUP_LABELS[group.category] ?? group.label}
+              label={t(`designer.toolbox.group.${group.category}`)}
               expanded={expandedSections.has(group.category)}
               onToggle={toggleSection}
               className={LIVE_DESIGNER_TOOLBOX_SECTION_CLASS}

@@ -13,7 +13,7 @@ Every Express route found under `src/server/routes` (issue #290). Rules: [`api-e
   server functions and Data API (edge API) routes whose access control is public. They are
   public only through those labels; their rate-limit group is inferred from the path.
 
-Totals: 814 routes, 52 public, 762 internal.
+Totals: 833 routes, 52 public, 781 internal.
 
 | Method | Path | Route check | Exposure | Rule | Group | File |
 |---|---|---|---|---|---|---|
@@ -41,6 +41,13 @@ Totals: 814 routes, 52 public, 762 internal.
 | GET | `/api/ai/agent/runs/:runId/stream` | session | internal |  |  | ai.routes.ts |
 | POST | `/api/ai/agent/stop` | session | internal |  |  | ai.routes.ts |
 | GET | `/api/ai/agent/traces/:sessionId` | session | internal |  |  | ai.routes.ts |
+| GET | `/api/ai/agents` | session | internal |  |  | ai-agents.routes.ts |
+| GET | `/api/ai/agents/runs` | session | internal |  |  | ai-agents.routes.ts |
+| GET | `/api/ai/agents/runs/:runId` | session | internal |  |  | ai-agents.routes.ts |
+| PUT | `/api/ai/agents/settings` | session | internal |  |  | ai-agents.routes.ts |
+| GET | `/api/ai/agents/stops` | session | internal |  |  | ai-agents.routes.ts |
+| POST | `/api/ai/agents/stops` | session | internal |  |  | ai-agents.routes.ts |
+| DELETE | `/api/ai/agents/stops/:id` | session | internal |  |  | ai-agents.routes.ts |
 | GET | `/api/ai/budgets` | session | internal |  |  | ai-cost.routes.ts |
 | PUT | `/api/ai/budgets` | session | internal |  |  | ai-cost.routes.ts |
 | POST | `/api/ai/chat` | session | internal |  |  | ai.routes.ts |
@@ -58,6 +65,8 @@ Totals: 814 routes, 52 public, 762 internal.
 | PUT | `/api/ai/default-capability-packs` | session | internal |  |  | ai.routes.ts |
 | POST | `/api/ai/files` | session | internal |  |  | ai.routes.ts |
 | GET | `/api/ai/files/:fileId` | session | internal |  |  | ai.routes.ts |
+| GET | `/api/ai/grants` | session | internal |  |  | my-grants.routes.ts |
+| POST | `/api/ai/grants/:id/revoke` | session | internal |  |  | my-grants.routes.ts |
 | PUT | `/api/ai/http` | session | internal |  |  | ai.routes.ts |
 | POST | `/api/ai/image/edit` | session | internal |  |  | ai.routes.ts |
 | PUT | `/api/ai/inbound-mcp` | session | internal |  |  | ai.routes.ts |
@@ -67,6 +76,8 @@ Totals: 814 routes, 52 public, 762 internal.
 | PUT | `/api/ai/mcp-access/resources/:resourceId/access-control` | session | internal |  |  | ai.routes.ts |
 | GET | `/api/ai/mcp-access/roles/:roleName` | session | internal |  |  | ai.routes.ts |
 | PUT | `/api/ai/mcp-access/roles/:roleName` | session | internal |  |  | ai.routes.ts |
+| GET | `/api/ai/mcp-clients` | session | internal |  |  | mcp-clients.routes.ts |
+| POST | `/api/ai/mcp-clients/:id/revoke` | session | internal |  |  | mcp-clients.routes.ts |
 | GET | `/api/ai/mcp-servers` | session | internal |  |  | ai.routes.ts |
 | POST | `/api/ai/mcp-servers` | session | internal |  |  | ai.routes.ts |
 | DELETE | `/api/ai/mcp-servers/:id` | session | internal |  |  | ai.routes.ts |
@@ -78,10 +89,31 @@ Totals: 814 routes, 52 public, 762 internal.
 | PUT | `/api/ai/models/:id` | session | internal |  |  | ai.routes.ts |
 | POST | `/api/ai/models/:id/test` | session | internal |  |  | ai.routes.ts |
 | GET | `/api/ai/models/available` | session | internal |  |  | ai.routes.ts |
+| GET | `/api/ai/my-grants` | session | internal |  |  | my-grants.routes.ts |
+| POST | `/api/ai/my-grants` | session | internal |  |  | my-grants.routes.ts |
+| GET | `/api/ai/my-grants/:id` | session | internal |  |  | my-grants.routes.ts |
+| POST | `/api/ai/my-grants/:id/renew` | session | internal |  |  | my-grants.routes.ts |
+| POST | `/api/ai/my-grants/:id/revoke` | session | internal |  |  | my-grants.routes.ts |
+| GET | `/api/ai/my-grants/requests` | session | internal |  |  | my-grants.routes.ts |
+| POST | `/api/ai/my-grants/requests/:id/allow` | session | internal |  |  | my-grants.routes.ts |
+| POST | `/api/ai/my-grants/requests/:id/refuse` | session | internal |  |  | my-grants.routes.ts |
+| GET | `/api/ai/my-mcp-clients` | session | internal |  |  | mcp-clients.routes.ts |
+| POST | `/api/ai/my-mcp-clients` | session | internal |  |  | mcp-clients.routes.ts |
+| POST | `/api/ai/my-mcp-clients/:id/revoke` | session | internal |  |  | mcp-clients.routes.ts |
 | DELETE | `/api/ai/my-memory` | session | internal |  |  | my-memory.routes.ts |
 | GET | `/api/ai/my-memory` | session | internal |  |  | my-memory.routes.ts |
 | POST | `/api/ai/my-memory` | session | internal |  |  | my-memory.routes.ts |
 | DELETE | `/api/ai/my-memory/:id` | session | internal |  |  | my-memory.routes.ts |
+| GET | `/api/ai/my-schedules` | session | internal |  |  | my-schedules.routes.ts |
+| DELETE | `/api/ai/my-schedules/:id` | session | internal |  |  | my-schedules.routes.ts |
+| GET | `/api/ai/my-schedules/:id` | session | internal |  |  | my-schedules.routes.ts |
+| POST | `/api/ai/my-schedules/:id/pause` | session | internal |  |  | my-schedules.routes.ts |
+| POST | `/api/ai/my-schedules/:id/resume` | session | internal |  |  | my-schedules.routes.ts |
+| POST | `/api/ai/my-schedules/:id/stop` | session | internal |  |  | my-schedules.routes.ts |
+| GET | `/api/ai/my-schedules/events` | session | internal |  |  | my-schedules.routes.ts |
+| POST | `/api/ai/my-schedules/reminders` | session | internal |  |  | my-schedules.routes.ts |
+| GET | `/api/ai/my-schedules/tasks` | session | internal |  |  | my-schedules.routes.ts |
+| POST | `/api/ai/my-schedules/tasks/:id/stop` | session | internal |  |  | my-schedules.routes.ts |
 | GET | `/api/ai/my-usage` | session | internal |  |  | ai-cost.routes.ts |
 | DELETE | `/api/ai/providers/:provider` | session | internal |  |  | ai.routes.ts |
 | POST | `/api/ai/providers/:provider` | session | internal |  |  | ai.routes.ts |
@@ -121,28 +153,6 @@ Totals: 814 routes, 52 public, 762 internal.
 | GET | `/api/api-catalog/user/oauth/callback` | none | internal |  |  | api-catalog-user.routes.ts |
 | GET | `/api/api-catalog/user/oauth/session/:sessionId` | session | internal |  |  | api-catalog-user.routes.ts |
 | POST | `/api/api-catalog/user/proxy/call` | session | internal |  |  | api-catalog-user.routes.ts |
-| GET | `/api/api-talk/collections` | none | internal |  |  | api-talk.routes.ts |
-| POST | `/api/api-talk/collections` | none | internal |  |  | api-talk.routes.ts |
-| GET | `/api/api-talk/collections/:collectionId/folders` | none | internal |  |  | api-talk.routes.ts |
-| POST | `/api/api-talk/collections/:collectionId/folders` | none | internal |  |  | api-talk.routes.ts |
-| GET | `/api/api-talk/collections/:collectionId/requests` | none | internal |  |  | api-talk.routes.ts |
-| POST | `/api/api-talk/collections/:collectionId/requests` | none | internal |  |  | api-talk.routes.ts |
-| DELETE | `/api/api-talk/collections/:id` | none | internal |  |  | api-talk.routes.ts |
-| GET | `/api/api-talk/collections/:id` | none | internal |  |  | api-talk.routes.ts |
-| PATCH | `/api/api-talk/collections/:id` | none | internal |  |  | api-talk.routes.ts |
-| POST | `/api/api-talk/collections/:id/duplicate` | none | internal |  |  | api-talk.routes.ts |
-| DELETE | `/api/api-talk/folders/:id` | none | internal |  |  | api-talk.routes.ts |
-| PATCH | `/api/api-talk/folders/:id` | none | internal |  |  | api-talk.routes.ts |
-| POST | `/api/api-talk/folders/:id/duplicate` | none | internal |  |  | api-talk.routes.ts |
-| POST | `/api/api-talk/import/curl` | none | internal |  |  | api-talk.routes.ts |
-| POST | `/api/api-talk/import/openapi` | none | internal |  |  | api-talk.routes.ts |
-| POST | `/api/api-talk/import/postman` | none | internal |  |  | api-talk.routes.ts |
-| DELETE | `/api/api-talk/requests/:id` | none | internal |  |  | api-talk.routes.ts |
-| GET | `/api/api-talk/requests/:id` | none | internal |  |  | api-talk.routes.ts |
-| PATCH | `/api/api-talk/requests/:id` | none | internal |  |  | api-talk.routes.ts |
-| POST | `/api/api-talk/requests/:id/duplicate` | none | internal |  |  | api-talk.routes.ts |
-| POST | `/api/api-talk/requests/:id/run` | none | internal |  |  | api-talk.routes.ts |
-| POST | `/api/api-talk/run-adhoc` | none | internal |  |  | api-talk.routes.ts |
 | PUT | `/api/appearance/me` | session | internal |  |  | appearance.routes.ts |
 | POST | `/api/appearance/me/reset` | session | internal |  |  | appearance.routes.ts |
 | PUT | `/api/appearance/portal-defaults/:mountId` | session | internal |  |  | appearance.routes.ts |
@@ -362,6 +372,13 @@ Totals: 814 routes, 52 public, 762 internal.
 | GET | `/api/docs/routes/:functionId([^/]+)` | none | internal |  |  | docs.routes.ts |
 | GET | `/api/docs/routes/:functionId([^/]+)/openapi.json` | none | internal |  |  | docs.routes.ts |
 | GET | `/api/docs/status` | none | internal |  |  | docs.routes.ts |
+| GET | `/api/documents` | session | internal |  |  | documents.routes.ts |
+| POST | `/api/documents` | session | internal |  |  | documents.routes.ts |
+| DELETE | `/api/documents/:id` | session | internal |  |  | documents.routes.ts |
+| GET | `/api/documents/:id` | session | internal |  |  | documents.routes.ts |
+| GET | `/api/documents/:id/content` | session | internal |  |  | documents.routes.ts |
+| GET | `/api/documents/search` | session | internal |  |  | documents.routes.ts |
+| POST | `/api/documents/upload` | session | internal |  |  | documents.routes.ts |
 | POST | `/api/eua/field-assist/alt-text` | session | internal |  |  | eua.routes.ts |
 | POST | `/api/eua/field-assist/autocomplete` | session | internal |  |  | eua.routes.ts |
 | POST | `/api/eua/field-assist/context-suggest` | session | internal |  |  | eua.routes.ts |
@@ -716,6 +733,8 @@ Totals: 814 routes, 52 public, 762 internal.
 | PUT | `/api/settings/security` | none | internal |  |  | settings.routes.ts |
 | GET | `/api/settings/session-context` | none | internal |  |  | settings.routes.ts |
 | PUT | `/api/settings/session-context` | none | internal |  |  | settings.routes.ts |
+| GET | `/api/settings/studio-tools/config` | none | internal |  |  | settings.routes.ts |
+| PUT | `/api/settings/studio-tools/config` | none | internal |  |  | settings.routes.ts |
 | GET | `/api/settings/transfer/catalog` | none | internal |  |  | settings.routes.ts |
 | POST | `/api/settings/transfer/export` | none | internal |  |  | settings.routes.ts |
 | POST | `/api/settings/transfer/import` | none | internal |  |  | settings.routes.ts |

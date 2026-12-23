@@ -56,6 +56,15 @@ describe('resolveFeedbackShellVisibility', () => {
     expect(result.showFab).toBe(true);
   });
 
+  it('hides each comment button on its own', () => {
+    const addOff = resolveFeedbackShellVisibility(enabledPolicy({ showCommentAdd: false }), 'users');
+    expect(addOff).toMatchObject({ showPageToolbar: true, showHeaderButton: false, showFab: false });
+    const listOff = resolveFeedbackShellVisibility(enabledPolicy({ showCommentList: false }), 'users');
+    expect(listOff).toMatchObject({ showPageToolbar: true, showHeaderButton: true });
+    const bothOff = resolveFeedbackShellVisibility(enabledPolicy({ showCommentAdd: false, showCommentList: false }), 'users');
+    expect(bothOff).toMatchObject({ showPageToolbar: false, showHeaderButton: false, showFab: false });
+  });
+
   it('hides shell entry points on denylisted pages', () => {
     const result = resolveFeedbackShellVisibility(enabledPolicy(), 'auth');
     expect(result.showHeaderButton).toBe(false);

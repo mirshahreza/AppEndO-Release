@@ -14,13 +14,14 @@ import { installPageLoadProfileDevTools } from '../../../shared/lib/pageLoadProf
  * Enables automatic page-load timing for Studio tools users (ADMIN / DEVELOPER).
  */
 export const PageLoadProfileTracker: React.FC = () => {
-  const gate = useStudioToolsGate();
+  const gate = useStudioToolsGate('pageLoadProfile');
   const { pathname } = useLocation();
   const normalizedPath = normalizeProfilePath(pathname);
   const previousPathRef = useRef<string | null>(null);
 
   useLayoutEffect(() => {
     setPageLoadProfilingEnabled(gate);
+    return () => setPageLoadProfilingEnabled(false);
   }, [gate]);
 
   useEffect(() => {

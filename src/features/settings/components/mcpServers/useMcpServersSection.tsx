@@ -89,10 +89,9 @@ const parseHttpHostnamesDraft = (value: string): string[] => (
     .filter(Boolean)
 );
 
-const toInboundHostDraft = (settings?: AiMcpInboundHostSettings) => ({
+const toInboundHostDraft = (settings?: AiMcpInboundHostSettings): AiMcpInboundHostSettings => ({
   enabled: settings?.enabled ?? DEFAULT_AI_MCP_INBOUND_HOST_SETTINGS.enabled,
-  apiKey: '',
-  serviceRoleName: settings?.serviceRoleName ?? DEFAULT_AI_MCP_INBOUND_HOST_SETTINGS.serviceRoleName,
+  whoMayConnect: settings?.whoMayConnect ?? DEFAULT_AI_MCP_INBOUND_HOST_SETTINGS.whoMayConnect,
 });
 
 const toHttpDraft = (settings?: AiHttpSettings) => ({
@@ -330,24 +329,10 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
   };
 
   const handleSaveInboundHost = async () => {
-    if (inboundHostDraft.enabled && !inboundHostDraft.apiKey.trim() && !settingsQuery.data?.mcp?.inboundHost?.hasApiKey) {
-      setInboundHostError(t('settings.mcp.inbound.apiKeyRequired'));
-      return;
-    }
-
     setInboundHostError(null);
     try {
-      const payload: AiMcpInboundHostSettings = {
-        enabled: inboundHostDraft.enabled,
-        apiKey: inboundHostDraft.apiKey.trim() || undefined,
-        serviceRoleName: inboundHostDraft.serviceRoleName,
-      };
-      const { data, response } = await inboundHostMutation.mutateAsync(payload);
+      const { data, response } = await inboundHostMutation.mutateAsync(inboundHostDraft);
       assertMutationAccepted(data, response, 'Failed to save inbound MCP host settings.');
-      setInboundHostDraft(toInboundHostDraft({
-        enabled: payload.enabled,
-        serviceRoleName: payload.serviceRoleName,
-      }));
       setToast({ type: 'success', text: t('settings.mcp.toast.inboundSaved') });
       closeEditRow();
     } catch (error) {
@@ -500,7 +485,6 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
     setInboundHostDraft,
     inboundHostError,
     handleSaveInboundHost,
-    hasStoredInboundHostApiKey: Boolean(settingsQuery.data?.mcp?.inboundHost?.hasApiKey),
     builtinDefaultEnabled,
     setBuiltinDefaultEnabled,
     builtinPackError,

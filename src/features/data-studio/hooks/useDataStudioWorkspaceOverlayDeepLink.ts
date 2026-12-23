@@ -29,6 +29,8 @@ import type { useSchemaObjectRunPanelManager } from './useSchemaObjectRunPanelMa
 import type { DataStudioExplorerObjectRow } from '../types';
 
 type UseDataStudioWorkspaceOverlayDeepLinkArgs = {
+  /** False while the objects, models and APIs that a link can name are loading. */
+  enabled: boolean;
   createObjectDialog: CreateObjectDialogState;
   designerManager: ReturnType<typeof useEdgeModelDesignerManager>;
   datasheetManager: ReturnType<typeof useEdgeModelDatasheetManager>;
@@ -44,7 +46,6 @@ type UseDataStudioWorkspaceOverlayDeepLinkArgs = {
   handleOpenRunPanel: (row: DataStudioExplorerObjectRow) => void | Promise<void>;
   rows: DataStudioExplorerObjectRow[];
   syncModelsOpen: boolean;
-  handleSyncModels: () => void | Promise<void>;
   deleteApiTarget: EdgeApiDefinition | null;
   handleOpenDeleteApiDialog: (definition: EdgeApiDefinition) => void;
   edgeApiDefinitions: EdgeApiDefinition[];
@@ -103,7 +104,7 @@ export function useDataStudioWorkspaceOverlayDeepLink(
 
   const openFromUrl = useCallback((token: string) => {
     if (token === DATA_STUDIO_OVERLAY_DIALOG_SYNC_MODELS) {
-      void args.handleSyncModels();
+      // Opening a link must not start a sync, which writes models. The token only shows a running one.
       return;
     }
 
@@ -205,14 +206,13 @@ export function useDataStudioWorkspaceOverlayDeepLink(
     args.handleOpenModelerTruncateTableDialog,
     args.handleOpenRunPanel,
     args.handleOpenSqlEditor,
-    args.handleSyncModels,
     args.openModelId,
     args.serverFunctions,
     findRow,
   ]);
 
   useWorkspaceOverlayDeepLink({
-    enabled: true,
+    enabled: args.enabled,
     activeToken,
     openFromUrl,
   });

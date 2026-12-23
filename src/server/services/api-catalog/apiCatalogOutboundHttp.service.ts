@@ -1,9 +1,8 @@
 import { validateMcpRemoteUrl } from '../ai/mcp/mcpUrlGuard';
-import { executeHttpCall } from '../http-connections/adHocHttpExecutor';
-import type { HttpWorkshopMethod } from '../http-connections/apiTalkTypes';
+import { executeHttpCall } from '../http-connections/outboundHttpCall';
 import type { OperationHttpMethod } from '../../../shared/api/contracts/api-catalog/types';
 
-/** #321 phase 5 — outbound HTTP via the shared workshop executor (07.11). */
+/** #321 phase 5 — outbound HTTP via the shared outbound call. */
 export const postCatalogFormUrlEncoded = async (
   absoluteUrl: string,
   body: URLSearchParams,
@@ -21,4 +20,4 @@ export const catalogOutboundJsonRequest = async (
   url: URL,
   headers: Record<string, string>,
   jsonBody: string | undefined,
-) => executeHttpCall(method as HttpWorkshopMethod, url, headers, jsonBody);
+) => executeHttpCall(method, url, headers, jsonBody);

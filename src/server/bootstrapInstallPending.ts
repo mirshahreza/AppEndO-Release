@@ -21,6 +21,8 @@ import {
   registerInstallServerPromotion,
 } from './installServerPromotion';
 import type { FullServerRuntime } from './bootstrapFullRuntime';
+import { attachPackageWebSockets } from './services/package-runtime/packageWebSocketUpgrade';
+import { disposePackageServerModules } from './services/package-runtime/packageServerModuleRuntime.service';
 import { resolveClientDistPath } from './utils/clientDistPath';
 import { startDevViteChild, type DevViteChild } from './utils/devViteChild';
 import { sendSpaIndexHtml } from './middleware/dashboardEmbedHeaders';
@@ -164,7 +166,9 @@ export async function startInstallPendingServer(settingsPath: string): Promise<v
     }
     throw error;
   }
+  attachPackageWebSockets(server);
   setupGracefulShutdown(server, {
+    onShutdownStart: disposePackageServerModules,
     onCleanup: async () => {
       viteChild?.stop();
     },

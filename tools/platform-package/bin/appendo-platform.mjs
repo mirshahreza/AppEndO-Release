@@ -210,7 +210,33 @@ function artifactHash(files) {
  * and the manifest.
  * Install it with POST /api/packages/upload.
  */
+/** The P0 part of the UI touchstone on the package's `uiPages` (scripts/package-ui-check.ts, bundled by the release). */
+async function checkPackageUi(packageDir) {
+  if (!(packageManifest(packageDir).uiPages ?? []).length) {
+    console.log('UI check: no uiPages.');
+    return;
+  }
+  const file = path.join(platformRoot, 'bin/ui-check.mjs');
+  if (!fs.existsSync(file)) throw new Error('This @appendo/platform has no UI check. Take a newer release.');
+  const { runPackageUiCheck } = await import(pathToFileURL(file).href);
+  const { ok, report } = await runPackageUiCheck(packageDir);
+  if (!ok) throw new Error(report);
+  console.log(report);
+}
+
+const loadAgentKit = () => import(pathToFileURL(path.join(platformRoot, 'bin/agent-kit.mjs')).href);
+const agentKitDir = path.join(platformRoot, 'agent-kit');
+
+/** A package that moved here with an older update-platform has no kit yet: say so, change nothing. */
+async function noticeStaleAgentKit(packageDir) {
+  const { installedKitVersion, readKitManifest } = await loadAgentKit();
+  const shipped = readKitManifest(agentKitDir)?.platformVersion;
+  if (!shipped || installedKitVersion(packageDir) === shipped) return;
+  console.log(`The UI agent kit of @appendo/platform ${shipped} is not in this repo. Run: npx appendo-platform sync-agent-kit`);
+}
+
 async function packPackage(packageDir) {
+  await checkPackageUi(packageDir);
   const buildDir = await buildPackage(packageDir);
   const repo = packageManifest(packageDir);
   for (const field of ['id', 'name', 'version', 'requiredAppVersion']) {
@@ -489,10 +515,29 @@ if (command === 'check-platform-update' || command === 'update-platform') {
   update.writePackageJson(file, update.applyPlatformDependency(pkg, version));
   console.log(`updated @appendo/platform ${before} -> ${version}`);
   update.npmInstall(packageDir);
-  console.log('npm install finished. The package.json change is not committed.');
+  // The kit belongs to the version just installed, not to this (older) running copy.
+  const installed = path.join(packageDir, 'node_modules/@appendo/platform');
+  if (fs.existsSync(path.join(installed, 'agent-kit/kit.json'))) {
+    const sync = spawnSync(process.execPath, [path.join(installed, 'bin/appendo-platform.mjs'), 'sync-agent-kit', '--package', packageDir], { stdio: 'inherit' });
+    if (sync.status !== 0) throw new Error('Copying the agent kit failed.');
+  }
+  console.log('npm install finished. The changes are not committed.');
   process.exit(0);
+} else if (command === 'sync-agent-kit') {
+  try {
+    const { formatSync, syncAgentKit } = await loadAgentKit();
+    console.log(formatSync(syncAgentKit(packageDir, agentKitDir)));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+} else if (command === 'ui-check') {
+  checkPackageUi(packageDir).catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  });
 } else if (command === 'build') {
-  buildPackage(packageDir).catch((error) => {
+  buildPackage(packageDir).then(() => noticeStaleAgentKit(packageDir)).catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   });
@@ -514,6 +559,6 @@ if (command === 'check-platform-update' || command === 'update-platform') {
     process.exit(1);
   });
 } else {
-  console.error('Usage: appendo-platform <build|pack|dev|db|check-platform-update|update-platform> [--package <dir>] [--settings <settings.json>] [--version X.Y.Z]');
+  console.error('Usage: appendo-platform <build|pack|ui-check|dev|db|check-platform-update|update-platform|sync-agent-kit> [--package <dir>] [--settings <settings.json>] [--version X.Y.Z]');
   process.exit(1);
 }

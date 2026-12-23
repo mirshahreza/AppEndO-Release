@@ -1,12 +1,10 @@
 # Delegated grant: how a background run acts as its user
 
-Status: **design only**. Decision 6 in [issue #31](https://github.com/mirshahreza/AppEndO-Platform/issues/31) says to design this now and build it in Phase 7, when the first background task needs it. Nothing described here exists in the code yet.
+Status (issue [#243](https://github.com/mirshahreza/AppEndO-Platform/issues/243), decision 6 in #31): **built** for background tasks: the grant, its token, the check before every operation, the proposal card, the user's list and pre-approval. Grants of scheduled work ([scheduled-actions.md](./scheduled-actions.md)) and of workflow steps ([workflow-agent-step.md](./workflow-agent-step.md)) are built too. A background task without a grant is refused (`no_identity`).
 
 ## The problem
 
-An assistant run acts as the signed-in user. When it calls an operation, `resolveDispatchIdentity` (`src/server/services/api-catalog/inProcessDispatch.ts`) takes the access token from the HTTP request that started the run. The operation then goes through the real Express app with that token, so every guard, validator and record-event hook runs as if the user had clicked.
-
-A background run has no request. That covers an agent task run by `agentTaskJobExecutor.ts`, a scheduled action, or a workflow step. Today such a run gets `no_identity` from `run_operation`, and nothing it does can be attributed to a person.
+An assistant run in a chat acts as the signed-in user: `resolveDispatchIdentity` takes the access token of the request that started the run, and every operation goes through the real Express app with it. A background run has no request.
 
 Rejected ways to give it an identity:
 
@@ -16,62 +14,76 @@ Rejected ways to give it an identity:
 
 ## The grant
 
-A **delegated grant** is a record the user creates when they set up the background work. It says what the run may do for them, and until when.
+`base_ai_delegated_grants` (`changes/0031`), "My" level `owned`. The one write path is `src/server/services/ai/delegatedGrants.service.ts`.
 
 | Field | Meaning |
 |---|---|
-| `id` | Grant id. |
-| `user_id` | The user the run acts for. |
-| `subject_kind`, `subject_id` | What the grant is for: `agent_task`, `scheduled_action` or `workflow_step`, and its id. One grant serves one subject. |
-| `allowed_operation_ids` | The operations the run may call. This is an explicit list; there are no wildcards. |
-| `max_risk` | The highest operation risk allowed: `read`, `write` or `sensitive` (`OPERATION_RISKS`). An operation must pass both this and the list. |
-| `pre_approved_operation_ids` | A subset of the allowed operations that may run without asking. Everything else that writes waits for approval (see below). |
-| `expires_at` | Required. The default is 30 days and the longest is 90. A recurring task asks the user to renew before it expires. |
-| `revoked_at`, `revoked_by` | Set when the grant is revoked. A revoked grant is never used again. |
-| `created_at`, `created_via` | `created_via` is `chat` or `ui`. |
+| `grant_key` | The id the outside sees. |
+| `owner_user_id` | The user the run acts for, from their session; never from input. Deleting the user deletes the grant. |
+| `subject_kind`, `subject_id` | One piece of work: `agent_task` (the task id), `scheduled_action` or `workflow_step`. |
+| `agent_key`, `skill_id`, `skill_version` | For which agent and skill. |
+| `operations` | The exact list, each with the contract it was allowed at. No wildcards. |
+| `max_risk` | `read` or `write`. |
+| `expires_at` | 30 days by default, 90 at most. Renewing continues the same grant. |
+| `revoked_at`, `revoked_by_user_id`, `last_used_at` | End and last use. |
 
-Storage: a control-plane table (for example `base_ai_delegated_grants`) behind a domain repository on the Sequelize models, as `data-model.md` requires. Creating, renewing, revoking and every use of a grant are record events (`base_record_events`, `subject_kind` `delegated_grant`). There is no separate history table (AGENTS.md rule 11).
-
-### Who creates it
-
-- Only the user creates a grant. The assistant may *propose* one, for example when the user says "every Monday, send me the overdue invoices". The proposal shows the operations, the risk and the expiry, and the user confirms it in the same approval card the chat already uses. A grant is never created from a tool call alone.
-- A grant can never allow managing grants, roles, users, passwords, sign-in, or the API catalog itself. These operations are refused when the grant is created, whatever their risk.
-- The user sees their grants in their profile and can revoke any of them at any time.
+**What may be delegated** is a list of what is allowed (`isGrantableOperation`): operations of installed packages and runtime APIs, and the user's own core areas (`PRODUCT_AUDIENCE_CORE_OPERATION_AREAS`). A `sensitive` operation is never delegated, nor is any other part of the core: users, roles, passwords, settings, packages, the catalog, grants.
 
 ## At run time
 
-1. **Mint a short-lived token.** When a background run starts, and again when the token is about to expire, the server:
-   - loads the grant and checks that it is neither revoked nor expired;
-   - loads the user and checks that they are active and not in `mustChangePassword`;
-   - loads the user's **current** roles from the database;
-   - signs an access token like `signAccessToken` does, with a 5-minute lifetime and an extra claim `dg: <grantId>`.
+Before **every** operation `operationExecutor` opens the grant of the run (`openCurrentRunGrant`):
 
-   The token is kept only in the run's memory. It is never stored, logged or shown to the model.
-2. **Dispatch as today.** `resolveDispatchIdentity` gets the minted token from the run instead of from a request. The request still goes through the real Express app, so a role the user has lost since the grant was created takes effect at the next mint, at most 5 minutes later.
-3. **Check the grant on every request.** For a token that carries `dg`, the auth middleware checks that the grant is still active, using a cache of a few seconds. A revoked grant stops the run within seconds, even if its token has not expired yet.
-4. **Check the grant before every operation.** `operationExecutor` refuses an operation that is not in `allowed_operation_ids` or is above `max_risk`, before anything is dispatched. The model sees this as an ordinary refusal.
+1. The grant is read from the database: not revoked, not expired, made by this run's user.
+2. The user is read: active, and not required to change their password.
+3. Their **current** roles are the caller. A role lost since the grant was made is gone from the next operation on.
+4. The operation is checked against the list, the risk and the saved contract. A breaking change stops it; the user must allow it again.
+5. A token for this one operation is signed: 60 seconds, claim `dg: <grant>` (`signDelegatedAccessToken`). The request goes through the real Express app, where every guard runs.
 
-## Approval with nobody in the chat
+Rules that follow:
 
-- An operation in `pre_approved_operation_ids` runs without asking.
-- Any other write creates an **approval record**: a Workflow Engine work item in the user's Personal Inbox (decision 5). The run is saved and paused, and it resumes when the user answers. With no answer before the item's deadline, the step is refused and the run continues or ends without it.
-- **The untrusted-content rule wins over pre-approval** (decision 21). Once the run has read untrusted content, even a pre-approved write needs an approval record, and outbound requests stay closed for the rest of the run. This is the case the rule matters most for: no one is watching a background run.
+- **A leaked token opens nothing.** A `dg` token counts only on a request that carries this process's signed mark (`x-appendo-endo`) for the same grant; anything else is 401. Every place that verifies an access token calls `isAccessTokenForRequest` (`auth.middleware.ts`, `packages.controller.ts`). A new one must too.
+- **A run with a grant always uses the grant,** even when a request of the user is around, so an approval never widens the run.
+- **The grant covers operations only.** No other tool of the run gets the user's access from it.
+- **Search shows the same thing.** `find_operations` and `find_skills` return only what the grant covers.
+- **A task whose grant ended does not start or go on.** The run ends as failed, with the reason.
+- **Revoking stops waiting runs.** A run of that grant that waits for an approval is stopped and its Inbox items are closed.
+
+Approval in a background task is described in `docs/standards/ai-mcp.md` §Approval in a background task. An approved write is still checked against the grant when it runs.
 
 ## Audit
 
-- The run's attribution (`runAttribution.ts`) carries the grant id next to the run id.
-- The signed in-process mark (`x-appendo-endo`) adds the grant id. Record events then store actor kind `agent`, `sourceRef agent:<runId>` and the grant, on behalf of `user_id`.
-- The API-catalog call log stores the grant id for every call.
+- Create, renew, revoke and every refusal are record events of the grant (`subject_kind` `base_ai_delegated_grants`). A refusal names the operation and the reason, never the arguments.
+- Uses are rows of the API call log, with `grant_id` (`changes/0032`). They are not written twice.
+- The run's `created` event, its attribution (`RunAttribution.grantId`), the signed mark and the HTTP log carry the grant. Record events made by the operation keep actor kind `agent` and `sourceRef agent:<runId>`, on behalf of the user.
 
-## Scope of the first build (Phase 7)
+## How a grant is made
 
-1. The grant table, its repository, and record events for create, renew, revoke and use.
-2. Grant proposal and confirmation from chat, and the grant list with revoke in the user's profile.
-3. Token minting, the `dg` claim check in the auth middleware, and the grant check in `operationExecutor`.
-4. `agentTaskJobExecutor` and scheduled actions run with a grant. A run without a grant keeps today's behavior (`no_identity`).
-5. Approval records for writes that are not pre-approved, and pausing and resuming the run.
+The assistant only proposes. `propose_background_task` (`backgroundTaskTools.ts`) checks the operations and sends a `grant_proposal` event; the chat shows it as a card (`GrantProposalCard`) with the whole job, every operation, its fixed values and the end. **Allow and start** calls `POST /api/ai/my-grants`, which checks everything again as the signed-in user, saves the grant and adds the job (`grantedTasks.service.ts`). The proposal id becomes the task id, so one card starts one task. That route refuses any request of the assistant and is not an operation.
 
-## Open questions for Phase 7
+A task runs once, so its grant ends after 7 days and is not renewed. Work with a schedule has a grant of 30 days that can be renewed; for one later time, until 7 days after it.
 
-- Which identity workflow actions run as today, and how a workflow step's grant fits it. The review did not check this; it is its own Phase 7 todo.
-- Whether one grant may serve a recurring task across renewals, or each renewal creates a new grant. The default proposed here is to renew the same grant and record the renewal as an event.
+| Route | Who | What |
+|---|---|---|
+| `GET /api/ai/my-grants`, `GET /:id` | the owner | Their grants, without the saved contracts. Another user's is 404. |
+| `POST /:id/renew`, `POST /:id/revoke` | the owner | Continue the same grant, or end it at once. |
+| `GET /api/ai/grants`, `POST /:id/revoke` (Settings → AI Models → Background work) | ADMIN | Owner, state and counts, never the title, operations or values. |
+
+A run under a grant gets 403 from all of them, and no grant covers them (`isGrantableOperation`). The list is **Left to the assistant** in the chat panel header (`MyGrantsDialog`).
+
+## Writes allowed ahead of time
+
+An operation of a grant is `ask` (every write asks) or `pre_approved` with `preApproval` (`grantPreApproval.ts`):
+
+- `fixed`: the exact values the user confirmed. The server puts them in.
+- `free`: the text fields the assistant writes, each with its longest length.
+
+Every required field must be in one of them; a secret field in neither; a free field must be plain text. A call with another value, another field or a longer text is **not** covered: it asks like any other write. So text the run has read cannot change who gets something or how much. Web and HTTP stay closed after untrusted content, as everywhere.
+
+A run may do 10 writes without asking (`runMayWriteUnasked`, counted from the call log, where they are `pre_approved`); the next one asks.
+
+## While the user is away
+
+`backgroundAgentSweep.ts`, hourly on the worker leader:
+
+- An approval of a background run with no answer for 72 hours is denied. The run goes on without that step and the user is told. Runs of a chat have no deadline.
+- 7 days before a grant ends its owner is reminded once. A task's grant is not reminded.

@@ -42,7 +42,8 @@ const HISTORY_EVENT_KINDS = recordEventKindSchema.options;
 
 export type RecordEventHistoryDialogProps = {
   open: boolean;
-  title?: string;
+  /** The record or field the history is about; shown after the title. */
+  subjectName?: string | null;
   subjectKind: string;
   subjectId?: string | number | null;
   field?: string | null;
@@ -55,7 +56,7 @@ export type RecordEventHistoryDialogProps = {
 
 export const RecordEventHistoryDialog: React.FC<RecordEventHistoryDialogProps> = ({
   open,
-  title,
+  subjectName,
   subjectKind,
   subjectId,
   field,
@@ -69,7 +70,6 @@ export const RecordEventHistoryDialog: React.FC<RecordEventHistoryDialogProps> =
   const tRef = useRef(t);
   tRef.current = t;
   const copy = useRecordSubjectTimelineCopy();
-  const dialogTitle = title ?? copy.title;
   const subjectKey = subjectId == null || subjectId === '' ? '' : String(subjectId);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -222,7 +222,14 @@ export const RecordEventHistoryDialog: React.FC<RecordEventHistoryDialogProps> =
     <>
       <CreateEditModalShell
         size="maximized"
-        title={dialogTitle}
+        ariaLabel={subjectName ? `${copy.title} · ${subjectName}` : copy.title}
+        title={(
+          // On a phone the name wraps to its own line instead of being cut off.
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 sm:flex-nowrap">
+            <span className="shrink-0">{copy.title}</span>
+            {subjectName ? <bdi title={subjectName} className="min-w-0 max-w-full truncate">{subjectName}</bdi> : null}
+          </span>
+        )}
         icon={<History />}
         contained={contained}
         gradient={false}

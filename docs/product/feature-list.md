@@ -60,7 +60,7 @@ This table is a **product** view. For extraction from `src/features/`, see also 
 | In-app chat (Ask/Plan/Agent) | Shipped | Settings: models, providers |
 | Built-in MCP packs (16) | Shipped | Files, git, data, designer, … |
 | Remote MCP servers | Shipped | Allowlist and HTTP guards |
-| Inbound MCP (`/api/mcp`) | Shipped | API key |
+| Inbound MCP (`/api/mcp`) | Shipped | One key per program, with the access of its user |
 | Managed apply / rollback (agent) | Shipped | Proposal path for functions/layouts |
 
 ## Operations & deployment

@@ -9,6 +9,8 @@ import {
   type AiGovernanceDepth,
 } from '../../../../shared/api/contracts/ai/types';
 import {
+  BACKGROUND_RUN_MAX_MINUTES_RANGE,
+  BACKGROUND_RUNS_AT_ONCE_RANGE,
   CHAT_RETENTION_DAYS_RANGE,
   DEFAULT_AI_AGENT_SETTINGS,
   QUERY_READONLY_MAX_ROWS_RANGE,
@@ -34,6 +36,8 @@ type AiAgentPreferencesModalProps = {
   draft: AiAgentSettingsUpdate;
   /** #31 A5 — enabled local chat models (targets of hybrid routing). */
   localModelOptions: Array<{ id: string; label: string }>;
+  /** #203 — enabled models that can run an agent (targets of the fallback). */
+  agentModelOptions: Array<{ id: string; label: string }>;
   isSaving: boolean;
   /** False until the saved settings arrive: saving then would overwrite them with defaults. */
   settingsReady: boolean;
@@ -47,6 +51,7 @@ export const AiAgentPreferencesModal: React.FC<AiAgentPreferencesModalProps> = (
   open,
   draft,
   localModelOptions,
+  agentModelOptions,
   isSaving,
   settingsReady,
   formError,
@@ -83,6 +88,22 @@ export const AiAgentPreferencesModal: React.FC<AiAgentPreferencesModalProps> = (
     >
       <div className={SETTINGS_FORM_GROUP_BODY_STACK_CLASS}>
         {settingsReady ? <SettingsDialogError message={formError} /> : <SettingsDialogNotLoaded />}
+        <SettingsField
+          label={t('settings.aiAgent.fallbackModel.label')}
+          hint={t('settings.aiAgent.fallbackModel.hint')}
+        >
+          <UiSelect
+            size="sm"
+            value={draft.fallbackModelId ?? ''}
+            ariaLabel={t('settings.aiAgent.fallbackModel.label')}
+            onChange={(event) => onDraftChange({ ...draft, fallbackModelId: event.target.value })}
+          >
+            <option value="">{t('settings.aiAgent.fallbackModel.none')}</option>
+            {agentModelOptions.map((option) => (
+              <option key={option.id} value={option.id}>{option.label}</option>
+            ))}
+          </UiSelect>
+        </SettingsField>
         <SettingsToggleField
           id="ai-agent-context-summarize-with-llm"
           checked={draft.contextSummarizeWithLlm ?? true}
@@ -163,6 +184,42 @@ export const AiAgentPreferencesModal: React.FC<AiAgentPreferencesModalProps> = (
             ariaLabel={t('settings.aiAgent.chatRetentionDays.label')}
           />
         </SettingsField>
+        <div className="grid w-full grid-cols-1 items-start gap-3 sm:grid-cols-2">
+          <SettingsField
+            label={t('settings.aiAgent.backgroundRunsAtOnce.label')}
+            hint={t('settings.aiAgent.backgroundRunsAtOnce.hint')}
+          >
+            <UiInput
+              size="sm"
+              type="number"
+              min={BACKGROUND_RUNS_AT_ONCE_RANGE.min}
+              max={BACKGROUND_RUNS_AT_ONCE_RANGE.max}
+              value={draft.backgroundRunsAtOnce ?? DEFAULT_AI_AGENT_SETTINGS.backgroundRunsAtOnce}
+              onChange={(event) => onDraftChange({
+                ...draft,
+                backgroundRunsAtOnce: Number(event.target.value || 0),
+              })}
+              ariaLabel={t('settings.aiAgent.backgroundRunsAtOnce.label')}
+            />
+          </SettingsField>
+          <SettingsField
+            label={t('settings.aiAgent.backgroundRunMaxMinutes.label')}
+            hint={t('settings.aiAgent.backgroundRunMaxMinutes.hint')}
+          >
+            <UiInput
+              size="sm"
+              type="number"
+              min={BACKGROUND_RUN_MAX_MINUTES_RANGE.min}
+              max={BACKGROUND_RUN_MAX_MINUTES_RANGE.max}
+              value={draft.backgroundRunMaxMinutes ?? DEFAULT_AI_AGENT_SETTINGS.backgroundRunMaxMinutes}
+              onChange={(event) => onDraftChange({
+                ...draft,
+                backgroundRunMaxMinutes: Number(event.target.value || 0),
+              })}
+              ariaLabel={t('settings.aiAgent.backgroundRunMaxMinutes.label')}
+            />
+          </SettingsField>
+        </div>
         <SettingsToggleField
           id="ai-agent-send-sample-data-to-cloud-models"
           checked={draft.sendSampleDataToCloudModels ?? true}

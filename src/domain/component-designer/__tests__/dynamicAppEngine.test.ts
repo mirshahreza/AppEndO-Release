@@ -13,7 +13,7 @@ import {
   resolveItemScopedPathExpression,
 } from '../repeaterEngine';
 import { extractScopedBindingPathFromExpression } from '../bindingExpressionParser';
-import ts from 'typescript';
+import ts from 'typescript-api';
 
 describe('dynamic app engine', () => {
   it('compiles store and data visibility expressions', () => {

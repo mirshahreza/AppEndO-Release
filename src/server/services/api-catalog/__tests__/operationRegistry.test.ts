@@ -8,6 +8,7 @@ import {
   type OperationDefinition,
 } from '../operationRegistry';
 import { isForbiddenOperationPath } from '../forbiddenSurfaces';
+import { MY_SCHEDULES_OPERATIONS } from '../../../routes/my-schedules.routes.descriptions';
 import { normalizeRouteShape } from '../../../../shared/api/contracts/api-catalog/routeShape';
 import { searchOperations, normalizeSearchText } from '../operationSearch';
 import { resetOperationTextForTests } from '../operationText';
@@ -78,6 +79,20 @@ describe('forbidden surfaces', () => {
     expect(isForbiddenOperationPath('/api/users/:id')).toBe(false);
     expect(isForbiddenOperationPath('/api/roles')).toBe(false);
     expect(isForbiddenOperationPath('/api/shop/contents')).toBe(false);
+  });
+
+  it('#203 — opens only the own planned work under /api/ai, and the chat can find a reminder', async () => {
+    expect(isForbiddenOperationPath('/api/ai/my-schedules/reminders')).toBe(false);
+    for (const path of ['/api/ai/my-grants', '/api/ai/my-grants/:id/renew', '/api/ai/agents/settings', '/api/ai/budgets', '/api/ai/my-memory', '/api/ai/chats', '/api/ai/my-schedules-x', '/api/x/ai/my-schedules']) {
+      expect(isForbiddenOperationPath(path), path).toBe(true);
+    }
+    const principal = { isAdmin: false, isAuthenticated: true, roles: [] };
+    for (const operation of MY_SCHEDULES_OPERATIONS) {
+      // eslint-disable-next-line no-await-in-loop
+      expect(await checkOperationVisibility({
+        operation, principal, catalogState: { enabled: true, attachedCatalogIds: new Set([operation.catalogId]) }, canAccessRoute: async () => true,
+      }), operation.id).toEqual({ visible: true });
+    }
   });
 });
 

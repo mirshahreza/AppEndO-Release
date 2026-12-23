@@ -1,3 +1,4 @@
+import type { SkillQuality } from './skillScores';
 import type { InstallOverrideValue } from '../package-manifest/types';
 
 export type PackageArtifactType = 'package' | 'unknown';
@@ -33,6 +34,8 @@ export type PackageInstallPreview = {
   conflicts: PackageConflictPreviewItem[];
   dependencyIssues: string[];
   effectivePolicy: Record<string, InstallOverrideValue>;
+  /** #203 — the skills it brings for the assistant and how they did in their tests. */
+  skillQuality: SkillQuality[];
   installBlocked: boolean;
   blockReason?: string;
 };

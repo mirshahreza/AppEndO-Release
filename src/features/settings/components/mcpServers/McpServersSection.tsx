@@ -176,7 +176,6 @@ export const McpServersSection: React.FC<McpServersSectionProps> = ({ page }) =>
         open={page.editRow?.kind === 'inbound-host'}
         draft={page.inboundHostDraft}
         formError={page.inboundHostError}
-        hasStoredApiKey={page.hasStoredInboundHostApiKey}
         isSaving={page.isSavingInboundHost}
         onClose={page.closeEditRow}
         onSubmit={() => { void page.handleSaveInboundHost(); }}

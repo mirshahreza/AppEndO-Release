@@ -9,6 +9,7 @@ export type SettingsWorkspaceSectionId =
   | 'messaging'
   | 'pwa'
   | 'route-loading'
+  | 'studio-tools'
   | 'cache'
   | 'performance'
   | 'ai-models'
@@ -66,6 +67,7 @@ export const PLATFORM_BLOB_SECTION_KEYS = [
   'appearancePortalDefaults',
   'appearancePortalThemes',
   'platformRouteLoading',
+  'platformStudioTools',
   'platformPerformance',
   'platformMessaging',
 ] as const;
@@ -101,6 +103,11 @@ const SETTINGS_SECTION_SCOPE: Record<SettingsWorkspaceSectionId, SettingsScopeMe
     scope: 'platform',
     label: 'Route loading',
     description: 'Boot and lazy-route loading chrome — portal logo, accent orbital ring, and size.',
+  },
+  'studio-tools': {
+    scope: 'platform',
+    label: 'Studio tools',
+    description: 'The Studio tools menu in the page header, and the builder areas: Client Components and Server Functions.',
   },
   cache: {
     scope: 'platform',

@@ -8,8 +8,7 @@ const repoRoot = path.resolve(__dirname, '../../../../..');
 const keys = Object.keys(PACKAGE_SERVER_HOST_MODULES);
 
 /**
- * Loads in the server bundle but not under vitest: it re-exports the Git package's code from package-staging,
- * which itself requires appendo-host modules. Removing platform imports of package-staging is step 7 of #111.
+ * Loads in the server bundle but not under vitest.
  */
 const LOADS_ONLY_IN_THE_SERVER_BUNDLE = new Set(['src/server/services/platform/platformRuntimeConfig.service.ts']);
 

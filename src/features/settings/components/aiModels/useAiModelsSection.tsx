@@ -110,7 +110,10 @@ const toAgentDraft = (agent?: AiAgentSettings | null): AiAgentSettingsUpdate => 
     ?? DEFAULT_AI_AGENT_SETTINGS.routeSimpleTasksToLocalModel
     ?? false,
   simpleTaskLocalModelId: agent?.simpleTaskLocalModelId ?? '',
+  fallbackModelId: agent?.fallbackModelId ?? '',
   chatRetentionDays: agent?.chatRetentionDays ?? DEFAULT_AI_AGENT_SETTINGS.chatRetentionDays,
+  backgroundRunsAtOnce: agent?.backgroundRunsAtOnce ?? DEFAULT_AI_AGENT_SETTINGS.backgroundRunsAtOnce,
+  backgroundRunMaxMinutes: agent?.backgroundRunMaxMinutes ?? DEFAULT_AI_AGENT_SETTINGS.backgroundRunMaxMinutes,
 });
 
 const toProviderForm = (provider: AiProviderPublicConfig): AiProviderConfig => {
@@ -633,6 +636,14 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
     [models, providers],
   );
 
+  // #203 — models an agent run may go on with when its own model fails.
+  const agentModelOptions = useMemo(
+    () => models
+      .filter((model) => model.enabled && isAiModelChatCapable(model) && model.capabilities.tools)
+      .map((model) => ({ id: model.id, label: model.name || model.modelId })),
+    [models],
+  );
+
   const modelProviderBaseUrl = useMemo(
     () => providers.find((item) => item.provider === modelForm.provider)?.baseUrl,
     [modelForm.provider, providers],
@@ -689,6 +700,7 @@ export function useAiModelsSection(options?: { enabled?: boolean }) {
     handleSaveAgentPreferences,
     isSavingAgentPreferences: updateAgentMutation.isPending,
     localChatModelOptions,
+    agentModelOptions,
     isSavingModel: createModelMutation.isPending || updateModelMutation.isPending,
     isSavingProvider: createProviderMutation.isPending || updateProviderMutation.isPending,
     providerModalMode,

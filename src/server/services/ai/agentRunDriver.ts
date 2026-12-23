@@ -1,11 +1,16 @@
+import { runErrorText } from '../../../core/ai/agent/runErrorText';
 import { runWithRunAbortSignal } from '../../../core/ai/agent/runAbort';
 import { runWithRunAttribution } from '../../../core/ai/agent/runAttribution';
 import type { AgentRunPause, AgentRunResume } from '../../../core/ai/agent/types';
 import { logger } from '../../../core/logging/Logger';
 import type { FunctionDocAccessPrincipal } from '../../../shared/api/openapi/buildManagedFunctionOpenApi';
 import type { AuthRequestContext } from '../../middleware/auth.middleware';
+import { resolveRunCultureContext } from '../../../core/ai/agent/runCultureContext';
 import { AgentService } from './agent.service';
+import { AgentStoppedError, agentStoppedText } from './agentStopGate';
 import type { AgentRunHandle } from './agentRuns';
+import type { AgentTaskJobEnvelope } from '../../domain/jobs/jobTypes';
+import type { RunOperationTries } from '../jobs/backgroundRunOutcome';
 import type { AssistantAudienceScope } from '../../../shared/api/contracts/ai/assistantAudience';
 
 /**
@@ -21,6 +26,10 @@ export type SavedAgentRunState = {
   approvedArguments?: AgentRunResume['approvedArguments'];
   /** #31 decision 26 — the audience the run started in; it goes on in the same one. */
   audience?: AssistantAudienceScope;
+  /** #243 — a background task's job: its run goes on in a new job, not in the deciding request. */
+  agentTask?: AgentTaskJobEnvelope;
+  /** #203 — a background task: what its operations answered so far, to judge the whole run at its end. */
+  operationTries?: RunOperationTries;
 };
 
 export const parseSavedAgentRunState = (json: string): SavedAgentRunState => JSON.parse(json) as SavedAgentRunState;
@@ -68,8 +77,15 @@ export const driveAgentRun = async (run: AgentRunHandle, input: {
   } catch (error) {
     if (run.signal.aborted) {
       logger.info('AIAPI', 'Agent run stopped', { runId: run.runId });
-      void run.publish({ type: 'error', error: 'The run was stopped.' });
-      await run.end('stopped');
+      const byAdmin = run.stoppedByAdmin();
+      const cultureId = (input.body as { cultureId?: unknown } | null)?.cultureId;
+      void run.publish({
+        type: 'error',
+        error: byAdmin
+          ? await agentStoppedText(resolveRunCultureContext(typeof cultureId === 'string' ? { cultureId } : undefined).language)
+          : 'The run was stopped.',
+      });
+      await run.end('stopped', byAdmin ? new AgentStoppedError().message : undefined);
       return;
     }
     // Error.message is non-enumerable — logging `{ error }` alone serialized HttpErrors as
@@ -80,6 +96,6 @@ export const driveAgentRun = async (run: AgentRunHandle, input: {
     });
     const message = error instanceof Error ? error.message : 'Failed to process agent run.';
     void run.publish({ type: 'error', error: message });
-    await run.end('failed', message);
+    await run.end('failed', runErrorText(error));
   }
 };

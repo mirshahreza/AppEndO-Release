@@ -76,6 +76,183 @@
       }
     ]
   },
+  "core.aiAgents.liftStop": {
+    "id": "core.aiAgents.liftStop",
+    "routes": [
+      "DELETE /api/ai/agents/stops/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.aiAgents.list": {
+    "id": "core.aiAgents.list",
+    "routes": [
+      "GET /api/ai/agents"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.aiAgents.listRuns": {
+    "id": "core.aiAgents.listRuns",
+    "routes": [
+      "GET /api/ai/agents/runs"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "days",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "filter",
+        "type": "string",
+        "enum": [
+          "all",
+          "completed",
+          "problem",
+          "running",
+          "stopped",
+          "waiting_approval"
+        ],
+        "required": false
+      },
+      {
+        "name": "page",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "userId",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "work",
+        "type": "string",
+        "enum": [
+          "background",
+          "chat"
+        ],
+        "required": false
+      }
+    ]
+  },
+  "core.aiAgents.listStops": {
+    "id": "core.aiAgents.listStops",
+    "routes": [
+      "GET /api/ai/agents/stops"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.aiAgents.readSteps": {
+    "id": "core.aiAgents.readSteps",
+    "routes": [
+      "GET /api/ai/agents/runs/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "runId",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.aiAgents.saveSettings": {
+    "id": "core.aiAgents.saveSettings",
+    "routes": [
+      "PUT /api/ai/agents/settings"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "autonomyMax",
+        "type": "string",
+        "enum": [
+          "ADVISOR_ONLY",
+          "AUTOPILOT",
+          "CO_PILOT"
+        ],
+        "required": false
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": true
+      },
+      {
+        "name": "extraInstructions",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "limits",
+        "type": "object",
+        "required": false
+      },
+      {
+        "name": "modelId",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "targetKey",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "targetKind",
+        "type": "string",
+        "enum": [
+          "agent",
+          "skill"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "core.aiAgents.stop": {
+    "id": "core.aiAgents.stop",
+    "routes": [
+      "POST /api/ai/agents/stops"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "reason",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "scope",
+        "type": "string",
+        "enum": [
+          "all",
+          "package",
+          "user"
+        ],
+        "required": true
+      },
+      {
+        "name": "targetKey",
+        "type": "string",
+        "required": false
+      }
+    ]
+  },
   "core.aiCost.budgets.list": {
     "id": "core.aiCost.budgets.list",
     "routes": [
@@ -133,6 +310,72 @@
         "name": "to",
         "type": "string",
         "required": false
+      }
+    ]
+  },
+  "core.aiGrants.list": {
+    "id": "core.aiGrants.list",
+    "routes": [
+      "GET /api/ai/grants"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "page",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.aiGrants.revoke": {
+    "id": "core.aiGrants.revoke",
+    "routes": [
+      "POST /api/ai/grants/:/revoke"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.aiMcpClients.list": {
+    "id": "core.aiMcpClients.list",
+    "routes": [
+      "GET /api/ai/mcp-clients"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "page",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "pageSize",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.aiMcpClients.revoke": {
+    "id": "core.aiMcpClients.revoke",
+    "routes": [
+      "POST /api/ai/mcp-clients/:/revoke"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
       }
     ]
   },
@@ -522,409 +765,6 @@
     "fields": [
       {
         "name": "functionId",
-        "type": "string",
-        "required": false
-      }
-    ]
-  },
-  "core.apiTalk.createCollection": {
-    "id": "core.apiTalk.createCollection",
-    "routes": [
-      "POST /api/api-talk/collections"
-    ],
-    "risk": "write",
-    "fields": [
-      {
-        "name": "description",
-        "type": "string",
-        "required": false
-      },
-      {
-        "name": "name",
-        "type": "string",
-        "required": true
-      }
-    ]
-  },
-  "core.apiTalk.createFolder": {
-    "id": "core.apiTalk.createFolder",
-    "routes": [
-      "POST /api/api-talk/collections/:/folders"
-    ],
-    "risk": "write",
-    "fields": [
-      {
-        "name": "collectionId",
-        "type": "string",
-        "required": true
-      },
-      {
-        "name": "name",
-        "type": "string",
-        "required": true
-      },
-      {
-        "name": "parentFolderId",
-        "type": "string",
-        "required": false
-      }
-    ]
-  },
-  "core.apiTalk.createRequest": {
-    "id": "core.apiTalk.createRequest",
-    "routes": [
-      "POST /api/api-talk/collections/:/requests"
-    ],
-    "risk": "sensitive",
-    "fields": [
-      {
-        "name": "bodyMode",
-        "type": "string",
-        "enum": [
-          "json",
-          "none",
-          "raw"
-        ],
-        "required": false
-      },
-      {
-        "name": "bodyRaw",
-        "type": "string",
-        "required": false
-      },
-      {
-        "name": "collectionId",
-        "type": "string",
-        "required": true
-      },
-      {
-        "name": "folderId",
-        "type": "string",
-        "required": false
-      },
-      {
-        "name": "method",
-        "type": "string",
-        "enum": [
-          "DELETE",
-          "GET",
-          "HEAD",
-          "OPTIONS",
-          "PATCH",
-          "POST",
-          "PUT"
-        ],
-        "required": true
-      },
-      {
-        "name": "name",
-        "type": "string",
-        "required": true
-      },
-      {
-        "name": "url",
-        "type": "string",
-        "required": true
-      }
-    ]
-  },
-  "core.apiTalk.deleteCollection": {
-    "id": "core.apiTalk.deleteCollection",
-    "routes": [
-      "DELETE /api/api-talk/collections/:"
-    ],
-    "risk": "sensitive",
-    "fields": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true
-      }
-    ]
-  },
-  "core.apiTalk.deleteFolder": {
-    "id": "core.apiTalk.deleteFolder",
-    "routes": [
-      "DELETE /api/api-talk/folders/:"
-    ],
-    "risk": "sensitive",
-    "fields": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true
-      }
-    ]
-  },
-  "core.apiTalk.deleteRequest": {
-    "id": "core.apiTalk.deleteRequest",
-    "routes": [
-      "DELETE /api/api-talk/requests/:"
-    ],
-    "risk": "sensitive",
-    "fields": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true
-      }
-    ]
-  },
-  "core.apiTalk.duplicateCollection": {
-    "id": "core.apiTalk.duplicateCollection",
-    "routes": [
-      "POST /api/api-talk/collections/:/duplicate"
-    ],
-    "risk": "write",
-    "fields": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true
-      }
-    ]
-  },
-  "core.apiTalk.duplicateFolder": {
-    "id": "core.apiTalk.duplicateFolder",
-    "routes": [
-      "POST /api/api-talk/folders/:/duplicate"
-    ],
-    "risk": "write",
-    "fields": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true
-      }
-    ]
-  },
-  "core.apiTalk.duplicateRequest": {
-    "id": "core.apiTalk.duplicateRequest",
-    "routes": [
-      "POST /api/api-talk/requests/:/duplicate"
-    ],
-    "risk": "write",
-    "fields": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true
-      }
-    ]
-  },
-  "core.apiTalk.getCollection": {
-    "id": "core.apiTalk.getCollection",
-    "routes": [
-      "GET /api/api-talk/collections/:"
-    ],
-    "risk": "read",
-    "fields": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true
-      }
-    ]
-  },
-  "core.apiTalk.getRequest": {
-    "id": "core.apiTalk.getRequest",
-    "routes": [
-      "GET /api/api-talk/requests/:"
-    ],
-    "risk": "read",
-    "fields": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true
-      }
-    ]
-  },
-  "core.apiTalk.importOpenApi": {
-    "id": "core.apiTalk.importOpenApi",
-    "routes": [
-      "POST /api/api-talk/import/openapi"
-    ],
-    "risk": "write",
-    "fields": [
-      {
-        "name": "specText",
-        "type": "string",
-        "required": false
-      },
-      {
-        "name": "specUrl",
-        "type": "string",
-        "required": false
-      },
-      {
-        "name": "targetCollectionId",
-        "type": "string",
-        "required": false
-      }
-    ]
-  },
-  "core.apiTalk.listCollections": {
-    "id": "core.apiTalk.listCollections",
-    "routes": [
-      "GET /api/api-talk/collections"
-    ],
-    "risk": "read",
-    "fields": []
-  },
-  "core.apiTalk.listFolders": {
-    "id": "core.apiTalk.listFolders",
-    "routes": [
-      "GET /api/api-talk/collections/:/folders"
-    ],
-    "risk": "read",
-    "fields": [
-      {
-        "name": "collectionId",
-        "type": "string",
-        "required": true
-      }
-    ]
-  },
-  "core.apiTalk.listRequests": {
-    "id": "core.apiTalk.listRequests",
-    "routes": [
-      "GET /api/api-talk/collections/:/requests"
-    ],
-    "risk": "read",
-    "fields": [
-      {
-        "name": "collectionId",
-        "type": "string",
-        "required": true
-      },
-      {
-        "name": "folderId",
-        "type": "string",
-        "required": false
-      }
-    ]
-  },
-  "core.apiTalk.runRequest": {
-    "id": "core.apiTalk.runRequest",
-    "routes": [
-      "POST /api/api-talk/requests/:/run"
-    ],
-    "risk": "sensitive",
-    "fields": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true
-      }
-    ]
-  },
-  "core.apiTalk.updateCollection": {
-    "id": "core.apiTalk.updateCollection",
-    "routes": [
-      "PATCH /api/api-talk/collections/:"
-    ],
-    "risk": "write",
-    "fields": [
-      {
-        "name": "description",
-        "type": "string",
-        "required": false
-      },
-      {
-        "name": "id",
-        "type": "string",
-        "required": true
-      },
-      {
-        "name": "name",
-        "type": "string",
-        "required": false
-      }
-    ]
-  },
-  "core.apiTalk.updateFolder": {
-    "id": "core.apiTalk.updateFolder",
-    "routes": [
-      "PATCH /api/api-talk/folders/:"
-    ],
-    "risk": "write",
-    "fields": [
-      {
-        "name": "id",
-        "type": "string",
-        "required": true
-      },
-      {
-        "name": "name",
-        "type": "string",
-        "required": false
-      },
-      {
-        "name": "parentFolderId",
-        "type": "string",
-        "required": false
-      },
-      {
-        "name": "sortOrder",
-        "type": "integer",
-        "required": false
-      }
-    ]
-  },
-  "core.apiTalk.updateRequest": {
-    "id": "core.apiTalk.updateRequest",
-    "routes": [
-      "PATCH /api/api-talk/requests/:"
-    ],
-    "risk": "sensitive",
-    "fields": [
-      {
-        "name": "bodyMode",
-        "type": "string",
-        "enum": [
-          "json",
-          "none",
-          "raw"
-        ],
-        "required": false
-      },
-      {
-        "name": "bodyRaw",
-        "type": "string",
-        "required": false
-      },
-      {
-        "name": "folderId",
-        "type": "string",
-        "required": false
-      },
-      {
-        "name": "id",
-        "type": "string",
-        "required": true
-      },
-      {
-        "name": "method",
-        "type": "string",
-        "enum": [
-          "DELETE",
-          "GET",
-          "HEAD",
-          "OPTIONS",
-          "PATCH",
-          "POST",
-          "PUT"
-        ],
-        "required": false
-      },
-      {
-        "name": "name",
-        "type": "string",
-        "required": false
-      },
-      {
-        "name": "url",
         "type": "string",
         "required": false
       }
@@ -3473,6 +3313,90 @@
       }
     ]
   },
+  "core.documents.create": {
+    "id": "core.documents.create",
+    "routes": [
+      "POST /api/documents"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "content",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "format",
+        "type": "string",
+        "enum": [
+          "docx",
+          "pdf",
+          "xlsx"
+        ],
+        "required": true
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.documents.delete": {
+    "id": "core.documents.delete",
+    "routes": [
+      "DELETE /api/documents/:"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.documents.get": {
+    "id": "core.documents.get",
+    "routes": [
+      "GET /api/documents/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "part",
+        "type": "integer",
+        "required": false
+      }
+    ]
+  },
+  "core.documents.list": {
+    "id": "core.documents.list",
+    "routes": [
+      "GET /api/documents"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.documents.search": {
+    "id": "core.documents.search",
+    "routes": [
+      "GET /api/documents/search"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "query",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
   "core.eua.settings": {
     "id": "core.eua.settings",
     "routes": [
@@ -4739,6 +4663,91 @@
       }
     ]
   },
+  "core.myGrants.get": {
+    "id": "core.myGrants.get",
+    "routes": [
+      "GET /api/ai/my-grants/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.myGrants.list": {
+    "id": "core.myGrants.list",
+    "routes": [
+      "GET /api/ai/my-grants"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.myGrants.renew": {
+    "id": "core.myGrants.renew",
+    "routes": [
+      "POST /api/ai/my-grants/:/renew"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "days",
+        "type": "integer",
+        "required": false
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.myGrants.requests": {
+    "id": "core.myGrants.requests",
+    "routes": [
+      "GET /api/ai/my-grants/requests"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.myGrants.revoke": {
+    "id": "core.myGrants.revoke",
+    "routes": [
+      "POST /api/ai/my-grants/:/revoke"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.myMcpClients.list": {
+    "id": "core.myMcpClients.list",
+    "routes": [
+      "GET /api/ai/my-mcp-clients"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.myMcpClients.revoke": {
+    "id": "core.myMcpClients.revoke",
+    "routes": [
+      "POST /api/ai/my-mcp-clients/:/revoke"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
   "core.myMemory.add": {
     "id": "core.myMemory.add",
     "routes": [
@@ -4779,6 +4788,148 @@
     "id": "core.myMemory.list",
     "routes": [
       "GET /api/ai/my-memory"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.mySchedules.createReminder": {
+    "id": "core.mySchedules.createReminder",
+    "routes": [
+      "POST /api/ai/my-schedules/reminders"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "at",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "cron",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "text",
+        "type": "string",
+        "required": false
+      },
+      {
+        "name": "timeZone",
+        "type": "string",
+        "required": true
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.mySchedules.delete": {
+    "id": "core.mySchedules.delete",
+    "routes": [
+      "DELETE /api/ai/my-schedules/:"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.mySchedules.events": {
+    "id": "core.mySchedules.events",
+    "routes": [
+      "GET /api/ai/my-schedules/events"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.mySchedules.get": {
+    "id": "core.mySchedules.get",
+    "routes": [
+      "GET /api/ai/my-schedules/:"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.mySchedules.list": {
+    "id": "core.mySchedules.list",
+    "routes": [
+      "GET /api/ai/my-schedules"
+    ],
+    "risk": "read",
+    "fields": []
+  },
+  "core.mySchedules.pause": {
+    "id": "core.mySchedules.pause",
+    "routes": [
+      "POST /api/ai/my-schedules/:/pause"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.mySchedules.resume": {
+    "id": "core.mySchedules.resume",
+    "routes": [
+      "POST /api/ai/my-schedules/:/resume"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.mySchedules.stop": {
+    "id": "core.mySchedules.stop",
+    "routes": [
+      "POST /api/ai/my-schedules/:/stop"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.mySchedules.stopTask": {
+    "id": "core.mySchedules.stopTask",
+    "routes": [
+      "POST /api/ai/my-schedules/tasks/:/stop"
+    ],
+    "risk": "write",
+    "fields": [
+      {
+        "name": "id",
+        "type": "string",
+        "required": true
+      }
+    ]
+  },
+  "core.mySchedules.tasks": {
+    "id": "core.mySchedules.tasks",
+    "routes": [
+      "GET /api/ai/my-schedules/tasks"
     ],
     "risk": "read",
     "fields": []
@@ -6898,6 +7049,14 @@
       }
     ]
   },
+  "core.settings.studioTools": {
+    "id": "core.settings.studioTools",
+    "routes": [
+      "GET /api/settings/studio-tools/config"
+    ],
+    "risk": "read",
+    "fields": []
+  },
   "core.settings.testMessagingChannel": {
     "id": "core.settings.testMessagingChannel",
     "routes": [
@@ -7068,6 +7227,16 @@
       {
         "name": "retentionDays",
         "type": "integer",
+        "required": false
+      },
+      {
+        "name": "showCommentAdd",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "showCommentList",
+        "type": "boolean",
         "required": false
       },
       {
@@ -7245,6 +7414,51 @@
       {
         "name": "stackGapRem",
         "type": "number",
+        "required": false
+      }
+    ]
+  },
+  "core.settings.updateStudioTools": {
+    "id": "core.settings.updateStudioTools",
+    "routes": [
+      "GET /api/settings/studio-tools/config",
+      "PUT /api/settings/studio-tools/config"
+    ],
+    "risk": "sensitive",
+    "fields": [
+      {
+        "name": "accessAssistant",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "clientComponents",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "editComponent",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "enabled",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "inlineTranslations",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "pageLoadProfile",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "name": "serverFunctions",
+        "type": "boolean",
         "required": false
       }
     ]

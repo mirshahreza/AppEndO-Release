@@ -7,6 +7,13 @@ import {
   getRoleMcpGrantModel,
 } from '../domain/ai/aiControlPlaneSequelizeModels';
 import { getVerifiedQueryModel } from '../domain/verified-queries/verifiedQuerySequelizeModels';
+import { getDelegatedGrantModel } from '../domain/ai/delegatedGrantSequelizeModels';
+import { getScheduledActionModel, getScheduledRunModel } from '../domain/ai/scheduledActionSequelizeModels';
+import { getDocumentModel } from '../domain/documents/documentSequelizeModels';
+import { getWorkflowAgentStepModel } from '../domain/ai/workflowAgentStepSequelizeModels';
+import { getMcpClientModel } from '../domain/ai/mcpClientSequelizeModels';
+import { getAgentStopModel } from '../domain/ai/agentStopSequelizeModels';
+import { getAgentOverrideModel } from '../domain/ai/agentOverrideSequelizeModels';
 import { getUserMemoryModel } from '../domain/ai/userMemorySequelizeModels';
 import { getAiUsageModel } from '../domain/ai/aiUsageSequelizeModels';
 import {
@@ -97,6 +104,14 @@ export const CONTROL_PLANE_TABLE_MODELS: ReadonlyArray<(sequelize: Sequelize) =>
   getAiAgentTraceModel,
   getAiAgentApplySnapshotModel,
   getAiAgentRunModel,
+  getAgentOverrideModel,
+  getAgentStopModel,
+  getMcpClientModel,
+  getDelegatedGrantModel,
+  getScheduledActionModel,
+  getScheduledRunModel,
+  getWorkflowAgentStepModel,
+  getDocumentModel,
   getVerifiedQueryModel,
   getUserMemoryModel,
   getAiUsageModel,

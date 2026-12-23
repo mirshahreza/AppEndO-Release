@@ -20,6 +20,7 @@ import { cn } from '../../../lib/utils';
 import {
   SPLIT_BUTTON_MENU_PANEL_FIXED_CLASS,
   useFixedDropDownMenuStyle,
+  useSplitButtonMenu,
 } from '../AppSplitButton';
 import { NativeButton } from '../NativeButton';
 import { UiInput, UiRadioGroup } from '../HeroFieldControls';
@@ -131,33 +132,10 @@ const WhereContextDropdown: React.FC<{
 }> = ({ items, selectedId, isDisabled, onSelect }) => {
   const labels = useWhereBuilderLabels();
   const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const panelStyle = useFixedDropDownMenuStyle(open, triggerRef, { align: 'end', minWidth: 192 });
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const handlePointerDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (triggerRef.current?.contains(target) || panelRef.current?.contains(target)) {
-        return;
-      }
-      setOpen(false);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-      }
-    };
-    window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open]);
+  const panelRefs = useMemo(() => [panelRef], []);
+  const rootRef = useSplitButtonMenu(open, setOpen, panelRefs);
+  const panelStyle = useFixedDropDownMenuStyle(open, rootRef, { align: 'end', minWidth: 192 });
 
   const panel = open ? (
     <div
@@ -168,7 +146,7 @@ const WhereContextDropdown: React.FC<{
       aria-label={labels.serverContext}
     >
       {items.length === 0 ? (
-        <p className="px-2.5 py-1.5 text-[11px] text-slate-500">{labels.serverContextEmpty}</p>
+        <p className="px-2.5 py-1.5 text-xs text-slate-500">{labels.serverContextEmpty}</p>
       ) : (
         items.map((item) => (
           <NativeButton
@@ -177,7 +155,7 @@ const WhereContextDropdown: React.FC<{
             role="option"
             aria-selected={item.id === selectedId}
             className={cn(
-              'flex w-full px-2.5 py-1.5 text-start font-mono text-[11px] font-medium',
+              'flex w-full px-2.5 py-1.5 text-start font-mono text-xs font-normal',
               item.id === selectedId
                 ? 'bg-indigo-50 text-indigo-700'
                 : 'text-slate-600 hover:bg-slate-50 hover:text-indigo-700',
@@ -195,9 +173,8 @@ const WhereContextDropdown: React.FC<{
   ) : null;
 
   return (
-    <>
+    <div ref={rootRef} className="inline-flex shrink-0">
       <NativeButton
-        ref={triggerRef}
         type="button"
         className="inline-flex h-7 w-7 shrink-0 items-center justify-center text-slate-500 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
         aria-label={labels.serverContext}
@@ -209,7 +186,7 @@ const WhereContextDropdown: React.FC<{
         <ChevronDown className="h-3.5 w-3.5" />
       </NativeButton>
       {typeof document !== 'undefined' && panel ? createPortal(panel, document.body) : null}
-    </>
+    </div>
   );
 };
 
@@ -265,10 +242,14 @@ const CircleIconButton: React.FC<{
   disabled?: boolean;
   onClick: () => void;
   children: React.ReactNode;
-}> = ({ label, className, disabled, onClick, children }) => (
+  /** Set on a button that opens a menu; it then also takes part in the Tab order. */
+  menuOpen?: boolean;
+}> = ({ label, className, disabled, onClick, children, menuOpen }) => (
   <NativeButton
     type="button"
-    tabIndex={-1}
+    tabIndex={menuOpen === undefined ? -1 : undefined}
+    aria-haspopup={menuOpen === undefined ? undefined : 'menu'}
+    aria-expanded={menuOpen}
     className={className}
     aria-label={label}
     title={label}
@@ -368,29 +349,10 @@ const WhereAddControl: React.FC<{
 }> = ({ canNest, isDisabled, onAddCondition, onAddGroup }) => {
   const labels = useWhereBuilderLabels();
   const [open, setOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-      }
-    };
-    window.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const panelRefs = useMemo(() => [panelRef], []);
+  const menuRef = useSplitButtonMenu(open, setOpen, panelRefs);
+  const panelStyle = useFixedDropDownMenuStyle(open, menuRef, { align: 'start', minWidth: 136 });
 
   if (!canNest) {
     return (
@@ -404,22 +366,25 @@ const WhereAddControl: React.FC<{
     <div ref={menuRef} className="relative">
       <CircleIconButton
         label={labels.addConditionOrGroup}
+        menuOpen={open}
         className={CIRCLE_ADD_CLASS}
         disabled={isDisabled}
         onClick={() => setOpen((current) => !current)}
       >
         <Plus className="h-3.5 w-3.5" />
       </CircleIconButton>
-      {open ? (
+      {open ? createPortal(
         <div
-          className="absolute start-0 top-[calc(100%+4px)] z-[130] min-w-[8.5rem] rounded-md border border-slate-200 bg-white py-0.5 shadow-md"
+          ref={panelRef}
+          className={cn(SPLIT_BUTTON_MENU_PANEL_FIXED_CLASS, 'py-0.5')}
+          style={panelStyle}
           role="menu"
           aria-label={labels.addMenuAria}
         >
           <NativeButton
             type="button"
             role="menuitem"
-            className="flex w-full px-2.5 py-1.5 text-start text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-700"
+            className="flex w-full px-2.5 py-1.5 text-start text-xs font-normal text-slate-600 hover:bg-slate-50 hover:text-indigo-700"
             onClick={() => {
               setOpen(false);
               onAddCondition();
@@ -430,7 +395,7 @@ const WhereAddControl: React.FC<{
           <NativeButton
             type="button"
             role="menuitem"
-            className="flex w-full px-2.5 py-1.5 text-start text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-700"
+            className="flex w-full px-2.5 py-1.5 text-start text-xs font-normal text-slate-600 hover:bg-slate-50 hover:text-indigo-700"
             onClick={() => {
               setOpen(false);
               onAddGroup();
@@ -438,7 +403,8 @@ const WhereAddControl: React.FC<{
           >
             {labels.menuGroup}
           </NativeButton>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   );

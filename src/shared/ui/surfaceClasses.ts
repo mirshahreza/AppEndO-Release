@@ -462,7 +462,9 @@ export const ICON_ACTION_BUTTON_BASE_CLASS =
 /** Inline input / compact embed actions (fits inside h-7 fields without touching borders). */
 export const ICON_ACTION_BUTTON_XS_CLASS = `${ICON_ACTION_BUTTON_BASE_CLASS} h-3 w-3 shrink-0 p-0 min-h-0 min-w-0`;
 
-export const ICON_ACTION_BUTTON_SM_CLASS = `${ICON_ACTION_BUTTON_BASE_CLASS} h-5 w-5`;
+/** 20px mark with a 24px pointer target around it (R14). */
+export const ICON_ACTION_BUTTON_SM_CLASS =
+  `${ICON_ACTION_BUTTON_BASE_CLASS} relative h-5 w-5 before:absolute before:-inset-0.5 before:content-['']`;
 
 export const ICON_ACTION_BUTTON_MD_CLASS = `${ICON_ACTION_BUTTON_BASE_CLASS} h-6 w-6`;
 
@@ -473,6 +475,10 @@ export const ICON_ACTION_CONFIRM_CLASS =
 /** Cancel / close / dismiss neutral action. */
 export const ICON_ACTION_CANCEL_CLASS =
   'text-slate-500 hover:bg-slate-100 hover:text-slate-700';
+
+/** Window close: 24px target; on touch an invisible border grows it to 44px without a taller header. */
+export const ICON_ACTION_CLOSE_CLASS =
+  `${ICON_ACTION_BUTTON_MD_CLASS} ${ICON_ACTION_CANCEL_CLASS} relative rounded p-1 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5 [@media(pointer:coarse)]:after:content-['']`;
 
 /** Delete / destructive action: gray at rest, rose on hover. */
 export const ICON_ACTION_DELETE_CLASS =
@@ -645,7 +651,7 @@ export const TOOLBOX_PANEL_SECTION_COLLAPSED_CLASS = 'shrink-0';
  * row reads as a tinted strip on the white tool list. Open/hover lifts one step.
  */
 export const TOOLBOX_PANEL_SECTION_HEADER_CLASS =
-  'flex h-8 w-full shrink-0 items-center justify-between !rounded-none border-0 bg-[color-mix(in_srgb,var(--app-accent-500)_14%,var(--color-white))] px-2 text-[10px] font-bold uppercase tracking-[0.1em] text-[color:color-mix(in_srgb,var(--app-accent-700)_64%,var(--ink-mix))] hover:bg-[color-mix(in_srgb,var(--app-accent-500)_20%,var(--color-white))] aria-expanded:bg-[color-mix(in_srgb,var(--app-accent-500)_20%,var(--color-white))] select-none';
+  'flex h-8 w-full shrink-0 items-center justify-between !rounded-none border-0 bg-[color-mix(in_srgb,var(--app-accent-500)_14%,var(--color-white))] px-2 text-xs font-semibold uppercase tracking-wider text-[color:color-mix(in_srgb,var(--app-accent-700)_64%,var(--ink-mix))] hover:bg-[color-mix(in_srgb,var(--app-accent-500)_20%,var(--color-white))] aria-expanded:bg-[color-mix(in_srgb,var(--app-accent-500)_20%,var(--color-white))] select-none';
 
 /** Chevron on toolbox accordion headers — same darkened ink as the label. */
 export const TOOLBOX_PANEL_SECTION_CHEVRON_CLASS =
@@ -807,7 +813,7 @@ export const TOOLBAR_FILTER_DATE_INPUT_HOST_CLASS =
  * (Fluent reposition): flex-grow on compact, fixed width on desktop. See ui-toolbar.md.
  */
 export const TOOLBAR_FILTER_SELECT_SINGLE_HOST_CLASS =
-  'shrink-0 min-w-[9rem] max-w-[12rem] max-lg:flex-1 max-lg:basis-[9rem] max-lg:min-w-[9rem] max-lg:max-w-[14rem]';
+  'shrink-0 min-w-[9rem] max-w-[12rem] lg:min-w-[7rem] lg:shrink max-lg:flex-1 max-lg:basis-[9rem] max-lg:min-w-[9rem] max-lg:max-w-[14rem]';
 
 export const TOOLBAR_FILTER_SELECT_MULTIPLE_HOST_CLASS =
   'shrink-0 max-lg:flex-1 max-lg:basis-[12rem] max-lg:min-w-[9rem] max-lg:max-w-[14rem] lg:min-w-[9rem] lg:max-w-[14rem] lg:w-[12rem] 2xl:w-[20rem] 2xl:min-w-[20rem] 2xl:max-w-[24rem]';
@@ -825,7 +831,7 @@ export const WORKSPACE_SECTION_NAV_WIDTH_CLASS = 'w-[238px]';
 
 /** Base link shell for settings/sandbox workspace section nav. */
 export const WORKSPACE_SECTION_NAV_LINK_BASE_CLASS =
-  'workspace-section-nav-item relative inline-flex w-full items-center justify-start gap-3 rounded-lg border px-3 py-1.5 text-start text-sm font-medium no-underline outline-none transition-colors [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0';
+  'workspace-section-nav-item relative inline-flex w-full items-center justify-start gap-3 rounded-lg border px-3 py-1.5 text-start text-sm font-normal no-underline outline-none transition-colors [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0';
 
 /** Active state — pairs with tone-specific surface classes; accent bar via CSS ::after. */
 export const WORKSPACE_SECTION_NAV_LINK_ACTIVE_CLASS = 'workspace-section-nav-item-active';
@@ -1113,7 +1119,8 @@ export const APP_TABLE_GRID_TABLE_CLASS =
   `w-full table-fixed text-start border-collapse ${APP_TABLE_GRID_TABLE_FIRST_COLUMN_INSET_CLASS}`;
 
 /** Clip cell values at the column edge and show an ellipsis when the remainder is hidden. */
-export const APP_TABLE_GRID_CELL_CLIP_CLASS = 'min-w-0 max-w-full truncate';
+// Row icons have a click area larger than the icon; clipping the wrapper would cut it back to 20px.
+export const APP_TABLE_GRID_CELL_CLIP_CLASS = 'min-w-0 max-w-full truncate has-[[data-grid-row-actions]]:overflow-visible';
 
 /** Wrap long cell values inside the column instead of a single-line ellipsis. */
 export const APP_TABLE_GRID_CELL_WRAP_CLASS = 'min-w-0 max-w-full overflow-hidden whitespace-pre-wrap break-words';
@@ -1196,16 +1203,16 @@ export function appTableGridCellPxClass(isFirstColumn = false): string {
 
 /** Standard sticky header cell styling for AppTableGrid composed and column-mode grids. */
 export const APP_TABLE_GRID_HEADER_CELL_CLASS =
-  `${APP_TABLE_GRID_CELL_PE_CLASS} py-3 font-bold text-[10px] uppercase tracking-wider text-slate-500`;
+  `${APP_TABLE_GRID_CELL_PE_CLASS} py-3 text-xs font-semibold uppercase tracking-wider text-slate-600`;
 
 /** Hero chrome header cell — airier vertical padding, same eyebrow type. */
 export const APP_TABLE_GRID_HERO_HEADER_CELL_CLASS =
-  `${APP_TABLE_GRID_CELL_PE_CLASS} py-4 font-bold text-[10px] uppercase tracking-wider text-slate-500`;
+  `${APP_TABLE_GRID_CELL_PE_CLASS} py-4 text-xs font-semibold uppercase tracking-wider text-slate-600`;
 
 /** Header cell class with explicit first-column left inset (composed grids without table inset). */
 export function appTableGridHeaderCellClass(isFirstColumn = false, chrome: 'classic' | 'hero' = 'classic'): string {
   const py = chrome === 'hero' ? 'py-4' : 'py-3';
-  return `${appTableGridCellPxClass(isFirstColumn)} ${py} font-bold text-[10px] uppercase tracking-wider text-slate-500`;
+  return `${appTableGridCellPxClass(isFirstColumn)} ${py} text-xs font-semibold uppercase tracking-wider text-slate-600`;
 }
 
 /** Default body cell padding for AppTableGrid column mode. */
@@ -1217,7 +1224,7 @@ export const APP_TABLE_GRID_HERO_BODY_CELL_CLASS =
   `${APP_TABLE_GRID_CELL_PE_CLASS} min-w-0 overflow-hidden py-4 align-middle leading-5`;
 
 /** Empty / null cell placeholder — stronger than caption slate-400 so `--` stays scannable. */
-export const APP_TABLE_GRID_EMPTY_VALUE = '--';
+export const APP_TABLE_GRID_EMPTY_VALUE = '—';
 export const APP_TABLE_GRID_EMPTY_VALUE_CLASS = 'text-xs font-normal tabular-nums text-slate-500';
 
 /**
@@ -1340,7 +1347,7 @@ export const APP_TABLE_GRID_CARD_SHELL_CLASS =
 
 /** Card field label in adaptive AppTableGrid presentation (inline beside value). */
 export const APP_TABLE_GRID_CARD_FIELD_LABEL_CLASS =
-  'shrink-0 text-[10px] font-bold uppercase tracking-wider text-slate-500';
+  'shrink-0 text-xs font-normal text-slate-500';
 
 /** Card labeled field row in adaptive AppTableGrid presentation. */
 export const APP_TABLE_GRID_CARD_FIELD_ROW_CLASS =

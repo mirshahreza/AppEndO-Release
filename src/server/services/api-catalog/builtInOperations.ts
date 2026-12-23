@@ -1,3 +1,4 @@
+import { agentRegistry } from '../../../core/ai/agents/agentRegistry';
 import { USERS_OPERATIONS } from '../../routes/users.routes.descriptions';
 import { API_CATALOG_ADMIN_OPERATIONS } from '../../routes/api-catalog.routes.descriptions';
 import { SCOPE_MEMBERSHIP_OPERATIONS } from '../../routes/scope-memberships.routes.descriptions';
@@ -26,12 +27,18 @@ import { WORKFLOW_AUTHORING_OPERATIONS } from '../../routes/workflow-authoring.r
 import { VERIFIED_QUERY_OPERATIONS } from '../../routes/verified-queries.routes.descriptions';
 import { MY_MEMORY_OPERATIONS } from '../../routes/my-memory.routes.descriptions';
 import { MY_CHATS_OPERATIONS } from '../../routes/my-chats.routes.descriptions';
+import { MCP_CLIENTS_OPERATIONS } from '../../routes/mcp-clients.routes.descriptions';
+import { MY_GRANTS_OPERATIONS } from '../../routes/my-grants.routes.descriptions';
+import { MY_SCHEDULES_OPERATIONS } from '../../routes/my-schedules.routes.descriptions';
+import { DOCUMENTS_OPERATIONS } from '../../routes/documents.routes.descriptions';
+import { AI_AGENTS_OPERATIONS } from '../../routes/ai-agents.routes.descriptions';
 import { AI_COST_OPERATIONS } from '../../routes/ai-cost.routes.descriptions';
 import { describeOperations, operationRegistry } from './operationRegistry';
 
 /** #321 — registers the built-in operations once (Phase 1 pilot, Phase 2 waves 1 to 4, then the rest of the platform routes, #31). */
 let registered = false;
 let productApiCatalogOpsPromise: Promise<void> | null = null;
+let packageOpsPromise: Promise<void> | null = null;
 
 export const ensureBuiltInOperationsRegistered = (): void => {
   if (registered) return;
@@ -64,7 +71,12 @@ export const ensureBuiltInOperationsRegistered = (): void => {
     ...WORKFLOW_AUTHORING_OPERATIONS,
     ...VERIFIED_QUERY_OPERATIONS,
     ...MY_MEMORY_OPERATIONS,
+    ...MY_GRANTS_OPERATIONS,
+    ...MCP_CLIENTS_OPERATIONS,
+    ...MY_SCHEDULES_OPERATIONS,
+    ...DOCUMENTS_OPERATIONS,
     ...MY_CHATS_OPERATIONS,
+    ...AI_AGENTS_OPERATIONS,
     ...AI_COST_OPERATIONS,
   ]);
   productApiCatalogOpsPromise = import('./builtInProductApiCatalogOperations')
@@ -72,9 +84,11 @@ export const ensureBuiltInOperationsRegistered = (): void => {
       describeOperations(await listProductBuiltInApiCatalogOperations());
     })
     .catch(() => undefined);
-  void import('../package-runtime/packageApiCatalogLifecycle.service')
+  const endLoad = agentRegistry.beginPackageLoad();
+  packageOpsPromise = import('../package-runtime/packageApiCatalogLifecycle.service')
     .then(({ reloadAllInstalledPackageApiCatalogOperations }) => reloadAllInstalledPackageApiCatalogOperations())
-    .catch(() => undefined);
+    .catch(() => undefined)
+    .finally(endLoad);
 };
 
 export const builtInOperationCount = (): number => {
@@ -82,8 +96,8 @@ export const builtInOperationCount = (): number => {
   return operationRegistry.list().length;
 };
 
-/** Callers that need product ops after the async registration chunks finish (#788 / #787). */
+/** Callers that need the product and installed package operations too: both register asynchronously (#788 / #787, #262). */
 export const awaitBuiltInOperationsRegistered = async (): Promise<void> => {
   ensureBuiltInOperationsRegistered();
-  await (productApiCatalogOpsPromise ?? Promise.resolve());
+  await Promise.all([productApiCatalogOpsPromise, packageOpsPromise]);
 };

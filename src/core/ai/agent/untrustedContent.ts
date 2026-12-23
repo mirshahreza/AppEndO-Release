@@ -7,8 +7,8 @@ import type { AgentMode } from '../../../shared/api/contracts/ai/agentTypes';
  * Content from outside this app (web pages, HTTP responses, records other people wrote, other MCP
  * servers) can carry hidden instructions. Such tool output is marked untrusted for the model, and
  * once any of it has entered a run that can write:
- * - every write that would otherwise run without asking needs the user's approval (with no one in
- *   the chat, as in a background run, the approval is denied);
+ * - every write that would otherwise run without asking needs the user's approval (a background
+ *   run waits for it in the user's Personal Inbox; a run with no user is refused);
  * - outbound requests (web search, URL fetch, HTTP) are closed for the rest of the run, so nothing
  *   the run has read can be sent out.
  *

@@ -2,7 +2,7 @@ import React from 'react';
 import { useCulture } from '../../../core/culture/CultureContext';
 import { columnCommonKey } from '../../../core/culture/translations/cultureKeyHelpers';
 import { useMountGridDateFormat } from '../../../app/platform/useMountGridDate';
-import { TEXT_MUTED_CLASS, TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
+import { TEXT_SECONDARY_CLASS, TEXT_STRONG_CLASS } from '../../../shared/ui/neutralTones';
 import type { RoleRecord } from '../types';
 
 type RoleEditAuditFooterProps = {
@@ -24,7 +24,7 @@ const formatActor = (username?: string | null, actorId?: number | null): string 
 
 const MetadataItem: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <span className="inline-flex min-w-0 items-baseline gap-1">
-    <span className={`shrink-0 ${TEXT_MUTED_CLASS}`}>{label}</span>
+    <span className={`shrink-0 ${TEXT_SECONDARY_CLASS}`}>{label}</span>
     <span className={`min-w-0 truncate font-semibold ${TEXT_STRONG_CLASS}`} title={value}><bdi>{value}</bdi></span>
   </span>
 );

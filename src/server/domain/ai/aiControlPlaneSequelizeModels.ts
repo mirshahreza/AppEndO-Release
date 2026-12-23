@@ -69,6 +69,10 @@ export type AiAgentRunAttributes = {
   endedAt: Date | null;
   /** #31 — JSON a run waiting for approval needs to go on; null otherwise. */
   resumeState: string | null;
+  /** #242 — the agent that answered, and the last skill it loaded. */
+  agentKey: string | null;
+  agentVersion: number | null;
+  skillId: string | null;
 };
 
 export type RoleMcpGrantAttributes = {
@@ -176,4 +180,7 @@ export const getAiAgentRunModel = (
     startedAt: { type: DataTypes.DATE, allowNull: true, defaultValue: DataTypes.NOW, field: 'started_at' },
     endedAt: { type: DataTypes.DATE, allowNull: true, field: 'ended_at' },
     resumeState: { type: DataTypes.TEXT, allowNull: true, field: 'resume_state' },
+    agentKey: { type: DataTypes.STRING(200), allowNull: true, field: 'agent_key' },
+    agentVersion: { type: DataTypes.INTEGER, allowNull: true, field: 'agent_version' },
+    skillId: { type: DataTypes.STRING(200), allowNull: true, field: 'skill_id' },
   });

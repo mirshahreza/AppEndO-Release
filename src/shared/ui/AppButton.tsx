@@ -6,8 +6,7 @@ import { pageGuideLocalProps } from './shell/pageGuide/pageGuideChrome';
 import { getButtonIntentClassName, type ButtonIntent, type ButtonSize } from './buttonSemantics';
 import { NativeButton, type NativeButtonProps } from './NativeButton';
 import {
-  ICON_ACTION_BUTTON_SM_CLASS,
-  ICON_ACTION_CANCEL_CLASS,
+  ICON_ACTION_CLOSE_CLASS,
 } from './surfaceClasses';
 
 export type AppButtonProps = Omit<NativeButtonProps, 'disabled'> & {
@@ -60,7 +59,7 @@ export const AppButton = React.forwardRef<HTMLButtonElement, AppButtonProps>(fun
   ref,
 ) {
   const resolvedClassName = closeIcon
-    ? cn(ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_CANCEL_CLASS, 'rounded p-1', className)
+    ? cn(ICON_ACTION_CLOSE_CLASS, className)
     : intent
       ? getButtonIntentClassName(intent, className, size)
       : className;

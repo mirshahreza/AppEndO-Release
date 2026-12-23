@@ -11,7 +11,8 @@ import {
 import { HeaderHintTooltip } from '../../../shared/ui/SideHintTooltip';
 import { useAccessAssistantEligibilityQuery } from '../../../shared/api/queries/access-assistant';
 import { isAccessAssistantPageEligible } from '../../../shared/lib/access-assistant/pageEligibility';
-import { useStudioToolsGate } from '../hooks/useStudioToolsGate';
+import { useVisibleStudioTools } from '../hooks/useStudioToolsGate';
+import type { StudioToolsItemId } from '../../../shared/api/contracts/studioTools/config';
 import { buildEditComponentUrl, isClientComponentEditSlug } from '../lib/buildEditComponentUrl';
 import { useOptionalInlineTranslation } from '../inlineTranslation/InlineTranslationProvider';
 import { useOptionalCulture } from '../../../core/culture/CultureContext';
@@ -41,7 +42,9 @@ export const StudioToolsMenu: React.FC<StudioToolsMenuProps> = ({
   pageTitle,
   variant = 'default',
 }) => {
-  const gate = useStudioToolsGate();
+  const visibleTools = useVisibleStudioTools();
+  const gate = visibleTools.length > 0;
+  const needsEligibility = visibleTools.includes('accessAssistant') || visibleTools.includes('editComponent');
   const location = useLocation();
   const normalizedPath = normalizeProfilePath(location.pathname);
   const culture = useOptionalCulture();
@@ -64,7 +67,7 @@ export const StudioToolsMenu: React.FC<StudioToolsMenuProps> = ({
   const trimmedPageKey = pageKey?.trim() ?? '';
   const eligibilityQuery = useAccessAssistantEligibilityQuery(
     trimmedPageKey,
-    gate && Boolean(trimmedPageKey),
+    needsEligibility && Boolean(trimmedPageKey),
   );
   const fixedMenuStyle = useFixedDropDownMenuStyle(
     headerMenuPortaled && open,
@@ -113,13 +116,8 @@ export const StudioToolsMenu: React.FC<StudioToolsMenuProps> = ({
       menuAlignClass,
     );
 
-  const menuPanel = open ? (
-    <div
-      ref={headerMenuPortaled ? menuPanelRef : undefined}
-      role="menu"
-      className={menuPanelClass}
-      style={headerMenuPortaled ? fixedMenuStyle : undefined}
-    >
+  const toolButtons: Record<StudioToolsItemId, React.ReactNode> = {
+    accessAssistant: (
       <button
         type="button"
         role="menuitem"
@@ -134,7 +132,8 @@ export const StudioToolsMenu: React.FC<StudioToolsMenuProps> = ({
         <KeyRound className="h-4 w-4 text-cyan-600" aria-hidden />
         {t('shell.studioTools.accessAssistant')}
       </button>
-      <div className="my-1 border-t border-slate-200" role="separator" aria-hidden="true" />
+    ),
+    inlineTranslations: (
       <button
         type="button"
         role="menuitem"
@@ -154,7 +153,8 @@ export const StudioToolsMenu: React.FC<StudioToolsMenuProps> = ({
           <Check className="h-4 w-4 text-primary-600" aria-hidden />
         ) : null}
       </button>
-      <div className="my-1 border-t border-slate-200" role="separator" aria-hidden="true" />
+    ),
+    editComponent: (
       <button
         type="button"
         role="menuitem"
@@ -175,7 +175,8 @@ export const StudioToolsMenu: React.FC<StudioToolsMenuProps> = ({
         <Pencil className="h-4 w-4 text-indigo-600" aria-hidden />
         {t('shell.studioTools.editComponent')}
       </button>
-      <div className="my-1 border-t border-slate-200" role="separator" aria-hidden="true" />
+    ),
+    pageLoadProfile: (
       <button
         type="button"
         role="menuitem"
@@ -190,6 +191,24 @@ export const StudioToolsMenu: React.FC<StudioToolsMenuProps> = ({
         <Gauge className="h-4 w-4 text-violet-600" aria-hidden />
         {t('shell.studioTools.pageLoadProfile.menu')}
       </button>
+    ),
+  };
+
+  const menuPanel = open ? (
+    <div
+      ref={headerMenuPortaled ? menuPanelRef : undefined}
+      role="menu"
+      className={menuPanelClass}
+      style={headerMenuPortaled ? fixedMenuStyle : undefined}
+    >
+      {visibleTools.map((id, index) => (
+        <React.Fragment key={id}>
+          {index > 0 ? (
+            <div className="my-1 border-t border-slate-200" role="separator" aria-hidden="true" />
+          ) : null}
+          {toolButtons[id]}
+        </React.Fragment>
+      ))}
     </div>
   ) : null;
 
@@ -213,6 +232,7 @@ export const StudioToolsMenu: React.FC<StudioToolsMenuProps> = ({
           <button
             type="button"
             className={triggerClass}
+            aria-label={t('shell.studioTools.title')}
             aria-expanded={open}
             aria-haspopup="menu"
             onPointerDown={(event) => event.stopPropagation()}

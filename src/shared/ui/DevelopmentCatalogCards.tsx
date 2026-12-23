@@ -141,7 +141,7 @@ export const DevelopmentCatalogCardBadge: React.FC<DevelopmentCatalogCardBadgePr
   <span
     {...spanProps}
     className={cn(
-      'inline-flex h-5 shrink-0 items-center justify-center rounded px-1.5 text-[10px] font-bold uppercase tracking-wide border leading-none',
+      'inline-flex h-5 shrink-0 items-center justify-center rounded px-1.5 text-xs font-semibold uppercase tracking-wide border leading-none',
       className,
     )}
   >

@@ -145,6 +145,135 @@
       "checks": []
     },
     {
+      "name": "base_ai_agent_overrides",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "target_kind",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "target_key",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "enabled",
+          "type": "bit",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "((1))"
+          }
+        },
+        {
+          "name": "model_id",
+          "type": "nvarchar(128)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "autonomy_max",
+          "type": "nvarchar(16)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "extra_instructions",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "limits",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "updated_by_user_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_ai_agent_overrides_target",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "target_kind",
+            "target_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [],
+      "checks": []
+    },
+    {
       "name": "base_ai_agent_runs",
       "columns": [
         {
@@ -248,6 +377,30 @@
           "identity": null,
           "computed": null,
           "default": null
+        },
+        {
+          "name": "agent_key",
+          "type": "nvarchar(200)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "agent_version",
+          "type": "int",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "skill_id",
+          "type": "nvarchar(200)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
         }
       ],
       "indexes": [
@@ -312,6 +465,89 @@
           "onUpdate": "NO_ACTION"
         }
       ],
+      "checks": []
+    },
+    {
+      "name": "base_ai_agent_stops",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "scope",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "target_key",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "reason",
+          "type": "nvarchar(500)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_by_user_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_ai_agent_stops_target",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "scope",
+            "target_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [],
       "checks": []
     },
     {
@@ -690,6 +926,871 @@
       "checks": []
     },
     {
+      "name": "base_ai_delegated_grants",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "grant_key",
+          "type": "nvarchar(36)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "owner_user_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "subject_kind",
+          "type": "nvarchar(32)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "subject_id",
+          "type": "nvarchar(128)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "title",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "agent_key",
+          "type": "nvarchar(200)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "skill_id",
+          "type": "nvarchar(200)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "skill_version",
+          "type": "int",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "operations",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "max_risk",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_via",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "expires_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "renewal_reminded_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "last_used_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "revoked_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "revoked_by_user_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_ai_delegated_grants_owner_created",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "owner_user_id",
+            "created_at DESC"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_ai_delegated_grants_grant_key",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "grant_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_ai_delegated_grants_owner_user_id_fkey",
+          "columns": [
+            "owner_user_id"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "name": "base_ai_mcp_clients",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "client_key",
+          "type": "nvarchar(36)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "owner_user_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "name",
+          "type": "nvarchar(100)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "key_hash",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "key_hint",
+          "type": "nvarchar(8)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "access",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "expires_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "last_used_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "revoked_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "revoked_by_user_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_ai_mcp_clients_owner_created",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "owner_user_id",
+            "created_at DESC"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_ai_mcp_clients_client_key",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "client_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_ai_mcp_clients_key_hash",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "key_hash"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_ai_mcp_clients_owner_user_id_fkey",
+          "columns": [
+            "owner_user_id"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "name": "base_ai_scheduled_actions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "action_key",
+          "type": "nvarchar(36)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "owner_user_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "kind",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "title",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "instructions",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "trigger_kind",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "cron",
+          "type": "nvarchar(120)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "run_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "event_type",
+          "type": "nvarchar(200)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "time_zone",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "grant_key",
+          "type": "nvarchar(36)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "skill_id",
+          "type": "nvarchar(200)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "model_id",
+          "type": "nvarchar(200)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "audience",
+          "type": "nvarchar(1000)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "status_reason",
+          "type": "nvarchar(64)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "next_run_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "last_run_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "failure_streak",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_ai_scheduled_actions_owner_created",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "owner_user_id",
+            "created_at DESC"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "idx_ai_scheduled_actions_status_next",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "status",
+            "next_run_at"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_ai_scheduled_actions_action_key",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "action_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_ai_scheduled_actions_owner_user_id_fkey",
+          "columns": [
+            "owner_user_id"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "name": "base_ai_scheduled_runs",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "run_key",
+          "type": "nvarchar(36)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "action_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "slot_key",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "due_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "is_late",
+          "type": "bit",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "event_text",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "nvarchar(24)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "reason",
+          "type": "nvarchar(64)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "attempt",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "((1))"
+          }
+        },
+        {
+          "name": "not_before",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "job_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "agent_run_id",
+          "type": "nvarchar(36)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "result_text",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "error",
+          "type": "nvarchar(1000)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "started_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "finished_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_ai_scheduled_runs_status_not_before",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "status",
+            "not_before"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_ai_scheduled_runs_action_slot",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "action_id",
+            "slot_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_ai_scheduled_runs_run_key",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "run_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_ai_scheduled_runs_action_id_fkey",
+          "columns": [
+            "action_id"
+          ],
+          "refTable": "base_ai_scheduled_actions",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
       "name": "base_ai_usage",
       "columns": [
         {
@@ -966,6 +2067,297 @@
       "checks": []
     },
     {
+      "name": "base_ai_workflow_steps",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "step_key",
+          "type": "nvarchar(36)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "invocation_id",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "owner_user_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "workflow_instance_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "node_instance_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "workflow_name",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "title",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "spec",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "subject_id",
+          "type": "nvarchar(128)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "grant_key",
+          "type": "nvarchar(36)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "nvarchar(24)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "reason",
+          "type": "nvarchar(64)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "attempt",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "((1))"
+          }
+        },
+        {
+          "name": "is_delivered",
+          "type": "bit",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "not_before",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "job_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "agent_run_id",
+          "type": "nvarchar(36)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "result_text",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "outcome",
+          "type": "nvarchar(64)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "error",
+          "type": "nvarchar(1000)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "started_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "finished_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_ai_workflow_steps_owner_status",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "owner_user_id",
+            "status"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "idx_ai_workflow_steps_status_not_before",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "status",
+            "not_before"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_ai_workflow_steps_invocation",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "invocation_id"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_ai_workflow_steps_step_key",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "step_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_ai_workflow_steps_owner_user_id_fkey",
+          "columns": [
+            "owner_user_id"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
       "name": "base_api_call_log",
       "columns": [
         {
@@ -1044,6 +2436,22 @@
           "name": "created_at",
           "type": "datetimeoffset(7)",
           "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "grant_id",
+          "type": "nvarchar(36)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "mcp_client_id",
+          "type": "nvarchar(36)",
+          "nullable": true,
           "identity": null,
           "computed": null,
           "default": null
@@ -5962,6 +7370,180 @@
         }
       ],
       "foreignKeys": [],
+      "checks": []
+    },
+    {
+      "name": "base_documents",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "document_key",
+          "type": "nvarchar(36)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "owner_user_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "scope",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "roles",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "title",
+          "type": "nvarchar(200)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "file_key",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "file_name",
+          "type": "nvarchar(260)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "mime_type",
+          "type": "nvarchar(120)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "size_bytes",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "body_text",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "search_text",
+          "type": "nvarchar(max)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "is_cut",
+          "type": "bit",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_documents_scope_owner",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "scope",
+            "owner_user_id"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_documents_document_key",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "document_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_documents_owner_user_id_fkey",
+          "columns": [
+            "owner_user_id"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "NO_ACTION",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
       "checks": []
     },
     {

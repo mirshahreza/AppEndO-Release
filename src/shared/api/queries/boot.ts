@@ -12,6 +12,7 @@ import { DEFAULT_PLATFORM_FEEDBACK_POLICY } from '../contracts/feedback/constant
 import { DEFAULT_PLATFORM_ROUTE_LOADING_CONFIG } from '../contracts/routeLoading/constants';
 import { normalizePlatformRouteLoadingConfig } from '../contracts/routeLoading/normalizers';
 import type { PlatformRouteLoadingConfig } from '../contracts/routeLoading/schema';
+import { normalizePlatformStudioToolsConfig } from '../contracts/studioTools/config';
 import { installQueryKeys } from './install';
 import { normalizePlatformRuntimeConfig, platformQueryKeys } from './platform';
 import { platformWebFontsQueryKeys } from './platformWebFonts';
@@ -153,6 +154,7 @@ export async function fetchAppBoot(signal?: AbortSignal): Promise<AppBootRespons
     webFonts: Array.isArray(data.webFonts) ? data.webFonts as PlatformWebFont[] : [],
     feedbackPolicy: normalizeFeedbackBootPolicy(data.feedbackPolicy),
     routeLoading: normalizePlatformRouteLoadingConfig(data.routeLoading),
+    studioTools: normalizePlatformStudioToolsConfig(data.studioTools),
   };
 }
 
@@ -167,6 +169,8 @@ function normalizeFeedbackBootPolicy(raw: FeedbackBootPolicy | undefined): Feedb
       allowAttachments: DEFAULT_PLATFORM_FEEDBACK_POLICY.allowAttachments,
       widgetPlacement: DEFAULT_PLATFORM_FEEDBACK_POLICY.widgetPlacement,
       showOnDashboard: DEFAULT_PLATFORM_FEEDBACK_POLICY.showOnDashboard,
+      showCommentAdd: DEFAULT_PLATFORM_FEEDBACK_POLICY.showCommentAdd,
+      showCommentList: DEFAULT_PLATFORM_FEEDBACK_POLICY.showCommentList,
       pageKeyDenylist: [...DEFAULT_PLATFORM_FEEDBACK_POLICY.pageKeyDenylist],
       roleAccess: { ...DEFAULT_PLATFORM_FEEDBACK_POLICY.roleAccess },
       subjects: [],
@@ -181,6 +185,8 @@ function normalizeFeedbackBootPolicy(raw: FeedbackBootPolicy | undefined): Feedb
     allowAttachments: Boolean(raw.allowAttachments),
     widgetPlacement: raw.widgetPlacement ?? 'header-menu',
     showOnDashboard: Boolean(raw.showOnDashboard),
+    showCommentAdd: raw.showCommentAdd !== false,
+    showCommentList: raw.showCommentList !== false,
     pageKeyDenylist: Array.isArray(raw.pageKeyDenylist) ? raw.pageKeyDenylist : [],
     roleAccess: raw.roleAccess && typeof raw.roleAccess === 'object'
       ? {

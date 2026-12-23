@@ -1226,7 +1226,7 @@ export const EndoCompanionBaseComponentsWorkspace: React.FC = () => {
                 <AppButton
                   key={id}
                   size="sm"
-                  intent={config.look === id ? 'secondary' : 'cancel'}
+                  intent={config.look === id ? 'toggle-on' : 'toggle-off'}
                   onClick={() => setLook(id)}
                 >
                   {ENDO_LOOK_META[id].label}
@@ -1239,7 +1239,7 @@ export const EndoCompanionBaseComponentsWorkspace: React.FC = () => {
                   <AppButton
                     key={id}
                     size="sm"
-                    intent={config.colorMode === id ? 'secondary' : 'cancel'}
+                    intent={config.colorMode === id ? 'toggle-on' : 'toggle-off'}
                     onClick={() => setColorMode(id)}
                   >
                     {ENDO_COLOR_MODE_META[id].label}
@@ -1261,7 +1261,7 @@ export const EndoCompanionBaseComponentsWorkspace: React.FC = () => {
                   <AppButton
                     key={id}
                     size="sm"
-                    intent={config.accessories[id] ? 'secondary' : 'cancel'}
+                    intent={config.accessories[id] ? 'toggle-on' : 'toggle-off'}
                     onClick={() => setAccessory(id, !config.accessories[id])}
                   >
                     {ENDO_ACCESSORY_META[id].label}
@@ -1274,7 +1274,7 @@ export const EndoCompanionBaseComponentsWorkspace: React.FC = () => {
                 <AppButton
                   key={id}
                   size="sm"
-                  intent={previewModel.parts[id] ? 'secondary' : 'cancel'}
+                  intent={previewModel.parts[id] ? 'toggle-on' : 'toggle-off'}
                   onClick={() => setFacePart(id, !previewModel.parts[id])}
                 >
                   {ENDO_FACE_PART_META[id].label}
@@ -1284,14 +1284,14 @@ export const EndoCompanionBaseComponentsWorkspace: React.FC = () => {
             <div className="flex flex-wrap gap-1.5">
               <AppButton
                 size="sm"
-                intent={config.followPointer ? 'secondary' : 'cancel'}
+                intent={config.followPointer ? 'toggle-on' : 'toggle-off'}
                 onClick={() => setConfig((current) => ({ ...current, followPointer: !current.followPointer }))}
               >
                 Follow pointer
               </AppButton>
               <AppButton
                 size="sm"
-                intent={config.draggable ? 'secondary' : 'cancel'}
+                intent={config.draggable ? 'toggle-on' : 'toggle-off'}
                 onClick={() => setConfig((current) => ({ ...current, draggable: !current.draggable }))}
               >
                 Drag to move
@@ -1302,7 +1302,7 @@ export const EndoCompanionBaseComponentsWorkspace: React.FC = () => {
                 <AppButton
                   key={step}
                   size="sm"
-                  intent={previewModel.sizeStep === step ? 'secondary' : 'cancel'}
+                  intent={previewModel.sizeStep === step ? 'toggle-on' : 'toggle-off'}
                   onClick={() => setSizePreset(step)}
                   aria-label={`Size ${step}`}
                 >
@@ -1315,7 +1315,7 @@ export const EndoCompanionBaseComponentsWorkspace: React.FC = () => {
                 <AppButton
                   key={`wonk-${step}`}
                   size="sm"
-                  intent={previewModel.wonkStep === step ? 'secondary' : 'cancel'}
+                  intent={previewModel.wonkStep === step ? 'toggle-on' : 'toggle-off'}
                   onClick={() => setWonkPreset(step)}
                   aria-label={`Wonk ${step}`}
                 >
@@ -1326,7 +1326,7 @@ export const EndoCompanionBaseComponentsWorkspace: React.FC = () => {
             <div className="flex flex-wrap gap-1.5">
               <AppButton
                 size="sm"
-                intent={previewModel.body.wonkScatter ? 'secondary' : 'cancel'}
+                intent={previewModel.body.wonkScatter ? 'toggle-on' : 'toggle-off'}
                 onClick={() => setWonkScatter(!previewModel.body.wonkScatter)}
               >
                 Scatter
@@ -1345,7 +1345,7 @@ export const EndoCompanionBaseComponentsWorkspace: React.FC = () => {
                 <AppButton
                   key={`lean-${id}`}
                   size="sm"
-                  intent={previewModel.body.lean === id ? 'secondary' : 'cancel'}
+                  intent={previewModel.body.lean === id ? 'toggle-on' : 'toggle-off'}
                   onClick={() => setLean(id)}
                   aria-label={`Lean ${ENDO_LEAN_META[id].label}`}
                 >
@@ -1358,7 +1358,7 @@ export const EndoCompanionBaseComponentsWorkspace: React.FC = () => {
                 <AppButton
                   key={id}
                   size="sm"
-                  intent={previewModel.morph.target === id ? 'secondary' : 'cancel'}
+                  intent={previewModel.morph.target === id ? 'toggle-on' : 'toggle-off'}
                   onClick={() => startMorph(id)}
                 >
                   {ENDO_MORPH_TARGET_META[id].label}
@@ -1370,7 +1370,7 @@ export const EndoCompanionBaseComponentsWorkspace: React.FC = () => {
                 <AppButton
                   key={id}
                   size="sm"
-                  intent={config.body.shape === id ? 'secondary' : 'cancel'}
+                  intent={config.body.shape === id ? 'toggle-on' : 'toggle-off'}
                   onClick={() => goToShape(id)}
                 >
                   {ENDO_SHAPE_META[id].label}
@@ -1382,7 +1382,7 @@ export const EndoCompanionBaseComponentsWorkspace: React.FC = () => {
                 <AppButton
                   key={id}
                   size="sm"
-                  intent={config.emotion === id ? 'secondary' : 'cancel'}
+                  intent={config.emotion === id ? 'toggle-on' : 'toggle-off'}
                   onClick={() => setEmotion(id)}
                 >
                   {ENDO_EMOTION_META[id].label}

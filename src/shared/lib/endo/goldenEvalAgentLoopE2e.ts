@@ -127,6 +127,7 @@ export const runGeAgentWf4_001OrchestratorScenario = async (
         args: {
           name: 'Sum Two Numbers',
           folder: 'math',
+          templateId: 'contact-form',
           _intention: 'To draft the two-input form',
         },
       }],

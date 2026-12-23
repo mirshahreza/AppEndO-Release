@@ -36,14 +36,14 @@ const READ_TOOL_NAMES = new Set([
   'get_page_context', 'get_server_function', 'list_server_functions', 'list_packages',
   'get_package_manifest', 'list_data_sources', 'describe_schema', 'query_readonly',
   'list_jobs', 'get_job', 'list_cache_keys', 'get_cache_entry', 'read_memory',
-  'find_operations', 'offer_form', 'find_verified_queries', 'search_help', 'get_openapi_spec', 'git_status', 'git_diff', 'git_log',
+  'find_operations', 'offer_form', 'find_skills', 'use_skill', 'propose_background_task', 'find_verified_queries', 'search_help', 'get_openapi_spec', 'git_status', 'git_diff', 'git_log',
   'git_show', 'git_blame',
 ]);
 
 /** Real, reachable-today classification — every tool name in the current registry maps somewhere. */
 export const classifyToolCallActionClass = (toolName: string): AgentActionClass => {
   if (toolName === 'ask_clarifying_question') return 'CLARIFY';
-  if (toolName === 'get_project_standards') return 'INSPECT';
+  if (toolName === 'get_project_standards' || toolName === 'get_base_component_guide' || toolName === 'get_sandbox_reference') return 'INSPECT';
   if (toolName === 'run_tests' || toolName === 'test_server_function') return 'VERIFY';
   if (toolName.startsWith('draft_')) return 'EDIT';
   if (toolName === 'update_todo_list') return 'PLAN';

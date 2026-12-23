@@ -10,6 +10,7 @@ import { InstallService } from '../install/install.service';
 import { PwaService } from '../pwa.service';
 import { FeedbackService } from '../feedback/feedback.service';
 import { RouteLoadingService } from '../routeLoading/routeLoading.service';
+import { getPlatformStudioToolsConfig } from '../../db/studioToolsSettingsStore';
 import { getEnabledInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
 import { readOrComputeBootPayload } from './bootPayloadCache';
 import { packageCultureTranslationsTag } from '../package-runtime/packageCultureTranslations.service';
@@ -143,6 +144,7 @@ export class BootService {
       webFonts,
       feedbackPolicy,
       routeLoading,
+      studioTools: getPlatformStudioToolsConfig(this.settingsPath),
     };
   }
 }

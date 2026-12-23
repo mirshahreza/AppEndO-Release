@@ -1,51 +1,25 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { DEFAULT_AI_SETTINGS } from '../../../../../../shared/api/contracts/ai/constants';
-import { DEFAULT_ENABLED_CAPABILITY_PACK_IDS } from '../../../../../../shared/api/contracts/ai/capabilityPacks';
-import { aiManager } from '../../../../../../core/ai/AiManager';
+import { STUDIO_AUDIENCE_SCOPE } from '../../../../../../shared/api/contracts/ai/assistantAudience';
+import type { OpenMcpClient } from '../../../mcpClients.service';
 import {
   createInboundPackToolRegistry,
   inboundToolArguments,
   inboundToolParameters,
-  INBOUND_MCP_EXCLUDED_TOOL_NAMES,
-  isInboundMcpToolExcluded,
-  resolveInboundCapabilityPackIds,
   toolParametersToZodShape,
   toolResultToMcpResponse,
   wireInboundBuiltinPackTools,
 } from '../inboundBuiltinPackBridge';
+import { inboundToolAllowed } from '../inboundToolAccess';
 
 describe('inboundBuiltinPackBridge', () => {
-  afterEach(() => {
-    aiManager.reloadFromSettings(DEFAULT_AI_SETTINGS);
-  });
-
-  it('resolveInboundCapabilityPackIds falls back to session defaults', () => {
-    aiManager.reloadFromSettings(DEFAULT_AI_SETTINGS);
-    const packIds = resolveInboundCapabilityPackIds();
-    expect(packIds).toEqual([...DEFAULT_ENABLED_CAPABILITY_PACK_IDS]);
-    expect(packIds).toContain('appendo-files');
-    expect(packIds).toContain('appendo-standards');
-  });
-
-  it('resolveInboundCapabilityPackIds uses ai.mcp.defaultCapabilityPackIds', () => {
-    aiManager.reloadFromSettings({
-      ...DEFAULT_AI_SETTINGS,
-      mcp: {
-        ...DEFAULT_AI_SETTINGS.mcp,
-        defaultCapabilityPackIds: ['appendo-standards', 'appendo-openapi', 'invalid-pack'],
-      },
-    });
-
-    expect(resolveInboundCapabilityPackIds()).toEqual(['appendo-standards', 'appendo-openapi']);
-  });
-
-  it('excludes confirm-gated draft and git-write tools', () => {
-    [...INBOUND_MCP_EXCLUDED_TOOL_NAMES].forEach((toolName) => {
-      expect(isInboundMcpToolExcluded(toolName)).toBe(true);
-    });
-    expect(isInboundMcpToolExcluded('read_file')).toBe(false);
-    expect(isInboundMcpToolExcluded('git_status')).toBe(false);
+  it('offers a read key only reading tools, and no key what needs a person', () => {
+    expect(inboundToolAllowed('read_file', 'read')).toBe(true);
+    expect(inboundToolAllowed('run_job', 'read')).toBe(false);
+    expect(inboundToolAllowed('run_job', 'write')).toBe(true);
+    for (const name of ['git_commit', 'draft_file_patch', 'run_command', 'a_new_tool']) {
+      expect(inboundToolAllowed(name, 'write'), name).toBe(false);
+    }
   });
 
   it('toolParametersToZodShape maps optional and required fields', () => {
@@ -67,22 +41,21 @@ describe('inboundBuiltinPackBridge', () => {
   it('createInboundPackToolRegistry registers standards pack tools', () => {
     const registry = createInboundPackToolRegistry(['appendo-standards']);
     const names = registry.listDefinitions().map((tool) => tool.name);
-    expect(names).toEqual(['get_project_standards', 'get_operator_page_edit_locks', 'run_tests', 'verify_typecheck', 'run_command']);
+    expect(names).toEqual(['get_project_standards', 'get_base_component_guide', 'get_sandbox_reference', 'get_operator_page_edit_locks', 'run_tests', 'verify_typecheck', 'run_command']);
   });
 
-  it('wireInboundBuiltinPackTools registers MCP tools on server', () => {
-    aiManager.reloadFromSettings({
-      ...DEFAULT_AI_SETTINGS,
-      mcp: {
-        ...DEFAULT_AI_SETTINGS.mcp,
-        defaultCapabilityPackIds: ['appendo-standards'],
-      },
+  it('wireInboundBuiltinPackTools registers on the server what the key may call', () => {
+    const client = (access: OpenMcpClient['access']): OpenMcpClient => ({
+      id: 'k', ownerUserId: 7, access, principal: { isAdmin: false, roles: ['DEVELOPER'] }, audience: STUDIO_AUDIENCE_SCOPE,
+      identity: () => ({ accessToken: 't', clientIp: null, userId: '7' }),
     });
-
-    const server = new McpServer({ name: 'test', version: '1.0.0' }, { capabilities: {} });
-    const count = wireInboundBuiltinPackTools(server, ['appendo-standards']);
-    // verify_typecheck and run_command (#201) are registered but never wired for outside MCP clients.
-    expect(count).toBe(3);
+    const wire = (access: OpenMcpClient['access']) => (
+      wireInboundBuiltinPackTools(new McpServer({ name: 'test', version: '1.0.0' }, { capabilities: {} }), client(access), ['appendo-standards'])
+    );
+    const read = ['get_project_standards', 'get_base_component_guide', 'get_sandbox_reference', 'get_operator_page_edit_locks'];
+    expect(wire('read')).toEqual(read);
+    // verify_typecheck and run_command (#201) are registered but never wired for outside programs.
+    expect(wire('write')).toEqual([...read, 'run_tests']);
   });
 });
 

@@ -60,7 +60,6 @@ packages-storage/
 # Package trees, overlay storage, and zip artifacts stay out of AppEndO-Platform.
 /packages/
 packages-storage-overlay/
-scripts/git-pack/*.zip
 runtime/package-artifacts/
 runtime/vertical-pack-backups/
 runtime/vertical-pack-cache/
@@ -155,3 +154,5 @@ id_ed25519_sk
 /.cache/
 # Package repository list of the operator (names private repos); see package-repos.example.json
 /tools/appendo-cli/package-repos.json
+# Staged platform package of a running test (tools/appendo-cli/__tests__)
+/tools/platform-package/.stage-*/

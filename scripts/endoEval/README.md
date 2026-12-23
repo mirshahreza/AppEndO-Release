@@ -136,3 +136,21 @@ verified query skipped, semantic layer skipped, leaked phone, write attempted) a
 (the per-kind summary `--record` writes, its argument checks, the report lines, the checked-in bars
 and numbers) run in `test:ci`; `score.test.ts` is excluded there and runs with
 `npx vitest run scripts/endoEval/__tests__/score.test.ts`.
+
+## Skills of packages (#203)
+
+`--kind skills` runs the quality tests that packages ship with their skills (`docs/standards/ai-mcp.md`
+§Quality tests of a skill). It is not part of `--kind all`.
+
+```
+npm run eval:endo -- --kind skills --package-zip <file>[,<file>]                       # no model
+npm run eval:endo -- --kind skills --mode live --model <id> [--package-zip <file>] [--repeat 3] [--save <file>]     # with a model
+```
+
+Without a model it checks that each test request finds the skill. Live, the configured model gets the real
+tools over the real catalog; no operation runs, the test's `replies` answer. `--package-zip` reads ZIPs into
+this process without installing them (a package after the ones it depends on); without it, live mode tests
+the skills of the installed packages. Live, each test runs 3 times (`--repeat`, 1 to 20), because a model answers
+differently each time. A skill passes with 80% of all its runs and every test in more than half of its runs. The
+exit code is 1 when one does not pass. `--save` writes the counts to the package's scores file (`agentSkillScores` in
+`appendo.package.json`), which the install window shows; a new measure replaces the old one of the same skill and model. Live runs cost model calls, counted on the user `admin`.

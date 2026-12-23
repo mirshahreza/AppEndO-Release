@@ -51,7 +51,8 @@ export function applyVerticalMembersAllListResidenceColumnWidth(input: unknown):
 export function applyVerticalNakhebinListVotedColumnCenter(input: unknown): unknown { return input; }
 export const buildClearVerticalMemberDirectoryLegacyFilterStorePatches = noopDesignerStub;
 export const buildVerticalMemberImageFixListFilterStorePatches = noopDesignerStub;
-export function collectVerticalMemberListScopedEditChromeFromGridFetches(input: unknown): unknown { return input; }
+/** No list has package edit chrome. Returning the fetches made every exported grid page invalid TSX. */
+export function collectVerticalMemberListScopedEditChromeFromGridFetches(..._args: unknown[]): { listScopeLegacy: string; refreshVar: string }[] { return []; }
 export const createDefaultVerticalMemberImageFixListFilters = noopDesignerStub;
 export const createVerticalMemberImageFixListFiltersForSimpleSearch = noopDesignerStub;
 export const documentUsesVerticalFamilyHouseholdCellClick = noopDesignerStub;
@@ -76,7 +77,7 @@ export function enforceVerticalNakhebinListVotedColumnGridDef(input: unknown): u
 export function enforceVerticalNakhebinListWrapTextColumnGridDef(input: unknown): unknown { return input; }
 export function formatVerticalMemberListMembershipOnCaption(..._args: unknown[]): string { return ''; }
 export function formatVerticalPersonListNameSecondLine(..._args: unknown[]): string { return ''; }
-export function gridColumnHasVerticalFamilyHouseholdCellClick(input: unknown): unknown { return input; }
+export function gridColumnHasVerticalFamilyHouseholdCellClick(..._args: unknown[]): boolean { return false; }
 export const verticalMemberDirectoryRowShowsFamilyHouseholdLink = noopDesignerStub;
 export function insertVerticalMemberRejectionListParityColumns(input: unknown): unknown { return input; }
 export function isDeprecatedVerticalMembershipStatusShortName(..._args: unknown[]): boolean { return false; }
@@ -106,7 +107,8 @@ export function omitVerticalMemberRejectionListGovernorateColumn(input: unknown)
 export function openVerticalFamilyHouseholdFromDesignerGrid(input: unknown): unknown { return input; }
 export function openVerticalImageFixEditorFromDesignerGrid(input: unknown): unknown { return input; }
 export function openVerticalMemberListScopedEditFromDesignerGrid(input: unknown): unknown { return input; }
-export function parseVerticalMemberDirectoryGridListScopeLegacy(input: unknown): unknown { return input; }
+/** No package list scope. Returning the params exported them as a scope and froze the grid columns. */
+export function parseVerticalMemberDirectoryGridListScopeLegacy(..._args: unknown[]): string | null { return null; }
 export function readVerticalMemberImageFixListFiltersFromStore(..._args: unknown[]): string { return ''; }
 export function readVerticalNakhebinVoterNameLine1(..._args: unknown[]): string { return ''; }
 export function readVerticalNakhebinVoterNameLine2(..._args: unknown[]): string { return ''; }

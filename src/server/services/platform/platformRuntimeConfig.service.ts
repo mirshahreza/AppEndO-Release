@@ -15,14 +15,6 @@ import {
   mergeDeploymentPlatformRows,
 } from './packageDeploymentToPlatformRows';
 import {
-  applyGitWorkspaceChromeToBindings,
-  applyGitWorkspaceChromeToPageModules,
-  ensureGitWorkspaceNavigationIfInstalled,
-  filterGitWorkspaceHostRowsUnlessInstalled,
-  filterGitWorkspaceNavigationUnlessInstalled,
-  isGitWorkspaceRuntimeEnabled,
-} from '../git-workspace/gitWorkspaceRuntime';
-import {
   filterOptionalVerticalHostRows,
   mapOptionalVerticalPageModule,
   optionalVerticalRuntimeStamp,
@@ -183,17 +175,9 @@ export async function loadPlatformRuntimeConfig(): Promise<PlatformRuntimeConfig
   const packageAwarePageModules = merged.pageModules
     .map((module) => mapPackagePageModule(module))
     .map((module) => mapOptionalVerticalPageModule(module));
-  const filteredPageModules = applyGitWorkspaceChromeToPageModules(
-    filterGitWorkspaceHostRowsUnlessInstalled(
-      filterPackageHostRows(filterOptionalVerticalHostRows(packageAwarePageModules)),
-    ),
-  );
+  const filteredPageModules = filterPackageHostRows(filterOptionalVerticalHostRows(packageAwarePageModules));
   const filteredBindings = adaptVerticalRouteBindingsForInstalledPackage(
-    applyGitWorkspaceChromeToBindings(
-      filterGitWorkspaceHostRowsUnlessInstalled(
-        filterPackageHostRows(filterOptionalVerticalHostRows(merged.bindings)),
-      ),
-    ),
+    filterPackageHostRows(filterOptionalVerticalHostRows(merged.bindings)),
   );
   const withNavigations = {
     ...merged,
@@ -202,17 +186,12 @@ export async function loadPlatformRuntimeConfig(): Promise<PlatformRuntimeConfig
     shellRules: filterOptionalVerticalHostRows(
       filterPackageHostRows(merged.shellRules),
     ),
-    navigations: filterPackageNavigations(
-      core.navigations
-        .map(ensureGitWorkspaceNavigationIfInstalled)
-        .map(filterGitWorkspaceNavigationUnlessInstalled),
-    ),
+    navigations: filterPackageNavigations(core.navigations),
     pageModules: filteredPageModules,
     bindings: filteredBindings,
   };
   const gatedFingerprints = [
     ...fingerprints,
-    `git:${isGitWorkspaceRuntimeEnabled() ? 'on' : 'off'}`,
     ...packageRuntimeFingerprints(),
     `vertical:${optionalVerticalRuntimeStamp()}`,
   ];

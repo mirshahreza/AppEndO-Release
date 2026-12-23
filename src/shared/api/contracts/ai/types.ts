@@ -1,5 +1,6 @@
 import type { LocalEmbeddingsModelStatus } from './localEmbeddingsModel';
 import type { WorkspaceEmbeddingsIndexStatus } from './workspaceEmbeddingsIndexStatus';
+import type { McpWhoMayConnect } from './mcpClient';
 import type { AiModelProfile } from './modelProfile';
 import type { AiBudgetRule, AiModelPricing } from './aiCost';
 
@@ -111,6 +112,11 @@ export type AiAgentSettings = {
    * user did not pick a specific model. Empty = the normal agent model.
    */
   codingModelId?: string;
+  /**
+   * #203 — the model an agent run (chat, background or workflow) goes on with when its own model
+   * fails. Empty: the run fails. A run on a local model never moves to a cloud model.
+   */
+  fallbackModelId?: string;
   /** #321 — master switch of the API catalog layer (find_operations / run_operation). Default on. */
   apiCatalogEnabled?: boolean;
   /** #331 T7 — governance depth dial. Default AUTO. */
@@ -138,6 +144,10 @@ export type AiAgentSettings = {
    * everything that holds their content, by a daily job. 0 keeps chats forever; else 1–3650.
    */
   chatRetentionDays?: number;
+  /** #203 — how many background agent runs go on at once (1–30). */
+  backgroundRunsAtOnce?: number;
+  /** #203 — a background agent run is ended after this many minutes (1–240); waiting for the user does not count. */
+  backgroundRunMaxMinutes?: number;
 };
 
 import type { FunctionAccessControl } from '../server-functions/accessControl';
@@ -185,16 +195,9 @@ export type AiHttpSettings = {
 };
 
 export type AiMcpInboundHostSettings = {
+  /** Outside programs may connect to `/api/mcp`, each with its own key (`base_ai_mcp_clients`). */
   enabled: boolean;
-  apiKey?: string;
-  hasApiKey?: boolean;
-  /** Role whose MCP grants constrain inbound tool exposure (default DEVELOPER). */
-  serviceRoleName?: string;
-};
-
-export type AiMcpInboundHostPublicSettings = Omit<AiMcpInboundHostSettings, 'apiKey'> & {
-  apiKey?: string;
-  hasApiKey: boolean;
+  whoMayConnect: McpWhoMayConnect;
 };
 
 export type AiMcpSettings = {
@@ -203,10 +206,6 @@ export type AiMcpSettings = {
   inboundHost?: AiMcpInboundHostSettings;
   /** Access control for built-in packs and package MCP servers keyed by resource id. */
   resourceAccessControl?: Record<string, FunctionAccessControl>;
-};
-
-export type AiMcpPublicSettings = Omit<AiMcpSettings, 'inboundHost'> & {
-  inboundHost?: AiMcpInboundHostPublicSettings;
 };
 
 import type { EuaAssistSettings } from './euaAssistSettings';
@@ -250,12 +249,11 @@ export type AiProviderPublicConfig = Omit<AiProviderConfig, 'apiKey'> & {
 
 export type AiModelPublicEntry = AiModelEntry;
 
-export type AiSettingsResponse = Omit<AiSettings, 'models' | 'providers' | 'mcpServers' | 'webSearch' | 'mcp'> & {
+export type AiSettingsResponse = Omit<AiSettings, 'models' | 'providers' | 'mcpServers' | 'webSearch'> & {
   models: AiModelPublicEntry[];
   providers: AiProviderPublicConfig[];
   mcpServers: AiMcpServerPublicConfig[];
   webSearch: AiWebSearchPublicSettings;
-  mcp: AiMcpPublicSettings;
   localEmbeddings?: LocalEmbeddingsModelStatus;
   workspaceEmbeddingsIndex?: WorkspaceEmbeddingsIndexStatus;
 };

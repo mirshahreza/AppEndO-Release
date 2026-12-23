@@ -806,7 +806,7 @@ export const CrudSet: React.FC<CrudSetProps> = ({
   const dialogOverlayState = dialog as CrudSetDialogOverlayState;
 
   useCrudSetOverlayDeepLink({
-    enabled: !contained,
+    enabled: !contained && !isLoading,
     dialog: dialogOverlayState,
     setDialog: (next) => {
       if (next.kind === 'history') {
@@ -2304,7 +2304,7 @@ export const CrudSet: React.FC<CrudSetProps> = ({
       ) : null}
       <RecordEventHistoryDialog
         open={history.dialogOpen}
-        title={history.dialogField ? `${recordTimelineCopy.title} · ${history.dialogField}` : recordTimelineCopy.title}
+        subjectName={history.dialogField}
         subjectKind={history.subjectKind}
         subjectId={history.subjectId}
         field={history.dialogField}

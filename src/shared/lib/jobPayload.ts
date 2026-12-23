@@ -1,3 +1,5 @@
+import { EMPTY_DATE_TEXT } from './gridDateFormat';
+
 type JobMetadata = {
   source?: 'scheduled' | 'manual';
   scheduledTaskId?: string;
@@ -66,7 +68,7 @@ export const toJobGridRow = <T extends { payload_json: string | null }>(job: T) 
 };
 
 export const formatJobDate = (value: string | null) => {
-  if (!value) return '-';
+  if (!value) return EMPTY_DATE_TEXT;
   return value.slice(0, 10);
 };
 

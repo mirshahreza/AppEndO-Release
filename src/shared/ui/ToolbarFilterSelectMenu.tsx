@@ -80,7 +80,7 @@ export const ToolbarFilterSelectMenu: React.FC<ToolbarFilterSelectMenuProps> = (
       }}
       triggerClassName="w-full min-w-0"
       renderValue={(selected) => (
-        <span className="min-w-0 flex-1 truncate text-start font-medium text-slate-700">
+        <span className="min-w-0 flex-1 truncate text-start font-normal text-slate-700">
           {selected?.id === TOOLBAR_FILTER_MENU_ALL_OPTION_KEY
             ? allOptionLabel
             : (selected?.textValue ?? allOptionLabel)}

@@ -61,6 +61,11 @@ const SAMPLE_ROWS = [
   { id: 3, name: 'Carol', role: 'ADMIN' },
 ] as const;
 
+/** jsdom has no blob URLs. The rest of `URL` must keep working: lazy imports use it. */
+const urlWithBlobSupport = (
+  blobMethods: { createObjectURL: () => string; revokeObjectURL: () => void },
+) => Object.assign(class extends URL {}, blobMethods);
+
 describe('Phase 48 — CSV client-side export (filtered/sorted view)', () => {
   it('buildDesignerCsvContent emits BOM + header + rows', () => {
     const csv = buildDesignerCsvContent(SAMPLE_ROWS, [
@@ -110,10 +115,10 @@ describe('Phase 48 — CSV client-side export (filtered/sorted view)', () => {
   it('toolbar Export downloads exactly the client-filtered rows (not the raw set)', async () => {
     const createObjectURL = vi.fn(() => 'blob:export-test');
     const revokeObjectURL = vi.fn();
-    vi.stubGlobal('URL', {
+    vi.stubGlobal('URL', urlWithBlobSupport({
       createObjectURL,
       revokeObjectURL,
-    });
+    }));
 
     const clickSpy = vi.fn();
     const originalCreateElement = document.createElement.bind(document);
@@ -199,7 +204,7 @@ describe('Phase 48 — Dynamic Action exportData + registry', () => {
     expect(resolveRegisteredDesignerExportPayload('gridListResource')?.rows).toEqual(filtered);
 
     const createObjectURL = vi.fn(() => 'blob:da-export');
-    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL: vi.fn() });
+    vi.stubGlobal('URL', urlWithBlobSupport({ createObjectURL, revokeObjectURL: vi.fn() }));
     const originalCreateElement = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
       const el = originalCreateElement(tagName);
@@ -262,7 +267,7 @@ describe('Phase 48 — Excel/PDF endpoint contract', () => {
     }) as unknown as typeof fetch;
 
     const createObjectURL = vi.fn(() => 'blob:xlsx');
-    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL: vi.fn() });
+    vi.stubGlobal('URL', urlWithBlobSupport({ createObjectURL, revokeObjectURL: vi.fn() }));
     const originalCreateElement = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
       const el = originalCreateElement(tagName);
@@ -286,7 +291,7 @@ describe('Phase 48 — Excel/PDF endpoint contract', () => {
     const fetchImpl = vi.fn();
 
     const createObjectURL = vi.fn(() => 'blob:x');
-    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL: vi.fn() });
+    vi.stubGlobal('URL', urlWithBlobSupport({ createObjectURL, revokeObjectURL: vi.fn() }));
     const originalCreateElement = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
       const el = originalCreateElement(tagName);

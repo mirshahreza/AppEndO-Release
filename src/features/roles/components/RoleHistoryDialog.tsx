@@ -2,7 +2,6 @@ import React from 'react';
 import { RECORD_CHANGE_REASON_REVERTED } from '../../../shared/api/contracts/record-events';
 import { apiPut } from '../../../shared/api/client';
 import { RecordEventHistoryDialog } from '../../../shared/ui';
-import { useRecordSubjectTimelineCopy } from '../../../shared/ui/recordSubjectTimeline';
 import { restoreRecordEventValue } from '../../../shared/lib/useRecordSubjectHistory';
 import type { RoleRecord } from '../types';
 
@@ -17,11 +16,10 @@ export const RoleHistoryDialog: React.FC<RoleHistoryDialogProps> = ({
   open,
   onClose,
 }) => {
-  const timelineCopy = useRecordSubjectTimelineCopy();
   return (
     <RecordEventHistoryDialog
       open={open && Boolean(role)}
-      title={role ? `${timelineCopy.title} · ${role.name}` : timelineCopy.title}
+      subjectName={role?.name}
       subjectKind="base_roles"
       subjectId={role?.id}
       onClose={onClose}

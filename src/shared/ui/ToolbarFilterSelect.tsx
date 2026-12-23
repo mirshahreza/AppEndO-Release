@@ -156,7 +156,7 @@ export const ToolbarFilterSelect: React.FC<ToolbarFilterSelectProps> = ({
         value={selectValue}
         ariaLabel={ariaLabel}
         placeholder={allOptionLabel}
-        className="shrink-0 font-medium text-slate-700"
+        className="shrink-0 font-normal text-slate-700"
         popoverHeader={matchLogicHeader}
         onOpenChange={(isOpen) => {
           if (isOpen) {

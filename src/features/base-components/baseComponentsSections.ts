@@ -262,6 +262,12 @@ const BASE_COMPONENTS_SECTION_GUIDE_HINTS: Record<SectionId, string> = {
   'toolbar-field-filters-mode-toggle': 'Toolbar control that switches list filters between compact search and per-field rows.',
   'field-rows-filter-stack': 'Stacked per-column filter fields used when field-by-field toolbar mode is on.',
   'filter-panel-section': 'Grouped block inside a list filter side panel with title and body slots.',
+  'collapsible-field-filter-panel': 'Secondary toolbar panel that holds the membership row and the field-filter rows.',
+  'toolbar-filter-select-menu': 'Compact single-choice filter menu for toolbar and filter-panel rows.',
+  'toolbar-filter-multi-select': 'Filter menu for several values, with optional match-any or match-all logic.',
+  'inline-breadcrumb-links': 'One-line path of links used inside cards and grid cells.',
+  'grid-dual-column-header': 'Grid header that names two values shown side by side in one column.',
+  'grid-two-pane-cell': 'Grid cell split into two panes with a border between them.',
   'avatar-with-caption': 'Avatar plus username and caption lines used on member and queue list cards.',
   'grid-thread-affordance': 'Thread or message affordance icon with optional count on grid rows.',
   'status-chip-with-nested-date':

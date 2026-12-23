@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render as renderPlain, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import { CultureProvider } from '../../../../core/culture/CultureContext';
 import { DEFAULT_CATALOG_KIND_FILTER } from '../../../../domain/component-designer/layout-presets/catalogSystemTags';
@@ -10,6 +11,15 @@ import { DesignerPaletteSidebar } from '../DesignerPaletteSidebar';
 
 afterEach(() => {
   cleanup();
+});
+
+// The sidebar reads the shared usage query of the catalog.
+const render = (ui: React.ReactElement) => renderPlain(ui, {
+  wrapper: ({ children }) => (
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      {children}
+    </QueryClientProvider>
+  ),
 });
 
 describe('DesignerPaletteSidebar catalog Create', () => {
@@ -40,7 +50,7 @@ describe('DesignerPaletteSidebar catalog Create', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Create component/i }));
     expect(screen.getByTestId('catalog-create-crud-set')).toBeInTheDocument();
-    expect(screen.getByTestId('catalog-create-templates')).toHaveTextContent('Based on Templates');
+    expect(screen.getByTestId('catalog-create-templates')).toHaveTextContent('Based on templates');
     expect(screen.queryByTestId('catalog-create-empty')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('catalog-create-crud-set'));
@@ -87,8 +97,8 @@ describe('DesignerPaletteSidebar catalog Create', () => {
     expect(screen.getByRole('option', { name: 'Custom' })).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByRole('option', { name: 'Shell' })).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByRole('option', { name: 'Template' })).toHaveAttribute('aria-selected', 'false');
-    expect(screen.queryByRole('option', { name: 'BuiltIn' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Not BuiltIn' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Built-in' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Not built-in' })).not.toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(screen.getByRole('option', { name: 'Template' }));
@@ -96,18 +106,18 @@ describe('DesignerPaletteSidebar catalog Create', () => {
 
     expect(onCatalogKindFilterChange.mock.calls.at(-1)?.[0]).toBe('template');
 
-    const builtInFilter = screen.getByRole('button', { name: /BuiltIn/i });
+    const builtInFilter = screen.getByRole('button', { name: /Built-in/i });
     expect(builtInFilter.textContent).toMatch(/All/);
 
     await act(async () => {
       fireEvent.click(builtInFilter);
     });
 
-    expect(await screen.findByRole('option', { name: 'BuiltIn' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Not BuiltIn' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Built-in' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Not built-in' })).toBeInTheDocument();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('option', { name: 'BuiltIn' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Built-in' }));
     });
 
     expect(onCatalogBuiltInFilterChange.mock.calls.at(-1)?.[0]).toBe('builtin');

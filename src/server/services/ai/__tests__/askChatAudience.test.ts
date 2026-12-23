@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /** #31 decision 26 — the Ask chat in a product portal: product prompt, no Studio links in what streams. */
 
 const seen = vi.hoisted(() => ({ systemContext: '' }));
+vi.mock('../agentOverrides.service', () => ({ refreshAgentOverrides: async () => {} }));
 vi.mock('../../../../core/ai/AiManager', () => ({
   aiManager: {
     getSettings: () => ({ enabled: true, defaultModelId: 'm', projectNotes: 'WORKSPACE NOTE' }),

@@ -6,6 +6,7 @@ import { requireAdminOrDeveloper, requireAuth, requireRole } from '../middleware
 import { AiSettingsService } from '../services/ai/aiSettings.service';
 import { DataSourcesService } from '../services/data-sources.service';
 import type { EdgeDbQueryFn } from '../services/server-function.service';
+import { requireBuilderArea } from '../services/settings/builderAreaGate';
 import { SqlConsoleAiService } from '../services/ai/sqlConsoleAi.service';
 
 type AiRoutesDeps = {
@@ -64,8 +65,8 @@ export const mountAiRoutes = (app: Express, deps: AiRoutesDeps): void => {
   developerRouter.post('/image/edit', deps.aiChatRateLimiter, controller.imageEdit);
   developerRouter.post('/sql-console/assist', deps.aiChatRateLimiter, controller.sqlConsoleAssist);
   developerRouter.post('/workflow-designer/assist', deps.aiChatRateLimiter, controller.workflowDesignerAssist);
-  developerRouter.post('/server-functions/assist', deps.aiChatRateLimiter, controller.serverFunctionAssist);
-  developerRouter.post('/client-components/assist', deps.aiChatRateLimiter, controller.clientComponentAssist);
+  developerRouter.post('/server-functions/assist', requireBuilderArea('serverFunctions'), deps.aiChatRateLimiter, controller.serverFunctionAssist);
+  developerRouter.post('/client-components/assist', requireBuilderArea('clientComponents'), deps.aiChatRateLimiter, controller.clientComponentAssist);
 
   const adminRouter = Router();
   adminRouter.get('/settings', controller.getSettings);

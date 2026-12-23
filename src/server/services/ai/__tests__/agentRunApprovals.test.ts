@@ -1,5 +1,6 @@
 import { Sequelize } from 'sequelize';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getAgentStopModel } from '../../../domain/ai/agentStopSequelizeModels';
 import { getAiAgentRunModel } from '../../../domain/ai/aiControlPlaneSequelizeModels';
 import {
   configureRecordEventSequelizeForTests,
@@ -8,6 +9,7 @@ import {
 } from '../../../domain/record-events/recordEventSequelizeModels';
 import { configureEndoApprovalRecords } from '../../../../core/ai/tools/native/endoApprovalBroker';
 import { configureAgentRunsSequelizeForTests, readAgentRun, startAgentRun } from '../agentRuns';
+import { configureAgentStopsSequelizeForTests } from '../agentStopGate';
 
 const driven = vi.hoisted(() => [] as Array<{ runId: string; resume: unknown; userId: number }>);
 vi.mock('../agentRunDriver', async (importOriginal) => ({
@@ -18,6 +20,15 @@ vi.mock('../agentRunDriver', async (importOriginal) => ({
   }),
 }));
 
+const resumeJobs = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+vi.mock('../../../domain/jobs/jobRepository', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../domain/jobs/jobRepository')>()),
+  enqueueAgentTaskResumeJob: vi.fn(async (envelope: Record<string, unknown>) => {
+    resumeJobs.push(envelope);
+    return 1;
+  }),
+}));
+
 const { decideAgentRunApproval, InvalidApprovalArgumentsError, onEndoApprovalSettled } = await import('../agentRunApprovals');
 const { operationRegistry } = await import('../../api-catalog/operationRegistry');
 
@@ -25,24 +36,28 @@ let sequelize: Sequelize;
 
 beforeEach(async () => {
   driven.length = 0;
+  resumeJobs.length = 0;
   resetRecordEventModelCacheForTests();
   sequelize = new Sequelize({ dialect: 'sqlite', storage: ':memory:', logging: false });
   configureRecordEventSequelizeForTests(sequelize);
   configureAgentRunsSequelizeForTests(sequelize);
   await ensureRecordEventTables(sequelize);
   await getAiAgentRunModel(sequelize).sync();
+  configureAgentStopsSequelizeForTests(sequelize);
+  await getAgentStopModel(sequelize).sync();
 });
 
 afterEach(async () => {
   configureEndoApprovalRecords(null);
   configureRecordEventSequelizeForTests(null);
   configureAgentRunsSequelizeForTests(null);
+  configureAgentStopsSequelizeForTests(null);
   resetRecordEventModelCacheForTests();
   await sequelize.close();
 });
 
-const pausedRun = async (approvalIds: string[], recordIds = false) => {
-  const run = await startAgentRun({ userId: 7, trigger: 'chat' });
+const pausedRun = async (approvalIds: string[], recordIds = false, agentTask?: Record<string, unknown>) => {
+  const run = await startAgentRun({ agent: TEST_AGENT, userId: 7, trigger: 'chat' });
   await run.pause(JSON.stringify({
     request: { messages: [{ role: 'user', content: 'go' }] },
     pause: {
@@ -58,9 +73,12 @@ const pausedRun = async (approvalIds: string[], recordIds = false) => {
       iteration: 1,
     },
     decisions: {},
+    ...(agentTask ? { agentTask } : {}),
   }));
   return run.runId;
 };
+
+const TEST_AGENT = { key: 'core.studio-assistant', version: 1 };
 
 describe('#31 approval decisions on a waiting run', () => {
   it('goes on once every approval of the run is decided, with the decisions', async () => {
@@ -76,6 +94,18 @@ describe('#31 approval decisions on a waiting run', () => {
       resume: { iteration: 1, decisions: { 'ap-1': 'approved', 'ap-2': 'denied' } },
     });
     await vi.waitFor(async () => expect(await readAgentRun(runId)).toMatchObject({ status: 'completed' }));
+  });
+
+  it('#243 — a background task goes on in one new job, and its run waits until the job takes it', async () => {
+    const runId = await pausedRun(['ap-1', 'ap-2'], false, { taskId: 't1', attemptId: 'a1', actorUserId: 7, messages: [] });
+    await onEndoApprovalSettled({ approvalId: 'ap-1', userId: 7, decision: 'approved' });
+    expect(resumeJobs).toEqual([]);
+    await onEndoApprovalSettled({ approvalId: 'ap-2', userId: 7, decision: 'denied' });
+    await vi.waitFor(() => expect(resumeJobs).toHaveLength(1));
+    expect(resumeJobs[0]).toMatchObject({ taskId: 't1', actorUserId: 7, resumeRunId: runId });
+    expect(resumeJobs[0]!.attemptId).not.toBe('a1');
+    expect(driven).toEqual([]);
+    expect(await readAgentRun(runId)).toMatchObject({ status: 'waiting_approval' });
   });
 
   it('lets only the run owner decide from the chat, through the Inbox record', async () => {
@@ -134,7 +164,7 @@ describe('#31 decision 18 — approval with edited arguments', () => {
   });
 
   const formRun = async (kind: 'api' | 'tool' = 'api') => {
-    const run = await startAgentRun({ userId: 7, trigger: 'chat' });
+    const run = await startAgentRun({ agent: TEST_AGENT, userId: 7, trigger: 'chat' });
     await run.pause(JSON.stringify({
       request: { messages: [{ role: 'user', content: 'go' }] },
       pause: {

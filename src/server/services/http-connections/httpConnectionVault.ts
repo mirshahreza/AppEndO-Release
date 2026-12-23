@@ -5,11 +5,10 @@ import {
 } from '../../domain/security/credentialVault/credentialVault';
 
 export const HTTP_CONNECTION_VAULT_OWNER_TYPE = 'http_connection';
-export const HTTP_WORKSHOP_VAULT_OWNER_TYPE = 'http_workshop_request';
 export const HTTP_SECRET_PURPOSE = 'secret';
 
 export const LEGACY_HTTP_SECRET_BLOB_ERROR = [
-  'HTTP connection or API Talk auth still has an encrypted secret blob on disk.',
+  'HTTP connection still has an encrypted secret blob on disk.',
   'Run scripts/migrations/credential-vault/migrate-http-connections.ts before starting the app.',
 ].join(' ');
 

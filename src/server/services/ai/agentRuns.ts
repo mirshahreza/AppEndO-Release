@@ -2,9 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { Op, type Sequelize } from 'sequelize';
 import { getAiAgentRunModel } from '../../domain/ai/aiControlPlaneSequelizeModels';
 import { emitRecordEvent } from '../../domain/record-events/emitRecordEvent';
+import { refreshAgentOverrides } from './agentOverrides.service';
+import { AgentStoppedError, assertAgentMayWork, readActiveAgentStops, stopThatHolds, type AgentWork } from './agentStopGate';
 import { getRecordEventModel } from '../../domain/record-events/recordEventSequelizeModels';
 import { getControlPlaneSequelize } from '../../db/controlPlaneSequelize';
 import { logger } from '../../../core/logging/Logger';
+import type { AgentRunOrigin, AgentRunStatusName } from '../../../shared/api/contracts/ai/agentRunView';
+import { isProductAudience, type AssistantAudienceScope } from '../../../shared/api/contracts/ai/assistantAudience';
 import { closeEndoApprovalRecord } from '../../../core/ai/tools/native/endoApprovalBroker';
 
 /**
@@ -24,7 +28,7 @@ import { closeEndoApprovalRecord } from '../../../core/ai/tools/native/endoAppro
 export const AGENT_RUN_SUBJECT_KIND = 'base_ai_agent_runs';
 
 export type AgentRunTrigger = 'chat' | 'job';
-export type AgentRunStatus = 'running' | 'waiting_approval' | 'completed' | 'failed' | 'stopped' | 'interrupted';
+export type AgentRunStatus = AgentRunStatusName;
 export type AgentRunEndStatus = Exclude<AgentRunStatus, 'running' | 'waiting_approval' | 'interrupted'>;
 const END_STATUSES = new Set<string>(['completed', 'failed', 'stopped', 'interrupted']);
 
@@ -34,7 +38,7 @@ type Listener = (item: AgentRunStreamItem) => void;
 
 const HEARTBEAT_MS = 3_000;
 /** A run whose heartbeat is older than this, and that no process runs, was cut off. */
-const STALE_MS = 30_000;
+export const AGENT_RUN_STALE_MS = 30_000;
 /** Bigger stored events keep their small fields only. */
 const MAX_STORED_EVENT_CHARS = 64_000;
 
@@ -42,9 +46,26 @@ type LiveRun = {
   userId: number;
   controller: AbortController;
   listeners: Set<Listener>;
+  /** #203 — what the emergency stop is checked for. */
+  work: AgentWork;
+  stoppedByAdmin: boolean;
 };
 
 const liveRuns = new Map<string, LiveRun>();
+
+const stopLiveRun = (live: LiveRun): void => {
+  // A run its user stopped already stays theirs.
+  if (!live.controller.signal.aborted) live.stoppedByAdmin = true;
+  live.controller.abort();
+};
+
+/** #203 — an admin stopped the assistant: ends the runs of this process the stop is for. */
+export const stopHeldLiveRuns = async (): Promise<number> => {
+  const stops = await readActiveAgentStops();
+  const held = [...liveRuns.values()].filter((live) => stopThatHolds(stops, live.work));
+  held.forEach(stopLiveRun);
+  return held.length;
+};
 let testSequelize: Sequelize | null = null;
 
 export const configureAgentRunsSequelizeForTests = (sequelize: Sequelize | null): void => {
@@ -54,12 +75,20 @@ export const configureAgentRunsSequelizeForTests = (sequelize: Sequelize | null)
 const db = (): Sequelize => testSequelize ?? getControlPlaneSequelize();
 const runModel = () => getAiAgentRunModel(db());
 
+const smallFieldsOf = (value: Record<string, unknown>): Record<string, unknown> => (
+  Object.fromEntries(Object.entries(value).filter(([, field]) => (
+    field === null || typeof field === 'number' || typeof field === 'boolean'
+    || (typeof field === 'string' && field.length <= 2_000)
+  )))
+);
+
 const storedEvent = (event: Record<string, unknown>): Record<string, unknown> => {
   if (JSON.stringify(event).length <= MAX_STORED_EVENT_CHARS) return event;
-  const small = Object.fromEntries(Object.entries(event).filter(([, value]) => (
-    value === null || typeof value === 'number' || typeof value === 'boolean'
-    || (typeof value === 'string' && value.length <= 2_000)
-  )));
+  const small = smallFieldsOf(event);
+  // #203 — whether a step worked, and on which operation, is kept however big its data is.
+  for (const key of ['args', 'result'] as const) {
+    if (event[key] && typeof event[key] === 'object') small[key] = smallFieldsOf(event[key] as Record<string, unknown>);
+  }
   return { ...small, truncated: true };
 };
 
@@ -75,12 +104,16 @@ export const isAgentRunActive = (
   if (row.status !== 'running') return false;
   if (liveRuns.has(row.runKey)) return true;
   const heartbeatAt = row.heartbeatAt ? new Date(row.heartbeatAt).getTime() : 0;
-  return now.getTime() - heartbeatAt <= STALE_MS;
+  return now.getTime() - heartbeatAt <= AGENT_RUN_STALE_MS;
 };
 
 export type AgentRunHandle = {
   runId: string;
   signal: AbortSignal;
+  /** #203 — whether the signal fired because of an admin's emergency stop. */
+  stoppedByAdmin: () => boolean;
+  /** #203 — the operations the run was allowed: a stop of a package behind one of them ends the run. */
+  noteOperations: (operationIds: readonly string[]) => void;
   /** Sends an event to everyone watching the run, storing it first (text deltas are not stored). */
   publish: (event: Record<string, unknown>) => Promise<void>;
   /** Ends the run once every event before it is stored. */
@@ -93,7 +126,14 @@ export const startAgentRun = async (input: {
   userId: number;
   trigger: AgentRunTrigger;
   chatSessionId?: number;
+  /** #242 — the agent that answers this run. */
+  agent: { key: string; version: number };
+  /** #243 — the user's grant a background run acts under. */
+  grantId?: string;
+  /** #203 — what started a background run, for the admin's list. */
+  origin?: AgentRunOrigin;
 }): Promise<AgentRunHandle> => {
+  await assertAgentMayWork({ userId: input.userId, agentKey: input.agent.key });
   const runId = randomUUID();
   await runModel().create({
     runKey: runId,
@@ -101,10 +141,38 @@ export const startAgentRun = async (input: {
     chatSessionId: input.chatSessionId ? String(input.chatSessionId) : null,
     trigger: input.trigger,
     status: 'running',
+    agentKey: input.agent.key,
+    agentVersion: input.agent.version,
   });
-  return openRunHandle(runId, input.userId, async (emit) => {
-    await emit('created', { payload: { trigger: input.trigger, chatSessionId: input.chatSessionId ?? null } });
+  return openRunHandle(runId, { userId: input.userId, agentKey: input.agent.key }, async (emit) => {
+    await emit('created', {
+      payload: { trigger: input.trigger, chatSessionId: input.chatSessionId ?? null, ...(input.origin ? { origin: input.origin } : {}), ...(input.grantId ? { grantId: input.grantId } : {}) },
+    });
   });
+};
+
+/** #242 — the skill a run loaded (the last one, when it loads more). */
+export const recordAgentRunSkill = async (runId: string, skillId: string): Promise<void> => {
+  await runModel().update({ skillId }, { where: { runKey: runId } });
+  const live = liveRuns.get(runId);
+  if (live) live.work = { ...live.work, skillId };
+};
+
+/**
+ * #242 — a product chat keeps the agent it started with (its first run's), even from another product
+ * page. Also reads the admin's settings, so the caller picks the agent by today's.
+ */
+export const withChatAgent = async (
+  audience: AssistantAudienceScope,
+  chatSessionId: number | undefined,
+): Promise<AssistantAudienceScope> => {
+  await refreshAgentOverrides();
+  if (!chatSessionId || !isProductAudience(audience)) return audience;
+  const row = await runModel().findOne({
+    where: { chatSessionId: String(chatSessionId), agentKey: { [Op.ne]: null } },
+    order: [['id', 'ASC']],
+  });
+  return row?.agentKey ? { ...audience, agentKey: row.agentKey } : audience;
 };
 
 type RunEventEmitter = (eventKind: 'created' | 'status.changed' | 'agent.event', fields: {
@@ -116,9 +184,10 @@ type RunEventEmitter = (eventKind: 'created' | 'status.changed' | 'agent.event',
 /** The live side of a running run in this process: events, heartbeat, Stop, end and pause. */
 const openRunHandle = async (
   runId: string,
-  userId: number,
+  work: AgentWork & { userId: number },
   opening: (emit: RunEventEmitter) => Promise<void>,
 ): Promise<AgentRunHandle> => {
+  const { userId } = work;
   // Each stretch of a run (start, every resume) numbers its events under its own key.
   const stretchKey = randomUUID();
   let eventCount = 0;
@@ -141,7 +210,7 @@ const openRunHandle = async (
   };
   await opening(emit);
 
-  const live: LiveRun = { userId, controller: new AbortController(), listeners: new Set() };
+  const live: LiveRun = { userId, controller: new AbortController(), listeners: new Set(), work, stoppedByAdmin: false };
   liveRuns.set(runId, live);
   const deliver = (item: AgentRunStreamItem) => {
     for (const listener of live.listeners) {
@@ -153,11 +222,12 @@ const openRunHandle = async (
     }
   };
 
-  // Heartbeat: shows the run is alive, and picks up a Stop written by another process.
+  // Heartbeat: shows the run is alive, and picks up a Stop (the user's or an admin's) from another process.
   const heartbeat = setInterval(() => {
     void (async () => {
       const row = await runModel().findOne({ where: { runKey: runId } });
       if (row?.cancelRequestedAt) live.controller.abort();
+      else if (stopThatHolds(await readActiveAgentStops(), live.work)) stopLiveRun(live);
       await runModel().update({ heartbeatAt: new Date() }, { where: { runKey: runId } });
     })().catch((error) => logger.warn('AgentRuns', 'Run heartbeat failed', { runId, error }));
   }, HEARTBEAT_MS);
@@ -174,6 +244,8 @@ const openRunHandle = async (
   return {
     runId,
     signal: live.controller.signal,
+    stoppedByAdmin: () => live.stoppedByAdmin,
+    noteOperations: (operationIds) => { live.work = { ...live.work, operationIds }; },
     publish: (event) => enqueue(async () => {
       if (event.type === 'text_delta') {
         deliver({ event });
@@ -225,6 +297,8 @@ const openRunHandle = async (
 /**
  * #31 — takes a waiting run back to `running` for one process, with its saved state. Null when
  * the run is not waiting (still pausing, already resumed elsewhere, stopped or ended).
+ * #203 — under an emergency stop the run ends instead: its decisions are made, so nothing would
+ * wake it again.
  */
 export const claimWaitingAgentRun = async (runId: string): Promise<{
   handle: AgentRunHandle;
@@ -234,13 +308,20 @@ export const claimWaitingAgentRun = async (runId: string): Promise<{
 } | null> => {
   const row = await runModel().findOne({ where: { runKey: runId } });
   if (!row || row.status !== 'waiting_approval' || !row.resumeState) return null;
+  const work = { userId: Number(row.userId), agentKey: row.agentKey, skillId: row.skillId };
+  try {
+    await assertAgentMayWork(work);
+  } catch (error) {
+    if (error instanceof AgentStoppedError) await stopAgentRun(runId, work.userId);
+    throw error;
+  }
   const [claimed] = await runModel().update(
     { status: 'running', heartbeatAt: new Date(), resumeState: null },
     { where: { runKey: runId, status: 'waiting_approval' } },
   );
   if (claimed !== 1) return null;
   const userId = Number(row.userId);
-  const handle = await openRunHandle(runId, userId, async (emit) => {
+  const handle = await openRunHandle(runId, work, async (emit) => {
     await emit('status.changed', { payload: { status: 'running' }, fromValue: 'waiting_approval', toValue: 'running' });
   });
   return {
@@ -292,6 +373,17 @@ export const listWaitingAgentRuns = async (userId: number): Promise<Array<{ runI
 };
 
 /** Watches a run running in this process; null when it is not running here. */
+/** #243 — background runs that have waited for an approval since before `before`, oldest first. */
+export const listOverdueBackgroundRuns = async (before: Date): Promise<Array<{ runId: string; userId: number; resumeState: string }>> => {
+  // The heartbeat stops when a run starts to wait, so its last beat is the time it did.
+  const rows = await runModel().findAll({
+    where: { status: 'waiting_approval', trigger: 'job', heartbeatAt: { [Op.lt]: before } },
+    order: [['heartbeatAt', 'ASC']],
+    limit: 200,
+  });
+  return rows.flatMap((row) => (row.resumeState ? [{ runId: row.runKey, userId: Number(row.userId), resumeState: row.resumeState }] : []));
+};
+
 export const subscribeAgentRun = (runId: string, listener: Listener): (() => void) | null => {
   const live = liveRuns.get(runId);
   if (!live) return null;
@@ -319,7 +411,7 @@ export const readAgentRun = async (runId: string): Promise<AgentRunRecord | null
   let status = row.status as AgentRunStatus;
   if (status === 'running' && !liveRuns.has(runId)) {
     const heartbeatAt = row.heartbeatAt ? new Date(row.heartbeatAt).getTime() : 0;
-    if (Date.now() - heartbeatAt > STALE_MS) {
+    if (Date.now() - heartbeatAt > AGENT_RUN_STALE_MS) {
       status = 'interrupted';
       await runModel().update({ status, endedAt: new Date() }, { where: { runKey: runId, status: 'running' } });
     }

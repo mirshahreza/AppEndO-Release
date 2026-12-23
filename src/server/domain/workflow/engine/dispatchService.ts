@@ -2,7 +2,7 @@ import { WorkflowDomainError, isWorkflowDomainError } from '../errors';
 import { getWorkflowInstanceById } from '../workflowInstanceRepository';
 import { getWorkflowRevisionById } from '../workflowRevisionRepository';
 import { getWorkflowDefinitionById, findWorkflowDefinitionByScopeAndKey } from '../workflowDefinitionRepository';
-import { getNodeInstanceById, claimReadyOrRetryingNode, renewNodeLease } from '../workflowNodeInstanceRepository';
+import { getNodeInstanceById, claimReadyOrRetryingNode, renewNodeLease, parkWaitingActionNode } from '../workflowNodeInstanceRepository';
 import { loadNodeOutputsForInstance, parseJsonOrNull, parseVariables } from './evaluationContext';
 import { buildEvaluationContext } from './evaluationContext';
 import { emitTraceAutoRevision } from './traceEmission';
@@ -86,7 +86,7 @@ import { getControlPlaneSequelize } from '../../../db/controlPlaneSequelize';
  * no edge selection and touches no downstream node — the node simply returns to `RETRYING` — so it
  * is a distinct dispatch-level outcome, not a continuation decision.
  */
-export type DispatchResult = ContinuationDecision | { kind: 'RETRY_SCHEDULED'; nextEligibleAt: string };
+export type DispatchResult = ContinuationDecision | { kind: 'RETRY_SCHEDULED'; nextEligibleAt: string } | { kind: 'ACTION_WAITING' };
 
 type DispatchOutcome =
   | { status: 'DISPATCHED'; decision: DispatchResult }
@@ -553,6 +553,12 @@ async function dispatchActionNode(input: {
     return { kind: 'SELECT_EDGE', edgeKey: edge.key, nodeOutput: result.output, outputAssignments: updatedVariables };
   }
 
+  // #203 — the attempt stays open and the node waits without a lease until its work wakes it.
+  if (result.outcome === 'WAITING') {
+    await parkWaitingActionNode(claimedNode.id, currentNodeStateVersion);
+    return { kind: 'ACTION_WAITING' };
+  }
+
   // FAILED or TIMED_OUT.
   const classification = { errorCode: result.outcome === 'FAILED' ? result.errorCode : undefined, errorClass: result.outcome === 'FAILED' ? result.errorClass : undefined, isTimeout: result.outcome === 'TIMED_OUT' };
   const safeMessage = result.outcome === 'FAILED' ? result.safeMessage : 'Action attempt exceeded its execution deadline.';
@@ -673,7 +679,8 @@ async function runForEachItemOnce(
   });
   const executionPromise = (async () => {
     try {
-      return await provider.executor.execute(context, resolvedConfig, resolvedInput);
+      const result = await provider.executor.execute(context, resolvedConfig, resolvedInput);
+      return result.status === 'WAITING' ? { status: 'FAILED' as const, errorCode: 'WF_EXEC_ACTION_OUTPUT_INVALID', errorClass: 'EXECUTOR_EXCEPTION', safeMessage: 'This action cannot wait inside a loop.' } : result;
     } catch {
       return { status: 'FAILED' as const, errorCode: 'WF_EXEC_ACTION_OUTPUT_INVALID', errorClass: 'EXECUTOR_EXCEPTION', safeMessage: 'Action executor raised an unexpected exception.' };
     }

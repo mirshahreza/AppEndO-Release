@@ -133,7 +133,7 @@ draft_* tools → agentDraftStore (memory)
 | Session scope | `src/server/domain/ai/chatHistoryRepository.ts` | `agentCapabilityScopeJson` on `BaseAiChatSession` |
 | Run enforcement | `agent.service.ts` | `intersectAgentRunCapabilityScope`, `assertAgentRunWithinMcpAccess` |
 | Mode gate | `src/core/ai/tools/ToolRegistry.ts` | `isToolAllowed` — ask/plan/agent profiles |
-| Inbound MCP | `src/server/routes/mcp.routes.ts`, `mcpInboundAuth.ts` | API key + pack clamp |
+| Inbound MCP | `src/server/routes/mcp.routes.ts`, `mcpInboundAuth.ts` | Key per program, access of its user |
 
 **Gaps:** `appendo-memory`, `appendo-cache`, `appendo-packages` (p2) not in default role seeds; Ask mode uses fixed `ASK_AGENT_CAPABILITY_SCOPE` independent of user grants intersection.
 

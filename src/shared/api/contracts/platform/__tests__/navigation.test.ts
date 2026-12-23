@@ -206,10 +206,10 @@ describe('navigation contract', () => {
     const developmentKeys = (development?.items ?? []).map((item) => item.pageKey);
     expect(developmentKeys).toEqual([
       'idea-foundry',
+      'page-comments',
       'data-studio',
       'server-functions',
       'client-components',
-      'base-components',
       'platform-portals',
       'workflows',
       'jobs',
@@ -225,9 +225,11 @@ describe('navigation contract', () => {
     expect(studioNav.groups.find((group) => group.heading === 'Operations')).toBeUndefined();
     const dataStudio = development?.items.find((item) => item.pageKey === 'data-studio');
     expect(dataStudio?.separatorBefore).toBe(true);
-    expect(dataStudio?.children?.map((item) => item.pageKey)).toEqual(['sql-console', 'sources']);
+    expect(dataStudio?.children?.map((item) => item.pageKey)).toEqual(['sql-console', 'sources', 'db-enrichment']);
     const serverFunctions = development?.items.find((item) => item.pageKey === 'server-functions');
-    expect(serverFunctions?.children?.map((item) => item.pageKey)).toEqual(['api-talk', 'dev-reference']);
+    expect(serverFunctions?.children).toBeUndefined();
+    const jobs = development?.items.find((item) => item.pageKey === 'jobs');
+    expect(jobs && 'separatorBefore' in jobs).toBe(false);
     const clientComponents = development?.items.find((item) => item.pageKey === 'client-components');
     expect(clientComponents?.children).toBeUndefined();
     const records = studioNav.groups.find((group) => group.heading === 'Records');

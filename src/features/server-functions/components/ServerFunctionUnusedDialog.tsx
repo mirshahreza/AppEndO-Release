@@ -128,9 +128,9 @@ export const ServerFunctionUnusedDialog: React.FC<ServerFunctionUnusedDialogProp
       shellClassName={CREATE_EDIT_MODAL_CONTENT_HEIGHT_CLASS}
       ariaLabel={t('serverFunctions.unused.title')}
       title={(
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           <Unplug className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
-          {t('serverFunctions.unused.title')}
+          <span className="min-w-0 truncate">{t('serverFunctions.unused.title')}</span>
         </span>
       )}
       onClose={onClose}

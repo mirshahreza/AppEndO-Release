@@ -25,7 +25,7 @@ export const OFFER_FORM_TOOL_NAME = 'offer_form';
 
 const anonymousPrincipal: FunctionDocAccessPrincipal = { isAdmin: false, roles: [], isAuthenticated: false };
 
-const toCaller = (context?: ToolExecutionContext): OperationCaller => ({
+export const toOperationCaller = (context?: ToolExecutionContext): OperationCaller => ({
   principal: context?.docAccessPrincipal ?? anonymousPrincipal,
   actorUserId: context?.actorUserId,
   readOnly: context?.mode === 'ask',
@@ -35,7 +35,7 @@ const toCaller = (context?: ToolExecutionContext): OperationCaller => ({
   ...(context?.audience ? { audience: context.audience } : {}),
 });
 
-const resolveExecutor = async (): Promise<OperationExecutor> => {
+export const resolveOperationExecutor = async (): Promise<OperationExecutor> => {
   await awaitBuiltInOperationsRegistered();
   await ensureRuntimeOperationsFresh();
   return getOperationExecutor(isApiCatalogEnabled);
@@ -46,13 +46,13 @@ export const executeFindOperations = async (
   context?: ToolExecutionContext,
   executor?: OperationExecutor,
 ) => {
-  const resolvedExecutor = executor ?? (await resolveExecutor());
+  const resolvedExecutor = executor ?? (await resolveOperationExecutor());
   const query = typeof args.query === 'string' ? args.query.trim() : '';
   if (!query) {
     return { ok: false as const, summary: 'query is required: describe what the user wants to do.', error: 'missing_query' };
   }
   const limit = typeof args.limit === 'number' ? args.limit : undefined;
-  const items = await resolvedExecutor.findOperations(query, toCaller(context), limit);
+  const items = await resolvedExecutor.findOperations(query, toOperationCaller(context), limit);
   return {
     ok: true as const,
     summary: items.length > 0
@@ -75,7 +75,7 @@ export const executeRunOperation = async (
   context?: ToolExecutionContext,
   executor?: OperationExecutor,
 ) => {
-  const resolvedExecutor = executor ?? (await resolveExecutor());
+  const resolvedExecutor = executor ?? (await resolveOperationExecutor());
   const operationId = typeof args.operationId === 'string' ? args.operationId.trim() : '';
   if (!operationId) {
     return { ok: false as const, summary: 'operationId is required (from find_operations).', error: 'missing_operation_id' };
@@ -87,7 +87,7 @@ export const executeRunOperation = async (
     return { ok: false as const, summary: 'idempotencyKey must be a string.', error: 'invalid_idempotency_key' };
   }
   const idempotencyKey = typeof args.idempotencyKey === 'string' ? args.idempotencyKey.trim() : undefined;
-  const result = await resolvedExecutor.run(operationId, args.arguments ?? {}, toCaller(context), idempotencyKey ? { idempotencyKey } : {});
+  const result = await resolvedExecutor.run(operationId, args.arguments ?? {}, toOperationCaller(context), idempotencyKey ? { idempotencyKey } : {});
   if (result.ok) {
     const note = result.replayed ? ' Already done earlier with this idempotency key: nothing ran again.' : '';
     // #31 decision 17 — a list result goes to the chat as a table; the model gets a summary unless it asked.
@@ -128,7 +128,7 @@ export const executeOfferForm = async (
   context?: ToolExecutionContext,
   executor?: OperationExecutor,
 ) => {
-  const resolvedExecutor = executor ?? (await resolveExecutor());
+  const resolvedExecutor = executor ?? (await resolveOperationExecutor());
   const operationId = typeof args.operationId === 'string' ? args.operationId.trim() : '';
   if (!operationId) {
     return { ok: false as const, summary: 'operationId is required (from find_operations).', error: 'missing_operation_id' };
@@ -136,7 +136,7 @@ export const executeOfferForm = async (
   if (args.arguments !== undefined && (!args.arguments || typeof args.arguments !== 'object' || Array.isArray(args.arguments))) {
     return { ok: false as const, summary: 'arguments must be a JSON object.', error: 'invalid_arguments' };
   }
-  const result = await resolvedExecutor.offerForm(operationId, args.arguments ?? {}, toCaller(context));
+  const result = await resolvedExecutor.offerForm(operationId, args.arguments ?? {}, toOperationCaller(context));
   if (!result.ok) {
     return { ok: false as const, summary: `${operationId}: ${result.message}`, error: result.error, data: { operationId } };
   }
@@ -202,7 +202,7 @@ export const createApiCatalogTools = (): NativeToolDefinition[] => [
     approval: async (args, context) => {
       const operationId = typeof args.operationId === 'string' ? args.operationId.trim() : '';
       if (!operationId) return null;
-      return (await resolveExecutor()).approvalAsk(operationId, args.arguments ?? {}, toCaller(context));
+      return (await resolveOperationExecutor()).approvalAsk(operationId, args.arguments ?? {}, toOperationCaller(context));
     },
     // #31 (decision 18) — the approval form holds the operation's arguments.
     applyApprovedArguments: (args, approved) => ({ ...args, arguments: approved }),

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { cn } from '../../lib/utils';
 
 /** Flex slot — stretches with workspace row/column siblings. */
@@ -44,9 +45,9 @@ function resolveCollapseDirection(
   return collapsed ? 'left' : 'right';
 }
 
-function resolveToggleLabel(side: WorkspaceVerticalSplitHandleSide, collapsed: boolean): string {
-  const panel = side === 'start' ? 'left panel' : 'right panel';
-  return collapsed ? `Expand ${panel}` : `Collapse ${panel}`;
+function resolveToggleLabelKey(side: WorkspaceVerticalSplitHandleSide, collapsed: boolean): string {
+  const panel = side === 'start' ? 'StartPanel' : 'EndPanel';
+  return `sharedUi.split.${collapsed ? 'expand' : 'collapse'}${panel}`;
 }
 
 function CollapseArrow({ direction }: { direction: 'left' | 'right' }) {
@@ -70,10 +71,12 @@ export const WorkspaceVerticalSplitHandle: React.FC<WorkspaceVerticalSplitHandle
   onToggle,
   displayClassName = 'hidden xl:block',
   className,
-  title = 'Drag to resize',
+  title: titleProp,
   appearance = 'default',
 }) => {
-  const toggleLabel = resolveToggleLabel(side, collapsed);
+  const t = useOptionalCultureT();
+  const title = titleProp ?? t('grid.dragToResize');
+  const toggleLabel = t(resolveToggleLabelKey(side, collapsed));
   const arrowDirection = resolveCollapseDirection(side, collapsed);
   const quiet = appearance === 'quiet';
   const ghost = appearance === 'ghost';
@@ -119,7 +122,11 @@ export const WorkspaceVerticalSplitHandle: React.FC<WorkspaceVerticalSplitHandle
               onToggle();
             }}
             className={cn(
-              'absolute top-1/2 left-1/2 z-30 flex h-8 w-full -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center overflow-visible bg-transparent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary-500/40',
+              'absolute top-1/2 z-30 flex h-8 -translate-y-1/2 cursor-pointer items-center justify-center overflow-visible bg-transparent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary-500/40',
+              // A collapsed panel leaves the handle at the edge: grow the control into the page to a full 24px target.
+              collapsed
+                ? cn('w-6', side === 'start' ? 'ltr:left-1/2 rtl:right-1/2' : 'ltr:right-1/2 rtl:left-1/2')
+                : 'left-1/2 w-full -translate-x-1/2',
               quiet && !showQuietChrome && 'opacity-0 group-hover/split:opacity-100 focus-visible:opacity-100',
             )}
           >

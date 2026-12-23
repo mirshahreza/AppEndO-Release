@@ -1,20 +1,9 @@
 {
   "version": "1",
-  "generatedAt": "2026-12-21T13:25:40.603Z",
+  "generatedAt": "2026-12-23T06:52:35.393Z",
   "policy": "all-locked",
-  "pageCount": 43,
+  "pageCount": 41,
   "pages": [
-    {
-      "pageKey": "api-talk",
-      "label": "api-talk",
-      "routePattern": "api-talk",
-      "searchRoots": [
-        "src/features/api-talk",
-        "src/server/routes",
-        "src/server/services/http-connections/collectionsStore.ts"
-      ],
-      "source": "feature-graph"
-    },
     {
       "pageKey": "appearance",
       "label": "Appearance",
@@ -26,8 +15,8 @@
     },
     {
       "pageKey": "base-components",
-      "label": "Base Components",
-      "routePattern": "base-components/*",
+      "label": "base-components",
+      "routePattern": "base-components",
       "searchRoots": [
         "src/features/base-components"
       ],
@@ -159,13 +148,6 @@
         "src/shared/api/contracts/org-geo"
       ],
       "source": "feature-graph"
-    },
-    {
-      "pageKey": "git",
-      "label": "git",
-      "routePattern": "git",
-      "searchRoots": [],
-      "source": "route-binding"
     },
     {
       "pageKey": "idea-foundry",
@@ -392,22 +374,22 @@
     },
     {
       "pageKey": "studio-insights-ops",
-      "label": "studio-insights-ops",
-      "routePattern": "studio-insights-ops",
+      "label": "Studio operations",
+      "routePattern": "insights/operations",
       "searchRoots": [],
       "source": "feature-graph"
     },
     {
       "pageKey": "studio-insights-people",
-      "label": "studio-insights-people",
-      "routePattern": "studio-insights-people",
+      "label": "People and access",
+      "routePattern": "insights/people",
       "searchRoots": [],
       "source": "feature-graph"
     },
     {
       "pageKey": "studio-insights-work",
-      "label": "studio-insights-work",
-      "routePattern": "studio-insights-work",
+      "label": "Work queue",
+      "routePattern": "insights/work",
       "searchRoots": [],
       "source": "feature-graph"
     },

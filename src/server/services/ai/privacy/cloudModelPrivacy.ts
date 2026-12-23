@@ -250,6 +250,8 @@ export const TOOLS_WITHOUT_DATABASE_VALUES: ReadonlySet<string> = new Set([
   'get_repo_map',
   'get_feature_graph',
   'get_project_standards',
+  'get_base_component_guide',
+  'get_sandbox_reference',
   'git_status',
   'git_diff',
   'git_log',

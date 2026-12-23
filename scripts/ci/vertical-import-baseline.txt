@@ -24,12 +24,9 @@ server/services/attributes/sessionContextPackageProviders.ts: ../../verticals/se
 server/services/auth/login.service.ts: ../../verticals/installedServerVerticals
 server/services/background-workers/clusterBackgroundWorkers.ts: ../../verticals/serverVerticalImportBridge
 server/services/base-info.service.ts: ../verticals/serverVerticalImportBridge
-server/services/git-workspace/gitWorkspaceRuntime.ts: ../../../shared/api/contracts/package-manifest/verticalApp
 server/services/package-runtime/extensionUiRoutes.service.ts: ../../../shared/api/contracts/package-manifest/verticalApp
 server/services/package-runtime/packageDeployment.service.ts: ../../../shared/api/contracts/package-manifest/verticalApp
-server/services/package-runtime/packageLifecycle.service.ts: ../../../config/verticalPackageRuntime
 server/services/package-runtime/packageLifecycle.service.ts: ../../../shared/api/contracts/package-manifest/verticalApp
-server/services/package-runtime/packageLifecycle.service.ts: ../../verticals/serverVerticalImportBridge
 server/services/package-runtime/packageLifecycle.service.ts: ./verticalAppInstall.service
 server/services/package-runtime/packageUninstallScope.service.ts: ../../../shared/api/contracts/package-manifest/verticalApp
 server/services/package-runtime/packageVerticalRuntime.service.ts: ../../../shared/api/contracts/package-manifest/verticalApp
@@ -40,7 +37,6 @@ server/services/platform/designerShellInstall.service.ts: ../../../shared/api/co
 server/services/platform/packageDeploymentToPlatformRows.ts: ../../../shared/api/contracts/package-manifest/verticalApp
 server/services/platform/studioPackageExport.service.ts: ../../../core/packages/verticalAppManifestValidator
 server/services/platform/studioPackageExport.service.ts: ../../../shared/api/contracts/package-manifest/verticalApp
-server/services/releaseInfo/releaseInfo.service.ts: ../../../config/verticalPackageRuntime
 server/services/users/userCrud.service.ts: ../../verticals/serverVerticalImportBridge
 server/setup/deployServerBoot.ts: ../verticals/serverVerticalImportBridge
 shared/api/contracts/package-manifest/deploymentApplied.ts: ./verticalApp

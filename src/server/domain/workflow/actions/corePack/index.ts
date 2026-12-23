@@ -78,6 +78,7 @@ const CORE_PACK: Contribution[] = [
   { definition: integrationActions.integrationHttpRequestDefinition, executor: integrationActions.integrationHttpRequestExecutor },
   { definition: internalApiActions.integrationInternalApiCallDefinition, executor: internalApiActions.integrationInternalApiCallExecutor },
   { definition: eventActions.integrationEventPublishDefinition, executor: eventActions.integrationEventPublishExecutor },
+  { definition: eventActions.integrationUserEventPublishDefinition, executor: eventActions.integrationUserEventPublishExecutor },
   { definition: webActions.webSearchDefinition, executor: webActions.webSearchExecutor },
   { definition: webActions.webFetchUrlDefinition, executor: webActions.webFetchUrlExecutor },
   { definition: webActions.webScreenshotUrlDefinition, executor: webActions.webScreenshotUrlExecutor },
@@ -109,6 +110,7 @@ const CORE_PACK: Contribution[] = [
   { definition: aiActions.aiEmbeddingDefinition, executor: aiActions.aiEmbeddingExecutor },
   { definition: aiActions.aiVectorUpsertDefinition, executor: aiActions.aiVectorUpsertExecutor },
   { definition: aiActions.aiVectorSearchDefinition, executor: aiActions.aiVectorSearchExecutor },
+  { definition: aiActions.aiAgentStepDefinition, executor: aiActions.aiAgentStepExecutor },
 ];
 
 /**

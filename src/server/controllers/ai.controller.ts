@@ -20,6 +20,7 @@ import { toActorContext } from '../utils/requestContext';
 import { toFunctionDocAccessPrincipal } from '../utils/functionDocAccess';
 import { resolveRequestAssistantAudience } from '../utils/assistantAudience';
 import { runWithRunAbortSignal } from '../../core/ai/agent/runAbort';
+import { agentRegistry } from '../../core/ai/agents/agentRegistry';
 import {
   listAgentRunEvents,
   readAgentRun,
@@ -27,9 +28,12 @@ import {
   startAgentRun,
   stopAgentRun,
   subscribeAgentRun,
+  withChatAgent,
   type AgentRunStreamItem,
 } from '../services/ai/agentRuns';
+import { resolveRunCultureContext } from '../../core/ai/agent/runCultureContext';
 import { driveAgentRun } from '../services/ai/agentRunDriver';
+import { AgentStoppedError, agentStoppedText, assertAgentMayWork } from '../services/ai/agentStopGate';
 import { decideAgentRunApproval, InvalidApprovalArgumentsError } from '../services/ai/agentRunApprovals';
 import { parseChatSessionListQuery } from '../../shared/api/contracts/ai/chatHistoryListQuery';
 import { parseProposalOutcomeSummaryDays } from '../../shared/api/contracts/ai/proposalOutcomeTypes';
@@ -185,6 +189,7 @@ export class AiController {
     });
 
     try {
+      await assertAgentMayWork({ userId: Number(req.auth?.userId) });
       const result = await runWithRunAbortSignal(disconnect.signal, () => this.aiService.chatStream(messages, modelId, (delta) => {
         writeEvent({ type: 'delta', text: delta });
       }, pageContext, contextResources, { contextEntity, auth: req.auth, audience: resolveRequestAssistantAudience(req) }));
@@ -248,9 +253,25 @@ export class AiController {
       }
     }
     let run: Awaited<ReturnType<typeof startAgentRun>>;
+    // #31 decision 26 — from the portal the chat comes from, never from a flag in the body.
+    let audience = resolveRequestAssistantAudience(req);
     try {
-      run = await startAgentRun({ userId: actor.userId, trigger: 'chat', ...(chatSessionId ? { chatSessionId } : {}) });
+      audience = await withChatAgent(audience, chatSessionId);
+      run = await startAgentRun({
+        userId: actor.userId,
+        trigger: 'chat',
+        agent: agentRegistry.forAudience(audience),
+        ...(chatSessionId ? { chatSessionId } : {}),
+      });
     } catch (error) {
+      if (error instanceof AgentStoppedError) {
+        const cultureId = typeof req.body?.cultureId === 'string' ? req.body.cultureId : undefined;
+        res.status(error.statusCode).json({
+          error: await agentStoppedText(resolveRunCultureContext(cultureId ? { cultureId } : undefined).language),
+          code: error.code,
+        });
+        return;
+      }
       logger.error('AIAPI', 'Agent run could not start', { error });
       res.status(500).json({ error: 'Failed to start the agent run.' });
       return;
@@ -272,8 +293,7 @@ export class AiController {
         ...(chatSessionId ? { chatSessionId } : {}),
         docAccessPrincipal: toFunctionDocAccessPrincipal(req),
         auth: req.auth,
-        // #31 decision 26 — from the portal the chat comes from, never from a flag in the body.
-        audience: resolveRequestAssistantAudience(req),
+        audience,
       });
     } finally {
       unsubscribe?.();

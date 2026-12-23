@@ -29,7 +29,6 @@ import { cn } from '../../../lib/utils';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import type { WorkflowDefinitionSummary } from '../types';
 import type { WorkflowPublishedFilter, WorkflowSortField, WorkflowsPageState } from '../hooks/useWorkflowsPage';
-import { workflowPublishedCardClass } from './workflowPublishedBadge';
 import { isWorkflowPublished } from '../lib/workflowPublished';
 import { WorkflowDossierButton } from './WorkflowDossierButton';
 import { WorkflowPublishedIndicator } from './WorkflowPublishedIndicator';
@@ -133,7 +132,7 @@ export const WorkflowsListPanel: React.FC<WorkflowsListPanelProps> = ({ page, on
 
       <div className="min-h-0 flex-1 overflow-auto" onScroll={handleGridScroll}>
         {page.isLoading ? (
-          <div className="flex h-40 items-center justify-center text-sm font-medium text-slate-400">
+          <div className="flex h-40 items-center justify-center text-sm text-slate-500">
             {t('workflows.list.loading')}
           </div>
         ) : page.loadError ? (
@@ -145,7 +144,7 @@ export const WorkflowsListPanel: React.FC<WorkflowsListPanelProps> = ({ page, on
           />
         ) : page.sortedDefinitions.length === 0 ? (
           <div className="flex h-40 flex-col items-center justify-center gap-1 px-5 text-center">
-            <p className="text-sm font-medium text-slate-400">{t('workflows.list.empty')}</p>
+            <p className="text-sm text-slate-500">{t('workflows.list.empty')}</p>
             <p className="text-xs font-medium text-slate-500">{t('workflows.list.emptyHint')}</p>
           </div>
         ) : (
@@ -153,7 +152,7 @@ export const WorkflowsListPanel: React.FC<WorkflowsListPanelProps> = ({ page, on
             {presentation.displayItems.map((definition: WorkflowDefinitionSummary) => {
               const published = isWorkflowPublished(definition);
               return (
-              <DevelopmentCatalogCard key={definition.id} className={cn('group', workflowPublishedCardClass(published))}>
+              <DevelopmentCatalogCard key={definition.id} className="group">
                 <DevelopmentCatalogCardHeader
                   title={`${definition.key} (v${definition.draftVersion})`}
                   titleTone="identifier"

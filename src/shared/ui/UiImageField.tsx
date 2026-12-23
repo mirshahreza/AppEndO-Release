@@ -11,6 +11,7 @@ import {
 } from '../lib/fileFieldUtils';
 import { ImageEditorSaveDialog } from './image-editor/ImageEditorSaveDialog';
 import { AiImageFieldAssistActions } from './ai-field-assist/AiImageFieldAssistActions';
+import { SURFACE_BG_CLASS } from './neutralTones';
 import {
   ICON_ACTION_BUTTON_SM_CLASS,
   ICON_ACTION_DELETE_CLASS,
@@ -230,7 +231,7 @@ export const UiImageField: React.FC<UiImageFieldProps> = ({
               <img
                 src={displaySrc}
                 alt={displayName || 'Image preview'}
-                className="h-full w-full object-contain"
+                className={cn('h-full w-full object-contain', SURFACE_BG_CLASS)}
                 onError={() => setImageLoadFailed(true)}
               />
             ) : (

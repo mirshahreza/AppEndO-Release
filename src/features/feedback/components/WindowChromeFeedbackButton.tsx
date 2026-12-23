@@ -62,9 +62,10 @@ export const WindowChromeFeedbackButton: React.FC = () => {
   }, [successToast]);
 
   /** Dialog/floating hosts already opted in; do not re-apply shell placement policy here. */
-  const showSubmit = access.canSubmit;
+  const showSubmit = access.canSubmit && access.showCommentAdd;
   const showNotesList = Boolean(
-    (access.canSubmit || access.canViewInbox)
+    access.showCommentList
+    && (access.canSubmit || access.canViewInbox)
     && effectiveSurfaceKey,
   );
 

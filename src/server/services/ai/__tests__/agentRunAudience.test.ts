@@ -1,5 +1,6 @@
 import { Sequelize } from 'sequelize';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getAgentStopModel } from '../../../domain/ai/agentStopSequelizeModels';
 import { getAiAgentRunModel } from '../../../domain/ai/aiControlPlaneSequelizeModels';
 import {
   configureRecordEventSequelizeForTests,
@@ -8,6 +9,7 @@ import {
 } from '../../../domain/record-events/recordEventSequelizeModels';
 import { configureEndoApprovalRecords } from '../../../../core/ai/tools/native/endoApprovalBroker';
 import { configureAgentRunsSequelizeForTests, readAgentRun, startAgentRun } from '../agentRuns';
+import { configureAgentStopsSequelizeForTests } from '../agentStopGate';
 
 /**
  * #31 decision 26 — a run that waits for approval goes on in the audience it started in: the
@@ -49,19 +51,24 @@ beforeEach(async () => {
   configureAgentRunsSequelizeForTests(sequelize);
   await ensureRecordEventTables(sequelize);
   await getAiAgentRunModel(sequelize).sync();
+  configureAgentStopsSequelizeForTests(sequelize);
+  await getAgentStopModel(sequelize).sync();
 });
 
 afterEach(async () => {
   configureEndoApprovalRecords(null);
   configureRecordEventSequelizeForTests(null);
   configureAgentRunsSequelizeForTests(null);
+  configureAgentStopsSequelizeForTests(null);
   resetRecordEventModelCacheForTests();
   await sequelize.close();
 });
 
+const TEST_AGENT = { key: 'core.studio-assistant', version: 1 };
+
 describe('#31 decision 26 — a paused run keeps its audience', () => {
   it('saves the product audience with the pause and resumes in it', async () => {
-    const run = await startAgentRun({ userId: 7, trigger: 'chat' });
+    const run = await startAgentRun({ agent: TEST_AGENT, userId: 7, trigger: 'chat' });
     const audience = { audience: 'product' as const, portal: 'shop' };
     await driveAgentRun(run, { body: { messages: [{ role: 'user', content: 'new order' }] }, userId: 7, audience });
 
@@ -76,7 +83,7 @@ describe('#31 decision 26 — a paused run keeps its audience', () => {
   });
 
   it('a Studio run resumes as Studio', async () => {
-    const run = await startAgentRun({ userId: 7, trigger: 'chat' });
+    const run = await startAgentRun({ agent: TEST_AGENT, userId: 7, trigger: 'chat' });
     await driveAgentRun(run, { body: { messages: [{ role: 'user', content: 'go' }] }, userId: 7, audience: { audience: 'studio' } });
     await onEndoApprovalSettled({ approvalId: 'ap-1', userId: 7, decision: 'denied' });
     await vi.waitFor(() => expect(calls).toHaveLength(2));

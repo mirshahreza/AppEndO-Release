@@ -2,6 +2,8 @@ import { AI_AUTONOMY_TIERS, isAiAutonomyTier } from './autonomyTiers';
 import { parseFunctionAccessControl } from '../server-functions/accessControl';
 import {
   AI_NATIVE_TOOL_GROUPS,
+  BACKGROUND_RUN_MAX_MINUTES_RANGE,
+  BACKGROUND_RUNS_AT_ONCE_RANGE,
   CHAT_RETENTION_DAYS_RANGE,
   DEFAULT_AI_AGENT_SETTINGS,
   DEFAULT_AI_MCP_SERVERS,
@@ -39,6 +41,7 @@ import type {
 import { AI_GOVERNANCE_DEPTHS, type AiGovernanceDepth } from './types';
 import type { AiAgentSettings, AiMcpServerConfig, AiMcpServerTransport, AiNativeToolGroup, AiOrchestrationPolicy } from './types';
 import { AiValidationError } from './errors';
+import { grantPreApprovalSchema, startGrantedTaskInputSchema, type GrantOperationView } from './delegatedGrant';
 import {
   isProposalRejectReasonTag,
   PROPOSAL_REJECT_NOTE_MAX_CHARS,
@@ -363,6 +366,14 @@ const normalizeAiNativeToolGroups = (input: unknown): AiNativeToolGroup[] => {
   return groups.length > 0 ? groups : [...DEFAULT_AI_AGENT_SETTINGS.allowedNativeToolGroups];
 };
 
+const wholeNumberInRange = (value: unknown, range: { min: number; max: number }, field: string): number => {
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < range.min || number > range.max) {
+    throw new AiValidationError(`${field} must be a whole number between ${range.min} and ${range.max}.`);
+  }
+  return number;
+};
+
 export const normalizeAiAgentSettings = (input: unknown): AiAgentSettings => {
   const defaults = DEFAULT_AI_AGENT_SETTINGS;
   const raw = isRecord(input) ? input : {};
@@ -468,6 +479,13 @@ export const normalizeAiAgentSettings = (input: unknown): AiAgentSettings => {
     );
   }
 
+  const backgroundRunsAtOnce = wholeNumberInRange(
+    raw.backgroundRunsAtOnce ?? defaults.backgroundRunsAtOnce, BACKGROUND_RUNS_AT_ONCE_RANGE, 'agent.backgroundRunsAtOnce',
+  );
+  const backgroundRunMaxMinutes = wholeNumberInRange(
+    raw.backgroundRunMaxMinutes ?? defaults.backgroundRunMaxMinutes, BACKGROUND_RUN_MAX_MINUTES_RANGE, 'agent.backgroundRunMaxMinutes',
+  );
+
   // #31 A5 — hybrid routing needs the local model it routes to.
   const routeSimpleTasksToLocalModel = raw.routeSimpleTasksToLocalModel !== undefined
     ? Boolean(raw.routeSimpleTasksToLocalModel)
@@ -509,6 +527,7 @@ export const normalizeAiAgentSettings = (input: unknown): AiAgentSettings => {
     vibeMaxFilesPerProposal: Math.floor(vibeMaxFilesPerProposal),
     vibeMaxLinesPerProposal: Math.floor(vibeMaxLinesPerProposal),
     codingModelId: typeof raw.codingModelId === 'string' && raw.codingModelId.trim() ? raw.codingModelId.trim() : undefined,
+    fallbackModelId: typeof raw.fallbackModelId === 'string' && raw.fallbackModelId.trim() ? raw.fallbackModelId.trim() : undefined,
     apiCatalogEnabled: raw.apiCatalogEnabled !== undefined ? Boolean(raw.apiCatalogEnabled) : true,
     governanceDepth,
     queryReadonlyTimeoutSeconds: Math.floor(queryReadonlyTimeoutSeconds),
@@ -519,6 +538,8 @@ export const normalizeAiAgentSettings = (input: unknown): AiAgentSettings => {
     routeSimpleTasksToLocalModel,
     simpleTaskLocalModelId,
     chatRetentionDays,
+    backgroundRunsAtOnce,
+    backgroundRunMaxMinutes,
   };
 };
 
@@ -1381,6 +1402,8 @@ export const normalizeAgentStreamEvent = (input: unknown): AgentStreamEvent => {
         canContinue: input.canContinue !== false,
         iterationCount: Math.max(0, Math.floor(Number(input.iterationCount ?? 0))),
       };
+    case 'budget_spent':
+      return { type };
     case 'clarifying_question': {
       const question = String(input.question ?? '').trim();
       if (!question) {
@@ -1531,6 +1554,41 @@ export const normalizeAgentStreamEvent = (input: unknown): AgentStreamEvent => {
         source: { kind: 'form', portal, pageKey, path, ...(formLabel ? { formLabel } : {}) },
         endpoint: { method, path: endpointPath },
         values: isRecord(input.values) ? { ...input.values } : {},
+      };
+    }
+    case 'grant_proposal': {
+      const rows = Array.isArray(input.operations) ? input.operations.filter(isRecord) : [];
+      const operations = rows.map((row): GrantOperationView => {
+        const preApproval = row.preApproval === undefined ? undefined : grantPreApprovalSchema.safeParse(row.preApproval);
+        const titleTexts = normalizeTitleTexts(row.titleTexts);
+        // The card must show all that would be allowed: anything unclear drops the whole proposal.
+        if ((row.risk !== 'read' && row.risk !== 'write') || preApproval?.success === false) {
+          throw new AiValidationError('grant_proposal has an operation that cannot be shown.');
+        }
+        return {
+          operationId: String(row.operationId ?? '').trim(),
+          risk: row.risk,
+          ...(typeof row.titleKey === 'string' && row.titleKey.trim() ? { titleKey: row.titleKey.trim() } : {}),
+          ...(titleTexts ? { titleTexts } : {}),
+          ...(preApproval ? { preApproval: preApproval.data } : {}),
+        };
+      });
+      const days = Number(input.days);
+      const parsed = startGrantedTaskInputSchema.safeParse({
+        proposalId: input.proposalId,
+        title: input.title,
+        instructions: input.instructions,
+        ...(input.skillId === undefined ? {} : { skillId: input.skillId }),
+        ...(input.schedule === undefined ? {} : { schedule: input.schedule }),
+        operations: operations.map(({ operationId, preApproval }) => ({ operationId, ...(preApproval ? { preApproval } : {}) })),
+      });
+      if (!parsed.success || rows.length !== (input.operations as unknown[]).length || !Number.isInteger(days) || days < 1) {
+        throw new AiValidationError('grant_proposal requires proposalId, title, instructions, operations and days.');
+      }
+      const { proposalId, title, instructions, skillId, schedule } = parsed.data;
+      const nextRuns = (Array.isArray(input.nextRuns) ? input.nextRuns : []).filter((at): at is string => typeof at === 'string' && !Number.isNaN(Date.parse(at)));
+      return {
+        type: 'grant_proposal', proposalId, title, instructions, ...(skillId ? { skillId } : {}), operations, days, ...(schedule ? { schedule, nextRuns } : {}),
       };
     }
     case 'run_started': {

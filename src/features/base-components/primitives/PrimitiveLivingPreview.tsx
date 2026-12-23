@@ -625,6 +625,7 @@ const PrimitiveLivingPreviewInner: React.FC<PrimitiveLivingPreviewProps> = ({
   if (sectionId === 'field-rows-filter-stack') {
     return (
       <FieldRowsFilterStack
+        testId={asText(publicProps.testId, 'field-rows-filter-stack')}
         rows={[
           { key: 'membership', content: <span className="text-xs text-slate-600">Membership id</span> },
           { key: 'region', content: <span className="text-xs text-slate-600">Region</span> },
@@ -636,8 +637,8 @@ const PrimitiveLivingPreviewInner: React.FC<PrimitiveLivingPreviewProps> = ({
   if (sectionId === 'collapsible-field-filter-panel') {
     return (
       <CollapsibleFieldFilterPanel
-        membershipRow={<span className="text-xs text-slate-600">Membership filters</span>}
-        fieldFilterRow={<span className="text-xs text-slate-600">Field filters host</span>}
+        membershipRow={<span className="text-xs text-slate-600">{asText(publicProps.membershipRow, 'Membership filters')}</span>}
+        fieldFilterRow={<span className="text-xs text-slate-600">{asText(publicProps.fieldFilterRow, 'Field filters host')}</span>}
       />
     );
   }

@@ -30,7 +30,7 @@ export const BaseComponentsPreviewFrame: React.FC<BaseComponentsPreviewFrameProp
 }) => (
   <div
     className={cn(
-      'relative flex min-h-0 min-w-0 flex-col lg:col-start-1 lg:row-start-1 lg:h-full',
+      'relative flex min-h-0 min-w-0 flex-col max-lg:h-[32rem] lg:col-start-1 lg:row-start-1 lg:h-full',
       // Named container: a toolbar in this narrow pane stacks by the pane's width, not the window's (index.css).
       fill && 'overflow-hidden [container:bc-preview/inline-size]',
       className,

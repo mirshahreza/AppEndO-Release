@@ -104,6 +104,7 @@ See also [`ui-responsive.md`](./ui-responsive.md) §Grids and lists · [`ui-desi
 ## Actions column
 - No visible header title.
 - Render through `AppGridRowActions` when a row has more than one icon action. Show up to `maxVisibleActions` (default 3) inline 20px tools; extra actions collapse into a `MoreHorizontal` dropdown (fixed portal menu so overflow-hidden grid shells do not clip it).
+- The icon is 20px, its click area 24px (a pseudo-element on `GRID_ROW_ACTION_BUTTON_CLASS`); do not clip the actions wrapper.
 - 20px per **visible** slot (inline icons + overflow trigger); width = padding + (20 × slot count) + (7 × (slot count − 1)). Use `gridActionsColumnWidth(resolveGridActionSlotCount(actionCount, maxVisible))`.
 - Conditional actions stay visible but disabled (`text-slate-400`).
 - Semantics: View/Test=cyan, Access=`KeyRound`+`GRID_ACTION_ACCESS_CLASS`, Edit=indigo, Activate=emerald, Lock=amber, Delete=rose.

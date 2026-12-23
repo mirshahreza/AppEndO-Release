@@ -48,7 +48,7 @@ export const JOBS_SCHEDULER_OPERATIONS: OperationDefinition[] = [
   coreOperation('core.jobs.cancel', {
     routes: [{ method: 'POST', path: '/api/jobs/:id/cancel' }],
     summary: 'Cancels a pending or running background job (admins).',
-    purpose: 'Stop a job that should not finish.',
+    purpose: 'Stop a job that should not finish, such as a running export or import.',
     input: { type: 'object', properties: { id: jobId }, required: ['id'], additionalProperties: false },
     risk: 'sensitive',
     tags: ['idempotent'],

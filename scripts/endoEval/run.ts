@@ -19,6 +19,10 @@
  * in-memory SQLite fixture (sqlReplay.ts) and scores the transcript (sqlVerify.ts). Live SQL runs
  * are not wired yet: see README.md (SQL tasks, live).
  *
+ * #203 — kind `skills` (skills.ts): the quality tests that packages ship with their skills.
+ *   npm run eval:endo -- --kind skills --package-zip <file>[,<file>]          # no model: is it found
+ *   npm run eval:endo -- --kind skills --mode live [--model <id>] [--package-zip <file>] [--repeat 3] [--save <scores file>]
+ *
  * #31 decision 20 — the report prints, per kind, the pass rate, its bar and the autonomy ceiling
  * that follows. `--mode live --model <id> --record` writes this run's numbers per kind and coding
  * sub-kind to `src/core/ai/eval/latestResults.json`, which the server uses to cap the chat.
@@ -37,7 +41,8 @@ import { SQL_EVAL_TASKS } from './sqlTasks';
 import { openSqlFixture } from './sqlFixture';
 import { buildSqlReferenceTranscript } from './sqlReplay';
 import { verifySqlTask } from './sqlVerify';
-import { closeControlPlaneSequelize } from '../../src/server/db/controlPlaneSequelize';
+import { startLiveRuntime } from './live';
+import { runSkillEval } from './skills';
 import { EVAL_PASS_BARS } from '../../src/core/ai/eval/recordedEvalCeilings';
 import {
   formatAutonomyReport,
@@ -50,14 +55,20 @@ import {
 } from './record';
 
 const parseArgs = (argv: string[]) => {
-  const args: { mode: 'replay' | 'live'; model?: string; only?: string[]; verify: boolean; record: boolean; kind?: 'coding' | 'workflow' | 'sql' | 'all' } = { mode: 'replay', verify: false, record: false };
+  const args: { mode: 'replay' | 'live'; model?: string; only?: string[]; verify: boolean; record: boolean; kind?: 'coding' | 'workflow' | 'sql' | 'skills' | 'all'; packageZips: string[]; repeat?: number; save?: string } = { mode: 'replay', verify: false, record: false, packageZips: [] };
   for (let index = 0; index < argv.length; index += 1) {
     if (argv[index] === '--mode') args.mode = argv[++index] === 'live' ? 'live' : 'replay';
     else if (argv[index] === '--kind') {
       const kind = argv[++index];
-      if (kind !== 'coding' && kind !== 'workflow' && kind !== 'sql' && kind !== 'all') throw new Error('--kind must be coding, workflow, sql or all.');
+      if (kind !== 'coding' && kind !== 'workflow' && kind !== 'sql' && kind !== 'skills' && kind !== 'all') throw new Error('--kind must be coding, workflow, sql, skills or all.');
       args.kind = kind;
     }
+    else if (argv[index] === '--package-zip') args.packageZips.push(...(argv[++index] ?? '').split(',').map((file) => file.trim()).filter(Boolean));
+    else if (argv[index] === '--repeat') {
+      args.repeat = Number(argv[++index]);
+      if (!Number.isInteger(args.repeat) || args.repeat < 1 || args.repeat > 20) throw new Error('--repeat must be a whole number from 1 to 20.');
+    }
+    else if (argv[index] === '--save') args.save = argv[++index];
     else if (argv[index] === '--model') args.model = argv[++index];
     else if (argv[index] === '--only') args.only = argv[++index]?.split(',').map((id) => id.trim());
     else if (argv[index] === '--verify') args.verify = true;
@@ -69,34 +80,21 @@ const parseArgs = (argv: string[]) => {
 type ProposalSource = (task: EndoEvalTask) => Promise<ChangeSet[]>;
 
 const liveSource = async (model?: string): Promise<{ source: ProposalSource; close: () => Promise<void> }> => {
-  const { initializeFullServerRuntime } = await import('../../src/server/bootstrapFullRuntime');
-  const { SETTINGS_PATH } = await import('../../src/server/config/settingsFile');
-  const { findAuthUserByUsername } = await import('../../src/server/domain/users/userRepository');
+  const { modelId, adminId, close } = await startLiveRuntime(model);
   const { AgentService } = await import('../../src/server/services/ai/agent.service');
-  const { aiManager } = await import('../../src/core/ai/AiManager');
-  const { closeControlPlanePool } = await import('../../src/server/db/controlPlane');
-  await initializeFullServerRuntime(SETTINGS_PATH);
-  const settings = aiManager.getSettings();
-  const modelId = model ?? settings?.defaultModelId;
-  if (!modelId) throw new Error('No model: pass --model or set a default model in AI settings.');
-  const admin = await findAuthUserByUsername('admin');
-  if (!admin) throw new Error('User "admin" not found.');
   const agentService = new AgentService();
   return {
     source: async (task) => {
       const events: AgentStreamEvent[] = [];
       await agentService.runStream(
         { mode: 'agent', modelId, messages: [{ role: 'user', content: task.prompt }] },
-        admin.id,
+        adminId,
         (event) => events.push(event),
       ).catch(() => undefined);
       const proposal = events.find((event): event is Extract<AgentStreamEvent, { type: 'proposal' }> => event.type === 'proposal');
       return proposal?.changeSets ?? [];
     },
-    close: async () => {
-      await closeControlPlaneSequelize().catch(() => undefined);
-      await closeControlPlanePool().catch(() => undefined);
-    },
+    close,
   };
 };
 
@@ -111,6 +109,11 @@ const workflowLiveOptions = (model?: string) => {
 
 const main = async () => {
   const args = parseArgs(process.argv.slice(2));
+  if (args.kind === 'skills') {
+    if (args.record) throw new Error('--record is not for skills: their pass mark belongs to the package, not to the chat autonomy.');
+    process.exitCode = await runSkillEval(args) ? 0 : 1;
+    return;
+  }
   const kind = args.kind ?? (args.mode === 'live' ? 'coding' : 'all');
   const selected = (id: string) => !args.only || args.only.includes(id);
   const ofKind = (name: 'coding' | 'workflow' | 'sql') => kind === 'all' || kind === name;

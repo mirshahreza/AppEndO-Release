@@ -188,7 +188,8 @@ export type ApiCatalogOperationOverrideInput = {
   risk: OperationRisk | null;
 };
 
-export type ApiCatalogCallApproval = 'none' | 'approved' | 'denied' | 'timeout';
+/** `pre_approved`: a background write the user allowed ahead of time in its grant (#243), or by a key that may write (#203). */
+export type ApiCatalogCallApproval = 'none' | 'approved' | 'pre_approved' | 'denied' | 'timeout';
 /** `replayed`: an idempotency key matched an earlier success, so nothing ran again (#582). */
 export type ApiCatalogCallOutcome = 'ok' | 'refused' | 'error' | 'replayed';
 
@@ -197,6 +198,8 @@ export type ApiCatalogCallLogRowDto = {
   userId: number;
   username: string | null;
   chatSessionId: string | null;
+  /** #203 — the outside program it ran for. */
+  programName: string | null;
   operationId: string;
   argsRedacted: string | null;
   approval: ApiCatalogCallApproval;

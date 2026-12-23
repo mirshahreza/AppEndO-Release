@@ -59,7 +59,37 @@ const createTransport = async (server: AiMcpServerConfig): Promise<Transport> =>
 class McpConnectionManager {
   private connections = new Map<string, ActiveConnection>();
 
+  private connecting = new Map<string, Promise<Client>>();
+
+  private holders = new Map<string, number>();
+
+  /** Keeps the connection of a server open for one user of it; the last release closes it. */
+  hold(serverId: string): () => Promise<void> {
+    this.holders.set(serverId, (this.holders.get(serverId) ?? 0) + 1);
+    let released = false;
+    return async () => {
+      if (released) return;
+      released = true;
+      const left = (this.holders.get(serverId) ?? 1) - 1;
+      if (left > 0) {
+        this.holders.set(serverId, left);
+        return;
+      }
+      this.holders.delete(serverId);
+      await this.disconnect(serverId);
+    };
+  }
+
+  /** Callers at the same time share one attempt, so none leaves a second connection open. */
   async connect(server: AiMcpServerConfig): Promise<Client> {
+    const pending = this.connecting.get(server.id);
+    if (pending) return pending;
+    const attempt = this.open(server).finally(() => this.connecting.delete(server.id));
+    this.connecting.set(server.id, attempt);
+    return attempt;
+  }
+
+  private async open(server: AiMcpServerConfig): Promise<Client> {
     const existing = this.connections.get(server.id);
     if (existing?.initialized) {
       return existing.client;
@@ -118,12 +148,18 @@ class McpConnectionManager {
     latencyMs: number;
   }> {
     const startedAt = Date.now();
-    const client = await this.connect(server);
-    const tools = await withTimeout(client.listTools(), MCP_CONNECT_TIMEOUT_MS, 'MCP listTools');
+    const release = this.hold(server.id);
+    let tools: Awaited<ReturnType<Client['listTools']>>;
+    let latencyMs: number;
+    try {
+      const client = await this.connect(server);
+      tools = await withTimeout(client.listTools(), MCP_CONNECT_TIMEOUT_MS, 'MCP listTools');
+      latencyMs = Date.now() - startedAt;
+    } finally {
+      await release();
+    }
     const toolNames = (tools.tools ?? []).map((tool) => tool.name).filter(Boolean);
     const toolCount = toolNames.length;
-    const latencyMs = Date.now() - startedAt;
-    await this.disconnect(server.id);
 
     const previewNames = toolNames.slice(0, 8).join(', ');
     const overflow = toolNames.length > 8 ? ` (+${toolNames.length - 8} more)` : '';

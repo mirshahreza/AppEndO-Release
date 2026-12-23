@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   decideEndoApprovalRecord,
   type EndoApprovalDecision,
@@ -8,7 +9,9 @@ import { stripToolCallMetaArgs } from '../../../core/ai/agent/toolCallMeta';
 import { logger } from '../../../core/logging/Logger';
 import { getRecordEventRequestScope } from '../../domain/client-context/requestAls';
 import { toFunctionDocAccessPrincipal } from '../../utils/functionDocAccess';
-import { claimWaitingAgentRun, listWaitingAgentRuns, updateWaitingAgentRunState } from './agentRuns';
+import { claimWaitingAgentRun, listWaitingAgentRuns, readAgentRunResumeState, updateWaitingAgentRunState } from './agentRuns';
+import { enqueueAgentTaskResumeJob } from '../../domain/jobs/jobRepository';
+import { AgentStoppedError } from './agentStopGate';
 import { driveAgentRun, parseSavedAgentRunState } from './agentRunDriver';
 import { operationRegistry } from '../api-catalog/operationRegistry';
 import { mergeApprovedArguments } from '../api-catalog/operationExecutor';
@@ -19,7 +22,8 @@ import { parseAssistantAudienceScope } from '../../../shared/api/contracts/ai/as
  * #31 Phase 1 — a run that waits for the user's approval. The user decides on the chat card or in
  * the Personal Inbox; both complete the same work item, and the Workflow Engine hands the signed
  * decision to `onEndoApprovalSettled`, which saves it on the run. Once every approval of the run
- * is decided, the run is claimed back and goes on in this request, as the user who decided.
+ * is decided, the run is claimed back and goes on in this request, as the user who decided. A
+ * background task's run (#243) goes on in a new job instead.
  */
 
 /** A decision can arrive while the run is still saving its pause: look again for a moment. */
@@ -39,9 +43,21 @@ const findWaitingApproval = async (approvalId: string, userId: number): Promise<
   return null;
 };
 
-/** Goes on with a run whose approvals are all decided. The request that decided runs it. */
+/** Goes on with a run whose approvals are all decided: in the request that decided, or in a job (#243). */
 export const resumeAgentRun = async (runId: string): Promise<void> => {
-  const claimed = await claimWaitingAgentRun(runId);
+  const waiting = await readAgentRunResumeState(runId);
+  if (waiting?.status !== 'waiting_approval' || !waiting.resumeState) return;
+  const { agentTask } = parseSavedAgentRunState(waiting.resumeState);
+  if (agentTask) {
+    // The job claims the run; until then it keeps waiting, so Stop still ends it.
+    await enqueueAgentTaskResumeJob({ ...agentTask, attemptId: randomUUID(), resumeRunId: runId });
+    return;
+  }
+  const claimed = await claimWaitingAgentRun(runId).catch((error: unknown) => {
+    // The emergency stop ended the run; its chat sees that on the run's stream.
+    if (error instanceof AgentStoppedError) return null;
+    throw error;
+  });
   if (!claimed) return;
   const saved = parseSavedAgentRunState(claimed.resumeState);
   // The run goes on as its owner, with the owner's own request (identity for operations).

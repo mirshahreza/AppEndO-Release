@@ -5,7 +5,7 @@ import type { PackagesService } from '../services/packages.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendCompressedCachedBody } from '../utils/sendCompressedCachedBody';
 import { toRequestDbContext } from '../utils/requestContext';
-import { getAccessTokenFromRequest, toJwtAuthPayload } from '../middleware/auth.middleware';
+import { getAccessTokenFromRequest, isAccessTokenForRequest, toJwtAuthPayload } from '../middleware/auth.middleware';
 import jwt from 'jsonwebtoken';
 import { getAccessTokenSecret } from '../constants/auth';
 import { resolveSessionPackageCreatedBy } from '../services/package/resolveSessionPackageCreatedBy';
@@ -18,7 +18,7 @@ function tryAttachAuth(req: Request): boolean {
   try {
     const decoded = jwt.verify(token, getAccessTokenSecret());
     const payload = toJwtAuthPayload(decoded);
-    if (!payload || payload.type !== 'access') return false;
+    if (!payload || !isAccessTokenForRequest(req, payload)) return false;
     // #437 — a session that must change its password is anonymous here.
     if (payload.mustChangePassword) return false;
     const effectiveRoles = payload.roles && payload.roles.length > 0

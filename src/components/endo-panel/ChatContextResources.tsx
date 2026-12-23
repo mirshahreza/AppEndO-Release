@@ -121,7 +121,7 @@ export const ChatContextResourcePicker: React.FC<{
 
       {isOpen && addable.length > 0 ? (
         <div
-          className={cn(SPLIT_BUTTON_DROP_UP_MENU_FIXED_CLASS, 'min-w-[14rem] py-1')}
+          className={cn(SPLIT_BUTTON_DROP_UP_MENU_FIXED_CLASS, 'min-w-[14rem] max-w-[18rem] py-1')}
           style={menuStyle}
           role="listbox"
           aria-label={t('endo.context.resourcesAria')}

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { DisplayDate } from '../../../../core/culture/displayDate';
 import { Check, Pencil, PlugZap, Plus, Route, Star, Trash2, X } from 'lucide-react';
 import { formatQueryError } from '../../../../shared/api/client';
 import type { MessagingChannelKind, MessagingChannelView } from '../../../../shared/api/contracts/messaging/types';
@@ -109,7 +110,7 @@ export const MessagingChannelsSection: React.FC<Props> = ({ page }) => {
           <span className={cn('text-xs font-medium', row.lastTest.ok ? 'text-emerald-700' : 'text-rose-700')}>
             {row.lastTest.ok ? t('settings.forms.messaging.test.ok') : t('settings.forms.messaging.test.notOk')}
             {row.lastTest.status ? ` · ${row.lastTest.status}` : ''}
-            <span className="ms-1 text-slate-400">{new Date(row.lastTest.at).toLocaleString()}</span>
+            <span className="ms-1 text-slate-400"><DisplayDate value={row.lastTest.at} withTime /></span>
           </span>
         ) : <span className="text-xs text-slate-400">{t('settings.forms.messaging.channel.neverTested')}</span>
       ),

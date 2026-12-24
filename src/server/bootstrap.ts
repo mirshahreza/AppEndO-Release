@@ -17,6 +17,7 @@ import { closeControlPlaneSequelize } from './db/controlPlaneSequelize';
 import {
   applyBaseMiddleware,
   applyErrorMiddleware,
+  mountLateRoutes,
   createApp,
   createPrecompressedAssetsMiddleware,
   createSpaDistStaticHandler,
@@ -433,12 +434,12 @@ export async function startServer() {
     console.log(`[AppEndO] READY — open ${url} (use 127.0.0.1, not localhost)`);
     const { mountFullServerRoutes, startPostListenBackgroundTasks } = await fullRuntimeModulePromise;
     if (devEarlyListen) {
-      await mountFullServerRoutes(app, runtime, {
+      await mountLateRoutes(app, () => mountFullServerRoutes(app, runtime, {
         parentApp: app,
         includeInstallRoutes: true,
         includeCoreApiEndpoints: true,
         listenCriticalRoutesMounted: true,
-      });
+      }));
       bootMark('Full routes mounted');
     }
     startPostListenBackgroundTasks(runtime);

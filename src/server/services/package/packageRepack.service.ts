@@ -1665,6 +1665,8 @@ export async function executePackageRepack(
   const reinstallResult = await lifecycle.reinstall(context.packageId, actor, {
     version: nextVersion,
     overridePolicy: DEFAULT_PACKAGE_INSTALL_OVERRIDE_POLICY,
+    // The new version's SQL was captured from this very database.
+    dbScripts: 'adopt',
   });
   if (!reinstallResult.success) {
     const failure = reinstallResult as Extract<typeof reinstallResult, { success: false }>;

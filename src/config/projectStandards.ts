@@ -149,6 +149,13 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       appliesTo: ['Designer pages', 'package pages', 'EndO generated pages', 'culture translations', 'private-vertical', 'Base Info options'],
     },
     {
+      id: 'ui.i18n.culture-calendar',
+      title: 'Dates Follow the Calendar of the Culture',
+      value:
+        'every date a person reads is in the calendar set for the culture of the page (Jalali in /ir), in Studio and portals alike: DisplayDate / useDisplayDate from src/core/culture/displayDate.tsx, or Intl with useCulture().locale; never a fixed locale or no locale; stored values, API fields, exported files, raw technical logs and dashboard chart axes stay Gregorian; enforced by src/core/culture/__tests__/displayDate.test.tsx; see docs/standards/ui-i18n.md',
+      appliesTo: ['Studio pages', 'portals', 'package pages', 'dates', 'grids'],
+    },
+    {
       id: 'ui.product.no-studio-navigation',
       title: 'A Product Never Navigates Into Studio',
       value:
@@ -1178,7 +1185,7 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
     {
       id: 'ui.grid.date.format',
       title: 'Grid Date Value Format',
-      value: 'date values must be rendered as YYYY-MM-DD and must not use locale-dependent formatting',
+      value: 'date values must be rendered as YYYY-MM-DD in the calendar of the culture (ui.i18n.culture-calendar), never in the browser locale',
       appliesTo: ['all table/grid date columns'],
     },
     {
@@ -1703,6 +1710,34 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       ],
     },
     {
+      id: 'package.catalog.signed',
+      title: 'Public Package Catalog Is Signed',
+      value:
+        'public packages reach servers only through the signed catalog.json (contract shared/packages/packageCatalog.ts; open it only with openSignedCatalog, then check every ZIP and image sha256); no "continue anyway" for a bad signature; paths in it are relative; publish only with appendo publish-package (install and update tests first); the signing key stays outside git; servers read it once a day, tell admins once per version, show only the saved copy, and send nothing about their installed packages; docs docs/release/appendo-release.md, docs/standards/package-ui.md §Update notices',
+      appliesTo: [
+        'Package Install',
+        'package manifests',
+      ],
+    },
+    {
+      id: 'package.market',
+      title: 'Package Marketplace',
+      value:
+        'the marketplace (pageKey package-market, ADMIN) lists public packages from the saved signed catalog only; pictures and ZIPs come through the server and are checked against the signed sha256; prepare downloads and checks without installing, the admin reviews PackageInstallModal, install sends the reviewed steps back and is refused when they changed; dependencies install first and it stops at the first failure; never offers a withdrawn or older version; ZIPs outside the catalog show Publisher not verified; chat may only suggest (core.packageMarket.suggest), never install; shard package-ui',
+      appliesTo: ['Package Install', 'Marketplace', 'Package Manager'],
+    },
+    {
+      id: 'package.update.keeps-data',
+      title: 'Package Update Keeps Data',
+      value:
+        'a package update runs only db scripts its database does not have (record packages-storage/installed/<id>.db-scripts.json); add schema in a new numbered script, never edit a shipped one unless its db_objects entry is rerunnable: true (guarded, keeps data); older version or repair runs no db script; a failed update never runs uninstall SQL and puts the previous version back (restoredVersion); local changes are listed and accepted before the update; repack and product deploys use dbScripts adopt; shard package-ui',
+      appliesTo: [
+        'Package Install',
+        'Package Repack',
+        'package manifests',
+      ],
+    },
+    {
       id: 'package.records.optional-initial',
       title: 'Package Optional Initial Records',
       value:
@@ -1861,7 +1896,7 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
     {
       id: 'ai.agents.documents',
       title: 'Documents The Assistant Reads And Files It Makes Go Through One Access Rule',
-      value: '/api/documents (documents.service.ts, base_documents, changes/0035): personal documents are read by their owner only, organization documents by everyone signed in or the chosen roles, added and deleted by an admin; mayRead decides for list, search, text and download, and before any text is searched; Word and Excel text is read with a limit on the unpacked size; core.documents.create makes Word, Excel and PDF from simple Markdown; see docs/architecture/documents.md',
+      value: '/api/documents (documents.service.ts, base_documents, changes/0035): personal documents are read by their owner only, organization documents by everyone signed in or the chosen roles, added and deleted by an admin; mayRead decides for list, search, text and download, and before any text is searched; Word and Excel text is read with a limit on the unpacked size, PDF text in a thread of its own with a limit on time and memory (scanned PDF files are refused); core.documents.create makes Word, Excel and PDF from simple Markdown; see docs/architecture/documents.md',
       appliesTo: ['documents.service.ts', 'documents.routes.ts', 'documentText.ts', 'documentWriter.ts', 'chatMessageMedia.ts', 'MyDocumentsDialog.tsx'],
     },
     {

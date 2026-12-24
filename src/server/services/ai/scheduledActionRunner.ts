@@ -12,7 +12,7 @@ import {
   type ScheduledRunStatus,
 } from '../../../shared/api/contracts/ai/scheduledAction';
 import { currentRunAttribution } from '../../../core/ai/agent/runAttribution';
-import { parseCronIterator } from '../../../shared/lib/cronSchedule';
+import { latestCronTime, nextCronTimes, type CalendarCron } from '../../../shared/lib/cronCalendar';
 import type { ScheduledActionAttributes, ScheduledRunAttributes } from '../../domain/ai/scheduledActionSequelizeModels';
 import { apiCatalogRepository } from '../../domain/api-catalog/apiCatalogRepository';
 import { enqueueAgentTaskJob, getJobById } from '../../domain/jobs/jobRepository';
@@ -105,12 +105,12 @@ export const queueDueRuns = async (now: Date = new Date()): Promise<number> => {
   let queued = 0;
   for (const row of due) {
     const action = row.get({ plain: true }) as ActionRow;
-    const cron = action.triggerKind === 'cron' && action.cron ? action.cron : null;
+    const cron: CalendarCron | null = action.triggerKind === 'cron' && action.cron
+      ? { cron: action.cron, timeZone: action.timeZone, calendar: action.calendar === 'jalali' ? 'jalali' : null }
+      : null;
     // Several missed times become one run, for the latest of them.
-    const slot = cron
-      ? parseCronIterator(cron, { tz: action.timeZone, currentDate: new Date(now.getTime() + 1) }).prev().toDate()
-      : new Date(action.nextRunAt!);
-    const next = cron ? parseCronIterator(cron, { tz: action.timeZone, currentDate: now }).next().toDate() : null;
+    const slot = cron ? latestCronTime(cron, now) : new Date(action.nextRunAt!);
+    const next = cron ? nextCronTimes(cron, 1, now)[0]! : null;
     // The run first: a crash in between finds the same slot again, and it is added only once.
     // eslint-disable-next-line no-await-in-loop
     if (await addRun(action, { key: `at:${slot.toISOString()}`, dueAt: slot, late: now.getTime() - slot.getTime() > SCHEDULED_LATE_MINUTES * MINUTE_MS }, now)) queued += 1;
@@ -190,10 +190,10 @@ const fail = async (action: ActionRow, run: RunRow, message: string, options: { 
   await actionModel().update({ failureStreak: streak }, { where: { id: action.id } });
   const paused = streak >= SCHEDULED_MAX_FAILURE_STREAK && await settleActionBySystem(action, 'paused', 'failures');
   await tell(action, {
-    title: await agentNotice(paused ? 'pausedAfterFailures' : 'failed', { title: action.title, count: streak }),
+    title: await agentNotice(Number(action.ownerUserId), paused ? 'pausedAfterFailures' : 'failed', { title: action.title, count: streak }),
     body: [
-      ...(partly ? [await workReasonText('partly_done')] : []),
-      (options.reason && await workReasonText(options.reason)) ?? message,
+      ...(partly ? [await workReasonText(Number(action.ownerUserId), 'partly_done')] : []),
+      (options.reason && await workReasonText(Number(action.ownerUserId), options.reason)) ?? message,
     ].join('\n').slice(0, 500),
     severity: 'error',
     runKey: run.runKey,
@@ -207,14 +207,14 @@ const refuse = async (action: ActionRow, run: RunRow, error: DelegatedGrantRefus
   const forGood = error.reason === 'revoked' || error.reason === 'not_found';
   await settleActionBySystem(action, forGood ? 'stopped' : 'paused', error.reason);
   if (error.reason === 'revoked') return;
-  await tell(action, { title: await agentNotice('didNotRun', { title: action.title }), body: await workReasonText(error.reason) ?? error.message, severity: 'warning', runKey: run.runKey });
+  await tell(action, { title: await agentNotice(Number(action.ownerUserId), 'didNotRun', { title: action.title }), body: await workReasonText(Number(action.ownerUserId), error.reason) ?? error.message, severity: 'warning', runKey: run.runKey });
 };
 
 /** What the work needs is gone or changed: it waits, and the user is told once. */
 const pauseForDependency = async (action: ActionRow, problem: WorkDependencyProblem, run?: RunRow): Promise<void> => {
   if (run && !(await endRun(run, 'skipped', { reason: problem }))) return;
   if (!(await settleActionBySystem(action, 'paused', problem))) return;
-  await tell(action, { title: await agentNotice('paused', { title: action.title }), body: await workReasonText(problem) ?? WORK_DEPENDENCY_MESSAGES[problem], severity: 'warning', ...(run ? { runKey: run.runKey } : {}) });
+  await tell(action, { title: await agentNotice(Number(action.ownerUserId), 'paused', { title: action.title }), body: await workReasonText(Number(action.ownerUserId), problem) ?? WORK_DEPENDENCY_MESSAGES[problem], severity: 'warning', ...(run ? { runKey: run.runKey } : {}) });
 };
 
 /** After a package was installed, updated, disabled or removed: active work that can no longer run is paused. */

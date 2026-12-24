@@ -14,6 +14,7 @@ import { PAGE_GUIDE_EN } from '../../core/culture/translations/pageGuideEn';
 import { pageGuideLocalProps } from './shell/pageGuide/pageGuideChrome';
 import { DialogHostProvider } from './dialog/DialogHostContext';
 import { useEscapeLayer } from './dialog/escapeLayers';
+import { useBackdropPress } from './dialog/useBackdropPress';
 import { useDialogFocus } from './dialog/useDialogFocus';
 import { SurfaceChromeProvider } from './SurfaceChromeContext';
 import { INLINE_TRANSLATION_SCAN_ROOT_ATTR } from './shell/inlineTranslationScanRoot';
@@ -270,6 +271,7 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
   const t = useOptionalCultureT();
   const locale = useOptionalCulture()?.locale;
   const closeBlocked = closeDisabled || isBusy;
+  const press = useBackdropPress();
   const cancelLabel = cancelLabelProp ?? t('actions.cancel');
   const previousLabel = previousLabelProp ?? t('sharedUi.wizard.previous');
   const nextLabel = nextLabelProp ?? t('grid.next');
@@ -383,6 +385,7 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
       data-overlay-origin={dialogMotion['data-overlay-origin']}
       className={cn(shellPanelClassName, 'outline-none')}
       style={shellPanelStyle}
+      onMouseDownCapture={press.onPanelMouseDownCapture}
       onClick={(event) => event.stopPropagation()}
     >
       <DialogHostProvider>
@@ -746,7 +749,8 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
     <div
       className={contained ? toContainedOverlayClass(resolvedBackdropClass) : resolvedBackdropClass}
       data-step-wizard-backdrop=""
-      onClick={closeBlocked ? undefined : onBackdropClick}
+      onMouseDownCapture={press.onBackdropMouseDownCapture}
+      onClick={closeBlocked ? undefined : press.outsideOnly(onBackdropClick)}
     >
       {composedScrimClass ? (
         <div className={composedScrimClass} aria-hidden data-dialog-scrim="" />

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { DisplayDate } from '../../../core/culture/displayDate';
 import { CircleCheck } from 'lucide-react';
 import {
   AppButton,
@@ -17,7 +18,6 @@ import {
 import { ListPageToolbarScrollHost } from '../../../shared/ui/list-page/listPageToolbarChrome';
 import { useListPageToolbarScroll } from '../../../shared/lib/useListPageToolbarScroll';
 import { cn } from '../../../lib/utils';
-import { formatDisplayDateYmd } from '../../../shared/lib/gridDateFormat';
 import { workItemsApi, WorkItemsApiError } from '../../../shared/work-items/workItemsApi';
 import type { WorkItemInboxBucket, WorkItemRecord, WorkItemSummary, WorkItemTransition, WorkItemFormConfig, WorkItemComment, WorkItemAttachmentMeta } from '../../../shared/work-items/workItemTypes';
 import { DynamicWorkItemForm } from './DynamicWorkItemForm';
@@ -114,8 +114,6 @@ const priorityFilterToRange = (filter: PriorityFilter): { priorityMin?: number; 
   }
 };
 
-const formatDate = (value: string | null): string => formatDisplayDateYmd(value, '—');
-
 const workItemStatusToneClass = (status: string): string => {
   switch (status) {
     case 'OPEN':
@@ -155,9 +153,9 @@ const InboxItemRow: React.FC<{
       </div>
       {item.summaryText ? <span className="truncate text-xs text-slate-500">{item.summaryText}</span> : null}
       <span className="text-[10px] text-slate-400">
-        {item.workItemType} · {formatDate(item.createdAt)}
+        {item.workItemType} · <DisplayDate value={item.createdAt} />
         {item.dueAt ? (
-          <span className={new Date(item.dueAt).getTime() < Date.now() ? 'font-semibold text-rose-600' : ''}> · due {formatDate(item.dueAt)}</span>
+          <span className={new Date(item.dueAt).getTime() < Date.now() ? 'font-semibold text-rose-600' : ''}> · due <DisplayDate value={item.dueAt} /></span>
         ) : null}
       </span>
     </button>
@@ -999,7 +997,7 @@ export const WorkItemInboxPanel: React.FC<WorkItemInboxPanelProps> = ({ initialW
                     {transitions.map((t) => (
                       <li key={t.id} className="text-[11px] text-slate-600">
                         <span className="font-semibold text-slate-800">{t.fromStatus} → {t.toStatus}</span>
-                        {' '}({t.transitionType}) · {t.actorType}{t.actorId ? ` #${t.actorId}` : ''} · {formatDate(t.occurredAt)}
+                        {' '}({t.transitionType}) · {t.actorType}{t.actorId ? ` #${t.actorId}` : ''} · <DisplayDate value={t.occurredAt} />
                         {t.reasonCode ? <span className="text-slate-400"> · {t.reasonCode}</span> : null}
                       </li>
                     ))}
@@ -1020,7 +1018,7 @@ export const WorkItemInboxPanel: React.FC<WorkItemInboxPanelProps> = ({ initialW
                       <li key={c.id} className="rounded bg-white p-1.5 text-[11px]">
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-slate-800">User #{c.authorUserId}</span>
-                          <span className="text-slate-400">{formatDate(c.createdAt)}</span>
+                          <span className="text-slate-400"><DisplayDate value={c.createdAt} /></span>
                         </div>
                         <p className="mt-0.5 whitespace-pre-wrap text-slate-600">{c.text}</p>
                         {c.mentionedUserIds.length > 0 ? <p className="mt-0.5 text-slate-400">mentions: {c.mentionedUserIds.map((id) => `#${id}`).join(', ')}</p> : null}

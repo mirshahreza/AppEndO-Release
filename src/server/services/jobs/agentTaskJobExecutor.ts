@@ -12,7 +12,8 @@ import { logger } from '../../../core/logging/Logger';
 import { resolveAgentRunContext } from '../ai/agent.service';
 import { registerBuiltinCapabilityPacks } from '../ai/mcp/builtin';
 import { holdMcpServers, registerMcpTools } from '../ai/mcp/mcpToolAdapter';
-import { formatRunCultureBlock, resolveRunCultureContext } from '../../../core/ai/agent/runCultureContext';
+import { formatRunCultureBlock } from '../../../core/ai/agent/runCultureContext';
+import { userCultureContext } from '../culture/userCulture.service';
 import { runWithRunAbortSignal } from '../../../core/ai/agent/runAbort';
 import { runWithRunAttribution } from '../../../core/ai/agent/runAttribution';
 import { runWithAiUsageContext } from '../../../core/ai/usage/aiUsageMeter';
@@ -185,6 +186,8 @@ export const executeAgentTaskForJob = async (
       persistedHistorySummary,
       userMemoryBlock,
     } = await resolveAgentRunContext(request, envelope.actorUserId, audience);
+    // #31 — no chat page here: the culture the user last used; a scheduled action has its own time zone.
+    const runCulture = await userCultureContext(envelope.actorUserId, timeZone ? { timeZone } : {});
     releaseMcpServers = holdMcpServers(enabledMcpServers.map((server) => server.id));
     const saved = claimed ? parseSavedAgentRunState(claimed.resumeState) : null;
     const work = followOperations(saved?.operationTries);
@@ -213,8 +216,7 @@ export const executeAgentTaskForJob = async (
       enabledCapabilityPackIds: runCapabilityScope.packIds as AiCapabilityPackId[],
       mcpAccessContext,
       persistedHistorySummary,
-      // #31 — no chat page here: the application's default culture; a scheduled action has its user's time zone.
-      runCultureBlock: `${formatRunCultureBlock(resolveRunCultureContext(timeZone ? { timeZone } : undefined))}\n\n${backgroundRunRules(envelope.workflowStep ? undefined : envelope.title)}`,
+      runCultureBlock: `${formatRunCultureBlock(runCulture)}\n\n${backgroundRunRules(envelope.workflowStep ? undefined : envelope.title)}`,
       userMemoryBlock,
       taskId: envelope.taskId,
       attemptId: envelope.attemptId,

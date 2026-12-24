@@ -1,13 +1,11 @@
 import React from 'react';
+import { DisplayDate } from '../../core/culture/displayDate';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { columnCommonKey } from '../../core/culture/translations/cultureKeyHelpers';
 import type { FeedbackTicketDto } from '../../shared/api/contracts/feedback/types';
 import type { AppTableGridColumnDef } from '../../shared/lib/appTableGridQuery';
-import { formatDisplayDateYmd } from '../../shared/lib/gridDateFormat';
 import { resolveFeedbackSubjectLabel } from './feedbackSubjectLabel';
 import { feedbackStatusLabel, feedbackPriorityLabel } from './feedbackDisplayLabels';
-
-const formatGridDate = (value: string | null): string => formatDisplayDateYmd(value, '—');
 
 export function createMyFeedbackGridColumns(t: TranslationFn): AppTableGridColumnDef<FeedbackTicketDto>[] {
   return [
@@ -65,7 +63,7 @@ export function createMyFeedbackGridColumns(t: TranslationFn): AppTableGridColum
       headerClassName: 'text-start',
       cellClassName: 'text-start font-mono text-xs text-slate-500',
       card: { role: 'field', label: t('feedback.my.column.updated') },
-      renderCell: (item) => <bdi dir="ltr">{formatGridDate(item.lastMessageAt ?? item.submittedAt)}</bdi>,
+      renderCell: (item) => <DisplayDate value={item.lastMessageAt ?? item.submittedAt} />,
       sort: false,
       filter: false,
     },

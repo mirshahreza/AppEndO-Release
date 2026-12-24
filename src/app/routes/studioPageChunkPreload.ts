@@ -13,6 +13,7 @@ const CORE_PAGE_CHUNK_PRELOAD: Record<string, () => Promise<unknown>> = {
   'core:Roles': () => import('../../features/roles/RolesPage'),
   'core:ComponentDesigner': () => import('../../features/component-designer/ComponentDesignerPage'),
   'core:PackageManager': () => import('../../features/packages/PackageManagerPage'),
+  'core:PackageMarket': () => import('../../features/packages/PackageMarketPage'),
   'core:Libraries': () => import('../../features/libraries/LibrariesPage'),
   'core:BaseComponents': () => import('../../features/base-components/BaseComponentsPage'),
   'core:Appearance': () => import('../../features/appearance/AppearancePage'),

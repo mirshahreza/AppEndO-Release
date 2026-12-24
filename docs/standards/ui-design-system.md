@@ -254,6 +254,7 @@ The wrong widget for the data is a touchstone failure even when the page looks c
 - **Fixes must be recorded:** a pair below its baseline also fails until `npm run guards:ui-style:update` lowers the file. The update script refuses to raise a count.
 - **Toolbar limits** (at most 5 visible actions, labels outside the allowlist) are enforced in code by `ToolbarActionGroup` / `planToolbarActions` and the `ToolbarIconOnlyKind` type, so they need no text scan.
 - Starting totals (2026-12-19): neutral-literal 8,257 · text-arbitrary-px 1,618 · raw-hex 840 · font-medium 658 · shadow-adhoc 417 · raw-form-control 91 · rounded-arbitrary 48. The step-6 burn-down drives them down.
+- **Target (owner decision 2026-12-23):** the totals never go up, and a file gets cleaner when it is edited for another reason. There is no zero target and no separate burn-down.
 
 ### Package repos (#116 step 5b)
 
@@ -320,6 +321,6 @@ A surface passes when the guards are green and no P0 or P1 remains. Only P2 left
 
   A new page fails until `npm run ui:ledger` adds it.
 - **Report in numbers:** `npm run ui:ledger -- --check` prints "N of M surfaces passed" by kind. A session reports that line and lists the rest; it never says "all fixed" while the line says otherwise.
-- **Done:** step 6 is done when every row is passed and the guard baselines reach their targets. Then an independent agent that did not fix the pages re-reviews a random sample against §11.
+- **Done:** step 6 is done when every row is passed and the guard baselines hold their target (§10: never up). Then an independent agent that did not fix the pages re-reviews a random sample against §11.
 
 **IDs:** `ui.style.shared-structure-free-skin`, `ui.visual.semantic-color-restraint`, `ui.visual.accent-scope`, `ui.visual.one-colored-action`, `ui.visual.neutral-surfaces`, `ui.visual.typography-hierarchy`, `ui.visual.radius-scale`, `ui.visual.icon-label-gap`, `ui.visual.color-it` (recipe in ui-core), `ui.widget.decision-table`, `ui.style.guards`, `ui.style.touchstone-rubric`, `ui.style.package-ui-check`, `ui.style.coverage-ledger`.

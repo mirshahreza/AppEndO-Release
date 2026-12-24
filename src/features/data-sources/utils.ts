@@ -4,7 +4,6 @@ import {
   type DataSourceRecord,
   type SaveDataSourcePayload,
 } from '../../shared/api/contracts/data-sources/types';
-import { formatDisplayDateYmd } from '../../shared/lib/gridDateFormat';
 import { parseSqlServerAddress } from '../../shared/lib/sqlServerAddress';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { DEFAULT_FORM } from './constants';
@@ -64,10 +63,6 @@ const toSqlBool = (value: boolean) => (value ? 'Yes' : 'No');
 const toPoolBool = (value: boolean) => (value ? 'True' : 'False');
 
 export { parseSqlServerAddress };
-
-const formatGridDate = (value?: string) => formatDisplayDateYmd(value);
-
-export const formatCardDateTime = (value?: string, emptyValue = '-') => formatDisplayDateYmd(value, emptyValue);
 
 export const formatDataSourceActorLabel = (
   actor?: string | null,

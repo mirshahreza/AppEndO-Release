@@ -181,6 +181,17 @@ describe('a reminder', () => {
     expect(new Date((await action()).nextRunAt!).toISOString()).toBe('2030-01-11T05:30:00.000Z');
   });
 
+  it('on a day of the Persian month comes on that day every month', async () => {
+    expect(await remind({ cron: '0 9 5 * *' })).toMatchObject({ status: 400, body: { error: expect.stringContaining('calendar') } });
+    const made = await remind({ cron: '0 9 5 * *', calendar: 'jalali' });
+    expect(made).toMatchObject({ status: 201, body: { item: { schedule: { cron: '0 9 5 * *', calendar: 'jalali' } } } });
+    await setNext(new Date('2030-03-25T05:30:00Z'));
+    // 5 Farvardin 1409 is 2030-03-25, 5 Ordibehesht 2030-04-25.
+    await queueDueRuns(new Date('2030-03-25T05:31:00Z'));
+    expect(new Date((await runs())[0]!.dueAt).toISOString()).toBe('2030-03-25T05:30:00.000Z');
+    expect(new Date((await action()).nextRunAt!).toISOString()).toBe('2030-04-25T05:30:00.000Z');
+  });
+
   it('for one time is done after it, and a failed send is tried again', async () => {
     await remind({ cron: undefined, at: new Date(Date.now() + HOUR).toISOString() });
     notify.mockRejectedValueOnce(new Error('mail down'));
@@ -234,6 +245,7 @@ describe('scheduled work of the assistant', () => {
     expect(emit).toHaveBeenCalledWith(expect.objectContaining({ days: 30, schedule: { kind: 'cron', cron: '0 9 * * *', timeZone: TZ } }));
     expect(emit.mock.calls[0]![0].nextRuns).toHaveLength(3);
     expect(await propose({ cron: '0 9 * * *' })).toMatchObject({ ok: false });
+    expect(await propose({ cron: '0 9 5 * *', timeZone: TZ })).toMatchObject({ ok: false, summary: expect.stringContaining('calendar') });
     expect(await propose({ cron: '0 9 * * *', at: '2099-01-01T00:00:00Z', timeZone: TZ })).toMatchObject({ ok: false });
     expect(await propose({ at: new Date(Date.now() + 200 * 24 * HOUR).toISOString(), timeZone: TZ })).toMatchObject({ ok: false });
     expect(emit).toHaveBeenCalledTimes(1);

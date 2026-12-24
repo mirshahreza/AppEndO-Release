@@ -1492,6 +1492,14 @@
             "name": null,
             "definition": "(getdate())"
           }
+        },
+        {
+          "name": "calendar",
+          "type": "nvarchar(16)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
         }
       ],
       "indexes": [

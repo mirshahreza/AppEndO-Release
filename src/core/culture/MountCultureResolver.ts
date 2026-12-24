@@ -1,6 +1,7 @@
 import type { CultureCalendarId, CulturePackExtension } from '../../shared/api/contracts/systemExtensions/types';
 import type { MountExperienceConfig, PlatformMount } from '../../shared/api/contracts/platform/types';
 import { DEFAULT_BUILTIN_CULTURE_PACKS } from '../../shared/api/contracts/platform/cultures';
+import { resolveDatePickerI18nLocale } from '../../shared/lib/designerDatePickerConfig';
 import { buildCustomCulturePackAdapter } from './buildCustomCulturePackAdapter';
 import {
   getDefaultCulturePackId,
@@ -18,6 +19,25 @@ type ResolvedMountCulture = {
   timezone?: string;
   extension: CulturePackExtension;
 };
+
+const INTL_CALENDARS: Record<CultureCalendarId, RegExp> = {
+  gregorian: /^gregory$/,
+  jalali: /^persian$/,
+  hijri: /^islamic/,
+  hebrew: /^hebrew$/,
+};
+
+/** The locale as is when it already shows this calendar (`fa-IR` + jalali); else it names the calendar, so every `Intl` date follows the culture. */
+export function localeWithCalendar(locale: string, calendar: CultureCalendarId): string {
+  try {
+    if (INTL_CALENDARS[calendar].test(new Intl.DateTimeFormat(locale).resolvedOptions().calendar)) {
+      return locale;
+    }
+  } catch {
+    return locale;
+  }
+  return resolveDatePickerI18nLocale(calendar, locale);
+}
 
 export function resolveMountCultureId(mount: PlatformMount): string {
   if (mount.cultureId?.trim()) {
@@ -63,7 +83,7 @@ export function resolveCultureById(
 
   return {
     cultureId: extension.id,
-    locale: extension.locale,
+    locale: localeWithCalendar(extension.locale, extension.calendar),
     language: extension.language,
     calendar: extension.calendar,
     direction: extension.direction,

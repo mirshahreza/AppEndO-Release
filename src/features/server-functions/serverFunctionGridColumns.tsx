@@ -1,4 +1,5 @@
 import React from 'react';
+import { DisplayDate } from '../../core/culture/displayDate';
 import { Copy, Pencil, Settings, Trash2 } from 'lucide-react';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { columnCommonKey } from '../../core/culture/translations/cultureKeyHelpers';
@@ -46,8 +47,6 @@ export type ServerFunctionGridHandlers = {
 const EmptyGridValue: React.FC = () => (
   <span className={APP_TABLE_GRID_EMPTY_VALUE_CLASS}>{APP_TABLE_GRID_EMPTY_VALUE}</span>
 );
-
-const formatCatalogDate = (value?: string): string => value?.trim().slice(0, 10) ?? '';
 
 /** Row actions shared by the table cell and the phone card footer. */
 export function createServerFunctionRowActions(
@@ -204,10 +203,9 @@ export function createServerFunctionGridColumns(
       label: t(columnCommonKey('updated')),
       width: 112,
       card: { role: 'field', label: t(columnCommonKey('updated')) },
-      renderCell: (fn) => {
-        const date = formatCatalogDate(fn.updated_at);
-        return date ? <span dir="ltr" className={`text-xs tabular-nums ${TEXT_SECONDARY_CLASS}`}>{date}</span> : <EmptyGridValue />;
-      },
+      renderCell: (fn) => (
+        fn.updated_at?.trim() ? <span className={`text-xs tabular-nums ${TEXT_SECONDARY_CLASS}`}><DisplayDate value={fn.updated_at} /></span> : <EmptyGridValue />
+      ),
     },
     {
       id: 'actions',

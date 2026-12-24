@@ -185,7 +185,7 @@ const createStep = async (context: ActionExecutorContext, rawInput: JsonValue, e
     throw error;
   }
   if (!grant) {
-    await tellUser(step, await agentNotice('workflowAsks', { title: step.title }), await agentNotice('workflowAsks.body', { workflow: step.workflowName }));
+    await tellUser(step, await agentNotice(Number(step.ownerUserId), 'workflowAsks', { title: step.title }), await agentNotice(Number(step.ownerUserId), 'workflowAsks.body', { workflow: step.workflowName }));
   }
   return { status: 'WAITING' };
 };

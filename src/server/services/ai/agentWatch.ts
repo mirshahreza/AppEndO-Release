@@ -110,10 +110,10 @@ export const watchAgentsOnce = async (now: Date = new Date()): Promise<AgentAler
     // eslint-disable-next-line no-await-in-loop
     await dispatchNotificationForRole({
       roleId: 'ADMIN',
-      // eslint-disable-next-line no-await-in-loop
-      title: await agentNotice('unusual'),
-      // eslint-disable-next-line no-await-in-loop
-      body: `${await agentNotice(`unusual.${alert.rule}`, { target, count: alert.count })}\n${await agentNotice('unusual.action')}`,
+      textFor: async (userId) => ({
+        title: await agentNotice(userId, 'unusual'),
+        body: `${await agentNotice(userId, `unusual.${alert.rule}`, { target, count: alert.count })}\n${await agentNotice(userId, 'unusual.action')}`,
+      }),
       eventType: AGENT_WATCH_SOURCE,
       severity: 'warning',
       metadata: { alertKey, ...alert },

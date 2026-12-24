@@ -26,6 +26,7 @@ import { getUserRolesForRequest } from '../../domain/users/userRoleRepository';
 import { getUserNotificationModel } from '../../domain/users/userSequelizeModels';
 import { loadUsernameMap } from '../../domain/users/userQueryHelpers';
 import { dispatchNotificationForRole } from '../notifications/notificationDispatch';
+import { agentNotice } from './agentNotices';
 
 /**
  * #31 decision 28 — the server side of run cost and budgets: the sink the AI SDK adapter's
@@ -45,8 +46,6 @@ export const AI_BUDGET_NOTIFICATION_SOURCE = 'ai.budget';
 
 type Caller = { userId: number; roles: string[] };
 
-const PERIOD_ADJECTIVE: Record<AiBudgetRule['period'], string> = { day: 'daily', week: 'weekly', month: 'monthly' };
-
 export type AiUsageLedgerDeps = {
   settings: () => AiSettings | null;
   /** The signed-in user of the HTTP request the call runs in, if any. */
@@ -58,7 +57,7 @@ export type AiUsageLedgerDeps = {
   sumSpend: (scope: { userId: number } | { role: string }, since: Date) => Promise<number>;
   /** Whether admins were already told that this rule's budget for this period is spent. */
   wasNotified: (budgetKey: string) => Promise<boolean>;
-  notifyAdmins: (input: { title: string; body: string; metadata: Record<string, unknown> }) => Promise<void>;
+  notifyAdmins: (input: { textFor: (userId: number) => Promise<{ title: string; body: string }>; metadata: Record<string, unknown> }) => Promise<void>;
   userLabel: (userId: number) => Promise<string>;
   now: () => Date;
 };
@@ -92,8 +91,7 @@ const defaultDeps = (): AiUsageLedgerDeps => ({
   notifyAdmins: async (input) => {
     await dispatchNotificationForRole({
       roleId: 'ADMIN',
-      title: input.title,
-      body: input.body,
+      textFor: input.textFor,
       eventType: AI_BUDGET_NOTIFICATION_SOURCE,
       severity: 'warning',
       metadata: input.metadata,
@@ -127,11 +125,17 @@ export const createAiUsageLedger = (deps: AiUsageLedgerDeps = defaultDeps()): Ai
     notified.add(budgetKey);
     try {
       if (await deps.wasNotified(budgetKey)) return;
-      const who = rule.scope === 'user' ? `user ${await deps.userLabel(Number(rule.target))}` : `role ${rule.target}`;
-      const limit = `${microsToAmount(rule.limitMicros)} ${currency}`;
+      const name = rule.scope === 'user' ? await deps.userLabel(Number(rule.target)) : rule.target;
+      const amounts = {
+        limit: `${microsToAmount(rule.limitMicros)} ${currency}`,
+        spent: `${microsToAmount(spentMicros)} ${currency}`,
+        date: periodStart.toISOString().slice(0, 10),
+      };
       await deps.notifyAdmins({
-        title: `AI budget spent: ${who}`,
-        body: `The ${PERIOD_ADJECTIVE[rule.period]} AI budget of ${limit} for ${who} is spent (${microsToAmount(spentMicros)} ${currency} since ${periodStart.toISOString().slice(0, 10)}). The assistant does not answer them again until the next ${rule.period}, unless the budget is raised in Settings → AI Models → Budgets.`,
+        textFor: async (userId) => ({
+          title: await agentNotice(userId, `budgetSpent.${rule.scope}`, { name }),
+          body: await agentNotice(userId, `budgetSpent.${rule.period}`, amounts),
+        }),
         metadata: { budgetKey, ruleId: rule.id, scope: rule.scope, target: rule.target, period: rule.period, limitMicros: rule.limitMicros, spentMicros },
       });
     } catch (error) {

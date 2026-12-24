@@ -170,6 +170,7 @@ IF OBJECT_ID(N'dbo.base_ai_scheduled_actions', N'U') IS NULL
     [failure_streak] int NOT NULL DEFAULT ((0)),
     [created_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
     [updated_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    [calendar] nvarchar(16) NULL,
     PRIMARY KEY CLUSTERED ([id])
   );
 

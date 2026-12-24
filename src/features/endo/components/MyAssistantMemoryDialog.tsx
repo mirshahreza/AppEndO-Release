@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { DisplayDate } from '../../../core/culture/displayDate';
 import { Brain, Loader2, MessageSquare, Plus, Trash2, UserRound, X } from 'lucide-react';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import type { UserMemory, UserMemoryErrorCode } from '../../../shared/api/contracts/ai/userMemory';
@@ -43,11 +44,6 @@ const ERROR_KEYS: Partial<Record<UserMemoryErrorCode, string>> = {
 const errorKeyOf = (error: unknown, fallback: string): string => (
   error instanceof MyAssistantMemoryError && error.code ? ERROR_KEYS[error.code] ?? fallback : fallback
 );
-
-const formatDate = (iso: string): string => {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toISOString().slice(0, 10);
-};
 
 type DeleteTarget = { kind: 'one'; item: UserMemory } | { kind: 'all' };
 
@@ -198,7 +194,7 @@ export const MyAssistantMemoryDialog: React.FC<{ open: boolean; onClose: () => v
                       <p className={cn('text-xs', TEXT_MUTED_CLASS)}>
                         {item.source === 'user' ? t('endo.myMemory.sourceUser') : t('endo.myMemory.sourceAssistant')}
                         {' · '}
-                        <bdi dir="ltr">{formatDate(item.updatedAt)}</bdi>
+                        <DisplayDate value={item.updatedAt} />
                       </p>
                     </div>
                     <AppButton

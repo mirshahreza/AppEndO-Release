@@ -160,7 +160,7 @@ const TaskRow: React.FC<{ task: MyBackgroundTask; onAsk: Ask; busy: boolean }> =
         <p className="break-words text-sm font-semibold" dir="auto">{task.title}</p>
         <p className={TEXT_MUTED_CLASS}>
           <RunStatus run={task} />
-          {' · '}{t('endo.work.started')} <bdi>{formatScheduleTimes([task.startedAt], timezone ?? 'UTC', locale, calendar)}</bdi>
+          {' · '}{t('endo.work.started')} <bdi>{formatScheduleTimes([task.startedAt], timezone, locale, calendar)}</bdi>
         </p>
         <Outcome run={task} />
       </div>

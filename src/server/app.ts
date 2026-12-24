@@ -281,6 +281,16 @@ export const applyErrorMiddleware = (app: Express): void => {
   app.use(errorMiddleware);
 };
 
+/**
+ * Adds routes to an app that already has its error handler (the dev server listens before the full
+ * routes are ready). Express gives a thrown error only to handlers added after the route, so the
+ * handler is added again; without it the client gets an HTML page instead of the JSON error.
+ */
+export const mountLateRoutes = async (app: Express, mount: () => Promise<void>): Promise<void> => {
+  await mount();
+  applyErrorMiddleware(app);
+};
+
 type GracefulShutdownOptions = {
   timeoutMs?: number;
   /** Before the server stops: ends long-lived sockets, which `server.close` would wait for. */

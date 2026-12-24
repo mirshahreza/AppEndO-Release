@@ -19,6 +19,8 @@ export type ScheduledActionAttributes = {
   runAt: Date | null;
   eventType: string | null;
   timeZone: string;
+  /** `jalali`, or null for Gregorian (changes/0039). */
+  calendar: string | null;
   grantKey: string | null;
   skillId: string | null;
   modelId: string | null;
@@ -82,6 +84,7 @@ export const getScheduledActionModel = (
     failureStreak: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, field: 'failure_streak' },
     createdAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW, field: 'created_at' },
     updatedAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW, field: 'updated_at' },
+    calendar: { type: DataTypes.STRING(16), allowNull: true },
   });
 
 export const getScheduledRunModel = (

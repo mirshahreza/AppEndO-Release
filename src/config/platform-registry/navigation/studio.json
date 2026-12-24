@@ -260,6 +260,24 @@
           }
         },
         {
+          "pageKey": "package-market",
+          "routePattern": "package-market",
+          "label": "Marketplace",
+          "icon": "Store",
+          "description": "Find public packages, read what they do, and install or update them.",
+          "iconColor": "text-purple-500",
+          "order": 8.5,
+          "auth": {
+            "accessMode": "specific",
+            "allowRoles": [
+              "ADMIN"
+            ],
+            "allowUsers": [],
+            "denyRoles": [],
+            "denyUsers": []
+          }
+        },
+        {
           "pageKey": "libraries",
           "routePattern": "libraries",
           "label": "Libraries",

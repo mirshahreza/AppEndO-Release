@@ -5,13 +5,13 @@
  */
 import { CliError, parseArgs } from './util';
 
-const VALUE_FLAGS = ['owner', 'database', 'settings', 'script-deadline-min', 'via', 'env', 'timeout-min', 'run', 'lines', 'out', 'port', 'sql-host', 'dist', 'server', 'version', 'ssh-source', 'dest', 'source', 'branch', 'token-env', 'release-ref', 'author', 'repair-history', 'repo', 'platform-version', 'release-commit'];
+const VALUE_FLAGS = ['owner', 'database', 'settings', 'script-deadline-min', 'via', 'env', 'timeout-min', 'run', 'lines', 'out', 'port', 'sql-host', 'dist', 'server', 'version', 'ssh-source', 'dest', 'source', 'branch', 'token-env', 'release-ref', 'author', 'repair-history', 'repo', 'platform-version', 'release-commit', 'notes', 'reason'];
 
 const KNOWN_FLAGS = new Set([
   ...VALUE_FLAGS,
   'yes', 'guards-only', 'plan', 'contract', 'maintenance', 'resume', 'cancel-git-runs', 'run-local', 'no-run-local',
   'all', 'apply', 'push', 'dry-run', 'confirm-main', 'confirm-force', 'main', 'publish', 'json', 'run-checks',
-  'skip-build', 'take-over', 'no-start', 'force-new', 'pack-only', 'initial-setup',
+  'skip-build', 'take-over', 'no-start', 'force-new', 'pack-only', 'initial-setup', 'security',
 ]);
 
 const HELP = `appendo <command>
@@ -38,6 +38,19 @@ const HELP = `appendo <command>
                        pack @appendo/platform from a worktree of --release-ref and upload it
                        as a GitHub Release asset. The next patch after the latest vX.Y.Z tag
                        is the default version. An identical asset is skipped.
+                       With a catalog signing key on this machine it also names the version in the package catalog
+                       (--notes <file with en/fa/ar>, --security).
+  publish-package <package repo folder> [--push | --dest <dir>] [--repo owner/name] [--token-env NAME]
+                       pack a public package, test a fresh install and the update from its last public version
+                       on throwaway databases (MSSQL_SA_PASSWORD), and add it to the signed package catalog.
+                       Without --push nothing is published. --dest writes the catalog to a local folder.
+                       The package needs market/listing.json and "public": true in package-repos.json.
+  catalog new-key [--out <file>]            make the signing key (outside git) and print its public key
+  catalog platform <X.Y.Z> [--notes <file>] [--security] [--push | --dest <dir>]
+                       name the latest platform version in the catalog
+  catalog withdraw <package> <version> --reason <file> [--push | --dest <dir>]
+                       mark a version as withdrawn; it stays listed with its reason
+  catalog verify <folder>                   check the signature and every file of a catalog folder
   sync-all [--confirm-main] [--dry-run] [--token-env NAME] [--release-ref origin/main]
                        Updates only AppEndO-Release: export-public to Release main, then
                        publish-platform with the next version tag and tarball.
@@ -102,6 +115,14 @@ const commands: Record<string, () => Promise<Handler>> = {
   'publish-platform': async () => {
     const { publishPlatformCommand } = await import('./commands/publishPlatform');
     return (args) => publishPlatformCommand(args);
+  },
+  'publish-package': async () => {
+    const { publishPackageCommand } = await import('./commands/publishPackage');
+    return (args) => publishPackageCommand(args);
+  },
+  catalog: async () => {
+    const { catalogCommand } = await import('./commands/catalog');
+    return (args) => catalogCommand(args);
   },
   'release-part': async () => {
     const { partReleaseCommand } = await import('./commands/partRelease');

@@ -1,4 +1,5 @@
 import React from 'react';
+import { DisplayDate } from '../../core/culture/displayDate';
 import { Ban, RotateCcw } from 'lucide-react';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { columnCommonKey } from '../../core/culture/translations/cultureKeyHelpers';
@@ -10,7 +11,6 @@ import { AppGridRowActions, type GridRowActionItem } from '../../shared/ui/AppGr
 import {
   canCancelJob,
   canRetryJob,
-  formatJobDate,
   isJobActive,
 } from '../../shared/lib/jobPayload';
 
@@ -19,7 +19,7 @@ const JOB_DATE_COLUMN_WIDTH = 92;
 const JOB_STATUS_COLUMN_WIDTH = 104;
 
 const JobDateCell: React.FC<{ value: string | null }> = ({ value }) => (
-  <span className="whitespace-nowrap text-slate-600"><bdi dir="ltr">{formatJobDate(value)}</bdi></span>
+  <span className="whitespace-nowrap text-slate-600"><DisplayDate value={value} /></span>
 );
 
 const statusClassName = (status: string) => {

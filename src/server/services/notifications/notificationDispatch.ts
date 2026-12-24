@@ -260,15 +260,20 @@ export async function dispatchNotificationExplicitChannels(
   return results;
 }
 
-/** Role fan-out sibling of `dispatchNotification` — each member's own channel preference is resolved and applied individually (a role fan-out is not itself a "user", so it can't carry one shared preference). */
-export async function dispatchNotificationForRole(input: Omit<NotificationDispatchInput, 'userId'> & { roleId: string }): Promise<{ created: number; userIds: number[] }> {
+/** Role fan-out sibling of `dispatchNotification` — each member's own channel preference is resolved and applied individually (a role fan-out is not itself a "user", so it can't carry one shared preference). `textFor` writes the text in each member's own language. */
+export async function dispatchNotificationForRole(
+  { textFor, ...input }: Omit<NotificationDispatchInput, 'userId' | 'title' | 'body'> & { roleId: string } & (
+    { title: string; body: string; textFor?: undefined } | { title?: undefined; body?: undefined; textFor: (userId: number) => Promise<{ title: string; body: string }> }
+  ),
+): Promise<{ created: number; userIds: number[] }> {
   const listed = await listRoleMemberSummaries(input.roleId);
   if ('roleMissing' in listed) {
     return { created: 0, userIds: [] };
   }
   const userIds = [...new Set(listed.members.map((m) => parseNotificationUserId(m.userId)).filter((id): id is number => id !== null))];
   for (const userId of userIds) {
-    await dispatchNotification({ ...input, userId });
+    const text = textFor ? await textFor(userId) : { title: input.title!, body: input.body! };
+    await dispatchNotification({ ...input, ...text, userId });
   }
   return { created: userIds.length, userIds };
 }

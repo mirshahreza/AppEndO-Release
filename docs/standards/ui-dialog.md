@@ -33,6 +33,7 @@ One dialog anatomy for admin, designer, wizards, access, and destructive confirm
 - Body slot edge-aligned (`-mx-[15px]`); inner host `CREATE_EDIT_MODAL_BODY_INNER_CLASS`.
 - Gradient tokens in `src/index.css` (`--color-surface-modal-gradient-*`).
 - Blur-based backdrop required; never white overlay behind dialog surface.
+- A click closes a dialog only when the press also began on the backdrop (`useBackdropPress`): a tab that shrinks the dialog, or a text selection dragged out, must not close it. A new shell with its own backdrop uses the same hook.
 
 ## Overlay backdrop dim, blur, and transparency
 

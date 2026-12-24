@@ -9,7 +9,8 @@ import {
   grantPreApprovalSchema,
   type GrantOperationView,
 } from '../../../../../shared/api/contracts/ai/delegatedGrant';
-import { SCHEDULED_CORE_EVENTS, scheduleSchema, type Schedule } from '../../../../../shared/api/contracts/ai/scheduledAction';
+import { SCHEDULE_CALENDAR_MISSING, SCHEDULED_CORE_EVENTS, scheduleSchema, type Schedule } from '../../../../../shared/api/contracts/ai/scheduledAction';
+import { cronNamesDate } from '../../../../../shared/lib/cronCalendar';
 import { isHttpError } from '../../../../errors/HttpError';
 import type { OperationExecutor } from '../../../api-catalog/operationExecutor';
 import { grantOperationView, isGrantableOperation } from '../../delegatedGrants.service';
@@ -41,8 +42,10 @@ const scheduleFrom = (args: Record<string, unknown>): Schedule | undefined => {
   if (given > 1) throw new ScheduleArgumentError('Give only one of at, cron and onEvent.');
   const timeZone = textOf(args.timeZone);
   if (!timeZone) throw new ScheduleArgumentError('timeZone is required with at, cron or onEvent: use the one from the run context.');
+  const calendar = textOf(args.calendar) || undefined;
+  if (cron && !calendar && cronNamesDate(cron)) throw new ScheduleArgumentError(SCHEDULE_CALENDAR_MISSING);
   const parsed = scheduleSchema.safeParse(
-    at ? { kind: 'once', at, timeZone } : cron ? { kind: 'cron', cron, timeZone } : { kind: 'event', eventType, timeZone },
+    at ? { kind: 'once', at, timeZone } : cron ? { kind: 'cron', cron, timeZone, ...(calendar ? { calendar } : {}) } : { kind: 'event', eventType, timeZone },
   );
   if (!parsed.success) throw new ScheduleArgumentError(at ? 'at must be an ISO 8601 date-time with an offset.' : parsed.error.issues[0]?.message ?? 'Invalid schedule.');
   return parsed.data;
@@ -157,7 +160,8 @@ export const createBackgroundTaskTools = (): NativeToolDefinition[] => [
           description: `The operations it may use. Each key is an operation id that find_operations returned, so call find_operations first; example: {"orders.reports.weekly": {}}. Value {}: a read runs, a write asks the user each time. To let a write run without asking, give {"fixed": {field: value}, "free": {field: maxLength}}: fixed holds the exact values the user asked for (recipient, record, amount), free names only the text fields you will write, each with its longest length (at most ${DELEGATED_GRANT_FREE_TEXT_MAX}). Every required field must be in one of them.`,
         },
         at: { type: 'string', description: 'Run once at this time: ISO 8601 with an offset, such as 2026-05-01T09:00:00+03:30.' },
-        cron: { type: 'string', description: 'Run again and again: 5-field cron in the user\'s time zone, such as "0 9 * * 6" for Saturdays at 9. At most once an hour. Cron months are Gregorian.' },
+        cron: { type: 'string', description: 'Run again and again: 5-field cron in the user\'s time zone, such as "0 9 * * 6" for Saturdays at 9. At most once an hour. "0 9 5 * *" with calendar jalali is the 5th of each Persian month, and "0 9 L * *" the last day.' },
+        calendar: { type: 'string', description: 'jalali or gregorian. With cron, when it names a day of the month or a month: the calendar they count in. Use the user\'s calendar from the run context unless they name another.' },
         onEvent: { type: 'string', description: `Run each time this happens to the user: ${SCHEDULED_CORE_EVENTS.join(', ')}, or another eventType from the operation core.mySchedules.events.` },
         timeZone: { type: 'string', description: 'The user\'s time zone from the run context. Required with at, cron or onEvent.' },
         skillId: { type: 'string', description: 'The skill the job follows, from find_skills. Give it whenever a skill fits the job.' },

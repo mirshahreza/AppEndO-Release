@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { DisplayDate } from '../../core/culture/displayDate';
 import {
   parseDesignerGanttDependencies,
   parseDesignerGanttMilestones,
@@ -13,7 +14,6 @@ import { mergeClassNames, readString } from './runtimeShared';
 import type { DesignerNode } from './types';
 import type { VizWidgetResolveOptions } from './designerVizRuntimeResolve';
 import { resolveBoundVizDataValue } from './designerVizRuntimeResolve';
-import { formatDisplayDateYmd } from '../../shared/lib/gridDateFormat';
 import type { RuntimeRenderOptions } from './runtimeTypes';
 import { resolveCanvasPreviewEventProps } from './bindingPreviewHandlers';
 import { resolveCanvasMockEventProps } from './bindingCanvasResolver';
@@ -189,10 +189,6 @@ export const DesignerVizTimeline: React.FC<{
     </div>
   );
 };
-
-const formatGanttTick = (ts: number, _viewMode: DesignerGanttViewMode): string => (
-  formatDisplayDateYmd(new Date(ts).toISOString())
-);
 
 type GanttDragPayload = {
   taskId: string;
@@ -410,7 +406,7 @@ export const DesignerVizGantt: React.FC<{
         <div />
         <div className="flex min-w-0 justify-between text-[10px] text-slate-400">
           {ticks.map((tick, index) => (
-            <span key={index} data-gantt-tick={viewMode}>{formatGanttTick(tick, viewMode)}</span>
+            <span key={index} data-gantt-tick={viewMode}><DisplayDate value={new Date(tick).toISOString()} /></span>
           ))}
         </div>
         <div className="flex h-full min-h-0 flex-col">

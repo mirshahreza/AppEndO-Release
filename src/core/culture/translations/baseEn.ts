@@ -10,6 +10,8 @@ export const TRANSLATION_BASE_EN: Record<string, string> = {
   'nav.client-components.description': 'Design and manage reusable UI components.',
   'nav.package-manager': 'Package Manager',
   'nav.package-manager.description': 'Install, configure, and manage platform extension ZIP packages.',
+  'nav.package-market': 'Marketplace',
+  'nav.package-market.description': 'Find public packages, read what they do, and install or update them.',
   'nav.libraries': 'Libraries',
   'nav.libraries.description': 'Install and upgrade npm libraries for this node. Core libraries are provided by the platform.',
   'nav.base-components': 'Base Components',

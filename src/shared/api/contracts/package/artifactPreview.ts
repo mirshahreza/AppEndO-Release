@@ -20,6 +20,8 @@ export type PackageInstallPreviewRequest = {
     db_objects?: InstallOverrideValue;
     mcp_servers?: InstallOverrideValue;
   };
+  /** Versions the same operation installs first, by package id: the preview counts them as present. */
+  plannedPackages?: Record<string, string>;
 };
 
 export type PackageInstallPreview = {

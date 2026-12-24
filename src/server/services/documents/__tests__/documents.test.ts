@@ -35,7 +35,7 @@ const call = async (method: string, url: string, body?: unknown): Promise<{ stat
   });
   return { status: response.status, body: await response.json() };
 };
-const upload = async (name: string, text: string, fields: Record<string, string> = {}): Promise<{ status: number; body: any }> => {
+const upload = async (name: string, text: string | Uint8Array<ArrayBuffer>, fields: Record<string, string> = {}): Promise<{ status: number; body: any }> => {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) form.append(key, value);
   form.append('file', new Blob([text]), name);
@@ -69,6 +69,14 @@ afterEach(async () => {
 });
 
 describe('documents', () => {
+  it('keeps a PDF so that its Persian text is found', async () => {
+    const pdf = await fs.readFile(path.join(__dirname, 'fixtures/persian-chrome.pdf'));
+    const added = await upload('report.pdf', Uint8Array.from(pdf));
+    expect(added).toMatchObject({ status: 201, body: { item: { mimeType: 'application/pdf', isCut: false } } });
+    expect((await search('متن فارسی'))[0]).toMatchObject({ id: added.body.item.id, title: 'report' });
+    expect((await upload('broken.pdf', 'not a pdf')).status).toBe(422);
+  });
+
   it('shows a document only to who may read it, in every way of reading', async () => {
     const mine = (await upload('یادداشت من.txt', 'secret pineapple')).body.item;
     expect(mine).toMatchObject({ title: 'یادداشت من', fileName: 'یادداشت من.txt', scope: 'personal', canDelete: true });
@@ -139,7 +147,7 @@ describe('documents', () => {
   });
 
   it('says what is wrong with an upload and keeps nothing of it', async () => {
-    expect((await upload('a.pdf', 'x')).status).toBe(415);
+    expect((await upload('a.png', 'x')).status).toBe(415);
     expect((await upload('a.constructor', 'x')).status).toBe(415);
     expect((await upload('a.docx', 'x')).status).toBe(422);
     expect((await upload('a.txt', '   ')).status).toBe(422);

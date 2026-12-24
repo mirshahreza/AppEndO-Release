@@ -23,6 +23,8 @@ import type { AgentTaskJobEnvelope } from '../../../domain/jobs/jobTypes';
 
 const processAgentRun = vi.hoisted(() => vi.fn());
 const agentSettings = vi.hoisted(() => ({ backgroundRunMaxMinutes: 30 }));
+// No culture kept for anyone: the application's default.
+vi.mock('../../../domain/attributes/valueRepository', () => ({ listUserAttributeRows: async () => [], upsertUserAttributeValue: vi.fn() }));
 vi.mock('../../../../core/ai/AiManager', () => ({ aiManager: { processAgentRun, getSettings: () => ({ agent: agentSettings }) } }));
 
 const resolveAgentRunContext = vi.fn(async (..._args: unknown[]) => ({

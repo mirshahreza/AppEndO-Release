@@ -126,7 +126,7 @@ describe('rollbackFailedExtensionInstall', () => {
   it('reverses DB, created edge data, registry, and runtime after a later-step failure', async () => {
     const progress = emptyExtensionInstallProgress(true);
     progress.runtimeExtracted = true;
-    progress.dbInstallAttempted = true;
+    progress.dbCreated = true;
     progress.createdEdge = { models: ['em_new'], apis: ['ea_new'], studioMeta: ['em_new'] };
     progress.recordPolicies = { policies: ['rp_1'], bindings: ['rb_1'] };
     progress.querySurfaces = { bindings: ['em_qs_1'] };
@@ -171,7 +171,7 @@ describe('rollbackFailedExtensionInstall', () => {
     uninstallPackageNavigationPatch.mockRejectedValueOnce(new Error('nav sidecar locked'));
     const progress = emptyExtensionInstallProgress(false);
     progress.runtimeExtracted = true;
-    progress.dbInstallAttempted = true;
+    progress.dbCreated = true;
 
     await rollbackFailedExtensionInstall({
       packageId: 'shop',

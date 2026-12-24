@@ -89,6 +89,7 @@ async function main(): Promise<void> {
   const result = already
     ? await lifecycle.reinstall(packageId, 'dev-install-vertical-product', {
       version,
+      dbScripts: 'adopt',
       overridePolicy: DEFAULT_PACKAGE_INSTALL_OVERRIDE_POLICY,
       installOptionalRecords: false,
     })

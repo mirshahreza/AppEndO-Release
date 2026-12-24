@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useDisplayDate } from '../../../core/culture/displayDate';
 import type {
   FeedbackStatus,
   FeedbackTicketDto,
@@ -57,6 +58,7 @@ export const FeedbackStatusActionBar: React.FC<FeedbackStatusActionBarProps> = (
   draft = null,
 }) => {
   const t = useCultureT();
+  const displayDate = useDisplayDate();
   const capabilities = useFeedbackAccess(ticket.pageKey);
   const [pending, setPending] = useState<FeedbackStatus | null>(null);
   const [note, setNote] = useState('');
@@ -123,7 +125,7 @@ export const FeedbackStatusActionBar: React.FC<FeedbackStatusActionBarProps> = (
           ? ` · ${t('feedback.lifecycle.duplicateOf').replace('{id}', ticket.duplicateOfId)}`
           : ''}
         {ticket.deferredUntil
-          ? ` · ${t('feedback.lifecycle.reviewOn').replace('{date}', ticket.deferredUntil.slice(0, 10))}`
+          ? ` · ${t('feedback.lifecycle.reviewOn').replace('{date}', displayDate.date(ticket.deferredUntil))}`
           : ''}
       </p>
       {yourTurn ? (

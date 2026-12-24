@@ -12,6 +12,7 @@ import {
 } from '../../../../shared/ui/neutralTones';
 import { DesignerDialogHostContext } from '../../../../shared/ui/designerDialogHostContext';
 import { AppButton, DialogBand } from '../../../../shared/ui';
+import { useBackdropPress } from '../../../../shared/ui/dialog/useBackdropPress';
 
 const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -67,6 +68,7 @@ export const DesignerDialog: React.FC<DesignerDialogProps> = ({
   const t = useOptionalCultureT();
   const dialogRef = React.useRef<HTMLDialogElement | null>(null);
   const dialogSurfaceRef = React.useRef<HTMLDivElement | null>(null);
+  const press = useBackdropPress();
   const previousActiveElementRef = React.useRef<HTMLElement | null>(null);
 
   React.useEffect(() => {
@@ -215,11 +217,12 @@ export const DesignerDialog: React.FC<DesignerDialogProps> = ({
           onClose();
         }
       }}
-      onClick={(event) => {
+      onMouseDownCapture={press.onBackdropMouseDownCapture}
+      onClick={press.outsideOnly((event) => {
         if (closeOnBackdrop && !busy && event.target === event.currentTarget) {
           onClose();
         }
-      }}
+      })}
     >
       <div
         ref={dialogSurfaceRef}
@@ -231,6 +234,7 @@ export const DesignerDialog: React.FC<DesignerDialogProps> = ({
           SHADOW_MODAL,
           surfaceClassName ?? 'max-w-2xl',
         )}
+        onMouseDownCapture={press.onPanelMouseDownCapture}
         onClick={(event) => event.stopPropagation()}
       >
         <div

@@ -119,7 +119,7 @@ See also [`ui-responsive.md`](./ui-responsive.md) §Grids and lists · [`ui-desi
 
 ## Boolean / date / audit columns
 - Booleans: `Check` emerald / `X` rose icons only; `-` for null.
-- Dates: center-aligned, `YYYY-MM-DD` only.
+- Dates: center-aligned, `YYYY-MM-DD` only, in the calendar of the culture ([`ui-i18n.md`](./ui-i18n.md) §Dates follow the culture's calendar).
 - `_by` columns: plain text, not clickable.
 - Created/Updated width: `150px` (`APP_TABLE_GRID_AUDIT_COLUMN_WIDTH`).
 

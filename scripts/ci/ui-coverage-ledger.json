@@ -2169,6 +2169,38 @@
       }
     },
     {
+      "id": "dialog:src/features/packages/components/PackageUpdateSettingsDialog.tsx",
+      "kind": "dialog",
+      "source": "src/features/packages/components/PackageUpdateSettingsDialog.tsx",
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/package-market/package-market-r2-1440-settings-us.png",
+          "phone": "workspace/ui-review/screenshots/package-market/package-market-r2-390-settings-us.png",
+          "ir": "workspace/ui-review/screenshots/package-market/package-market-r2-1440-settings-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-24"
+      }
+    },
+    {
+      "id": "dialog:src/features/packages/components/PackageUpdatesDialog.tsx",
+      "kind": "dialog",
+      "source": "src/features/packages/components/PackageUpdatesDialog.tsx",
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/package-market/package-market-r2-1440-updates-us.png",
+          "phone": "workspace/ui-review/screenshots/package-market/package-market-r2-390-updates-us.png",
+          "ir": "workspace/ui-review/screenshots/package-market/package-market-r2-1440-updates-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-24"
+      }
+    },
+    {
       "id": "dialog:src/features/platform-navigations/components/NavigationsPageView.tsx",
       "kind": "dialog",
       "source": "src/features/platform-navigations/components/NavigationsPageView.tsx",
@@ -4062,6 +4094,42 @@
         "critic": "STOP",
         "rubricVersion": 1,
         "date": "2026-12-20"
+      }
+    },
+    {
+      "id": "route:/studio/package-market",
+      "kind": "route",
+      "source": "src/config/platform-registry/route-bindings/215.json",
+      "pageKey": "package-market",
+      "route": "/studio/package-market",
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/package-market/package-market-r2-1440-list-us.png",
+          "phone": "workspace/ui-review/screenshots/package-market/package-market-r2-390-list-us.png",
+          "ir": "workspace/ui-review/screenshots/package-market/package-market-r2-1440-list-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-24"
+      }
+    },
+    {
+      "id": "route:/studio/package-market/view/*",
+      "kind": "route",
+      "source": "src/config/platform-registry/route-bindings/216.json",
+      "pageKey": "package-market",
+      "route": "/studio/package-market/view/*",
+      "status": "passed",
+      "evidence": {
+        "screenshots": {
+          "desktop": "workspace/ui-review/screenshots/package-market/package-market-r2-1440-view-us.png",
+          "phone": "workspace/ui-review/screenshots/package-market/package-market-r2-390-view-us.png",
+          "ir": "workspace/ui-review/screenshots/package-market/package-market-r2-1440-view-ir.png"
+        },
+        "critic": "STOP",
+        "rubricVersion": 1,
+        "date": "2026-12-24"
       }
     },
     {

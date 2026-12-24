@@ -50,9 +50,9 @@ export const settleInterruptedAgentJobs = async (now: Date = new Date()): Promis
     await dispatchNotification({
       userId: envelope.actorUserId,
       // eslint-disable-next-line no-await-in-loop
-      title: await agentNotice('failed', { title: envelope.title ?? envelope.taskId }),
+      title: await agentNotice(envelope.actorUserId, 'failed', { title: envelope.title ?? envelope.taskId }),
       // eslint-disable-next-line no-await-in-loop
-      body: await agentNotice('interrupted.body'),
+      body: await agentNotice(envelope.actorUserId, 'interrupted.body'),
       severity: 'error',
       eventType: 'agent_task',
       metadata: { taskId: envelope.taskId },

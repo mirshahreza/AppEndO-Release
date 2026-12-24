@@ -25,6 +25,15 @@
 
 Translations are **not** shipped as per-culture seed rows. They ship as overlay JSON in the repo and reach the database through the culture bundle sync. The only per-culture database rows are Base Info titles.
 
+## Dates follow the culture's calendar
+
+ID `ui.i18n.culture-calendar` (#116, owner decision 2026-12-23). Every date a person reads is in the calendar set for the page's culture (Settings → Cultures): Jalali in `/ir`, in Studio and in portals alike.
+
+- Date, or date and time, in a cell or a line: `<DisplayDate value={…} />`, `<DisplayDate value={…} withTime />`. As a plain string: `useDisplayDate()` (both in `src/core/culture/displayDate.tsx`). Audit cells of a grid keep `MountGridDateText`.
+- `Intl` / `toLocaleString` with other options: pass `useCulture().locale`. It already names the calendar when the culture's calendar is not the usual one of its language. Never a fixed `'en-US'`, and never no locale.
+- Stay Gregorian: stored values, API fields, exported files, raw technical logs, and the axis of a dashboard chart (its months are Gregorian buckets).
+- Guard: `src/core/culture/__tests__/displayDate.test.tsx` (in `test:ci:guards`).
+
 ## Checklist for every new or edited page
 
 - [ ] No English literal in the page's `companionTsx` (JSX text, string attributes, tooltips, toasts).

@@ -1,0 +1,31 @@
+{
+  "id": 215,
+  "mountId": "studio",
+  "routePattern": "package-market",
+  "pageKey": "package-market",
+  "enabled": true,
+  "auth": {
+    "accessMode": "specific",
+    "allowRoles": [
+      "ADMIN"
+    ],
+    "allowUsers": [],
+    "denyRoles": [],
+    "denyUsers": []
+  },
+  "nav": {
+    "label": "Marketplace",
+    "icon": "Store",
+    "group": "Development",
+    "order": 8,
+    "description": "Find public packages, read what they do, and install or update them.",
+    "color": "text-purple-500"
+  },
+  "ownerPackageId": null,
+  "ownerPluginVersion": null,
+  "source": "manual",
+  "createdAt": "2026-12-23T00:00:00.000Z",
+  "createdBy": null,
+  "updatedAt": "2026-12-23T00:00:00.000Z",
+  "updatedBy": null
+}

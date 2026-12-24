@@ -6,7 +6,7 @@ import { coreOperation, NO_INPUT } from '../services/api-catalog/coreOperation';
 
 const id = { type: 'string', description: 'Id of the reminder or planned work, as listed.' } as const;
 const ONE = { type: 'object', properties: { id }, required: ['id'], additionalProperties: false } as const;
-const FIELDS = 'id, kind (reminder, or agent for work of the assistant), title, instructions, schedule (once at a time, cron, or event; with timeZone), status (active, paused, done or stopped), statusReason, nextRunAt, lastRunAt, lastRun (status, reason, late, result, error)';
+const FIELDS = 'id, kind (reminder, or agent for work of the assistant), title, instructions, schedule (once at a time, cron, or event; with timeZone, and calendar jalali when its days are of the Persian calendar), status (active, paused, done or stopped), statusReason, nextRunAt, lastRunAt, lastRun (status, reason, late, result, error)';
 const ITEM = { fields: [{ name: 'item', description: `The reminder or work: ${FIELDS}.` }] };
 
 export const MY_SCHEDULES_OPERATIONS: OperationDefinition[] = [
@@ -65,7 +65,8 @@ export const MY_SCHEDULES_OPERATIONS: OperationDefinition[] = [
         title: { type: 'string', description: 'What to remind of, in the user\'s language.', maxLength: 200 },
         text: { type: 'string', description: 'More detail for the notification; the title when left out.', maxLength: 2000 },
         at: { type: 'string', description: 'Once: ISO 8601 date-time with an offset, such as 2026-05-01T09:00:00+03:30. Give at or cron, not both.' },
-        cron: { type: 'string', description: `Repeating: 5-field cron in the user's time zone, such as "0 9 * * 6" for Saturdays at 9. At most every ${SCHEDULED_REMINDER_MIN_MINUTES} minutes; months are Gregorian.`, maxLength: 120 },
+        cron: { type: 'string', description: `Repeating: 5-field cron in the user's time zone, such as "0 9 * * 6" for Saturdays at 9. At most every ${SCHEDULED_REMINDER_MIN_MINUTES} minutes. "0 9 5 * *" with calendar jalali is the 5th of each Persian month, and "0 9 L * *" the last day.`, maxLength: 120 },
+        calendar: { type: 'string', enum: ['jalali', 'gregorian'], description: 'With cron, when it names a day of the month or a month: the calendar they count in. Use the user\'s calendar unless they name another.' },
         timeZone: { type: 'string', description: 'The user\'s time zone, such as Asia/Tehran.', maxLength: 64 },
       },
       required: ['title', 'timeZone'],

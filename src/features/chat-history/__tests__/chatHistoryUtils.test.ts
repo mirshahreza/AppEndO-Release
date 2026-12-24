@@ -3,7 +3,6 @@ import type { AiChatSessionAdminSummary } from '../../../shared/api/contracts/ai
 import { DEFAULT_AGENT_CAPABILITY_SCOPE } from '../../../shared/api/contracts/ai/capabilityPacks';
 import {
   formatChatSessionTokenTotals,
-  formatDateYmd,
   getMutationError,
   matchesChatHistorySearch,
   sortChatHistorySessions,
@@ -26,12 +25,6 @@ const sampleSession = (overrides: Partial<AiChatSessionAdminSummary> = {}): AiCh
 });
 
 describe('chat-history utils', () => {
-  it('formats dates as YYYY-MM-DD', () => {
-    expect(formatDateYmd('2026-06-15T14:30:00.000Z')).toBe('2026-06-15');
-    expect(formatDateYmd(null)).toBe('—');
-    expect(formatDateYmd('invalid')).toBe('—');
-  });
-
   it('extracts mutation errors', () => {
     expect(getMutationError({ success: true }, 'fallback')).toBeNull();
     expect(getMutationError({ success: false, error: 'Denied' }, 'fallback')).toBe('Denied');

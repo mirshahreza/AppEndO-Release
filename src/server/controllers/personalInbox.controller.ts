@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler';
 import type { PersonalInboxKindFilter, PersonalInboxViewFilter } from '../../shared/api/contracts/personal-inbox/types';
+import { cultureIdOfReferer, rememberUserCulture } from '../services/culture/userCulture.service';
 import type { PersonalInboxService } from '../services/personal-inbox/personalInbox.service';
 import type { PersonalInboxCorrespondenceService } from '../services/personal-inbox/personalInboxCorrespondence.service';
 import type { PersonalInboxVocabService } from '../services/personal-inbox/personalInboxVocab.service';
@@ -77,6 +78,8 @@ export class PersonalInboxController {
   }, 'Failed to load personal inbox.');
 
   summary = asyncHandler(async (req: Request, res: Response) => {
+    // The bell of every page asks this, so it knows the culture the user works in.
+    void rememberUserCulture(Number(req.auth!.userId), cultureIdOfReferer(req.headers.referer));
     const summary = await this.service.summary(req.auth!);
     res.setHeader('Cache-Control', 'private, max-age=20');
     res.json({ success: true, summary });

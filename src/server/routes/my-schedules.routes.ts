@@ -1,6 +1,7 @@
 import { Router, type Express, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { scheduleSchema } from '../../shared/api/contracts/ai/scheduledAction';
+import { SCHEDULE_CALENDAR_MISSING, scheduleSchema } from '../../shared/api/contracts/ai/scheduledAction';
+import { cronNamesDate } from '../../shared/lib/cronCalendar';
 import { readAssistantDispatchMark } from '../domain/client-context/assistantDispatchMark';
 import { HttpError, isHttpError } from '../errors/HttpError';
 import { requireAuth } from '../middleware/auth.middleware';
@@ -53,6 +54,7 @@ const reminderSchema = z.object({
   text: z.string().trim().max(2_000).optional(),
   at: z.string().trim().min(1).optional(),
   cron: z.string().trim().min(1).optional(),
+  calendar: z.enum(['gregorian', 'jalali']).optional(),
   timeZone: z.string().trim().min(1).max(64),
 }).strict();
 
@@ -88,9 +90,10 @@ export const mountMySchedulesRoutes = (app: Express): void => {
   own.post('/reminders', asyncHandler(async (req: Request, res: Response) => {
     const parsed = reminderSchema.safeParse(req.body ?? {});
     if (!parsed.success) throw new HttpError(400, parsed.error.issues[0]?.message ?? 'Invalid reminder.');
-    const { title, text, at, cron, timeZone } = parsed.data;
+    const { title, text, at, cron, calendar, timeZone } = parsed.data;
     if (Boolean(at) === Boolean(cron)) throw new HttpError(400, 'Give either at or cron.');
-    const schedule = scheduleSchema.safeParse(at ? { kind: 'once', at, timeZone } : { kind: 'cron', cron, timeZone });
+    if (cron && !calendar && cronNamesDate(cron)) throw new HttpError(400, SCHEDULE_CALENDAR_MISSING);
+    const schedule = scheduleSchema.safeParse(at ? { kind: 'once', at, timeZone } : { kind: 'cron', cron, timeZone, ...(calendar ? { calendar } : {}) });
     if (!schedule.success) throw new HttpError(400, at ? 'at must be an ISO 8601 date-time with an offset.' : 'Invalid cron.');
     const item = await createScheduledAction({
       ownerUserId: callerId(req), kind: 'reminder', title, instructions: text || title, schedule: schedule.data,

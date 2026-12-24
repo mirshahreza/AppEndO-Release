@@ -16,7 +16,7 @@ import {
   type ScheduledRun,
   type ScheduledRunStatus,
 } from '../../../shared/api/contracts/ai/scheduledAction';
-import { previewCronRuns } from '../../../shared/api/contracts/scheduler/validators';
+import { nextCronTimes } from '../../../shared/lib/cronCalendar';
 import { toDbBigint } from '../../db/controlPlaneDbValues';
 import { getControlPlaneSequelize } from '../../db/controlPlaneSequelize';
 import {
@@ -56,7 +56,7 @@ export const runModel = () => getScheduledRunModel(scheduledActionsDb());
 const iso = (value: Date | string | null): string | null => (value ? new Date(value).toISOString() : null);
 
 const scheduleOf = (row: ScheduledActionAttributes): Schedule => {
-  if (row.triggerKind === 'cron') return { kind: 'cron', cron: row.cron ?? '', timeZone: row.timeZone };
+  if (row.triggerKind === 'cron') return { kind: 'cron', cron: row.cron ?? '', timeZone: row.timeZone, ...(row.calendar === 'jalali' ? { calendar: 'jalali' as const } : {}) };
   if (row.triggerKind === 'event') return { kind: 'event', eventType: row.eventType ?? '', timeZone: row.timeZone };
   return { kind: 'once', at: iso(row.runAt) ?? '', timeZone: row.timeZone };
 };
@@ -65,7 +65,8 @@ const scheduleOf = (row: ScheduledActionAttributes): Schedule => {
 export const nextRunsOf = (schedule: Schedule, count: number, from: Date = new Date()): Date[] => {
   if (schedule.kind === 'event') return [];
   if (schedule.kind === 'once') return new Date(schedule.at) > from ? [new Date(schedule.at)] : [];
-  return previewCronRuns(schedule.cron, schedule.timeZone, count, from).map((at) => new Date(at));
+  if (schedule.cron.trim().split(/\s+/).length !== 5) throw new Error('Cron must have exactly 5 fields.');
+  return nextCronTimes(schedule, count, from);
 };
 
 const CORE_EVENT_SUMMARIES: Record<typeof SCHEDULED_CORE_EVENTS[number], string> = {
@@ -221,6 +222,7 @@ export const createScheduledAction = async (input: {
     runAt: schedule.kind === 'once' ? new Date(schedule.at) : null,
     eventType: schedule.kind === 'event' ? schedule.eventType : null,
     timeZone: schedule.timeZone,
+    calendar: schedule.kind === 'cron' && schedule.calendar === 'jalali' ? 'jalali' : null,
     grantKey: input.grantId ?? null,
     skillId: input.skillId ?? null,
     modelId: input.modelId ?? null,

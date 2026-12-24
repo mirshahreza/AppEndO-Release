@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { DisplayDate } from '../../../core/culture/displayDate';
 import { Loader2, Trash2, Unplug, X } from 'lucide-react';
 import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
@@ -20,17 +21,6 @@ import {
   TEXT_SECONDARY_CLASS,
   TEXT_STRONG_CLASS,
 } from '../../../shared/ui/neutralTones';
-
-const formatLastHitAt = (value: string | null, locale?: string): string | null => {
-  if (!value) {
-    return null;
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  return date.toLocaleDateString(locale);
-};
 
 type UnusedFunction = NonNullable<ReturnType<typeof useUnusedServerFunctionsQuery>['data']>[number];
 
@@ -88,7 +78,7 @@ export const ServerFunctionUnusedDialog: React.FC<ServerFunctionUnusedDialogProp
       cellClassName: 'text-start',
       width: 170,
       sort: false,
-      renderCell: (entry) => formatLastHitAt(entry.lastHitAt, locale) ?? t('serverFunctions.unused.neverUsed'),
+      renderCell: (entry) => <DisplayDate value={entry.lastHitAt} empty={t('serverFunctions.unused.neverUsed')} />,
     },
     {
       id: 'status',

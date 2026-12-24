@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
+// No culture kept for anyone: the application's default.
+vi.mock('../../../domain/attributes/valueRepository', () => ({ listUserAttributeRows: async () => [], upsertUserAttributeValue: vi.fn() }));
 vi.mock('../../../domain/jobs/jobRepository', () => ({
   claimNextAgentTaskJob: vi.fn(),
   claimNextPendingJob: vi.fn(),

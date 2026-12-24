@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useDisplayDate } from '../../../core/culture/displayDate';
 import { History, Loader2, Plus, Shield, Users, X } from 'lucide-react';
 import {
   useCreateScopeMembershipMutation,
@@ -19,13 +20,6 @@ import { OrgGeoRolePickerDialog } from './OrgGeoRolePickerDialog';
 type OrgGeoMembersPanelProps = {
   dimensionKey: string;
   nodeId: string | null | undefined;
-};
-
-const formatEventWhen = (iso: string | null): string => {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString();
 };
 
 const EVENT_TITLE_KEYS: Record<string, { person: string; role: string }> = {
@@ -50,6 +44,7 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
   nodeId,
 }) => {
   const t = useCultureT();
+  const displayDate = useDisplayDate();
   const enabled = Boolean(nodeId);
 
   const membershipsQuery = useScopeMembershipsQuery(
@@ -286,13 +281,13 @@ export const OrgGeoMembersPanel: React.FC<OrgGeoMembersPanelProps> = ({
                   id: `u-${event.id}`,
                   sortAt: event.createdAt || '',
                   title: eventTitle(t, event.eventType, 'person', event.displayName),
-                  meta: `${formatEventWhen(event.createdAt)}${event.actorDisplayName ? ` · ${t('orgGeo.history.by').replace('{name}', event.actorDisplayName)}` : ''}`,
+                  meta: `${displayDate.dateTime(event.createdAt)}${event.actorDisplayName ? ` · ${t('orgGeo.history.by').replace('{name}', event.actorDisplayName)}` : ''}`,
                 })),
                 ...roleEvents.map((event) => ({
                   id: `r-${event.id}`,
                   sortAt: event.createdAt || '',
                   title: eventTitle(t, event.eventType, 'role', event.roleName),
-                  meta: `${formatEventWhen(event.createdAt)}${event.actorDisplayName ? ` · ${t('orgGeo.history.by').replace('{name}', event.actorDisplayName)}` : ''}`,
+                  meta: `${displayDate.dateTime(event.createdAt)}${event.actorDisplayName ? ` · ${t('orgGeo.history.by').replace('{name}', event.actorDisplayName)}` : ''}`,
                 })),
               ]
                 .sort((a, b) => b.sortAt.localeCompare(a.sortAt))

@@ -42,6 +42,7 @@ import {
   type PackageManifest,
 } from '../src/core/packages/PackageManifestValidator';
 import { createPackageUiCssInjectPlugin } from '../src/server/services/package-runtime/packageUiCssInject';
+import { fieldsPackagePackLeavesOut } from './package-pack-fields';
 import { checkPackageUiPages, formatPackageUiFindings } from './package-ui-check';
 
 type RepoManifest = {
@@ -171,6 +172,11 @@ async function main(): Promise<void> {
   }
   const repoDir = path.resolve(repoArg);
   const repo = JSON.parse(fs.readFileSync(path.join(repoDir, 'appendo.package.json'), 'utf8')) as RepoManifest;
+  const leftOut = fieldsPackagePackLeavesOut(repo);
+  if (leftOut.length > 0) {
+    console.error(`package:pack does not ship ${leftOut.map((field) => `"${field}"`).join(', ')} from appendo.package.json. Remove it, or pack with "npx appendo-platform pack --package ." in the package repository.`);
+    process.exit(1);
+  }
   // The UI touchstone's P0 rules (#116 step 5b) refuse the pack before anything is built.
   const uiCheck = await checkPackageUiPages(repoDir, repo.uiPages ?? []);
   if (!uiCheck.ok) {

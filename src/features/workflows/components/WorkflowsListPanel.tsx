@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useDisplayDate } from '../../../core/culture/displayDate';
 import { AlertTriangle, Clock, Copy, GitBranch, Loader2, Plus, Trash2, X } from 'lucide-react';
 import {
   AppButton,
@@ -38,11 +39,6 @@ import { ListPageToolbarScrollRoot } from '../../../shared/ui/list-page/listPage
 import { useListPageToolbarScroll } from '../../../shared/lib/useListPageToolbarScroll';
 
 
-const formatUpdatedDate = (value: string | null): string => {
-  const trimmed = value?.trim() ?? '';
-  return trimmed ? trimmed.slice(0, 10) : '—';
-};
-
 type WorkflowsListPanelProps = {
   page: WorkflowsPageState;
   onOpen: (id: number) => void;
@@ -50,6 +46,7 @@ type WorkflowsListPanelProps = {
 
 export const WorkflowsListPanel: React.FC<WorkflowsListPanelProps> = ({ page, onOpen }) => {
   const t = useCultureT();
+  const displayDate = useDisplayDate();
   const publishedFilterOptions = useMemo<ReadonlyArray<ToolbarFilterRadioOption>>(() => [
     { value: 'PUBLISHED', label: t('workflows.list.filter.published') },
     { value: 'UNPUBLISHED', label: t('workflows.list.filter.unpublished') },
@@ -176,7 +173,7 @@ export const WorkflowsListPanel: React.FC<WorkflowsListPanelProps> = ({ page, on
                     </div>
                   )}
                 />
-                <DevelopmentCatalogCardFooter date={formatUpdatedDate(definition.updatedAt)}>
+                <DevelopmentCatalogCardFooter date={displayDate.date(definition.updatedAt)}>
                   <WorkflowDossierButton
                     definitionId={definition.id}
                     workflowKey={definition.key}

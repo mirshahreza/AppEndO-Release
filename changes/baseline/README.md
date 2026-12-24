@@ -56,7 +56,7 @@ Regenerated in full on 2026-12-23 (116 tables) from the SQL Server e2e database:
 
 #243 added `base_ai_delegated_grants` (`changes/0031`) and `base_api_call_log.grant_id` (`changes/0032`) to both files by hand, the same way.
 
-#203 added `base_ai_scheduled_actions` and `base_ai_scheduled_runs` (`changes/0033`), `base_ai_workflow_steps` (`changes/0034`), `base_documents` (`changes/0035`), `base_ai_agent_stops` (`changes/0036`), `base_ai_mcp_clients` (`changes/0037`) and `base_api_call_log.mcp_client_id` (`changes/0038`) to both files by hand, the same way.
+#203 added `base_ai_scheduled_actions` and `base_ai_scheduled_runs` (`changes/0033`), `base_ai_workflow_steps` (`changes/0034`), `base_documents` (`changes/0035`), `base_ai_agent_stops` (`changes/0036`), `base_ai_mcp_clients` (`changes/0037`) `base_api_call_log.mcp_client_id` (`changes/0038`) and `base_ai_scheduled_actions.calendar` (`changes/0039`) to both files by hand, the same way.
 
 #111 removed `changes/0002`-`0004`: they indexed tables and columns only an installed package has, and that package
 ships its own indexes in `db/install`. Their numbers stay unused. A database that already recorded them is not affected:

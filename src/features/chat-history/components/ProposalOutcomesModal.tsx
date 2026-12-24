@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { DisplayDate } from '../../../core/culture/displayDate';
 import { BarChart3, Loader2, X } from 'lucide-react';
 import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
 import {
@@ -12,7 +13,6 @@ import { interpolateOperationsTemplate } from '../../../shared/operations/operat
 import { AppButton, QueryErrorPanel } from '../../../shared/ui';
 import { CreateEditModalShell } from '../../../shared/ui/CreateEditModalShell';
 import { UiSegmentedControl } from '../../../shared/ui/UiSegmentedControl';
-import { formatDateYmd } from '../utils';
 import { cn } from '../../../lib/utils';
 import {
   BORDER_DEFAULT_CLASS,
@@ -138,7 +138,7 @@ const SummaryBody: React.FC<{ summary: ProposalOutcomeSummary }> = ({ summary })
         <ul className={cn('divide-y rounded-lg border text-xs', DIVIDE_SUBTLE_CLASS, BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS)}>
           {summary.recentRejections.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-1.5">
-              <span className={cn('font-mono', TEXT_MUTED_CLASS)}><bdi dir="ltr">{formatDateYmd(item.createdAt)}</bdi></span>
+              <span className={cn('font-mono', TEXT_MUTED_CLASS)}><DisplayDate value={item.createdAt} /></span>
               <span className={cn('font-normal', item.outcome === 'dismissed_pre_apply' ? STAT_TONES.dismissed : STAT_TONES.rejected)}>{outcomeLabel(item.outcome)}</span>
               <span className={TEXT_DEFAULT_CLASS}>{reasonLabel(item.reasonTag)}</span>
               {item.sessionId ? (

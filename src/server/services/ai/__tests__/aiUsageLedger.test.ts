@@ -22,6 +22,8 @@ import { sweepAiUsageRetentionOnce } from '../aiUsageRetentionSweep';
  */
 
 const orchestratorRun = vi.fn();
+// No culture kept for anyone: the application's default.
+vi.mock('../../../domain/attributes/valueRepository', () => ({ listUserAttributeRows: async () => [] }));
 vi.mock('../../../../core/ai/agent/AgentOrchestrator', () => ({
   AgentOrchestrator: class {
     async run(...args: unknown[]) {
@@ -61,7 +63,7 @@ const event = (overrides: Partial<Parameters<ReturnType<typeof createAiUsageLedg
   ...overrides,
 });
 
-type Harness = { deps: AiUsageLedgerDeps; notifications: Array<{ title: string; metadata: Record<string, unknown> }> };
+type Harness = { deps: AiUsageLedgerDeps; notifications: Array<{ title: string; body: string; metadata: Record<string, unknown> }> };
 
 const harness = (budgets: AiBudgetRule[] = [], overrides: Partial<AiUsageLedgerDeps> = {}): Harness => {
   const notifications: Harness['notifications'] = [];
@@ -73,7 +75,7 @@ const harness = (budgets: AiBudgetRule[] = [], overrides: Partial<AiUsageLedgerD
     insert: repository.insertAiUsage,
     sumSpend: repository.sumAiSpendSince,
     wasNotified: async (budgetKey) => notifications.some((item) => item.metadata.budgetKey === budgetKey),
-    notifyAdmins: async (input) => { notifications.push(input); },
+    notifyAdmins: async ({ textFor, metadata }) => { notifications.push({ ...await textFor(1), metadata }); },
     userLabel: async (userId) => `user${userId}`,
     now: () => NOW,
     ...overrides,
@@ -206,6 +208,7 @@ describe('budgets', () => {
     await createAiUsageLedger(deps).checkBudget({ modelId: pricedModel.id, provider: 'openai' }, { userId: 7 }).catch(() => undefined);
     expect(notifications).toHaveLength(1);
     expect(notifications[0]!.title).toBe('AI budget spent: user user7');
+    expect(notifications[0]!.body).toContain('The daily AI budget of 2 USD is spent (2.2 USD since 2026-12-16)');
     expect(notifications[0]!.metadata).toMatchObject({ ruleId: 'alice-day', budgetKey: 'alice-day:day:2026-12-16' });
 
     // The next day is a new period: spend there again, and admins are told again.

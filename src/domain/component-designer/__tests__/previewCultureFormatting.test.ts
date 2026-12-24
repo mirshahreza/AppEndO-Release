@@ -20,7 +20,7 @@ describe('previewCultureFormatting', () => {
     ).toBe('1,234,567');
     expect(
       formatPreviewCultureScalar('2026-06-15T14:30:00.000Z', { locale: 'en-US', calendar: 'jalali' }, 'date'),
-    ).toBe('2026-06-15'); // ui-grid: dates are YYYY-MM-DD (Gregorian) in every culture
+    ).toBe('1405-03-25'); // ui.i18n.culture-calendar
     expect(inferGridColumnPreviewKind('2026-06-15T14:30:00.000Z')).toBe('date');
     expect(inferGridColumnPreviewKind(42)).toBe('number');
   });
@@ -87,6 +87,6 @@ describe('previewCultureFormatting', () => {
     ).toBe('1,234,567');
     expect(
       formatPreviewCultureScalar('2026-06-15T14:30:00.000Z', { locale: 'fa-IR', calendar: 'jalali' }, 'date'),
-    ).toBe('2026-06-15'); // ui-grid: dates are YYYY-MM-DD (Gregorian) in every culture
+    ).toBe('1405-03-25'); // ui.i18n.culture-calendar
   });
 });

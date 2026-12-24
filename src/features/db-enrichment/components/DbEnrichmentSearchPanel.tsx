@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useDisplayDate } from '../../../core/culture/displayDate';
 import { DatabaseZap, RefreshCw } from 'lucide-react';
 import type { DataSourceRecord } from '../../../shared/api/contracts/data-sources/types';
 import {
@@ -29,7 +30,6 @@ import {
 import type { AppTableGridColumnDef } from '../../../shared/lib/appTableGridQuery';
 import { useDebouncedValue } from '../../../shared/lib/useDebouncedValue';
 import { useCultureT } from '../../../core/culture/CultureContext';
-import { formatDateTime } from '../utils/dbEnrichmentLabels';
 
 type DbEnrichmentSearchPanelProps = {
   dataSource: DataSourceRecord;
@@ -59,6 +59,7 @@ export const searchHitName = (hit: DbEnrichmentSearchHit): string => (
  */
 export const DbEnrichmentSearchPanel: React.FC<DbEnrichmentSearchPanelProps> = ({ dataSource }) => {
   const t = useCultureT();
+  const displayDate = useDisplayDate();
   const [search, setSearch] = useState('');
   const debounced = useDebouncedValue(search, 400);
   const runsQuery = useDbEnrichmentRunsQuery(dataSource.id);
@@ -149,7 +150,7 @@ export const DbEnrichmentSearchPanel: React.FC<DbEnrichmentSearchPanelProps> = (
               {status.enabled
                 ? t('dbEnrichment.index.summary')
                   .replace('{count}', String(status.documents))
-                  .replace('{updated}', status.updatedAt ? formatDateTime(status.updatedAt) : '—')
+                  .replace('{updated}', displayDate.dateTime(status.updatedAt))
                 : t('dbEnrichment.index.disabled')}
             </p>
             {status.staleDocuments > 0 ? (

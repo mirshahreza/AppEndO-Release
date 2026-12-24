@@ -24,7 +24,7 @@ import { componentDesignerQueryKeys } from './component-designer';
 import { platformQueryKeys, refetchPlatformBootQueries } from './platform';
 import { invalidatePlatformQueries } from './platformCrud';
 
-const invalidatePackageRuntimeQueries = async (queryClient: ReturnType<typeof useQueryClient>) => {
+export const invalidatePackageRuntimeQueries = async (queryClient: ReturnType<typeof useQueryClient>) => {
   void queryClient.invalidateQueries({ queryKey: packagesQueryKeys.grid() });
   void queryClient.invalidateQueries({ queryKey: serverFunctionsQueryKeys.catalog() });
   void queryClient.invalidateQueries({ queryKey: slotsQueryKeys.catalog() });
@@ -288,12 +288,13 @@ async function reinstallPackage(
   if (!response.ok || !data.success) {
     const details: string[] = Array.isArray((data as UploadPackageResponse).details) ? (data as UploadPackageResponse).details! : [];
     const error = refusedError(data, 'Reinstall failed.');
-    (error as Error & { details?: string[] }).details = details;
+    Object.assign(error, { details, restoredVersion: (data as { restoredVersion?: string | null }).restoredVersion ?? null });
     throw error;
   }
   return {
     deploymentStatus: data.deploymentStatus,
     pluginKind: data.pluginKind,
+    changedDbScripts: data.changedDbScripts,
   };
 }
 

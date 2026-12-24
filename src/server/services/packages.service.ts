@@ -52,6 +52,7 @@ import {
 } from './package/packageDbCapture.service';
 import { listEdgeModels } from './data-api/edgeModelStore';
 import { listEdgeApiDefinitions } from './data-api/edgeApiStore';
+import { findCatalogSha256 } from './package-market/catalogArtifact';
 import { buildPackageEdgeDataExportEntries } from './package/packageEdgeDataExport.service';
 import { buildPackageWorkflowExportEntries } from './package/packageWorkflowExport.service';
 import { listWorkflowDefinitions } from '../domain/workflow/workflowDefinitionRepository';
@@ -359,7 +360,10 @@ export class PackagesService {
     options?: { createdBy?: string | null },
   ) {
     const enrichedBuffer = enrichPackageArtifactBuffer(buffer);
-    const result = await uploadPackageArtifact(enrichedBuffer, originalName, actor, options);
+    const result = await uploadPackageArtifact(enrichedBuffer, originalName, actor, {
+      ...options,
+      catalogSha256: findCatalogSha256(buffer),
+    });
     if (!result.success) {
       const status = 'details' in result && result.details ? 422 : 400;
       return { statusCode: status, body: result };

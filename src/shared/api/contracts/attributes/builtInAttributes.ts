@@ -4,6 +4,7 @@ export const BUILTIN_USER_ATTRIBUTE_KEYS = {
   shellExperience: 'shell_experience',
   gridColumnLayouts: 'grid_column_layouts',
   dashboardLayout: 'dashboard_layout',
+  lastCulture: 'last_culture',
 } as const;
 
 type BuiltinUserAttributeKey = typeof BUILTIN_USER_ATTRIBUTE_KEYS[keyof typeof BUILTIN_USER_ATTRIBUTE_KEYS];
@@ -23,6 +24,7 @@ const UI_MANAGED_USER_ATTRIBUTE_KEYS = new Set<string>([
 const SYSTEM_MANAGED_USER_ATTRIBUTE_KEYS = new Set<string>([
   BUILTIN_USER_ATTRIBUTE_KEYS.gridColumnLayouts,
   BUILTIN_USER_ATTRIBUTE_KEYS.dashboardLayout,
+  BUILTIN_USER_ATTRIBUTE_KEYS.lastCulture,
 ]);
 
 export const isUiManagedUserAttributeKey = (key: string): boolean =>

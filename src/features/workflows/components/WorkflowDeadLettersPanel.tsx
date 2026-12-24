@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { DisplayDate } from '../../../core/culture/displayDate';
 import { AlertTriangle, Check, RefreshCw, X, XCircle } from 'lucide-react';
 import { FloatingPanelShell } from '../../../shared/ui/FloatingPanelShell';
 import { AppButton, ConfirmDialogShell, DestructiveConfirmBody, UiSelect, UiTextarea } from '../../../shared/ui';
 import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
 import { workflowRuntimeApi, WorkflowRuntimeApiError } from '../api/workflowRuntimeApi';
-import { formatDisplayDateYmd } from '../../../shared/lib/gridDateFormat';
 import type { WorkflowDeadLetterRecord, WorkflowDeadLetterStatus } from '../types';
 
 const PANEL_BOUNDS = { minWidth: 420, maxWidth: 760, minHeight: 360, maximizeInset: 24 };
@@ -15,8 +15,6 @@ const STATUS_OPTIONS: ReadonlyArray<{ value: WorkflowDeadLetterStatus; label: st
   { value: 'RESOLVED', label: 'Resolved' },
   { value: 'DISCARDED', label: 'Discarded' },
 ];
-
-const formatDate = (value: string | null): string => formatDisplayDateYmd(value, '—');
 
 /**
  * Operator inbox for `WorkflowDeadLetter` (WFV2-12) — nodes that failed with retries exhausted and
@@ -120,7 +118,7 @@ export const WorkflowDeadLettersPanel: React.FC<{
             <div key={item.id} className="flex flex-col gap-1.5 rounded border border-slate-200 p-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-xs font-semibold text-slate-800">{item.nodeKey}</span>
-                <span className="shrink-0 text-[10px] text-slate-500">{formatDate(item.createdAt)}</span>
+                <span className="shrink-0 text-[10px] text-slate-500"><DisplayDate value={item.createdAt} /></span>
               </div>
               <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px] text-slate-500">
                 <span>instance #{item.workflowInstanceId}</span>
@@ -167,7 +165,7 @@ export const WorkflowDeadLettersPanel: React.FC<{
                 </>
               ) : (
                 <div className="flex flex-col gap-0.5 text-[10px] text-slate-500">
-                  <span className="font-semibold text-slate-600">{item.status === 'RESOLVED' ? 'Resolved' : 'Discarded'} · {formatDate(item.resolvedAt)}</span>
+                  <span className="font-semibold text-slate-600">{item.status === 'RESOLVED' ? 'Resolved' : 'Discarded'} · <DisplayDate value={item.resolvedAt} /></span>
                   {item.resolutionNote ? <span>{item.resolutionNote}</span> : null}
                 </div>
               )}

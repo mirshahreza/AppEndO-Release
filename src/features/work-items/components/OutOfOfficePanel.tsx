@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { DisplayDate } from '../../../core/culture/displayDate';
 import { AppButton, UiInput } from '../../../shared/ui';
 import { delegationRulesApi, type WorkItemDelegationRule } from '../api/delegationRulesApi';
 
@@ -89,7 +90,7 @@ export const OutOfOfficePanel: React.FC = () => {
         ) : (
           rules.map((rule) => (
             <div key={rule.id} className="flex items-center justify-between rounded border border-slate-200 px-2 py-1.5 text-xs">
-              <span>Delegate to user #{rule.delegateUserId} — {rule.startAt.slice(0, 10)} → {rule.endAt.slice(0, 10)}</span>
+              <span>Delegate to user #{rule.delegateUserId} — <DisplayDate value={rule.startAt} /> → <DisplayDate value={rule.endAt} /></span>
               <button type="button" onClick={() => void remove(rule.id)} className="text-slate-400 hover:text-rose-600">Remove</button>
             </div>
           ))

@@ -6,6 +6,11 @@ export type PackageListApiItem = {
   activeInstalledVersion: string | null;
   pluginKind?: 'extension' | 'vertical-app' | null;
   deploymentStatus?: 'none' | 'pending' | 'applied';
+  /** The database the installed version uses; null when the package is not installed. */
+  installedDataSource?: string | null;
+  optionalRecordsInstalled?: boolean;
+  /** This version is byte for byte a ZIP of the signed public catalog. */
+  fromCatalog?: boolean;
   /** Declares `/{culture}/{segment}/…` portal routing via manifest (not home_portal alone). */
   declaresCulturePortal: boolean;
   culturePortalSegments: string[];
@@ -53,6 +58,7 @@ export type PackageManifestDbObject = {
   seedScript?: string;
   targetDataSource?: string;
   installMode?: 'required' | 'optional';
+  rerunnable?: boolean;
 };
 
 export type PackageManifestPortal = {
@@ -87,6 +93,8 @@ export type PackageBundleManifest = {
     portals?: PackageManifestPortal[];
     navigations?: PackageManifestNavigation[];
     workflows?: PackageManifestWorkflow[];
+    /** Code that runs inside the server, with the platform's own access. */
+    server_modules?: Array<{ id: string }>;
     db_objects: PackageManifestDbObject[];
   };
 };
@@ -151,6 +159,8 @@ export type PackagesToastState = { type: 'success' | 'error'; text: string } | n
 export type InstallPackageResult = {
   deploymentStatus?: 'none' | 'pending' | 'applied';
   pluginKind?: 'extension' | 'vertical-app';
+  /** Database scripts that changed in this version but were not run. */
+  changedDbScripts?: string[];
 };
 
 export type InstallPackagePayload = {

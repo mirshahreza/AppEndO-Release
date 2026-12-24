@@ -33,6 +33,7 @@ import { MY_SCHEDULES_OPERATIONS } from '../../routes/my-schedules.routes.descri
 import { DOCUMENTS_OPERATIONS } from '../../routes/documents.routes.descriptions';
 import { AI_AGENTS_OPERATIONS } from '../../routes/ai-agents.routes.descriptions';
 import { AI_COST_OPERATIONS } from '../../routes/ai-cost.routes.descriptions';
+import { PACKAGE_MARKET_OPERATIONS } from '../../routes/package-market.routes.descriptions';
 import { describeOperations, operationRegistry } from './operationRegistry';
 
 /** #321 — registers the built-in operations once (Phase 1 pilot, Phase 2 waves 1 to 4, then the rest of the platform routes, #31). */
@@ -70,6 +71,7 @@ export const ensureBuiltInOperationsRegistered = (): void => {
     ...LAYOUT_WORKFLOW_BUILDER_OPERATIONS,
     ...WORKFLOW_AUTHORING_OPERATIONS,
     ...VERIFIED_QUERY_OPERATIONS,
+    ...PACKAGE_MARKET_OPERATIONS,
     ...MY_MEMORY_OPERATIONS,
     ...MY_GRANTS_OPERATIONS,
     ...MCP_CLIENTS_OPERATIONS,

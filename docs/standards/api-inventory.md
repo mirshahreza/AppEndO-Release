@@ -13,7 +13,7 @@ Every Express route found under `src/server/routes` (issue #290). Rules: [`api-e
   server functions and Data API (edge API) routes whose access control is public. They are
   public only through those labels; their rate-limit group is inferred from the path.
 
-Totals: 833 routes, 52 public, 781 internal.
+Totals: 841 routes, 52 public, 789 internal.
 
 | Method | Path | Route check | Exposure | Rule | Group | File |
 |---|---|---|---|---|---|---|
@@ -515,6 +515,7 @@ Totals: 833 routes, 52 public, 781 internal.
 | POST | `/api/notifications/read-all` | none | internal |  |  | user-notifications.routes.ts |
 | GET | `/api/notifications/unread-count` | none | internal |  |  | user-notifications.routes.ts |
 | GET | `/api/notifications/unseen-count` | none | internal |  |  | user-notifications.routes.ts |
+| GET | `/api/package-market/suggestions` | session | internal |  |  | package-market.routes.ts |
 | POST | `/api/package/bundle/download-plan` | session | internal |  |  | package.routes.ts |
 | POST | `/api/package/export/functions` | session | internal |  |  | package.routes.ts |
 | POST | `/api/package/export/functions/preview` | session | internal |  |  | package.routes.ts |
@@ -555,6 +556,13 @@ Totals: 833 routes, 52 public, 781 internal.
 | GET | `/api/packages/client-boot-modules` | none | public | package.client-boot-modules | public-read | packages.routes.ts |
 | GET | `/api/packages/dependency-graph` | session | internal |  |  | packages.routes.ts |
 | GET | `/api/packages/feature-flags` | session | internal |  |  | packages.routes.ts |
+| GET | `/api/packages/market` | session | internal |  |  | packages.routes.ts |
+| POST | `/api/packages/market/:id/install` | session | internal |  |  | packages.routes.ts |
+| POST | `/api/packages/market/:id/prepare` | session | internal |  |  | packages.routes.ts |
+| GET | `/api/packages/market/images/:sha256` | session | internal |  |  | packages.routes.ts |
+| GET | `/api/packages/updates` | session | internal |  |  | packages.routes.ts |
+| POST | `/api/packages/updates/check` | session | internal |  |  | packages.routes.ts |
+| PUT | `/api/packages/updates/settings` | session | internal |  |  | packages.routes.ts |
 | POST | `/api/packages/upload` | session | internal |  |  | packages.routes.ts |
 | GET | `/api/personal-inbox` | session | internal |  |  | personal-inbox.routes.ts |
 | GET | `/api/personal-inbox/correspondence-vocab` | session | internal |  |  | personal-inbox.routes.ts |

@@ -16,11 +16,13 @@ export const DOCUMENT_CONTENT_MAX_CHARS = 60_000;
 
 export const WORD_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const EXCEL_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const PDF_MIME_TYPE = 'application/pdf';
 
 /** Files whose text the app can read, by extension. */
 export const READABLE_DOCUMENT_TYPES: Readonly<Record<string, string>> = {
   docx: WORD_MIME_TYPE,
   xlsx: EXCEL_MIME_TYPE,
+  pdf: PDF_MIME_TYPE,
   txt: 'text/plain',
   md: 'text/markdown',
   csv: 'text/csv',

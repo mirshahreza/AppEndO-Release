@@ -14,7 +14,7 @@ import {
 import { buildAgentKit } from '../../../scripts/release-cut/agentKit';
 import { bundleDbRunner, bundleDbTask } from './artifact';
 import { readSteps, validateSteps } from './schemaSteps';
-import { CliError, GIT_MAX_BUFFER } from './util';
+import { CliError, GIT_MAX_BUFFER, readJsonFile, writeJsonFile } from './util';
 
 const TOOL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -54,6 +54,38 @@ export function latestTaggedVersion(tags: readonly string[]): string | null {
     }
   }
   return best ? best.join('.') : null;
+}
+
+/** The version the platform's own source carries, kept at the last published one. */
+const SOURCE_VERSIONS_FILE = 'scripts/release-cut/releaseCutVersions.json';
+
+export function readSourcePlatformVersion(root: string): string | null {
+  const version = readJsonFile<{ platform?: string }>(path.join(root, SOURCE_VERSIONS_FILE), {}).platform?.trim();
+  return version && /^\d+\.\d+\.\d+$/.test(version) ? version : null;
+}
+
+/**
+ * One version line for the tarball, the public source and the platform itself: the next patch after both
+ * the highest public tag and the number in the source. Package version ranges are checked against it.
+ */
+export function nextPlatformVersion(tags: readonly string[], sourceVersion: string | null): string {
+  return nextPatchVersion(sourceVersion ? [...tags, `v${sourceVersion}`] : tags);
+}
+
+/** Writes the version into the tree's own version files; returns the files changed. */
+export function stampPlatformVersion(root: string, version: string): string[] {
+  const changed: string[] = [];
+  const stamp = (rel: string, fields: Record<string, string>): void => {
+    const file = path.join(root, rel);
+    if (!fs.existsSync(file)) return;
+    const current = readJsonFile<Record<string, unknown>>(file, {});
+    if (Object.entries(fields).every(([key, value]) => current[key] === value)) return;
+    writeJsonFile(file, { ...current, ...fields });
+    changed.push(rel);
+  };
+  stamp(SOURCE_VERSIONS_FILE, { platform: version });
+  stamp('public/release-info.json', { platformVersion: version, releaseTag: `release/v${version}` });
+  return changed;
 }
 
 export function platformTarballName(version: string): string {

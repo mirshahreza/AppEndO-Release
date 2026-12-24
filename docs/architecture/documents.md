@@ -25,9 +25,12 @@ The text of a document is untrusted, like every operation result: after reading 
 |---|---|
 | Word (`docx`) | Text, headings and tables. Not: headers, footers, comments, deleted text, pictures |
 | Excel (`xlsx`) | Every visible sheet as a table, with the last computed values |
+| PDF | The text of its pages, line by line. Not: scanned pages, pictures, and files whose fonts do not name their letters |
 | `txt`, `md`, `csv` | As it is |
 
-Limits: 10 MB a file, 30 MB unpacked, 300,000 characters of text (the document then says its end is missing), 200 documents a user, 500 for the organization. **PDF and scanned files cannot be added yet**: there is no reader for their text on the server. A PDF attached to a chat message still goes to a model that can see. Word and Excel files attached to a chat message are read as text by the same reader, up to 60,000 characters.
+Limits: 10 MB a file, 30 MB unpacked, 300,000 characters of text (the document then says its end is missing), 200 documents a user, 500 for the organization. A PDF without any text (scanned) is refused with a message ([#303](https://github.com/mirshahreza/AppEndO-Platform/issues/303)); one with some scanned pages is kept without them. A PDF attached to a chat message still goes to a model that can see. Word and Excel files attached to a chat message are read as text by the same reader, up to 60,000 characters.
+
+**How a PDF is read** ([#303](https://github.com/mirshahreza/AppEndO-Platform/issues/303)): a PDF holds drawn glyphs, not sentences. `pdfText.ts` opens it with `unpdf` (PDF.js) in a thread of its own, one file at a time, with 30 seconds and 512 MB, and notes where every glyph lands; pictures are not unpacked. `pdfLayout.ts` makes lines from them: right-to-left order, joined shapes back to letters, ZWNJ, brackets, numbers and dates. The text PDF.js gives by itself is not used: it swaps the letters of "لا" in files made by Word and loses every ZWNJ. Known limits: a wide gap becomes ` | `, but narrow table columns are only apart by a space, and "شماره‌ی" may lose its ZWNJ (the search does not mind).
 
 ## Making a file
 
@@ -35,7 +38,7 @@ Limits: 10 MB a file, 30 MB unpacked, 300,000 characters of text (the document t
 
 - **Word** and **PDF**: headings, paragraphs, lists, tables, bold. Persian and Arabic run from right to left.
 - **Excel**: each table is a sheet. Plain numbers become numbers; codes with a leading zero stay text. No formulas: a value that starts with `=` stays text.
-- **PDF** is printed by Edge or Chrome on the server, because the PDF library cannot join Persian letters. Edge is part of Windows; on another server install one, or name it in `APPENDO_PDF_BROWSER`. Without it the operation says so and offers Word. The page holds only escaped text and may load nothing.
+- **PDF** is printed by Edge or Chrome on the server, because the PDF library cannot join Persian letters. Edge is part of Windows; on another server install one, or name it in `APPENDO_PDF_BROWSER`, with a font that has Persian letters. As root, Chrome runs without its sandbox, or it would not start. The public Docker image has no browser. Without it the operation says so and offers Word. The page holds only escaped text and may load nothing.
 
 ## Where users see it
 

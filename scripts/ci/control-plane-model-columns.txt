@@ -102,6 +102,7 @@ base_ai_mcp_clients.revoked_at NULL
 base_ai_mcp_clients.revoked_by_user_id NULL
 base_ai_scheduled_actions.action_key NOT NULL
 base_ai_scheduled_actions.audience NULL
+base_ai_scheduled_actions.calendar NULL
 base_ai_scheduled_actions.created_at NOT NULL
 base_ai_scheduled_actions.cron NULL
 base_ai_scheduled_actions.event_type NULL

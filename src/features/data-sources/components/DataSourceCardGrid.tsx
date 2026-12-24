@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDisplayDate } from '../../../core/culture/displayDate';
 import { Pencil, Trash2, Wifi } from 'lucide-react';
 import type { DataSourceRecord, DataSourceStatus } from '../../../shared/api/contracts/data-sources/types';
 import {
@@ -9,7 +10,6 @@ import {
 import { AppGridRowActions } from '../../../shared/ui/AppGridRowActions';
 import { BORDER_SUBTLE_CLASS, TEXT_MUTED_CLASS } from '../../../shared/ui/neutralTones';
 import {
-  formatCardDateTime,
   formatDataSourceActorLabel,
   getConnectionLabel,
 } from '../utils';
@@ -51,6 +51,7 @@ export const DataSourceCardGrid: React.FC<DataSourceCardGridProps> = ({
   onScroll,
 }) => {
   const t = useCultureT();
+  const displayDate = useDisplayDate();
 
   if (isLoading) {
     return (
@@ -83,7 +84,7 @@ export const DataSourceCardGrid: React.FC<DataSourceCardGridProps> = ({
     <div className="min-h-0 flex-1 overflow-auto" onScroll={onScroll}>
       <DevelopmentCatalogCardGrid density="informational">
         {items.map((item) => {
-          const updatedAtLabel = formatCardDateTime(item.updated_at, '');
+          const updatedAtLabel = displayDate.date(item.updated_at, '');
           const updatedByLabel = formatDataSourceActorLabel(item.updated_by, '');
           const updatedTitle = [item.updated_at, updatedByLabel].filter(Boolean).join(' · ');
 
@@ -119,11 +120,11 @@ export const DataSourceCardGrid: React.FC<DataSourceCardGridProps> = ({
 
               <p className="mt-2 text-xs font-medium text-slate-600">{item.type}</p>
 
-              <div className="mt-2 space-y-0.5 text-xs text-slate-400">
+              <div className="mt-2 space-y-0.5 text-xs text-slate-500">
                 <p title={`${item.created_at ?? ''} · ${formatDataSourceActorLabel(item.created_by)}`}>
                   <span className="font-semibold text-slate-500">{t('columns.common.created')}</span>
                   {' '}
-                  <bdi dir="ltr">{formatCardDateTime(item.created_at)}</bdi>
+                  <bdi dir="ltr">{displayDate.date(item.created_at)}</bdi>
                   {' '}
                   <span className="text-slate-300" aria-hidden="true">·</span>
                   {' '}

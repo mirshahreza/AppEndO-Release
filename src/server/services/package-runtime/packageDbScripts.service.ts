@@ -23,6 +23,12 @@ import {
   type PackageHidRewriteIndex,
 } from '../../../core/packages/packageSeedHidRewrite';
 import { calculateBaseInfoHierarchicalId } from '../../domain/base-info/baseInfoHid';
+import {
+  hashDbScript,
+  readDbScriptLedger,
+  recordDbScripts,
+  type PackageDbScriptLedgerEntry,
+} from '../../domain/package-domain/dbScriptLedgerRepository';
 import { SETTINGS_PATH } from '../../config/settingsFile';
 import { getDataSourcesFromSettings } from '../../db/dataSourcesStore';
 
@@ -252,18 +258,79 @@ async function executeSqlScript(
   }
 }
 
-export async function runPackageInstallDbScripts(
+type PackageDbScriptStep = { script: string; dataSourceId: string; rerunnable: boolean; label: 'Install' | 'Seed' };
+
+function listInstallSteps(
+  manifest: PackageManifest,
+  dataSourceId: string,
+  includeOptionalRecords: boolean,
+): PackageDbScriptStep[] {
+  return selectDbObjectsForRecordChoice(manifest.capabilities.db_objects, includeOptionalRecords).flatMap((obj) => {
+    const common = {
+      dataSourceId: obj.targetDataSource?.trim() || dataSourceId,
+      rerunnable: obj.rerunnable === true,
+    };
+    return [
+      { ...common, script: obj.installScript, label: 'Install' as const },
+      ...(obj.seedScript ? [{ ...common, script: obj.seedScript, label: 'Seed' as const }] : []),
+    ];
+  });
+}
+
+/**
+ * Records this version's scripts as already in the database, without running them. Marked `assumed`,
+ * so a script the package calls rerunnable still runs at the next update.
+ */
+export function assumePackageDbScripts(
   packageId: string,
   version: string,
   manifest: PackageManifest,
   targetDataSource: string,
   recordChoice: PackageDbScriptRecordChoice = {},
-): Promise<PluginDbScriptResult> {
-  const dbObjects = selectDbObjectsForRecordChoice(
-    manifest.capabilities.db_objects,
+): void {
+  const steps = listInstallSteps(
+    manifest,
+    resolveTargetDataSourceId(targetDataSource),
     recordChoice.includeOptionalRecords !== false,
   );
-  if (dbObjects.length === 0) {
+  if (steps.length === 0) return;
+  const packageFiles = openPackageFiles(packageId, version);
+  recordDbScripts(packageId, steps.flatMap(({ script, dataSourceId }) => {
+    const sql = packageFiles?.readText(script);
+    return sql ? [{ dataSourceId, script, sha256: hashDbScript(sql), assumed: true as const }] : [];
+  }));
+}
+
+/**
+ * `run`: not in this database yet. `done`: it is. `changed`: the database has an earlier text of the
+ * script, and the package does not say it is safe to run again.
+ */
+function planUpdateStep(
+  step: PackageDbScriptStep,
+  sha256: string,
+  ledger: readonly PackageDbScriptLedgerEntry[],
+): 'run' | 'done' | 'changed' {
+  const known = ledger.find((entry) => entry.script === step.script && entry.dataSourceId === step.dataSourceId);
+  if (!known) return 'run';
+  if (known.sha256 === sha256 && !(known.assumed && step.rerunnable)) return 'done';
+  return step.rerunnable ? 'run' : 'changed';
+}
+
+/**
+ * Runs the package's install and seed scripts and records each one that ran. In `update` mode only the
+ * scripts this database does not have run; `changedScripts` names the ones left out although their
+ * text changed.
+ */
+export async function runPackageInstallDbScripts(
+  packageId: string,
+  version: string,
+  manifest: PackageManifest,
+  targetDataSource: string,
+  recordChoice: PackageDbScriptRecordChoice & { mode?: 'install' | 'update' } = {},
+): Promise<PluginDbScriptResult & { changedScripts?: string[] }> {
+  const dataSourceId = resolveTargetDataSourceId(targetDataSource);
+  const steps = listInstallSteps(manifest, dataSourceId, recordChoice.includeOptionalRecords !== false);
+  if (steps.length === 0) {
     return { ok: true, executedScripts: [] };
   }
 
@@ -272,43 +339,33 @@ export async function runPackageInstallDbScripts(
     return { ok: false, error: `Artifact for package "${packageId}"@${version} was not found.` };
   }
 
-  const dataSourceId = resolveTargetDataSourceId(targetDataSource);
+  const ledger = recordChoice.mode === 'update' ? readDbScriptLedger(packageId) ?? [] : [];
   const blobs = loadPackageBlobs(packageFiles);
   const hidMap = await planHidMapForDestination(loadHidRewriteIndex(packageFiles), dataSourceId);
   const executedScripts: string[] = [];
+  const changedScripts: string[] = [];
   const details: string[] = [];
 
-  for (const obj of dbObjects) {
-    const objDataSource = obj.targetDataSource?.trim() || dataSourceId;
-    const installSql = packageFiles.readText(obj.installScript);
-    if (!installSql) {
-      details.push(`Install script "${obj.installScript}" is missing from artifact.`);
+  for (const step of steps) {
+    const sql = packageFiles.readText(step.script);
+    if (!sql) {
+      details.push(`${step.label} script "${step.script}" is missing from artifact.`);
       break;
     }
+
+    const sha256 = hashDbScript(sql);
+    const plan = planUpdateStep(step, sha256, ledger);
+    if (plan === 'changed') changedScripts.push(step.script);
+    if (plan !== 'run') continue;
 
     try {
-      await executeSqlScript(installSql, objDataSource, blobs, hidMap);
-      executedScripts.push(obj.installScript);
+      await executeSqlScript(sql, step.dataSourceId, blobs, hidMap);
+      executedScripts.push(step.script);
+      recordDbScripts(packageId, [{ dataSourceId: step.dataSourceId, script: step.script, sha256 }]);
     } catch (error: unknown) {
-      details.push(`Install script "${obj.installScript}" failed.`);
+      details.push(`${step.label} script "${step.script}" failed.`);
       details.push(...collectSqlFailureLines(error));
       break;
-    }
-
-    if (obj.seedScript) {
-      const seedSql = packageFiles.readText(obj.seedScript);
-      if (!seedSql) {
-        details.push(`Seed script "${obj.seedScript}" is missing from artifact.`);
-        break;
-      }
-      try {
-        await executeSqlScript(seedSql, objDataSource, blobs, hidMap);
-        executedScripts.push(obj.seedScript);
-      } catch (error: unknown) {
-        details.push(`Seed script "${obj.seedScript}" failed.`);
-        details.push(...collectSqlFailureLines(error));
-        break;
-      }
     }
   }
 
@@ -321,7 +378,7 @@ export async function runPackageInstallDbScripts(
     };
   }
 
-  return { ok: true, executedScripts };
+  return { ok: true, executedScripts, ...(changedScripts.length > 0 ? { changedScripts } : {}) };
 }
 
 export async function runPluginUninstallDbScripts(

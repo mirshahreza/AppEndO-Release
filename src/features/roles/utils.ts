@@ -1,7 +1,3 @@
-import { formatDisplayDateYmd } from '../../shared/lib/gridDateFormat';
-
-const formatDateYmd = (value: string) => formatDisplayDateYmd(value);
-
 export const getMutationError = (
   data: { success?: boolean; error?: string },
   fallback: string,

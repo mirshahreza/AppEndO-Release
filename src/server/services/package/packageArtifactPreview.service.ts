@@ -59,13 +59,14 @@ function buildPluginInstallPreview(
   manifest: AnyPackageManifest,
   readEntry: (entry: string) => string | null,
   options: InstallPackageOptions = {},
+  planned?: ReadonlyMap<string, string>,
 ): PackageInstallPreview {
   const registry = createPackageRegistryService();
   const dependency = createPackageDependencyService();
   const registryManifest = manifestForRegistry(manifest);
   const targetDataSource = options.targetDataSource?.trim() || 'default';
 
-  const dependencyFailure = dependency.checkInstallDependencies(packageId, registryManifest);
+  const dependencyFailure = dependency.checkInstallDependencies(packageId, registryManifest, planned);
   const candidate = registry.buildCandidateRegistry(
     packageId,
     registryManifest,
@@ -129,7 +130,7 @@ export function previewPluginInstall(
       version: selected.version,
       targetDataSource: request.targetDataSource,
       overridePolicy: request.overridePolicy,
-    }),
+    }, new Map(Object.entries(request.plannedPackages ?? {}))),
   };
 }
 

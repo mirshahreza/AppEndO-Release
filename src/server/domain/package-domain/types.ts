@@ -31,14 +31,27 @@ export type PackageLifecycleResult =
       idempotent: boolean;
       operation: PluginLifecycleOperation;
       details?: string[];
+      /** Scripts whose text changed in this version but were not run: the package does not mark them rerunnable. */
+      changedDbScripts?: string[];
     }
   | {
       success: false;
       error: string;
       code: LifecycleStatusCode;
       details?: string[];
+      /** A failed update put this earlier version back; null when putting it back failed too. */
+      restoredVersion?: string | null;
       operation: PluginLifecycleOperation;
     };
+
+/**
+ * What an install does with the package's database scripts:
+ * - `install`: run them all (a first install).
+ * - `update`: run only those this database does not have yet (see dbScriptLedgerRepository).
+ * - `adopt`: run none; the database already has them (repack on its own node, product deploys).
+ * - `skip`: run none and record nothing (repair, going back to an earlier version).
+ */
+export type PackageDbScriptMode = 'install' | 'update' | 'adopt' | 'skip';
 
 export interface InstallPackageOptions {
   version?: string;
@@ -51,14 +64,16 @@ export interface InstallPackageOptions {
   };
   /** Apply optional seed db_objects (initial records). Defaults to true. */
   installOptionalRecords?: boolean;
-  /** Skip required/optional install SQL (reinstall keeps DB; refresh runtime only). */
-  skipInstallDbScripts?: boolean;
+  /** Install defaults to `install`; reinstall to `update` for a newer version and `skip` otherwise. */
+  dbScripts?: PackageDbScriptMode;
 }
 
 import type { PackageUninstallRemoveScope } from '../../../shared/api/contracts/package/uninstall';
 
 export interface UninstallPluginOptions {
   removeScope?: PackageUninstallRemoveScope;
+  /** Another version takes its place right away, so packages that need this one do not stop it. */
+  replacing?: boolean;
 }
 
 export interface RetainedPackageArtifactsV1 {

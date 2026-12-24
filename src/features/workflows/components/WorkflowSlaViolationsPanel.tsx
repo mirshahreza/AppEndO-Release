@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useDisplayDate } from '../../../core/culture/displayDate';
 import { Clock, Loader2, RefreshCw } from 'lucide-react';
 import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { formatDeleteErrorMessage } from '../../../shared/api/mutationErrorMessage';
@@ -13,14 +14,11 @@ import {
   TEXT_STRONG_CLASS,
 } from '../../../shared/ui/neutralTones';
 import { workflowRuntimeApi } from '../api/workflowRuntimeApi';
-import { formatDisplayDateYmd } from '../../../shared/lib/gridDateFormat';
 import type { WorkItemSlaViolation } from '../types';
 
 const PANEL_BOUNDS = { minWidth: 420, maxWidth: 760, minHeight: 360, maximizeInset: 24 };
 
 /** Isolated, so the year-month-day order survives inside right-to-left text. */
-const formatDate = (value: string | null): string => `\u2066${formatDisplayDateYmd(value, '—')}\u2069`;
-
 const formatDuration = (ms: number, locale: string | undefined): string => {
   const unit = (value: number, name: 'day' | 'hour' | 'minute') => (
     value.toLocaleString(locale, { style: 'unit', unit: name, unitDisplay: 'long' })
@@ -46,6 +44,7 @@ export const WorkflowSlaViolationsPanel: React.FC<{
   onClose: () => void;
 }> = ({ open, onClose }) => {
   const t = useOptionalCultureT();
+  const displayDate = useDisplayDate();
   const locale = useOptionalCulture()?.locale;
   const [items, setItems] = useState<WorkItemSlaViolation[]>([]);
   const [loading, setLoading] = useState(false);
@@ -123,9 +122,9 @@ export const WorkflowSlaViolationsPanel: React.FC<{
                 </div>
                 <div className={`flex flex-wrap gap-x-3 gap-y-0.5 text-xs ${TEXT_MUTED_CLASS}`}>
                   <span>{interpolateOperationsTemplate(t('workflows.sla.lateBy'), { duration: formatDuration(item.overdueMs, locale) })}</span>
-                  <span>{interpolateOperationsTemplate(t('workflows.sla.due'), { date: formatDate(item.dueAt) })}</span>
+                  <span>{interpolateOperationsTemplate(t('workflows.sla.due'), { date: `\u2066${displayDate.date(item.dueAt)}\u2069` })}</span>
                   {item.completedAt ? (
-                    <span>{interpolateOperationsTemplate(t('workflows.sla.completed'), { date: formatDate(item.completedAt) })}</span>
+                    <span>{interpolateOperationsTemplate(t('workflows.sla.completed'), { date: `\u2066${displayDate.date(item.completedAt)}\u2069` })}</span>
                   ) : null}
                   <span>{typeLabel(item.workItemType)}</span>
                   <span>{interpolateOperationsTemplate(t('workflows.dossier.runNumber'), { id: item.workflowInstanceId })}</span>

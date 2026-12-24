@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { DisplayDate } from '../../../core/culture/displayDate';
 import { Ban, RotateCw } from 'lucide-react';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
@@ -53,7 +54,7 @@ export const MyGrantsList: React.FC = () => {
                 <p className="break-words text-sm font-semibold" dir="auto">{grant.title}</p>
                 <p className={cn('mb-1', TEXT_MUTED_CLASS)}>
                   <span className={STATUS_CLASS[grant.status]}>{t(`endo.grants.status.${grant.status}`)}</span>
-                  {' · '}{t('endo.grants.until')}{' '}<bdi dir="ltr">{grant.expiresAt.slice(0, 10)}</bdi>
+                  {' · '}{t('endo.grants.until')}{' '}<DisplayDate value={grant.expiresAt} />
                 </p>
                 {grant.hasChanged && grant.status !== 'revoked' ? <p className="mb-1 text-amber-700">{t('endo.grants.hasChanged')}</p> : null}
                 <GrantOperationsList operations={grant.operations} />

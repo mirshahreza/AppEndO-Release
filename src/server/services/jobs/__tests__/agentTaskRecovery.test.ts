@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const m = vi.hoisted(() => ({
   list: vi.fn(), fail: vi.fn(async () => undefined), complete: vi.fn(async () => undefined), run: vi.fn(), notify: vi.fn(async () => undefined),
 }));
+// No culture kept for anyone: the application's default.
+vi.mock('../../../domain/attributes/valueRepository', () => ({ listUserAttributeRows: async () => [], upsertUserAttributeValue: vi.fn() }));
 vi.mock('../../../domain/jobs/jobRepository', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../domain/jobs/jobRepository')>()),
   listRunningAgentTaskJobs: m.list, failJob: m.fail, completeJob: m.complete,

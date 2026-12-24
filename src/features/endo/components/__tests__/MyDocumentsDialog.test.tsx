@@ -51,7 +51,7 @@ describe('MyDocumentsDialog', () => {
     upload.mockRejectedValueOnce(new UploadError(422));
     render(<MyDocumentsDialog open isAdmin={false} onClose={vi.fn()} />);
     const file = new File(['x'], 'a.docx');
-    fireEvent.change(fileFields()[0]!, { target: { files: [new File(['x'], 'a.pdf')] } });
+    fireEvent.change(fileFields()[0]!, { target: { files: [new File(['x'], 'a.png')] } });
     expect(screen.getByRole('alert').textContent).toBe('endo.documents.rejected');
     expect(upload).not.toHaveBeenCalled();
     fireEvent.change(fileFields()[0]!, { target: { files: [file] } });

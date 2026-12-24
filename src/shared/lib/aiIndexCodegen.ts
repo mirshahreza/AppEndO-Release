@@ -61,6 +61,7 @@ export const PAGE_KEY_TO_FEATURE: Record<string, string> = {
   'platform-portals': 'platform-portals',
   'platform-navigations': 'platform-navigations',
   'package-manager': 'packages',
+  'package-market': 'packages',
   libraries: 'libraries',
   'base-components': 'base-components',
   'vertical-identity-components': 'vertical-identity-components',
@@ -97,6 +98,7 @@ const LOADER_REF_TO_FEATURE_PAGE: Record<string, string> = {
   'core:Roles': 'src/features/roles/RolesPage.tsx',
   'core:ComponentDesigner': 'src/features/component-designer/ComponentDesignerPage.tsx',
   'core:PackageManager': 'src/features/packages/PackageManagerPage.tsx',
+  'core:PackageMarket': 'src/features/packages/PackageMarketPage.tsx',
   'core:Libraries': 'src/features/libraries/LibrariesPage.tsx',
   'core:BaseComponents': 'src/features/base-components/BaseComponentsPage.tsx',
   'core:Appearance': 'src/features/appearance/AppearancePage.tsx',
@@ -176,6 +178,12 @@ const PAGE_API_MAP: Record<string, PageApiEntry> = {
     apiPrefixes: ['/api/packages', '/api/package'],
     contracts: 'src/shared/api/contracts/package/',
     services: ['src/server/services/package/', 'src/server/services/package-runtime/'],
+  },
+  'package-market': {
+    routes: ['src/server/routes/packages.routes.ts', 'src/server/routes/package-market.routes.ts'],
+    apiPrefixes: ['/api/packages/market', '/api/package-market'],
+    contracts: 'src/shared/api/contracts/package-market/',
+    services: ['src/server/services/package-market/', 'src/server/services/package-updates/'],
   },
   libraries: {
     routes: ['src/server/routes/libraries.routes.ts'],

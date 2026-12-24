@@ -1,4 +1,5 @@
 import React from 'react';
+import { DisplayDate } from '../../core/culture/displayDate';
 import { useQuery } from '@tanstack/react-query';
 import { Link2 } from 'lucide-react';
 import { apiGet } from '../../shared/api/client';
@@ -59,7 +60,7 @@ export const ProfileLinkedIdentities: React.FC<Props> = ({ enabled }) => {
               <p className="text-xs text-emerald-700">{identity.providerKind}</p>
             </div>
             <p className="shrink-0 text-xs text-slate-400">
-              {identity.linkedAt.slice(0, 10)}
+              <DisplayDate value={identity.linkedAt} />
             </p>
           </li>
         ))}

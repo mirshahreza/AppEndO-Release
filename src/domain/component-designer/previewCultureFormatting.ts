@@ -1,5 +1,5 @@
 import type { CultureCalendarId } from '../../shared/api/contracts/systemExtensions/types';
-import { formatDisplayDateYmd } from '../../shared/lib/gridDateFormat';
+import { formatGridDateForCalendar } from '../../shared/lib/gridDateFormat';
 import type { DesignerNode } from './types';
 import { getNodePaletteItemId } from './runtimeShared';
 
@@ -42,7 +42,7 @@ export const formatPreviewCultureScalar = (
   }
 
   if (fieldKind === 'date' || (fieldKind === 'text' && looksLikeIsoDateValue(value))) {
-    return formatDisplayDateYmd(String(value));
+    return formatGridDateForCalendar(String(value), options.calendar);
   }
 
   if (typeof value === 'string') {

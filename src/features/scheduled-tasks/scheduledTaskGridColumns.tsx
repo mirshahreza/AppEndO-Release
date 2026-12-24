@@ -1,11 +1,11 @@
 import React from 'react';
+import { DisplayDate } from '../../core/culture/displayDate';
 import { Check, Loader2, Pencil, Play, Trash2, X } from 'lucide-react';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { columnCommonKey } from '../../core/culture/translations/cultureKeyHelpers';
 import type { AppTableGridColumnDef } from '../../shared/lib/appTableGridQuery';
 import { ActionTooltip } from '../../shared/ui/ActionTooltip';
 import type { ScheduledTaskGridRow } from '../../shared/api/contracts/scheduler/types';
-import { formatDisplayDateYmd } from '../../shared/lib/gridDateFormat';
 import {
   ACTION_BUTTON_BASE_CLASS,
   ACTION_COLUMN_WIDTH,
@@ -13,7 +13,7 @@ import {
 
 const formatDateTime = (value: string | null) => {
   if (!value) return <span className="text-slate-300">-</span>;
-  return <span className="font-mono text-slate-600">{formatDisplayDateYmd(value)}</span>;
+  return <span className="font-mono text-slate-600"><DisplayDate value={value} /></span>;
 };
 
 type ScheduledTaskGridActions = {

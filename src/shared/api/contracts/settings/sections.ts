@@ -7,6 +7,7 @@ export const APP_SETTINGS_SECTION_KEYS = [
   'auth',
   'pwa',
   'logging',
+  'updates',
 ] as const;
 
 export type AppSettingsSectionKey = typeof APP_SETTINGS_SECTION_KEYS[number];
@@ -63,6 +64,8 @@ const SECTION_FIELD_MAP: Record<AppSettingsSectionKey, readonly string[]> = {
   auth: AUTH_FIELDS,
   pwa: ['pwa'],
   logging: ['methodConfigs'],
+  // Saved and checked by PUT /api/packages/updates/settings; parsePackageCatalogSettings supplies the default.
+  updates: ['packageCatalog'],
 };
 
 function pickSectionFields(

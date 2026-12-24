@@ -105,6 +105,46 @@ const runLoop = async (
   return { ...harness, deltas, result };
 };
 
+/** Connects, sends `text` if any, and then says nothing until the call is cut off. */
+const silentModel = (text = '') => new MockLanguageModelV4({
+  doStream: async ({ abortSignal }: { abortSignal?: AbortSignal }) => ({
+    stream: new ReadableStream({
+      start(controller) {
+        controller.enqueue({ type: 'stream-start', warnings: [] });
+        if (text) {
+          controller.enqueue({ type: 'text-start', id: 't' });
+          controller.enqueue({ type: 'text-delta', id: 't', delta: text });
+        }
+        abortSignal?.addEventListener('abort', () => controller.error(abortSignal.reason));
+      },
+    }),
+  }) as never,
+});
+
+describe('#203 a model that does not answer', () => {
+  it.each(['', 'Half an ans'])('fails the tool loop at the time limit, so the fallback model can go on (text so far: "%s")', async (text) => {
+    const chat = createAiSdkChat({ model: silentModel(text), turnTag: 'openai.responses', toolCallTimeoutMs: 30 });
+    let steps = 0;
+    await expect(chat.runToolLoop({
+      tools,
+      prepareStep: async () => { steps += 1; return { systemContext: 's', messages: [{ role: 'user', content: 'go' }] }; },
+      needsApproval: async () => false,
+      runApprovedCall: async () => '',
+      handleTurn: async () => ({ toolResults: new Map(), continueLoop: false }),
+      storeTurnContent: () => undefined,
+      onTextDelta: () => undefined,
+    })).rejects.toThrow(/^The model did not answer within/);
+    expect(steps).toBe(1);
+  });
+
+  it('fails the other streamed calls too', async () => {
+    const chat = createAiSdkChat({ model: silentModel('Half'), turnTag: 'openai.responses', timeoutMs: 30 });
+    const go = [{ role: 'user' as const, content: 'go' }];
+    await expect(chat.streamChat(go, undefined, () => undefined)).rejects.toThrow(/timeout|cut off/i);
+    await expect(chat.chatWithToolsStream(go, tools, undefined, () => undefined)).rejects.toThrow(/timeout|cut off/i);
+  });
+});
+
 describe('#31 AI SDK tool loop', () => {
   it('runs steps until a text answer, sending the orchestrator\'s own system prompt and messages each step', async () => {
     const model = scriptedModel([

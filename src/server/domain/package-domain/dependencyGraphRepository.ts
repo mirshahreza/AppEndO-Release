@@ -31,6 +31,15 @@ export function getInstalledDependencyInputs(): InstalledPluginDependencyInput[]
 }
 
 export function detectReverseDependencies(packageId: string, installedVersion: string): string[] {
+  return listDependents(packageId, (range) => satisfiesVersionRange(installedVersion, range));
+}
+
+/** Installed packages that would stop working with this version of the package. */
+export function detectDependentsRefusing(packageId: string, nextVersion: string): string[] {
+  return listDependents(packageId, (range) => !satisfiesVersionRange(nextVersion, range));
+}
+
+function listDependents(packageId: string, matches: (versionRange: string | undefined) => boolean): string[] {
   const blockers: string[] = [];
   const installed = getInstalledVersionsMap();
 
@@ -42,7 +51,7 @@ export function detectReverseDependencies(packageId: string, installedVersion: s
     if (!manifest) continue;
     for (const dep of manifest.dependencies ?? []) {
       if (dep.packageId !== packageId) continue;
-      if (satisfiesVersionRange(installedVersion, dep.versionRange)) {
+      if (matches(dep.versionRange)) {
         blockers.push(ownerPackageId);
       }
     }

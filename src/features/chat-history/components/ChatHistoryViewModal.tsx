@@ -1,4 +1,5 @@
 import React, { useMemo, useRef } from 'react';
+import { DisplayDate } from '../../../core/culture/displayDate';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Loader2, MessageSquare, X } from 'lucide-react';
 import { useOptionalCulture, useOptionalCultureT } from '../../../core/culture/CultureContext';
@@ -11,7 +12,6 @@ import { ChatMessageAttachments } from '../../../shared/ui/ChatMessageAttachment
 import { ChatMessageContent } from '../../../shared/ui/ChatMessageContent';
 import { collectChatImageGallery } from '../../../shared/ui/chatImageGallery';
 import { interpolateOperationsTemplate } from '../../../shared/operations/operationsI18n';
-import { formatDateYmd } from '../utils';
 import {
   BORDER_DEFAULT_CLASS,
   TEXT_DEFAULT_CLASS,
@@ -180,8 +180,8 @@ export const ChatHistoryViewModal: React.FC<ChatHistoryViewModalProps> = ({
                 output: session.totalOutputTokens.toLocaleString(locale),
               })}
             </MetaItem>
-            <MetaItem label={t('columns.common.created')}>{formatDateYmd(session.createdAt)}</MetaItem>
-            <MetaItem label={t('columns.common.updated')}>{formatDateYmd(session.updatedAt)}</MetaItem>
+            <MetaItem label={t('columns.common.created')}><DisplayDate value={session.createdAt} /></MetaItem>
+            <MetaItem label={t('columns.common.updated')}><DisplayDate value={session.updatedAt} /></MetaItem>
             {session.userDeleted ? (
               <div className="font-semibold text-amber-700">{t('columns.common.userDeleted')}</div>
             ) : null}

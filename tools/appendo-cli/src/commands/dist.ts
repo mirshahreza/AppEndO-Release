@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { CliError, flagString, type Args } from '../util';
+import { stampPlatformVersion } from '../publishPlatform';
 import { deployFromDistOrSsh } from '../distDeploy';
 import {
   PUBLIC_EXPORT_DEFAULT_BRANCH,
@@ -131,6 +132,8 @@ export function exportPublicCommand(
   const files = listSourceFiles(sourceDir);
   fs.rmSync(destDir, { recursive: true, force: true });
   const staged = stagePublicExport(files, destDir);
+  const platformVersion = flagString(args, 'platform-version');
+  if (platformVersion) stampPlatformVersion(destDir, platformVersion);
   const sha = releaseSha || sourceRevision(sourceDir);
   log(`Public tree: ${staged.copied.length} file(s), skipped ${staged.skipped.length}.`);
   log(`Source revision: ${sha}`);

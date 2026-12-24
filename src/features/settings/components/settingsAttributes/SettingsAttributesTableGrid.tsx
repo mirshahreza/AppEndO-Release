@@ -1,4 +1,5 @@
 import { EMPTY_DATE_TEXT } from '../../../../shared/lib/gridDateFormat';
+import { DisplayDate } from '../../../../core/culture/displayDate';
 import React, { useState } from 'react';
 import { Check, GripVertical, Pencil, Trash2, X } from 'lucide-react';
 import { ActionTooltip } from '../../../../shared/ui/ActionTooltip';
@@ -21,7 +22,7 @@ import {
   ACTION_COLUMN_WIDTH,
 } from './constants';
 import { getSettingsTypographyForAttributeScope } from '../../settingsSectionTypography';
-import { displayLabel, displaySource, formatDateYmd } from './utils';
+import { displayLabel, displaySource } from './utils';
 
 type ReorderDropPosition = 'before' | 'after';
 
@@ -330,10 +331,10 @@ export const SettingsAttributesTableGrid: React.FC<SettingsAttributesTableGridPr
                     )}
                   </td>
                   <td className={cn(BODY_CELL_CLASS, 'text-center text-slate-400 font-mono tabular-nums')}>
-                    {record.created_at ? formatDateYmd(record.created_at) : EMPTY_DATE_TEXT}
+                    <DisplayDate value={record.created_at} />
                   </td>
                   <td className={cn(BODY_CELL_CLASS, 'text-center text-slate-400 font-mono tabular-nums')}>
-                    {record.updated_at ? formatDateYmd(record.updated_at) : EMPTY_DATE_TEXT}
+                    <DisplayDate value={record.updated_at} />
                   </td>
                   <td
                     className={cn(BODY_CELL_CLASS, 'text-end')}

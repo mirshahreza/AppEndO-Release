@@ -31,6 +31,7 @@ import {
   withChatAgent,
   type AgentRunStreamItem,
 } from '../services/ai/agentRuns';
+import { rememberUserCulture } from '../services/culture/userCulture.service';
 import { resolveRunCultureContext } from '../../core/ai/agent/runCultureContext';
 import { driveAgentRun } from '../services/ai/agentRunDriver';
 import { AgentStoppedError, agentStoppedText, assertAgentMayWork } from '../services/ai/agentStopGate';
@@ -252,6 +253,7 @@ export class AiController {
         return;
       }
     }
+    void rememberUserCulture(Number(actor.userId), req.body?.cultureId);
     let run: Awaited<ReturnType<typeof startAgentRun>>;
     // #31 decision 26 — from the portal the chat comes from, never from a flag in the body.
     let audience = resolveRequestAssistantAudience(req);

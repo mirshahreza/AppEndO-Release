@@ -1,7 +1,7 @@
 # Codebase Index (AI Navigation)
 
 > **Generated** — do not edit tables by hand. Regenerate: `npm run codegen:ai-index`
-> **Source:** `src/config/platform-registry/navigation/studio.json` · 2026-12-23T06:52:35.349Z
+> **Source:** `src/config/platform-registry/navigation/studio.json` · 2026-12-23T19:29:05.361Z
 
 This map answers **where things live**. Constraints: `AGENTS.md` + one `docs/standards/` shard (`docs/standards/INDEX.md`). Human-only bulk docs: `docs/archive/` (AI-index excluded).
 
@@ -50,6 +50,7 @@ See [`docs/architecture/experience-routing.md`](../architecture/experience-routi
 | `jobs` | Background Tasks | `src/features/jobs/` | /api/jobs | `JobsWorkspace` |
 | `libraries` | Libraries | `src/features/libraries/` | /api/libraries | `LibrariesWorkspace` |
 | `package-manager` | Package Manager | `src/features/packages/` | /api/packages, /api/package | `PackagesWorkspace` |
+| `package-market` | Marketplace | `src/features/packages/` | /api/packages/market, /api/package-market | `PackagesWorkspace` |
 | `page-comments` | Page comments | `—` | — | `—` |
 | `platform-portals` | Portals | `src/features/platform-portals/` | /api/platform | `PortalsPageView` |
 | `server-functions` | Server Functions | `src/features/server-functions/` | /api/core/server-functions, /api/functions | `ServerFunctionsWorkspace` |

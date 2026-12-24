@@ -44,7 +44,7 @@ const HEROUI_FOCUS_CLIP_CLASS = '!outline-none !ring-0 !ring-offset-0 !shadow-no
 
 const DESIGNER_DATE_PICKER_NAV_BUTTON_CLASS = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 data-[disabled=true]:cursor-not-allowed data-[disabled=true]:opacity-40';
 const DESIGNER_DATE_PICKER_POPOVER_CLASS = 'w-fit max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white p-0 shadow-lg';
-const DESIGNER_DATE_PICKER_SEGMENT_CLASS = 'rounded px-0.5 tabular-nums text-slate-800 outline-none focus:bg-indigo-50 focus:text-indigo-700 data-[placeholder=true]:text-slate-400';
+const DESIGNER_DATE_PICKER_SEGMENT_CLASS = 'rounded px-0.5 tabular-nums text-slate-800 outline-none focus:bg-indigo-50 focus:text-indigo-700 data-[placeholder=true]:text-slate-500';
 const DESIGNER_DATE_PICKER_TIME_GROUP_CLASS = 'inline-flex min-w-[7.5rem] items-center rounded-[6px] border border-slate-300 bg-white px-2 py-1 tabular-nums';
 const DESIGNER_DATE_PICKER_CALENDAR_WIDTH_CLASS = 'w-[16rem] max-w-full';
 

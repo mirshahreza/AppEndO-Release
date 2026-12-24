@@ -54,6 +54,7 @@ export const PLATFORM_BUILTIN_PAGE_KEY_EXACT = [
   'organization-chart',
   'page-comments',
   'package-manager',
+  'package-market',
   'previewbug',
   'server-functions',
   'sources',

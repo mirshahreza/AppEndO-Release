@@ -1,5 +1,6 @@
 import type { AnyPackageManifest } from '../../../core/packages/PackageManifestValidator';
 import { isVerticalAppManifest } from '../../../core/packages/PackageManifestValidator';
+import { removeDbScriptLedger } from '../../domain/package-domain/dbScriptLedgerRepository';
 import { removeObjectRegistry } from '../../domain/package-domain/objectRegistryRepository';
 import { uninstallPackageCultureKeys } from '../package/packageCultureKeysInstall.service';
 import { removePluginApiRuntime } from './packageApiRuntime.service';
@@ -20,7 +21,8 @@ import type { PluginObjectRegistry } from '../../domain/package-domain/types';
 export type ExtensionInstallProgress = {
   includeOptionalRecords: boolean;
   runtimeExtracted: boolean;
-  dbInstallAttempted: boolean;
+  /** This attempt created the package's tables, so undoing it may drop them. Never set for an update. */
+  dbCreated: boolean;
   createdEdge: PackageEdgeDataCreatedIds;
   recordPolicies: { policies: string[]; bindings: string[] };
   querySurfaces: { bindings: string[] };
@@ -35,7 +37,7 @@ export function emptyExtensionInstallProgress(
   return {
     includeOptionalRecords,
     runtimeExtracted: false,
-    dbInstallAttempted: false,
+    dbCreated: false,
     createdEdge: { models: [], apis: [], studioMeta: [] },
     recordPolicies: { policies: [], bindings: [] },
     querySurfaces: { bindings: [] },
@@ -84,7 +86,7 @@ export async function rollbackFailedExtensionInstall(input: {
   await ignoreRollbackError(() => uninstallPackageQuerySurfaceData(progress.querySurfaces));
   await ignoreRollbackError(() => uninstallCreatedPackageEdgeData(progress.createdEdge));
 
-  if (progress.dbInstallAttempted && manifest && !isVerticalAppManifest(manifest)) {
+  if (progress.dbCreated && manifest && !isVerticalAppManifest(manifest)) {
     await ignoreRollbackError(() => runPluginUninstallDbScripts(
       packageId,
       version,
@@ -92,6 +94,7 @@ export async function rollbackFailedExtensionInstall(input: {
       targetDataSource,
       { includeOptionalRecords: progress.includeOptionalRecords },
     ));
+    await ignoreRollbackError(() => removeDbScriptLedger(packageId));
   }
 
   if (progress.registryCommitted) {

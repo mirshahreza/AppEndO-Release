@@ -41,9 +41,9 @@ export const denyOverdueApprovals = async (now: Date = new Date()): Promise<numb
     await notify({
       userId: run.userId,
       // eslint-disable-next-line no-await-in-loop
-      title: await agentNotice('noAnswer', { hours: BACKGROUND_APPROVAL_DEADLINE_HOURS, title: saved.agentTask?.title ?? saved.agentTask?.taskId ?? run.runId }),
+      title: await agentNotice(run.userId, 'noAnswer', { hours: BACKGROUND_APPROVAL_DEADLINE_HOURS, title: saved.agentTask?.title ?? saved.agentTask?.taskId ?? run.runId }),
       // eslint-disable-next-line no-await-in-loop
-      body: await agentNotice('noAnswer.body'),
+      body: await agentNotice(run.userId, 'noAnswer.body'),
       severity: 'warning',
       eventType: 'agent_task',
       metadata: { runId: run.runId },
@@ -59,9 +59,9 @@ export const remindEndingGrants = async (now: Date = new Date()): Promise<number
     await notify({
       userId: grant.ownerUserId,
       // eslint-disable-next-line no-await-in-loop
-      title: await agentNotice('grantEnds', { title: grant.title }),
+      title: await agentNotice(grant.ownerUserId, 'grantEnds', { title: grant.title }),
       // eslint-disable-next-line no-await-in-loop
-      body: await agentNotice('grantEnds.body', { date: grant.expiresAt.slice(0, 10) }),
+      body: await agentNotice(grant.ownerUserId, 'grantEnds.body', { date: grant.expiresAt.slice(0, 10) }),
       severity: 'warning',
       eventType: 'agent_grant',
       metadata: { grantId: grant.id },

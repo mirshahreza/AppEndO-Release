@@ -190,6 +190,7 @@ describe('package sync', () => {
       { positional: [], flags: { 'dry-run': true, main: true, 'confirm-main': true } },
       {
         repoRoot: repo,
+        releaseTags: async () => ['v0.0.24'],
         log: (line) => lines.push(line),
         remoteUrl: (remote) => {
           seen.push(remote);
@@ -238,6 +239,7 @@ describe('package sync', () => {
       { positional: [], flags: { 'dry-run': true, 'confirm-main': true } },
       {
         repoRoot: repo,
+        releaseTags: async () => ['v0.0.24'],
         log: (line) => lines.push(line),
         remoteUrl: () => path.join(root, 'missing.git'),
         packages: [{
@@ -293,6 +295,7 @@ describe('package sync', () => {
       { positional: ['shop'], flags: { 'initial-setup': true, main: true } },
       {
         repoRoot: repo,
+        releaseTags: async () => ['v0.0.24'],
         log: () => undefined,
         remoteUrl: () => bare,
         packages: [{
@@ -313,6 +316,7 @@ describe('package sync', () => {
       { positional: ['shop'], flags: { 'initial-setup': true, main: true } },
       {
         repoRoot: repo,
+        releaseTags: async () => ['v0.0.24'],
         log: () => undefined,
         remoteUrl: () => bare,
         packages: [{
@@ -486,6 +490,7 @@ describe('package sync', () => {
       { positional: ['git'], flags: { 'initial-setup': true, 'dry-run': true, main: true } },
       {
         repoRoot: repo,
+        releaseTags: async () => ['v0.0.24'],
         log: (line) => blocked.push(line),
         remoteUrl: () => bare,
         packages,
@@ -501,6 +506,7 @@ describe('package sync', () => {
       { positional: ['git'], flags: { 'initial-setup': true, 'dry-run': true } },
       {
         repoRoot: repo,
+        releaseTags: async () => ['v0.0.24'],
         log: (line) => unseen.push(line),
         remoteUrl: () => path.join(root, 'missing.git'),
         packages,

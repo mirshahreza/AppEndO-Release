@@ -2,9 +2,6 @@ import type { VerticalMemberFaceCaptionKind } from '../../app/platform/clientVer
 import { resolveVerticalAllocatedMembershipUsername } from '../../app/platform/clientVerticalLeftoverBridge';
 import { resolveUserAvatarXsSrc } from '../../shared/api/contracts/users/avatar';
 import { formatProfileDisplayName as formatSharedProfileDisplayName } from '../../shared/profile/profileDisplayName';
-import { formatDisplayDateYmd } from '../../shared/lib/gridDateFormat';
-
-const formatDateYmd = (value?: string | null) => formatDisplayDateYmd(value);
 
 /** Uppercase + dedupe; empty selection is allowed (no implicit DEVELOPER). */
 export const normalizeRoleSelection = (roles: string[]) => (
@@ -142,22 +139,5 @@ export const getProfileImageSrc = (
   return `data:${mime};base64,${base64}`;
 };
 
-const formatBirthDate = (profile: {
-  birth_year?: string | null;
-  birth_month?: string | null;
-  birth_day?: string | null;
-}) => {
-  const parts = [profile.birth_year, profile.birth_month, profile.birth_day]
-    .map((part) => part?.trim())
-    .filter(Boolean);
-  return parts.length > 0 ? parts.join('/') : null;
-};
-
-const formatMonthYear = (value?: string | null) => {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-};
 
 export { imageToJpegBase64, loadImageFile } from '../../shared/lib/fileFieldUtils';

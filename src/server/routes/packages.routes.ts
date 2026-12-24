@@ -1,6 +1,8 @@
 import multer from 'multer';
 import { Router, type Express } from 'express';
 import { PackagesController } from '../controllers/packages.controller';
+import { PackageMarketController } from '../controllers/packageMarket.controller';
+import { PackageUpdatesController } from '../controllers/packageUpdates.controller';
 import { requireRole } from '../middleware/auth.middleware';
 import { PackagesService, type PackagesServiceDeps } from '../services/packages.service';
 import { PACKAGE_ARTIFACT_MAX_BYTES } from '../../core/packages/packageArtifactLimits';
@@ -28,6 +30,8 @@ const workspaceAssetUpload = multer({
 export const mountPackagesRoutes = (app: Express, deps: PackagesServiceDeps): void => {
   const service = new PackagesService(deps);
   const controller = new PackagesController(service);
+  const updatesController = new PackageUpdatesController();
+  const marketController = new PackageMarketController();
   const adminOnly = requireRole('ADMIN');
 
   const publicRouter = Router();
@@ -48,6 +52,13 @@ export const mountPackagesRoutes = (app: Express, deps: PackagesServiceDeps): vo
   const router = Router();
 
   router.get('/feature-flags', controller.featureFlags);
+  router.get('/updates', updatesController.read);
+  router.post('/updates/check', updatesController.check);
+  router.put('/updates/settings', updatesController.saveSettings);
+  router.get('/market', marketController.read);
+  router.get('/market/images/:sha256', marketController.image);
+  router.post('/market/:id/prepare', marketController.prepare);
+  router.post('/market/:id/install', marketController.install);
   router.get('/builder/catalog', controller.builderCatalog);
   router.get('/builder/workspace-assets', controller.listWorkspaceAssets);
   router.get('/builder/workspace-assets/content', controller.readWorkspaceAsset);

@@ -418,7 +418,7 @@ async function packPackage(packageDir) {
         throw new Error(`dbObjects[${index}].${field} "${item[field]}" is not in the package (put it under migrationsDir or files).`);
       }
     }
-    const { objectType, objectName, installScript, uninstallScript, seedScript, installMode, targetDataSource } = item;
+    const { objectType, objectName, installScript, uninstallScript, seedScript, installMode, targetDataSource, rerunnable } = item;
     return {
       objectType,
       objectName,
@@ -427,6 +427,7 @@ async function packPackage(packageDir) {
       ...(seedScript ? { seedScript } : {}),
       ...(installMode ? { installMode } : {}),
       ...(targetDataSource ? { targetDataSource } : {}),
+      ...(rerunnable === true ? { rerunnable: true } : {}),
     };
   });
   const manifest = {

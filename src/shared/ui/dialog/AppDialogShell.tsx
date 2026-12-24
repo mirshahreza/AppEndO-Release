@@ -8,6 +8,7 @@ import { OrbitBorderFrame } from '../OrbitBorderFrame';
 import { SurfaceChromeProvider } from '../SurfaceChromeContext';
 import { DialogHostProvider } from './DialogHostContext';
 import { useEscapeLayer } from './escapeLayers';
+import { useBackdropPress } from './useBackdropPress';
 import { useDialogFocus } from './useDialogFocus';
 import { INLINE_TRANSLATION_SCAN_ROOT_ATTR } from '../shell/inlineTranslationScanRoot';
 import {
@@ -150,6 +151,7 @@ export const AppDialogShell: React.FC<AppDialogShellProps> = ({
 
   const isAdminBackdrop = backdrop !== 'designer';
   const panelRef = React.useRef<HTMLDivElement | null>(null);
+  const press = useBackdropPress();
   // The native <dialog> of the designer backdrop manages focus itself; a contained sample is not modal.
   const handlePanelKeyDown = useDialogFocus(panelRef, {
     enabled: open && isAdminBackdrop && !contained,
@@ -225,6 +227,7 @@ export const AppDialogShell: React.FC<AppDialogShellProps> = ({
           data-overlay-origin={dialogMotion['data-overlay-origin']}
           className={cn(shellPanelClassName, 'outline-none')}
           style={shellPanelStyle}
+          onMouseDownCapture={press.onPanelMouseDownCapture}
           onClick={(event) => event.stopPropagation()}
         >
           {children}
@@ -250,7 +253,8 @@ export const AppDialogShell: React.FC<AppDialogShellProps> = ({
   const overlay = (
     <div
       className={cn(backdropClass, backdropClassName)}
-      onClick={onBackdropClick}
+      onMouseDownCapture={press.onBackdropMouseDownCapture}
+      onClick={press.outsideOnly(onBackdropClick)}
     >
       {composedScrimClass ? (
         <div className={composedScrimClass} aria-hidden data-dialog-scrim="" />
@@ -307,6 +311,7 @@ const DesignerNativeDialogShell: React.FC<DesignerNativeDialogShellProps> = ({
   closeOnBackdrop,
 }) => {
   const dialogRef = React.useRef<HTMLDialogElement | null>(null);
+  const press = useBackdropPress();
 
   React.useEffect(() => {
     const dialog = dialogRef.current;
@@ -366,11 +371,12 @@ const DesignerNativeDialogShell: React.FC<DesignerNativeDialogShellProps> = ({
           handleClose();
         }
       }}
-      onClick={(event) => {
+      onMouseDownCapture={press.onBackdropMouseDownCapture}
+      onClick={press.outsideOnly((event) => {
         if (closeOnBackdrop && event.target === event.currentTarget) {
           handleClose();
         }
-      }}
+      })}
     >
       {shellOrbitBorder ? (
         <OrbitBorderFrame className={sizeClassName} hostBackground="transparent">
@@ -384,6 +390,7 @@ const DesignerNativeDialogShell: React.FC<DesignerNativeDialogShellProps> = ({
                   designerSurfaceClassName,
                 )}
                 style={shellPanelStyle}
+                onMouseDownCapture={press.onPanelMouseDownCapture}
                 onClick={(event) => event.stopPropagation()}
               >
                 {children}
@@ -402,6 +409,7 @@ const DesignerNativeDialogShell: React.FC<DesignerNativeDialogShellProps> = ({
                 designerSurfaceClassName,
               )}
               style={shellPanelStyle}
+              onMouseDownCapture={press.onPanelMouseDownCapture}
               onClick={(event) => event.stopPropagation()}
             >
               {children}

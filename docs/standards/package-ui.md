@@ -117,7 +117,7 @@ Agent must, before coding UI:
 
 - `presentation="auto"` + `card.role` for phone; large lists use server query
 - Column order: identity → attrs → status → audit → **actions last**
-- Boolean = Check emerald / X rose; null = `-`; dates = `YYYY-MM-DD`
+- Boolean = Check emerald / X rose; null = `-`; dates = `YYYY-MM-DD` in the calendar of the culture (`MountGridDateText`)
 - Action column: empty header, `ActionTooltip`, semantic hues (edit indigo · view cyan · delete rose)
 - Footer = `GridPagingFooter` unless the plan explicitly strips chrome (catalog vocab with `pagination: false`)
 - **Footer sort (required with paging):** whenever `showPagingFooter` / pagination is on, expose **sort field** + **sort direction** in the footer (`showSortControls: true`, `sortOptions` from sortable columns, `defaultSortBy` / `defaultSortDirection`). Same chrome as Server Functions / `GridPagingFooter` — not a toolbar control. Gold: `FunctionListSidebar.tsx`.
@@ -321,11 +321,43 @@ The shipped `home-shell` redirects `/` and culture roots to Studio. A package th
 
 ---
 
+## Package update
+
+Moving an installed package to another version (`reinstall` in the lifecycle service) keeps its data.
+
+- **Script record.** Every install or seed script that ran is recorded per database in `packages-storage/installed/<id>.db-scripts.json`. An install older than the record is taken to have the scripts of its own version.
+- **A newer version** runs only the scripts its database does not have. Add tables and columns in a **new numbered script**; do not edit a shipped one. A script whose text changed runs again only when its `db_objects` entry says `"rerunnable": true` (`dbObjects[].rerunnable` in `appendo.package.json`), which promises it is guarded (`IF OBJECT_ID … IS NULL`, `IF NOT EXISTS`) and keeps the data. Without it the operator is told the script was not run.
+- **An older version, or a repair,** runs no database script. Scripts must therefore only add: the previous version has to keep working on the newer tables.
+- **When the update fails,** the previous version is installed again with its database, initial-records choice, applied deployment and disabled state (`restoredVersion` in the reply). No uninstall SQL runs; what the update already added to the database stays.
+- **Local changes** (Repack drift) are listed before the update and have to be accepted, because the other version replaces them.
+- **A package that other packages need** can be updated when each of them accepts the new version (`checkReplacement`); otherwise the update is refused before anything changes.
+- Repack and product deploys pass `dbScripts: 'adopt'`: their database already has the new version's tables, so the scripts are recorded and not run.
+
+---
+
+### Update notices
+
+- The worker leader reads the signed catalog once a day (`src/server/services/package-updates/`) and sends each admin one notification per new platform or package version. "Check now" in Package Manager → Updates reads it at once.
+- Opening the page uses only the saved catalog (`packages-storage/catalog/`), so it never waits for the internet. When a check fails, or the catalog is refused, the last good one stays and only the status changes.
+- The server downloads the two catalog files and sends nothing about itself: never add installed packages, versions or an id to the request.
+- The address and the daily check are saved with `PUT /api/packages/updates/settings` (section `updates`), not with the general settings form. A mirror inside a network may use plain http, because the catalog is signed.
+- The Updates dialog has the overlay token `dialog/updates`. The platform is never updated from the panel: the dialog shows the commands.
+
+### Marketplace
+
+- Page `package-market` (ADMIN only): the public packages of the signed catalog, and one page per package at `package-market/view/{packageId}`. Server: `src/server/services/package-market/`; UI: `src/features/packages/market/`.
+- The list and its texts come only from the saved catalog. Pictures are downloaded once through the server, checked against their hash and kept in `packages-storage/catalog/images/`; the browser never calls the catalog address.
+- Install and update have two steps. **Prepare** downloads the package and everything it needs, and checks the signature and sha256; nothing is installed. The admin then reviews `PackageInstallModal`. **Install** sends the reviewed steps back; the server refuses when they are no longer the same, installs dependencies first with the normal lifecycle, and stops at the first failure.
+- The plan takes the newest version that fits the platform and the version range. It never offers a withdrawn version and never takes an installed package back to an older one.
+- A card has no install button: installing starts on the package page, after its description.
+- A ZIP whose bytes are in the signed catalog is marked `fromCatalog`, also when an admin uploads it by hand. Every other ZIP installs as before, with the line "Publisher not verified" in the review window.
+- Chat: `core.packageMarket.suggest` only reads and returns the address of the package page. Installing is never a chat operation (`/api/packages` stays forbidden there).
+
 ## Install rollback (atomic)
 
 An extension install must not leave a half-applied package. If any step fails, the same attempt reverses in reverse install order: Studio nav patch, culture keys, home portal / platform capabilities, deployment preview, workflows, record policies, **edge data created by this attempt**, DB uninstall scripts, object registry, UI/API runtime.
 
-- Run uninstall SQL **only if this attempt executed install SQL**. Do not DROP leftover tables from a previous successful install of the same package.
+- Run uninstall SQL **only on a first install whose install SQL ran in this attempt** (no script record yet, see below). Never on an update, and never on tables an earlier uninstall kept.
 - Do **not** delete edge APIs/models that already existed on this node (same-node pack + reinstall). Rollback deletes only ids recorded as created.
 - Continue remaining rollback steps if one reverse step fails (best-effort). The install is still recorded as `failed`.
 - A failed / rolled-back install clears `deploymentStatus` so the Packages row shows **Install**, never leftover **Apply**.
@@ -346,7 +378,7 @@ A package whose server code needs platform services (data sources, AI models, th
 - Chat operations ship as `capabilities.api_catalog` (`apiCatalog` in `appendo.package.json`). Their titles and examples, and every key the package pages call with `t()`, ship as `capabilities.culture_keys`: one entry per translation bundle (`{ entry }` for the English master `us`, `{ entry, bundleId: 'ir' }`, `{ entry, bundleId: 'iq' }`), so a package carries en/fa/ar like the platform does. Uninstall removes the values the package put in each bundle.
 - Agents, skills and user events ship as `capabilities.agents`, `capabilities.agent_skills` and `capabilities.agent_events` (`agents`, `agentSkills`, `agentEvents` in `appendo.package.json`), and the test scores of the skills as `capabilities.agent_skill_scores` (`agentSkillScores`); what they hold and what is refused is in [`ai-mcp.md`](ai-mcp.md) §Agents and skills.
 - Every operation must meet the chat description bar ([`ai-mcp.md`](ai-mcp.md) §API descriptions for chat matching) with the texts in those culture files: English one-sentence summary and purpose, every input field described, en/fa/ar title and examples with at least two Persian examples, output fields for reads. `npm run package:pack`, `appendo-platform pack`, the Studio repack, install and reinstall refuse a package that falls short and list `operationId: problem` lines.
-- Both packers ship operations, agents and `cultureKeys`. Portals, navigations, Designer pages and `clientBoot` ship only with `appendo-platform pack`; `navigationPatches`, `sessionContext`, `personalShortcuts`, personal pages and `bundleNpm` only with `npm run package:pack`. `appendo-platform pack` stops on a field it does not ship.
+- Both packers ship operations, agents and `cultureKeys`. Portals, navigations, Designer pages and `clientBoot` ship only with `appendo-platform pack`; `navigationPatches`, `sessionContext`, `personalShortcuts`, personal pages and `bundleNpm` only with `npm run package:pack`. Each packer stops on a field it does not ship, and `appendo publish-package` picks the one that ships everything the package has.
 
 ## Package session context (`capabilities.session_context`)
 
@@ -371,4 +403,4 @@ Leftover extension rows that are already `installed` + `pending` are confirmed w
 
 Update this shard + `projectStandards.ts` id `package.ui.phase3-contract`. Vocab rules: [`package-base-info-vocab.md`](./package-base-info-vocab.md).
 
-**IDs:** `package.ui.phase3-contract` · `package.home-portal` · `package.studio-nav-patch` · `package.install-rollback` · `package.server-modules`.
+**IDs:** `package.ui.phase3-contract` · `package.home-portal` · `package.studio-nav-patch` · `package.install-rollback` · `package.server-modules` · `package.market`.

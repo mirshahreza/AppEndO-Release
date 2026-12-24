@@ -13,7 +13,7 @@ Each starts **once** at a time, **again and again** (5-field cron), or, for `age
 
 ## Tables
 
-`base_ai_scheduled_actions` (what, when, whose, state) and `base_ai_scheduled_runs` (one row per due time or event), `changes/0033`. Deleting a user deletes both. Finished runs are deleted after 90 days.
+`base_ai_scheduled_actions` (what, when, whose, state) and `base_ai_scheduled_runs` (one row per due time or event), `changes/0033` and `0039`. Deleting a user deletes both. Finished runs are deleted after 90 days.
 
 ## How it runs
 
@@ -43,7 +43,7 @@ One gap is known: if the server stops between sending a reminder and saving that
 
 ## Time zone
 
-Every action keeps its own time zone, taken from the chat's run context. Due times, the run's "today" and the times on the card use it. Cron months are Gregorian, so "the first day of each Persian month" cannot be said yet.
+Every action keeps its own time zone, taken from the chat's run context. Due times, the run's "today" and the times on the card use it. The day and month of a cron count in its `calendar`: `jalali` or, without one, Gregorian (`cronCalendar.ts`); `0 9 5 * *` in `jalali` is the 5th of each Persian month, and `L` the last day of the month. A proposal or a reminder whose cron names a day or a month without a calendar is refused, so that nothing runs on a guessed day.
 
 ## Events
 
@@ -62,7 +62,7 @@ The source is the user's own notifications: `dispatchNotification` publishes a `
 
 Settings → AI Models → **Background work** (`AiBackgroundWorkModal`, admins): whose permissions exist and in what state, and ending one. Never the title, the operations or the results.
 
-**Notifications.** The words the platform adds (`endo.notice.*`, `endo.work.reason.*`) go through `agentNotice` / `workReasonText` and are in the application's default culture: the platform does not know which language a user reads when no page is open. An error text of a model provider stays as it came. A run or a job that its user stopped tells them nothing.
+**Notifications.** The words the platform adds (`endo.notice.*`, `endo.work.reason.*`) go through `agentNotice` / `workReasonText` and are in the language of the culture the user last used (`userCulture.service.ts`, user attribute `last_culture`): from the address of their pages (`/ir/...`) and from their chats. Someone with neither gets the application's default culture. A notification for all admins is written for each of them (`textFor`). An error text of a model provider stays as it came. A run or a job that its user stopped tells them nothing.
 
 A new reason code goes into `WORK_REASONS` (`workReason.ts`) with its three texts; a test fails without them.
 

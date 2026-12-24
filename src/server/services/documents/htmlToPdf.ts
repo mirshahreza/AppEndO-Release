@@ -34,16 +34,20 @@ const candidates = (): string[] => {
 
 export const findPdfBrowser = (): string | null => candidates().find((file) => existsSync(file)) ?? null;
 
+/** The browser's arguments. As root (a container, mostly) Chrome refuses to start with its sandbox on; the page is only our own escaped text. */
+export const pdfBrowserArgs = (folder: string, source: string, target: string, isRoot = process.getuid?.() === 0): string[] => [
+  '--headless=new', '--disable-gpu', '--disable-extensions', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
+  ...(isRoot ? ['--no-sandbox'] : []),
+  `--user-data-dir=${path.join(folder, 'profile')}`, '--no-pdf-header-footer', `--print-to-pdf=${target}`, pathToFileURL(source).href,
+];
+
 const print = async (browser: string, html: string): Promise<Buffer> => {
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'appendo-pdf-'));
   try {
     const source = path.join(folder, 'page.html');
     const target = path.join(folder, 'page.pdf');
     await fs.writeFile(source, html, 'utf8');
-    await run(browser, [
-      '--headless=new', '--disable-gpu', '--disable-extensions', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
-      `--user-data-dir=${path.join(folder, 'profile')}`, '--no-pdf-header-footer', `--print-to-pdf=${target}`, pathToFileURL(source).href,
-    ], { timeout: TIMEOUT_MS, windowsHide: true });
+    await run(browser, pdfBrowserArgs(folder, source, target), { timeout: TIMEOUT_MS, windowsHide: true });
     return await fs.readFile(target);
   } finally {
     // The browser may still hold its profile for a moment.

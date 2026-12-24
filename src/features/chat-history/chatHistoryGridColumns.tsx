@@ -1,4 +1,5 @@
 import React from 'react';
+import { DisplayDate } from '../../core/culture/displayDate';
 import { Check, Eye, Trash2 } from 'lucide-react';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { columnCommonKey } from '../../core/culture/translations/cultureKeyHelpers';
@@ -15,7 +16,6 @@ import {
   TEXT_STRONG_CLASS,
   TEXT_SUBTLE_CLASS,
 } from '../../shared/ui/neutralTones';
-import { formatDateYmd } from './utils';
 
 type ChatHistoryGridColumnHandlers = {
   onView: (session: AiChatSessionAdminSummary) => void;
@@ -166,7 +166,7 @@ export function createChatHistoryGridColumns(
       cellClassName: `text-center font-mono text-xs tabular-nums ${TEXT_MUTED_CLASS}`,
       width: APP_TABLE_GRID_AUDIT_COLUMN_WIDTH,
       card: { role: 'meta', label: t(columnCommonKey('updated')), priority: 20 },
-      renderCell: (session) => formatDateYmd(session.updatedAt),
+      renderCell: (session) => <DisplayDate value={session.updatedAt} />,
       sort: false,
       filter: false,
     },

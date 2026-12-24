@@ -43,7 +43,7 @@ it('tells admins once in six hours, in words they understand', async () => {
   expect(await watchAgentsOnce(now)).toEqual([{ rule: 'changes', target: '7', count: 50 }]);
   const sent = send.mock.calls[0]![0];
   expect(sent).toMatchObject({ roleId: 'ADMIN', eventType: AGENT_WATCH_SOURCE });
-  expect(sent.body).toContain('50 changes for sara');
+  expect((await (sent as unknown as { textFor: (userId: number) => Promise<{ body: string }> }).textFor(1)).body).toContain('50 changes for sara');
   await getUserNotificationModel(sequelize).create({
     userId: 1, title: 't', body: 'b', source: AGENT_WATCH_SOURCE, metadataJson: JSON.stringify(sent.metadata), createdAt: now,
   } as never);

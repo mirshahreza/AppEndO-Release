@@ -1,9 +1,6 @@
 import type { SettingsAttributeRecord } from '../../../../shared/api/contracts/attributes/types';
 import { resolveAttributeLabel } from '../../../../shared/lib/attributeLabelTranslations';
 
-import { formatDisplayDateYmd } from '../../../../shared/lib/gridDateFormat';
-
-export const formatDateYmd = (value: string) => formatDisplayDateYmd(value);
 
 export const getMutationError = (
   data: { success?: boolean; error?: string },

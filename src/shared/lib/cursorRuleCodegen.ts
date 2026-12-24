@@ -53,9 +53,11 @@ export const CURSOR_FEATURE_RULE_SPECS: CursorFeatureRuleOverride[] = [
       'src/server/routes/package.routes.ts',
       'src/server/services/package/**',
       'src/server/services/package-runtime/**',
+      'src/server/services/package-market/**',
       'src/shared/api/contracts/package/**',
     ],
     docLines: [
+      '- **Marketplace (`pageKey: package-market`):** `src/features/packages/market/` · `docs/standards/package-ui.md` §Marketplace',
       '- **Contract (active):** `docs/architecture/artifacts.md`',
       '- **Standards:** `docs/standards/greenfield.md` — Package naming only in new code',
     ],
@@ -242,6 +244,8 @@ export function writeCursorFeatureRules(rootDir: string, graph: FeatureGraph): s
 
     const overrides = overridesByKey.get(node.pageKey);
     const fileName = featureRuleFileName(node.pageKey);
+    // Pages that share a feature folder share one rule file; the page with its own spec writes it.
+    if (!overrides && CURSOR_FEATURE_RULE_SPECS.some((spec) => featureRuleFileName(spec.pageKey) === fileName)) continue;
     const outPath = path.join(rulesDir, fileName);
     fs.writeFileSync(outPath, renderCursorFeatureRuleMdc(node, overrides), 'utf8');
     written.push(fileName);

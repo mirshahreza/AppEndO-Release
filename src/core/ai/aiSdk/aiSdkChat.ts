@@ -216,6 +216,8 @@ type StreamPart = {
   type: string;
   text?: string;
   error?: unknown;
+  /** Of an `abort` part: why the call was cut off. */
+  reason?: string;
   approvalId?: string;
   signature?: string;
   isAutomatic?: boolean;
@@ -230,6 +232,9 @@ const drain = async (
   const approvalRequests: ToolLoopApprovalRequest[] = [];
   for await (const part of stream) {
     if (part.type === 'text-delta' && part.text) onTextDelta?.(part.text);
+    // A call cut off by its time limit (or by Stop) ends the stream with this part, not with an error.
+    // Unnoticed it looks like a finished call, and the run would ask the same silent model again and again.
+    if (part.type === 'abort') throw new Error(part.reason?.replace(/^\w*Error: /, '') || 'The model call was cut off before it answered.');
     if (part.type === 'error') throw part.error instanceof Error ? part.error : new Error(String(part.error));
     if (part.type === 'tool-approval-request' && !part.isAutomatic && part.approvalId && part.toolCall) {
       approvalRequests.push({

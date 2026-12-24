@@ -1130,7 +1130,7 @@ export const TreeNavTwoLevel: React.FC<NavRendererProps> = ({
                     renderNavGroup(group, groupIdx)
                   ))}
                   {emptyNavMessage ? (
-                    <div className="px-3 py-2 text-xs text-slate-400">{emptyNavMessage}</div>
+                    <div className="px-3 py-2 text-xs text-slate-500">{emptyNavMessage}</div>
                   ) : null}
                 </div>
               </SidebarMenuScrollArea>
@@ -1146,14 +1146,14 @@ export const TreeNavTwoLevel: React.FC<NavRendererProps> = ({
                   renderNavGroup(group, beforeSearch.length + groupIdx)
                 ))}
                 {emptyNavMessage ? (
-                  <div className="px-3 py-2 text-xs text-slate-400">{emptyNavMessage}</div>
+                  <div className="px-3 py-2 text-xs text-slate-500">{emptyNavMessage}</div>
                 ) : null}
               </div>
             )}
           </>
         )}
       {isCollapsedDesktop && emptyNavMessage ? (
-        <div className="px-3 py-2 text-xs text-slate-400">{emptyNavMessage}</div>
+        <div className="px-3 py-2 text-xs text-slate-500">{emptyNavMessage}</div>
       ) : null}
     </div>
   );

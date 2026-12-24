@@ -1,6 +1,7 @@
 import type { VerticalAppManifest } from '../../../shared/api/contracts/package-manifest/verticalApp';
 import type { PluginDeploymentStatus } from '../../../shared/api/contracts/package-manifest/verticalApp';
-import type { InstallPackageOptions, LifecycleStatusCode } from '../../domain/package-domain/types';
+import { removeDbScriptLedger } from '../../domain/package-domain/dbScriptLedgerRepository';
+import type { InstallPackageOptions, LifecycleStatusCode, PackageDbScriptMode } from '../../domain/package-domain/types';
 import { isVerticalAppManifest, type AnyPackageManifest } from '../../../core/packages/PackageManifestValidator';
 import { validateVerticalAppManifest } from '../../../core/packages/verticalAppManifestValidator';
 import { extractPackageApiRuntime, removePluginApiRuntime } from './packageApiRuntime.service';
@@ -29,8 +30,9 @@ type VerticalAppInstallContext = {
   actorId: number | null;
   overridePolicy?: InstallPackageOptions['overridePolicy'];
   includeOptionalRecords?: boolean;
-  /** When true, skip manifest db_objects install SQL (runtime + deployment only). */
-  skipInstallDbScripts?: boolean;
+  dbScripts?: PackageDbScriptMode;
+  /** The package had no tables before this attempt, so undoing it may drop them. */
+  dbCreated?: boolean;
 };
 
 type VerticalAppInstallSuccess = {
@@ -91,14 +93,14 @@ async function rollbackVerticalInstallArtifacts(
   version: string,
   manifest: VerticalAppManifest,
   targetDataSource: string,
-  executedDbInstall: boolean,
+  dbCreated: boolean,
   includeOptionalRecords = true,
 ): Promise<void> {
   await rollbackPluginDeployment(packageId);
   removePluginVerticalRuntime(packageId, version);
   removePluginApiRuntime(packageId, version);
 
-  if (executedDbInstall) {
+  if (dbCreated) {
     await runPluginUninstallDbScripts(
       packageId,
       version,
@@ -106,13 +108,16 @@ async function rollbackVerticalInstallArtifacts(
       targetDataSource,
       { includeOptionalRecords },
     ).catch(() => undefined);
+    removeDbScriptLedger(packageId);
   }
 }
 
 export async function prepareVerticalAppRuntime(
   ctx: VerticalAppInstallContext,
-): Promise<VerticalAppInstallFailure | { ok: true; executedDbInstall: boolean }> {
-  const { packageId, version, manifest, targetDataSource, includeOptionalRecords, skipInstallDbScripts } = ctx;
+): Promise<VerticalAppInstallFailure | { ok: true; changedScripts?: string[] }> {
+  const { packageId, version, manifest, targetDataSource, includeOptionalRecords } = ctx;
+  const dbScripts = ctx.dbScripts ?? 'install';
+  const dbCreated = ctx.dbCreated === true;
 
   const verticalExtract = extractPluginVerticalRuntime(packageId, version, manifest);
   if (verticalExtract.ok === false) {
@@ -125,14 +130,14 @@ export async function prepareVerticalAppRuntime(
   }
 
   const registryManifest = manifestForRegistry(manifest);
-  let executedDbInstall = false;
-  if (!skipInstallDbScripts) {
+  let changedScripts: string[] | undefined;
+  if (dbScripts === 'install' || dbScripts === 'update') {
     const dbResult = await runPackageInstallDbScripts(
       packageId,
       version,
       registryManifest,
       targetDataSource,
-      { includeOptionalRecords: includeOptionalRecords !== false },
+      { includeOptionalRecords: includeOptionalRecords !== false, mode: dbScripts },
     );
     if (dbResult.ok === false) {
       await rollbackVerticalInstallArtifacts(
@@ -140,7 +145,7 @@ export async function prepareVerticalAppRuntime(
         version,
         manifest,
         targetDataSource,
-        true,
+        dbCreated,
         includeOptionalRecords !== false,
       );
       return {
@@ -150,7 +155,7 @@ export async function prepareVerticalAppRuntime(
         details: dbResult.details,
       };
     }
-    executedDbInstall = dbResult.executedScripts.length > 0;
+    changedScripts = dbResult.changedScripts;
   }
 
   const apiExtract = extractPackageApiRuntime(packageId, version, registryManifest);
@@ -160,7 +165,7 @@ export async function prepareVerticalAppRuntime(
       version,
       manifest,
       targetDataSource,
-      executedDbInstall,
+      dbCreated,
       includeOptionalRecords !== false,
     );
     return {
@@ -171,7 +176,7 @@ export async function prepareVerticalAppRuntime(
     };
   }
 
-  return { ok: true, executedDbInstall };
+  return { ok: true, ...(changedScripts ? { changedScripts } : {}) };
 }
 
 export async function finalizeVerticalAppDeployment(
@@ -217,6 +222,7 @@ export async function rollbackFailedVerticalAppInstall(
   version: string,
   manifest: AnyPackageManifest,
   targetDataSource: string,
+  dbCreated: boolean,
 ): Promise<void> {
   if (!isVerticalAppManifest(manifest)) return;
   await rollbackVerticalInstallArtifacts(
@@ -224,7 +230,7 @@ export async function rollbackFailedVerticalAppInstall(
     version,
     manifest,
     targetDataSource,
-    true,
+    dbCreated,
   );
 }
 

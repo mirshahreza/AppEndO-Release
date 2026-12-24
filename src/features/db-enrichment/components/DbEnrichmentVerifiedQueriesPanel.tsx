@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { DisplayDate } from '../../../core/culture/displayDate';
 import { Trash2, X } from 'lucide-react';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { formatApiErrorMessage } from '../../../shared/api/client';
@@ -33,11 +34,6 @@ export const filterVerifiedSqlQueries = (items: ReadonlyArray<VerifiedQuery>, da
     || item.question.text.toLowerCase().includes(needle)
     || item.answer.sql.toLowerCase().includes(needle)
     || (item.alternateQuestions ?? []).some((text) => text.toLowerCase().includes(needle)));
-};
-
-const formatVerifiedAt = (iso: string): string => {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toISOString().slice(0, 10);
 };
 
 /**
@@ -81,7 +77,7 @@ export const DbEnrichmentVerifiedQueriesPanel: React.FC<{ dataSource: DataSource
       getSortValue: (row) => row.verifiedAt,
       renderCell: (row) => (
         <span className={`text-xs ${TEXT_MUTED_CLASS}`}>
-          {row.verifiedByName ?? `#${row.verifiedBy}`} · {formatVerifiedAt(row.verifiedAt)}
+          {row.verifiedByName ?? `#${row.verifiedBy}`} · <DisplayDate value={row.verifiedAt} />
         </span>
       ),
     },

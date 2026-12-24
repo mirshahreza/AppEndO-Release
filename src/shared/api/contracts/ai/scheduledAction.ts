@@ -30,10 +30,19 @@ export const scheduleEventTitleKey = (eventType: string): string => (
 const timeZone = z.string().trim().min(1).max(64);
 export const scheduleSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('once'), at: z.iso.datetime({ offset: true }), timeZone }).strict(),
-  z.object({ kind: z.literal('cron'), cron: z.string().trim().min(9).max(120), timeZone }).strict(),
+  z.object({
+    kind: z.literal('cron'),
+    cron: z.string().trim().min(9).max(120),
+    timeZone,
+    /** What the day of the month and the month count in; Gregorian when left out. */
+    calendar: z.enum(['gregorian', 'jalali']).optional(),
+  }).strict(),
   z.object({ kind: z.literal('event'), eventType: z.string().trim().min(1).max(200), timeZone }).strict(),
 ]);
 export type Schedule = z.infer<typeof scheduleSchema>;
+
+/** Said to whoever names a day or a month without its calendar: guessing would run the work on the wrong day. */
+export const SCHEDULE_CALENDAR_MISSING = 'This cron names a day of the month or a month: give calendar too, "jalali" for the Persian calendar or "gregorian".';
 
 export type ScheduledActionStatus = 'active' | 'paused' | 'done' | 'stopped';
 export type ScheduledRunStatus = 'pending' | 'running' | 'waiting_approval' | 'completed' | 'failed' | 'stopped' | 'skipped';

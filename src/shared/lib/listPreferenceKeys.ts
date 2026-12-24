@@ -15,6 +15,7 @@ export const APP_LIST_PREFERENCE_KEYS = {
   serverFunctions: 'server-functions',
   workflows: 'workflows',
   packages: 'packages',
+  packageMarket: 'package-market',
   libraries: 'libraries',
   platformNavigations: 'platform-navigations',
   settingsAttributes: 'settings-attributes',

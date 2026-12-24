@@ -1,8 +1,8 @@
 {
   "version": "1",
-  "generatedAt": "2026-12-23T06:52:35.393Z",
+  "generatedAt": "2026-12-23T19:29:05.382Z",
   "policy": "all-locked",
-  "pageCount": 41,
+  "pageCount": 42,
   "pages": [
     {
       "pageKey": "appearance",
@@ -251,6 +251,19 @@
         "src/shared/api/contracts/package",
         "src/server/services/package",
         "src/server/services/package-runtime"
+      ],
+      "source": "feature-graph"
+    },
+    {
+      "pageKey": "package-market",
+      "label": "Marketplace",
+      "routePattern": "package-market",
+      "searchRoots": [
+        "src/features/packages",
+        "src/server/routes",
+        "src/shared/api/contracts/package-market",
+        "src/server/services/package-market",
+        "src/server/services/package-updates"
       ],
       "source": "feature-graph"
     },

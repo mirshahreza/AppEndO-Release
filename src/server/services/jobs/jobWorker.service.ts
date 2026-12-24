@@ -138,8 +138,8 @@ const notifyAgentTaskOutcome = async (
     await dispatchNotification({
       userId: envelope.actorUserId,
       title: outcome === 'completed' && envelope.title
-        ? note ? await agentNotice(note === 'no_change' ? 'noChange' : 'someFailed', { title: envelope.title }) : envelope.title
-        : await agentNotice(outcome === 'waiting_approval' ? 'needsApproval' : outcome, { title: envelope.title ?? envelope.taskId }),
+        ? note ? await agentNotice(envelope.actorUserId, note === 'no_change' ? 'noChange' : 'someFailed', { title: envelope.title }) : envelope.title
+        : await agentNotice(envelope.actorUserId, outcome === 'waiting_approval' ? 'needsApproval' : outcome, { title: envelope.title ?? envelope.taskId }),
       body: body.slice(0, AGENT_TASK_NOTIFICATION_BODY_MAX),
       severity: outcome === 'completed' && note !== 'some_failed' ? 'info' : outcome !== 'failed' ? 'warning' : 'error',
       eventType: 'agent_task',
@@ -192,7 +192,7 @@ const processAgentTaskJob = async (job: JobRecord) => {
       if (result.outcome === 'waiting_approval') {
         if (envelope.scheduled) await settleScheduledRun(envelope.taskId, { status: 'waiting_approval' });
         if (envelope.workflowStep) await settleWorkflowStep(envelope.taskId, { status: 'waiting_approval' });
-        await notifyAgentTaskOutcome(envelope, 'waiting_approval', await agentNotice('needsApproval.body'));
+        await notifyAgentTaskOutcome(envelope, 'waiting_approval', await agentNotice(envelope.actorUserId, 'needsApproval.body'));
       }
       return;
     }
@@ -208,7 +208,7 @@ const processAgentTaskJob = async (job: JobRecord) => {
       return;
     }
     if (envelope.scheduled) await settleScheduledRun(envelope.taskId, { status: 'completed', text: result.text, note: result.note });
-    const noteText = result.note ? await workReasonText(result.note) : null;
+    const noteText = result.note ? await workReasonText(envelope.actorUserId, result.note) : null;
     const told = [noteText, result.text].filter(Boolean).join('\n\n');
     await writeAgentTaskResultBackToSession(envelope, told);
     await notifyAgentTaskOutcome(envelope, 'completed', told, result.note);
@@ -241,9 +241,9 @@ const processAgentTaskJob = async (job: JobRecord) => {
     }
     if (error instanceof AgentRunNotDoneError) {
       // The chat keeps the assistant's words, after the platform's own that the work is not done.
-      await writeAgentTaskResultBackToSession(envelope, [await workReasonText(error.reason), error.text].filter(Boolean).join('\n\n'));
+      await writeAgentTaskResultBackToSession(envelope, [await workReasonText(envelope.actorUserId, error.reason), error.text].filter(Boolean).join('\n\n'));
     }
-    await notifyAgentTaskOutcome(envelope, 'failed', (reason && await workReasonText(reason)) || message);
+    await notifyAgentTaskOutcome(envelope, 'failed', (reason && await workReasonText(envelope.actorUserId, reason)) || message);
   }
 };
 

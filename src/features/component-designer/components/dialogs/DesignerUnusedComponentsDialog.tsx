@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useDisplayDate } from '../../../../core/culture/displayDate';
 import { Loader2, Trash2, Unplug, X } from 'lucide-react';
 import { useOptionalCultureT } from '../../../../core/culture/CultureContext';
 import { interpolateOperationsTemplate } from '../../../../shared/operations/operationsI18n';
@@ -19,17 +20,6 @@ import { DesignerDialog, DESIGNER_DIALOG_BODY_CLASS } from './DesignerDialog';
 /** Height follows the list; a long list scrolls in the body, so the footer stays in view. */
 const SURFACE_CLASS = 'flex max-w-5xl flex-col overflow-hidden';
 
-const formatLastHitAt = (value: string | null): string | null => {
-  if (!value) {
-    return null;
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  return date.toISOString().slice(0, 10);
-};
-
 export type DesignerUnusedComponentsDialogProps = {
   open: boolean;
   onClose: () => void;
@@ -44,6 +34,7 @@ export const DesignerUnusedComponentsDialog: React.FC<DesignerUnusedComponentsDi
   isDeleteBusy = false,
 }) => {
   const t = useOptionalCultureT();
+  const displayDate = useDisplayDate();
   const unusedQuery = useUnusedDesignerComponentsQuery({ enabled: open });
   const components = unusedQuery.data ?? [];
 
@@ -82,7 +73,7 @@ export const DesignerUnusedComponentsDialog: React.FC<DesignerUnusedComponentsDi
           <div>
             <DevelopmentCatalogCardGrid>
               {components.map((entry) => {
-                const lastUsed = formatLastHitAt(entry.lastHitAt);
+                const lastUsed = displayDate.date(entry.lastHitAt, '');
                 return (
                 <DevelopmentCatalogCard
                   key={entry.draftId}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { DisplayDate } from '../../../core/culture/displayDate';
 import { Ban, KeyRound, Plus } from 'lucide-react';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { cn } from '../../../lib/utils';
@@ -156,11 +157,11 @@ export const MyProgramsList: React.FC = () => {
                 <p className={TEXT_MUTED_CLASS}>
                   <span className={STATUS_CLASS[item.status]}>{t(`endo.grants.status.${item.status}`)}</span>
                   {' · '}{t(`endo.programs.access.${item.access}`)}
-                  {' · '}{t('endo.grants.until')}{' '}<bdi dir="ltr">{item.expiresAt.slice(0, 10)}</bdi>
+                  {' · '}{t('endo.grants.until')}{' '}<DisplayDate value={item.expiresAt} />
                   {' · '}<bdi dir="ltr">…{item.keyHint}</bdi>
                 </p>
                 <p className={TEXT_MUTED_CLASS}>
-                  {t('endo.programs.lastUsed')}{' '}{item.lastUsedAt ? <bdi dir="ltr">{item.lastUsedAt.slice(0, 10)}</bdi> : t('endo.programs.never')}
+                  {t('endo.programs.lastUsed')}{' '}{item.lastUsedAt ? <DisplayDate value={item.lastUsedAt} /> : t('endo.programs.never')}
                 </p>
               </div>
               {item.status === 'active' ? (

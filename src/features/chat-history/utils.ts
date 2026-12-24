@@ -1,9 +1,6 @@
 import type { AiChatSessionAdminSummary } from '../../shared/api/contracts/ai/chatHistoryTypes';
 import { formatApproxTokensK, formatSessionTokenTotalsLabel } from '../../shared/lib/endo/chatTurnTokenUsage';
 
-import { formatDisplayDateYmd } from '../../shared/lib/gridDateFormat';
-
-export const formatDateYmd = (value?: string | null) => formatDisplayDateYmd(value);
 
 export const formatChatSessionTokenTotals = (
   session: Pick<AiChatSessionAdminSummary, 'totalInputTokens' | 'totalOutputTokens'>,

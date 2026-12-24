@@ -25,6 +25,7 @@ Folder-scoped: `{page}/edit/{folder}/{name}`. Literal `edit` is required. Query 
 | Surface | List | Edit |
 |---------|------|------|
 | Idea Foundry | `idea-foundry` | `idea-foundry/edit/{id}` |
+| Marketplace | `package-market` | `package-market/view/{packageId}` (read only) |
 | Workflows | `workflows` | `workflows/edit/order-approval` |
 | Server Functions | `server-functions` | `server-functions/edit/auth/login` |
 | New Server Function | — | `server-functions/edit/new` |

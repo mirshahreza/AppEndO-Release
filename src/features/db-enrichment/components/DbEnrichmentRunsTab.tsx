@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { DisplayDate } from '../../../core/culture/displayDate';
 import { PlayCircle } from 'lucide-react';
 import type { DataSourceRecord } from '../../../shared/api/contracts/data-sources/types';
 import type { DbEnrichmentRun } from '../../../shared/api/contracts/db-enrichment';
@@ -28,7 +29,6 @@ import {
   RUN_STATUS_LABEL_KEY,
   formatCost,
   sumUsageCost,
-  formatDateTime,
   formatDuration,
   formatPercent,
 } from '../utils/dbEnrichmentLabels';
@@ -69,7 +69,7 @@ export const DbEnrichmentRunsTab: React.FC<DbEnrichmentRunsTabProps> = ({ dataSo
       label: t('dbEnrichment.runs.column.started'),
       width: 150,
       card: { role: 'title' },
-      renderCell: (run) => <span className="text-xs tabular-nums text-slate-700">{formatDateTime(run.startedAt ?? run.createdAt)}</span>,
+      renderCell: (run) => <span className="text-xs tabular-nums text-slate-700"><DisplayDate value={run.startedAt ?? run.createdAt} withTime /></span>,
     },
     {
       id: 'status',

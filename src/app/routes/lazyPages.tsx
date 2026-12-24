@@ -57,6 +57,11 @@ export const PackageManagerPage = lazyNamed(
   'PackageManagerPage',
 );
 
+export const PackageMarketPage = lazyNamed(
+  () => import('../../features/packages/PackageMarketPage'),
+  'PackageMarketPage',
+);
+
 export const LibrariesPage = lazyNamed(
   () => import('../../features/libraries/LibrariesPage'),
   'LibrariesPage',

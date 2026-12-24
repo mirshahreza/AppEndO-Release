@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { DisplayDate } from '../../../core/culture/displayDate';
 import { Send } from 'lucide-react';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import type { FeedbackMessageDto, FeedbackTicketDetailDto } from '../../../shared/api/contracts/feedback/types';
 import { AppButton, MarkdownPreview, UiTextarea } from '../../../shared/ui';
 import { isFeedbackClosedStatus } from '../../../shared/lib/feedback/feedbackStatusTransitions';
 import { feedbackApi, FeedbackApiError } from '../../../shared/feedback/feedbackApi';
-import { formatDisplayDateYmd } from '../../../shared/lib/gridDateFormat';
 import { cn } from '../../../lib/utils';
 import { FeedbackAttachmentBadge, type FeedbackAttachmentBadgeTone } from './FeedbackAttachmentBadge';
 
@@ -17,8 +17,6 @@ type FeedbackThreadPanelProps = {
   /** When false, reply/compose is handled elsewhere (e.g. inbox toolbar Reply dialog). */
   showReplyComposer?: boolean;
 };
-
-const formatDate = (value: string): string => formatDisplayDateYmd(value, '—');
 
 const messageAuthorLabel = (message: FeedbackMessageDto, t: (key: string) => string): string => {
   if (message.kind === 'INTERNAL') return t('feedback.thread.internalNote');
@@ -95,7 +93,7 @@ export const FeedbackThreadPanel: React.FC<FeedbackThreadPanelProps> = ({
           >
             <header className="mb-1 flex items-center justify-between gap-2 text-xs text-slate-500">
               <span className="font-semibold text-slate-700">{messageAuthorLabel(message, t)}</span>
-              <time dateTime={message.createdAt}>{formatDate(message.createdAt)}</time>
+              <time dateTime={message.createdAt}><DisplayDate value={message.createdAt} /></time>
             </header>
             <div className="rounded-md border border-slate-200/70 bg-white/60 p-2.5">
               {message.body.trim() ? (

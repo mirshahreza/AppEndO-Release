@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { DisplayDate } from '../../../../core/culture/displayDate';
 import { AppButton, UiChip } from '../../../../shared/ui';
 import { UiSwitch } from '../../../../shared/ui/UiSwitch';
 import { UiSelectMenu } from '../../../../shared/ui/UiSelectMenu';
@@ -91,7 +92,7 @@ const CallLog: React.FC = () => {
       <ul className="divide-y divide-slate-100" data-testid="api-catalog-call-log">
         {data.items.map((row) => (
           <li key={row.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-xs">
-            <span className="tabular-nums text-slate-500" dir="ltr">{new Date(row.createdAt).toLocaleString()}</span>
+            <span className="tabular-nums text-slate-500"><DisplayDate value={row.createdAt} withTime /></span>
             <span className="font-medium text-slate-700">{row.username ?? `#${row.userId}`}</span>
             {row.programName ? <bdi className="text-amber-700">{t(`${K}.callLog.program`).replace('{name}', () => row.programName!)}</bdi> : null}
             <span className="min-w-0 flex-1 truncate font-mono text-slate-600" dir="ltr" title={row.argsRedacted ?? undefined}>{row.operationId}</span>

@@ -1,10 +1,13 @@
 import { ensurePackageStorageDirs } from '../../../core/packages/PackageFileStore';
 import type { DependencyGraph } from '../../../core/packages/DependencyResolver';
 import { checkRequiredAppVersion } from '../../../core/packages/requiredAppVersion';
+import { compareSemver } from '../../../shared/lib/semver';
 import { resolvePlatformVersion } from '../../../shared/lib/releaseInfo/readReleaseVersions';
 import type {
   InstallPackageOptions,
+  InstallStateV1,
   LifecycleStatusCode,
+  PackageDbScriptMode,
   PackageLifecycleResult,
   PluginObjectRegistry,
   UninstallPluginOptions,
@@ -52,6 +55,7 @@ import { uninstallPackageNavigationPatch } from './packageNavigationPatch.servic
 import { uninstallPackageHomePortalClaim } from './packageHomePortalClaim.service';
 import { uninstallPackageCultureKeys } from '../package/packageCultureKeysInstall.service';
 import { runPackageInstallHooks } from './packageInstallHookRuntime.service';
+import { readDbScriptLedger, removeDbScriptLedger } from '../../domain/package-domain/dbScriptLedgerRepository';
 import { readObjectRegistry } from '../../domain/package-domain/objectRegistryRepository';
 import { validatePluginMcpServersAtInstall } from '../ai/mcp/packageMcpPolicy';
 import { aiManager } from '../../../core/ai/AiManager';
@@ -88,7 +92,7 @@ import {
 import { readPackageRegistryProposalPreview } from './extensionUiRoutes.service';
 import { isExtensionUiRoutesPreview } from '../../../shared/api/contracts/package-manifest/deploymentPreview';
 import { rollbackPluginDeployment } from './packageDeployment.service';
-import { runPackageInstallDbScripts, runPluginUninstallDbScripts } from './packageDbScripts.service';
+import { assumePackageDbScripts, runPackageInstallDbScripts, runPluginUninstallDbScripts } from './packageDbScripts.service';
 import { rollbackFailedExtensionInstall, emptyExtensionInstallProgress } from './packageInstallRollback.service';
 import { parseInstallOptionalRecordsFlag } from '../../../core/packages/packageDbObjectInstallMode';
 import { getEffectivePolicy, syncVerticalAppUiRoutesOnRegistry } from '../../domain/package-domain/registryBuilder';
@@ -195,6 +199,9 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
     let progress = emptyExtensionInstallProgress(false);
     let rollbackTargetDataSource = 'default';
     let verticalPrepareStarted = false;
+    const dbScripts: PackageDbScriptMode = options.dbScripts ?? 'install';
+    let dbCreated = false;
+    let changedDbScripts: string[] = [];
 
     try {
       const currentState = this.deps.installState.getState(packageId);
@@ -203,6 +210,9 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
         return preflight;
       }
 
+      // A package whose scripts are on record already has tables with data in them: a failed attempt must
+      // not run its uninstall scripts.
+      dbCreated = dbScripts === 'install' && readDbScriptLedger(packageId) === null;
       const targetDataSource = options.targetDataSource?.trim() || currentState.targetDataSource || 'default';
       const includeOptionalRecords = parseInstallOptionalRecordsFlag(options.installOptionalRecords);
       progress = emptyExtensionInstallProgress(includeOptionalRecords);
@@ -397,11 +407,13 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
           actorId: null,
           overridePolicy: options.overridePolicy,
           includeOptionalRecords,
-          skipInstallDbScripts: options.skipInstallDbScripts === true,
+          dbScripts,
+          dbCreated,
         });
         if (prepared.ok === false) {
           return await failInstall(prepared.error, prepared.code, prepared.details);
         }
+        changedDbScripts = prepared.changedScripts ?? [];
 
         this.deps.registry.commitInstallRegistry(installRegistry);
 
@@ -415,7 +427,7 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
         });
         if (finalized.ok === false) {
           this.deps.registry.removePluginRegistry(packageId);
-          await rollbackFailedVerticalAppInstall(packageId, selected.version, manifest, targetDataSource);
+          await rollbackFailedVerticalAppInstall(packageId, selected.version, manifest, targetDataSource, dbCreated);
           return await failInstall(finalized.error, finalized.code, finalized.details);
         }
 
@@ -480,15 +492,14 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
           );
         }
 
-        const skipInstallDbScripts = options.skipInstallDbScripts === true;
-        if (!skipInstallDbScripts) {
-          progress.dbInstallAttempted = true;
+        if (dbScripts === 'install' || dbScripts === 'update') {
+          progress.dbCreated = dbCreated;
           const dbScriptResult = await runPackageInstallDbScripts(
             packageId,
             selected.version,
             registryManifest,
             targetDataSource,
-            { includeOptionalRecords },
+            { includeOptionalRecords, mode: dbScripts },
           );
           if (dbScriptResult.ok === false) {
             return await failInstall(
@@ -497,6 +508,7 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
               dbScriptResult.details,
             );
           }
+          changedDbScripts = dbScriptResult.changedScripts ?? [];
         }
 
         const edgeDataResult = await installPackageEdgeData(packageId, selected.version, registryManifest);
@@ -622,6 +634,10 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
         smokeTestPayload = { smokeTest: smokeResult.checks };
       }
 
+      if (dbScripts === 'adopt') {
+        assumePackageDbScripts(packageId, selected.version, registryManifest, targetDataSource, { includeOptionalRecords });
+      }
+
       this.deps.installState.completeInstall(installingState, ctx, targetDataSource, {
         pluginKind: isVerticalApp ? 'vertical-app' : 'extension',
         deploymentStatus,
@@ -631,6 +647,7 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
 
       this.deps.installState.emitInstallSucceeded(ctx, {
         overriddenConflicts: overridden.length,
+        ...(changedDbScripts.length > 0 ? { changedDbScripts } : {}),
         supersededManagedFunctions: supersededManagedFunctionIds.length,
         ...smokeTestPayload,
         scriptPolicy: {
@@ -650,6 +667,7 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
         deploymentStatus,
         idempotent: false,
         operation: 'install',
+        ...(changedDbScripts.length > 0 ? { changedDbScripts } : {}),
       };
     } catch (error: unknown) {
       const message = error instanceof Error
@@ -663,6 +681,7 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
               ctx.version,
               installManifest,
               rollbackTargetDataSource,
+              dbCreated,
             );
           } else {
             rollbackPendingInstallArtifacts(packageId, ctx.version, true);
@@ -740,6 +759,7 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
       };
     }
 
+    let startedState: InstallStateV1 | null = null;
     try {
       const preflight = this.deps.installState.checkUninstallPreflight(currentState, packageId);
       if (preflight) {
@@ -747,9 +767,10 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
       }
 
       const uninstallingState = this.deps.installState.beginUninstall(currentState, ctx);
+      startedState = uninstallingState;
       this.deps.installState.emitUninstallRequested(ctx, { removeScope, runDbUninstallScripts });
 
-      const reverseDependencyFailure = this.deps.dependency.checkReverseDependencies(
+      const reverseDependencyFailure = options.replacing ? null : this.deps.dependency.checkReverseDependencies(
         packageId,
         currentState.activeVersion as string,
       );
@@ -795,6 +816,17 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
       }
 
       const activeVersion = currentState.activeVersion as string;
+      // The tables stay, so remember which scripts made them. An install from before the record existed
+      // is taken to have those of its own version.
+      if (!runDbUninstallScripts && uninstallManifest && readDbScriptLedger(packageId) === null) {
+        assumePackageDbScripts(
+          packageId,
+          activeVersion,
+          isVerticalAppManifest(uninstallManifest) ? manifestForRegistry(uninstallManifest) : uninstallManifest,
+          currentState.targetDataSource || 'default',
+          { includeOptionalRecords: currentState.optionalRecordsInstalled !== false },
+        );
+      }
       await removePackageApiCatalog(packageId);
       const registryRetain = resolveRegistryRecordsToRetain(removeScope);
       // Snapshot before removal — uninstallPackageEdgeData needs the registry's edgeModels/edgeApis
@@ -895,6 +927,7 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
             { details: failedScripts.details },
           );
         }
+        removeDbScriptLedger(packageId);
       }
       const retainedArtifacts = resolveUninstallRetainedArtifacts(
         uninstallManifest,
@@ -939,9 +972,14 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
         operation: 'uninstall',
       };
     } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Uninstall failed due to an unexpected error.';
+      // Left at `uninstalling`, the package would count as busy forever and nothing could be tried again.
+      if (startedState) {
+        return this.deps.installState.failUninstallFromUninstalling(startedState, ctx, message, 'internal_error');
+      }
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Uninstall failed due to an unexpected error.',
+        error: message,
         code: 'internal_error',
         operation: 'uninstall',
       };
@@ -999,10 +1037,16 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
       return refuse(apiCatalogCheck.error, 'invalid_manifest', apiCatalogCheck.details);
     }
 
-    const dependencyFailure = this.deps.dependency.checkInstallDependencies(packageId, registryManifest);
+    const dependencyFailure = this.deps.dependency.checkInstallDependencies(packageId, registryManifest)
+      ?? this.deps.dependency.checkReplacement(packageId, selected.version);
     return dependencyFailure ? { ...dependencyFailure, operation: 'reinstall' } : null;
   }
 
+  /**
+   * Repairs the active version or moves to another one. A newer version also gets the database scripts
+   * it adds. When the new version fails to install, the previous one is put back; what the update
+   * already added to the database stays there.
+   */
   async reinstall(
     packageId: string,
     actor: string,
@@ -1013,7 +1057,10 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
     if (refusal) {
       return refusal;
     }
+    const previous = this.deps.installState.getState(packageId);
+    const targetVersion = this.deps.registry.resolveVersionForInstall(packageId, options.version)?.version;
     const uninstallResult = await this.uninstall(packageId, actor, {
+      replacing: true,
       removeScope: {
         ...DEFAULT_PACKAGE_UNINSTALL_REMOVE_SCOPE,
         runDbUninstallScripts: false,
@@ -1026,14 +1073,34 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
       };
     }
 
-    const installResult = await this.install(packageId, actor, {
+    // Uninstall clears these from the state, so an omitted option would fall back to the defaults.
+    const installOptions: InstallPackageOptions = {
       ...options,
-      skipInstallDbScripts: options.skipInstallDbScripts ?? true,
+      targetDataSource: options.targetDataSource?.trim() || previous.targetDataSource,
+      installOptionalRecords: options.installOptionalRecords ?? previous.optionalRecordsInstalled,
+    };
+    const isUpgrade = previous.activeVersion && targetVersion && compareSemver(targetVersion, previous.activeVersion) > 0;
+    const defaultDbScripts: PackageDbScriptMode = !previous.activeVersion ? 'install' : isUpgrade ? 'update' : 'skip';
+    const installResult = await this.install(packageId, actor, {
+      ...installOptions,
+      dbScripts: options.dbScripts ?? defaultDbScripts,
     });
     if (!installResult.success) {
+      const failure = installResult as Extract<PackageLifecycleResult, { success: false }>;
+      if (!previous.activeVersion || previous.activeVersion === targetVersion) {
+        return { ...failure, operation: 'reinstall' };
+      }
+      const restoreError = await this.restoreVersion(packageId, actor, previous, options);
       return {
-        ...installResult,
+        ...failure,
         operation: 'reinstall',
+        restoredVersion: restoreError === null ? previous.activeVersion : null,
+        ...(restoreError === null ? {} : {
+          details: [
+            ...(failure.details ?? []),
+            `Version ${previous.activeVersion} could not be put back: ${restoreError}`,
+          ],
+        }),
       };
     }
 
@@ -1042,6 +1109,34 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
       operation: 'reinstall',
       idempotent: uninstallResult.idempotent && installResult.idempotent,
     };
+  }
+
+  /** Installs the version that was active before a failed update, as it was. Returns the error, or null. */
+  private async restoreVersion(
+    packageId: string,
+    actor: string,
+    previous: InstallStateV1,
+    options: InstallPackageOptions,
+  ): Promise<string | null> {
+    const restored = await this.install(packageId, actor, {
+      version: previous.activeVersion ?? undefined,
+      targetDataSource: previous.targetDataSource,
+      installOptionalRecords: previous.optionalRecordsInstalled,
+      overridePolicy: options.overridePolicy,
+      dbScripts: 'skip',
+    });
+    if (restored.success === false) {
+      return [restored.error, ...(restored.details ?? [])].join(' ');
+    }
+    if (previous.deploymentStatus === 'applied' && restored.deploymentStatus === 'pending') {
+      const applied = await this.applyDeployment(packageId, actor, null);
+      if (applied.success === false) return applied.error;
+    }
+    if (previous.enabled === false) {
+      const disabled = await this.disable(packageId, actor);
+      if (disabled.success === false) return disabled.error;
+    }
+    return null;
   }
 
   async applyDeployment(

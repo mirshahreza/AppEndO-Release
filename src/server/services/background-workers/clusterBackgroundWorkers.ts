@@ -12,6 +12,7 @@ import { startScheduledActionRunner, stopScheduledActionRunner } from '../ai/sch
 import { startFeedbackNeedsInfoSweep, stopFeedbackNeedsInfoSweep } from '../feedback/feedbackNeedsInfoSweep';
 import { startJobWorker, stopJobWorker } from '../jobs/jobWorker.service';
 import { startChatRetentionSweep, stopChatRetentionSweep } from '../ai/chatRetentionSweep';
+import { startPackageUpdateSweep, stopPackageUpdateSweep } from '../package-updates/packageUpdateSweep';
 import { startAiUsageRetentionSweep, stopAiUsageRetentionSweep } from '../ai/aiUsageRetentionSweep';
 import { SchedulerService, startSchedulerTicker, stopSchedulerTicker } from '../scheduler/scheduler.service';
 import { DataSourcesService } from '../data-sources.service';
@@ -70,6 +71,7 @@ const defaultStartWorkers = (runtime: ClusterWorkerRuntime): void => {
   startFeedbackNeedsInfoSweep(runtime.settingsPath);
   startChatRetentionSweep();
   startAiUsageRetentionSweep();
+  startPackageUpdateSweep();
   startBackgroundAgentSweep();
   startScheduledActionRunner();
   startAgentWatch();
@@ -84,6 +86,7 @@ const defaultStopWorkers = (): void => {
   stopFeedbackNeedsInfoSweep();
   stopChatRetentionSweep();
   stopAiUsageRetentionSweep();
+  stopPackageUpdateSweep();
   stopBackgroundAgentSweep();
   stopScheduledActionRunner();
   stopAgentWatch();

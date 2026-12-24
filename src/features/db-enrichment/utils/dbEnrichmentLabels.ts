@@ -141,13 +141,6 @@ export const formatPercent = (value: number | null | undefined): string => (
   value === null || value === undefined ? '—' : `${Math.round(value * 100)}%`
 );
 
-export const formatDateTime = (iso: string | null | undefined): string => {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-};
-
 /** A token count in thousands or millions: 950, 12.4k, 3.1M. */
 export const formatTokens = (value: number): string => {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;

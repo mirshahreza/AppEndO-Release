@@ -1,10 +1,11 @@
 import { inflateRawSync } from 'node:zlib';
 import AdmZip from 'adm-zip';
 import ExcelJS from 'exceljs';
-import { DOCUMENT_MAX_TEXT_CHARS, EXCEL_MIME_TYPE, WORD_MIME_TYPE } from '../../../shared/api/contracts/documents/types';
+import { DOCUMENT_MAX_TEXT_CHARS, EXCEL_MIME_TYPE, PDF_MIME_TYPE, WORD_MIME_TYPE } from '../../../shared/api/contracts/documents/types';
+import { PdfReadError, readPdfText, type PdfFailure } from './pdfText';
 
 /**
- * #203 — what a file says, as text: Word and Excel files, and plain text. Headings and tables stay
+ * #203 — what a file says, as text: Word, Excel and PDF files, and plain text. Headings and tables stay
  * recognizable (Markdown). The file comes from outside, so its unpacked size is limited while it is
  * unpacked, whatever the file claims.
  */
@@ -105,8 +106,26 @@ const excelText = async (bytes: Buffer): Promise<string> => {
   return out.join('\n');
 };
 
+const PDF_FAILURES: Readonly<Record<PdfFailure, string>> = {
+  password: 'The file is protected by a password.',
+  damaged: 'The file could not be read: it is damaged or not a PDF file.',
+  tooHeavy: 'The file could not be read: it takes too much time or memory.',
+};
+
+const pdfFileText = async (bytes: Buffer): Promise<DocumentText> => {
+  const text = await readPdfText(bytes).catch((error: unknown) => {
+    throw error instanceof PdfReadError ? new DocumentUnreadableError(PDF_FAILURES[error.reason]) : error;
+  });
+  if (!text) throw new DocumentUnreadableError('This PDF has no text, only pictures: it is probably scanned.');
+  // A font that does not say which letters it draws gives signs without a meaning.
+  const unknown = text.match(/[\ufffd\ue000-\uf8ff\u0001-\u0008\u000e-\u001f]/g)?.length ?? 0;
+  if (unknown > text.length * 0.2) throw new DocumentUnreadableError('The letters of this PDF cannot be read: its fonts do not name them.');
+  return cut(text);
+};
+
 /** Throws `DocumentUnreadableError` for a broken file or one that is too large once unpacked. */
 export const readDocumentText = async (bytes: Buffer, mimeType: string): Promise<DocumentText> => {
+  if (mimeType === PDF_MIME_TYPE) return pdfFileText(bytes);
   if (mimeType !== WORD_MIME_TYPE && mimeType !== EXCEL_MIME_TYPE) return cut(bytes.toString('utf8').replace(/^\uFEFF/, ''));
   try {
     const entries = new AdmZip(bytes).getEntries();

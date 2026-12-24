@@ -71,7 +71,8 @@ export async function saveAppSettings(
   actor: ActorContext | null,
   payload: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const nextPayload = { ...payload };
+  // The package catalog address has its own checked route (PUT /api/packages/updates/settings).
+  const { packageCatalog: _packageCatalog, ...nextPayload } = payload;
   if ('logRetention' in nextPayload || 'logRetentionDays' in nextPayload) {
     const rawRetention = nextPayload.logRetention;
     if (rawRetention && typeof rawRetention === 'object' && !Array.isArray(rawRetention)

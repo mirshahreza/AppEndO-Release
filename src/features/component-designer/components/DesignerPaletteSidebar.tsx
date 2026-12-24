@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useDisplayDate } from '../../../core/culture/displayDate';
 import { Component, Copy, Pencil, Plus, Tags, Trash2, Unplug } from 'lucide-react';
 import {
   AppButton,
@@ -81,17 +82,6 @@ const CATALOG_CREATE_KIND_LABEL_KEYS: Record<string, string> = {
   templates: 'designer.catalog.create.templates',
 };
 
-const formatUsageLastHit = (value: string | null | undefined): string => {
-  if (!value) {
-    return '—';
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return '—';
-  }
-  return date.toISOString().slice(0, 10);
-};
-
 const buildUsageByComponentName = (
   entries: ComponentUsageCatalogEntry[] | undefined,
 ): Map<string, ComponentUsageCatalogEntry> => {
@@ -100,11 +90,6 @@ const buildUsageByComponentName = (
     map.set(entry.componentName, entry);
   }
   return map;
-};
-
-const formatCatalogDate = (value?: string): string => {
-  const trimmed = value?.trim() ?? '';
-  return trimmed ? trimmed.slice(0, 10) : '—';
 };
 
 /** Footer badge matches Server Functions: BuiltIn wins; otherwise the type (custom / shell / template). */
@@ -170,6 +155,7 @@ const CatalogDraftCard: React.FC<{
   onDeleteComponent,
 }) => {
   const t = useCultureT();
+  const displayDate = useDisplayDate();
   const isBuiltIn = Boolean(draft.isBuiltIn);
   const isPackageComponent = Boolean(draft.isPackageComponent);
   const canDelete = !isBuiltIn && !isPackageComponent;
@@ -177,7 +163,7 @@ const CatalogDraftCard: React.FC<{
   const canDuplicate = !isPackageComponent;
   const footerBadgeTag = catalogFooterBadgeTag(draft);
   const hits90d = usage?.hits90d ?? 0;
-  const lastUsedLabel = formatUsageLastHit(usage?.lastHitAt ?? null);
+  const lastUsedLabel = displayDate.date(usage?.lastHitAt);
   const isStale = !isComponentUsageActiveInWindow(usage?.lastHitAt, CATALOG_STALE_WINDOW_DAYS);
   const handleTitleClick = isLoading || !onOpenLiveDesigner
     ? undefined
@@ -221,7 +207,7 @@ const CatalogDraftCard: React.FC<{
 
       <div className="mt-auto">
         <DevelopmentCatalogCardFooter
-          date={t('designer.catalog.updatedOn').replace('{date}', formatCatalogDate(draft.updatedAt))}
+          date={t('designer.catalog.updatedOn').replace('{date}', displayDate.date(draft.updatedAt))}
           badge={
             footerBadgeTag === CATALOG_TAG_BUILTIN ? (
               <BuiltInBadge data-testid={`catalog-type-badge-${footerBadgeTag}`}>

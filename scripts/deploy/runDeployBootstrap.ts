@@ -252,7 +252,7 @@ async function installBundledPackage(
 
   const coordinator = getDefaultPackageLifecycleCoordinator();
   const result = action === 'reinstall'
-    ? await coordinator.reinstall(plan.packageId, ACTOR, { version: plan.version })
+    ? await coordinator.reinstall(plan.packageId, ACTOR, { version: plan.version, dbScripts: 'adopt' })
     : await coordinator.install(plan.packageId, ACTOR, { version: plan.version });
   if (!result.success) {
     throw errorWithDetails(result.error, result.details);

@@ -7,9 +7,11 @@ import {
   decideReleaseUpload,
   githubFetch,
   nextPatchVersion,
+  nextPlatformVersion,
   platformTarballUrl,
   rewritePackageManifest,
   stagePlatformPackage,
+  stampPlatformVersion,
   uploadPlatformRelease,
 } from '../src/publishPlatform';
 
@@ -110,12 +112,36 @@ describe('publish platform', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
+  it('keeps one version line for the source and the public tags', async () => {
+    expect(nextPlatformVersion(['v0.0.35'], '0.0.50')).toBe('0.0.51');
+    expect(nextPlatformVersion(['v0.0.52'], '0.0.50')).toBe('0.0.53');
+    expect(nextPlatformVersion(['v0.0.35'], null)).toBe('0.0.36');
+
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'platform-version-'));
+    const versions = path.join(root, 'scripts/release-cut/releaseCutVersions.json');
+    const info = path.join(root, 'public/release-info.json');
+    for (const file of [versions, info]) fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(versions, JSON.stringify({ platform: '0.0.50', packages: { a: '1.0.0' } }));
+    fs.writeFileSync(info, JSON.stringify({ platformVersion: '0.0.47', commitSha: 'abc' }));
+    await expect(publishPlatformCommand(
+      { positional: [], flags: { 'dry-run': true, version: '0.0.36' } },
+      { repoRoot: root, tags: ['v0.0.35'], log: () => undefined },
+    )).rejects.toThrow(/below the platform's own version 0\.0\.50/);
+
+    expect(stampPlatformVersion(root, '0.0.51')).toHaveLength(2);
+    expect(JSON.parse(fs.readFileSync(versions, 'utf8'))).toEqual({ platform: '0.0.51', packages: { a: '1.0.0' } });
+    expect(JSON.parse(fs.readFileSync(info, 'utf8'))).toMatchObject({ platformVersion: '0.0.51', commitSha: 'abc' });
+    expect(stampPlatformVersion(root, '0.0.51')).toEqual([]);
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
   it('dry-run prints the version and does not upload', async () => {
     let uploaded = false;
     const lines: string[] = [];
     const code = await publishPlatformCommand(
       { positional: [], flags: { 'dry-run': true, repo: 'mirshahreza/AppEndO-Release' } },
       {
+        repoRoot: os.tmpdir(),
         tags: ['v0.0.24'],
         log: (line) => lines.push(line),
         upload: async () => {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDisplayDate } from '../../../core/culture/displayDate';
 import { HelpCircle, MessageCircleQuestion, ShieldCheck, Sparkles } from 'lucide-react';
 import type { DataSourceRecord } from '../../../shared/api/contracts/data-sources/types';
 import { formatDbEnrichmentError, useDbEnrichmentMetricsQuery } from '../../../shared/api/queries/dbEnrichment';
@@ -19,7 +20,6 @@ import {
   TYPE_SECTION_TITLE_CLASS,
 } from '../../../shared/ui';
 import { DataSourceTypeIcon } from '../../../shared/data-sources/DataSourceTypeIcon';
-import { formatEnrichedAtDate } from '../utils/formatEnrichedAtDate';
 import {
   BADGE_BASE_CLASS,
   OBJECT_TYPE_LABEL_KEY,
@@ -28,7 +28,6 @@ import {
   RUN_MODE_LABEL_KEY,
   RUN_STATUS_BADGE_CLASS,
   RUN_STATUS_LABEL_KEY,
-  formatDateTime,
   formatPercent,
 } from '../utils/dbEnrichmentLabels';
 import { DbEnrichmentResourceStatusList } from './DbEnrichmentResourceStatusList';
@@ -80,6 +79,7 @@ export const DbEnrichmentOverviewTab: React.FC<DbEnrichmentOverviewTabProps> = (
   onOpenQuestions,
 }) => {
   const t = useCultureT();
+  const displayDate = useDisplayDate();
   const metricsQuery = useDbEnrichmentMetricsQuery(dataSource.id);
   const metrics = metricsQuery.data;
 
@@ -111,7 +111,7 @@ export const DbEnrichmentOverviewTab: React.FC<DbEnrichmentOverviewTabProps> = (
         <div className="min-w-0 flex-1">
           <h2 className={`truncate ${TYPE_SECTION_TITLE_CLASS} ${TEXT_STRONG_CLASS}`} title={dataSource.name}>{dataSource.name}</h2>
           <p className={`mt-0.5 ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`} title={metrics.enrichedAt ?? undefined}>
-            {t('dbEnrichment.card.enrichedAt').replace('{date}', formatEnrichedAtDate(metrics.enrichedAt) || '—')}
+            {t('dbEnrichment.card.enrichedAt').replace('{date}', displayDate.date(metrics.enrichedAt))}
           </p>
         </div>
         <span className={`${BADGE_BASE_CLASS} ${READINESS_BADGE_CLASS[metrics.readiness]}`} data-testid="db-enrichment-readiness">
@@ -197,7 +197,7 @@ export const DbEnrichmentOverviewTab: React.FC<DbEnrichmentOverviewTabProps> = (
           {lastRun ? (
             <>
               <p className={`mt-1 ${TYPE_CAPTION_CLASS} ${TEXT_MUTED_CLASS}`}>
-                {formatDateTime(lastRun.finishedAt ?? lastRun.startedAt ?? lastRun.createdAt)}
+                {displayDate.dateTime(lastRun.finishedAt ?? lastRun.startedAt ?? lastRun.createdAt)}
                 {' · '}
                 {t(RUN_MODE_LABEL_KEY[lastRun.mode])}
                 {lastRun.modelId ? ` · ${lastRun.modelId}` : ''}

@@ -109,6 +109,7 @@ import { mountRecordEventsRoutes } from './routes/record-events.routes';
 import { mountRetentionRoutes } from './routes/retention.routes';
 import { mountPackagesRoutes } from './routes/packages.routes';
 import { mountLibrariesRoutes } from './routes/libraries.routes';
+import { mountPackageMarketRoutes } from './routes/package-market.routes';
 import { mountProfileRoutes } from './routes/profile.routes';
 import { mountSettingsRoutes } from './routes/settings.routes';
 import { mountSettingsAttributesRoutes } from './routes/settings-attributes.routes';
@@ -372,6 +373,7 @@ export async function mountFullServerRoutes(
     edgeDbQuery,
   });
   mountLibrariesRoutes(routeHost);
+  mountPackageMarketRoutes(routeHost);
   routeHost.use(PACKAGE_WORKSPACE_ASSETS_URL_PREFIX, createPlatformAssetStaticHandler(getPackageWorkspaceAssetsRootPath()));
   routeHost.use(PWA_PLATFORM_ASSETS_URL_PREFIX, createPlatformAssetStaticHandler(getPwaAssetsRootPath()));
   routeHost.use(WEB_FONTS_PLATFORM_ASSETS_URL_PREFIX, createPlatformAssetStaticHandler(getWebFontsAssetsRootPath()));

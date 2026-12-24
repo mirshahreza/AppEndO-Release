@@ -27,6 +27,7 @@ export type SyncCommandDeps = {
   exportPublic?: typeof exportPublicCommand;
   publishPlatform?: (args: Args, env: NodeJS.ProcessEnv, log: (line: string) => void) => number | Promise<number>;
   assetExists?: (url: string) => boolean;
+  releaseTags?: (repo: string, token?: string) => Promise<string[]>;
 };
 
 function defaultRemote(repo: string): string {
@@ -161,6 +162,12 @@ export async function syncAllCommand(args: Args, deps: SyncCommandDeps = {}): Pr
   const rows: SyncRow[] = [];
   log(`AppEndO-Release is built from ${releaseRef}, not from this working tree.`);
   let releaseCommit = '';
+  // One number for the public source and the tarball: chosen once, before the source is exported.
+  const { fetchReleaseTags, nextPlatformVersion, readSourcePlatformVersion } = await import('../publishPlatform');
+  const version = nextPlatformVersion(
+    await (deps.releaseTags ?? fetchReleaseTags)(PUBLIC_EXPORT_REPO, env[tokenEnv]),
+    readSourcePlatformVersion(deps.repoRoot ?? findRepoRoot()),
+  );
   if (!confirmMain) {
     log(`${PUBLIC_EXPORT_REPO} main skipped. Pass --confirm-main to publish Release main.`);
     rows.push({
@@ -186,6 +193,7 @@ export async function syncAllCommand(args: Args, deps: SyncCommandDeps = {}): Pr
           'token-env': tokenEnv,
           'release-ref': releaseRef,
           'confirm-main': true,
+          'platform-version': version,
           ...(dryRun ? { 'dry-run': true } : { push: true }),
         },
       }, env, (line) => {
@@ -237,6 +245,7 @@ export async function syncAllCommand(args: Args, deps: SyncCommandDeps = {}): Pr
         repo: PUBLIC_EXPORT_REPO,
         'token-env': tokenEnv,
         'release-ref': releaseRef,
+        version,
         ...(releaseCommit ? { 'release-commit': releaseCommit } : {}),
         ...(dryRun ? { 'dry-run': true } : {}),
       },

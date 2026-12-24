@@ -4805,6 +4805,15 @@
         "required": false
       },
       {
+        "name": "calendar",
+        "type": "string",
+        "enum": [
+          "gregorian",
+          "jalali"
+        ],
+        "required": false
+      },
+      {
         "name": "cron",
         "type": "string",
         "required": false
@@ -5090,6 +5099,20 @@
     ],
     "risk": "read",
     "fields": []
+  },
+  "core.packageMarket.suggest": {
+    "id": "core.packageMarket.suggest",
+    "routes": [
+      "GET /api/package-market/suggestions"
+    ],
+    "risk": "read",
+    "fields": [
+      {
+        "name": "need",
+        "type": "string",
+        "required": false
+      }
+    ]
   },
   "core.platform.addPageToPortalMenu": {
     "id": "core.platform.addPageToPortalMenu",

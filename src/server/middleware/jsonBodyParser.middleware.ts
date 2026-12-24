@@ -21,6 +21,7 @@ const MEDIUM_JSON_BODY_PATH_PREFIXES = [
   '/api/vertical',
   '/api/core/server-functions',
   '/api/documents',
+  '/api/my-office',
 ];
 
 const defaultJsonParser = express.json({ limit: DEFAULT_JSON_BODY_LIMIT });

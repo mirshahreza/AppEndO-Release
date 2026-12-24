@@ -10,9 +10,10 @@ import {
 } from '../../../shared/api/contracts/server-functions/accessControl';
 import { parsePlatformRouteBindingAuth } from '../../../shared/api/contracts/platform/platformAccessControl';
 import {
+  listPageModuleFiles,
   listRouteBindingFiles,
-  readPageModuleFile,
 } from '../../../core/platform-registry/PlatformRegistryFileStore';
+import { loadAllDeploymentPlatformRows, mergeDeploymentPlatformRows } from '../platform/packageDeploymentToPlatformRows';
 
 /**
  * Who may read the comments of a page (#439): whoever may open the page. The same rule the
@@ -65,34 +66,44 @@ export const canAuthOpenPage = (input: {
     .some((binding) => canAccessManagedFunction(principal, bindingAccessControl(binding, input.pageModule)));
 };
 
-/** Reads the platform registry and applies `canAuthOpenPage`. */
-export const userCanOpenPage = (pageKey: string, auth: AuthRequestContext): boolean => {
+type InstalledPages = { pageModules: PlatformPageModule[]; bindings: PlatformRouteBinding[] };
+
+/**
+ * The pages of the platform registry and of the installed packages, merged as in the runtime config:
+ * most packages keep their pages only in their deployment record.
+ */
+export const listInstalledPages = (): InstalledPages => mergeDeploymentPlatformRows({
+  mounts: [],
+  shells: [],
+  shellRules: [],
+  pageModules: listPageModuleFiles(),
+  bindings: listRouteBindingFiles(),
+}, loadAllDeploymentPlatformRows());
+
+/** Applies `canAuthOpenPage` to an installed page. */
+export const userCanOpenPage = (
+  pageKey: string,
+  auth: AuthRequestContext,
+  pages: InstalledPages = listInstalledPages(),
+): boolean => {
   const key = pageKey.trim();
   if (!key) return false;
   return canAuthOpenPage({
     pageKey: key,
     auth,
-    bindings: listRouteBindingFiles(),
-    pageModule: readPageModuleFile(key),
+    bindings: pages.bindings,
+    pageModule: pages.pageModules.find((page) => page.pageKey === key) ?? null,
   });
 };
 
 /** Distinct page keys the principal may open (for the page-comments hub). */
 export const listAccessiblePageKeys = (auth: AuthRequestContext): string[] => {
-  const bindings = listRouteBindingFiles();
+  const pages = listInstalledPages();
   const pageKeys = new Set<string>();
-  for (const binding of bindings) {
+  for (const binding of pages.bindings) {
     if (!binding.enabled) continue;
     const pageKey = binding.pageKey?.trim();
-    if (!pageKey) continue;
-    if (canAuthOpenPage({
-      pageKey,
-      auth,
-      bindings,
-      pageModule: readPageModuleFile(pageKey),
-    })) {
-      pageKeys.add(pageKey);
-    }
+    if (pageKey && userCanOpenPage(pageKey, auth, pages)) pageKeys.add(pageKey);
   }
   return [...pageKeys].sort((left, right) => left.localeCompare(right));
 };

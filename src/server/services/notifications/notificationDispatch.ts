@@ -3,7 +3,9 @@ import { sendEmail } from '../email/email.service';
 import { findUserIdEmail } from '../../domain/users/userRepository';
 import { listRoleMemberSummaries } from '../../domain/users/userRoleRepository';
 import { getUserNotificationPreference } from '../../domain/users/userNotificationPreferenceRepository';
+import { ALL_NOTIFICATIONS_EVENT_TYPE } from '../../../shared/api/contracts/messaging/constants';
 import { queueNotificationDigestItem } from '../../domain/users/userNotificationDigestRepository';
+import { notificationEmailText } from './notificationEmailText';
 import { createUserNotification, parseNotificationUserId } from './userNotification.service';
 import {
   createUserMessageDispatch,
@@ -81,7 +83,8 @@ const sendEmailChannel = async (input: NotificationDispatchInput, channel: Messa
     throw new Error(`User #${input.userId} has no email address on file.`);
   }
   const channelKey = splitMessagingChannelKey(channel)?.key ?? null;
-  await sendEmail({ to: user.email, subject: input.title, text: input.body, channelKey });
+  const sent = await sendEmail({ to: user.email, subject: input.title, text: notificationEmailText(input), channelKey });
+  if (!sent.delivered) throw new Error('The email channel is off or has no SMTP host.');
 };
 
 const ledgerBase = (input: NotificationDispatchInput, correlationId: string) => ({
@@ -95,12 +98,53 @@ const ledgerBase = (input: NotificationDispatchInput, correlationId: string) => 
   metadata: input.metadata,
 });
 
+const queueEmailDigest = async (input: NotificationDispatchInput, channel: MessagingChannelKey, correlationId: string): Promise<void> => {
+  const { id: dispatchId } = await createUserMessageDispatch({
+    ...ledgerBase(input, correlationId),
+    channel,
+    deliveryStatus: 'digest_pending',
+  });
+  await queueNotificationDigestItem({
+    userId: input.userId,
+    title: input.title,
+    body: input.body,
+    href: input.href,
+    source: input.eventType,
+    metadata: mergeDispatchMetadata(input.metadata, { dispatchId, correlationId }),
+  });
+};
+
+/** An email copy of a notification that is already in the panel; a failure is only recorded. */
+const sendEmailCopy = async (input: NotificationDispatchInput, correlationId: string): Promise<void> => {
+  const preference = await getUserNotificationPreference(input.userId, ALL_NOTIFICATIONS_EVENT_TYPE);
+  const channel = preference?.channel === 'EMAIL' ? defaultEmailChannel() : null;
+  if (!channel) return;
+  if (preference?.digest) {
+    await queueEmailDigest(input, channel, correlationId);
+    return;
+  }
+  let errorSummary: string | null = null;
+  try {
+    await sendEmailChannel(input, channel);
+  } catch (error) {
+    errorSummary = (error instanceof Error ? error.message : String(error)).slice(0, 500);
+    logger.warn('NotificationDispatch', `The email copy for user #${input.userId} was not sent: ${errorSummary}`, { userId: input.userId, eventType: input.eventType });
+  }
+  await createUserMessageDispatch({
+    ...ledgerBase(input, correlationId),
+    channel,
+    deliveryStatus: errorSummary ? 'failed' : 'sent',
+    ...(errorSummary ? { errorSummary, deliveredAt: null } : {}),
+  });
+};
+
 /**
  * Resolves the caller's preference for (userId, eventType) — defaulting to IN_APP/immediate, exactly
  * today's behavior, when no preference row exists (opt-in only, per the same "nothing changes
  * silently" pattern HWF-2.1/2.2/2.4 already established) — then dispatches through the resolved
  * channel. EMAIL failures (no address on file, SMTP error) degrade to IN_APP rather than silently
- * dropping the notification — a human still needs to see it somewhere.
+ * dropping the notification — a human still needs to see it somewhere. Without a preference for the
+ * event type, the user's preference for all notifications can add an email copy to the panel row.
  */
 export async function dispatchNotification(input: NotificationDispatchInput): Promise<void> {
   const correlationId = newMessageDispatchCorrelationId();
@@ -110,19 +154,7 @@ export async function dispatchNotification(input: NotificationDispatchInput): Pr
   const digest = preference?.digest ?? false;
 
   if (emailChannel && digest) {
-    const { id: dispatchId } = await createUserMessageDispatch({
-      ...ledgerBase(input, correlationId),
-      channel: emailChannel,
-      deliveryStatus: 'digest_pending',
-    });
-    await queueNotificationDigestItem({
-      userId: input.userId,
-      title: input.title,
-      body: input.body,
-      href: input.href,
-      source: input.eventType,
-      metadata: mergeDispatchMetadata(input.metadata, { dispatchId, correlationId }),
-    });
+    await queueEmailDigest(input, emailChannel, correlationId);
     return;
   }
 
@@ -163,6 +195,7 @@ export async function dispatchNotification(input: NotificationDispatchInput): Pr
     deliveryStatus: preference?.channel === 'EMAIL' ? 'fallback_in_app' : 'sent',
     inAppNotificationId,
   });
+  if (!preference) await sendEmailCopy(input, correlationId);
 }
 
 /**

@@ -187,6 +187,15 @@ export const verifySmtpSettings = async (
  * Sends one email on an email channel: `channelKey` names it, else the default email channel is
  * used. With no channel, a channel that is off, or one without an SMTP host, the email is only logged.
  */
+const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+
+/** Plain text as HTML: nothing in the text is read as markup, and a line that is only an address becomes a link. */
+export const emailTextToHtml = (text: string): string => text
+  .split(/\r?\n/)
+  .map((line) => (/^https?:\/\/\S+$/i.test(line) ? `<a href="${escapeHtml(line)}">${escapeHtml(line)}</a>` : escapeHtml(line)))
+  .join('<br/>');
+
 export const sendEmail = async (input: {
   to: string;
   subject: string;
@@ -225,7 +234,7 @@ export const sendEmail = async (input: {
       to: input.to,
       subject: input.subject,
       text: input.text,
-      html: input.html || input.text.replace(/\n/g, '<br/>'),
+      html: input.html || emailTextToHtml(input.text),
     });
   } catch (error: unknown) {
     const raw = error instanceof Error ? error.message : 'Failed to send email.';

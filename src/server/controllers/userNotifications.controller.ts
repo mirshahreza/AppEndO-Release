@@ -16,6 +16,8 @@ import {
   upsertUserNotificationPreference,
   deleteUserNotificationPreference,
 } from '../domain/users/userNotificationPreferenceRepository';
+import { findUserIdEmail } from '../domain/users/userRepository';
+import { isSmtpConfigured } from '../services/email/email.service';
 
 const parseAdminListQuery = (query: Record<string, unknown>): ListAllUserNotificationsQuery => {
   const page = Number(query.page);
@@ -104,8 +106,12 @@ export class UserNotificationsController {
   /** HWF-4.2 — self-service channel preference, one row per (own userId, eventType). No row means the untouched IN_APP/immediate default. */
   listPreferences = asyncHandler(async (req: Request, res: Response) => {
     const userId = req.auth!.userId;
-    const preferences = await listUserNotificationPreferences(userId);
-    res.json({ success: true, preferences });
+    const [preferences, user, canSendEmail] = await Promise.all([
+      listUserNotificationPreferences(userId),
+      findUserIdEmail(userId),
+      isSmtpConfigured(),
+    ]);
+    res.json({ success: true, preferences, email: { address: user?.email || null, canSend: canSendEmail } });
   }, 'Failed to list notification preferences.');
 
   upsertPreference = asyncHandler(async (req: Request, res: Response) => {

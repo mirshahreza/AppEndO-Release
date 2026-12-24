@@ -43,6 +43,7 @@ vi.mock('../../../domain/users/userRoleRepository', () => ({
 }));
 vi.mock('../../email/email.service', () => ({
   sendEmail: (...args: unknown[]) => sendEmail(...args),
+  buildAppLink: (path: string) => `https://app.test${path}`,
 }));
 
 import { dispatchNotification } from '../notificationDispatch';
@@ -82,5 +83,67 @@ describe('dispatchNotification — successful EMAIL send (mocked, HWF-4.2)', () 
     await dispatchNotification({ userId: 7, title: 'Hi', body: 'Body', eventType: 'workflow.comment' });
 
     expect(createUserNotification).toHaveBeenCalledWith(expect.objectContaining({ userId: 7, title: 'Hi', body: 'Body', source: 'workflow.comment' }));
+  });
+
+  it('an email that was only logged is not a sent one: it falls back to IN_APP', async () => {
+    getUserNotificationPreference.mockResolvedValue({ channel: 'EMAIL', digest: false });
+    findUserIdEmail.mockResolvedValue({ id: 7, email: 'user@example.test' });
+    sendEmail.mockResolvedValue({ delivered: false, mode: 'log' });
+
+    await dispatchNotification({ userId: 7, title: 'Hi', body: 'Body', eventType: 'workflow.comment' });
+
+    expect(createUserNotification).toHaveBeenCalled();
+    expect(createUserMessageDispatch).toHaveBeenCalledWith(expect.objectContaining({ channel: 'EMAIL:platform', deliveryStatus: 'failed' }));
+  });
+});
+
+describe('dispatchNotification — the preference for all notifications', () => {
+  const forAll = (digest: boolean) => async (_userId: number, eventType: string) => (eventType === '*' ? { channel: 'EMAIL', digest } : undefined);
+  const notice = { userId: 7, title: 'Note', body: 'Body', href: '/notes/my-notes/1', eventType: 'notes.opened' };
+
+  beforeEach(() => {
+    createUserNotification.mockResolvedValue({ id: 99 });
+    createUserMessageDispatch.mockResolvedValue({ id: 1 });
+    findUserIdEmail.mockResolvedValue({ id: 7, email: 'user@example.test' });
+    sendEmail.mockResolvedValue({ delivered: true, mode: 'smtp' });
+  });
+  afterEach(() => vi.clearAllMocks());
+
+  it('keeps the notification in the panel and sends a copy with its address', async () => {
+    getUserNotificationPreference.mockImplementation(forAll(false));
+    await dispatchNotification(notice);
+    expect(createUserNotification).toHaveBeenCalledTimes(1);
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ text: 'Body\n\nhttps://app.test/notes/my-notes/1' }));
+    expect(createUserMessageDispatch).toHaveBeenCalledWith(expect.objectContaining({ channel: 'EMAIL:platform', deliveryStatus: 'sent' }));
+  });
+
+  it('records a failed copy and shows the notification once', async () => {
+    getUserNotificationPreference.mockImplementation(forAll(false));
+    sendEmail.mockRejectedValue(new Error('SMTP auth failed'));
+    await dispatchNotification(notice);
+    expect(createUserNotification).toHaveBeenCalledTimes(1);
+    expect(createUserMessageDispatch).toHaveBeenCalledWith(expect.objectContaining({ channel: 'EMAIL:platform', deliveryStatus: 'failed', errorSummary: 'SMTP auth failed' }));
+  });
+
+  it('puts the copy in the daily digest', async () => {
+    getUserNotificationPreference.mockImplementation(forAll(true));
+    await dispatchNotification(notice);
+    expect(createUserNotification).toHaveBeenCalledTimes(1);
+    expect(queueNotificationDigestItem).toHaveBeenCalledTimes(1);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('does not add a copy where the event type has its own preference', async () => {
+    getUserNotificationPreference.mockImplementation(async (_userId: number, eventType: string) => ({ channel: eventType === '*' ? 'EMAIL' : 'IN_APP', digest: false }));
+    await dispatchNotification(notice);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('links only a path of this application', async () => {
+    getUserNotificationPreference.mockImplementation(forAll(false));
+    for (const href of ['//evil.test/x', 'https://evil.test', 'javascript:alert(1)', 'my-inbox', null]) {
+      await dispatchNotification({ ...notice, href });
+      expect(sendEmail).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Body' }));
+    }
   });
 });

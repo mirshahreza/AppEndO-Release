@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  BellRing,
   FolderKanban,
   ListChecks,
   Mail,
@@ -103,6 +104,7 @@ import {
   applyPersonalInboxListUiFilters,
   type PersonalInboxListUiFilters,
 } from '../lib/personalInboxSearchParams';
+import { NotificationEmailDrawer } from './NotificationEmailDrawer';
 import { PersonalInboxFolderManageDialog } from './PersonalInboxFolderManageDialog';
 import { PersonalInboxItemFolderTagMenu } from './PersonalInboxItemFolderTagMenu';
 import { PersonalInboxItemDeleteButton } from './PersonalInboxItemDeleteButton';
@@ -301,6 +303,7 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
   const [cardDeleteItem, setCardDeleteItem] = useState<PersonalInboxItem | null>(null);
   const [cardTagItem, setCardTagItem] = useState<PersonalInboxItem | null>(null);
   const [folderManageOpen, setFolderManageOpen] = useState(false);
+  const [notificationEmailOpen, setNotificationEmailOpen] = useState(false);
   const [correspondenceOpen, setCorrespondenceOpen] = useState(false);
   const [correspondenceMode, setCorrespondenceMode] = useState<'reply' | 'forward'>('reply');
   const [correspondenceItem, setCorrespondenceItem] = useState<PersonalInboxItem | null>(null);
@@ -1399,7 +1402,7 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
     />
   );
 
-  // One group: compose is the primary (always shown, last); the other two fold into ⋯ together below xl, so the folder filter keeps its width.
+  // One group: compose is the primary (always shown, last); the others fold into ⋯ together below xl, so the folder filter keeps its width.
   const inboxToolbarActions: ToolbarActionItem[] = [
     {
       id: 'select-items',
@@ -1418,6 +1421,14 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
       intent: 'secondary',
       priority: 'low',
       onClick: () => setFolderManageOpen(true),
+    },
+    {
+      id: 'notification-email',
+      label: t('shell.inbox.emailCopy.title'),
+      icon: <BellRing className="h-3.5 w-3.5 shrink-0" aria-hidden />,
+      intent: 'secondary',
+      priority: 'low',
+      onClick: () => setNotificationEmailOpen(true),
     },
     ...(composeToolbarAction ? [composeToolbarAction] : []),
   ];
@@ -1956,6 +1967,7 @@ export const PersonalInboxWorkspace: React.FC<PersonalInboxWorkspaceProps> = ({
           />
         </div>
       ) : null}
+      <NotificationEmailDrawer open={notificationEmailOpen} onClose={() => setNotificationEmailOpen(false)} />
       <PersonalInboxFolderManageDialog
         open={folderManageOpen}
         onClose={() => setFolderManageOpen(false)}

@@ -60,6 +60,15 @@ describe('sendEmail on email channels', () => {
     expect(sendMail).toHaveBeenCalledTimes(1);
   });
 
+  it('reads nothing in a text as HTML, and links a line that is only an address', async () => {
+    await sendEmail({ to: 'a@example.test', subject: 'S', text: '<img src=x> & "b"\nhttps://app.test/a?x=1&y=2' });
+    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({
+      html: '&lt;img src=x&gt; &amp; &quot;b&quot;<br/><a href="https://app.test/a?x=1&amp;y=2">https://app.test/a?x=1&amp;y=2</a>',
+    }));
+    await sendEmail({ to: 'a@example.test', subject: 'S', text: 'T', html: '<b>own</b>' });
+    expect(sendMail).toHaveBeenLastCalledWith(expect.objectContaining({ html: '<b>own</b>' }));
+  });
+
   it('reports whether a channel can send', async () => {
     expect(await isSmtpConfigured()).toBe(true);
     state.channels = [channel('platform', { enabled: false })];

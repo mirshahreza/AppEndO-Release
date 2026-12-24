@@ -21,6 +21,8 @@ export const MESSAGING_CHANNEL_KEY_LENGTH = 8;
  * migration) starts with. Channels added later get a generated key.
  */
 export const PLATFORM_CHANNEL_KEY = 'platform';
+/** Event type of a notification preference that adds an email copy of every notification without its own preference. */
+export const ALL_NOTIFICATIONS_EVENT_TYPE = '*';
 export const MESSAGING_CHANNELS_MAX = 60;
 export const MESSAGING_CHANNEL_NAME_MAX = 80;
 

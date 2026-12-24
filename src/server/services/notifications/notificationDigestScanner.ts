@@ -3,6 +3,7 @@ import { logger } from '../../../core/logging/Logger';
 import { sendEmail } from '../email/email.service';
 import { findUserIdEmail } from '../../domain/users/userRepository';
 import { listUsersWithPendingDigestItems, listPendingDigestItemsForUser, markNotificationDigestItemsSent } from '../../domain/users/userNotificationDigestRepository';
+import { notificationLink } from './notificationEmailText';
 import { markUserMessageDispatchesSentForDigestItems } from './userMessageDispatch.service';
 
 const DEFAULT_DIGEST_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -11,7 +12,7 @@ type NotificationDigestScanSummary = { usersDue: number; usersSent: number; item
 
 const composeDigestEmail = (items: Array<{ title: string; body: string; href: string | null }>): { subject: string; text: string } => ({
   subject: `You have ${items.length} notification${items.length === 1 ? '' : 's'}`,
-  text: items.map((i) => `- ${i.title}${i.body ? `: ${i.body}` : ''}${i.href ? ` (${i.href})` : ''}`).join('\n'),
+  text: items.map((i) => [`- ${i.title}${i.body ? `: ${i.body}` : ''}`, notificationLink(i.href)].filter(Boolean).join('\n')).join('\n'),
 });
 
 /**
@@ -41,7 +42,8 @@ export async function scanAndSendDueNotificationDigests(digestIntervalMs = DEFAU
         throw new Error(`User #${userId} has no email address on file.`);
       }
       const { subject, text } = composeDigestEmail(items);
-      await sendEmail({ to: user.email, subject, text });
+      const sent = await sendEmail({ to: user.email, subject, text });
+      if (!sent.delivered) throw new Error('The email channel is off or has no SMTP host.');
       const digestBatchId = randomUUID();
       await markUserMessageDispatchesSentForDigestItems(
         items.map((i) => ({ userId, metadataJson: i.metadataJson })),

@@ -24,7 +24,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 /** HWF-4.2 — self-service per-event-type channel preference; no row for an eventType means the untouched IN_APP/immediate default. */
 export const notificationPreferencesApi = {
-  list: () => call<{ preferences: UserNotificationPreference[] }>('/preferences'),
+  list: () => call<{
+    preferences: UserNotificationPreference[];
+    /** The address of the signed-in user, and whether the platform can send email at all. */
+    email: { address: string | null; canSend: boolean };
+  }>('/preferences'),
   upsert: (eventType: string, channel: 'IN_APP' | 'EMAIL', digest: boolean) =>
     call<{ preference: UserNotificationPreference }>('/preferences', { method: 'PUT', body: JSON.stringify({ eventType, channel, digest }) }),
   remove: (eventType: string) => call<{ success: true }>(`/preferences/${encodeURIComponent(eventType)}`, { method: 'DELETE' }),

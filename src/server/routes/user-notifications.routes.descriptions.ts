@@ -10,7 +10,7 @@ import { coreOperation, NO_INPUT } from '../services/api-catalog/coreOperation';
 
 const notificationId = { type: 'integer', description: 'Notification id (from core.notifications.list).', minimum: 1 } as const;
 
-const eventType = { type: 'string', description: 'Kind of notification, such as workflow.escalation (from core.notifications.preferences).', minLength: 1, maxLength: 200 } as const;
+const eventType = { type: 'string', description: 'Kind of notification, such as workflow.escalation (from core.notifications.preferences), or * for all kinds without their own setting.', minLength: 1, maxLength: 200 } as const;
 
 export const USER_NOTIFICATION_OPERATIONS: OperationDefinition[] = [
   coreOperation('core.notifications.list', {
@@ -65,7 +65,7 @@ export const USER_NOTIFICATION_OPERATIONS: OperationDefinition[] = [
   coreOperation('core.notifications.setPreference', {
     routes: [{ method: 'PUT', path: '/api/notifications/preferences' }],
     summary: 'Sets how I receive one kind of notification.',
-    purpose: 'Choose in-app or email, and whether to get a daily digest, for one kind of notification.',
+    purpose: 'Choose in-app or email, and whether to get a daily digest, for one kind of notification. With * and EMAIL, every notification stays in the app and is also sent by email.',
     input: {
       type: 'object',
       properties: {

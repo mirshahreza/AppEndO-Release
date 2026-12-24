@@ -55,6 +55,8 @@ Contract: `HttpChannelConfig`; validation `parseHttpChannelInput` (`normalizers.
 
 Code never names a channel instance by a hardcoded key. Automatic sends use the defaults: a notification preference of `EMAIL` (and its digest) goes to `defaults.email` and the ledger stores that instance key (`EMAIL:<key>`); `IN_APP` is `IN_APP:platform`. A push sent without a channel uses `defaults.push`; with no default push channel, nothing is sent (`responseStatus: 'no_channel'`). SMS uses `sms.channelKey` and its prefix routes. A caller that must pick a channel passes its key: `sendEmail({ channelKey })`, `sendPushNotification({ channelKey })`, the workflow email action's `channelKey`, or dispatch keys on the send API.
 
+**Email of a notification.** A preference row of an event type with channel `EMAIL` sends the email instead of the panel row. The row with event type `*` (`ALL_NOTIFICATIONS_EVENT_TYPE`) covers every event type without its own row, packages included: the panel row stays and an email copy goes too, at once or in the daily digest. The user sets it in the inbox toolbar (**Notification settings**, `NotificationEmailDrawer.tsx`). The email carries the full address of the notification's `href` when that is a path of this application. `sendEmail` escapes `text` for the HTML part; only an explicit `html` is sent as markup. An email that was only logged (no SMTP host) counts as failed, never as sent.
+
 **ID:** `messaging-channels.automatic-defaults`
 
 ## Push

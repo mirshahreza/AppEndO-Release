@@ -1,6 +1,3 @@
-import * as LucideIcons from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { toLucidePascalCase } from '../../shared/lib/lucideIconRegistry';
 import {
   DEFAULT_GRID_MAX_VISIBLE_ACTIONS,
   gridActionsColumnWidth,
@@ -232,18 +229,6 @@ export const parseDesignerGridRowActions = (value: unknown): DesignerGridRowActi
   return value
     .map((entry) => parseDesignerGridRowAction(entry))
     .filter((entry): entry is DesignerGridRowAction => entry !== null);
-};
-
-export const resolveDesignerGridActionIcon = (iconName: string): LucideIcon => {
-  const trimmed = iconName.trim();
-  if (!trimmed) {
-    return LucideIcons.Settings;
-  }
-
-  const pascal = toLucidePascalCase(trimmed);
-  const icon = (LucideIcons as Record<string, LucideIcon | undefined>)[pascal]
-    ?? (LucideIcons as Record<string, LucideIcon | undefined>)[trimmed];
-  return icon ?? LucideIcons.Settings;
 };
 
 export const isActionGroupColumn = (column: DesignerDataGridColumn): boolean =>

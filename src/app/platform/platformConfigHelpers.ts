@@ -194,7 +194,10 @@ export function getMountById(
   return getRegistryMountById(config, normalized);
 }
 
-/** Longest matching enabled mount prefix for experience (deep-link prefetch). */
+/**
+ * Mount of the address, used to fetch its page and shell early: the longest matching registry prefix,
+ * otherwise the culture route (`/us/studio`), which has no registry row of its own.
+ */
 export function resolveExperienceMountForPathname(
   config: PlatformRuntimeConfig,
   pathname: string,
@@ -213,7 +216,7 @@ export function resolveExperienceMountForPathname(
   });
 
   matches.sort((left, right) => (right.pathPrefix?.length ?? 0) - (left.pathPrefix?.length ?? 0));
-  return matches[0];
+  return matches[0] ?? resolveCultureRouteMount(config, normalizedPath.split('/')[1] ?? '');
 }
 
 export function getPageModuleByKey(

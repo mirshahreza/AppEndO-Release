@@ -4,7 +4,7 @@ import { AppButton } from '../../shared/ui/AppButton';
 import {
   PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS,
 } from '../../shared/ui';
-import { resolveDesignerGridActionIcon } from './designerGridActionColumns';
+import { resolveDesignerGridActionIcon } from './designerGridActionIcon';
 import type { DesignerGridToolbarBulkAction } from './designerGridSelectionRuntime';
 import { executeGridBulkAction } from './designerGridSelectionRuntime';
 import type { DynamicActionRuntimeContext } from './bindingDynamicActionsRuntime';

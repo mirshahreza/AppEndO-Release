@@ -2,19 +2,20 @@ import React from 'react';
 import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { RouteNotFoundPage } from '../../shared/ui/RouteNotFoundPage';
 import { AppRouteLoading } from '../../components/AppRouteLoading';
+import { LazyBoundary, lazyComponent } from '../../components/lazyComponent';
 import { InstallGate } from '../../components/InstallGate';
 import {
   DashboardSnapshotPage,
+  ForcedPasswordChangePage,
   ForgotPasswordPage,
   InstallPage,
+  LoginPage,
   RegisterPage,
   ResetPasswordPage,
   VerifyEmailPage,
 } from '../routes/lazyPages';
-import { Login } from '../../pages/Login';
 import { ComponentDesignerOutlinePreviewRoute } from './ComponentDesignerOutlinePreviewRoute';
 import { useAuth } from '../../contexts/AuthContext';
-import { ForcedPasswordChangePage } from '../../features/auth/ForcedPasswordChangePage';
 import { useOptionalPlatformConfig } from './PlatformConfigProvider';
 import { getDefaultCulturePackId, getEnabledCulturePackIds } from '../../core/culture/CultureRegistry';
 import { getRememberedCulturePackIds } from './cultureMountSessionCache';
@@ -28,11 +29,13 @@ import type { PlatformRuntimeConfig } from '../../shared/api/contracts/platform/
 import { useAppBootQuery } from '../../shared/api/queries/boot';
 import { PackagePublicPage } from './PackagePublicPage';
 
-const ExperienceHost = React.lazy(() => {
-  void import('./LazyExperienceMountRuntimeProviders').then((module) => {
-    void module.preloadExperienceMountRuntimeProviders();
-  });
-  return import('./ExperienceHost').then((module) => ({ default: module.ExperienceHost }));
+/** With the providers it renders in, so the shell is not drawn before them and then started over. */
+const ExperienceHost = lazyComponent(async () => {
+  const [host] = await Promise.all([
+    import('./ExperienceHost'),
+    import('./LazyExperienceMountRuntimeProviders').then((module) => module.preloadExperienceMountRuntimeProviders()),
+  ]);
+  return host.ExperienceHost;
 });
 
 const UnmatchedPlatformRoute: React.FC<{
@@ -187,7 +190,7 @@ const PublicAndSignedInPlatformRoutes: React.FC = () => {
   return (
     <Routes>
       <Route path="/install" element={withPublicCulture(<InstallPage />)} />
-      <Route path="/login" element={withPublicCulture(<Login />)} />
+      <Route path="/login" element={withPublicCulture(<LoginPage />)} />
       {renderPublicPortalRoutes()}
       <Route path="/register" element={withPublicCulture(<RegisterPage />)} />
       <Route path="/forgot-password" element={withPublicCulture(<ForgotPasswordPage />)} />
@@ -203,8 +206,8 @@ const PublicAndSignedInPlatformRoutes: React.FC = () => {
 
 export const PlatformAppRoutes: React.FC = () => (
   <InstallGate>
-    <React.Suspense fallback={<AppRouteLoading />}>
+    <LazyBoundary fallback={<AppRouteLoading />}>
       <PublicAndSignedInPlatformRoutes />
-    </React.Suspense>
+    </LazyBoundary>
   </InstallGate>
 );

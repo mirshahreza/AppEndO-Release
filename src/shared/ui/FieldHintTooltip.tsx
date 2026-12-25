@@ -1,17 +1,19 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useId, useRef, useState } from 'react';
 import { Tooltip } from '@heroui/react';
 import { Info } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { pageGuideProps } from './shell/pageGuide/pageGuide.attrs';
 import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import { FormAccessorySlot } from './formTabOrder';
-import { MarkdownPreview } from './MarkdownPreview';
 import { stripSimpleMarkdownForPageGuide } from '../lib/dataHelpTranslations';
 import {
   FORM_THEME_INK_HINT_CLASS,
   FORM_THEME_INK_HINT_OPEN_CLASS,
   type FormThemeInk,
 } from './formThemeInk';
+
+/** The Markdown renderer brings the rich-text library, so it loads only when a Markdown hint opens. */
+const MarkdownPreview = lazy(async () => ({ default: (await import('./MarkdownPreview')).MarkdownPreview }));
 
 export type FieldHintTooltipProps = {
   /** Operator-facing hint body shown in the HeroUI tooltip. */
@@ -105,7 +107,9 @@ export const FieldHintTooltip: React.FC<FieldHintTooltipProps> = ({
             )}
           >
             {markdown ? (
-              <MarkdownPreview content={hint} tone="assistant" className="text-slate-100" />
+              <Suspense fallback={pageGuideHint}>
+                <MarkdownPreview content={hint} tone="assistant" className="text-slate-100" />
+              </Suspense>
             ) : (
               hint
             )}

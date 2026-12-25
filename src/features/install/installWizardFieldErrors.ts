@@ -114,18 +114,9 @@ export const getAdminFieldErrors = (input: {
   };
 };
 
-export const getCapabilitiesFieldErrors = (input: {
-  nodeName: string;
-  isSingleNodeTopology: boolean;
-}): InstallWizardFieldsState => {
-  if (input.isSingleNodeTopology) {
-    return {};
-  }
-
-  return {
-    nodeName: requiredInvalid(input.nodeName),
-  };
-};
+export const getCapabilitiesFieldErrors = (nodeName: string): InstallWizardFieldsState => ({
+  nodeName: requiredInvalid(nodeName),
+});
 
 /** Bind FormField invalid/error from install wizard field state (border-only when message is null). */
 export const installWizardFieldProps = (state?: InstallWizardFieldState) => ({

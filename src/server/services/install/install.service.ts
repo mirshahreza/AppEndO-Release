@@ -20,6 +20,7 @@ import { defaultSectionValue } from '../../../shared/api/contracts/settings/sect
 import {
   buildCapabilityEnvGuide,
   DEFAULT_NODE_CAPABILITIES,
+  joinsExistingInstallation,
   normalizeNodeCapabilities,
   parseNodeCapabilities,
   validateNodeCapabilities,
@@ -82,7 +83,7 @@ import {
   resetControlPlaneSchema,
   type ParsedInstallDatabasePayload,
 } from '../../db/controlPlaneInstall';
-import { readControlPlaneDatabaseSettings } from '../../db/controlPlaneDatabase';
+import { readControlPlaneDatabaseSettings, type ControlPlaneDatabaseSettings } from '../../db/controlPlaneDatabase';
 import { testControlPlaneConnectivity } from '../../utils/controlPlaneConnectivity';
 import { testDataSourceConnectivity } from '../../utils/dataSourceConnectivity';
 import { refreshServerRuntimeAfterInstall } from '../../bootstrapFullRuntime';
@@ -359,6 +360,27 @@ const assertInstallNotComplete = (settingsPath: string) => {
   }
 };
 
+/** The node type is the first thing the wizard saves, so every later step knows it. */
+const nodeJoinsInstallation = (settingsPath: string): boolean => (
+  joinsExistingInstallation(readInstallSettings(settingsPath).capabilities ?? [])
+);
+
+/** A joining node shares the installation's cache, admin account and email; it must not change them. */
+const assertNotJoiningNode = (settingsPath: string) => {
+  if (nodeJoinsInstallation(settingsPath)) {
+    throw new HttpError(409, 'This node joins an existing installation and cannot change its cache, admin account or email.');
+  }
+};
+
+const assertInstallationExists = async (settings: ControlPlaneDatabaseSettings) => {
+  if (settings.provider === 'sqlite') {
+    throw new HttpError(400, 'A SQLite installation runs on one node. Use SQL Server, PostgreSQL or MySQL to add another node.');
+  }
+  if (!await controlPlaneHasSchema(settings)) {
+    throw new HttpError(400, 'There is no AppEndO installation in this database. Install the main node first, then use its database here.');
+  }
+};
+
 const readDefaultDatabaseDraft = (settingsPath: string) => (
   readInstallDatabaseDraftFromSettings(settingsPath)
 );
@@ -437,6 +459,11 @@ export class InstallService {
     assertInstallNotComplete(this.deps.settingsPath);
     const draft = parseDatabasePayload(payload);
 
+    const settings = buildControlPlaneDatabaseSettingsFromInstallPayload(draft);
+    const readHasSchema = async (status: string) => (
+      status === 'connected' ? { hasSchema: await controlPlaneHasSchema(settings) } : {}
+    );
+
     try {
       if (draft.provider === 'sqlserver') {
         const result = await testDataSourceConnectivity({
@@ -455,17 +482,18 @@ export class InstallService {
             success: true as const,
             status: result.status,
             message: result.message,
+            ...await readHasSchema(result.status),
           },
         };
       }
 
-      const settings = buildControlPlaneDatabaseSettingsFromInstallPayload(draft);
       const result = await testControlPlaneConnectivity(settings);
       return {
         body: {
           success: true as const,
           status: result.status,
           message: result.message,
+          ...await readHasSchema(result.status),
         },
       };
     } catch (error: unknown) {
@@ -488,7 +516,14 @@ export class InstallService {
       throw new HttpError(400, test.body.message || 'Database connection failed.');
     }
 
-    const { overrideExistingObjects, seedSampleData, ...connection } = draft;
+    const joins = nodeJoinsInstallation(this.deps.settingsPath);
+    if (joins) {
+      await assertInstallationExists(buildControlPlaneDatabaseSettingsFromInstallPayload(draft));
+    }
+
+    const { overrideExistingObjects: override, seedSampleData: seed, ...connection } = draft;
+    const overrideExistingObjects = !joins && override;
+    const seedSampleData = !joins && seed;
     persistControlPlaneDatabaseSettings(this.deps.settingsPath, draft);
     upsertDefaultDataSourceFromInstall(this.deps.settingsPath, connection);
     writeInstallSettings(this.deps.settingsPath, {
@@ -516,6 +551,17 @@ export class InstallService {
     const connectivity = await testControlPlaneConnectivity(dbSettings);
     if (connectivity.status !== 'connected') {
       throw new HttpError(400, connectivity.message || 'Database connection failed.');
+    }
+
+    if (nodeJoinsInstallation(this.deps.settingsPath)) {
+      await assertInstallationExists(dbSettings);
+      writeInstallSettings(this.deps.settingsPath, { databaseInitialized: true });
+      return {
+        body: {
+          success: true as const,
+          message: 'Connected to the existing installation.',
+        },
+      };
     }
 
     await prepareControlPlaneDatabase(dbSettings);
@@ -570,6 +616,7 @@ export class InstallService {
 
   async configureAdmin(payload: InstallAdminPayload) {
     assertInstallNotComplete(this.deps.settingsPath);
+    assertNotJoiningNode(this.deps.settingsPath);
     const install = readInstallSettings(this.deps.settingsPath);
     if (!install.databaseInitialized) {
       throw new HttpError(400, 'Initialize the database before configuring the admin account.');
@@ -660,7 +707,14 @@ export class InstallService {
       throw new HttpError(400, 'nodeName is required.');
     }
 
-    writeInstallSettings(this.deps.settingsPath, { capabilities, nodeName, pending: true });
+    const joinedBefore = nodeJoinsInstallation(this.deps.settingsPath);
+    writeInstallSettings(this.deps.settingsPath, {
+      capabilities,
+      nodeName,
+      pending: true,
+      // A database prepared for the other kind of node does not count.
+      ...(joinedBefore !== joinsExistingInstallation(capabilities) ? { databaseInitialized: false } : {}),
+    });
     persistRuntimeCapabilities(this.deps.settingsPath, capabilities, nodeName);
 
     return {
@@ -697,6 +751,7 @@ export class InstallService {
 
   async saveCache(payload: InstallCachePayload) {
     assertInstallNotComplete(this.deps.settingsPath);
+    assertNotJoiningNode(this.deps.settingsPath);
     const driver = payload.driver === 'redis' ? 'redis' : 'memory';
 
     if (driver === 'memory') {
@@ -789,6 +844,7 @@ export class InstallService {
 
   async saveEmail(payload: InstallEmailPayload) {
     assertInstallNotComplete(this.deps.settingsPath);
+    assertNotJoiningNode(this.deps.settingsPath);
     const install = readInstallSettings(this.deps.settingsPath);
     if (!install.databaseInitialized) {
       throw new HttpError(400, 'Initialize the database before configuring outbound email.');

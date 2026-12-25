@@ -13,15 +13,14 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { CacheDriver } from '../../shared/api/contracts/cache/types';
-import type { NodeCapability } from '../../shared/nodeCapabilities';
-import {
-  NODE_CAPABILITY_ORDER,
-  SINGLETON_NODE_CAPABILITIES,
-} from '../../shared/nodeCapabilities';
+import { ALL_NODE_FEATURES, resolveNodeFeatures, type NodeFeature } from '../../shared/nodeFeatures';
 import type { InstallProgressStep } from './InstallProgressDialog';
-import type {
-  InstallTopologyMode,
-  InstallWizardStepId,
+import {
+  INSTALL_NODE_TYPE_CAPABILITIES,
+  INSTALL_NODE_TYPES,
+  nodeTypeJoinsInstallation,
+  type InstallNodeType,
+  type InstallWizardStepId,
 } from '../../shared/install/installWizardSteps';
 
 export function installText(suffix: string, t?: TranslationFn): string {
@@ -63,32 +62,42 @@ const INSTALL_WIZARD_STEP_TONES: Record<InstallWizardStepId, StepWizardStepDef['
 export function getInstallWizardStepMeta(
   stepId: InstallWizardStepId,
   t: TranslationFn,
+  joinsInstallation: boolean,
 ): StepWizardStepDef {
+  const descriptionKey = stepId === 'database' && joinsInstallation
+    ? 'steps.database.joinDescription'
+    : `steps.${stepId}.description`;
   return {
     title: t(installKey(`steps.${stepId}.title`)),
-    description: t(installKey(`steps.${stepId}.description`)),
+    description: t(installKey(descriptionKey)),
     icon: INSTALL_WIZARD_STEP_ICONS[stepId],
     tone: INSTALL_WIZARD_STEP_TONES[stepId],
   };
 }
 
-export function getInstallTopologyModeOptions(t: TranslationFn): Array<{
-  id: InstallTopologyMode;
+export type InstallNodeTypeOption = {
+  id: InstallNodeType;
   title: string;
   description: string;
-}> {
-  return [
-    {
-      id: 'single-node',
-      title: t(installKey('topology.singleNode.title')),
-      description: t(installKey('topology.singleNode.description')),
-    },
-    {
-      id: 'role-based',
-      title: t(installKey('topology.roleBased.title')),
-      description: t(installKey('topology.roleBased.description')),
-    },
-  ];
+  joinsInstallation: boolean;
+  features: Array<{ id: NodeFeature; label: string; included: boolean }>;
+};
+
+export function getInstallNodeTypeOptions(t: TranslationFn): InstallNodeTypeOption[] {
+  return INSTALL_NODE_TYPES.map((id) => {
+    const included = resolveNodeFeatures(INSTALL_NODE_TYPE_CAPABILITIES[id]);
+    return {
+      id,
+      title: t(installKey(`nodeType.${id}.title`)),
+      description: t(installKey(`nodeType.${id}.description`)),
+      joinsInstallation: nodeTypeJoinsInstallation(id),
+      features: ALL_NODE_FEATURES.map((feature) => ({
+        id: feature,
+        label: t(installKey(`nodeType.feature.${feature}`)),
+        included: included.has(feature),
+      })),
+    };
+  });
 }
 
 const CACHE_DRIVER_LINE_KEYS: Record<CacheDriver, readonly string[]> = {
@@ -108,32 +117,7 @@ export function getInstallCacheModeOptions(t: TranslationFn): Array<{
   }));
 }
 
-const CAPABILITY_LINE_KEYS: Record<NodeCapability, readonly string[]> = {
-  service: ['capabilities.service.line1', 'capabilities.service.line2', 'capabilities.service.line3'],
-  platform: [
-    'capabilities.platform.line1',
-    'capabilities.platform.line2',
-    'capabilities.platform.line3',
-    'capabilities.platform.line4',
-  ],
-  worker: ['capabilities.worker.line1', 'capabilities.worker.line2', 'capabilities.worker.line3'],
-};
-
-export function getInstallCapabilityOptions(t: TranslationFn): Array<{
-  id: NodeCapability;
-  title: string;
-  descriptionLines: readonly string[];
-  singleton: boolean;
-}> {
-  return NODE_CAPABILITY_ORDER.map((id) => ({
-    id,
-    title: t(installKey(`capabilities.${id}.title`)),
-    descriptionLines: CAPABILITY_LINE_KEYS[id].map((suffix) => t(installKey(suffix))),
-    singleton: SINGLETON_NODE_CAPABILITIES.includes(id),
-  }));
-}
-
-export const INSTALL_EXECUTION_STEP_IDS = [
+const INSTALL_EXECUTION_STEP_IDS = [
   'capabilities',
   'database',
   'schema',
@@ -145,8 +129,15 @@ export const INSTALL_EXECUTION_STEP_IDS = [
 
 export type InstallExecutionStepId = (typeof INSTALL_EXECUTION_STEP_IDS)[number];
 
-export function getInstallExecutionStepDefs(t: TranslationFn): Array<Pick<InstallProgressStep, 'id' | 'label'>> {
-  return INSTALL_EXECUTION_STEP_IDS.map((id) => ({
+/** A joining node only saves its type and connects; the installation's tables and settings stay as they are. */
+const JOINING_EXECUTION_STEP_IDS: readonly InstallExecutionStepId[] = ['capabilities', 'database', 'complete'];
+
+export function getInstallExecutionStepDefs(
+  t: TranslationFn,
+  joinsInstallation: boolean,
+): Array<Pick<InstallProgressStep, 'id' | 'label'>> {
+  const ids = joinsInstallation ? JOINING_EXECUTION_STEP_IDS : INSTALL_EXECUTION_STEP_IDS;
+  return ids.map((id) => ({
     id,
     label: t(installKey(`progress.step.${id}`)),
   }));

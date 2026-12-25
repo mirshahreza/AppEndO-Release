@@ -1,5 +1,5 @@
 import React, { useCallback, useLayoutEffect, useState } from 'react';
-import { dismissAppBootSplash } from '../../../components/dismissAppBootSplash';
+import { dismissAppBootSplash, isAppBootSplashCovering } from '../../../components/dismissAppBootSplash';
 import { cn } from '../../../lib/utils';
 import { ShellFormattedReveal } from './ShellFormattedReveal';
 import { ShellRevealProvider } from './ShellRevealContext';
@@ -21,8 +21,10 @@ const readDevSkipChromeReveal = (): boolean =>
 /**
  * First shell surface: loading cover stays until chrome + first page are fully
  * formed, then one reveal. `surfaceReady` lets page enter skip a second cover.
- * `#app-boot-splash` stays up through the whole wait and cover exit so the user
- * never sees a second loading style (atmosphere / embedded) in the last second.
+ * `#app-boot-splash` stays up through the whole wait so the user never sees a
+ * second loading style (atmosphere / embedded) in the last second. While it is up
+ * the cover under it is dropped without its own crossfade; after a sign-in the
+ * splash is already gone and the cover crossfades as usual.
  */
 export const ShellChromeEnter: React.FC<ShellChromeEnterProps> = ({
   children,
@@ -65,6 +67,7 @@ export const ShellChromeEnter: React.FC<ShellChromeEnterProps> = ({
           loadingMaxWaitMs={import.meta.env.DEV ? 2_500 : undefined}
           onReadyChange={onReadyChange}
           onRevealed={onRevealed}
+          isHiddenByOuterCover={isAppBootSplashCovering}
         >
           {children}
         </ShellFormattedReveal>

@@ -1,11 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
-import { Boxes, Cpu, HardDrive, Layers, Network, Server } from 'lucide-react';
+import { Cpu, HardDrive, Layers, Server, ShieldCheck } from 'lucide-react';
 import type { ControlPlaneProviderId } from '../api/contracts/install/controlPlaneProviders';
 import type { CacheDriver } from '../api/contracts/cache/types';
-import type { NodeCapability } from '../nodeCapabilities';
-import {
-  NODE_CAPABILITY_ORDER,
-} from '../nodeCapabilities';
+import { joinsExistingInstallation, type NodeCapability } from '../nodeCapabilities';
 import type { AppSurfaceBoxTone } from '../ui/surfaceClasses';
 
 export type InstallWizardStepId =
@@ -17,28 +14,40 @@ export type InstallWizardStepId =
   | 'capabilities'
   | 'summary';
 
-export type InstallTopologyMode = 'single-node' | 'role-based';
+/** The node types the wizard offers (issue #316). A type is only a name for its capabilities. */
+export type InstallNodeType = 'full' | 'production' | 'service' | 'worker';
 
-export const SINGLE_NODE_TOPOLOGY_NAME = 'all-in-one';
+export const INSTALL_NODE_TYPES: readonly InstallNodeType[] = ['full', 'production', 'service', 'worker'];
 
-export const INSTALL_TOPOLOGY_MODE_VISUAL: Record<InstallTopologyMode, { tone: AppSurfaceBoxTone; icon: LucideIcon }> = {
-  'single-node': { tone: 'emerald', icon: Layers },
-  'role-based': { tone: 'indigo', icon: Network },
+export const INSTALL_NODE_TYPE_CAPABILITIES: Record<InstallNodeType, readonly NodeCapability[]> = {
+  full: ['service', 'platform', 'worker'],
+  production: ['service', 'administration', 'worker'],
+  service: ['service'],
+  worker: ['worker'],
 };
 
-export const suggestNodeNameFromCapabilities = (capabilities: readonly NodeCapability[]): string => (
-  NODE_CAPABILITY_ORDER.filter((capability) => capabilities.includes(capability)).join('-')
+export const INSTALL_NODE_TYPE_VISUAL: Record<InstallNodeType, { tone: AppSurfaceBoxTone; icon: LucideIcon }> = {
+  full: { tone: 'indigo', icon: Layers },
+  production: { tone: 'emerald', icon: ShieldCheck },
+  service: { tone: 'cyan', icon: Server },
+  worker: { tone: 'amber', icon: Cpu },
+};
+
+export const suggestNodeName = (nodeType: InstallNodeType): string => `${nodeType}-1`;
+
+export const nodeTypeJoinsInstallation = (nodeType: InstallNodeType): boolean => (
+  joinsExistingInstallation(INSTALL_NODE_TYPE_CAPABILITIES[nodeType])
 );
 
-export const inferTopologyMode = (
-  _capabilities: readonly NodeCapability[],
-  nodeName: string,
-): InstallTopologyMode => {
-  if (nodeName.trim() === SINGLE_NODE_TOPOLOGY_NAME) {
-    return 'single-node';
-  }
-  return 'role-based';
-};
+/** The type saved by an earlier, unfinished install; undefined when the capabilities are no type. */
+export const findInstallNodeType = (
+  capabilities: readonly NodeCapability[],
+): InstallNodeType | undefined => (
+  INSTALL_NODE_TYPES.find((nodeType) => {
+    const own = INSTALL_NODE_TYPE_CAPABILITIES[nodeType];
+    return own.length === capabilities.length && own.every((capability) => capabilities.includes(capability));
+  })
+);
 
 export const INSTALL_DATABASE_PROVIDER_VISUAL: Record<
   ControlPlaneProviderId,
@@ -54,11 +63,3 @@ export const INSTALL_CACHE_MODE_VISUAL: Record<CacheDriver, { tone: AppSurfaceBo
   memory: { tone: 'indigo', icon: HardDrive },
   redis: { tone: 'amber', icon: Server },
 };
-
-export const INSTALL_CAPABILITY_VISUAL: Record<NodeCapability, { tone: AppSurfaceBoxTone; icon: LucideIcon }> = {
-  service: { tone: 'cyan', icon: Server },
-  platform: { tone: 'indigo', icon: Boxes },
-  worker: { tone: 'emerald', icon: Cpu },
-};
-
-export const DEFAULT_INSTALL_CAPABILITIES: NodeCapability[] = ['service', 'platform', 'worker'];

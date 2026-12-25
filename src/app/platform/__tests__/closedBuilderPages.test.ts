@@ -31,9 +31,15 @@ describe('hideClosedBuilderPages', () => {
     expect(hideClosedBuilderPages(config, normalizePlatformStudioToolsConfig(undefined))).toBe(config);
   });
 
+  it('removes what the node leaves out, whatever the switches say', () => {
+    const open = normalizePlatformStudioToolsConfig(undefined);
+    expect(ids(hideClosedBuilderPages(config, open, ['administration', 'apps', 'worker']))).toEqual(['dev', 'child', 'users']);
+    expect(hideClosedBuilderPages(config, open, ['development', 'administration', 'apps', 'worker'])).toBe(config);
+  });
+
   it('removes closed pages at every menu level and keeps their routes', () => {
     const noFunctions = hideClosedBuilderPages(config, normalizePlatformStudioToolsConfig({ builders: { serverFunctions: false } }));
-    expect(ids(noFunctions)).toEqual(['cc', 'line-1', 'dev', 'talk', 'users']);
+    expect(ids(noFunctions)).toEqual(['cc', 'line-1', 'dev', 'child', 'users']);
 
     const noComponents = hideClosedBuilderPages(config, normalizePlatformStudioToolsConfig({ builders: { clientComponents: false } }));
     expect(ids(noComponents)).toEqual(['dev', 'sf', 'users']);

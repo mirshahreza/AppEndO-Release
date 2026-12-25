@@ -8,10 +8,10 @@ import '@testing-library/jest-dom/vitest';
 import { SqlConsoleSampleList } from '../SqlConsoleSampleList';
 
 vi.mock('../../../core/culture/CultureContext', async (importOriginal) => {
-  const { EMBEDDED_ENGLISH_BUNDLE } = await import('../../../core/culture/embeddedTranslationBundles');
+  const { BUILTIN_TRANSLATION_MASTER_EN } = await import('../../../core/culture/translations/masterEn');
   return {
     ...(await importOriginal<typeof import('../../../core/culture/CultureContext')>()),
-    useCultureT: () => (key: string) => EMBEDDED_ENGLISH_BUNDLE[key] ?? key,
+    useCultureT: () => (key: string) => BUILTIN_TRANSLATION_MASTER_EN[key] ?? key,
   };
 });
 

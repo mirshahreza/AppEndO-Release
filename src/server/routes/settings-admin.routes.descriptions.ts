@@ -89,7 +89,7 @@ export const SETTINGS_ADMIN_OPERATIONS: OperationDefinition[] = [
   coreOperation('core.settings.updateNode', {
     routes: [{ method: 'PUT', path: '/api/settings/node' }],
     summary: 'Changes this server node\'s name, log level, public app URL or site-root redirect (admins).',
-    purpose: 'Turn up logging while chasing a problem, fix the app URL, or send the site root to another page. Fields left out keep their value. Port, capabilities and hot reload stay in Settings.',
+    purpose: 'Turn up logging while chasing a problem, fix the app URL, or send the site root to another page. Fields left out keep their value. Port and hot reload stay in Settings; capabilities change only on the server itself.',
     input: {
       type: 'object',
       properties: {

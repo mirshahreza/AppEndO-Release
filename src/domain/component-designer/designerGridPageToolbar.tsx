@@ -47,7 +47,8 @@ import type { RuntimeRenderMode } from './runtimeTypes';
 import { executeDesignerGridCellClick } from './bindingGridRowActionRuntime';
 import { executePickFileCreateBehavior } from './designerGridPickFileCreate';
 import type { DesignerBindingDefinitions, DesignerDocument, DesignerNode } from './types';
-import { resolveDesignerGridActionIcon, type DesignerGridRowActionBehavior } from './designerGridActionColumns';
+import type { DesignerGridRowActionBehavior } from './designerGridActionColumns';
+import { resolveDesignerGridActionIcon } from './designerGridActionIcon';
 type DesignerGridPageToolbarProps = {
   node: DesignerNode;
   document?: DesignerDocument;

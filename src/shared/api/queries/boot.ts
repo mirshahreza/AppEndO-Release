@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { apiGet, isAbortError } from '../client';
 import type { AppBootResponse } from '../contracts/boot/types';
-import type { PlatformRuntimeConfig } from '../contracts/platform/types';
 import type { InstallStatusResponse } from '../contracts/install/types';
 import type { PlatformCultureTranslationsBootMeta } from '../contracts/platform/cultureTranslations';
 import { DEFAULT_PLATFORM_CULTURE_TRANSLATIONS_CONFIG } from '../contracts/platform/cultureTranslations';
@@ -13,6 +12,7 @@ import { DEFAULT_PLATFORM_ROUTE_LOADING_CONFIG } from '../contracts/routeLoading
 import { normalizePlatformRouteLoadingConfig } from '../contracts/routeLoading/normalizers';
 import type { PlatformRouteLoadingConfig } from '../contracts/routeLoading/schema';
 import { normalizePlatformStudioToolsConfig } from '../contracts/studioTools/config';
+import { ALL_NODE_FEATURES } from '../../nodeFeatures';
 import { installQueryKeys } from './install';
 import { normalizePlatformRuntimeConfig, platformQueryKeys } from './platform';
 import { platformWebFontsQueryKeys } from './platformWebFonts';
@@ -62,6 +62,7 @@ function normalizeCultureTranslationsBootMeta(
     revision: typeof raw.revision === 'number' && Number.isFinite(raw.revision) && raw.revision >= 0
       ? Math.floor(raw.revision)
       : 0,
+    ...(typeof raw.packagesTag === 'string' ? { packagesTag: raw.packagesTag } : {}),
     cultureOverrides,
   };
 }
@@ -96,41 +97,9 @@ export async function fetchAppBoot(signal?: AbortSignal): Promise<AppBootRespons
     );
   }
 
-  if (!data.anonymous && data.configVersion) {
-    const configPath = `/api/boot/config?v=${encodeURIComponent(data.configVersion)}&u=${encodeURIComponent(String(data.sessionUserId ?? ''))}`;
-    let configResult = await apiGet<AppBootApiResponse>(configPath, {
-      signal: mergedSignal,
-      cache: 'no-store',
-    });
-    let configBody = configResult.data;
-    let resolvedRuntimeConfig = configBody?.runtimeConfig as PlatformRuntimeConfig | undefined;
-    if (!resolvedRuntimeConfig) {
-      configResult = await apiGet<AppBootApiResponse>(configPath, {
-        signal: mergedSignal,
-        cache: 'reload',
-      });
-      configBody = configResult.data;
-      resolvedRuntimeConfig = configBody?.runtimeConfig as PlatformRuntimeConfig | undefined;
-    }
-    if (!configResult.response.ok || !resolvedRuntimeConfig) {
-      throw new Error('Failed to load versioned boot config.');
-    }
-    data = {
-      ...data,
-      runtimeConfig: resolvedRuntimeConfig,
-      cultureTranslations: configBody?.cultureTranslations ?? data.cultureTranslations,
-      enabledPackages: configBody?.enabledPackages ?? data.enabledPackages,
-      packagePersonalShortcuts: configBody?.packagePersonalShortcuts ?? data.packagePersonalShortcuts,
-      packagePublicPages: configBody?.packagePublicPages ?? data.packagePublicPages,
-      webFonts: configBody?.webFonts ?? data.webFonts,
-      feedbackPolicy: configBody?.feedbackPolicy ?? data.feedbackPolicy,
-    };
-  }
-
   return {
     success: true,
     anonymous: data.anonymous === true,
-    configVersion: data.configVersion,
     roleKey: data.roleKey,
     sessionUserId: data.sessionUserId,
     runtimeConfig: normalizePlatformRuntimeConfig(data.runtimeConfig),
@@ -155,6 +124,7 @@ export async function fetchAppBoot(signal?: AbortSignal): Promise<AppBootRespons
     feedbackPolicy: normalizeFeedbackBootPolicy(data.feedbackPolicy),
     routeLoading: normalizePlatformRouteLoadingConfig(data.routeLoading),
     studioTools: normalizePlatformStudioToolsConfig(data.studioTools),
+    nodeFeatures: Array.isArray(data.nodeFeatures) ? data.nodeFeatures : [...ALL_NODE_FEATURES],
   };
 }
 

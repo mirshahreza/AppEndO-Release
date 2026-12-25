@@ -99,7 +99,7 @@ export const FileManagerTreeNodeMenu: React.FC<FileManagerTreeNodeMenuProps> = (
         disabled={isExtracting || isUploading}
         menuClassName={FILE_MANAGER_TREE_MENU_PANEL_CLASS}
       >
-        {target.isRoot ? (
+        {target.isRoot && (page.projectScopeAvailable || page.scope === 'project') ? (
           <>
             {page.scope === 'workspace' ? (
               <SplitButtonMenuItem

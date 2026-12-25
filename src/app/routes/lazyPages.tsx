@@ -1,15 +1,17 @@
-import { lazy, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
+import { lazyComponent } from '../../components/lazyComponent';
+import { loadEnglishCatalog } from '../../core/culture/englishCatalog';
 
 const lazyNamed = <T extends ComponentType<unknown>>(
   loader: () => Promise<Record<string, T>>,
   exportName: string,
-) => lazy(async () => {
+) => lazyComponent(async () => {
   const module = await loader();
   const component = module[exportName];
   if (!component) {
     throw new Error(`Lazy route export "${exportName}" was not found.`);
   }
-  return { default: component };
+  return component;
 });
 
 export const ServerFunctionsPage = lazyNamed(
@@ -194,9 +196,19 @@ export const InAppNotificationsPage = lazyNamed(
   'InAppNotifications',
 );
 
-export const LoginPage = lazyNamed(
-  () => import('../../pages/Login'),
-  'Login',
+const loadLoginPage = () => import('../../pages/Login');
+
+export const LoginPage = lazyNamed(loadLoginPage, 'Login');
+
+// Opening the sign-in address directly: fetch its chunk together with the boot requests, not after them.
+if (typeof window !== 'undefined' && /\/login\/?$/.test(window.location.pathname)) {
+  void loadLoginPage().catch(() => undefined);
+  void loadEnglishCatalog().catch(() => undefined);
+}
+
+export const ForcedPasswordChangePage = lazyNamed(
+  () => import('../../features/auth/ForcedPasswordChangePage'),
+  'ForcedPasswordChangePage',
 );
 
 export const RegisterPage = lazyNamed(

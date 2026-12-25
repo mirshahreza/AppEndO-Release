@@ -12,7 +12,7 @@ import {
   resolveFieldFilterStaticOptions,
   type DesignerGridToolbarConfig,
 } from './designerGridToolbarConfig';
-import { resolveDesignerGridActionIcon } from './designerGridActionColumns';
+import { resolveDesignerGridActionIcon } from './designerGridActionIcon';
 import { AppButton } from '../../shared/ui/AppButton';
 
 type DesignerGridPageToolbarPreviewProps = {

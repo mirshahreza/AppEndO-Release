@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppRouteLoading, type AppRouteLoadingVariant } from '../../../components/AppRouteLoading';
 import { cn } from '../../../lib/utils';
 import { useFormattedRevealReady, type FormattedRevealReadyOptions } from './useFormattedRevealReady';
@@ -25,12 +25,18 @@ export type ShellFormattedRevealProps = {
   onReadyChange?: (ready: boolean) => void;
   /** Fires once the cover has finished exiting and unmounted (page fully visible). */
   onRevealed?: () => void;
+  /**
+   * Asked when the tree becomes ready. True means another opaque layer (the boot splash) hides this
+   * host, so the crossfade would play unseen: the cover is removed at once and `onRevealed` follows.
+   */
+  isHiddenByOuterCover?: () => boolean;
   quietMs?: number;
   maxWaitMs?: number;
   loadingMaxWaitMs?: number;
 };
 
-const COVER_EXIT_MS = 380;
+/** Slightly longer than the crossfade in `src/index.css` (`shell-formatted-*`). */
+const COVER_EXIT_MS = 200;
 
 /**
  * Philosophy: the user must see a fully formed page appear — never watch it
@@ -47,6 +53,7 @@ export const ShellFormattedReveal: React.FC<ShellFormattedRevealProps> = ({
   hold = false,
   onReadyChange,
   onRevealed,
+  isHiddenByOuterCover,
   quietMs,
   maxWaitMs,
   loadingMaxWaitMs,
@@ -62,6 +69,7 @@ export const ShellFormattedReveal: React.FC<ShellFormattedRevealProps> = ({
   };
   const ready = useFormattedRevealReady(resetKey, contentRef, revealOptions);
   const [coverMounted, setCoverMounted] = useState(enabled);
+  const [skipCrossfade, setSkipCrossfade] = useState(false);
 
   useEffect(() => {
     onReadyChange?.(enabled ? ready : true);
@@ -83,7 +91,17 @@ export const ShellFormattedReveal: React.FC<ShellFormattedRevealProps> = ({
     }
     revealedForKeyRef.current = null;
     setCoverMounted(true);
+    setSkipCrossfade(false);
   }, [enabled, resetKey]);
+
+  // Before paint, so the unseen crossfade never starts.
+  useLayoutEffect(() => {
+    if (!enabled || hold || !ready || !coverMounted || !isHiddenByOuterCover?.()) {
+      return;
+    }
+    setSkipCrossfade(true);
+    setCoverMounted(false);
+  }, [coverMounted, enabled, hold, isHiddenByOuterCover, ready]);
 
   useEffect(() => {
     if (!enabled || hold || !ready || !coverMounted) {
@@ -125,7 +143,7 @@ export const ShellFormattedReveal: React.FC<ShellFormattedRevealProps> = ({
         className={cn(
           'shell-formatted-reveal__content flex min-h-0 min-w-0 flex-1',
           pending && 'shell-formatted-reveal__content--pending',
-          reveal && 'shell-formatted-reveal__content--ready',
+          reveal && !skipCrossfade && 'shell-formatted-reveal__content--ready',
           contentClassName,
         )}
         aria-hidden={pending}

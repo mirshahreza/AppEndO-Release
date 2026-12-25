@@ -12,11 +12,11 @@ import {
 import { getCultureTranslationOverridesRevision } from './CultureTranslationOverrides';
 import { CULTURE_PUBLIC_FALLBACK_LABELS } from './cultureFallbackLabels';
 import {
-  EMBEDDED_ENGLISH_BUNDLE,
   createEmbeddedPublicCultureTranslationRuntime,
   loadEmbeddedCultureBundle,
   lookupEmbeddedEnglish,
 } from './embeddedTranslationBundles';
+import { hasTranslationTexts, isEnglishCatalogLoaded, loadEnglishCatalog, loadEnglishCatalogLater, readEnglishCatalog } from './englishCatalog';
 import { MASTER_TRANSLATION_BUNDLE_ID } from '../../shared/api/contracts/platform/cultureTranslations';
 import { DEFAULT_BUILTIN_CULTURE_PACKS } from '../../shared/api/contracts/platform/cultures';
 import { mergeTranslationBundle } from './CultureTranslationOverrides';
@@ -26,10 +26,8 @@ import {
   subscribeInlineTranslationCapture,
 } from './inlineTranslationCapture';
 
-const bootEnglishRuntime = createTranslationRuntime(
-  { ...EMBEDDED_ENGLISH_BUNDLE },
-  { ...EMBEDDED_ENGLISH_BUNDLE },
-);
+/** Used until the culture's own bundle is here. Reads the texts that are loaded at that moment. */
+const bootEnglishRuntime: { t: TranslationFn } = { t: lookupEmbeddedEnglish };
 
 export type CultureContextValue = {
   cultureId: string;
@@ -77,8 +75,10 @@ export const CultureProvider: React.FC<{
   timezoneOverride?: string;
   /** Public auth surfaces use embedded bundles only — no authenticated API fetch. */
   translationBundleSource?: 'remote' | 'embedded';
+  /** Shown on the first open until any text is loaded; the children would show raw keys then. */
+  fallback?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ cultureId, timezoneOverride, translationBundleSource = 'remote', children }) => {
+}> = ({ cultureId, timezoneOverride, translationBundleSource = 'remote', fallback = null, children }) => {
   const resolved = useMemo(
     () => resolveCultureById(cultureId, timezoneOverride),
     [cultureId, timezoneOverride],
@@ -150,6 +150,7 @@ export const CultureProvider: React.FC<{
     const loadRuntime = async () => {
       const adapter = resolveCulturePackAdapter(resolved.cultureId);
       if (!adapter && translationBundleSource !== 'embedded') {
+        await loadEnglishCatalog().catch(() => undefined);
         if (!cancelled) {
           setRuntimeState({ t: bootEnglishRuntime.t, ready: true });
         }
@@ -185,10 +186,10 @@ export const CultureProvider: React.FC<{
 
       const bundle = bundleResult.status === 'fulfilled'
         ? bundleResult.value
-        : { ...EMBEDDED_ENGLISH_BUNDLE };
+        : { ...readEnglishCatalog() };
       const fallbackBundle = fallbackResult.status === 'fulfilled'
         ? fallbackResult.value
-        : { ...EMBEDDED_ENGLISH_BUNDLE };
+        : { ...readEnglishCatalog() };
 
       const runtime = createTranslationRuntime(
         bundle,
@@ -209,6 +210,9 @@ export const CultureProvider: React.FC<{
       cancelled = true;
     };
   }, [resolved.cultureId, translationBundleSource, translationRevision]);
+
+  // Lookups without `t` and the English-only editors need the English chunk soon after the first open.
+  useEffect(() => (runtimeState.ready && !isEnglishCatalogLoaded() ? loadEnglishCatalogLater() : undefined), [runtimeState.ready]);
 
   const t = useCallback<TranslationFn>((key, options) => {
     const value = runtimeState.t(key, options);
@@ -234,7 +238,11 @@ export const CultureProvider: React.FC<{
     [resolved, runtimeState.ready, t],
   );
 
-  return <CultureContext.Provider value={value}>{children}</CultureContext.Provider>;
+  return (
+    <CultureContext.Provider value={value}>
+      {runtimeState.ready || hasTranslationTexts() ? children : fallback}
+    </CultureContext.Provider>
+  );
 };
 
 export function useOptionalCulture(): CultureContextValue | null {

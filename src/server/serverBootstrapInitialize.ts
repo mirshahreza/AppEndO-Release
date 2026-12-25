@@ -39,6 +39,7 @@ import { wrapEdgeDbQueryExecutorWithPerf } from './domain/perf/wrapEdgeDbQueryEx
 import { registerCoreActionPack } from './domain/workflow/actions/corePack';
 import { initializeEndoApprovalRecords } from './services/ai/endoApprovalRecords';
 import { resolveActiveNodeCapabilities, resolveActiveNodeName, type NodeCapability } from '../shared/nodeCapabilities';
+import { setActiveNodeCapabilities } from './services/node/activeNode';
 import { getCachedLogDbPersistenceSettings } from './services/settings/appSettingsCache';
 import { installedServerVerticals } from './verticals/installedServerVerticals';
 import {
@@ -119,6 +120,7 @@ export async function initializeFullServerRuntime(settingsPath: string): Promise
   const loggingSettings = readAppLoggingSettings();
   const runtime = readRuntimeSettings(settingsPath);
   const capabilities = resolveActiveNodeCapabilities({ capabilities: runtime.capabilities });
+  setActiveNodeCapabilities(capabilities);
   const nodeName = resolveActiveNodeName(runtime.nodeName);
 
   return {

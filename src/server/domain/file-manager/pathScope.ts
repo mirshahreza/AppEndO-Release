@@ -1,8 +1,31 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { FileManagerScope } from '../../../shared/api/contracts/file-manager/types';
+import { activeNodeHasFeature } from '../../services/node/activeNode';
 
 export const FILE_MANAGER_WORKSPACE_DIR = 'workspace';
+
+/** Workspace folders the platform itself reads code, pages and definitions from. */
+const PLATFORM_WORKSPACE_PATTERN = new RegExp(
+  `^${FILE_MANAGER_WORKSPACE_DIR}/(${[
+    'access-assistant', 'designer', 'edge-apis', 'edge-model-studio-meta', 'edge-models', 'endo', 'http-connections',
+    'local', 'models', 'platform', 'platform-registry', 'query-surface-bindings', 'record-policies', 'record-policy-bindings',
+    'server-functions', 'sql-console',
+  ].join('|')})(/|$)`,
+  'i',
+);
+
+/** Writing code files is building, so a node without the building tools leaves those places out (#316). */
+const refusalOnThisNode = (relativePath: string, scope: FileManagerScope): string | null => {
+  if (activeNodeHasFeature('development')) return null;
+  if (scope === 'project') return 'This node does not open the project folder.';
+  const normalized = normalizeFileManagerRelativePath(relativePath);
+  // Windows opens `designer.`, `DESIGN~1` and `designer::$DATA` as the folder itself.
+  const isAlias = /~\d|:|[. ]$/.test(normalized.split('/')[1] ?? '');
+  return isAlias || PLATFORM_WORKSPACE_PATTERN.test(normalized)
+    ? `Path "${relativePath}" is not accessible on this node.`
+    : null;
+};
 
 const FILE_MANAGER_DENIED_PATTERNS = [
   /^\.env/i,
@@ -144,6 +167,11 @@ export const resolveFileManagerPath = (
     }
   }
 
+  const nodeRefusal = refusalOnThisNode(relativePath, scope);
+  if (nodeRefusal) {
+    return { ok: false, error: nodeRefusal };
+  }
+
   if (isFileManagerDeniedPath(relativePath)) {
     return { ok: false, error: `Path "${relativePath}" is not accessible.` };
   }
@@ -171,6 +199,11 @@ export const resolveFileManagerPath = (
   }
 
   const resolvedRelative = path.relative(repoRoot, realAbsolutePath).replace(/\\/g, '/');
+  const resolvedRefusal = refusalOnThisNode(resolvedRelative, scope);
+  if (resolvedRefusal) {
+    return { ok: false, error: resolvedRefusal };
+  }
+
   if (isFileManagerDeniedPath(resolvedRelative)) {
     return { ok: false, error: `Path "${resolvedRelative}" is not accessible.` };
   }

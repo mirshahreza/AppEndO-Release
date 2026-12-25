@@ -65,6 +65,15 @@ describe('homeWidgetRegistry', () => {
     expect(forUser.some((entry) => entry.layoutId === 'kpi')).toBe(false);
   });
 
+  it('leaves out administration widgets on a service node, even for an admin', () => {
+    const pageModules = [usersPageModule as PlatformPageModule];
+    const registry = buildHomeWidgetRegistry({ pageModules, packageBindings: [] });
+    const ids = filterHomeWidgetRegistryForUser(registry, adminUser, pageModules, ['apps']).map((entry) => entry.layoutId);
+
+    expect(ids).toContain('my-inbox');
+    for (const id of ['kpi', 'insights', 'health', 'module:users']) expect(ids).not.toContain(id);
+  });
+
   it('keeps package widgets for any signed-in user', () => {
     const registry = buildHomeWidgetRegistry({
       pageModules: [],

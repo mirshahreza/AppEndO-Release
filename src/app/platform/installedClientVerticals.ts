@@ -1,4 +1,5 @@
 import { ensurePackageUiRuntime } from '../../core/packages/ensurePackageUiRuntime';
+import { fetchFirst } from '../../shared/api/firstRequests';
 import { importPackageUiModule } from '../../shared/packages/importPackageUiModule';
 
 /**
@@ -12,7 +13,7 @@ export const installedClientVerticalIds: readonly string[] = [];
 type ClientBootModule = { packageId: string; componentKey: string; url: string };
 
 async function listClientBootModules(): Promise<ClientBootModule[]> {
-  const response = await fetch('/api/packages/client-boot-modules', {
+  const response = await fetchFirst('/api/packages/client-boot-modules', {
     credentials: 'include',
     headers: { Accept: 'application/json' },
   });

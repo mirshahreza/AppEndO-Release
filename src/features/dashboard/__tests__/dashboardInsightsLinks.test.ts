@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlatformRuntimeConfig } from '../../../shared/api/contracts/platform/types';
-import { resolveStudioPagePath } from '../constants';
+import { buildDashboardQuickActions, resolveStudioPagePath } from '../constants';
 
 const adminUser = { role: 'ADMIN', roles: ['ADMIN'] };
 const memberUser = { role: 'USER', roles: ['USER'] };
@@ -75,5 +75,23 @@ describe('resolveStudioPagePath Insights fallback', () => {
     expect(
       resolveStudioPagePath(config, 'studio', '/studio', adminUser, 'studio-insights-ops'),
     ).toBe('/studio/insights/operations');
+  });
+});
+
+describe('quick actions', () => {
+  it('leave out pages this node does not offer', () => {
+    const settings = {
+      id: 1,
+      mountId: 'studio',
+      routePattern: 'settings',
+      pageKey: 'settings',
+      enabled: true,
+      auth: { accessMode: 'specific', allowRoles: ['ADMIN'], allowUsers: [], denyRoles: [], denyUsers: [] },
+      nav: { label: 'Settings' },
+    } as unknown as PlatformRuntimeConfig['bindings'][number];
+    const config = { ...emptyConfig, bindings: [settings] };
+
+    expect(buildDashboardQuickActions(config, 'studio', '/studio', adminUser)).toHaveLength(1);
+    expect(buildDashboardQuickActions(config, 'studio', '/studio', adminUser, undefined, ['apps'])).toEqual([]);
   });
 });

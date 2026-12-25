@@ -4,9 +4,9 @@ import {
   modelerInspectorMoreLinkLabel,
   sliceModelerInspectorList,
 } from '../modelerInspectorListPreview';
-import { EMBEDDED_ENGLISH_BUNDLE } from '../../../../core/culture/embeddedTranslationBundles';
+import { BUILTIN_TRANSLATION_MASTER_EN } from '../../../../core/culture/translations/masterEn';
 
-const t = (key: string) => EMBEDDED_ENGLISH_BUNDLE[key] ?? key;
+const t = (key: string) => BUILTIN_TRANSLATION_MASTER_EN[key] ?? key;
 
 describe('sliceModelerInspectorList', () => {
   it('shows every item when the list has at most five entries', () => {

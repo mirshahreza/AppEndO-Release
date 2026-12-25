@@ -19,6 +19,7 @@ import {
 } from '../../../shared/api/contracts/ai/assistantAudience';
 import { toolAllowedForAgent } from '../../../shared/api/contracts/ai/agentDefinition';
 import { agentRegistry } from '../agents/agentRegistry';
+import { activeNodeOffersTool } from '../../../server/services/node/activeNode';
 import { builderAreaForTool, builderAreaRefusal } from '../../../server/services/settings/builderAreaGate';
 import type { ToolExecutionContext } from '../agent/types';
 import type { TurnExecutionProfile } from '../agent/turnExecutionProfile';
@@ -153,7 +154,9 @@ export class ToolRegistry {
     },
   ) {}
 
+  /** A tool this node leaves out (issue #316) is never registered. */
   register(tool: NativeToolDefinition): void {
+    if (!activeNodeOffersTool(tool.name)) return;
     this.tools.set(tool.name, { ...tool, source: 'native' });
   }
 

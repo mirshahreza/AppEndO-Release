@@ -34,6 +34,7 @@ import {
   withNavLandingPath,
 } from '../../app/platform/platformConfigHelpers';
 import type { PlatformRuntimeConfig } from '../../shared/api/contracts/platform/types';
+import { ALL_NODE_FEATURES, isPageLeftOut, type NodeFeature } from '../../shared/nodeFeatures';
 import type { DashboardQuickAction } from './types';
 
 export function interpolateCultureTemplate(
@@ -72,6 +73,7 @@ export function buildDashboardQuickActions(
   mountPathPrefix: string,
   currentUser: AuthUserLike,
   t?: TranslationFn,
+  nodeFeatures: readonly NodeFeature[] = ALL_NODE_FEATURES,
 ): DashboardQuickAction[] {
   const silentLookup = { missing: 'silent' as const };
   const translate = (key: string, fallback: string): string => {
@@ -94,6 +96,10 @@ export function buildDashboardQuickActions(
     }
 
     if (!binding.pageKey || !DASHBOARD_QUICK_ACTION_PAGE_KEYS.has(binding.pageKey)) {
+      continue;
+    }
+
+    if (isPageLeftOut(binding.pageKey, nodeFeatures)) {
       continue;
     }
 

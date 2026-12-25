@@ -6,6 +6,7 @@ import {
 import { isVerticalPortalPath } from '../platform/clientVerticalExtension';
 import { getPageModuleByKey } from '../platform/platformConfigHelpers';
 import { warmPackagePageModuleUrl } from '../platform/PackagePageModule';
+import { runAfterAppBootSplash } from '../../components/dismissAppBootSplash';
 
 const CORE_PAGE_CHUNK_PRELOAD: Record<string, () => Promise<unknown>> = {
   'core:Dashboard': () => import('../../features/dashboard/DashboardPage'),
@@ -104,11 +105,14 @@ export function scheduleIdleStudioPageWarmup(
     }
   };
 
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(run, { timeout: 4_000 });
-  } else {
-    globalThis.setTimeout(run, 2_000);
-  }
+  // Not before the first page is visible: these downloads would compete with it.
+  runAfterAppBootSplash(() => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(run, { timeout: 4_000 });
+    } else {
+      globalThis.setTimeout(run, 2_000);
+    }
+  });
 }
 
 /** Idle menu warmup only — active-route preload still runs for designer/package pages. */
@@ -192,23 +196,6 @@ export function preloadStudioPageChunk(
     return;
   }
 
-  const module = getPageModuleByKey(config, trimmedKey);
-  const eagerChunk = module?.loaderKind === 'designer' || module?.loaderKind === 'package';
-
-  if (typeof window === 'undefined') {
-    runStudioPageChunkPreload(config, platformRuntimeVersion, trimmedKey);
-    return;
-  }
-
-  if (eagerChunk) {
-    runStudioPageChunkPreload(config, platformRuntimeVersion, trimmedKey);
-    return;
-  }
-
-  const run = () => runStudioPageChunkPreload(config, platformRuntimeVersion, trimmedKey);
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(run, { timeout: 400 });
-  } else {
-    globalThis.setTimeout(run, 0);
-  }
+  // Every caller needs the page now (current route, click, pointer on its link), so no idle wait.
+  runStudioPageChunkPreload(config, platformRuntimeVersion, trimmedKey);
 }

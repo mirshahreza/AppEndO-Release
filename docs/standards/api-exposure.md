@@ -130,3 +130,17 @@ proxy_read_timeout 1h;
 - Route-level limiters that duplicated these groups (auth mutation/refresh, private-vertical public
   mutation, member QR) were removed. Limiters on internal routes (login-as, per-user inbox and
   workflow limits, package-owned public open routes, dashboard open, webhook token) stay where they are.
+
+## Node features
+
+Exposure says who may call an endpoint. The node feature says which nodes answer it (issue #316):
+`development`, `administration`, `apps` or `worker`. A node that lacks the feature
+removes the route at startup and answers 404, whatever the user's role.
+
+- Routes: `src/shared/nodeFeatureRoutes.ts`. First match wins, exceptions before areas.
+- Core pages and assistant tools: `src/shared/nodeFeatures.ts`.
+- Server functions, package APIs and vertical routes have no core rule; they are `apps`.
+- A new core route, page or built-in tool needs a feature. Guard:
+  `scripts/ci/__tests__/nodeFeatureRoutes.guard.test.ts`.
+- Building something is `development`; running it is `apps`; operating an installation is
+  `administration`. A published page must work on a node that only has `apps`.

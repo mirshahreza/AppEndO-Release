@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createEmbeddedEnglishTranslationRuntime, lookupEmbeddedEnglish } from '../embeddedTranslationBundles';
+import { lookupEmbeddedEnglish } from '../embeddedTranslationBundles';
 import { loadBuiltinTranslationBundle } from '../builtinTranslationLoader';
 
 vi.mock('../../shared/api/client', () => ({
@@ -18,12 +18,6 @@ describe('embedded translation fallback', () => {
 
   it('lookupEmbeddedEnglish returns the key when unknown', () => {
     expect(lookupEmbeddedEnglish('totally.unknown.key')).toBe('totally.unknown.key');
-  });
-
-  it('createEmbeddedEnglishTranslationRuntime exposes a translation function', () => {
-    const runtime = createEmbeddedEnglishTranslationRuntime();
-    expect(typeof runtime.t).toBe('function');
-    expect(runtime.t('actions.cancel')).toBe('Cancel');
   });
 
   it('loadBuiltinTranslationBundle falls back to embedded English when API fails', async () => {

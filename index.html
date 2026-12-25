@@ -581,7 +581,7 @@
       })();
     </script>
     <script>
-      /* Portal splash logo — DOM must exist; sync cache then sync /api/boot (Settings → Portals). */
+      /* Portal splash logo — DOM must exist; from the cached portal brand (Settings → Portals). */
       (function () {
         try {
           var path = window.__appendoBootPath || location.pathname;
@@ -804,20 +804,6 @@
             }
           }
 
-          function writeCache(segment, logoUrl, title, windowTitle) {
-            try {
-              var raw = localStorage.getItem('appendo-portal-brand-v1');
-              var map = raw ? JSON.parse(raw) : {};
-              if (!map || typeof map !== 'object') map = {};
-              map[segment] = {
-                logoUrl: logoUrl,
-                title: title || '',
-                windowTitle: windowTitle || '',
-              };
-              localStorage.setItem('appendo-portal-brand-v1', JSON.stringify(map));
-            } catch (e) {}
-          }
-
           var segment = guessSegment();
           if (!segment || segment === 'home') return;
 
@@ -880,42 +866,8 @@
 
           if (applyDefaultVerticalProductSplashLogo()) return;
 
-          try {
-            var xhr = new XMLHttpRequest();
-            xhr.open('GET', '/api/boot', false);
-            xhr.withCredentials = true;
-            xhr.send(null);
-            if (xhr.status < 200 || xhr.status >= 300) {
-              if (!applyDefaultVerticalProductSplashLogo()) markReady();
-              return;
-            }
-            var data = JSON.parse(xhr.responseText);
-            if (!data || !data.runtimeConfig || !Array.isArray(data.runtimeConfig.shells)) {
-              if (!applyDefaultVerticalProductSplashLogo()) markReady();
-              return;
-            }
-            var shell = data.runtimeConfig.shells.find(function (s) {
-              return s && s.shellKey === segment;
-            });
-            if (!shell || !shell.brand) {
-              if (!applyDefaultVerticalProductSplashLogo()) markReady();
-              return;
-            }
-            var logoUrl = typeof shell.brand.logoUrl === 'string' ? shell.brand.logoUrl.trim().split('?')[0] : '';
-            var shellTitle = typeof shell.brand.title === 'string' ? shell.brand.title.trim() : '';
-            var shellWindowTitle = typeof shell.brand.windowTitle === 'string' ? shell.brand.windowTitle.trim() : '';
-            if (!logoUrl) {
-              if (!applyDefaultVerticalProductSplashLogo()) markReady();
-              return;
-            }
-            var bootTitle = segment === 'vertical-product'
-              ? resolveVerticalProductDocumentTitle(shellTitle, shellWindowTitle)
-              : shellTitle;
-            writeCache(segment, logoUrl, bootTitle, shellWindowTitle);
-            applySplashLogo(logoUrl, shellTitle, shellWindowTitle);
-          } catch (e) {
-            if (!applyDefaultVerticalProductSplashLogo()) markReady();
-          }
+          // The app caches the portal's brand after its first boot; until then the platform logo stays.
+          markReady();
         } catch (e) {}
       })();
     </script>

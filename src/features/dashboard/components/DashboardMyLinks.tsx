@@ -1,11 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UserRound } from 'lucide-react';
-import {
-  ProfileChangePasswordModal,
-  ProfileDeleteAccountModal,
-} from '../../../components/profile/ProfileAccountModals';
-import { ProfileActiveSessionsModal } from '../../../components/profile/ProfileActiveSessions';
 import { useCultureT } from '../../../core/culture/CultureContext';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useCurrentUserDisplay } from '../../../hooks/useCurrentUserDisplay';
@@ -21,6 +16,17 @@ import {
 import { DashboardFitAction } from './DashboardFitAction';
 import { useDashboardWidgetFit } from './DashboardWidgetFitContext';
 import { DashboardWidgetShell } from './DashboardWidgetShell';
+
+// Loaded when opened: they carry the whole form kit, which the dashboard does not need to appear.
+const ProfileActiveSessionsModal = React.lazy(
+  () => import('../../../components/profile/ProfileActiveSessions').then((m) => ({ default: m.ProfileActiveSessionsModal })),
+);
+const ProfileChangePasswordModal = React.lazy(
+  () => import('../../../components/profile/ProfileAccountModals').then((m) => ({ default: m.ProfileChangePasswordModal })),
+);
+const ProfileDeleteAccountModal = React.lazy(
+  () => import('../../../components/profile/ProfileAccountModals').then((m) => ({ default: m.ProfileDeleteAccountModal })),
+);
 
 type DashboardMyLinksProps = {
   links: DashboardMyLink[];
@@ -121,51 +127,57 @@ export const DashboardMyLinks: React.FC<DashboardMyLinksProps> = ({ links, class
         </div>
       </DashboardWidgetShell>
 
-      <ProfileActiveSessionsModal
-        open={account.isActiveSessionsOpen}
-        userId={currentUser?.id}
-        onClose={account.closeActiveSessions}
-      />
-
-      <ProfileChangePasswordModal
-        open={account.isChangePasswordOpen}
-        error={account.changePasswordError}
-        isSaving={account.isChangingPassword}
-        currentPassword={account.currentPassword}
-        newPassword={account.newPassword}
-        confirmPassword={account.confirmPassword}
-        onCurrentPasswordChange={account.setCurrentPassword}
-        onNewPasswordChange={account.setNewPassword}
-        onConfirmPasswordChange={account.setConfirmPassword}
-        onClose={account.closeChangePassword}
-        onSubmit={() => {
-          void (async () => {
-            const result = await account.submitChangePassword();
-            if (result.requiresLogout) {
-              await handleLogoutAfterSensitiveAction();
-            }
-          })();
-        }}
-      />
-
-      <ProfileDeleteAccountModal
-        open={account.isDeleteAccountOpen}
-        error={account.deleteError}
-        isSaving={account.isDeletingAccount}
-        password={account.deletePassword}
-        acknowledged={account.deleteAcknowledged}
-        onPasswordChange={account.setDeletePassword}
-        onAcknowledgedChange={account.setDeleteAcknowledged}
-        onClose={account.closeDeleteAccount}
-        onSubmit={() => {
-          void (async () => {
-            const result = await account.submitDeleteAccount();
-            if (result.requiresLogout) {
-              await handleLogoutAfterSensitiveAction();
-            }
-          })();
-        }}
-      />
+      <React.Suspense fallback={null}>
+        {account.isActiveSessionsOpen ? (
+          <ProfileActiveSessionsModal
+            open={account.isActiveSessionsOpen}
+            userId={currentUser?.id}
+            onClose={account.closeActiveSessions}
+          />
+        ) : null}
+        {account.isChangePasswordOpen ? (
+          <ProfileChangePasswordModal
+            open={account.isChangePasswordOpen}
+            error={account.changePasswordError}
+            isSaving={account.isChangingPassword}
+            currentPassword={account.currentPassword}
+            newPassword={account.newPassword}
+            confirmPassword={account.confirmPassword}
+            onCurrentPasswordChange={account.setCurrentPassword}
+            onNewPasswordChange={account.setNewPassword}
+            onConfirmPasswordChange={account.setConfirmPassword}
+            onClose={account.closeChangePassword}
+            onSubmit={() => {
+              void (async () => {
+                const result = await account.submitChangePassword();
+                if (result.requiresLogout) {
+                  await handleLogoutAfterSensitiveAction();
+                }
+              })();
+            }}
+          />
+        ) : null}
+        {account.isDeleteAccountOpen ? (
+          <ProfileDeleteAccountModal
+            open={account.isDeleteAccountOpen}
+            error={account.deleteError}
+            isSaving={account.isDeletingAccount}
+            password={account.deletePassword}
+            acknowledged={account.deleteAcknowledged}
+            onPasswordChange={account.setDeletePassword}
+            onAcknowledgedChange={account.setDeleteAcknowledged}
+            onClose={account.closeDeleteAccount}
+            onSubmit={() => {
+              void (async () => {
+                const result = await account.submitDeleteAccount();
+                if (result.requiresLogout) {
+                  await handleLogoutAfterSensitiveAction();
+                }
+              })();
+            }}
+          />
+        ) : null}
+      </React.Suspense>
     </>
   );
 };

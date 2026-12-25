@@ -1,44 +1,30 @@
-import { lookupEmbeddedEnglish } from '../../core/culture/embeddedTranslationBundles';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import type { InstallStatusResponse } from '../../shared/api/contracts/install/types';
+import { joinsExistingInstallation, type NodeCapability } from '../../shared/nodeCapabilities';
 import type { InstallProgressStep } from './InstallProgressDialog';
-import {
-  getInstallExecutionStepDefs,
-  INSTALL_EXECUTION_STEP_IDS,
-  type InstallExecutionStepId,
-} from './installWizardI18n';
-
-const embeddedInstallT = (key: string): string => lookupEmbeddedEnglish(key);
-
-const INSTALL_EXECUTION_STEP_DEFS: Array<Pick<InstallProgressStep, 'id' | 'label'>> = (
-  getInstallExecutionStepDefs(embeddedInstallT)
-);
-
-const createInstallExecutionSteps = (): InstallProgressStep[] => (
-  INSTALL_EXECUTION_STEP_DEFS.map((step) => ({
-    ...step,
-    status: 'pending',
-  }))
-);
+import { getInstallExecutionStepDefs, type InstallExecutionStepId } from './installWizardI18n';
 
 type InstallExecutionSkipFlags = Record<InstallExecutionStepId, boolean>;
 
-/** Skip install batch steps already persisted on the server (safe retry after dev reload). */
+/**
+ * Skip install batch steps already persisted on the server (safe retry after dev reload).
+ * The node type is always saved again, because it may have changed since the last attempt.
+ */
 export const resolveInstallExecutionSkipFlags = (
   status: InstallStatusResponse | undefined,
+  capabilities: readonly NodeCapability[],
 ): InstallExecutionSkipFlags => {
   const install = status?.install;
-  const topologySaved = Boolean(install?.capabilities?.length && install?.nodeName);
-  const databaseReady = Boolean(install?.databaseInitialized);
-  const cacheConfigured = Boolean(status?.defaultCache);
-  const emailReady = Boolean(install?.emailConfigured);
+  // A database prepared for the other kind of node does not count: joining never creates tables.
+  const databaseReady = Boolean(install?.databaseInitialized)
+    && joinsExistingInstallation(install?.capabilities ?? []) === joinsExistingInstallation(capabilities);
 
   return {
-    capabilities: topologySaved,
+    capabilities: false,
     database: databaseReady,
     schema: databaseReady,
-    cache: cacheConfigured,
-    email: emailReady,
+    cache: Boolean(status?.defaultCache),
+    email: Boolean(install?.emailConfigured),
     admin: false,
     complete: false,
   };
@@ -46,12 +32,11 @@ export const resolveInstallExecutionSkipFlags = (
 
 export const createInstallExecutionStepsWithSkips = (
   skip: InstallExecutionSkipFlags,
-  t: TranslationFn = embeddedInstallT,
+  t: TranslationFn,
+  joinsInstallation: boolean,
 ): InstallProgressStep[] => (
-  getInstallExecutionStepDefs(t).map((step) => ({
+  getInstallExecutionStepDefs(t, joinsInstallation).map((step) => ({
     ...step,
     status: skip[step.id as InstallExecutionStepId] ? 'done' : 'pending',
   }))
 );
-
-export { INSTALL_EXECUTION_STEP_IDS };

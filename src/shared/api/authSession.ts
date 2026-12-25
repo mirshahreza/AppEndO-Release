@@ -10,6 +10,8 @@
  * Locked by: `authSession.restore.test.ts` · `docs/standards/dev-auth.md` ·
  * `projectStandards.ts` (`auth.session.browser-restore`).
  */
+import { fetchFirst } from './firstRequests';
+import { trackPendingRead } from './pendingReads';
 import { attachIdentityClientHeader } from '../lib/clientContext';
 import { recordPageLoadProfileFromResponse } from '../lib/pageLoadProfile/recordFromResponse';
 import { isPageLoadProfilingEnabled } from '../lib/pageLoadProfile/store';
@@ -37,8 +39,15 @@ export type RestoreBrowserSessionResult =
   | { status: 'anonymous' };
 
 const authFailureListeners = new Set<AuthFailureListener>();
-const invokeFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
-  globalThis.fetch(input, init);
+const invokeFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  // A profiled page load needs its own request: the one started in the head has no profile header.
+  const isRead = (init?.method ?? 'GET').toUpperCase() === 'GET';
+  const mayUseFirstRequest = typeof input === 'string'
+    && isRead
+    && !new Headers(init?.headers).has('X-AppEndO-Page-Profile');
+  const answer = mayUseFirstRequest ? fetchFirst(input, init) : globalThis.fetch(input, init);
+  return isRead ? trackPendingRead(answer) : answer;
+};
 
 let refreshPromise: Promise<boolean> | null = null;
 
@@ -210,7 +219,6 @@ const isApiRequestUrl = (url: string): boolean => url.startsWith('/api') || url.
 export const apiGetUsesBrowserCache = (url: string, method = 'GET'): boolean => (
   method.toUpperCase() === 'GET'
   && isApiRequestUrl(url)
-  && !/\/api\/boot\/config(?:\?|$)/.test(url)
   && (
     /(?:\?|&)(?:v|version|revision|hash)=/.test(url)
     || /\/api\/platform\/culture-translations\/bundle\//.test(url)

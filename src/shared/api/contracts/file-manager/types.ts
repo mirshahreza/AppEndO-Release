@@ -26,6 +26,8 @@ export type FileManagerConfig = {
   workspaceDir: string;
   workspaceExists: boolean;
   projectRootLabel: string;
+  /** False on a node without the building tools (#316). */
+  projectScopeAvailable: boolean;
   storageRoots: FileManagerStorageRoot[];
 };
 

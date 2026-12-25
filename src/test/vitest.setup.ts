@@ -1,4 +1,9 @@
 import '../app/platform/installedClientVerticals';
+import { setEnglishCatalog } from '../core/culture/englishCatalog';
+import { BUILTIN_TRANSLATION_MASTER_EN } from '../core/culture/translations/masterEn';
+
+// The app loads the English texts on demand; tests read them at once.
+setEnglishCatalog(BUILTIN_TRANSLATION_MASTER_EN);
 
 if (typeof globalThis.CSS === 'undefined') {
   Object.defineProperty(globalThis, 'CSS', {

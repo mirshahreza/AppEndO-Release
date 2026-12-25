@@ -6,6 +6,7 @@ import { getPlatformRuntimeConfig } from '../platform/platformRuntimeConfig.serv
 import { getDefaultPlatformCultureSettingsService } from '../platform/platformCultureSettings.service';
 import { getDefaultPlatformWebFontsService } from '../platform/platformWebFonts.service';
 import { readCultureTranslationsBootMeta } from '../platform/platformCultureTranslations.service';
+import { getActiveNodeFeatures } from '../node/activeNode';
 import { InstallService } from '../install/install.service';
 import { PwaService } from '../pwa.service';
 import { FeedbackService } from '../feedback/feedback.service';
@@ -29,8 +30,10 @@ export class BootService {
   async getBootPayload(): Promise<AppBootResponse> {
     const payload = await readOrComputeBootPayload(() => this.buildBootPayload());
     // The payload is cached; installed packages' translations tag is read fresh (cached by its own signature).
+    // Nodes can share that cache, so what this node offers is added after it.
     return {
       ...payload,
+      nodeFeatures: getActiveNodeFeatures(),
       cultureTranslations: { ...payload.cultureTranslations, packagesTag: packageCultureTranslationsTag() },
     };
   }
@@ -145,6 +148,7 @@ export class BootService {
       feedbackPolicy,
       routeLoading,
       studioTools: getPlatformStudioToolsConfig(this.settingsPath),
+      nodeFeatures: getActiveNodeFeatures(),
     };
   }
 }

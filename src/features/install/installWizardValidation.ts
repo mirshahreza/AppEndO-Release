@@ -6,8 +6,6 @@ import {
   isControlPlaneProviderId,
 } from '../../shared/api/contracts/install/controlPlaneProviders';
 import type { CacheDriver } from '../../shared/api/contracts/cache/types';
-import type { NodeCapability } from '../../shared/nodeCapabilities';
-import { validateNodeCapabilities } from '../../shared/nodeCapabilities';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import type { InstallWizardStepId } from '../../shared/install/installWizardSteps';
 import { isSqlServerNamedInstanceHost } from '../../shared/lib/sqlServerAddress';
@@ -92,22 +90,11 @@ const validateAdminStep = (
   return { valid: true };
 };
 
-const validateCapabilitiesStep = (
-  input: {
-    capabilities: NodeCapability[];
-    nodeName: string;
-  },
-  t?: TranslationFn,
-): StepValidationResult => {
-  const capabilityValidation = validateNodeCapabilities(input.capabilities);
-  if (!capabilityValidation.valid) {
-    return { valid: false, message: installText('validation.capabilitiesRequired', t) };
-  }
-  if (!input.nodeName.trim()) {
-    return { valid: false, message: installText('validation.nodeNameRequired', t) };
-  }
-  return { valid: true };
-};
+const validateNodeNameStep = (nodeName: string, t?: TranslationFn): StepValidationResult => (
+  nodeName.trim()
+    ? { valid: true }
+    : { valid: false, message: installText('validation.nodeNameRequired', t) }
+);
 
 const validateCacheStep = (
   input: {
@@ -180,7 +167,6 @@ export const validateInstallWizardStep = (
     adminUsername: string;
     adminPassword: string;
     adminConfirmPassword: string;
-    capabilities: NodeCapability[];
     nodeName: string;
     cacheDriver: CacheDriver;
     redisForm: InstallRedisPayload;
@@ -224,10 +210,7 @@ export const validateInstallWizardStep = (
         confirmPassword: input.adminConfirmPassword,
       }, t);
     case 'capabilities':
-      return validateCapabilitiesStep({
-        capabilities: input.capabilities,
-        nodeName: input.nodeName,
-      }, t);
+      return validateNodeNameStep(input.nodeName, t);
     case 'summary':
       return { valid: true };
     default:

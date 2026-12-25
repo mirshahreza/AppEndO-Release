@@ -8,7 +8,8 @@ import {
   useOptionalDialogFeedbackChromeSurfaceKey,
   useOptionalFeedbackSurface,
 } from '../../../shared/context/FeedbackSurfaceContext';
-import { AppButton, AppToast } from '../../../shared/ui';
+import { AppButton } from '../../../shared/ui/AppButton';
+import { AppToast } from '../../../shared/ui/AppToast';
 import { useOptionalStudioPageTools } from '../../../shared/ui/shell/studioPageToolsContext';
 import {
   ICON_ACTION_BUTTON_BASE_CLASS,
@@ -17,12 +18,15 @@ import {
 import { PAGE_GUIDE_EN } from '../../../core/culture/translations/pageGuideEn';
 import { useFeedbackAccess } from '../hooks/useFeedbackAccess';
 import { MessageSquarePlusIcon } from './feedbackEntryIcon';
-import { FeedbackPageCommentsDialog } from './FeedbackPageCommentsDialog';
 import type { FeedbackSubmitDialogProps } from './FeedbackSubmitDialogForm';
 
 const FeedbackSubmitDialog = React.lazy(
   () => import('./FeedbackSubmitDialogForm').then((m) => ({ default: m.FeedbackSubmitDialog })),
 ) as React.FC<FeedbackSubmitDialogProps>;
+
+const FeedbackPageCommentsDialog = React.lazy(
+  () => import('./FeedbackPageCommentsDialog').then((m) => ({ default: m.FeedbackPageCommentsDialog })),
+);
 
 const WINDOW_CHROME_ICON_CLASS = 'h-4 w-4';
 
@@ -113,12 +117,14 @@ export const WindowChromeFeedbackButton: React.FC = () => {
         document.body,
       ) : null}
       {notesOpen && pageKey && typeof document !== 'undefined' ? createPortal(
-        <FeedbackPageCommentsDialog
-          open={notesOpen}
-          onClose={() => setNotesOpen(false)}
-          pageKey={pageKey}
-          surfaceKey={effectiveSurfaceKey || null}
-        />,
+        <React.Suspense fallback={null}>
+          <FeedbackPageCommentsDialog
+            open={notesOpen}
+            onClose={() => setNotesOpen(false)}
+            pageKey={pageKey}
+            surfaceKey={effectiveSurfaceKey || null}
+          />
+        </React.Suspense>,
         document.body,
       ) : null}
       {successToast ? <AppToast type="success" text={successToast} /> : null}

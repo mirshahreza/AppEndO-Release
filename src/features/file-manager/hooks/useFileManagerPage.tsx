@@ -1467,6 +1467,7 @@ export function useFileManagerPage() {
     previewZoom,
     setPreviewZoom,
     projectRootLabel: configQuery.data?.projectRootLabel ?? 'Project',
+    projectScopeAvailable: configQuery.data?.projectScopeAvailable ?? false,
     zipEditArchivePath,
     zipArchiveName,
     zipEntriesQuery,

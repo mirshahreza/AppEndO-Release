@@ -9,7 +9,11 @@ import {
   isDashboardLayoutBlockId,
   isDashboardWidgetHeaderStyle,
 } from '../../../shared/lib/userDashboardLayout';
-import { FieldHintTooltip, FormField, NativeButton, UiRadioGroup, UiSwitch } from '../../../shared/ui';
+import { FieldHintTooltip } from '../../../shared/ui/FieldHintTooltip';
+import { FormField } from '../../../shared/ui/FormSection';
+import { UiRadioGroup } from '../../../shared/ui/HeroFieldControls';
+import { NativeButton } from '../../../shared/ui/NativeButton';
+import { UiSwitch } from '../../../shared/ui/UiSwitch';
 import { ICON_ACTION_BUTTON_SM_CLASS, ICON_ACTION_EDIT_CLASS } from '../../../shared/ui/surfaceClasses';
 import { ShellResponsivePopover } from '../../../shared/ui/shell-foundation/ShellResponsivePopover';
 import { resolveDashboardWidgetCatalogEntry } from '../dashboardWidgetCatalog';

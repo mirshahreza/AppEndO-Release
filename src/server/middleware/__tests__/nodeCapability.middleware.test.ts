@@ -31,7 +31,7 @@ describe('createNodeCapabilityMiddleware', () => {
     expect(res.statusCode).toBe(200);
   });
 
-  it('blocks platform routes on worker-only nodes', () => {
+  it('answers platform routes with not found on worker-only nodes', () => {
     const next = vi.fn();
     const middleware = createNodeCapabilityMiddleware(['worker']);
     const req = { originalUrl: '/api/settings/general', method: 'GET' } as Request;
@@ -40,11 +40,10 @@ describe('createNodeCapabilityMiddleware', () => {
     middleware(req, res, next as NextFunction);
 
     expect(next).not.toHaveBeenCalled();
-    expect(res.statusCode).toBe(503);
+    expect(res.statusCode).toBe(404);
     expect(res.body).toMatchObject({
       success: false,
-      requiredCapabilities: ['platform'],
-      activeCapabilities: ['worker'],
+      requiredFeature: 'administration',
     });
   });
 

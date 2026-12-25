@@ -73,7 +73,7 @@ describe('MountAuthGate', () => {
     expect(screen.getByTestId('protected-content')).toBeTruthy();
   });
 
-  it('shows only the change-password screen while the user must change the password (#437)', () => {
+  it('shows only the change-password screen while the user must change the password (#437)', async () => {
     mockedUseAuth.mockReturnValue({
       isAuthenticated: true,
       isLoading: false,
@@ -83,7 +83,7 @@ describe('MountAuthGate', () => {
 
     renderGate('/studio/users');
 
-    expect(screen.getByTestId('forced-password-change')).toBeTruthy();
+    expect(await screen.findByTestId('forced-password-change')).toBeTruthy();
     expect(screen.queryByTestId('protected-content')).toBeNull();
   });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { lucideIconFileByExport, namedLucideImports } from '../../../../scripts/vite/appLucideIcons';
 import { lucideIconManualChunk } from '../../../../scripts/vite/lucideManualChunk';
 
 const icon = (name: string) => `/app/node_modules/lucide-react/dist/esm/icons/${name}.js`;
@@ -26,5 +27,13 @@ describe('lucideIconManualChunk', () => {
   it('does not assign a chunk when the module graph has no importers yet', () => {
     expect(lucideIconManualChunk(icon('menu'), [])).toBeUndefined();
     expect(lucideIconManualChunk('/app/src/App.tsx', ['/app/src/main.tsx'])).toBeUndefined();
+  });
+
+  it('puts icons named in code into one shared chunk', () => {
+    const mjs = '/app/node_modules/lucide-react/dist/esm/icons/house.mjs';
+    expect(lucideIconManualChunk(mjs, ['/app/src/a.tsx'], [], new Set(['house']))).toBe('app-icons');
+    expect(namedLucideImports("import { Home, type LucideIcon,\n X as Close } from 'lucide-react';")).toEqual(['Home', 'X']);
+    expect(lucideIconFileByExport("export { default as Home, default as House } from './icons/house.mjs';").get('Home'))
+      .toBe('house');
   });
 });

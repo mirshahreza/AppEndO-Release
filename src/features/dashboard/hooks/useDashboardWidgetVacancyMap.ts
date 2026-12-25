@@ -2,8 +2,6 @@ import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { isDashboardHomePathname } from '../../../shared/lib/dashboardHomePath';
-import { isAdminUser } from '../../../app/guards/roleAccess';
-import { useAuth } from '../../../contexts/AuthContext';
 import { useDashboardLayout } from '../../../contexts/DashboardLayoutContext';
 import {
   dashboardQueryKeys,
@@ -26,14 +24,12 @@ export function useDashboardWidgetVacancyMap(page: DashboardPageModel): Partial<
   const { pathname } = useLocation();
   const onDashboard = isDashboardHomePathname(pathname);
   const { homeShortcuts, homeWidgetRegistry } = useDashboardLayout();
-  const { currentUser } = useAuth();
-  const isAdmin = isAdminUser(currentUser);
   const workItems = useMyInboxWidget(onDashboard);
   const feedback = useFeedbackDashboardWidget();
   const summaryQuery = useQuery({
     queryKey: dashboardQueryKeys.summary(),
     queryFn: ({ signal }) => fetchDashboardSummary(signal),
-    enabled: onDashboard && isAdmin,
+    enabled: onDashboard && page.isAdmin,
   });
 
   return useMemo(() => {

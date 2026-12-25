@@ -11,7 +11,9 @@ import {
   normalizePlatformStudioToolsConfig,
   resolveClosedBuilderPageKeys,
 } from '../../shared/api/contracts/studioTools/config';
+import { ALL_NODE_FEATURES, isPageLeftOut } from '../../shared/nodeFeatures';
 import { BuilderAreaClosedPage } from './BuilderAreaClosedPage';
+import { NodeWithoutPage } from './NodeWithoutPage';
 import { DesktopOnlyGate } from '../../layouts/adminShell/DesktopOnlyGate';
 import { isBindingAllowedForViewport } from '../../shared/lib/resolveBindingMinViewport';
 import { useViewportTier } from '../../shared/lib/useViewportTier';
@@ -153,7 +155,7 @@ export const DynamicOutlet: React.FC<DynamicOutletProps> = ({ binding }) => {
   const { config } = usePlatformConfig();
   const { toMountPath } = usePlatformMount();
   const viewportTier = useViewportTier();
-  const studioTools = useAppBootQuery(false).data?.studioTools;
+  const boot = useAppBootQuery(false).data;
   const activeBinding = getRouteBindingById(config, binding.id) ?? binding;
   const componentAlonePath = parseComponentAloneRoutePattern(activeBinding.routePattern);
   const pageModule = getPageModuleByKey(config, activeBinding.pageKey);
@@ -192,7 +194,7 @@ export const DynamicOutlet: React.FC<DynamicOutletProps> = ({ binding }) => {
   }
 
   const isClosed = !componentAlonePath
-    && resolveClosedBuilderPageKeys(normalizePlatformStudioToolsConfig(studioTools)).has(activeBinding.pageKey);
+    && resolveClosedBuilderPageKeys(normalizePlatformStudioToolsConfig(boot?.studioTools)).has(activeBinding.pageKey);
   const openPage = componentAlonePath
     ? <PublishedDesignerPage slug={componentAlonePath} />
     : pageModule!.loaderKind === 'designer'
@@ -200,7 +202,9 @@ export const DynamicOutlet: React.FC<DynamicOutletProps> = ({ binding }) => {
       : pageModule!.loaderKind === 'package'
         ? <PackagePageModule loaderRef={pageModule.loaderRef} />
         : <ResolvedPage loaderRef={pageModule!.loaderRef} />;
-  const page = isClosed ? <BuilderAreaClosedPage /> : openPage;
+  const isLeftOut = !componentAlonePath && isPageLeftOut(activeBinding.pageKey, boot?.nodeFeatures ?? ALL_NODE_FEATURES);
+  const closedPage = isLeftOut ? <NodeWithoutPage /> : <BuilderAreaClosedPage />;
+  const page = isLeftOut || isClosed ? closedPage : openPage;
 
   return (
     <RequireRouteBindingAccess

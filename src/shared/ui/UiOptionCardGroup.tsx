@@ -160,7 +160,8 @@ export const UiOptionCardGroup: React.FC<UiOptionCardGroupProps> = ({
                 if (!optionDisabled) onChange(option.value);
               }}
               className={cn(
-                'rounded-lg border text-start transition-colors',
+                // Top-aligned: cards of one row share a height, their texts do not.
+                'flex flex-col justify-start rounded-lg border text-start transition-colors',
                 isAuto ? 'w-auto shrink-0' : 'w-full',
                 toneChrome
                   ? toneChrome.card

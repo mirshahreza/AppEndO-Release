@@ -10,7 +10,6 @@ import type {
 import { INSTALL_WIZARD_API_VERSION, INSTALL_COMPLETE_REDIRECT_PATH } from '../../../shared/api/contracts/install/types';
 import { DEFAULT_EMAIL_SMTP } from '../../../shared/api/contracts/messaging/constants';
 import type { CacheDriver } from '../../../shared/api/contracts/cache/types';
-import type { NodeCapability } from '../../../shared/nodeCapabilities';
 import {
   installQueryKeys,
   useInstallCompleteMutation,
@@ -29,18 +28,17 @@ import {
 import { refetchPlatformBootQueries } from '../../../shared/api/queries/platform';
 import { queryClient } from '../../../shared/api/queryClient';
 import {
-  DEFAULT_INSTALL_CAPABILITIES,
-  inferTopologyMode,
-  SINGLE_NODE_TOPOLOGY_NAME,
-  suggestNodeNameFromCapabilities,
-  type InstallTopologyMode,
+  findInstallNodeType,
+  INSTALL_NODE_TYPE_CAPABILITIES,
+  nodeTypeJoinsInstallation,
+  suggestNodeName,
+  type InstallNodeType,
   type InstallWizardStepId,
 } from '../../../shared/install/installWizardSteps';
 import { installKey } from '../../../core/culture/translations/cultureKeyHelpers';
 import {
-  getInstallCapabilityOptions,
   getInstallCacheModeOptions,
-  getInstallTopologyModeOptions,
+  getInstallNodeTypeOptions,
   getInstallWizardStepMeta,
   installErrorDetail,
   installText,
@@ -54,8 +52,8 @@ import {
   getEmailFieldErrors,
 } from '../installWizardFieldErrors';
 import {
+  getInstallWizardStepIds,
   isInstallAdminStepEnabled,
-  VISIBLE_INSTALL_WIZARD_STEP_IDS,
 } from '../installWizardStepOrder';
 import {
   clearInstallWizardSession,
@@ -63,6 +61,7 @@ import {
 } from '../installWizardSession';
 import {
   CONTROL_PLANE_PROVIDER_OPTIONS,
+  DEFAULT_CONTROL_PLANE_PROVIDER,
   defaultControlPlaneInstallFields,
   defaultDatabaseNameForProvider,
   defaultDatabaseUsernameForProvider,
@@ -142,10 +141,11 @@ export function useInstallWizard() {
   const emailSmtpUserManuallyEditedRef = useRef(false);
   const emailSmtpHostManuallyEditedRef = useRef(false);
   const databaseFormManuallyEditedRef = useRef(false);
-  const [capabilities, setCapabilities] = useState<NodeCapability[]>(DEFAULT_INSTALL_CAPABILITIES);
-  const [topologyMode, setTopologyModeState] = useState<InstallTopologyMode>('single-node');
-  const [nodeName, setNodeNameState] = useState(SINGLE_NODE_TOPOLOGY_NAME);
+  const [nodeType, setNodeTypeState] = useState<InstallNodeType>('full');
+  const joinsInstallation = nodeTypeJoinsInstallation(nodeType);
+  const [nodeName, setNodeNameState] = useState(() => suggestNodeName('full'));
   const nodeNameManuallyEditedRef = useRef(false);
+  const savedStateRestoredRef = useRef(false);
   const [cacheDriver, setCacheDriver] = useState<CacheDriver>('memory');
   const [redisForm, setRedisForm] = useState<InstallRedisPayload>(defaultRedis);
   const [emailForm, setEmailForm] = useState<InstallEmailPayload>(defaultEmail);
@@ -354,28 +354,17 @@ export function useInstallWizard() {
   }, []);
 
   useEffect(() => {
-    const savedCapabilities = statusQuery.data?.install?.capabilities;
-    const savedName = statusQuery.data?.install?.nodeName;
-    const resolvedCapabilities = savedCapabilities?.length
-      ? savedCapabilities
-      : DEFAULT_INSTALL_CAPABILITIES;
-
-    if (savedCapabilities?.length) {
-      setCapabilities(savedCapabilities);
+    // Once: a later refetch must not undo what the user has chosen since.
+    if (!statusQuery.data?.install || savedStateRestoredRef.current) {
+      return;
     }
-
-    if (savedName) {
-      const mode = inferTopologyMode(resolvedCapabilities, savedName);
-      setTopologyModeState(mode);
+    savedStateRestoredRef.current = true;
+    const savedNodeType = findInstallNodeType(statusQuery.data?.install?.capabilities ?? []);
+    const savedName = statusQuery.data?.install?.nodeName;
+    if (savedNodeType && savedName) {
+      setNodeTypeState(savedNodeType);
       setNodeNameState(savedName);
-      if (mode === 'single-node') {
-        setCapabilities([...DEFAULT_INSTALL_CAPABILITIES]);
-        setNodeNameState(SINGLE_NODE_TOPOLOGY_NAME);
-        nodeNameManuallyEditedRef.current = false;
-      } else {
-        const suggestion = suggestNodeNameFromCapabilities(resolvedCapabilities);
-        nodeNameManuallyEditedRef.current = savedName.trim() !== suggestion;
-      }
+      nodeNameManuallyEditedRef.current = savedName.trim() !== suggestNodeName(savedNodeType);
     }
     const savedOverride = statusQuery.data?.install?.overrideExistingObjects;
     if (savedOverride !== undefined) {
@@ -435,17 +424,18 @@ export function useInstallWizard() {
     }
   }, [statusQuery.data?.install?.completed]);
 
-  const adminStepEnabled = isInstallAdminStepEnabled(overrideExistingObjects, databaseForm.provider);
+  const adminStepEnabled = !joinsInstallation
+    && isInstallAdminStepEnabled(overrideExistingObjects, databaseForm.provider);
 
+  const stepIds = getInstallWizardStepIds(nodeType);
   const wizardSteps = useMemo(
-    () => VISIBLE_INSTALL_WIZARD_STEP_IDS.map((id) => getInstallWizardStepMeta(id, t)),
-    [t],
+    () => stepIds.map((id) => getInstallWizardStepMeta(id, t, joinsInstallation)),
+    [joinsInstallation, stepIds, t],
   );
-  const capabilityOptions = useMemo(() => getInstallCapabilityOptions(t), [t]);
-  const topologyModeOptions = useMemo(() => getInstallTopologyModeOptions(t), [t]);
+  const nodeTypeOptions = useMemo(() => getInstallNodeTypeOptions(t), [t]);
   const cacheModeOptions = useMemo(() => getInstallCacheModeOptions(t), [t]);
-  const currentStepId = VISIBLE_INSTALL_WIZARD_STEP_IDS[stepIndex] ?? 'welcome';
-  const isLastStep = stepIndex >= VISIBLE_INSTALL_WIZARD_STEP_IDS.length - 1;
+  const currentStepId = stepIds[stepIndex] ?? 'welcome';
+  const isLastStep = stepIndex >= stepIds.length - 1;
 
   useEffect(() => {
     if (currentStepId !== 'email') {
@@ -461,7 +451,6 @@ export function useInstallWizard() {
       adminUsername,
       adminPassword,
       adminConfirmPassword,
-      capabilities,
       nodeName,
       cacheDriver,
       redisForm,
@@ -475,7 +464,6 @@ export function useInstallWizard() {
       adminUsername,
       adminPassword,
       adminStepEnabled,
-      capabilities,
       cacheDriver,
       currentStepId,
       databaseForm,
@@ -515,13 +503,7 @@ export function useInstallWizard() {
     [adminConfirmPassword, adminEmail, adminPassword, adminUsername, t],
   );
 
-  const capabilitiesFieldErrors = useMemo(
-    () => getCapabilitiesFieldErrors({
-      nodeName,
-      isSingleNodeTopology: topologyMode === 'single-node',
-    }),
-    [nodeName, topologyMode],
-  );
+  const capabilitiesFieldErrors = useMemo(() => getCapabilitiesFieldErrors(nodeName), [nodeName]);
 
   const canProceedFromCurrentStep = currentStepValidation.valid;
 
@@ -536,9 +518,9 @@ export function useInstallWizard() {
 
   const buildDatabaseTestPayload = useCallback(() => ({
     ...databaseForm,
-    overrideExistingObjects,
-    seedSampleData,
-  }), [databaseForm, overrideExistingObjects, seedSampleData]);
+    overrideExistingObjects: !joinsInstallation && overrideExistingObjects,
+    seedSampleData: !joinsInstallation && seedSampleData,
+  }), [databaseForm, joinsInstallation, overrideExistingObjects, seedSampleData]);
 
   const verifyDatabaseConnection = useCallback(async (options?: { showSuccessToast?: boolean }): Promise<boolean> => {
     setStepError(null);
@@ -546,6 +528,10 @@ export function useInstallWizard() {
       const test = await testDatabase.mutateAsync(buildDatabaseTestPayload());
       if (test.status !== 'connected') {
         showStepError(installText('toast.databaseFailed', t), test.message);
+        return false;
+      }
+      if (joinsInstallation && !test.hasSchema) {
+        showStepError(installText('validation.installationNotFound', t));
         return false;
       }
       if (options?.showSuccessToast) {
@@ -556,7 +542,7 @@ export function useInstallWizard() {
       showStepError(installText('toast.databaseFailed', t), installErrorDetail(error, t));
       return false;
     }
-  }, [buildDatabaseTestPayload, showStepError, showToast, t, testDatabase]);
+  }, [buildDatabaseTestPayload, joinsInstallation, showStepError, showToast, t, testDatabase]);
 
   const testDatabaseConnection = useCallback(async () => {
     await verifyDatabaseConnection({ showSuccessToast: true });
@@ -600,45 +586,24 @@ export function useInstallWizard() {
     }
   }, [emailForm, emailPasswordSaved, showStepError, showToast, t, testEmail]);
 
-  const applySingleNodeTopology = useCallback(() => {
-    setCapabilities([...DEFAULT_INSTALL_CAPABILITIES]);
-    setNodeNameState(SINGLE_NODE_TOPOLOGY_NAME);
-    nodeNameManuallyEditedRef.current = false;
-  }, []);
-
-  const setTopologyMode = useCallback((mode: InstallTopologyMode) => {
-    setTopologyModeState(mode);
-    if (mode === 'single-node') {
-      applySingleNodeTopology();
-      return;
+  const setNodeType = useCallback((next: InstallNodeType) => {
+    setNodeTypeState(next);
+    if (!nodeNameManuallyEditedRef.current) {
+      setNodeNameState(suggestNodeName(next));
     }
-    nodeNameManuallyEditedRef.current = false;
-    setCapabilities((prev) => {
-      const next = prev.length > 0 ? prev : [...DEFAULT_INSTALL_CAPABILITIES];
-      setNodeNameState(suggestNodeNameFromCapabilities(next));
-      return next;
-    });
-  }, [applySingleNodeTopology]);
+    if (nodeTypeJoinsInstallation(next) !== joinsInstallation) {
+      // The later steps are different ones now.
+      setFurthestStepIndex(stepIndex);
+    }
+    if (nodeTypeJoinsInstallation(next) && databaseForm.provider === 'sqlite') {
+      setDatabaseProvider(DEFAULT_CONTROL_PLANE_PROVIDER);
+    }
+  }, [databaseForm.provider, joinsInstallation, setDatabaseProvider, stepIndex]);
 
   const setNodeName = useCallback((value: string) => {
     nodeNameManuallyEditedRef.current = true;
     setNodeNameState(value);
   }, []);
-
-  const toggleCapability = useCallback((capability: NodeCapability, checked: boolean) => {
-    if (topologyMode === 'single-node') {
-      return;
-    }
-    setCapabilities((prev) => {
-      const next = checked
-        ? (prev.includes(capability) ? prev : [...prev, capability])
-        : prev.filter((item) => item !== capability);
-      if (!nodeNameManuallyEditedRef.current) {
-        setNodeNameState(suggestNodeNameFromCapabilities(next));
-      }
-      return next;
-    });
-  }, [topologyMode]);
 
   const handleNext = useCallback(async (): Promise<boolean> => {
     const validation = validateInstallWizardStep(currentStepId, {
@@ -647,7 +612,6 @@ export function useInstallWizard() {
       adminUsername,
       adminPassword,
       adminConfirmPassword,
-      capabilities,
       nodeName,
       cacheDriver,
       redisForm,
@@ -679,7 +643,6 @@ export function useInstallWizard() {
     adminUsername,
     adminPassword,
     adminStepEnabled,
-    capabilities,
     cacheDriver,
     currentStepId,
     databaseForm,
@@ -715,7 +678,6 @@ export function useInstallWizard() {
       adminUsername,
       adminPassword,
       adminConfirmPassword,
-      capabilities,
       nodeName,
       cacheDriver,
       redisForm,
@@ -723,7 +685,10 @@ export function useInstallWizard() {
       emailPasswordSaved,
       adminStepEnabled,
     };
-    const requiredSteps: InstallWizardStepId[] = ['capabilities', 'database', 'cache'];
+    const requiredSteps: InstallWizardStepId[] = ['capabilities', 'database'];
+    if (!joinsInstallation) {
+      requiredSteps.push('cache');
+    }
     if (adminStepEnabled) {
       requiredSteps.push('admin');
     }
@@ -737,8 +702,9 @@ export function useInstallWizard() {
 
     setStepError(null);
     const statusResult = await statusQuery.refetch();
-    const skip = resolveInstallExecutionSkipFlags(statusResult.data);
-    const steps = createInstallExecutionStepsWithSkips(skip, t);
+    const capabilities = [...INSTALL_NODE_TYPE_CAPABILITIES[nodeType]];
+    const skip = resolveInstallExecutionSkipFlags(statusResult.data, capabilities);
+    const steps = createInstallExecutionStepsWithSkips(skip, t, joinsInstallation);
     setInstallProgress({
       open: true,
       steps,
@@ -752,18 +718,11 @@ export function useInstallWizard() {
     try {
       const installWarnings: string[] = [];
 
-      if (skip.capabilities) {
-        markStep('capabilities', 'done');
-      } else {
-        markStep('capabilities', 'running');
-        await saveCapabilities.mutateAsync({
-          capabilities,
-          nodeName: nodeName.trim(),
-        });
-        markStep('capabilities', 'done');
-      }
+      markStep('capabilities', 'running');
+      await saveCapabilities.mutateAsync({ capabilities, nodeName: nodeName.trim() });
+      markStep('capabilities', 'done');
 
-      const dbPayload = { ...databaseForm, overrideExistingObjects, seedSampleData };
+      const dbPayload = buildDatabaseTestPayload();
 
       if (skip.database) {
         markStep('database', 'done');
@@ -777,15 +736,13 @@ export function useInstallWizard() {
         markStep('database', 'done');
       }
 
-      if (skip.schema) {
-        markStep('schema', 'done');
-      } else {
+      if (!skip.schema) {
         markStep('schema', 'running');
         await initDatabase.mutateAsync();
         markStep('schema', 'done');
       }
 
-      if (skip.cache) {
+      if (skip.cache || joinsInstallation) {
         markStep('cache', 'done');
       } else {
         markStep('cache', 'running');
@@ -796,7 +753,7 @@ export function useInstallWizard() {
         markStep('cache', 'done');
       }
 
-      if (skip.email) {
+      if (skip.email || joinsInstallation) {
         markStep('email', 'done');
       } else {
         markStep('email', 'running');
@@ -886,21 +843,21 @@ export function useInstallWizard() {
     adminProfileImageMime,
     adminStepEnabled,
     adminUsername,
+    buildDatabaseTestPayload,
     cacheDriver,
-    capabilities,
     completeInstall,
     configureAdmin,
     databaseForm,
     emailForm,
     initDatabase,
+    joinsInstallation,
     nodeName,
-    overrideExistingObjects,
+    nodeType,
     redisForm,
     saveCache,
     saveCapabilities,
     saveDatabase,
     saveEmail,
-    seedSampleData,
     setInstallStepStatus,
     showStepError,
     showToast,
@@ -976,7 +933,10 @@ export function useInstallWizard() {
     setDatabaseForm: setDatabaseFormValue,
     setDatabaseHost,
     setDatabaseProvider,
-    controlPlaneProviderOptions: CONTROL_PLANE_PROVIDER_OPTIONS,
+    // A SQLite file serves one machine, so a second node cannot join through it.
+    controlPlaneProviderOptions: joinsInstallation
+      ? CONTROL_PLANE_PROVIDER_OPTIONS.filter((option) => option.id !== 'sqlite')
+      : CONTROL_PLANE_PROVIDER_OPTIONS,
     adminUsername,
     setAdminUsername: setAdminUsernameValue,
     adminEmail,
@@ -996,11 +956,9 @@ export function useInstallWizard() {
     adminProfileImageMime,
     setAdminProfileImage,
     handleAdminImageReadError,
-    capabilities,
-    toggleCapability,
-    topologyMode,
-    setTopologyMode,
-    isSingleNodeTopology: topologyMode === 'single-node',
+    nodeType,
+    setNodeType,
+    joinsInstallation,
     nodeName,
     setNodeName,
     cacheDriver,
@@ -1037,8 +995,7 @@ export function useInstallWizard() {
     isTestingRedis: testRedis.isPending,
     isTestingEmail: testEmail.isPending,
     isBusy,
-    capabilityOptions,
-    topologyModeOptions,
+    nodeTypeOptions,
     cacheModeOptions,
   };
 }

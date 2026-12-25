@@ -6,7 +6,7 @@ import {
 } from '../../boot/bootPayloadCache';
 import { invalidatePlatformRuntimeConfig } from '../platformRuntimeConfig.service';
 
-const payload = (version: string) => ({ configVersion: version }) as unknown as AppBootResponse;
+const payload = (version: string) => ({ roleKey: version }) as unknown as AppBootResponse;
 
 describe('invalidatePlatformRuntimeConfig', () => {
   afterEach(() => {

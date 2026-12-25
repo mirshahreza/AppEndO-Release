@@ -9,6 +9,7 @@ import { mountRouteLoadingRoutes } from './routes/routeLoading.routes';
 import { mountPwaRoutes } from './routes/pwa.routes';
 import { mountInstallRoutes } from './routes/install.routes';
 import { mountReadyRoute } from './routes/ready.routes';
+import { pruneNodeRoutes } from './utils/pruneNodeRoutes';
 import { mountDevSessionRoute } from './routes/devSession.routes';
 
 /**
@@ -45,4 +46,6 @@ export function mountEarlyListenRoutes(app: Express, runtime: FullServerRuntime)
   app.get('/api/project-standards', (_req, res) => {
     res.json({ success: true, resource: PROJECT_STANDARDS });
   });
+
+  pruneNodeRoutes(app, capabilities);
 }

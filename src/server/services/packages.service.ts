@@ -53,6 +53,8 @@ import {
 import { listEdgeModels } from './data-api/edgeModelStore';
 import { listEdgeApiDefinitions } from './data-api/edgeApiStore';
 import { findCatalogSha256 } from './package-market/catalogArtifact';
+import { assertPackageSourceAllowed, assertStoredPackageAllowed } from './package/packageSourcePolicy';
+import { activeNodeHasFeature } from './node/activeNode';
 import { buildPackageEdgeDataExportEntries } from './package/packageEdgeDataExport.service';
 import { buildPackageWorkflowExportEntries } from './package/packageWorkflowExport.service';
 import { listWorkflowDefinitions } from '../domain/workflow/workflowDefinitionRepository';
@@ -75,6 +77,7 @@ const parseBooleanLike = (value: unknown, fallback: boolean): boolean => {
 };
 
 const isPackageBuilderEnabled = (): boolean => {
+  if (!activeNodeHasFeature('development')) return false;
   const fallback = env.isProduction ? false : true;
   return parseBooleanLike(env.packageBuilderEnabledRaw, fallback);
 };
@@ -359,10 +362,12 @@ export class PackagesService {
     actor: string,
     options?: { createdBy?: string | null },
   ) {
+    const catalogSha256 = findCatalogSha256(buffer);
+    assertPackageSourceAllowed(catalogSha256);
     const enrichedBuffer = enrichPackageArtifactBuffer(buffer);
     const result = await uploadPackageArtifact(enrichedBuffer, originalName, actor, {
       ...options,
-      catalogSha256: findCatalogSha256(buffer),
+      catalogSha256,
     });
     if (!result.success) {
       const status = 'details' in result && result.details ? 422 : 400;
@@ -449,6 +454,7 @@ export class PackagesService {
   }
 
   async install(packageId: string, actor: string, body: Record<string, unknown>) {
+    assertStoredPackageAllowed(packageId, body.version);
     const result = await getDefaultPackageLifecycleCoordinator().install(packageId, actor, {
       version: typeof body.version === 'string' ? body.version : undefined,
       targetDataSource: typeof body.targetDataSource === 'string' ? body.targetDataSource : undefined,
@@ -479,6 +485,7 @@ export class PackagesService {
   }
 
   async reinstall(packageId: string, actor: string, body: Record<string, unknown>) {
+    assertStoredPackageAllowed(packageId, body.version);
     const result = await getDefaultPackageLifecycleCoordinator().reinstall(packageId, actor, {
       version: typeof body.version === 'string' ? body.version : undefined,
       targetDataSource: typeof body.targetDataSource === 'string' ? body.targetDataSource : undefined,

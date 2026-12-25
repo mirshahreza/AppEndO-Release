@@ -26,6 +26,13 @@ const sampleConfig: PlatformRuntimeConfig = {
   version: 'boot-version',
 };
 
+// The provider fetches these in the background; keep the real modules out of this unit test.
+vi.mock('../ExperienceHost', () => ({}));
+vi.mock('../LazyExperienceMountRuntimeProviders', () => ({ preloadExperienceMountRuntimeProviders: vi.fn() }));
+vi.mock('../../../widgets/studio-shell/LazyStudioShellFeatureProviders', () => ({
+  preloadStudioShellFeatureProviders: vi.fn(),
+}));
+
 vi.mock('../../../shared/api/queries/boot', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../shared/api/queries/boot')>()),
   useAppBootQuery: vi.fn(),

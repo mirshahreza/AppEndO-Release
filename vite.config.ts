@@ -4,9 +4,13 @@ import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { visualizer } from 'rollup-plugin-visualizer';
+import { collectAppLucideIcons } from './scripts/vite/appLucideIcons';
 import { lucideIconManualChunk } from './scripts/vite/lucideManualChunk';
+import { entrySizeBudgetPlugin } from './scripts/vite/entrySizeBudgetPlugin';
 import { fixReactDoodleSvgProps } from './scripts/vite/fixReactDoodleSvgProps';
 import { prodIndexHtmlPlugin } from './scripts/vite/prodIndexHtmlPlugin';
+import { tablerIconBucketsPlugin, tablerIconChunk } from './scripts/vite/tablerIconBucketsPlugin';
+import { sharedUiBarrelPlugin } from './scripts/vite/sharedUiBarrelPlugin';
 import { readViteDevSettings } from './src/server/config/settingsFile';
 import { resolvePreferredHmrPort } from './src/server/utils/devHmr';
 import { VERTICAL_PRODUCT_EXCLUDE_START, isVerticalProductProductBuild, stripVerticalProductProductExcludeBlocks } from './scripts/release-cut/verticalProductSourceExclusion';
@@ -17,6 +21,8 @@ export default defineConfig(() => {
   const expressDevTarget = process.env.APPEND_O_VITE_CHILD === '1'
     ? `http://127.0.0.1:${Number(process.env.APPEND_O_DEV_CLIENT_PORT) || serverPort}`
     : null;
+
+  let appLucideIcons: Set<string> | undefined;
 
   return {
     plugins: [
@@ -29,6 +35,9 @@ export default defineConfig(() => {
       },
       fixReactDoodleSvgProps(),
       prodIndexHtmlPlugin(),
+      sharedUiBarrelPlugin(),
+      tablerIconBucketsPlugin(__dirname),
+      entrySizeBudgetPlugin(),
       react(),
       tailwindcss(),
       // `ANALYZE=1 npm run build` emits dist/stats.html — a real chunk-graph treemap (source,
@@ -50,11 +59,13 @@ export default defineConfig(() => {
         ],
         manifest: false,
         workbox: {
-          // Do not precache index.html — stale shell pins old hashed chunks after deploy.
-          globPatterns: ['**/*.{css,ico,png,svg,woff2}'],
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/assets\//, /^\/fonts\//],
+          // Precache only `includeAssets`. Every style sheet, font and picture together is 5.4 MB, which
+          // would download during the first open; hashed files already stay in the browser cache.
+          globPatterns: [],
+          // index.html is not precached: a stale shell pins old hashed chunks after a deploy. So there
+          // is no page to fall back to either: naming one makes the worker throw at start, and then it
+          // caches nothing at all.
+          navigateFallback: null,
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -207,6 +218,10 @@ export default defineConfig(() => {
       chunkSizeWarningLimit: 1500,
       rollupOptions: {
         output: {
+          // Rollup gives every helper shared by a different set of pages its own file. Without a floor
+          // the first open asks for hundreds of files under 3 KB, and HTTP/1.1 fetches six at a time.
+          // Rollup joins small files only where that runs no extra code early.
+          experimentalMinChunkSize: 20_000,
           manualChunks(id, { getModuleInfo }) {
             const normalized = id.replace(/\\/g, '/');
             // three and the spreadsheet libraries stay out of the shared first-load
@@ -231,6 +246,10 @@ export default defineConfig(() => {
             if (/commonjsHelpers|commonjs-dynamic-modules/.test(normalized)) {
               return 'vendor-react';
             }
+            const tablerChunk = tablerIconChunk(id, getModuleInfo(id)?.importers ?? []);
+            if (tablerChunk) {
+              return tablerChunk;
+            }
             if (!normalized.includes('node_modules')) {
               return undefined;
             }
@@ -244,29 +263,21 @@ export default defineConfig(() => {
             if (normalized.includes('/echarts/') || normalized.includes('/zrender/')) {
               return 'echarts';
             }
-            // One chunk per leading letter, loaded only when that icon renders.
-            // A single tabler-icons chunk pulled the whole ~4 MB pack up front.
-            if (normalized.includes('@tabler/icons-react')) {
-              const icon = normalized.match(/\/icons\/Icon([A-Za-z0-9])/);
-              if (icon?.[1]) {
-                return `tabler-icon-${icon[1].toLowerCase()}`;
-              }
-              return undefined;
-            }
             if (id.includes('@solar-icons/react')) {
               return 'solar-icons';
             }
             if (id.includes('@phosphor-icons/react')) {
               return 'phosphor-icons';
             }
-            // App-imported icons stay with their callers. The dynamic catalog is
-            // grouped in short lazy buckets so one icon does not download a letter.
+            // Icons named in code share one small chunk. The rest of the catalog stays with
+            // the code that looks icons up by name, or in short lazy buckets.
             if (normalized.includes('/lucide-react/dist/esm/icons/')) {
               const info = getModuleInfo(id);
               return lucideIconManualChunk(
                 id,
                 info?.importers ?? [],
                 info?.dynamicImporters ?? [],
+                appLucideIcons ??= collectAppLucideIcons(__dirname),
               );
             }
             // Do not force HeroUI into one shared chunk. That made the first

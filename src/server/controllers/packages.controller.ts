@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import path from 'path';
 import { readPackageUiModuleKeyFromParams } from '../../shared/api/contracts/package-manifest/extensionUiRoutes';
+import { isHttpError } from '../errors/HttpError';
 import type { PackagesService } from '../services/packages.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendCompressedCachedBody } from '../utils/sendCompressedCachedBody';
@@ -179,6 +180,8 @@ export class PackagesController {
     res.status(result.statusCode || 200).json(result.body);
   }, 'Upload failed.', {
     onError: (error, _req, res) => {
+      // A refusal carries its own status and code; the shared error handler answers it.
+      if (isHttpError(error)) return false;
       const err = error as { code?: string; message?: string };
       if (err.code === 'LIMIT_FILE_SIZE') {
         res.status(413).json({ success: false, error: 'File exceeds 512 MB limit.' });

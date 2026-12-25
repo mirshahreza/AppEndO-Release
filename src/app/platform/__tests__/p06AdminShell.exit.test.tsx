@@ -197,7 +197,7 @@ function buildStudioExitRuntimeConfig(): PlatformRuntimeConfig {
   };
 }
 
-function renderAdminLayoutAt(path: string) {
+async function renderAdminLayoutAt(path: string) {
   const config = buildStudioExitRuntimeConfig();
 
   mockedUsePlatformConfig.mockReturnValue({
@@ -234,7 +234,7 @@ function renderAdminLayoutAt(path: string) {
     defaultOptions: { queries: { retry: false } },
   });
 
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <CultureProvider cultureId="us">
@@ -250,6 +250,9 @@ function renderAdminLayoutAt(path: string) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  // The shell appears together with its feature providers, which load as their own chunk.
+  await screen.findByTestId('p06-page-outlet', undefined, { timeout: 10_000 });
+  return view;
 }
 
 describe('p-06 admin shell exit criteria', () => {
@@ -372,8 +375,8 @@ describe('p-06 admin shell exit criteria', () => {
     expect(resolvePageModule('core:Dashboard')?.component).toBeTruthy();
   });
 
-  it('renders integrated admin shell layout with surface tokens on DOM (6.4 layout + surface)', () => {
-    const { container } = renderAdminLayoutAt('/studio');
+  it('renders integrated admin shell layout with surface tokens on DOM (6.4 layout + surface)', async () => {
+    const { container } = await renderAdminLayoutAt('/studio');
 
     const root = container.querySelector('[data-admin-shell-root]');
     expect(root).toBeTruthy();
@@ -391,8 +394,8 @@ describe('p-06 admin shell exit criteria', () => {
     expect(document.querySelector('.designer-shell')).toBeNull();
   });
 
-  it('renders registry-driven sidebar navigation and header for active route (6.4 navigation)', () => {
-    const { container } = renderAdminLayoutAt('/studio/cache');
+  it('renders registry-driven sidebar navigation and header for active route (6.4 navigation)', async () => {
+    const { container } = await renderAdminLayoutAt('/studio/cache');
     const aside = container.querySelector('aside');
     expect(aside).toBeTruthy();
 
@@ -403,8 +406,8 @@ describe('p-06 admin shell exit criteria', () => {
     expect(within(header!).getAllByText(/Cache Control/).length).toBeGreaterThan(0);
   });
 
-  it('renders routed page content inside the content host without designer regression (6.4)', () => {
-    renderAdminLayoutAt('/studio/cache');
+  it('renders routed page content inside the content host without designer regression (6.4)', async () => {
+    await renderAdminLayoutAt('/studio/cache');
 
     const outlet = screen.getByTestId('p06-page-outlet');
     expect(outlet).toHaveTextContent('Cache page');

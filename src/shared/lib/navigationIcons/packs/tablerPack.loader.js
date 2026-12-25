@@ -1,33 +1,11 @@
+// @ts-nocheck
 /** @typedef {import('../types').NavigationIconPackModule} NavigationIconPackModule */
 /** @typedef {import('../types').NavigationIconComponent} NavigationIconComponent */
 
 import React, { useEffect, useState } from 'react';
+// Built by scripts/vite/tablerIconBucketsPlugin.ts: small files of icons that share a name prefix.
+import { iconNames, loadTablerIcon } from 'virtual:tabler-icons';
 import { createLazyNavigationIconMap } from '../lazyNavigationIconMap.js';
-
-/**
- * Per-icon loaders. Vite emits each icon as its own async chunk (grouped by
- * leading character in vite.config.ts) instead of one ~4 MB namespace import.
- *
- * @type {Record<string, () => Promise<Record<string, NavigationIconComponent>>>}
- */
-const iconLoaders = import.meta.glob(
-  '../../../../../node_modules/@tabler/icons-react/dist/esm/icons/Icon*.mjs',
-);
-
-/**
- * @param {string} path
- * @returns {string}
- */
-function iconNameFromPath(path) {
-  const file = path.split('/').pop() || '';
-  return file.replace(/\.mjs$/, '');
-}
-
-const loaderByName = new Map(
-  Object.entries(iconLoaders).map(([path, loader]) => [iconNameFromPath(path), loader]),
-);
-
-const iconNames = [...loaderByName.keys()].sort((left, right) => left.localeCompare(right));
 
 /** @type {Map<string, NavigationIconComponent>} */
 const resolvedIcons = new Map();
@@ -41,12 +19,7 @@ export async function importTablerIcon(iconName) {
   if (cached) {
     return cached;
   }
-  const loader = loaderByName.get(iconName);
-  if (!loader) {
-    return null;
-  }
-  const module = await loader();
-  const component = module.default ?? module[iconName] ?? null;
+  const component = await loadTablerIcon(iconName);
   if (component) {
     resolvedIcons.set(iconName, component);
   }

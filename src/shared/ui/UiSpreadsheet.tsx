@@ -93,6 +93,21 @@ export type UiSpreadsheetSelection = {
   column: number[];
 };
 
+/**
+ * FortuneSheet starts every sheet on `{ row: [0], column: [0] }`, without the range end, and its name
+ * box then reads "A1:NaN". Returns the full range, or null when the selection is already complete.
+ */
+export const completeSpreadsheetSelection = (
+  selection: { row?: Array<number | undefined>; column?: Array<number | undefined> } | undefined,
+): UiSpreadsheetSelection | null => {
+  const [rowStart, rowEnd] = selection?.row ?? [];
+  const [columnStart, columnEnd] = selection?.column ?? [];
+  if (rowStart == null || columnStart == null || (rowEnd != null && columnEnd != null)) {
+    return null;
+  }
+  return { row: [rowStart, rowEnd ?? rowStart], column: [columnStart, columnEnd ?? columnStart] };
+};
+
 export type UiSpreadsheetSheetInfo = {
   id?: string;
   name: string;
@@ -657,6 +672,15 @@ export const UiSpreadsheet = React.forwardRef<UiSpreadsheetHandle, UiSpreadsheet
     }, []);
     const hostRef = React.useRef<HTMLDivElement | null>(null);
     const sheetRuntimeRef = React.useRef<FortuneSheetRuntimeApi | null>(null);
+    // One object for the component's life: FortuneSheet sets the workbook up again when `hooks` changes.
+    const sheetHooksRef = React.useRef({
+      afterSelectionChange: (_sheetId: string, selection: UiSpreadsheetSelection | undefined) => {
+        const complete = completeSpreadsheetSelection(selection);
+        if (complete) {
+          sheetRuntimeRef.current?.setSelection([complete]);
+        }
+      },
+    });
     const growingRowsRef = React.useRef(false);
     const [runtime, setRuntime] = React.useState<{ SheetHost: FortuneSheetRuntimeComponent } | null>(null);
     const [phase, setPhase] = React.useState<'loading' | 'ready' | 'fallback'>(
@@ -948,6 +972,7 @@ export const UiSpreadsheet = React.forwardRef<UiSpreadsheetHandle, UiSpreadsheet
             data={initialSheetsRef.current}
             onChange={emitChange}
             {...fortuneHostProps}
+            hooks={sheetHooksRef.current}
             customToolbarItems={customToolbarItems}
           />
         </SpreadsheetRuntimeBoundary>

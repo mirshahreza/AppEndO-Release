@@ -4,11 +4,11 @@ import type { DesignerNode, DesignerDocument } from '../../../domain/component-d
 import {
   createDefaultGridRowAction,
   DESIGNER_GRID_ACTION_INTENT_OPTIONS,
-  resolveDesignerGridActionIcon,
   type DesignerGridRowAction,
   type DesignerGridRowActionBehavior,
   type DesignerGridRowActionBehaviorKind,
 } from '../../../domain/component-designer/designerGridActionColumns';
+import { resolveDesignerGridActionIcon } from '../../../domain/component-designer/designerGridActionIcon';
 import { listDesignerModalNodes } from '../../../domain/component-designer/bindingGridDetailEngine';
 import type { DesignerDataGridColumn } from '../../../domain/component-designer/designerDataGridColumns';
 import { AppButton } from '../../../shared/ui/AppButton';

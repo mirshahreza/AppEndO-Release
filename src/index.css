@@ -1741,7 +1741,7 @@ html[data-app-boot-phase='done'] #root:not(:has([data-shell-chrome-enter='true']
 }
 
 .shell-formatted-reveal__content--ready {
-	animation: shell-formatted-content-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	animation: shell-formatted-content-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .shell-formatted-reveal__cover {
@@ -1749,7 +1749,7 @@ html[data-app-boot-phase='done'] #root:not(:has([data-shell-chrome-enter='true']
 }
 
 .shell-formatted-reveal__cover--exit {
-	animation: shell-formatted-cover-exit 340ms ease-out both;
+	animation: shell-formatted-cover-exit 180ms ease-out both;
 	pointer-events: none;
 }
 

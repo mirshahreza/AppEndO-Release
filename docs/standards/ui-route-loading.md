@@ -62,11 +62,13 @@ Keep `#app-boot-splash` and `AppRouteLoading` fullscreen **pixel-aligned** when 
 
 ## Shell lifecycle (unchanged)
 
-See [`ui-core.md`](./ui-core.md) § Shell loading — alive surface, `ShellFormattedReveal`, dismiss splash only after cover exit. This shard defines **what** paints on the cover, not the reveal timing.
+See [`ui-core.md`](./ui-core.md) § Shell loading — alive surface, `ShellFormattedReveal`, dismiss splash only after the cover is gone (no crossfade while the splash still hides it). This shard defines **what** paints on the cover, not the reveal timing.
+
+**First open, what may block it:** the built page's `<head>` starts `/api/boot`, `/api/auth/me`, the package boot modules and the culture's translation bundle while the app code downloads (`scripts/vite/firstRequestsScript.ts` → `src/shared/api/firstRequests.ts`). `/api/boot` answers everything in one response. No synchronous request in `index.html`. The English texts are not in the entry: `src/core/culture/englishCatalog.ts` loads them on demand, and `CultureProvider` shows its `fallback` until some text is there, so do not read a translation at module level. A built-in menu icon goes in `packs/tablerMenuIcons.js` or `packs/lucideMenuIcons.ts`. The page and shell of the address are requested as soon as the boot answer is there (`resolveExperienceMountForPathname`, with or without a culture prefix); likely next pages only after the splash has gone.
 
 ## Checklist for new portals / routes
 
-1. Suspense `fallback={<AppRouteLoading variant="embedded" logoSrc={…} logoAlt={…} />}` on shell outlet lazy children.
+1. `LazyBoundary` (`src/components/lazyComponent.tsx`) with `fallback={<AppRouteLoading variant="embedded" logoSrc={…} logoAlt={…} />}` around lazy pages in a shell; load the page with `lazyComponent`.
 2. Full-screen gates: `<AppRouteLoading />` or with explicit portal brand props — **never** a custom loader.
 3. New boot paths: extend splash logo sync in `index.html` / `appBootSplashBridge` if a new brand source is needed — still one logo + ring layout.
 4. Do not pass visible `label` for marketing copy; optional `sr-only` English status only.

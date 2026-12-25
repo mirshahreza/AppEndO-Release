@@ -207,6 +207,7 @@ export const PlatformConfigProvider: React.FC<{ children: React.ReactNode }> = (
     const config = hideClosedBuilderPages(
       bootPayload.runtimeConfig,
       normalizePlatformStudioToolsConfig(bootPayload.studioTools),
+      bootPayload.nodeFeatures,
     );
 
     return {

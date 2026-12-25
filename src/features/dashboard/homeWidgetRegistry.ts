@@ -18,6 +18,7 @@ import {
   type HomeWidgetRegistryEntry,
   type HomeWidgetSpanPreset,
 } from '../../shared/api/contracts/home-widgets';
+import { ALL_NODE_FEATURES, isPageLeftOut, type NodeFeature } from '../../shared/nodeFeatures';
 import type { DashboardLayoutBlockId } from '../../shared/lib/userDashboardLayout';
 import { DASHBOARD_WIDGET_CATALOG, type DashboardWidgetCatalogEntry } from './dashboardWidgetCatalog';
 import { DASHBOARD_SPAN_UNITS, DASHBOARD_WIDGET_LAYOUT_SPAN } from './dashboardWidgetLayoutSpan';
@@ -192,15 +193,20 @@ export function filterHomeWidgetRegistryForUser(
   entries: HomeWidgetRegistryEntry[],
   user: AuthUserLike | null | undefined,
   pageModules: PlatformPageModule[],
+  nodeFeatures: readonly NodeFeature[] = ALL_NODE_FEATURES,
 ): HomeWidgetRegistryEntry[] {
   const moduleByKey = new Map(pageModules.map((item) => [item.pageKey, item]));
   return entries.filter((entry) => {
     if (entry.group === 'platform') {
+      // Admin cards read the operations summary, which only an administration node serves.
+      if (entry.requiredRoles?.includes('ADMIN') && !nodeFeatures.includes('administration')) {
+        return false;
+      }
       return userCanAccessHomeWidgetEntry(entry, user);
     }
     if (entry.group === 'module' && entry.sourcePageKey) {
       const pageModule = moduleByKey.get(entry.sourcePageKey);
-      if (!pageModule?.enabled) {
+      if (!pageModule?.enabled || isPageLeftOut(entry.sourcePageKey, nodeFeatures)) {
         return false;
       }
       return userCanAccessHomeWidgetEntry(entry, user, pageModule);

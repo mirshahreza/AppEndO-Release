@@ -5,7 +5,10 @@ import { useCultureT } from '../../core/culture/CultureContext';
 import { authPublicKey } from '../../core/culture/translations/cultureKeyHelpers';
 import { useChangeMyPasswordMutation } from '../../shared/api/queries/profile';
 import { isPasswordStrong } from '../../shared/lib/passwordStrength';
-import { AppButton, AppSurfaceBox, PasswordStrengthHints, UiPasswordInput } from '../../shared/ui';
+import { AppButton } from '../../shared/ui/AppButton';
+import { AppSurfaceBox } from '../../shared/ui/AppSurfaceBox';
+import { PasswordStrengthHints } from '../../shared/ui/PasswordStrengthHints';
+import { UiPasswordInput } from '../../shared/ui/HeroFieldControls';
 
 const key = (suffix: string) => authPublicKey(`forcedPasswordChange.${suffix}`);
 

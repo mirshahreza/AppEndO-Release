@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Settings } from 'lucide-react';
 import {
-  getCachedNavigationIconPack,
   loadNavigationIconPack,
   resolveNavigationIconFromCache,
 } from './navigationIconPacks';
@@ -30,7 +29,7 @@ export const NavigationIcon: React.FC<NavigationIconProps> = ({
       return;
     }
 
-    const cachedIcon = getCachedNavigationIconPack(parsed.packId)?.map[parsed.iconName];
+    const cachedIcon = resolveNavigationIconFromCache(iconRef);
     if (cachedIcon) {
       setIcon(() => cachedIcon);
       return;

@@ -6,6 +6,7 @@ import {
 import { SETTINGS_PATH } from '../../config/settingsFile';
 import { getPlatformStudioToolsConfig } from '../../db/studioToolsSettingsStore';
 import { HttpError } from '../../errors/HttpError';
+import { activeNodeHasFeature } from '../node/activeNode';
 
 /**
  * Settings → Studio tools → Builder areas, enforced on the server. Only authoring by hand or by the
@@ -40,10 +41,11 @@ export const builderAreaClosedMessage = (area: StudioBuilderAreaId): string =>
   `${AREA_LABELS[area]} is turned off in Settings → Studio tools.`;
 
 /** The message to show when the area is off, or null when it is open. */
-export const builderAreaRefusal = (area: StudioBuilderAreaId | null | undefined): string | null =>
-  area && !isBuilderAreaOpen(getPlatformStudioToolsConfig(SETTINGS_PATH), area)
-    ? builderAreaClosedMessage(area)
-    : null;
+export const builderAreaRefusal = (area: StudioBuilderAreaId | null | undefined): string | null => {
+  if (!area) return null;
+  if (!activeNodeHasFeature('development')) return `${AREA_LABELS[area]} is not part of this node.`;
+  return isBuilderAreaOpen(getPlatformStudioToolsConfig(SETTINGS_PATH), area) ? null : builderAreaClosedMessage(area);
+};
 
 export const builderAreaForTool = (toolName: string): StudioBuilderAreaId | null =>
   AREA_IDS.find((area) => AREA_TOOL_NAMES[area].includes(toolName)) ?? null;

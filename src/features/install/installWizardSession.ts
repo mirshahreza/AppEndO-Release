@@ -1,5 +1,4 @@
 import type { InstallProgressState } from './InstallProgressDialog';
-import { VISIBLE_INSTALL_WIZARD_STEP_IDS } from './installWizardStepOrder';
 
 const STORAGE_KEY = 'appendo:install-wizard:v1';
 
@@ -24,5 +23,3 @@ export const clearInstallWizardSession = (): void => {
     // ignore unavailable storage (SSR / private mode)
   }
 };
-
-const VISIBLE_WIZARD_STEP_COUNT = VISIBLE_INSTALL_WIZARD_STEP_IDS.length;

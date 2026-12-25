@@ -7,9 +7,9 @@ import type { RuntimeRenderMode } from './runtimeTypes';
 import {
   DESIGNER_GRID_ACTION_BUTTON_CLASS,
   GRID_ACTION_INTENT_CLASS,
-  resolveDesignerGridActionIcon,
   type DesignerGridRowAction,
 } from './designerGridActionColumns';
+import { resolveDesignerGridActionIcon } from './designerGridActionIcon';
 
 type GridActionInvokeContext = {
   mode: RuntimeRenderMode;

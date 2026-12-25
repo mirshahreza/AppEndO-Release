@@ -1,19 +1,23 @@
 import { BUILTIN_CULTURE_PACK_IDS } from '../../shared/api/contracts/platform/cultures';
 import { MASTER_TRANSLATION_BUNDLE_ID } from '../../shared/api/contracts/platform/cultureTranslations';
 import type { PlatformCultureTranslationBundleResponse } from '../../shared/api/contracts/platform/cultureTranslations';
+import { takeFirstRequest } from '../../shared/api/firstRequests';
+import { loadEnglishCatalog, offerServerBundle } from './englishCatalog';
 import { getCulturePackageTranslationsTag, getCultureTranslationOverridesRevision } from './CultureTranslationOverrides';
 import {
-  EMBEDDED_ENGLISH_BUNDLE,
   ensurePackageCultureOverlays,
   loadEmbeddedCultureBundle,
   mergePackageCultureOverlay,
 } from './embeddedTranslationBundles';
 
-const invokeFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> =>
-  globalThis.fetch(input, init);
+type LoadedBundle = {
+  bundle: Record<string, string>;
+  /** What the server said it built the bundle from. Null for the embedded fallback. */
+  source: { revision: number; packagesTag: string } | null;
+};
 
-const bundleCache = new Map<string, Record<string, string>>();
-const bundleLoadPromises = new Map<string, Promise<Record<string, string>>>();
+const bundleCache = new Map<string, LoadedBundle>();
+const bundleLoadPromises = new Map<string, Promise<LoadedBundle>>();
 let cachedRevision = 0;
 let cachedPackagesTag = '';
 
@@ -38,48 +42,69 @@ function invalidateClientBundleCacheIfRevisionChanged(): void {
 
   cachedRevision = revision;
   cachedPackagesTag = packagesTag;
-  bundleCache.clear();
-  bundleLoadPromises.clear();
+  // First paint asks for the bundle before boot names the revision. When the server built it from
+  // that same revision, it is the current bundle: downloading it again would only delay the page.
+  for (const [bundleId, loaded] of bundleCache) {
+    if (!isCurrentBundle(loaded)) {
+      bundleCache.delete(bundleId);
+    }
+  }
 }
 
-async function fetchTranslationBundleFromApi(bundleId: string): Promise<Record<string, string>> {
-  invalidateClientBundleCacheIfRevisionChanged();
+function isCurrentBundle(loaded: LoadedBundle): boolean {
+  return loaded.source?.revision === cachedRevision && loaded.source.packagesTag === cachedPackagesTag;
+}
+
+const requestInit: RequestInit = { method: 'GET', credentials: 'include' };
+
+async function readBundleResponse(bundleId: string, response: Response): Promise<LoadedBundle> {
+  const data = await response.json().catch(() => null) as PlatformCultureTranslationBundleResponse | null;
+  if (!response.ok || data?.success !== true || !data.bundle) {
+    throw new Error(`Failed to load culture translation bundle "${bundleId}".`);
+  }
+  return { bundle: data.bundle, source: { revision: data.revision, packagesTag: data.packagesTag ?? '' } };
+}
+
+/** The bundle the page's head asked for, unless boot has named a newer one since. */
+async function readFirstBundle(
+  bundleId: string,
+  started: Promise<Response>,
+  isWanted: (loaded: LoadedBundle) => boolean,
+): Promise<LoadedBundle | null> {
+  try {
+    const loaded = await readBundleResponse(bundleId, await started);
+    return isWanted(loaded) ? loaded : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchTranslationBundleFromApi(bundleId: string): Promise<LoadedBundle> {
   const revision = getCultureTranslationOverridesRevision();
   const packagesTag = getCulturePackageTranslationsTag();
   const query = [
     revision > 0 ? `revision=${revision}` : '',
     packagesTag ? `packages=${encodeURIComponent(packagesTag)}` : '',
   ].filter(Boolean).join('&');
-  const path = `/api/platform/culture-translations/bundle/${encodeURIComponent(bundleId)}${query ? `?${query}` : ''}`;
-  const response = await invokeFetch(path, {
-    method: 'GET',
-    credentials: 'include',
-  });
-  const data = await response.json().catch(() => null) as PlatformCultureTranslationBundleResponse | null;
-
-  if (!response.ok || data?.success !== true || !data.bundle) {
-    throw new Error(`Failed to load culture translation bundle "${bundleId}".`);
-  }
+  const path = `/api/platform/culture-translations/bundle/${encodeURIComponent(bundleId)}`;
+  const started = takeFirstRequest(path);
+  const first = started && await readFirstBundle(bundleId, started, ({ source }) => (
+    !query || (source?.revision === revision && source.packagesTag === packagesTag)
+  ));
+  const loaded = first || await readBundleResponse(bundleId, await globalThis.fetch(query ? `${path}?${query}` : path, requestInit));
 
   const normalized = normalizeBundleId(bundleId);
   await ensurePackageCultureOverlays();
-
-  const bundle = data.fallbackMerged
-    ? data.bundle
-    : {
-        ...(listBuiltinTranslationBundleIds().includes(normalized)
-          ? await loadEmbeddedCultureBundle(normalized)
-          : {}),
-        ...data.bundle,
-      };
-  return mergePackageCultureOverlay(normalized, bundle);
+  const bundle = mergePackageCultureOverlay(normalized, loaded.bundle);
+  offerServerBundle(normalized, bundle);
+  return { ...loaded, bundle };
 }
 
-async function resolveTranslationBundle(bundleId: string): Promise<Record<string, string>> {
+async function resolveTranslationBundle(bundleId: string): Promise<LoadedBundle> {
   try {
     return await fetchTranslationBundleFromApi(bundleId);
   } catch {
-    return loadEmbeddedCultureBundle(bundleId);
+    return { bundle: await loadEmbeddedCultureBundle(bundleId), source: null };
   }
 }
 
@@ -89,29 +114,44 @@ export async function loadBuiltinTranslationBundle(bundleId: string): Promise<Re
 
   const cached = bundleCache.get(normalized);
   if (cached) {
-    return cached;
+    return cached.bundle;
   }
 
-  const inFlight = bundleLoadPromises.get(normalized);
-  if (inFlight) {
-    return inFlight;
+  const revision = cachedRevision;
+  const packagesTag = cachedPackagesTag;
+  const requestKey = `${revision}:${packagesTag}:${normalized}`;
+  let request = bundleLoadPromises.get(requestKey);
+  if (!request) {
+    request = loadBundleForRevision(normalized).then((loaded) => {
+      // A newer revision may have arrived meanwhile; its own request fills the cache then.
+      if (isCurrentBundle(loaded) || (revision === cachedRevision && packagesTag === cachedPackagesTag)) {
+        bundleCache.set(normalized, loaded);
+      }
+      return loaded;
+    }).finally(() => {
+      bundleLoadPromises.delete(requestKey);
+    });
+    bundleLoadPromises.set(requestKey, request);
   }
+  return (await request).bundle;
+}
 
-  const loadPromise = resolveTranslationBundle(normalized).then((bundle) => {
-    bundleCache.set(normalized, bundle);
-    bundleLoadPromises.delete(normalized);
-    return bundle;
-  });
-
-  bundleLoadPromises.set(normalized, loadPromise);
-  return loadPromise;
+async function loadBundleForRevision(bundleId: string): Promise<LoadedBundle> {
+  const pending = [...bundleLoadPromises].find(([key]) => key.endsWith(`:${bundleId}`))?.[1];
+  if (pending) {
+    const loaded = await pending.catch(() => null);
+    if (loaded && isCurrentBundle(loaded)) {
+      return loaded;
+    }
+  }
+  return resolveTranslationBundle(bundleId);
 }
 
 export async function loadMasterTranslationBundle(): Promise<Record<string, string>> {
   try {
     return await loadBuiltinTranslationBundle(MASTER_TRANSLATION_BUNDLE_ID);
   } catch {
-    return { ...EMBEDDED_ENGLISH_BUNDLE };
+    return { ...await loadEnglishCatalog() };
   }
 }
 

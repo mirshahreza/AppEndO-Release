@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bootstrapCultureTranslationRuntime } from '../CultureTranslationOverrides';
 import { loadBuiltinTranslationBundle } from '../builtinTranslationLoader';
 
-describe('builtinTranslationLoader fallbackMerged', () => {
+describe('builtinTranslationLoader overlays', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     bootstrapCultureTranslationRuntime({
@@ -11,7 +11,7 @@ describe('builtinTranslationLoader fallbackMerged', () => {
     });
   });
 
-  it('merges private-vertical iq overlay when API returns fallbackMerged', async () => {
+  it('merges private-vertical iq overlay into the API bundle', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({
       ok: true,
       json: async () => ({
@@ -19,7 +19,6 @@ describe('builtinTranslationLoader fallbackMerged', () => {
         bundleId: 'iq',
         revision: 1,
         bundle: { 'actions.cancel': 'إلغاء' },
-        fallbackMerged: true,
       }),
     })));
 

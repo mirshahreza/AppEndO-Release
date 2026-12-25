@@ -70,9 +70,9 @@ ${catchBlock}
         input.passwordHash,
         isBuiltin,
         input.mobile ?? null,
-        input.emailVerifiedAt ?? null,
-        input.mobileVerifiedAt ?? null,
-        input.lastLoginAt ?? null,
+        input.emailVerifiedAt?.toISOString() ?? null,
+        input.mobileVerifiedAt?.toISOString() ?? null,
+        input.lastLoginAt?.toISOString() ?? null,
       ],
     };
   }

@@ -15,6 +15,7 @@ import {
   matchesRouteBindingPattern,
   pathnameMatchesBindingNavPath,
   resolveCultureRouteMount,
+  resolveExperienceMountForPathname,
   resolveMountCalendar,
   resolveMountDirection,
   resolveRouteBindingForRelativePath,
@@ -861,6 +862,12 @@ describe('platformConfigHelpers', () => {
 
     it('excludes culture routes from non-culture enabled mounts', () => {
       expect(getNonCultureEnabledMounts(cultureConfig).map((mount) => mount.id)).toEqual(['studio']);
+    });
+
+    it('resolves the mount of an address, with and without a culture prefix', () => {
+      expect(resolveExperienceMountForPathname(sampleConfig, '/studio/users')?.id).toBe('studio');
+      expect(resolveExperienceMountForPathname(sampleConfig, '/us/studio/users')?.id).toBe('us');
+      expect(resolveExperienceMountForPathname(sampleConfig, '/nowhere/studio')).toBeUndefined();
     });
 
     it('synthesizes culture route mounts from studio without registry entities', () => {

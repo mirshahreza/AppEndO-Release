@@ -20,7 +20,6 @@ import {
   createInstallPromotionHealthHandlers,
   registerInstallServerPromotion,
 } from './installServerPromotion';
-import type { FullServerRuntime } from './bootstrapFullRuntime';
 import { attachPackageWebSockets } from './services/package-runtime/packageWebSocketUpgrade';
 import { disposePackageServerModules } from './services/package-runtime/packageServerModuleRuntime.service';
 import { resolveClientDistPath } from './utils/clientDistPath';
@@ -34,7 +33,6 @@ import {
   shouldServeSpaIndexHtmlForPath,
 } from './utils/requestPaths';
 import { logger } from '../core/logging/Logger';
-import type { Pool } from 'pg';
 
 export async function startInstallPendingServer(settingsPath: string): Promise<void> {
   adoptSettingsFileJwtSecrets(settingsPath);
@@ -45,7 +43,6 @@ export async function startInstallPendingServer(settingsPath: string): Promise<v
   const app = createApp();
   const apiRouter = Router();
   let promoted = false;
-  let promotedRuntime: FullServerRuntime | null = null;
   const viteChildPromise = runtime.nodeEnv === 'production'
     ? null
     : startDevViteChild({
@@ -54,8 +51,7 @@ export async function startInstallPendingServer(settingsPath: string): Promise<v
     });
 
   const isPromoted = () => promoted;
-  const getPool = (): Pool | null => promotedRuntime?.cpPool ?? null;
-  const healthHandlers = createInstallPromotionHealthHandlers(isPromoted, getPool);
+  const healthHandlers = createInstallPromotionHealthHandlers(isPromoted);
 
   applyBaseMiddleware(app, {
     resolveHttpMethodLogId: () => '',
@@ -92,9 +88,8 @@ export async function startInstallPendingServer(settingsPath: string): Promise<v
     app,
     apiRouter,
     isPromoted,
-    setPromoted: (runtime) => {
+    setPromoted: () => {
       promoted = true;
-      promotedRuntime = runtime;
     },
   });
 

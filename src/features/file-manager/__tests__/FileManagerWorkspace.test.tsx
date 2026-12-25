@@ -29,6 +29,7 @@ vi.mock('../../../shared/api/queries/file-manager', async (importOriginal) => {
         workspaceDir: 'workspace',
         workspaceExists: true,
         projectRootLabel: 'AppEndO',
+        projectScopeAvailable: true,
         storageRoots: [],
       },
     }),

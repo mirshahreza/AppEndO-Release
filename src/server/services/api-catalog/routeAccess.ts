@@ -3,6 +3,7 @@ import {
   type FunctionDocAccessPrincipal,
   type ManagedFunctionOpenApiInput,
 } from '../../../shared/api/openapi/buildManagedFunctionOpenApi';
+import { activeNodeServesRoute } from '../node/activeNode';
 import { openApiSpecService } from '../openApiSpec.service';
 import { canReachPackageRoute } from '../package-runtime/packageRouteAccess';
 import type { RouteAccessChecker } from './operationRegistry';
@@ -45,6 +46,7 @@ export const createRouteAccessChecker = (
     return index;
   };
   return async (route, principal: FunctionDocAccessPrincipal) => {
+    if (!activeNodeServesRoute(route.path, route.method)) return false;
     if (isRawDataRoutePath(route.path) && !principalMayUseRawData(principal)) return false;
     const input = (await getIndex()).get(routeKey(route.method, route.path));
     if (!input) return canReachPackageRoute(route, principal);

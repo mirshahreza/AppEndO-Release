@@ -1,14 +1,13 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { cn } from '../../lib/utils';
 import {
   CultureContext,
   type CultureContextValue,
   useOptionalCulture,
 } from './CultureContext';
-import { createEmbeddedEnglishTranslationRuntime } from './embeddedTranslationBundles';
+import { lookupEmbeddedEnglish } from './embeddedTranslationBundles';
+import { isEnglishCatalogLoaded, loadEnglishCatalog, subscribeEnglishCatalog } from './englishCatalog';
 import { TECHNICAL_LTR_CLASS } from './technicalCultureLabels';
-
-const englishRuntime = createEmbeddedEnglishTranslationRuntime();
 
 type EnglishOnlyCultureScopeProps = {
   children: React.ReactNode;
@@ -24,6 +23,10 @@ export const EnglishOnlyCultureScope: React.FC<EnglishOnlyCultureScopeProps> = (
   className,
 }) => {
   const parent = useOptionalCulture();
+  const loaded = useSyncExternalStore(subscribeEnglishCatalog, isEnglishCatalogLoaded, isEnglishCatalogLoaded);
+  useEffect(() => {
+    if (!loaded) void loadEnglishCatalog().catch(() => undefined);
+  }, [loaded]);
 
   const value = useMemo<CultureContextValue>(
     () => ({
@@ -36,10 +39,11 @@ export const EnglishOnlyCultureScope: React.FC<EnglishOnlyCultureScopeProps> = (
       timezone: parent?.timezone,
       typography: parent?.typography,
       fontFamily: parent?.fontFamily,
-      t: englishRuntime.t,
+      // A new function once English arrives, so memoized children translate again.
+      t: (key) => lookupEmbeddedEnglish(key),
       ready: true,
     }),
-    [parent?.fontFamily, parent?.timezone, parent?.typography],
+    [loaded, parent?.fontFamily, parent?.timezone, parent?.typography],
   );
 
   return (

@@ -1,5 +1,5 @@
 import { loadMasterTranslationBundle as loadMasterBuiltinTranslationBundle } from './builtinTranslationLoader';
-import { EMBEDDED_ENGLISH_BUNDLE } from './embeddedTranslationBundles';
+import { readEnglishCatalog } from './englishCatalog';
 import { ALWAYS_ENGLISH_TRANSLATION_KEYS } from './technicalCultureLabels';
 
 export type TranslationLookupOptions = {
@@ -34,7 +34,7 @@ export function createTranslationRuntime(
     const warnMissing = options?.missing !== 'silent';
 
     if (ALWAYS_ENGLISH_TRANSLATION_KEYS.has(key)) {
-      const english = EMBEDDED_ENGLISH_BUNDLE[key];
+      const english = readEnglishCatalog()[key];
       if (english != null && english !== '') {
         return english;
       }
@@ -54,7 +54,7 @@ export function createTranslationRuntime(
       return fallback;
     }
 
-    const embeddedEnglish = EMBEDDED_ENGLISH_BUNDLE[key];
+    const embeddedEnglish = readEnglishCatalog()[key];
     if (embeddedEnglish != null && embeddedEnglish !== '') {
       if (warnMissing && devWarningsEnabled && !warnedKeys.has(key)) {
         warnedKeys.add(key);

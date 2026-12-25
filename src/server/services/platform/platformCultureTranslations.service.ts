@@ -119,7 +119,7 @@ export class PlatformCultureTranslationsService {
       bundleId: normalized,
       revision: getServerCultureTranslationsRevision(),
       bundle,
-      fallbackMerged: normalized !== MASTER_TRANSLATION_BUNDLE_ID,
+      packagesTag: packageCultureTranslationsTag(),
     };
     storeBuiltCultureTranslationBundle(body);
     return { body };

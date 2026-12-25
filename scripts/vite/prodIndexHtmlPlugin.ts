@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite';
+import { firstRequestsScript } from './firstRequestsScript';
 
 const PROD_ENTRY_TAG = [
   '<script type="module" src="/src/boot/appBootSplashOrbit.tsx"></script>',
@@ -17,7 +18,9 @@ export const prodIndexHtmlPlugin = (): Plugin => ({
       if (!DEV_BOOT_SCRIPT_RE.test(html)) {
         return html;
       }
-      return html.replace(DEV_BOOT_SCRIPT_RE, PROD_ENTRY_TAG);
+      return html
+        .replace('<meta charset="UTF-8" />', (tag) => `${tag}\n    <script>\n${firstRequestsScript()}\n    </script>`)
+        .replace(DEV_BOOT_SCRIPT_RE, PROD_ENTRY_TAG);
     },
   },
 });

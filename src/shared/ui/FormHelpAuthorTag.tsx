@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { useFormHelpTranslationSave } from '../lib/useFormHelpTranslationSave';
 import { useCanEditVocabContext } from '../lib/useCanEditVocabContext';
 import { usePlatformCultureTranslationsQuery } from '../api/queries/platformCrud';
 import { cn } from '../../lib/utils';
 import { FormAccessorySlot } from './formTabOrder';
-import { FormHelpEditDialog } from './FormHelpEditDialog';
+
+/** The editor brings the rich-text library, so it loads only when an author opens it. */
+const FormHelpEditDialog = lazy(async () => ({ default: (await import('./FormHelpEditDialog')).FormHelpEditDialog }));
 
 export type FormHelpAuthorTagProps = {
   helpKey: string;
@@ -54,21 +56,25 @@ export const FormHelpAuthorTag: React.FC<FormHelpAuthorTagProps> = ({
           <span className="truncate">{chipLabel}</span>
         </button>
       </FormAccessorySlot>
-      <FormHelpEditDialog
-        open={open}
-        title={title}
-        initialValue={masterHint}
-        saving={saving}
-        onClose={() => setOpen(false)}
-        onSave={async (value) => {
-          setSaving(true);
-          try {
-            await saveHelp(helpKey, value);
-          } finally {
-            setSaving(false);
-          }
-        }}
-      />
+      {open ? (
+        <Suspense fallback={null}>
+          <FormHelpEditDialog
+            open
+            title={title}
+            initialValue={masterHint}
+            saving={saving}
+            onClose={() => setOpen(false)}
+            onSave={async (value) => {
+              setSaving(true);
+              try {
+                await saveHelp(helpKey, value);
+              } finally {
+                setSaving(false);
+              }
+            }}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 };

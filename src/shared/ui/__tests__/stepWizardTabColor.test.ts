@@ -13,15 +13,33 @@ describe('stepWizardTabColor', () => {
     expect(resolveStepWizardTabColorMode('theme')).toBe('theme');
 
     const selected = resolveStepWizardTabAppearance(undefined, 'selected', false);
-    expect(selected.className).toContain('--app-accent-subtle');
+    expect(selected.className).toContain('--app-accent-500)_18%');
     expect(selected.className).toContain('--app-nav-group-header-text');
     expect(selected.iconClassName).toContain('--app-nav-group-header-text');
 
     const unselected = resolveStepWizardTabAppearance('theme', 'unselected', true);
-    expect(unselected.className).toContain('--app-accent-500');
-    expect(unselected.className).toContain('color-mix');
     expect(unselected.className).toContain('--app-nav-group-header-text');
     expect(unselected.iconClassName).toContain('--app-nav-group-header-text');
+  });
+
+  it.each([
+    ['theme', 'theme' as const],
+    ['gray', 'gray' as const],
+    ['custom', { selected: '#0EA5E9', unselected: '#64748B' }],
+  ])('%s fills and underlines only the current step', (_name, tabColor) => {
+    const restingFill = (state: 'selected' | 'unselected' | 'upcoming') => {
+      const look = resolveStepWizardTabAppearance(tabColor, state, true);
+      const resting = look.className.split(' ').filter((name) => !name.startsWith('hover:'));
+      return {
+        filled: look.style
+          ? look.style['--step-tab-fill'] !== 'transparent'
+          : resting.some((name) => name.startsWith('bg-')),
+        underlined: resting.some((name) => name === 'after:bg-current'),
+      };
+    };
+    expect(restingFill('selected')).toEqual({ filled: true, underlined: true });
+    expect(restingFill('unselected')).toEqual({ filled: false, underlined: false });
+    expect(restingFill('upcoming')).toEqual({ filled: false, underlined: false });
   });
 
   it('gray keeps the slate/nav recipe', () => {
@@ -62,8 +80,8 @@ describe('stepWizardTabColor', () => {
     expect(selected.style?.['--step-tab-ink']).toContain('var(--ink-mix)');
 
     const unselected = resolveStepWizardTabAppearance(custom, 'unselected', true);
-    expect(unselected.style?.['--step-tab-fill']).toContain('#64748B');
-    expect(unselected.style?.['--step-tab-fill']).toContain('10%');
+    expect(unselected.style?.['--step-tab-fill']).toBe('transparent');
+    expect(unselected.style?.['--step-tab-fill-hover']).toContain('#64748B');
     expect(unselected.className).toContain('--step-tab-fill-hover');
   });
 });

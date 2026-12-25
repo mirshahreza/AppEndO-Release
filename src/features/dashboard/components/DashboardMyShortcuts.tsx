@@ -17,10 +17,13 @@ import {
   prepareDashboardHomeShortcutDrop,
   takeDashboardHomeShortcutDrop,
 } from '../dashboardHomeShortcutDrop';
-import { DashboardAddShortcutModal } from './DashboardAddShortcutModal';
 import { DashboardFitAction } from './DashboardFitAction';
 import { useDashboardWidgetFit } from './DashboardWidgetFitContext';
 import { DashboardWidgetShell } from './DashboardWidgetShell';
+
+const DashboardAddShortcutModal = React.lazy(
+  () => import('./DashboardAddShortcutModal').then((m) => ({ default: m.DashboardAddShortcutModal })),
+);
 
 export const DashboardMyShortcuts: React.FC = () => {
   const t = useCultureT();
@@ -100,11 +103,15 @@ export const DashboardMyShortcuts: React.FC = () => {
           </div>
         )}
       </div>
-      <DashboardAddShortcutModal
-        open={isAdding}
-        onClose={() => setIsAdding(false)}
-        onAdd={handleAdd}
-      />
+      {isAdding ? (
+        <React.Suspense fallback={null}>
+          <DashboardAddShortcutModal
+            open={isAdding}
+            onClose={() => setIsAdding(false)}
+            onAdd={handleAdd}
+          />
+        </React.Suspense>
+      ) : null}
     </DashboardWidgetShell>
   );
 };

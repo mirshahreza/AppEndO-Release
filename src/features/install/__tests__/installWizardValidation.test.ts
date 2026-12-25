@@ -132,7 +132,6 @@ describe('installWizardValidation admin step', () => {
     adminUsername: '',
     adminPassword: '',
     adminConfirmPassword: '',
-    capabilities: ['service' as const],
     nodeName: 'node-1',
     cacheDriver: 'memory' as const,
     redisForm: {

@@ -48,9 +48,6 @@ export const applyBaseMiddleware = (app: Express, options: BaseMiddlewareOptions
       if (req.path.startsWith('/assets/')) {
         return false;
       }
-      if (req.path === '/api/boot') {
-        return false;
-      }
       return compression.filter(req, res);
     },
   }));

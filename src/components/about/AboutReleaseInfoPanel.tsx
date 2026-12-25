@@ -20,7 +20,7 @@ type AboutReleaseInfoPanelProps = {
   info: ReleaseInfoPayload;
   className?: string;
   onOpenChangelog: () => void;
-  /** When true, Release shows the private-vertical package tag (`private-vertical/vX.Y.Z`). */
+  /** Installed product: Release shows its package tag; the platform name and the commit are not shown. */
   verticalProductReleaseContext?: boolean;
 };
 
@@ -86,9 +86,11 @@ export const AboutReleaseInfoPanel: React.FC<AboutReleaseInfoPanelProps> = ({
       <dl className="space-y-2.5">
         <InfoRow label={t('about.release.release')} value={releaseDisplay} />
         <InfoRow label={t('about.release.package')} value={verticalProductPackage ? `v${verticalProductPackage}` : '—'} />
-        <InfoRow label={t('about.release.standards')} value={`v${info.standardsVersion}`} />
+        <InfoRow label={t(verticalProductReleaseContext ? 'about.release.productStandards' : 'about.release.standards')} value={`v${info.standardsVersion}`} />
         <InfoRow label={t('about.release.buildDate')} value={formatBuildDateDisplay(info.buildDateUtc)} mono={false} />
-        <InfoRow label={t('about.release.commit')} value={shortCommitSha(info.commitSha)} />
+        {verticalProductReleaseContext ? null : (
+          <InfoRow label={t('about.release.commit')} value={shortCommitSha(info.commitSha)} />
+        )}
       </dl>
     </div>
   );

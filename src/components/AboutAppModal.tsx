@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Loader2, RefreshCw, X } from 'lucide-react';
 import { useOptionalCultureT } from '../core/culture/CultureContext';
@@ -17,12 +17,16 @@ import { AppButton } from '../shared/ui/AppButton';
 import { cn } from '../lib/utils';
 import { useReleaseChangelogQuery, useReleaseInfoQuery } from '../shared/api/queries/releaseInfo';
 import { AboutReleaseInfoPanel } from './about/AboutReleaseInfoPanel';
-import { AboutChangelogDialog } from './about/AboutChangelogDialog';
 import {
   BORDER_DEFAULT_CLASS,
   TEXT_MUTED_CLASS,
   TEXT_STRONG_CLASS,
 } from '../shared/ui/neutralTones';
+
+/** Release notes render Markdown, which brings the rich-text library; load it when they open. */
+const AboutChangelogDialog = lazy(async () => ({
+  default: (await import('./about/AboutChangelogDialog')).AboutChangelogDialog,
+}));
 
 interface AboutAppModalProps {
   open: boolean;
@@ -149,15 +153,19 @@ export const AboutAppModal = ({
         </DialogBody>
       </AppDialogShell>
 
-      <AboutChangelogDialog
-        open={changelogOpen}
-        onClose={() => setChangelogOpen(false)}
-        sections={changelogQuery.data?.sections ?? []}
-        loading={changelogQuery.isLoading}
-        failed={changelogFailed}
-        isRetrying={changelogQuery.isFetching}
-        onRetry={() => { void changelogQuery.refetch(); }}
-      />
+      {changelogOpen ? (
+        <Suspense fallback={null}>
+          <AboutChangelogDialog
+            open
+            onClose={() => setChangelogOpen(false)}
+            sections={changelogQuery.data?.sections ?? []}
+            loading={changelogQuery.isLoading}
+            failed={changelogFailed}
+            isRetrying={changelogQuery.isFetching}
+            onRetry={() => { void changelogQuery.refetch(); }}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 };

@@ -1,7 +1,11 @@
 import { type RefObject, useLayoutEffect, useState } from 'react';
+import { hasPendingReads } from '../../api/pendingReads';
 
 export type FormattedRevealReadyOptions = {
-  /** Require this many ms with no DOM childList mutations before reveal. */
+  /**
+   * Require this many ms with no DOM childList mutations before reveal, while the app still waits
+   * for an answer. With no request running, `SETTLED_QUIET_MS` is enough.
+   */
   quietMs?: number;
   /** Never block longer than this while the tree is quiet (safety valve). */
   maxWaitMs?: number;
@@ -23,6 +27,8 @@ export type FormattedRevealReadyOptions = {
 };
 
 const DEFAULT_QUIET_MS = 140;
+/** Time for an answer that has just arrived to be drawn. */
+const SETTLED_QUIET_MS = 40;
 const DEFAULT_MAX_WAIT_MS = 1800;
 const DEFAULT_LOADING_MAX_WAIT_MS = 8000;
 const DEFAULT_MIN_MS = 100;
@@ -81,6 +87,7 @@ export function useFormattedRevealReady(
     }
 
     let finished = false;
+    let mutations = 0;
     let quietTimer: number | undefined;
     let maxTimer: number | undefined;
     let minTimer: number | undefined;
@@ -121,6 +128,41 @@ export function useFormattedRevealReady(
       }, waitMore);
     };
 
+    const revealIfComplete = () => {
+      if (cancelled || finished) {
+        return;
+      }
+      if (hasRouteLoading()) {
+        armQuiet();
+        return;
+      }
+
+      const mutationsBefore = mutations;
+      const fontsReady =
+        typeof document !== 'undefined' && document.fonts?.ready
+          ? Promise.race([
+            document.fonts.ready,
+            new Promise<void>((resolve) => {
+              window.setTimeout(resolve, 1_000);
+            }),
+          ])
+          : Promise.resolve();
+
+      void fontsReady.then(() => {
+        if (cancelled || finished) {
+          return;
+        }
+        raf1 = window.requestAnimationFrame(() => {
+          raf2 = window.requestAnimationFrame(() => {
+            // Something was added meanwhile: the observer has already started a new wait.
+            if (mutations === mutationsBefore) {
+              finish();
+            }
+          });
+        });
+      });
+    };
+
     const armQuiet = () => {
       if (finished || cancelled) {
         return;
@@ -128,36 +170,14 @@ export function useFormattedRevealReady(
       if (quietTimer !== undefined) {
         window.clearTimeout(quietTimer);
       }
+      const settledMs = Math.min(SETTLED_QUIET_MS, quietMs);
       quietTimer = window.setTimeout(() => {
-        if (cancelled || finished) {
-          return;
+        if (hasPendingReads()) {
+          quietTimer = window.setTimeout(revealIfComplete, quietMs - settledMs);
+        } else {
+          revealIfComplete();
         }
-        if (hasRouteLoading()) {
-          armQuiet();
-          return;
-        }
-
-        const fontsReady =
-          typeof document !== 'undefined' && document.fonts?.ready
-            ? Promise.race([
-              document.fonts.ready,
-              new Promise<void>((resolve) => {
-                window.setTimeout(resolve, 1_000);
-              }),
-            ])
-            : Promise.resolve();
-
-        void fontsReady.then(() => {
-          if (cancelled || finished) {
-            return;
-          }
-          raf1 = window.requestAnimationFrame(() => {
-            raf2 = window.requestAnimationFrame(() => {
-              finish();
-            });
-          });
-        });
-      }, quietMs);
+      }, settledMs);
     };
 
     const scheduleMax = () => {
@@ -173,6 +193,7 @@ export function useFormattedRevealReady(
     };
 
     const observer = new MutationObserver(() => {
+      mutations += 1;
       armQuiet();
       if (hasRouteLoading()) {
         scheduleMax();

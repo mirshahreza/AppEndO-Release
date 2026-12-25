@@ -6,6 +6,7 @@ import { env } from '../../config/env';
 import { ACCESS_COOKIE_NAME, getAccessTokenSecret } from '../../constants/auth';
 import { toJwtAuthPayload } from '../../middleware/auth.middleware';
 import { isCsrfOriginAllowed, readCsrfTrustedOrigins } from '../../middleware/csrfOriginGuard.middleware';
+import { activeNodeHasFeature } from '../node/activeNode';
 import {
   ensurePackageServerModulesCurrent,
   getLoadedPackageServerModules,
@@ -113,6 +114,10 @@ export async function handlePackageWebSocketUpgrade(req: IncomingMessage, socket
   try {
     if ((singleHeader(req.headers.upgrade) ?? '').toLowerCase() !== 'websocket') {
       refuse(socket, 400);
+      return;
+    }
+    if (!activeNodeHasFeature('apps')) {
+      refuse(socket, 404);
       return;
     }
     await ensurePackageServerModulesCurrent();

@@ -1,8 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   Loader2,
+  Minus,
   Rocket,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -20,11 +22,8 @@ import {
   UiPasswordInput,
   type UiOptionCardIcon,
 } from '../../shared/ui';
-import { NODE_CAPABILITY_ORDER } from '../../shared/nodeCapabilities';
-import { APP_SURFACE_BOX_TONE_CLASS } from '../../shared/ui/surfaceClasses';
 import {
   BORDER_DEFAULT_CLASS,
-  SURFACE_BG_CLASS,
   TEXT_DEFAULT_CLASS,
   TEXT_MUTED_CLASS,
   TEXT_SECONDARY_CLASS,
@@ -48,12 +47,11 @@ import {
 } from './components/InstallFormField';
 import { InstallProgressDialog } from './InstallProgressDialog';
 import { InstallWizardPageShell } from './InstallWizardPageShell';
-import { getInstallAdminExistingAccountMessage } from './installWizardI18n';
+import { getInstallAdminExistingAccountMessage, type InstallNodeTypeOption } from './installWizardI18n';
 import {
   INSTALL_CACHE_MODE_VISUAL,
-  INSTALL_CAPABILITY_VISUAL,
-  INSTALL_TOPOLOGY_MODE_VISUAL,
-  type InstallTopologyMode,
+  INSTALL_NODE_TYPE_VISUAL,
+  type InstallNodeType,
 } from '../../shared/install/installWizardSteps';
 import { installWizardFieldProps } from './installWizardFieldErrors';
 
@@ -78,7 +76,8 @@ export const InstallWizardPage: React.FC = () => {
     <InstallProgressDialog
       progress={wizard.installProgress}
       onClose={wizard.dismissInstallProgress}
-      onGoHome={wizard.goHomeAfterInstall}
+      onGoHome={wizard.nodeType === 'worker' ? undefined : wizard.goHomeAfterInstall}
+      readyText={t(installKey(wizard.nodeType === 'worker' ? 'progress.readyWorker' : 'progress.ready'))}
     />
   );
 
@@ -145,6 +144,11 @@ export const InstallWizardPage: React.FC = () => {
         const dbErrors = wizard.databaseFieldErrors;
         return (
           <div className="flex flex-col gap-1">
+            {wizard.joinsInstallation ? (
+              <p className={cn('mb-1 ps-[4px] text-xs leading-relaxed', TEXT_MUTED_CLASS)}>
+                {t(installKey('database.joinHint'))}
+              </p>
+            ) : null}
             <FormSection title={t(installKey('database.section.provider'))}>
               <FormField label={t(installKey('database.controlPlaneDatabase'))}>
                 <UiOptionCardGroup
@@ -162,29 +166,33 @@ export const InstallWizardPage: React.FC = () => {
                   }))}
                 />
               </FormField>
-              <p className={cn('ps-[4px] text-xs leading-relaxed', TEXT_MUTED_CLASS)}>
-                {t(installKey(`database.provider.${wizard.databaseForm.provider}.description`))}
-              </p>
+              {wizard.joinsInstallation ? null : (
+                <p className={cn('ps-[4px] text-xs leading-relaxed', TEXT_MUTED_CLASS)}>
+                  {t(installKey(`database.provider.${wizard.databaseForm.provider}.description`))}
+                </p>
+              )}
             </FormSection>
-            <FormSection title={t(installKey('database.section.schemaSetup'))} divided>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <FeatureToggleField
-                  id="install-override-existing"
-                  checked={wizard.overrideExistingObjects}
-                  onChange={(checked) => wizard.setOverrideExisting(checked)}
-                  title={t(installKey('database.overrideExisting'))}
-                  description={t(installKey('database.overrideExistingHint'))}
-                  descriptionClassName={wizard.overrideExistingObjects ? 'font-semibold text-rose-600' : undefined}
-                />
-                <FeatureToggleField
-                  id="install-seed-sample-data"
-                  checked={wizard.seedSampleData}
-                  onChange={(checked) => wizard.setSeedSampleData(checked)}
-                  title={t(installKey('database.seedSampleData'))}
-                  description={t(installKey('database.seedSampleDataHint'))}
-                />
-              </div>
-            </FormSection>
+            {wizard.joinsInstallation ? null : (
+              <FormSection title={t(installKey('database.section.schemaSetup'))} divided>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <FeatureToggleField
+                    id="install-override-existing"
+                    checked={wizard.overrideExistingObjects}
+                    onChange={(checked) => wizard.setOverrideExisting(checked)}
+                    title={t(installKey('database.overrideExisting'))}
+                    description={t(installKey('database.overrideExistingHint'))}
+                    descriptionClassName={wizard.overrideExistingObjects ? 'font-semibold text-rose-600' : undefined}
+                  />
+                  <FeatureToggleField
+                    id="install-seed-sample-data"
+                    checked={wizard.seedSampleData}
+                    onChange={(checked) => wizard.setSeedSampleData(checked)}
+                    title={t(installKey('database.seedSampleData'))}
+                    description={t(installKey('database.seedSampleDataHint'))}
+                  />
+                </div>
+              </FormSection>
+            )}
             <FormSection
               title={t(installKey('database.section.connection'))}
               divided
@@ -343,7 +351,7 @@ export const InstallWizardPage: React.FC = () => {
                   </AppButton>
                 )}
               >
-                <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_minmax(0,1fr)]">
+                <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[minmax(0,3fr)_5.5rem_8.5rem_minmax(0,4fr)]">
                   <FormField className="col-span-2 sm:col-span-1" label={t(installKey('database.host'))} required {...installWizardFieldProps(cacheErrors.host)}>
                     <UiInput
                       value={wizard.redisForm.host}
@@ -429,104 +437,30 @@ export const InstallWizardPage: React.FC = () => {
         return (
           <div className="space-y-3">
             <p className={cn('ps-[4px] text-xs leading-relaxed', TEXT_MUTED_CLASS)}>
-              {t(installKey('capabilities.intro'))}
+              {t(installKey('nodeType.intro'))}
             </p>
             <UiOptionCardGroup
-              value={wizard.topologyMode}
-              onChange={(value) => wizard.setTopologyMode(value as InstallTopologyMode)}
+              value={wizard.nodeType}
+              onChange={(value) => wizard.setNodeType(value as InstallNodeType)}
               ariaLabel={t(installKey('summary.topology'))}
               columns={cardColumns}
-              density="compact"
-              accentClassName="border-emerald-300 bg-emerald-50/50"
-              accentIconClassName="text-emerald-700"
-              options={wizard.topologyModeOptions.map((option) => ({
+              options={wizard.nodeTypeOptions.map((option) => ({
                 value: option.id,
-                title: option.title,
+                title: option.joinsInstallation ? (
+                  <>
+                    {option.title}
+                    {' '}
+                    <span className={cn('text-xs font-normal', TEXT_MUTED_CLASS)}>
+                      {t(installKey('nodeType.joins'))}
+                    </span>
+                  </>
+                ) : option.title,
                 description: option.description,
-                icon: INSTALL_TOPOLOGY_MODE_VISUAL[option.id].icon,
+                meta: <NodeFeatureMarks features={option.features} />,
+                icon: INSTALL_NODE_TYPE_VISUAL[option.id].icon,
+                tone: INSTALL_NODE_TYPE_VISUAL[option.id].tone,
               }))}
             />
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {wizard.capabilityOptions.map((option) => {
-                const checked = wizard.capabilities.includes(option.id);
-                const visual = INSTALL_CAPABILITY_VISUAL[option.id];
-                const tokens = APP_SURFACE_BOX_TONE_CLASS[visual.tone];
-                const OptionIcon = visual.icon;
-                const capabilityLocked = wizard.isSingleNodeTopology;
-                return (
-                  <div
-                    key={option.id}
-                    className={cn(
-                      'min-w-0 rounded-lg border px-2.5 py-2 transition-colors',
-                      capabilityLocked
-                        ? cn(BORDER_DEFAULT_CLASS, 'opacity-80')
-                        : checked
-                          ? cn(tokens.shell, tokens.strip)
-                          : cn(BORDER_DEFAULT_CLASS, SURFACE_BG_CLASS),
-                    )}
-                  >
-                    <div className="flex min-w-0 flex-col gap-1.5">
-                      <div className="flex min-w-0 items-start gap-2">
-                        <span
-                          className={cn(
-                            'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md',
-                            !capabilityLocked && !checked && tokens.strip,
-                          )}
-                        >
-                          <OptionIcon
-                            className={cn(
-                              'h-3.5 w-3.5',
-                              capabilityLocked ? TEXT_SUBTLE_CLASS : tokens.title,
-                            )}
-                            aria-hidden
-                          />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <UiCheckboxChoice
-                            id={`install-capability-${option.id}`}
-                            checked={checked}
-                            disabled={capabilityLocked}
-                            onChange={(nextChecked) => wizard.toggleCapability(option.id, nextChecked)}
-                          >
-                            <span
-                              className={cn(
-                                'text-xs font-semibold leading-tight',
-                                capabilityLocked
-                                  ? TEXT_SECONDARY_CLASS
-                                  : checked
-                                    ? tokens.title
-                                    : TEXT_STRONG_CLASS,
-                              )}
-                            >
-                              {option.title}
-                              {option.singleton ? (
-                                <span
-                                  className={cn(
-                                    'block text-xs font-normal',
-                                    capabilityLocked ? TEXT_MUTED_CLASS : 'text-amber-700',
-                                  )}
-                                >
-                                  {t(installKey('capabilities.onePerDeployment'))}
-                                </span>
-                              ) : null}
-                            </span>
-                          </UiCheckboxChoice>
-                        </div>
-                      </div>
-                      <div
-                        className={cn('space-y-1 ps-[4px]', TEXT_MUTED_CLASS)}
-                      >
-                        {option.descriptionLines.map((line) => (
-                          <p key={line} className="text-xs leading-snug">
-                            {line}
-                          </p>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
             <InstallFormField label={t(installKey('capabilities.nodeName'))} required {...installWizardFieldProps(wizard.capabilitiesFieldErrors.nodeName)}>
               <UiInput
                 value={wizard.nodeName}
@@ -537,11 +471,15 @@ export const InstallWizardPage: React.FC = () => {
           </div>
         );
       case 'summary': {
-        const topologyModeLabel = wizard.topologyModeOptions.find((o) => o.id === wizard.topologyMode)?.title ?? wizard.topologyMode;
-        const capabilityLabels = NODE_CAPABILITY_ORDER
-          .filter((id) => wizard.capabilities.includes(id))
-          .map((id) => wizard.capabilityOptions.find((o) => o.id === id)?.title ?? id)
+        const nodeTypeOption = wizard.nodeTypeOptions.find((option) => option.id === wizard.nodeType);
+        const featureLabels = (nodeTypeOption?.features ?? [])
+          .filter((feature) => feature.included)
+          .map((feature) => feature.label)
           .join(' · ');
+        const installationRows = wizard.joinsInstallation ? [] : [
+          { label: t(installKey('summary.schema')), value: wizard.overrideExistingObjects ? t(installKey('summary.schemaReplace')) : t(installKey('summary.schemaKeep')) },
+          { label: t(installKey('summary.samples')), value: wizard.seedSampleData ? t(installKey('summary.yes')) : t(installKey('summary.no')) },
+        ];
         const cacheModeLabel = wizard.cacheModeOptions.find((o) => o.id === wizard.cacheDriver)?.title ?? wizard.cacheDriver;
         const databaseHostLabel = wizard.databaseForm.provider === 'sqlserver'
           && isSqlServerNamedInstanceHost(wizard.databaseForm.host)
@@ -551,62 +489,64 @@ export const InstallWizardPage: React.FC = () => {
         return (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <CompactSummaryCard title={t(installKey('summary.topology'))} rows={[
-                { label: t(installKey('summary.mode')), value: topologyModeLabel },
+                { label: t(installKey('summary.mode')), value: nodeTypeOption?.title ?? wizard.nodeType },
                 { label: t(installKey('summary.node')), value: wizard.nodeName },
-                { label: t(installKey('summary.caps')), value: capabilityLabels },
+                { label: t(installKey('summary.caps')), value: featureLabels },
               ]}
               />
               <CompactSummaryCard title={t(installKey('summary.database'))} rows={
                 wizard.databaseForm.provider === 'sqlite'
                   ? [
                     { label: t(installKey('database.sqlitePath')), value: wizard.databaseForm.database },
-                    { label: t(installKey('summary.schema')), value: wizard.overrideExistingObjects ? t(installKey('summary.schemaReplace')) : t(installKey('summary.schemaKeep')) },
-                    { label: t(installKey('summary.samples')), value: wizard.seedSampleData ? t(installKey('summary.yes')) : t(installKey('summary.no')) },
+                    ...installationRows,
                   ]
                   : [
                     { label: t(installKey('summary.host')), value: databaseHostLabel },
                     { label: t(installKey('summary.db')), value: wizard.databaseForm.database },
                     { label: t(installKey('summary.user')), value: wizard.databaseForm.username },
-                    { label: t(installKey('summary.schema')), value: wizard.overrideExistingObjects ? t(installKey('summary.schemaReplace')) : t(installKey('summary.schemaKeep')) },
-                    { label: t(installKey('summary.samples')), value: wizard.seedSampleData ? t(installKey('summary.yes')) : t(installKey('summary.no')) },
+                    ...installationRows,
                   ]
               }
               />
-              <CompactSummaryCard
-                title={t(installKey('summary.cache'))}
-                rows={
-                  wizard.cacheDriver === 'redis'
-                    ? [
-                      { label: t(installKey('summary.driver')), value: cacheModeLabel },
-                      { label: t(installKey('summary.host')), value: `${wizard.redisForm.host}:${wizard.redisForm.port}` },
-                      { label: t(installKey('cache.dbIndex')), value: String(wizard.redisForm.dbIndex ?? 0) },
-                    ]
-                    : [{ label: t(installKey('summary.driver')), value: cacheModeLabel }]
-                }
-              />
-              <CompactSummaryCard
-                title={t(installKey('summary.admin'))}
-                rows={
-                  wizard.adminStepEnabled
-                    ? [
-                      { label: t(installKey('admin.username')), value: wizard.adminUsername },
-                      { label: t(installKey('admin.email')), value: wizard.adminEmail },
-                      ...(wizard.adminFirstName.trim() ? [{ label: t(installKey('summary.first')), value: wizard.adminFirstName.trim() }] : []),
-                      ...(wizard.adminLastName.trim() ? [{ label: t(installKey('summary.last')), value: wizard.adminLastName.trim() }] : []),
-                      ...(wizard.adminPhone.trim() ? [{ label: t(installKey('summary.phone')), value: wizard.adminPhone.trim() }] : []),
-                      ...(wizard.adminProfileImageBody ? [{ label: t(installKey('summary.photo')), value: t(installKey('summary.yes')) }] : []),
-                    ]
-                    : [{ label: t(installKey('summary.account')), value: getInstallAdminExistingAccountMessage(t) }]
-                }
-              />
-              <CompactSummaryCard title={t(installKey('summary.email'))} warning={wizard.emailConnectionTested ? null : t(installKey('summary.emailWarning'))} rows={[
-                { label: t(installKey('summary.smtp')), value: `${wizard.emailForm.smtpHost}:${wizard.emailForm.smtpPort}` },
-                { label: t(installKey('summary.user')), value: wizard.emailForm.smtpUser },
-                { label: t(installKey('summary.from')), value: wizard.emailForm.smtpFromEmail },
-                { label: t(installKey('summary.enc')), value: t(smtpEncryptionTitleKey(wizard.emailForm.smtpSecure)) },
-                { label: t(installKey('summary.smtpTest')), value: wizard.emailConnectionTested ? t(installKey('summary.verified')) : t(installKey('summary.notTested')) },
-              ]}
-              />
+              {wizard.joinsInstallation ? null : (
+                <>
+                  <CompactSummaryCard
+                    title={t(installKey('summary.cache'))}
+                    rows={
+                      wizard.cacheDriver === 'redis'
+                        ? [
+                          { label: t(installKey('summary.driver')), value: cacheModeLabel },
+                          { label: t(installKey('summary.host')), value: `${wizard.redisForm.host}:${wizard.redisForm.port}` },
+                          { label: t(installKey('cache.dbIndex')), value: String(wizard.redisForm.dbIndex ?? 0) },
+                        ]
+                        : [{ label: t(installKey('summary.driver')), value: cacheModeLabel }]
+                    }
+                  />
+                  <CompactSummaryCard
+                    title={t(installKey('summary.admin'))}
+                    rows={
+                      wizard.adminStepEnabled
+                        ? [
+                          { label: t(installKey('admin.username')), value: wizard.adminUsername },
+                          { label: t(installKey('admin.email')), value: wizard.adminEmail },
+                          ...(wizard.adminFirstName.trim() ? [{ label: t(installKey('summary.first')), value: wizard.adminFirstName.trim() }] : []),
+                          ...(wizard.adminLastName.trim() ? [{ label: t(installKey('summary.last')), value: wizard.adminLastName.trim() }] : []),
+                          ...(wizard.adminPhone.trim() ? [{ label: t(installKey('summary.phone')), value: wizard.adminPhone.trim() }] : []),
+                          ...(wizard.adminProfileImageBody ? [{ label: t(installKey('summary.photo')), value: t(installKey('summary.yes')) }] : []),
+                        ]
+                        : [{ label: t(installKey('summary.account')), value: getInstallAdminExistingAccountMessage(t) }]
+                    }
+                  />
+                  <CompactSummaryCard title={t(installKey('summary.email'))} warning={wizard.emailConnectionTested ? null : t(installKey('summary.emailWarning'))} rows={[
+                    { label: t(installKey('summary.smtp')), value: `${wizard.emailForm.smtpHost}:${wizard.emailForm.smtpPort}` },
+                    { label: t(installKey('summary.user')), value: wizard.emailForm.smtpUser },
+                    { label: t(installKey('summary.from')), value: wizard.emailForm.smtpFromEmail },
+                    { label: t(installKey('summary.enc')), value: t(smtpEncryptionTitleKey(wizard.emailForm.smtpSecure)) },
+                    { label: t(installKey('summary.smtpTest')), value: wizard.emailConnectionTested ? t(installKey('summary.verified')) : t(installKey('summary.notTested')) },
+                  ]}
+                  />
+                </>
+              )}
             </div>
         );
       }
@@ -665,6 +605,31 @@ export const InstallWizardPage: React.FC = () => {
         </StepWizardShell>
       </div>
     </InstallWizardPageShell>
+  );
+};
+
+/** What a node type has and lacks, always in the same order so the cards compare at a glance. */
+const NodeFeatureMarks: React.FC<Pick<InstallNodeTypeOption, 'features'>> = ({ features }) => {
+  const t = useCultureT();
+  return (
+    <span className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1">
+      {features.map((feature) => {
+        const Mark = feature.included ? Check : Minus;
+        return (
+          <span
+            key={feature.id}
+            className={cn(
+              'inline-flex min-w-0 items-center gap-1',
+              feature.included ? TEXT_DEFAULT_CLASS : TEXT_SUBTLE_CLASS,
+            )}
+          >
+            <Mark className={cn('h-3.5 w-3.5 shrink-0', feature.included && 'text-emerald-600')} aria-hidden />
+            {feature.label}
+            {feature.included ? null : <span className="sr-only">{t(installKey('nodeType.leftOut'))}</span>}
+          </span>
+        );
+      })}
+    </span>
   );
 };
 

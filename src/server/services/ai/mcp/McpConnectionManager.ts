@@ -5,6 +5,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { aiManager } from '../../../../core/ai/AiManager';
 import type { AiMcpServerConfig } from '../../../../shared/api/contracts/ai/types';
+import { assertNodeOffersDevelopment } from '../../node/activeNode';
 import { assertStdioCommandAllowed } from './mcpPolicy';
 import { createSsrfGuardedFetch, validateMcpRemoteUrl } from './mcpUrlGuard';
 import { sanitizeMcpToolOutput } from './mcpOutputSanitizer';
@@ -36,6 +37,7 @@ const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number, label: str
 
 const createTransport = async (server: AiMcpServerConfig): Promise<Transport> => {
   if (server.transport === 'stdio') {
+    assertNodeOffersDevelopment('This node does not run local MCP commands. Use an HTTP MCP server.');
     const stdioAllowlist = aiManager.getSettings()?.mcp?.stdioAllowlist ?? [];
     assertStdioCommandAllowed(server.command || '', stdioAllowlist);
     return new StdioClientTransport({

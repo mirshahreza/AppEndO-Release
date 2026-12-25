@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   decidePlatformUiBuild,
@@ -8,6 +9,10 @@ import {
   listPlatformUiInputRels,
   platformUiBuildForceRequested,
   platformUiDistReuseBlocker,
+  readPlatformUiBuildStamp,
+  recompressReusedDist,
+  reusedDistNeedsRecompress,
+  writePlatformUiBuildStamp,
 } from '../platformUiBuild';
 
 const tempDirs: string[] = [];
@@ -108,5 +113,22 @@ describe('platform UI build cache', () => {
       stampHash: 'a',
       distBlocker: null,
     })).toEqual({ action: 'rebuild', reason: '--force-ui-build' });
+  });
+
+  it('compresses a reused client again when it carried the fast CI compression', async () => {
+    const root = miniRepo();
+    readyDist(root);
+    const js = path.join(root, 'dist', 'assets', 'app.js');
+    fs.writeFileSync(js, 'const value = 1;\n'.repeat(500));
+    writePlatformUiBuildStamp(root, 'hash', 'fast');
+    expect(await recompressReusedDist(root, { APPENDO_PRECOMPRESS_FAST: '1' })).toBe(false);
+    expect(await recompressReusedDist(root, {})).toBe(true);
+    expect(zlib.brotliDecompressSync(fs.readFileSync(`${js}.br`)).equals(fs.readFileSync(js))).toBe(true);
+    expect(readPlatformUiBuildStamp(root)).toEqual({ schema: 1, hash: 'hash', precompress: 'full' });
+    expect(await recompressReusedDist(root, {})).toBe(false);
+  });
+
+  it('does not trust a build that does not say how it was compressed', () => {
+    expect(reusedDistNeedsRecompress({ schema: 1, hash: 'hash' }, {})).toBe(true);
   });
 });

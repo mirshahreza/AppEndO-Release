@@ -47,6 +47,8 @@ import {
   platformUiBuildForceRequested,
   platformUiDistReuseBlocker,
   readPlatformUiBuildStamp,
+  recompressReusedDist,
+  requestedPrecompress,
   runPlatformServerBundle,
   writePlatformUiBuildStamp,
 } from './platformUiBuild';
@@ -553,12 +555,15 @@ async function main(): Promise<void> {
             if (decision.action === 'reuse') {
               appendReportLine(runRoot, `- P6 reused client dist (${decision.reason}); rebuilding server bundle`);
               runPlatformServerBundle(repoRoot, path.join(runRoot, 'logs', 'server-bundle.log'));
+              if (await recompressReusedDist(repoRoot)) {
+                appendReportLine(runRoot, '- P6 compressed the reused client dist again in full (it carried fast CI compression)');
+              }
             } else {
               appendReportLine(runRoot, `- P6 vite build (${decision.reason})`);
               runWithOptionalRepair('build', repoRoot, buildLog, false, {
                 nodeOldSpaceMb: 8192,
               });
-              writePlatformUiBuildStamp(repoRoot, currentHash);
+              writePlatformUiBuildStamp(repoRoot, currentHash, requestedPrecompress());
             }
             const destDist = path.join(platformDir, 'dist');
             fs.mkdirSync(destDist, { recursive: true });

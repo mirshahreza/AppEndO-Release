@@ -3,6 +3,7 @@ import { PortalThemeBridge } from '../../contexts/PortalThemeBridge';
 import { Navigate, useLocation } from 'react-router-dom';
 import { isDashboardChromeStrippedView } from '../../shared/lib/dashboardCanvas';
 import { AppRouteLoading } from '../../components/AppRouteLoading';
+import { LazyBoundary } from '../../components/lazyComponent';
 import { useAuth } from '../../contexts/AuthContext';
 import { canAccessPortalAuth } from '../guards/roleAccess';
 import { STUDIO_MOUNT_ID } from '../../shared/api/contracts/platform/mountConstants';
@@ -129,9 +130,9 @@ export const PortalShell: React.FC = () => {
   return (
     <PortalContextProvider value={value}>
       <PortalThemeBridge />
-      <React.Suspense fallback={loading}>
+      <LazyBoundary fallback={loading}>
         <ShellLayout key={`${version}:${shell.entry}`} />
-      </React.Suspense>
+      </LazyBoundary>
       {chromeStripped ? null : (
         <React.Suspense fallback={null}>
           <DeveloperToolbar />

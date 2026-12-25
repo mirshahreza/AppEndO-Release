@@ -1,4 +1,5 @@
 import { ApiTimeoutError, apiFetch, SessionExpiredError } from './authSession';
+import { trackPendingRead } from './pendingReads';
 import { getActiveImpersonationGrantId, recordDevToolbarApiCall } from '../lib/devToolbarSignal';
 import { isPageLoadProfilingEnabled } from '../lib/pageLoadProfile/store';
 
@@ -273,7 +274,8 @@ export async function apiRequest<T = ApiMutationResponse>(
     throw networkError;
   }
 
-  const raw = await response.text();
+  // The body of a long list arrives well after its headers: the read is not over before that.
+  const raw = await trackPendingRead(response.text());
   const data = parseResponseJson<T>(raw, response, path);
 
   const durationMs = Math.round(

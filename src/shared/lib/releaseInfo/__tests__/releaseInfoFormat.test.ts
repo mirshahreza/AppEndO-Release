@@ -42,6 +42,8 @@ describe('releaseInfoFormat', () => {
     expect(resolveDisplayedReleaseTag(sample, false)).toBe('release/v0.0.26');
     const text = formatReleaseInfoClipboardText(sample, { verticalProductContext: true });
     expect(text).toContain('Release: private-vertical/v0.0.26');
+    expect(text).toContain('\nStandards: v1.70.82');
+    expect(text).not.toMatch(/AppEndO|Commit/);
   });
   // appendo-package:private-vertical:end
 });

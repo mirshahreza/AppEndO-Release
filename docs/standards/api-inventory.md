@@ -13,7 +13,7 @@ Every Express route found under `src/server/routes` (issue #290). Rules: [`api-e
   server functions and Data API (edge API) routes whose access control is public. They are
   public only through those labels; their rate-limit group is inferred from the path.
 
-Totals: 841 routes, 52 public, 789 internal.
+Totals: 840 routes, 52 public, 788 internal.
 
 | Method | Path | Route check | Exposure | Rule | Group | File |
 |---|---|---|---|---|---|---|
@@ -200,7 +200,6 @@ Totals: 841 routes, 52 public, 789 internal.
 | GET | `/api/base-info/options` | session | internal |  |  | base-info.routes.ts |
 | GET | `/api/base-info/tree` | session | internal |  |  | base-info.routes.ts |
 | GET | `/api/boot` | optional | public | core.boot | panel-bootstrap | boot.routes.ts |
-| GET | `/api/boot/config` | session | internal |  |  | boot.routes.ts |
 | DELETE | `/api/cache` | none | internal |  |  | cache.routes.ts |
 | GET | `/api/cache` | none | internal |  |  | cache.routes.ts |
 | DELETE | `/api/cache/:key` | none | internal |  |  | cache.routes.ts |

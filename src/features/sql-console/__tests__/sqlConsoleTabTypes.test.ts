@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMBEDDED_ENGLISH_BUNDLE } from '../../../core/culture/embeddedTranslationBundles';
+import { BUILTIN_TRANSLATION_MASTER_EN } from '../../../core/culture/translations/masterEn';
 import {
   closeSqlConsoleTab,
   createBlankSqlConsoleTab,
@@ -8,7 +8,7 @@ import {
   tabFromSavedScript,
 } from '../sqlConsoleTabTypes';
 
-const t = (key: string): string => EMBEDDED_ENGLISH_BUNDLE[key] ?? key;
+const t = (key: string): string => BUILTIN_TRANSLATION_MASTER_EN[key] ?? key;
 
 describe('sqlConsoleTabTypes', () => {
   it('names blank tabs Query 1, Query 2, …', () => {

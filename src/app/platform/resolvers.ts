@@ -1,4 +1,5 @@
-import React, { lazy, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
+import { lazyComponent } from '../../components/lazyComponent';
 import { preloadStudioShellFeatureProviders } from '../../widgets/studio-shell/LazyStudioShellFeatureProviders';
 import { parseDesignerShellEntry } from '../../shared/lib/designerShellEntry';
 import { SITE_SHELL_LAYOUT_KEY } from '../../shared/api/contracts/platform/mountConstants';
@@ -50,26 +51,26 @@ type PageResolverEntry = {
   lazy?: boolean;
 };
 
-const CORE_SHELL_LAZY_LOADERS: Record<string, () => Promise<{ default: ResolvedComponent }>> = {
-  'core:AdminLayout': () => {
-    void preloadStudioShellFeatureProviders();
-    return import('../../layouts/AdminLayout').then((module) => ({ default: module.AdminLayout }));
-  },
-  'core:AppShell': () => {
-    void preloadStudioShellFeatureProviders();
-    return import('../../layouts/appShell').then((module) => ({ default: module.AppShell }));
-  },
-  'core:SiteLayout': () => {
-    void preloadStudioShellFeatureProviders();
-    return import('./DesignerPublishedShell').then((module) => ({
-      default: module.createDesignerPublishedShellComponent(SITE_SHELL_LAYOUT_KEY),
-    }));
-  },
-  'core:ComponentAlone': () => import('../../layouts/ComponentAloneLayout').then((module) => ({ default: module.ComponentAloneLayout })),
-  'core:DesignerShell': () => {
-    void preloadStudioShellFeatureProviders();
-    return import('../../layouts/DesignerShell').then((module) => ({ default: module.DesignerShell }));
-  },
+/** A shell with the feature providers it renders in: without them it would draw, then start over. */
+const withFeatureProviders = async (shell: Promise<ComponentType<object>>): Promise<ResolvedComponent> => {
+  const [component] = await Promise.all([shell, preloadStudioShellFeatureProviders()]);
+  return component as ResolvedComponent;
+};
+
+const CORE_SHELL_LAZY_LOADERS: Record<string, () => Promise<ResolvedComponent>> = {
+  'core:AdminLayout': () => withFeatureProviders(
+    import('../../layouts/AdminLayout').then((module) => module.AdminLayout),
+  ),
+  'core:AppShell': () => withFeatureProviders(
+    import('../../layouts/appShell').then((module) => module.AppShell),
+  ),
+  'core:SiteLayout': () => withFeatureProviders(
+    import('./DesignerPublishedShell').then((module) => module.createDesignerPublishedShellComponent(SITE_SHELL_LAYOUT_KEY)),
+  ),
+  'core:ComponentAlone': () => import('../../layouts/ComponentAloneLayout').then((module) => module.ComponentAloneLayout),
+  'core:DesignerShell': () => withFeatureProviders(
+    import('../../layouts/DesignerShell').then((module) => module.DesignerShell),
+  ),
 };
 
 const coreShellComponentCache = new Map<string, ResolvedComponent>();
@@ -132,7 +133,7 @@ export function preloadShellLayoutEntry(entry: string): void {
 
   const loader = CORE_SHELL_LAZY_LOADERS[trimmed];
   if (loader) {
-    void loader();
+    void loader().catch(() => undefined);
   }
 }
 
@@ -145,16 +146,14 @@ export function resolveShellComponent(entry: string): ResolvedComponent | null {
       return cached;
     }
 
-    const LazyShell = lazy(() =>
-      import('./DesignerPublishedShell').then((module) => ({
-        default: module.createDesignerPublishedShellComponent(
-          designerShell.shellKey,
-          designerShell.publishedVersion,
-        ),
-      })),
-    );
-    designerShellResolverCache.set(cacheKey, LazyShell as ResolvedComponent);
-    return LazyShell as ResolvedComponent;
+    const LazyShell = lazyComponent(() => withFeatureProviders(
+      import('./DesignerPublishedShell').then((module) => module.createDesignerPublishedShellComponent(
+        designerShell.shellKey,
+        designerShell.publishedVersion,
+      )),
+    ));
+    designerShellResolverCache.set(cacheKey, LazyShell);
+    return LazyShell;
   }
 
   const lazyLoader = CORE_SHELL_LAZY_LOADERS[entry];
@@ -167,9 +166,9 @@ export function resolveShellComponent(entry: string): ResolvedComponent | null {
     return cached;
   }
 
-  const LazyShell = lazy(lazyLoader);
-  coreShellComponentCache.set(entry, LazyShell as ResolvedComponent);
-  return LazyShell as ResolvedComponent;
+  const LazyShell = lazyComponent(lazyLoader);
+  coreShellComponentCache.set(entry, LazyShell);
+  return LazyShell;
 }
 
 export function resolvePageModule(loaderRef: string): PageResolverEntry | null {

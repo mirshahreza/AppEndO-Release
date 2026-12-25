@@ -13,6 +13,7 @@ import {
   dashboardQueryKeys,
   fetchDashboardSummary,
 } from '../../../shared/api/queries/dashboard';
+import { ALL_NODE_FEATURES } from '../../../shared/nodeFeatures';
 import { useVisibilityAwareRefetchInterval } from '../../../shared/lib/useDocumentVisibility';
 import {
   buildDashboardQuickActions,
@@ -54,7 +55,9 @@ export function useDashboardPage() {
   );
   const { displayName, primaryRole: rawPrimaryRole } = useCurrentUserDisplay();
   const primaryRole = formatDashboardRoleLabel(rawPrimaryRole);
-  const isAdmin = isAdminUser(currentUser);
+  // The summary and its cards belong to administration; a service node has neither.
+  const nodeFeatures = bootQuery.data?.nodeFeatures ?? ALL_NODE_FEATURES;
+  const isAdmin = isAdminUser(currentUser) && nodeFeatures.includes('administration');
   const dashboardPollInterval = useVisibilityAwareRefetchInterval(DASHBOARD_POLL_MS);
 
   const summaryQuery = useQuery({
@@ -253,9 +256,9 @@ export function useDashboardPage() {
   }, [isAdmin, scheduledTasksPath, summary, t]);
 
   const quickActions = useMemo(
-    (): DashboardQuickAction[] => buildDashboardQuickActions(config, mountId, pathPrefix, currentUser, t)
+    (): DashboardQuickAction[] => buildDashboardQuickActions(config, mountId, pathPrefix, currentUser, t, nodeFeatures)
       .map((action) => ({ ...action, path: toPortal(action.path) })),
-    [config, currentUser, mountId, pathPrefix, t, toPortal],
+    [config, currentUser, mountId, nodeFeatures, pathPrefix, t, toPortal],
   );
 
   const myLinks = useMemo(

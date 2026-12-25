@@ -35,6 +35,9 @@ Seeded during **install wizard** and **`npm run setup`** from `settings.example.
 
 Env overrides: `APPENDO_NODE_NAME`, `APPENDO_NODE_CAPABILITIES`.
 
+`runtime.capabilities` changes only on the server (file or env, then a restart). `PUT /api/settings/node`
+refuses it, so an admin account cannot open what the node leaves out.
+
 ## API
 
 | Endpoint | Purpose |

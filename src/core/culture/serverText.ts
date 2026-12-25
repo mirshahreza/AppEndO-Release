@@ -1,4 +1,5 @@
 import { lookupEmbeddedEnglish } from './embeddedTranslationBundles';
+import { loadEnglishCatalog } from './englishCatalog';
 
 /**
  * #203 — a text the server writes itself (a notification, a stopped run's answer), in a language of
@@ -19,6 +20,7 @@ const template = async (key: string, language?: string): Promise<string> => {
       // English below.
     }
   }
+  await loadEnglishCatalog();
   return lookupEmbeddedEnglish(key);
 };
 

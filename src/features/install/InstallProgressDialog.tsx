@@ -25,13 +25,17 @@ export type InstallProgressState = {
 type InstallProgressDialogProps = {
   progress: InstallProgressState | null;
   onClose: () => void;
-  onGoHome: () => void;
+  /** Left out for a node nobody signs in to. */
+  onGoHome?: () => void;
+  /** Shown when the install has finished. */
+  readyText: string;
 };
 
 export const InstallProgressDialog: React.FC<InstallProgressDialogProps> = ({
   progress,
   onClose,
   onGoHome,
+  readyText,
 }) => {
   const t = useCultureT();
 
@@ -48,7 +52,7 @@ export const InstallProgressDialog: React.FC<InstallProgressDialogProps> = ({
       : progress.error ? 'progress.failedTitle' : 'progress.installingTitle',
   ));
 
-  const footer = progress.finished ? (
+  const footer = progress.finished && onGoHome ? (
     <AppButton intent="primary" autoFocus onClick={onGoHome}>
       <House className="h-3.5 w-3.5" aria-hidden />
       {t(installKey('progress.goHome'))}
@@ -85,7 +89,7 @@ export const InstallProgressDialog: React.FC<InstallProgressDialogProps> = ({
         {progress.finished ? (
           <div className="space-y-3 text-center" role="status">
             <p className={`text-sm leading-relaxed ${TEXT_SECONDARY_CLASS}`}>
-              {t(installKey('progress.ready'))}
+              {readyText}
             </p>
             {progress.warnings?.length ? (
               <p className="text-sm text-amber-700 leading-relaxed">

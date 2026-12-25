@@ -51,7 +51,8 @@ describe('buildSqlServerUserIdentityInsertBatch', () => {
     expect(batch.values[4]).toBe(0);
   });
 
-  it('includes seed profile columns when provided', () => {
+  // Sequelize binds a Date as a string type, which tedious refuses: "Invalid string".
+  it('binds seed profile columns, dates as ISO text', () => {
     const verifiedAt = new Date('2026-08-23T12:00:00.000Z');
     const batch = buildSqlServerUserIdentityInsertBatch({
       id: 1_000_000,
@@ -75,7 +76,7 @@ describe('buildSqlServerUserIdentityInsertBatch', () => {
       'hash',
       1,
       '0912',
-      verifiedAt,
+      '2026-08-23T12:00:00.000Z',
       null,
       null,
     ]);

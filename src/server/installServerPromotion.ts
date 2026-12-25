@@ -1,5 +1,4 @@
 import type { Express, Request, Response, Router } from 'express';
-import type { Pool } from 'pg';
 import { logger } from '../core/logging/Logger';
 import {
   initializeFullServerRuntime,
@@ -15,7 +14,7 @@ type InstallPromotionRegistration = {
   app: Express;
   apiRouter: Router;
   isPromoted: () => boolean;
-  setPromoted: (runtime: FullServerRuntime) => void;
+  setPromoted: () => void;
 };
 
 let registration: InstallPromotionRegistration | null = null;
@@ -73,16 +72,13 @@ async function runInstallPromotion(): Promise<void> {
   });
   startFullServerBackgroundWorkers(runtime);
   await warmFullServerRouteCaches();
-  registration.setPromoted(runtime);
   promotedRuntime = runtime;
+  registration.setPromoted();
   logger.info('Server', 'Install wizard finished — full API surface is now live.');
   console.log('[AppEndO] Full application server is ready.');
 }
 
-export function createInstallPromotionHealthHandlers(
-  isPromoted: () => boolean,
-  getPool: () => Pool | null,
-) {
+export function createInstallPromotionHealthHandlers(isPromoted: () => boolean) {
   return {
     health: (_req: Request, res: Response) => {
       if (!isPromoted()) {
@@ -102,13 +98,13 @@ export function createInstallPromotionHealthHandlers(
         return;
       }
       const runtime = promotedRuntime;
-      const pool = getPool();
-      if (!runtime || !pool) {
+      if (!runtime) {
         res.status(503).json({ status: 'not_ready' });
         return;
       }
       const report = await evaluateNodeReadiness({
-        pool,
+        // Only PostgreSQL has a pool; without one the check pings through Sequelize.
+        pool: runtime.cpPool,
         settingsPath: runtime.settingsPath,
         capabilities: runtime.capabilities,
         nodeName: runtime.nodeName,

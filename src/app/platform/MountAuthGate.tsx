@@ -1,9 +1,10 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { AppRouteLoading } from '../../components/AppRouteLoading';
+import { LazyBoundary } from '../../components/lazyComponent';
 import { useAuth } from '../../contexts/AuthContext';
-import { ForcedPasswordChangePage } from '../../features/auth/ForcedPasswordChangePage';
 import { canAccessPortalAuth } from '../guards/roleAccess';
+import { ForcedPasswordChangePage } from '../routes/lazyPages';
 import type { PlatformMount } from '../../shared/api/contracts/platform/types';
 import { getShellByKey } from './platformConfigHelpers';
 import { usePlatformConfig } from './PlatformConfigProvider';
@@ -40,7 +41,11 @@ export const MountAuthGate: React.FC<MountAuthGateProps> = ({ mount, children })
 
   // #437 — the server allows nothing else until the password is changed.
   if (mustChangePassword) {
-    return <ForcedPasswordChangePage />;
+    return (
+      <LazyBoundary fallback={<AppRouteLoading />}>
+        <ForcedPasswordChangePage />
+      </LazyBoundary>
+    );
   }
 
   return <>{children}</>;

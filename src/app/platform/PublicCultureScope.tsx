@@ -3,6 +3,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { CultureProvider } from '../../core/culture/CultureContext';
 import { resolveCultureFromPathname } from '../../core/culture/CultureUrlResolver';
 import { getEnabledCulturePackIds } from '../../core/culture/CultureRegistry';
+import { AppRouteLoading } from '../../components/AppRouteLoading';
 import { getPublicPortalExtension } from './clientVerticalExtension';
 import { useAppBootQuery } from '../../shared/api/queries/boot';
 
@@ -46,6 +47,7 @@ export const PublicCultureScope: React.FC<{
     <CultureProvider
       cultureId={cultureId}
       translationBundleSource={withPackageTranslations ? 'remote' : 'embedded'}
+      fallback={<AppRouteLoading />}
     >
       {children}
     </CultureProvider>

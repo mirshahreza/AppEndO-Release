@@ -5,6 +5,8 @@ import {
   STUDIO_TOOLS_ITEM_IDS,
   type StudioToolsItemId,
 } from '../../../../shared/api/contracts/studioTools/config';
+import { useAppBootQuery } from '../../../../shared/api/queries/boot';
+import { ALL_NODE_FEATURES } from '../../../../shared/nodeFeatures';
 import { AppButton, QueryErrorPanel } from '../../../../shared/ui';
 import { BORDER_DEFAULT_CLASS, TEXT_MUTED_CLASS } from '../../../../shared/ui/neutralTones';
 import { useSettingsFormT } from '../../../../shared/settings/useSettingsFormT';
@@ -28,6 +30,7 @@ const ITEM_TITLE_KEYS: Record<StudioToolsItemId, string> = {
 
 export const StudioToolsSettingsSection: React.FC<{ page: StudioToolsSettingsSectionModel }> = ({ page }) => {
   const t = useSettingsFormT();
+  const nodeFeatures = useAppBootQuery(false).data?.nodeFeatures ?? ALL_NODE_FEATURES;
   const config = page.draftConfig;
 
   if (page.isLoading) {
@@ -51,6 +54,8 @@ export const StudioToolsSettingsSection: React.FC<{ page: StudioToolsSettingsSec
   if (!config) {
     return null;
   }
+
+  const canBuild = nodeFeatures.includes('development');
 
   return (
     <div className={SETTINGS_SURFACE_STACK_CLASS}>
@@ -89,7 +94,8 @@ export const StudioToolsSettingsSection: React.FC<{ page: StudioToolsSettingsSec
             <SettingsToggleField
               key={id}
               id={`studio-tools-${id}`}
-              checked={config.builders[id]}
+              checked={canBuild && config.builders[id]}
+              disabled={!canBuild}
               onChange={(checked) => page.setDraftConfig({ ...config, builders: { ...config.builders, [id]: checked } })}
               title={t(`settings.forms.studioTools.${id}`)}
               description={t(`settings.forms.studioTools.${id}Info`)}

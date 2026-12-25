@@ -1,3 +1,5 @@
+import type { NodeFeature } from '../../../nodeFeatures';
+
 /** Entries of the Studio tools menu, in menu order. */
 export const STUDIO_TOOLS_ITEM_IDS = [
   'accessAssistant',
@@ -62,6 +64,23 @@ export function normalizePlatformStudioToolsConfig(raw: unknown): PlatformStudio
       clientComponents: read(builders.clientComponents, DEFAULT_PLATFORM_STUDIO_TOOLS_CONFIG.builders.clientComponents),
       serverFunctions: read(builders.serverFunctions, DEFAULT_PLATFORM_STUDIO_TOOLS_CONFIG.builders.serverFunctions),
     },
+  };
+}
+
+/**
+ * What the switches come to on this node (issue #316): they never open what the node leaves out.
+ * `nodeFeatures` is undefined only until the boot payload arrives.
+ */
+export function limitStudioToolsToNode(
+  config: PlatformStudioToolsConfig,
+  nodeFeatures: readonly NodeFeature[] | undefined,
+): PlatformStudioToolsConfig {
+  if (!nodeFeatures) return config;
+  const canBuild = nodeFeatures.includes('development');
+  return {
+    ...config,
+    enabled: config.enabled && nodeFeatures.includes('administration'),
+    builders: canBuild ? config.builders : { clientComponents: false, serverFunctions: false },
   };
 }
 

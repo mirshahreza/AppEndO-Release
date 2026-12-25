@@ -5,19 +5,22 @@ import { cn } from '../../../lib/utils';
 import { useOptionalCultureT } from '../../../core/culture/CultureContext';
 import { useOptionalActiveStudioPageKey } from '../../../shared/context/ActiveStudioPageKeyContext';
 import { useOptionalFeedbackSurface } from '../../../shared/context/FeedbackSurfaceContext';
-import { AppToast } from '../../../shared/ui';
+import { AppToast } from '../../../shared/ui/AppToast';
 import { NativeButton } from '../../../shared/ui/NativeButton';
 import { PAGE_TOOLBAR_ACTION_SEPARATOR_CLASS } from '../../../shared/ui/surfaceClasses';
 import { PAGE_GUIDE_EN } from '../../../core/culture/translations/pageGuideEn';
 import { useFeedbackAccess } from '../hooks/useFeedbackAccess';
 import { useReportFeedbackToolbarEntry } from '../hooks/feedbackFabVisibility';
 import { MessageSquarePlusIcon } from './feedbackEntryIcon';
-import { FeedbackPageCommentsDialog } from './FeedbackPageCommentsDialog';
 import type { FeedbackSubmitDialogProps } from './FeedbackSubmitDialogForm';
 
 const FeedbackSubmitDialog = React.lazy(
   () => import('./FeedbackSubmitDialogForm').then((m) => ({ default: m.FeedbackSubmitDialog })),
 ) as React.FC<FeedbackSubmitDialogProps>;
+
+const FeedbackPageCommentsDialog = React.lazy(
+  () => import('./FeedbackPageCommentsDialog').then((m) => ({ default: m.FeedbackPageCommentsDialog })),
+);
 
 /** Matches `VerticalPageContextHelpButton` shell — one h-8 chip, twin hits inside. */
 const FEEDBACK_TOOLBAR_TWIN_SHELL = cn(
@@ -116,12 +119,14 @@ export const PageToolbarFeedbackActions: React.FC<PageToolbarFeedbackActionsProp
         </React.Suspense>
       ) : null}
       {notesOpen && pageKey && typeof document !== 'undefined' ? createPortal(
-        <FeedbackPageCommentsDialog
-          open={notesOpen}
-          onClose={() => setNotesOpen(false)}
-          pageKey={pageKey}
-          surfaceKey={surface?.surfaceKey ?? null}
-        />,
+        <React.Suspense fallback={null}>
+          <FeedbackPageCommentsDialog
+            open={notesOpen}
+            onClose={() => setNotesOpen(false)}
+            pageKey={pageKey}
+            surfaceKey={surface?.surfaceKey ?? null}
+          />
+        </React.Suspense>,
         document.body,
       ) : null}
       {successToast ? <AppToast type="success" text={successToast} /> : null}

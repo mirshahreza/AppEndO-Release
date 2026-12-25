@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render, waitFor, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
@@ -156,8 +156,10 @@ describe('Admin shell RTL layout', () => {
       </QueryClientProvider>,
     );
 
-    const shellRoot = container.querySelector('[data-admin-shell-root]') as HTMLElement;
-    expect(shellRoot?.getAttribute('dir')).toBe('rtl');
+    // The shell appears together with its feature providers, which load as their own chunk.
+    await waitFor(() => {
+      expect(container.querySelector('[data-admin-shell-root]')?.getAttribute('dir')).toBe('rtl');
+    }, { timeout: 10_000 });
     expect(document.documentElement.getAttribute('dir')).toBe('rtl');
 
     const sidebar = container.querySelector('#admin-shell-sidebar');

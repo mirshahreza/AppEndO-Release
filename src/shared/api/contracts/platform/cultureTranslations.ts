@@ -47,9 +47,10 @@ export type PlatformCultureTranslationBundleResponse = {
   success: true;
   bundleId: string;
   revision: number;
+  /** Complete: every built-in and package key, with the master (us) text where the culture has none. */
   bundle: Record<string, string>;
-  /** Server already merged the master (us) bundle under this culture. */
-  fallbackMerged?: boolean;
+  /** Installed packages' translations tag this bundle was built with; same value as in boot. */
+  packagesTag?: string;
 };
 
 export type PlatformCultureTranslationsResponse = {

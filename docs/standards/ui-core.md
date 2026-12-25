@@ -264,7 +264,10 @@ Canonical visual contract: [`ui-route-loading.md`](./ui-route-loading.md) (**por
 - `variant="embedded"` for lazy pages inside a mounted shell.
 - In-shell nav: `useShellNavigate` marks pending on click so `ShellRouteEnter` covers the content host immediately (same embedded `AppRouteLoading`), then keeps the cover until formatted reveal. Do not wait for the route to commit. Same-path soft-nav skips the cover.
 - First paint: `#app-boot-splash` in `index.html` with theme CSS vars; hydrate `localStorage` `appendo-accent-css-v3` in `<head>`.
-- Keep splash until `ShellFormattedReveal` `onRevealed`. Wrap chrome in `ShellChromeEnter`, outlet in `ShellRouteEnter`. Atmosphere lives **inside** the cover, not as a sibling.
+- Keep splash until `ShellFormattedReveal` `onRevealed`. While the splash is up, the cover under it is dropped without a crossfade (`isHiddenByOuterCover`): nobody sees it, and it only delays the page. Wrap chrome in `ShellChromeEnter`, outlet in `ShellRouteEnter`. Atmosphere lives **inside** the cover, not as a sibling.
+- Reveal timing: the cover lifts after 40 ms without new DOM when no read is running (`src/shared/api/pendingReads.ts` counts them), after 140 ms while one is; the crossfade takes 180 ms. A request outside `apiFetch` is not counted.
+- Shells, pages and the providers around them load through `lazyComponent` under a `LazyBoundary` (`src/components/lazyComponent.tsx`), not `React.lazy`: React holds a Suspense result back until 300 ms after the last fallback, once per nested step. Never pass the children as the fallback of a lazy provider: the page is built, thrown away and built again. `React.lazy` stays right for a dialog opened by a click.
+- A dialog on the dashboard or in the shell loads when it opens, and shell and dashboard code imports from the component file, not from `shared/ui/index.ts`: that index brings the form kit and the rich-text editor.
 - Respect `prefers-reduced-motion`.
 
 ## Toasts

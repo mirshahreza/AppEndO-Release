@@ -12,6 +12,8 @@ import {
   platformUiBuildForceRequested,
   platformUiDistReuseBlocker,
   readPlatformUiBuildStamp,
+  recompressReusedDist,
+  requestedPrecompress,
   writePlatformUiBuildStamp,
 } from './release-cut/platformUiBuild';
 
@@ -111,7 +113,8 @@ export async function runBuildApp(
   const plan = planBuildApp(repoRoot, argv, env);
   if (plan.action === 'reuse-ui') {
     console.log(`[build-app] Reusing client dist (${plan.reason}); rebuilding server bundle only.`);
-    await runServerBundle();
+    const [recompressed] = await Promise.all([recompressReusedDist(repoRoot, env), runServerBundle()]);
+    if (recompressed) console.log('[build-app] The reused client carried fast CI compression; compressed it again in full.');
     nodeWithTsx('scripts/write-package-ui-internal-exports.ts');
     return;
   }
@@ -123,6 +126,7 @@ export async function runBuildApp(
   const currentHash = hashPlatformUiInputs(repoRoot);
   writePlatformUiBuildStamp(repoRoot, currentHash);
   await runPostViteArtifacts();
+  writePlatformUiBuildStamp(repoRoot, currentHash, requestedPrecompress(env));
   nodeWithTsx('scripts/write-package-ui-internal-exports.ts');
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { AuthUserLike } from '../../app/guards/roleAccess';
 import { useOptionalPortal } from '../../app/platform/PortalContext';
 import { useOptionalCulture } from '../../core/culture/CultureContext';
@@ -6,7 +6,6 @@ import { usePlatformConfig } from '../../app/platform/PlatformConfigProvider';
 import { useOptionalPlatformMount } from '../../app/platform/PlatformMountContext';
 import { resolveRegistryShellForPortal } from '../../app/platform/platformConfigHelpers';
 import { STUDIO_MOUNT_ID, STUDIO_PORTAL_SEGMENT } from '../../shared/api/contracts/platform/mountConstants';
-import { loadNavigationIconPack } from '../../shared/lib/navigationIcons/navigationIconPacks';
 import { filterAdminShellNavByViewport } from '../../shared/lib/filterAdminShellNavByViewport';
 import { useViewportTier } from '../../shared/lib/useViewportTier';
 import { buildAdminShellNav } from './buildAdminShellNav';
@@ -22,10 +21,6 @@ export function useAdminShellNav(currentUser: AuthUserLike): AdminShellNavGroup[
   const culture = useOptionalCulture();
   const application = useOptionalPortal();
   const shell = application ? resolveRegistryShellForPortal(config, application) : undefined;
-
-  useEffect(() => {
-    void loadNavigationIconPack('lucide');
-  }, []);
 
   return useMemo(() => {
     const nav = buildAdminShellNav({

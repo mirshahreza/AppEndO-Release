@@ -483,6 +483,7 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
               const isClickable = !isDisabled && !isBusy && (canActivateStep?.(index) ?? true);
               const StepIcon = stepDef.icon;
               const isPassed = !isDisabled && index < step;
+              const StepMarkerIcon = isPassed ? Check : StepIcon;
               const tabState = isDisabled
                 ? 'disabled'
                 : isActive ? 'selected' : isPassed ? 'unselected' : 'upcoming';
@@ -508,8 +509,8 @@ export const StepWizardShell: React.FC<StepWizardShellProps> = ({
                         ? <Check className={showStepLabels ? 'size-2.5' : 'size-4'} strokeWidth={3} aria-hidden />
                         : (index + 1).toLocaleString(locale)}
                     </span>
-                  ) : StepIcon ? (
-                    <StepIcon
+                  ) : StepMarkerIcon ? (
+                    <StepMarkerIcon
                       className={cn('size-4 shrink-0', tabLook.iconClassName)}
                       aria-hidden
                     />

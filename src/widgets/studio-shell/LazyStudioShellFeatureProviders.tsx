@@ -1,15 +1,15 @@
-import React, { Suspense } from 'react';
+import React from 'react';
+import { AppRouteLoading } from '../../components/AppRouteLoading';
+import { LazyBoundary, lazyComponent } from '../../components/lazyComponent';
 import type { StudioShellFeatureProvidersBundleProps } from './StudioShellFeatureProvidersBundle';
 
-const StudioShellFeatureProvidersBundle = React.lazy(() =>
-  import('./StudioShellFeatureProvidersBundle').then((module) => ({
-    default: module.StudioShellFeatureProvidersBundle,
-  })),
-);
+const StudioShellFeatureProvidersBundle = lazyComponent(() => (
+  import('./StudioShellFeatureProvidersBundle').then((module) => module.StudioShellFeatureProvidersBundle)
+));
 
 let studioShellFeatureProvidersPreload: Promise<unknown> | null = null;
 
-/** Overlap download with boot / shell chunk load so Suspense rarely blocks chrome. */
+/** The shell loaders wait for this chunk too (`resolvers.ts`), so the loader below rarely shows. */
 export function preloadStudioShellFeatureProviders(): Promise<unknown> {
   if (!studioShellFeatureProvidersPreload) {
     studioShellFeatureProvidersPreload = import('./StudioShellFeatureProvidersBundle');
@@ -21,8 +21,8 @@ export function LazyStudioShellFeatureProviders(
   props: StudioShellFeatureProvidersBundleProps,
 ): React.ReactElement {
   return (
-    <Suspense fallback={props.children}>
+    <LazyBoundary fallback={<AppRouteLoading />}>
       <StudioShellFeatureProvidersBundle {...props} />
-    </Suspense>
+    </LazyBoundary>
   );
 }

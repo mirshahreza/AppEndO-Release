@@ -20,7 +20,6 @@ export type NonOperationRoute = {
 
 export const NON_OPERATION_ROUTES: readonly NonOperationRoute[] = [
   // App shell plumbing.
-  { method: '*', path: '/api/boot/*', reason: 'plumbing', note: 'Shell boot payload.' },
   { method: 'GET', path: '/api/boot', reason: 'plumbing', note: 'Shell boot payload.' },
   { method: 'GET', path: '/api/ready', reason: 'plumbing', note: 'Health check.' },
   { method: 'GET', path: '/api/slots', reason: 'plumbing', note: 'Shell layout slots.' },

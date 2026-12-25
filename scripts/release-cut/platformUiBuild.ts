@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { precompressDistAssets, precompressFastRequested } from '../precompress-dist-assets';
 
 /**
  * P6 client build reuse. Vite runs only when UI inputs change or --force-ui-build is set.
@@ -41,6 +42,8 @@ const SKIP_DIR_NAMES = new Set([
 export type PlatformUiBuildStamp = {
   schema: 1;
   hash: string;
+  /** How the `.br` / `.gz` files next to the client chunks were made. Absent: unknown. */
+  precompress?: 'fast' | 'full';
 };
 
 export type PlatformUiBuildDecision = {
@@ -141,10 +144,42 @@ export function readPlatformUiBuildStamp(repoRoot: string): PlatformUiBuildStamp
   }
 }
 
-export function writePlatformUiBuildStamp(repoRoot: string, hash: string): void {
+/** The kind of compression this environment asks for (`APPENDO_PRECOMPRESS_FAST=1` is the CI mode). */
+export function requestedPrecompress(env: NodeJS.ProcessEnv = process.env): 'fast' | 'full' {
+  return precompressFastRequested(env) ? 'fast' : 'full';
+}
+
+/**
+ * A reused client build may carry the weaker CI compression, and users would download those larger
+ * files. True when this run asks for full compression and the files are not known to have it.
+ */
+export function reusedDistNeedsRecompress(
+  stamp: PlatformUiBuildStamp | null,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return requestedPrecompress(env) === 'full' && stamp?.precompress !== 'full';
+}
+
+/** Rewrites the compressed files of a reused client build when they are weaker than asked for. */
+export async function recompressReusedDist(
+  repoRoot: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<boolean> {
+  const stamp = readPlatformUiBuildStamp(repoRoot);
+  if (!stamp || !reusedDistNeedsRecompress(stamp, env)) return false;
+  await precompressDistAssets(repoRoot, undefined, env);
+  writePlatformUiBuildStamp(repoRoot, stamp.hash, 'full');
+  return true;
+}
+
+export function writePlatformUiBuildStamp(
+  repoRoot: string,
+  hash: string,
+  precompress?: 'fast' | 'full',
+): void {
   const stampPath = platformUiBuildStampPath(repoRoot);
   fs.mkdirSync(path.dirname(stampPath), { recursive: true });
-  const stamp: PlatformUiBuildStamp = { schema: 1, hash };
+  const stamp: PlatformUiBuildStamp = { schema: 1, hash, ...(precompress ? { precompress } : {}) };
   fs.writeFileSync(stampPath, `${JSON.stringify(stamp)}\n`, 'utf8');
 }
 

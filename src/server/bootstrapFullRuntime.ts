@@ -158,6 +158,7 @@ import { loadConfigurableProfileFields } from './services/attributes/profileFiel
 import { readPgPoolConfigFromSettings } from './setup/installDatabase';
 import { resolveActiveNodeCapabilities, resolveActiveNodeName, type NodeCapability } from '../shared/nodeCapabilities';
 import { createNodeCapabilityMiddleware } from './middleware/nodeCapability.middleware';
+import { pruneNodeRoutes } from './utils/pruneNodeRoutes';
 import { mountReadyRoute } from './routes/ready.routes';
 import { runDeferredServerRuntimeWarmup, runDeferredServerRuntimeWarmupSafe } from './deferredServerRuntimeWarmup';
 export type { FullServerRuntime } from './serverBootstrapInitialize';
@@ -443,6 +444,10 @@ export async function mountFullServerRoutes(
     res.status(404).json({ success: false, error: 'API route not found.' });
   });
 
+  const leftOut = pruneNodeRoutes(parentApp, capabilities);
+  if (leftOut > 0) {
+    console.log(`[AppEndO] This node (${capabilities.join(', ')}) leaves out ${leftOut} API routes`);
+  }
   registerRouteDiscoveryApp(parentApp);
 }
 

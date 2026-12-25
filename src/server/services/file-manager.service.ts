@@ -22,6 +22,7 @@ import type {
 } from '../../shared/api/contracts/file-manager/types';
 import { buildFileManagerArchiveBuffer } from '../domain/file-manager/buildArchive';
 import { listFileManagerStorageRoots } from '../domain/file-manager/fileManagerStorageRootService';
+import { activeNodeHasFeature } from './node/activeNode';
 import { searchFileManagerEntries } from '../domain/file-manager/searchEntries';
 import { FILE_MANAGER_DESTINATION_EXISTS_ERROR } from '../../shared/api/contracts/file-manager/types';
 import {
@@ -153,6 +154,7 @@ export class FileManagerService {
         workspaceDir: FILE_MANAGER_WORKSPACE_DIR,
         workspaceExists: await pathExists(workspaceAbsolutePath),
         projectRootLabel: path.basename(repoRoot) || repoRoot,
+        projectScopeAvailable: activeNodeHasFeature('development'),
         storageRoots: await listFileManagerStorageRoots(),
       },
     };

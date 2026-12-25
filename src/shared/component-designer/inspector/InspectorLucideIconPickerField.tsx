@@ -6,7 +6,7 @@ import {
   formatNavigationIconRef,
   parseNavigationIconRef,
 } from '../../lib/navigationIcons/navigationIconRef';
-import { resolveDesignerGridActionIcon } from '../../../domain/component-designer/designerGridActionColumns';
+import { resolveDesignerGridActionIcon } from '../../../domain/component-designer/designerGridActionIcon';
 import { AppButton } from '../../ui/AppButton';
 import { NavigationIconPickerDialog } from '../../ui/NavigationIconPickerDialog';
 import {

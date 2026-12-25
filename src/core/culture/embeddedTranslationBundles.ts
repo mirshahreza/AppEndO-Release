@@ -1,17 +1,8 @@
-import { BUILTIN_CULTURE_PACK_IDS } from '../../shared/api/contracts/platform/cultures';
 import { MASTER_TRANSLATION_BUNDLE_ID } from '../../shared/api/contracts/platform/cultureTranslations';
 import { createTranslationRuntime } from './TranslationRuntime';
-import { BUILTIN_TRANSLATION_MASTER_EN } from './translations/masterEn';
+import { loadEnglishCatalog, readEnglishCatalog } from './englishCatalog';
 
 type PackageCultureMerge = (bundleId: string, base: Record<string, string>) => Record<string, string>;
-
-/**
- * Built-in English catalog shipped with the login/shell chunk.
- * Product package strings load from `packageCultureOverlays` on demand.
- */
-export const EMBEDDED_ENGLISH_BUNDLE: Readonly<Record<string, string>> = {
-  ...BUILTIN_TRANSLATION_MASTER_EN,
-};
 
 let loadedPackageCultureMerge: PackageCultureMerge | null = null;
 let packageCultureOverlayPromise: Promise<PackageCultureMerge> | null = null;
@@ -47,7 +38,7 @@ const mergeEmbeddedPackageCultureOverlay = async (
 };
 
 const embeddedCultureBundleLoaders: Record<string, () => Promise<Record<string, string>>> = {
-  us: async () => mergeEmbeddedPackageCultureOverlay('us', { ...EMBEDDED_ENGLISH_BUNDLE }),
+  us: async () => mergeEmbeddedPackageCultureOverlay('us', { ...await loadEnglishCatalog() }),
   ir: async () => {
     const module = await import('../system-extensions/culture-packs/ir/bundle.ts');
     return mergeEmbeddedPackageCultureOverlay('ir', { ...module.default });
@@ -59,7 +50,7 @@ const embeddedCultureBundleLoaders: Record<string, () => Promise<Record<string, 
 };
 
 export function lookupEmbeddedEnglish(key: string): string {
-  const value = EMBEDDED_ENGLISH_BUNDLE[key];
+  const value = readEnglishCatalog()[key];
   return value != null && value !== '' ? value : key;
 }
 
@@ -70,24 +61,15 @@ export async function loadEmbeddedCultureBundle(bundleId: string): Promise<Recor
     return loader();
   }
 
-  if ((BUILTIN_CULTURE_PACK_IDS as readonly string[]).includes(normalized)) {
-    return { ...EMBEDDED_ENGLISH_BUNDLE };
-  }
-
-  return { ...EMBEDDED_ENGLISH_BUNDLE };
+  return { ...await loadEnglishCatalog() };
 }
 
-export function createEmbeddedEnglishTranslationRuntime() {
-  const bundle = { ...EMBEDDED_ENGLISH_BUNDLE };
-  return createTranslationRuntime(bundle, bundle);
-}
-
-/** Sync bundle for public routes — merges shipped culture overlay before async pack load. */
+/** Sync bundle for public routes, from the texts that are already here, before the async pack load. */
 export function createEmbeddedPublicCultureTranslationRuntime(cultureId: string) {
   const normalized = cultureId.trim() || MASTER_TRANSLATION_BUNDLE_ID;
-  const bundle = mergePackageCultureOverlay(normalized, { ...EMBEDDED_ENGLISH_BUNDLE });
+  const bundle = mergePackageCultureOverlay(normalized, { ...readEnglishCatalog() });
   const fallback = normalized === MASTER_TRANSLATION_BUNDLE_ID
     ? bundle
-    : { ...EMBEDDED_ENGLISH_BUNDLE };
+    : { ...readEnglishCatalog() };
   return createTranslationRuntime(bundle, fallback);
 }

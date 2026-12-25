@@ -115,14 +115,16 @@ export function buildPwaBannerText(config: PwaSettings, t: TranslationFn, appNam
 export async function loadPwaBannerTranslation(brandPathname: string): Promise<TranslationFn> {
   const [
     { resolveCultureFromPathname },
-    { loadEmbeddedCultureBundle, EMBEDDED_ENGLISH_BUNDLE },
+    { loadEmbeddedCultureBundle },
+    { loadEnglishCatalog },
     { createTranslationRuntime },
   ] = await Promise.all([
     import('../core/culture/CultureUrlResolver'),
     import('../core/culture/embeddedTranslationBundles'),
+    import('../core/culture/englishCatalog'),
     import('../core/culture/TranslationRuntime'),
   ]);
   const cultureId = resolveCultureFromPathname(brandPathname).cultureId?.trim() || 'us';
   const bundle = await loadEmbeddedCultureBundle(cultureId);
-  return createTranslationRuntime(bundle, { ...EMBEDDED_ENGLISH_BUNDLE }).t;
+  return createTranslationRuntime(bundle, { ...await loadEnglishCatalog() }).t;
 }

@@ -1,5 +1,12 @@
+import { LUCIDE_MENU_ICONS } from './packs/lucideMenuIcons';
+import { TABLER_MENU_ICONS } from './packs/tablerMenuIcons.js';
 import { isNavigationIconPackId, parseNavigationIconRef } from './navigationIconRef';
-import type { NavigationIconPackId, NavigationIconPackMeta, NavigationIconPackModule } from './types';
+import type {
+  NavigationIconComponent,
+  NavigationIconPackId,
+  NavigationIconPackMeta,
+  NavigationIconPackModule,
+} from './types';
 
 export const NAVIGATION_ICON_PACKS: NavigationIconPackMeta[] = [
   { id: 'lucide', label: 'Lucide' },
@@ -44,14 +51,14 @@ const packLoaders: Record<NavigationIconPackId, PackLoader> = {
   },
 };
 
+/** Icons of the built-in menus, drawn without loading their pack. */
+const MENU_ICONS: Partial<Record<NavigationIconPackId, Readonly<Record<string, NavigationIconComponent>>>> = {
+  lucide: LUCIDE_MENU_ICONS,
+  tabler: TABLER_MENU_ICONS,
+};
+
 const packCache = new Map<NavigationIconPackId, NavigationIconPackModule>();
 const packLoadPromises = new Map<NavigationIconPackId, Promise<NavigationIconPackModule>>();
-
-export function getCachedNavigationIconPack(
-  packId: NavigationIconPackId,
-): NavigationIconPackModule | null {
-  return packCache.get(packId) ?? null;
-}
 
 export async function loadNavigationIconPack(
   packId: NavigationIconPackId,
@@ -89,5 +96,8 @@ export function resolveNavigationIconFromCache(
     return null;
   }
 
-  return packCache.get(parsed.packId)?.map[parsed.iconName] ?? null;
+  const menuIcons = MENU_ICONS[parsed.packId];
+  return packCache.get(parsed.packId)?.map[parsed.iconName]
+    ?? (menuIcons && Object.hasOwn(menuIcons, parsed.iconName) ? menuIcons[parsed.iconName] : null)
+    ?? null;
 }

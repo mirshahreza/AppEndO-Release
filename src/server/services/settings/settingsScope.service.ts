@@ -46,12 +46,15 @@ export const mergeNodeSettings = (
   settingsPath: string,
   patch: Partial<NodeSettingsSnapshot>,
 ): NodeSettingsSnapshot => {
+  // What a node offers is decided on the server itself, so a stolen admin account cannot open it (#316).
+  if (patch.capabilities !== undefined) {
+    throw new HttpError(403, 'Node capabilities change on the server: runtime.capabilities in settings.json or APPENDO_NODE_CAPABILITIES, then a restart.');
+  }
   const settings = readSettingsObject(settingsPath);
   const runtime = readRuntimeSettings(settingsPath);
   const nextRuntime = {
     ...runtime,
     ...(patch.nodeName !== undefined ? { nodeName: patch.nodeName.trim() || runtime.nodeName } : {}),
-    ...(patch.capabilities !== undefined ? { capabilities: patch.capabilities } : {}),
     ...(patch.port !== undefined ? { port: patch.port } : {}),
     ...(patch.logLevel !== undefined ? { logLevel: patch.logLevel } : {}),
     ...(patch.disableHmr !== undefined ? { disableHmr: patch.disableHmr } : {}),

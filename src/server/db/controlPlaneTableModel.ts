@@ -1,6 +1,7 @@
 import {
   fn,
   literal,
+  UniqueConstraintError,
   type Attributes,
   type CreationAttributes,
   type FindOptions,
@@ -35,6 +36,10 @@ export const defineControlPlaneTableModel = <M extends Model>(
  *
  * Looks the row up first instead of trusting the update's affected-row count, which MySQL reports
  * as 0 when the values did not change.
+ *
+ * When another request creates the same row between the lookup and the insert, the insert breaks the
+ * unique key and the row is updated instead. Inside a transaction the error is thrown: the failed
+ * insert may have ended that transaction, so only its owner can retry.
  */
 export const updateOrCreateRow = async <M extends Model>(
   model: ModelStatic<M>,
@@ -48,8 +53,16 @@ export const updateOrCreateRow = async <M extends Model>(
     await model.update(update as never, { where: where as WhereOptions, transaction });
     return 'updated';
   }
-  await model.create({ ...where, ...create } as never, { transaction });
-  return 'created';
+  try {
+    await model.create({ ...where, ...create } as never, { transaction });
+    return 'created';
+  } catch (error) {
+    if (transaction || !(error instanceof UniqueConstraintError)) throw error;
+    const [updated] = await model.update(update as never, { where: where as WhereOptions });
+    // No row under `where`: the insert broke another unique key, so this is not the same row.
+    if (updated === 0 && !(await model.findOne({ where: where as WhereOptions, raw: true }))) throw error;
+    return 'updated';
+  }
 };
 
 /** Insert one row and return it as a plain object, column defaults included. */

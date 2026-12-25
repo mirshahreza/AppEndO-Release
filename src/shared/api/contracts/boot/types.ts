@@ -7,6 +7,7 @@ import type { PwaSettings } from '../settings/pwa';
 import type { FeedbackBootPolicy } from '../feedback/types';
 import type { PlatformRouteLoadingConfig } from '../routeLoading/schema';
 import type { PlatformStudioToolsConfig } from '../studioTools/config';
+import type { NodeFeature } from '../../../nodeFeatures';
 import type {
   PackagePersonalShortcut,
   PackagePublicPage,
@@ -16,10 +17,8 @@ export type AppBootResponse = {
   success: true;
   /** Set when the caller has no session. `runtimeConfig` lists are empty. */
   anonymous?: boolean;
-  /** Role-filtered config document version. Present on authenticated boot heads. */
-  configVersion?: string;
   roleKey?: string;
-  /** Signed-in user id. Part of the config cache key so users do not share a document. */
+  /** Signed-in user id. */
   sessionUserId?: number | string;
   runtimeConfig: PlatformRuntimeConfig;
   cultures: PlatformCulturesResponse;
@@ -36,4 +35,6 @@ export type AppBootResponse = {
   feedbackPolicy: FeedbackBootPolicy;
   routeLoading: PlatformRouteLoadingConfig;
   studioTools: PlatformStudioToolsConfig;
+  /** What the node that answered offers (#316). */
+  nodeFeatures: NodeFeature[];
 };

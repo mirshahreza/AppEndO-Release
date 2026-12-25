@@ -14,7 +14,10 @@ export type StepWizardTabColorCustom = {
 /** Step-tab tint. A custom color is any CSS color: hex, `var(--…)`, `rgb(…)`. Default `theme` follows the active accent. */
 export type StepWizardTabColor = StepWizardTabColorPreset | StepWizardTabColorCustom;
 
-/** `unselected` is a step already passed; `upcoming` is one still ahead, in neutral ink. */
+/**
+ * Only `selected` is filled, so it always reads as the current step. `unselected` is a step already
+ * passed (tinted ink, no fill); `upcoming` is one still ahead, in neutral ink.
+ */
 export type StepWizardTabState = 'selected' | 'unselected' | 'upcoming' | 'disabled';
 
 type TabCssVars = CSSProperties & {
@@ -44,16 +47,19 @@ export const resolveStepWizardTabColorMode = (
   return 'custom';
 };
 
+/** Bar under the current step, in the cell's own ink, so the state does not rest on the fill alone. */
+const SELECTED_BAR_CLASS = 'relative after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-current after:content-[""]';
+
 const GRAY_DISABLED = { cell: 'bg-slate-50/90 text-slate-400', icon: 'text-slate-300' };
 const GRAY_SELECTED = { cell: 'bg-slate-200/90 text-slate-900', icon: 'text-slate-800' };
 const GRAY_UNSELECTED = { cell: 'text-text-nav', icon: 'text-text-nav-icon' };
 
 const THEME_SELECTED = {
-  cell: `bg-[color:var(--app-accent-subtle)] ${STEP_WIZARD_HEADER_TITLE_INK_CLASS}`,
+  cell: `bg-[color:color-mix(in_srgb,var(--app-accent-500)_18%,var(--color-white))] ${STEP_WIZARD_HEADER_TITLE_INK_CLASS}`,
   icon: STEP_WIZARD_HEADER_TITLE_INK_CLASS,
 };
 const THEME_UNSELECTED = {
-  cell: `bg-[color:color-mix(in_srgb,var(--app-accent-500)_10%,var(--color-white))] ${STEP_WIZARD_HEADER_TITLE_INK_CLASS}`,
+  cell: STEP_WIZARD_HEADER_TITLE_INK_CLASS,
   icon: STEP_WIZARD_HEADER_TITLE_INK_CLASS,
 };
 
@@ -94,7 +100,12 @@ export const resolveStepWizardTabAppearance = (
         ? GRAY_SELECTED
         : GRAY_UNSELECTED;
     return {
-      className: cn(pair.cell, pointer, hoverable && 'hover:bg-slate-50/80'),
+      className: cn(
+        pair.cell,
+        state === 'selected' && SELECTED_BAR_CLASS,
+        pointer,
+        hoverable && 'hover:bg-slate-50/80',
+      ),
       iconClassName: pair.icon,
     };
   }
@@ -107,8 +118,9 @@ export const resolveStepWizardTabAppearance = (
     return {
       className: cn(
         pair.cell,
+        state === 'selected' && SELECTED_BAR_CLASS,
         pointer,
-        hoverable && 'hover:bg-[color:color-mix(in_srgb,var(--app-accent-500)_16%,var(--color-white))]',
+        hoverable && 'hover:bg-[color:color-mix(in_srgb,var(--app-accent-500)_8%,var(--color-white))]',
       ),
       iconClassName: pair.icon,
     };
@@ -120,13 +132,14 @@ export const resolveStepWizardTabAppearance = (
 
   const custom = tabColor as StepWizardTabColorCustom;
   const hex = state === 'selected' ? custom.selected : custom.unselected;
-  const fill = customWash(hex, state === 'selected' ? 22 : 10);
-  const fillHover = customWash(hex, 16);
+  const fill = state === 'selected' ? customWash(hex, 22) : 'transparent';
+  const fillHover = customWash(hex, 8);
   const ink = customInk(hex);
 
   return {
     className: cn(
       'bg-[var(--step-tab-fill)] text-[var(--step-tab-ink)]',
+      state === 'selected' && SELECTED_BAR_CLASS,
       pointer,
       hoverable && 'hover:bg-[var(--step-tab-fill-hover)]',
     ),

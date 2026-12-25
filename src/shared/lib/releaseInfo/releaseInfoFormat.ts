@@ -27,15 +27,16 @@ export function formatReleaseInfoClipboardText(
   info: ReleaseInfoPayload,
   options?: { verticalProductContext?: boolean },
 ): string {
-  const releaseLine = resolveDisplayedReleaseTag(info, options?.verticalProductContext === true);
+  const productContext = options?.verticalProductContext === true;
+  const releaseLine = resolveDisplayedReleaseTag(info, productContext);
   const lines = [
     `Release: ${releaseLine}`,
     // appendo-package:private-vertical:start
     `private-vertical package: v${info.verticalProductPackageVersion ?? ''}`,
     // appendo-package:private-vertical:end
-    `AppEndO Standards: v${info.standardsVersion ?? ''}`,
+    `${productContext ? 'Standards' : 'AppEndO Standards'}: v${info.standardsVersion ?? ''}`,
     `Build date: ${info.buildDateUtc ?? ''}`,
-    `Commit: ${shortCommitSha(info.commitSha)}`,
+    ...(productContext ? [] : [`Commit: ${shortCommitSha(info.commitSha)}`]),
   ];
   return lines.join('\n');
 }

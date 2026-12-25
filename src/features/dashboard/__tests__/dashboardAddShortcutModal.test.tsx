@@ -2,7 +2,7 @@
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DashboardMyShortcuts } from '../components/DashboardMyShortcuts';
 import type { DashboardShortcutTarget } from '../dashboardShortcutPicker';
 
@@ -77,19 +77,22 @@ vi.mock('../hooks/useDashboardShortcutTargets', () => ({
 }));
 
 describe('DashboardMyShortcuts add-link modal', () => {
+  // The dialog loads on demand; its first import is slow under the test runner.
+  beforeAll(() => import('../components/DashboardAddShortcutModal'), 30_000);
+
   afterEach(() => {
     cleanup();
     addHomeShortcut.mockClear();
   });
 
-  it('opens a maximized picker with page targets and a custom link entry', () => {
+  it('opens a maximized picker with page targets and a custom link entry', async () => {
     render(<DashboardMyShortcuts />);
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
 
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(dialog).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Custom link' }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: 'Workflows' })).toBeInTheDocument();
@@ -99,10 +102,10 @@ describe('DashboardMyShortcuts add-link modal', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
   });
 
-  it('lets the operator add a free-form Studio path or web address', () => {
+  it('lets the operator add a free-form Studio path or web address', async () => {
     render(<DashboardMyShortcuts />);
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Custom link' })[0]!);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Custom link' }))[0]!);
 
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'Docs' } });
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: 'https://example.com/docs' } });
@@ -116,10 +119,10 @@ describe('DashboardMyShortcuts add-link modal', () => {
     });
   });
 
-  it('lets the operator pick a page, attach a record key, and confirm', () => {
+  it('lets the operator pick a page, attach a record key, and confirm', async () => {
     render(<DashboardMyShortcuts />);
     fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Workflows' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Workflows' }));
 
     expect(screen.getByText('Record')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Record'), { target: { value: 'order-approval' } });

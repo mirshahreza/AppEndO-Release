@@ -10,6 +10,7 @@ import '@testing-library/jest-dom/vitest';
 import {
   applySpreadsheetGridLines,
   applySpreadsheetMinimumGrid,
+  completeSpreadsheetSelection,
   createDemoSpreadsheetSheets,
   isBrowserSpreadsheetAvailable,
   isSpreadsheetRtlRowGutter,
@@ -142,6 +143,14 @@ describe('UiSpreadsheet', () => {
     expect(isSpreadsheetScrollNearEnd(0, 200, 200)).toBe(false);
     expect(isSpreadsheetScrollNearEnd(700, 200, 800, 96)).toBe(true);
     expect(resolveSpreadsheetLastIndex(200)).toBe(199);
+  });
+
+  it('completes the first selection FortuneSheet makes without a range end', () => {
+    expect(completeSpreadsheetSelection({ row: [0], column: [0] })).toEqual({ row: [0, 0], column: [0, 0] });
+    expect(completeSpreadsheetSelection({ row: [0, undefined], column: [2, undefined] }))
+      .toEqual({ row: [0, 0], column: [2, 2] });
+    expect(completeSpreadsheetSelection({ row: [1, 3], column: [0, 2] })).toBeNull();
+    expect(completeSpreadsheetSelection(undefined)).toBeNull();
   });
 
   it('persists FortuneSheet data matrix as celldata', () => {

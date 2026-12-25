@@ -3,6 +3,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { isAdminUser, hasRequiredRole } from '../../../app/guards/roleAccess';
 import { useAppBootQuery } from '../../../shared/api/queries/boot';
 import {
+  limitStudioToolsToNode,
   normalizePlatformStudioToolsConfig,
   resolveVisibleStudioTools,
   type StudioToolsItemId,
@@ -13,10 +14,14 @@ export function useVisibleStudioTools(): StudioToolsItemId[] {
   const { currentUser } = useAuth();
   const roleAllowed = isAdminUser(currentUser) || hasRequiredRole(currentUser, ['DEVELOPER']);
   // Reads the boot payload the app already loaded; never fetches on its own.
-  const config = useAppBootQuery(false).data?.studioTools;
+  const boot = useAppBootQuery(false).data;
+  const config = boot?.studioTools;
+  const nodeFeatures = boot?.nodeFeatures;
   return useMemo(
-    () => (roleAllowed ? resolveVisibleStudioTools(normalizePlatformStudioToolsConfig(config)) : []),
-    [config, roleAllowed],
+    () => (roleAllowed
+      ? resolveVisibleStudioTools(limitStudioToolsToNode(normalizePlatformStudioToolsConfig(config), nodeFeatures))
+      : []),
+    [config, nodeFeatures, roleAllowed],
   );
 }
 

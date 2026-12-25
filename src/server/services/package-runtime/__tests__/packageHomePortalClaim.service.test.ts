@@ -121,7 +121,7 @@ describe('packageHomePortalClaim.service', () => {
     expect(shellStore.current?.redirectToSegment).toBe('studio');
   });
 
-  it('restores home-shell when uninstalling shop even without a claim sidecar', async () => {
+  it('leaves home-shell alone when the uninstalled package never claimed it', async () => {
     shellStore.current = {
       shellKey: HOME_SHELL_KEY,
       name: 'Home',
@@ -132,7 +132,7 @@ describe('packageHomePortalClaim.service', () => {
     };
     const { uninstallPackageHomePortalClaim } = await import('../packageHomePortalClaim.service');
     await uninstallPackageHomePortalClaim('shop');
-    expect(shellStore.current?.entryMode).toBe('redirect');
-    expect(shellStore.current?.redirectToSegment).toBe('studio');
+    expect(shellStore.current?.entryMode).toBe('shell');
+    expect(shellStore.current?.entry).toBe('designer:portal-layouts/site-shell');
   });
 });

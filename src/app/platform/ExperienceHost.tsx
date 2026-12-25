@@ -234,7 +234,7 @@ export const ExperienceHost: React.FC<ExperienceHostProps> = ({ mountId }) => {
   return (
     <MountAuthGate mount={activeMount}>
       <PlatformMountProvider mount={activeMount}>
-        <CultureProvider cultureId={cultureId} timezoneOverride={activeMount.timezoneOverride}>
+        <CultureProvider cultureId={cultureId} timezoneOverride={activeMount.timezoneOverride} fallback={<AppRouteLoading />}>
           <LazyExperienceMountRuntimeProviders includeVerticalMountHost={includeVerticalMountHost}>
             <ExperienceRoutes mount={activeMount} />
           </LazyExperienceMountRuntimeProviders>

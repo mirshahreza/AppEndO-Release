@@ -19,11 +19,11 @@ Edge model (table/view)
 
 This document defines the `flat-sql` provider (the original, v1 engine); four more server-side providers now share the same contract — see the **Providers** table below, which is the current, authoritative list (superseding any earlier "not v1" framing — `star-schema`, `olap-bridge`, `mongo-aggregation`, and `elasticsearch-aggregation` are all real, committed shards now, not hypotheticals). A **client-side** execution mode (fetch allowed raw rows, pivot in-browser via DuckDB-WASM) remains genuinely unscoped — see Later.
 
-`source.kind` on the request names which provider/compiler runs, so adding a provider never changes the `PivotSpec`/`PivotResult` contract itself.
+The published definition names which provider/compiler runs (`source.kind`), so adding a provider never changes the `PivotSpec`/`PivotResult` contract itself.
 
 ## Providers (all behind this one contract)
 
-Every provider below accepts the same `PivotSpec` and returns the same `PivotResult` — a widget never branches on which one it's talking to. `source.kind` names which compiler runs.
+Every provider below accepts the same `PivotSpec` and returns the same `PivotResult` — a widget never branches on which one it's talking to. `source.kind` names which compiler runs. It comes from the published definition only: a `source` in the caller's request is ignored (#327 Q7). `mongo-aggregation`, `elasticsearch-aggregation` and `olap-bridge` cannot apply a row filter, so a definition whose policy adds one is refused there with 403.
 
 | `source.kind` | Backing engine | Shard |
 |---|---|---|

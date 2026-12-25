@@ -2,6 +2,8 @@ import { createSsrfGuardedFetch, validateMcpRemoteUrl } from '../ai/mcp/mcpUrlGu
 import { fillOpenApiPathParams } from '../../../shared/lib/openApiConnectorSpec';
 import { HTTP_CONNECTION_VAULT_OWNER_TYPE, getHttpVaultSecret } from './httpConnectionVault';
 import type { HttpConnectionRecord } from './httpConnectionStore';
+import { readTextCapped } from '../../http/safeFetch';
+import { findOutsideBaseUrl } from '../../http/urlScope';
 
 const CALL_TIMEOUT_MS = 15000;
 const MAX_RESPONSE_BYTES = 200_000;
@@ -40,6 +42,10 @@ export async function callHttpConnection(
   const baseUrl = connection.baseUrl.replace(/\/+$/, '');
   const fullUrlString = `${baseUrl}${path.startsWith('/') ? '' : '/'}${path}`;
 
+  // Path parameters come from the caller; `..` must not leave the address the secret belongs to.
+  if (findOutsideBaseUrl(connection.baseUrl, fullUrlString)) {
+    throw new Error("The request address must stay under the connection's base URL.");
+  }
   const url = await validateMcpRemoteUrl(fullUrlString);
   if (input.query) {
     for (const [key, value] of Object.entries(input.query)) {
@@ -74,9 +80,7 @@ export async function callHttpConnection(
       signal: controller.signal,
     });
 
-    const rawText = await response.text();
-    const truncated = rawText.length > MAX_RESPONSE_BYTES;
-    const text = truncated ? rawText.slice(0, MAX_RESPONSE_BYTES) : rawText;
+    const { text, truncated } = await readTextCapped(response, MAX_RESPONSE_BYTES);
     let body: unknown = text;
     try {
       body = text ? JSON.parse(text) : null;

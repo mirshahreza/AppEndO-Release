@@ -38,6 +38,7 @@ const version = (value: string, extra: Record<string, unknown> = {}) => ({
 function catalogWith(versions: ReturnType<typeof version>[], extra: Partial<PackageCatalog> = {}): PackageCatalog {
   return {
     ...emptyPackageCatalog(),
+    publishedAt: new Date().toISOString(),
     sequence: 5,
     platform: { version: '0.0.52', releasedAt: at, url: 'https://example.test/r', security: false },
     packages: [{
@@ -125,6 +126,17 @@ describe('package updates', () => {
     const cache = path.join(root, 'catalog/cache.json');
     fs.writeFileSync(cache, fs.readFileSync(cache, 'utf8').replace('1.1.0', '1.9.0'));
     expect(readPackageUpdates(deps).packages).toEqual([]);
+  });
+
+  it('says that a valid but old catalog is old', async () => {
+    serve(catalogWith([version('1.1.0')], { publishedAt: new Date(Date.now() - 91 * 86_400_000).toISOString() }));
+    expect((await checkPackageUpdates(deps)).status).toBe('stale');
+    serve(catalogWith([version('1.1.0')], { publishedAt: new Date().toISOString() }));
+    expect((await checkPackageUpdates(deps)).status).toBe('ok');
+    const later = Date.now() + 15 * 86_400_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    expect(readPackageUpdates(deps).status).toBe('stale');
+    vi.restoreAllMocks();
   });
 
   it('asks for the two catalog files only and says nothing about this server', async () => {

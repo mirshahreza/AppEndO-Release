@@ -1,11 +1,11 @@
 import { Router, type Express } from 'express';
-import multer from 'multer';
 import { WorkflowWorkItemsController } from '../controllers/workflowWorkItems.controller';
 import { requireAuth, requireRole } from '../middleware/auth.middleware';
 import { createUserRateLimiter } from '../middleware/rateLimit';
 import { MAX_ATTACHMENT_SIZE_BYTES } from '../domain/workflow/workItemAttachmentRepository';
+import { uploadSingle } from '../utils/uploadStorage';
 
-const attachmentUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_ATTACHMENT_SIZE_BYTES } });
+const receiveAttachment = uploadSingle('file', { maxFileBytes: MAX_ATTACHMENT_SIZE_BYTES });
 
 /**
  * `WorkflowWorkItemService` transport (doc 02 section 13, doc 07 section 10). List/Get/Claim/
@@ -28,7 +28,7 @@ export const mountWorkflowWorkItemsRoutes = (app: Express): void => {
   router.get('/:workItemId/comments', authOnly, controller.listComments);
   router.post('/:workItemId/comments', authOnly, claimCompleteRateLimit, controller.createComment);
   router.get('/:workItemId/attachments', authOnly, controller.listAttachments);
-  router.post('/:workItemId/attachments', authOnly, claimCompleteRateLimit, attachmentUpload.single('file'), controller.uploadAttachment);
+  router.post('/:workItemId/attachments', authOnly, claimCompleteRateLimit, receiveAttachment, controller.uploadAttachment);
   router.get('/:workItemId/attachments/:attachmentId', authOnly, controller.downloadAttachment);
   router.delete('/:workItemId/attachments/:attachmentId', authOnly, claimCompleteRateLimit, controller.deleteAttachment);
   router.post('/:workItemId/claim', authOnly, claimCompleteRateLimit, controller.claim);

@@ -93,15 +93,29 @@ describe('IdentityProviderSettingsService', () => {
       kind: 'microsoft-oauth',
       label: 'Microsoft',
       redirectUri: 'http://localhost:3000/api/auth/oauth/microsoft-dev/callback',
-      issuerUrl: 'https://login.microsoftonline.com/common/v2.0',
+      issuerUrl: 'https://login.microsoftonline.com/tenant-1/v2.0',
     });
 
     const result = await service.testProvider('microsoft-dev');
     expect(result.body.success).toBe(true);
     expect(microsoftAdapter.testMicrosoftOAuthReachability).toHaveBeenCalledWith(
-      'https://login.microsoftonline.com/common/v2.0',
+      'https://login.microsoftonline.com/tenant-1/v2.0',
       'client-id',
     );
+  });
+
+  it('refuses a Microsoft issuer that is shared by every tenant (#327 L5)', async () => {
+    const service = createService();
+    for (const tenant of ['common', 'organizations', 'consumers']) {
+      await expect(service.createProvider({
+        ...baseProvider,
+        id: 'microsoft-shared',
+        kind: 'microsoft-oauth',
+        label: 'Microsoft',
+        redirectUri: 'http://localhost:3000/api/auth/oauth/microsoft-shared/callback',
+        issuerUrl: `https://login.microsoftonline.com/${tenant}/v2.0`,
+      })).rejects.toMatchObject({ statusCode: 400 });
+    }
   });
 
   it('returns failure message from reachability probe', async () => {

@@ -1,3 +1,5 @@
+import { notifyAccountChange } from '../auth/accountChangeNotice.service';
+import { assertPasswordPolicy } from '../auth/passwordPolicy';
 import { hashPassword } from '../../utils/bcryptAsync';
 import {
   findUserId,
@@ -29,7 +31,7 @@ import {
 } from '../../utils/profilePersonTypeGuard';
 import { normalizeRolesInput, toOptionalTrimmed } from '../../utils/usersHelpers';
 import { deleteUserWithData } from './deleteUserData.service';
-import { actorId } from './shared';
+import { actorId, assertActorMayGiveRoles, assertActorMayManage } from './shared';
 import { upsertUserProfile } from './userProfile.service';
 import { invalidateSessionContextIfProfileFieldsChanged } from '../attributes/profileInvalidation';
 import { invalidateSessionContext } from '../attributes/sessionContextCache';
@@ -108,6 +110,7 @@ export async function createUser(
   if (validation.invalid.length > 0) {
     throw new HttpError(400, `Invalid roles: ${validation.invalid.join(', ')}`);
   }
+  await assertActorMayGiveRoles(actor, normalizedRoles);
 
   const profile = normalizeProfilePayload(payload);
   assertPersonTypeCodeRequiredOnCreate(profile.personTypeCode);
@@ -116,6 +119,7 @@ export async function createUser(
 
   const resolvedUsername = (rawUsername || rawEmail?.split('@')[0] || '').trim().toLowerCase();
   const resolvedEmail = rawEmail || null;
+  assertPasswordPolicy(passwordText, { roles: normalizedRoles, username: resolvedUsername, email: resolvedEmail });
   const hash = await hashPassword(passwordText);
   const currentActorId = actorId(actor);
 
@@ -166,6 +170,10 @@ export async function updateUser(
   if (validation.invalid.length > 0) {
     throw new HttpError(400, `Invalid roles: ${validation.invalid.join(', ')}`);
   }
+  await assertActorMayManage(actor, userId, normalizedRoles);
+  if (passwordText) {
+    assertPasswordPolicy(passwordText, { roles: normalizedRoles, username: existing.username, email: existing.email });
+  }
 
   const profile = normalizeProfilePayload(payload);
   await assertPersonTypeCodeUnchanged(userId, profile.personTypeCode);
@@ -175,6 +183,9 @@ export async function updateUser(
   const nextEmail = Object.prototype.hasOwnProperty.call(payload, 'email') ? email : existing.email;
   const currentActorId = actorId(actor);
   await updateUserEmail(nextEmail, currentActorId, userId);
+  if ((nextEmail ?? '').toLowerCase() !== (existing.email ?? '').toLowerCase()) {
+    notifyAccountChange(userId, 'email-changed', { formerEmail: existing.email });
+  }
 
   if (roles !== undefined || role !== undefined) {
     await assignUserRoles(userId, normalizedRoles);
@@ -183,6 +194,7 @@ export async function updateUser(
   if (passwordText) {
     // #437 — a password set by someone else must be replaced at the user's next sign-in.
     await updateUserPasswordHash(await hashPassword(passwordText), userId, currentActorId !== userId);
+    notifyAccountChange(userId, 'password-changed');
   }
 
   await upsertUserProfile(userId, profile, currentActorId, { useNullFallbackForImages: true });
@@ -198,7 +210,7 @@ export async function updateUser(
   return { body: { success: true as const } };
 }
 
-export async function deleteUserRecord(userId: number) {
+export async function deleteUserRecord(actor: ActorContext, userId: number) {
   const existing = await findUserIdBuiltin(userId);
   if (!existing) {
     throw new HttpError(404, 'User not found.');
@@ -206,6 +218,7 @@ export async function deleteUserRecord(userId: number) {
   if (existing.is_builtin) {
     throw new HttpError(400, 'Built-in users cannot be deleted.');
   }
+  await assertActorMayManage(actor, userId);
 
   await deleteUserWithData(userId);
   const policy = await resolveFunctionChangeReason('DELETE', '/api/users/:id', USERS_PROFILE_CHANGE_REASON);
@@ -231,6 +244,7 @@ export async function updateUserProfileOnly(
   if (!existing) {
     throw new HttpError(404, 'User not found.');
   }
+  await assertActorMayManage(actor, userId);
   const before = await loadUserHistorySnapshot(userId);
 
   const profile = normalizeProfilePayload(payload);

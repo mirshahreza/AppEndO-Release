@@ -42,8 +42,8 @@
     ],
     "summary": "Scope memberships pivot"
   },
-  "publishedAt": "2026-11-13T03:46:01.585Z",
-  "version": 140,
+  "publishedAt": "2026-12-25T12:25:42.321Z",
+  "version": 141,
   "runtime": {
     "useGlobalConfig": true
   },

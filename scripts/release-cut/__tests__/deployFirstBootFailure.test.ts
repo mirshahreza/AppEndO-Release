@@ -46,7 +46,7 @@ describe('first boot failure', () => {
     process.env.APPENDO_DB_PASSWORD = 'secret';
     process.env.APPENDO_ADMIN_USERNAME = 'admin';
     process.env.APPENDO_ADMIN_EMAIL = 'admin@example.com';
-    process.env.APPENDO_ADMIN_PASSWORD = 'secret';
+    process.env.APPENDO_ADMIN_PASSWORD = 'first-boot-password';
 
     const failure = new Error("Package foundation seed failed: Invalid object name 'dbo.base_info_title_path'.");
     runDeployBootstrap.mockRejectedValue(failure);

@@ -3,7 +3,7 @@ import { createEdgeDbQueryExecutor } from '../../../core/database/EdgeDbRouter';
 import type { PackageManifest } from '../../../core/packages/PackageManifestValidator';
 import { isVerticalAppManifest } from '../../../core/packages/PackageManifestValidator';
 import { selectDbObjectsForRecordChoice } from '../../../core/packages/packageDbObjectInstallMode';
-import { openPackageFiles, type PackageFiles } from './packageFiles.service';
+import { openPackageFiles, PackageFileChangedError, type PackageFiles } from './packageFiles.service';
 import {
   PACKAGE_DB_BLOB_FILES_PREFIX,
   dialectFamilyFromDataSourceType,
@@ -80,14 +80,26 @@ function loadPackageBlobs(files: PackageFiles): Map<string, Buffer> {
   const blobs = new Map<string, Buffer>();
   for (const name of files.list()) {
     if (!name.startsWith(PACKAGE_DB_BLOB_FILES_PREFIX)) continue;
-    const data = files.readBuffer(name);
+    const data = files.readCheckedBuffer(name);
     if (data) blobs.set(name, data);
   }
   return blobs;
 }
 
+/** Why the package's scripts may not run at all: one of their files was changed. Asked before the first one runs. */
+function findChangedDbFile(files: PackageFiles, scripts: readonly string[]): string | null {
+  try {
+    [...scripts, PACKAGE_HID_REWRITE_ENTRY, ...files.list().filter((name) => name.startsWith(PACKAGE_DB_BLOB_FILES_PREFIX))]
+      .forEach((name) => files.readCheckedBuffer(name));
+    return null;
+  } catch (error: unknown) {
+    if (error instanceof PackageFileChangedError) return error.message;
+    throw error;
+  }
+}
+
 function loadHidRewriteIndex(files: PackageFiles): PackageHidRewriteIndex | null {
-  const raw = files.readText(PACKAGE_HID_REWRITE_ENTRY);
+  const raw = files.readCheckedText(PACKAGE_HID_REWRITE_ENTRY);
   if (!raw?.trim()) return null;
   try {
     return parsePackageHidRewriteIndex(raw);
@@ -339,6 +351,9 @@ export async function runPackageInstallDbScripts(
     return { ok: false, error: `Artifact for package "${packageId}"@${version} was not found.` };
   }
 
+  const changedFile = findChangedDbFile(packageFiles, steps.map((step) => step.script));
+  if (changedFile) return { ok: false, error: changedFile };
+
   const ledger = recordChoice.mode === 'update' ? readDbScriptLedger(packageId) ?? [] : [];
   const blobs = loadPackageBlobs(packageFiles);
   const hidMap = await planHidMapForDestination(loadHidRewriteIndex(packageFiles), dataSourceId);
@@ -347,7 +362,7 @@ export async function runPackageInstallDbScripts(
   const details: string[] = [];
 
   for (const step of steps) {
-    const sql = packageFiles.readText(step.script);
+    const sql = packageFiles.readCheckedText(step.script);
     if (!sql) {
       details.push(`${step.label} script "${step.script}" is missing from artifact.`);
       break;
@@ -401,6 +416,9 @@ export async function runPluginUninstallDbScripts(
     return { ok: false, error: `Artifact for package "${packageId}"@${version} was not found.` };
   }
 
+  const changedFile = findChangedDbFile(packageFiles, dbObjects.flatMap((item) => (item.uninstallScript ? [item.uninstallScript] : [])));
+  if (changedFile) return { ok: false, error: changedFile };
+
   const dataSourceId = resolveTargetDataSourceId(targetDataSource);
   const blobs = loadPackageBlobs(packageFiles);
   const hidMap = await planHidMapForDestination(loadHidRewriteIndex(packageFiles), dataSourceId);
@@ -410,7 +428,7 @@ export async function runPluginUninstallDbScripts(
   for (const obj of dbObjects) {
     if (!obj.uninstallScript) continue;
     const objDataSource = obj.targetDataSource?.trim() || dataSourceId;
-    const uninstallSql = packageFiles.readText(obj.uninstallScript);
+    const uninstallSql = packageFiles.readCheckedText(obj.uninstallScript);
     if (!uninstallSql) {
       details.push(`Uninstall script "${obj.uninstallScript}" is missing from artifact.`);
       continue;

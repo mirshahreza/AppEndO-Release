@@ -14,7 +14,7 @@ import {
 import { profileQueryKeys } from '../../shared/api/queries/profile';
 import { normalizeBaseInfoOptions, type BaseInfoOption } from '../../shared/api/queries/users';
 import { ProfileFieldsForm } from './ProfileFieldsForm';
-import { isPasswordStrong } from '../../shared/lib/passwordStrength';
+import { isPasswordLongEnough, passwordMinLengthFor } from '../../shared/api/contracts/auth/passwordPolicy';
 import {
   AppButton,
   AppToast,
@@ -403,12 +403,11 @@ export const ProfileChangePasswordModal: React.FC<ProfileChangePasswordModalProp
   onSubmit,
 }) => {
   const t = useCultureT();
-  const canSubmit = useMemo(
-    () => Boolean(currentPassword.trim())
-      && newPassword === confirmPassword
-      && isPasswordStrong(newPassword),
-    [confirmPassword, currentPassword, newPassword],
-  );
+  const { currentUser } = useAuth();
+  const minLength = passwordMinLengthFor(currentUser?.roles ?? []);
+  const canSubmit = Boolean(currentPassword.trim())
+    && newPassword === confirmPassword
+    && isPasswordLongEnough(newPassword, minLength);
 
   if (!open) return null;
 
@@ -480,7 +479,7 @@ export const ProfileChangePasswordModal: React.FC<ProfileChangePasswordModalProp
             ) : null}
           </div>
 
-          <PasswordStrengthHints password={newPassword} />
+          <PasswordStrengthHints password={newPassword} minLength={minLength} />
         </div>
 
         {error ? <p role="alert" className="mt-3 text-xs font-semibold text-rose-600"><bdi>{error}</bdi></p> : null}

@@ -125,6 +125,20 @@ export const writeUiContextChatSessionStore = (
   }
 };
 
+/** Sign-out: the next person at this browser must not find what the last one wrote. */
+export const clearUiContextChatSessionStores = (): void => {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    Object.keys(window.localStorage)
+      .filter((key) => key.startsWith(STORAGE_PREFIX))
+      .forEach((key) => window.localStorage.removeItem(key));
+  } catch {
+    // Private mode has no storage to clear.
+  }
+};
+
 const createSessionId = (): string => (
   `ucs-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 );

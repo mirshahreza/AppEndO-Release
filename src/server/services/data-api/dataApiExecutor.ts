@@ -1,5 +1,5 @@
 import { findModelDataSource } from '../../db/findModelDataSource';
-import { Op, QueryTypes, type Model, type ModelCtor, type WhereOptions } from 'sequelize';
+import { Op, QueryTypes, type Model, type ModelCtor, type Sequelize, type WhereOptions } from 'sequelize';
 import type {
   EdgeApiDefinition,
   EdgeApiOperation,
@@ -30,6 +30,8 @@ import {
 import { applyFieldEnrichments, resolveDataApiLang } from './dataApiFieldEnrichment';
 import { resolveDataApiListIncludeCount } from './dataApiListCount';
 import { applyDataApiAuditFields } from './dataApiAuditFields';
+import { assertDataApiWriteAllowed } from './dataApiProtectedTableWrites';
+import { pickReadableValues, pickWritableValues, resolveWritableFields } from './dataApiWriteFields';
 import { invalidateDataApiDefinitionCache } from './dataApiRuntimePolicy';
 import { loadAssociationContext } from './sequelize/associationRegistry';
 import {
@@ -353,9 +355,11 @@ export class DataApiExecutor {
     if (!operation || !operation.enabled) {
       throw new Error('Data API operation is not enabled.');
     }
+    assertDataApiWriteAllowed(model, operation);
 
     const { source, ModelCtor, associationDefs, modelGraph } = await this.resolveModelContext(model);
     const dialect = mapDataSourceTypeToSequelizeDialect(source.type);
+    const edgeSequelize = ModelCtor.sequelize as Sequelize;
     const query = context.query ?? {};
     const viewName = typeof query.view === 'string' ? query.view.trim() : undefined;
     const readableAttributes = resolveReadableAttributes(operation, model, viewName);
@@ -394,12 +398,13 @@ export class DataApiExecutor {
 
     const filterWhere = operation.query?.allowFilter === false
       ? {}
-      : buildWhereFromFilter(parseFilterQuery(query), allowedFilterFields, model.columns);
+      : buildWhereFromFilter(parseFilterQuery(query), allowedFilterFields, model.columns, edgeSequelize);
     const searchWhere = operation.query?.allowFilter === false
       ? {}
       : buildSearchWhere(
         parseSearchQuery(query),
         resolveSearchableFields(allowedFilterFields, model.columns, studioMeta.columnMeta),
+        edgeSequelize,
       );
     const listWhereFields: WhereField[] = operation.query?.allowFilter === false
       ? []
@@ -489,7 +494,7 @@ export class DataApiExecutor {
         attributes,
         operation.binaryPreview,
         readableAttributes,
-      ) as typeof attributes;
+      );
     }
     const vertical = getDataApiVerticalExtension();
     const queryLang = operation.query?.allowLangParam === false
@@ -571,6 +576,9 @@ export class DataApiExecutor {
     const denyAccess = (subjectId: string | null) => {
       emitDataApiAccessDenied(model, subjectId, context.req);
     };
+
+    const writableFields = resolveWritableFields(operation, model);
+    const allowAuditFields = context.source === 'workflow';
 
     const sharedHistoryTransaction = ModelCtor.sequelize === getControlPlaneSequelize();
 
@@ -690,6 +698,7 @@ export class DataApiExecutor {
           query,
           context.params,
           model.columns,
+          readableAttributes ?? [],
         );
         const row = await ModelCtor.findOne({
           where: mergeWhereAnd(lookupWhere, where),
@@ -711,8 +720,14 @@ export class DataApiExecutor {
           vertical.institutesLogo.stripPayload(normalizedPayload);
         }
         const payload = applyDataApiAuditFields(
-          normalizedPayload,
-          operation.fields?.write ?? model.columns.map((column) => column.field),
+          pickWritableValues({
+            payload: normalizedPayload,
+            writableFields,
+            model,
+            kind: 'create',
+            allowAuditFields,
+          }),
+          writableFields,
           'create',
           context.actorUserId,
         );
@@ -724,9 +739,10 @@ export class DataApiExecutor {
           if (vertical?.institutesLogo?.isModel(model)) {
             await vertical.institutesLogo.applyFromBody(createdId, rawWriteBody);
           }
+          const readable = pickReadableValues(plain, resolveReadableAttributes(operation, model) ?? [], model);
           const responseData = vertical?.institutesLogo?.isModel(model)
-            ? await vertical.institutesLogo.attachRow(plain)
-            : plain;
+            ? await vertical.institutesLogo.attachRow(readable)
+            : readable;
           return finishWrite({
             success: true,
             data: responseData,
@@ -746,8 +762,14 @@ export class DataApiExecutor {
           vertical.institutesLogo.stripPayload(normalizedPayload);
         }
         const payload = applyDataApiAuditFields(
-          normalizedPayload,
-          operation.fields?.write ?? model.columns.map((column) => column.field),
+          pickWritableValues({
+            payload: normalizedPayload,
+            writableFields,
+            model,
+            kind: operation.kind,
+            allowAuditFields,
+          }),
+          writableFields,
           operation.kind,
           context.actorUserId,
         );
@@ -774,7 +796,7 @@ export class DataApiExecutor {
               throw error;
             }
           }
-          await row.update(payload, transaction ? { transaction } : undefined);
+          await row.update(payload, { fields: Object.keys(payload), ...(transaction ? { transaction } : {}) });
           const plain = row.get({ plain: true }) as Record<string, unknown>;
           await emitHistory(operation.kind, before, plain, transaction);
           const instituteId = Number(plain.id ?? (pkWhere as Record<string, unknown>).id);
@@ -888,6 +910,7 @@ export class DataApiExecutor {
             parseFilterQuery(pivotFiltersToQuery(specFilters)),
             allowedFilterFields,
             model.columns,
+            sequelize,
           );
         const pivotPolicy = applyRecordPolicies({
           model,
@@ -922,6 +945,7 @@ export class DataApiExecutor {
           sequelize,
           dialect: dialect ?? 'sqlite',
           cubeAnnotation: cubeAnnotationFromStudioMeta(model.id),
+          hasRowFilter: pivotPolicy.enforced || Object.keys(definition.defaultWhere ?? {}).length > 0,
           noCache: Boolean(specBody.noCache) || query.noCache === '1' || query.noCache === true,
         });
       }

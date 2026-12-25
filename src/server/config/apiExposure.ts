@@ -25,6 +25,7 @@ export const API_RATE_LIMIT_GROUPS = [
   'auth-password',
   'auth-code',
   'auth-session',
+  'auth-refresh',
   'portal-lookup',
   'portal-signup',
   'portal-qr-export',
@@ -98,6 +99,8 @@ export const DEFAULT_API_RATE_LIMITS: Readonly<Record<ApiRateLimitGroup, ApiRate
   'auth-password': { limit: 5, windowSeconds: 900, mode: 'enforce' },
   'auth-code': { limit: 5, windowSeconds: 600, mode: 'enforce' },
   'auth-session': { limit: 120, windowSeconds: 60, mode: 'report' },
+  // Per IP, so it has room for many people behind one address; the route adds a limit per user (#327, L13).
+  'auth-refresh': { limit: 600, windowSeconds: 60, mode: 'enforce' },
   'portal-lookup': { limit: 10, windowSeconds: 60, mode: 'report' },
   'portal-signup': { limit: 20, windowSeconds: 600, mode: 'report' },
   // Member QR export (#360) was already enforced at 30/min per IP to slow member-id enumeration.
@@ -139,6 +142,7 @@ export const CORE_PUBLIC_API_RULES: readonly PublicApiRule[] = [
   { id: 'core.feedback-submit', methods: ['POST'], path: '/feedback', group: 'diagnostics', consumers: ['panel-login', 'portal'], note: 'Feedback without a session.' },
   { id: 'core.feedback-attachments', methods: ['POST'], path: '/feedback/attachments', group: 'diagnostics', consumers: ['panel-login', 'portal'], note: 'Feedback attachments without a session.' },
   { id: 'core.client-diagnostics', methods: ['POST'], path: '/client-diagnostics', group: 'diagnostics', consumers: ['panel-login', 'portal'], note: 'Freeze watchdog report. Reading the report (GET) is internal.' },
+  { id: 'core.csp-report', methods: ['POST'], path: '/csp-report', group: 'diagnostics', consumers: ['panel-login', 'portal', 'public-site'], note: 'Content-Security-Policy violation reports; the browser sends them without a session.' },
 
   // First-run install wizard (the router refuses once install is complete).
   { id: 'core.install', methods: '*', path: '/install/**', group: 'install', consumers: ['install-wizard'], note: 'Install wizard; local-only in the nginx snippet.' },
@@ -150,7 +154,7 @@ export const CORE_PUBLIC_API_RULES: readonly PublicApiRule[] = [
   { id: 'core.auth-verify-email', methods: ['GET', 'POST'], path: '/auth/verify-email', group: 'auth-code', consumers: ['panel-login'], note: 'Email verification link.' },
   { id: 'core.auth-forgot-password', methods: ['POST'], path: '/auth/forgot-password', group: 'auth-password', consumers: ['panel-login'], note: 'Sends a reset email or SMS.' },
   { id: 'core.auth-reset-password', methods: ['POST'], path: '/auth/reset-password', group: 'auth-password', consumers: ['panel-login'], note: 'Password reset.' },
-  { id: 'core.auth-refresh', methods: ['POST'], path: '/auth/refresh', group: 'auth-session', consumers: ['panel-login', 'portal', 'mobile-app'], note: 'Refresh-cookie rotation.' },
+  { id: 'core.auth-refresh', methods: ['POST'], path: '/auth/refresh', group: 'auth-refresh', consumers: ['panel-login', 'portal', 'mobile-app'], note: 'Refresh-cookie rotation.' },
   { id: 'core.auth-logout', methods: ['POST'], path: '/auth/logout', group: 'auth-session', consumers: ['panel-login', 'portal', 'mobile-app'], note: 'Logout (clears cookies).' },
   { id: 'core.auth-me', methods: ['GET'], path: '/auth/me', group: 'auth-session', consumers: ['panel-login', 'portal', 'mobile-app'], note: 'Current user; optional session.' },
   { id: 'core.auth-config', methods: ['GET'], path: '/auth/config', group: 'auth-session', consumers: ['panel-login'], note: 'Login page options.' },

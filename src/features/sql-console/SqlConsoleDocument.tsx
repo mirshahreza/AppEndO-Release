@@ -265,6 +265,7 @@ export const SqlConsoleDocument: React.FC<SqlConsoleDocumentProps> = ({
       {showAi && aiOpen ? (
         <SqlConsoleAiPanel
           dataSourceId={tab.dataSourceId}
+          dataSourceType={dataSourceType}
           sql={tab.sql}
           onRunSuggestedSql={onRunSuggestedSql}
         />

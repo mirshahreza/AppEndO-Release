@@ -3,6 +3,7 @@ import {
   AI_COST_TOP_RUNS,
   DEFAULT_AI_COST_CURRENCY,
   aiBudgetPeriodStart,
+  effectiveAiBudgetRules,
   hasAiModelPrice,
   matchingAiBudgetRules,
   normalizeAiBudgetRules,
@@ -126,7 +127,7 @@ export const createAiCostService = (deps: AiCostServiceDeps = defaultDeps()) => 
       groupAiUsage('kind', range.from, range.toExclusive, { userId }),
       deps.rolesOf(userId),
     ]);
-    const rules = matchingAiBudgetRules(settings?.budgets ?? [], userId, roles);
+    const rules = matchingAiBudgetRules(settings ? effectiveAiBudgetRules(settings) : [], userId, roles);
     const budgets = await Promise.all(rules.map(async (rule) => ({
       period: rule.period,
       scope: rule.scope,
@@ -147,7 +148,7 @@ export const createAiCostService = (deps: AiCostServiceDeps = defaultDeps()) => 
   },
 
   listBudgets(settingsPath: string): AiBudgetRule[] {
-    return getAiSettings(settingsPath).budgets ?? [];
+    return [...effectiveAiBudgetRules(getAiSettings(settingsPath))];
   },
 
   async replaceBudgets(settingsPath: string, payload: unknown): Promise<AiBudgetRule[]> {

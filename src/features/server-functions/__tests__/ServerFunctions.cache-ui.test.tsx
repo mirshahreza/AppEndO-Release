@@ -24,6 +24,7 @@ const testMount = {
 const FUNCTION_ID = 'custom.cacheable-list';
 
 vi.mock('@monaco-editor/react', () => ({
+  loader: { config: () => undefined },
   default: ({ value, onChange }: { value?: string; onChange?: (value: string) => void }) => (
     <textarea
       data-testid="mock-monaco"

@@ -5,6 +5,7 @@ import {
   applyProfileImageBytesToCreateValues,
   applyProfileImageBytesToUpdateValues,
 } from '../../utils/profileImageBytes';
+import { detectRasterImageMime, reencodeProfileImages } from '../../utils/rasterImage';
 import { getUserModel, getUserProfileModel, type UserProfileAttributes } from './userSequelizeModels';
 
 const findProfile = <K extends keyof UserProfileAttributes>(userId: number, attributes: K[]) =>
@@ -20,6 +21,11 @@ const findUser = (userId: number) =>
     where: { id: toDbBigint(userId) },
     raw: true,
   });
+
+const withImageSize = <T extends { profileImageSize: number | null | undefined }>(
+  profile: T,
+  body: Buffer | null | undefined,
+): T => (body ? { ...profile, profileImageSize: body.length } : profile);
 
 export type ProfileColumnPatch = Partial<Record<string, string | null | undefined>>;
 
@@ -101,15 +107,13 @@ export async function getUserProfileAvatarListMeta(userId: number) {
 }
 
 export async function getUserProfileAvatarXs(userId: number) {
-  const row = await findProfile(userId, ['profileImageBodyXs', 'profileImageBody', 'profileImageMime']);
-  const body = row?.profileImageBodyXs ?? row?.profileImageBody;
-  if (!body) {
+  const row = await findProfile(userId, ['profileImageBodyXs', 'profileImageBody']);
+  const stored = row?.profileImageBodyXs ?? row?.profileImageBody;
+  if (!stored) {
     return null;
   }
-  return {
-    body,
-    mime: row?.profileImageMime ?? 'image/jpeg',
-  };
+  const body = Buffer.isBuffer(stored) ? stored : Buffer.from(stored);
+  return { body, mime: detectRasterImageMime(body) ?? 'application/octet-stream' };
 }
 
 export async function getLoginProfileSummary(userId: number) {
@@ -200,6 +204,7 @@ export async function updateUserProfile(
   imageBodyXs: Buffer | null | undefined,
   actorId: number | null,
 ) {
+  const images = await reencodeProfileImages(imageBody, imageBodyXs);
   const data: Partial<UserProfileAttributes> = {
     firstname: profile.firstname,
     lastname: profile.lastname,
@@ -216,12 +221,12 @@ export async function updateUserProfile(
     companyName: profile.companyName,
     registrationNumber: profile.registrationNumber,
     website: profile.website,
-    profileImageMime: profile.profileImageMime,
+    profileImageMime: images.mime ?? profile.profileImageMime,
     updatedBy: toDbBigintOrNull(actorId),
     updatedAt: new Date(),
   };
 
-  applyProfileImageBytesToUpdateValues(data, profile, imageBody, imageBodyXs);
+  applyProfileImageBytesToUpdateValues(data, withImageSize(profile, images.body), images.body, images.bodyXs);
 
   await getUserProfileModel().update(data, { where: { userId: toDbBigint(userId) } });
 }
@@ -233,6 +238,7 @@ export async function insertUserProfile(
   imageBodyXs: Buffer | null | undefined,
   actorId: number | null,
 ) {
+  const images = await reencodeProfileImages(imageBody, imageBodyXs);
   const now = new Date();
   const data: Partial<UserProfileAttributes> = {
     userId: toDbBigint(userId),
@@ -251,13 +257,13 @@ export async function insertUserProfile(
     companyName: profile.companyName,
     registrationNumber: profile.registrationNumber,
     website: profile.website,
-    profileImageMime: profile.profileImageMime,
+    profileImageMime: images.mime ?? profile.profileImageMime,
     createdBy: toDbBigintOrNull(actorId),
     updatedBy: toDbBigintOrNull(actorId),
     createdAt: now,
     updatedAt: now,
   };
-  applyProfileImageBytesToCreateValues(data, profile, imageBody, imageBodyXs);
+  applyProfileImageBytesToCreateValues(data, withImageSize(profile, images.body), images.body, images.bodyXs);
 
   await getUserProfileModel().create(data);
 }

@@ -20,6 +20,8 @@ import { asyncHandler } from '../utils/asyncHandler';
 type UploadedFile = {
   originalname: string;
   buffer: Buffer;
+  path: string;
+  size: number;
 };
 
 const parseScope = (value: unknown): FileManagerScope => (
@@ -411,7 +413,8 @@ export class FileManagerController {
         parentPath,
         uploadedFiles.map((file) => ({
           originalName: file.originalname,
-          buffer: file.buffer,
+          path: file.path,
+          sizeBytes: file.size,
         })),
         scope,
       ),
@@ -628,7 +631,8 @@ export class FileManagerController {
         destinationParentPath,
         uploadedFiles.map((file) => ({
           originalName: file.originalname,
-          buffer: file.buffer,
+          path: file.path,
+          sizeBytes: file.size,
         })),
         scope,
       ),

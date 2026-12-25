@@ -1,13 +1,11 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import type { NativeToolDefinition } from '../ToolRegistry';
 import { getRepoRoot } from '../pathAllowlist';
 import { resolveNodePackageBin } from '../nodePackageBin';
+import { resolveEndoWriteTarget } from '../endoWriteScope';
 import { materializeEndoSandbox, recordEndoVerifyPassed } from './endoSandbox';
-
-const execFileAsync = promisify(execFile);
+import { restrictedVitestArgs, runSandboxProcess } from './sandboxProcess';
 
 export const RUN_TESTS_TOOL_NAME = 'run_tests';
 const RUN_TESTS_TIMEOUT_MS = 300_000;
@@ -41,6 +39,14 @@ const validateTestFilePath = (filePath: string): string | null => {
     return null;
   }
   return normalized;
+};
+
+const NODE_ACCESS_DENIED = /ERR_ACCESS_DENIED|Access to this API has been restricted/;
+
+/** A test of the platform's own code, which the assistant cannot draft; anything else may be, or load, a draft. */
+const isPlatformTest = (file: string): boolean => {
+  const target = resolveEndoWriteTarget(file);
+  return target.ok === false && target.reason === 'core';
 };
 
 /**
@@ -154,97 +160,52 @@ export const executeRunTests = async (args: Record<string, unknown>) => {
       error: 'unsupported_suite_script',
     };
   }
-  const commandArgs = [...vitest.args, 'run', ...(parsedFiles.files.length > 0 ? parsedFiles.files : criticalFiles!)];
+  const files = parsedFiles.files.length > 0 ? parsedFiles.files : criticalFiles!;
+  const subset = parsedFiles.files.length > 0 ? parsedFiles.files : undefined;
+  const restricted = !files.every(isPlatformTest);
+  const result = await runSandboxProcess({
+    cwd: repoRoot,
+    file: vitest.file,
+    args: (home) => [...vitest.args, 'run', ...(restricted ? restrictedVitestArgs(repoRoot, home) : []), ...files],
+    timeoutMs: RUN_TESTS_TIMEOUT_MS,
+  });
 
-  try {
-    const { stdout, stderr } = await execFileAsync(vitest.file, commandArgs, {
-      cwd: repoRoot,
-      timeout: RUN_TESTS_TIMEOUT_MS,
-      maxBuffer: RUN_TESTS_MAX_OUTPUT_BYTES + 64_000,
-      encoding: 'utf8',
-      windowsHide: true,
-    });
-
-    const truncatedStdout = truncateTestOutput(stdout);
-    const truncatedStderr = truncateTestOutput(stderr);
-    const combined = [truncatedStdout.text, truncatedStderr.text].filter(Boolean).join('\n').trim();
-    if (sandbox) recordEndoVerifyPassed(sandbox.revision);
-
-    return {
-      ok: true as const,
-      summary: parsedFiles.files.length > 0
-        ? `Vitest subset passed (${parsedFiles.files.length} file${parsedFiles.files.length === 1 ? '' : 's'}).`
-        : `test:critical passed${sandbox ? ' in the draft sandbox' : ''}.`,
-      data: {
-        suite,
-        testFiles: parsedFiles.files.length > 0 ? parsedFiles.files : undefined,
-        exitCode: 0,
-        sandbox: Boolean(sandbox),
-        output: combined || '(no output)',
-        truncated: truncatedStdout.truncated || truncatedStderr.truncated,
-      },
-    };
-  } catch (error: unknown) {
-    if (error && typeof error === 'object') {
-      const execError = error as {
-        stdout?: string;
-        stderr?: string;
-        code?: number | string;
-        killed?: boolean;
-        signal?: string;
-      };
-
-      const truncatedStdout = truncateTestOutput(execError.stdout ?? '');
-      const truncatedStderr = truncateTestOutput(execError.stderr ?? '');
-      const combined = [truncatedStdout.text, truncatedStderr.text].filter(Boolean).join('\n').trim();
-      const exitCode = typeof execError.code === 'number' ? execError.code : 1;
-
-      if (typeof execError.code === 'string' && !combined) {
-        return {
-          ok: false as const,
-          summary: `Vitest could not start (${execError.code}). This is an environment problem, not a test failure.`,
-          error: 'execution_failed',
-        };
-      }
-
-      if (execError.killed || execError.signal) {
-        return {
-          ok: false as const,
-          summary: 'Test run timed out or was interrupted.',
-          error: 'test_timeout',
-          data: {
-            suite,
-            testFiles: parsedFiles.files.length > 0 ? parsedFiles.files : undefined,
-            exitCode,
-            output: combined || '(no output)',
-            truncated: truncatedStdout.truncated || truncatedStderr.truncated,
-          },
-        };
-      }
-
-      return {
-        ok: false as const,
-        summary: parsedFiles.files.length > 0
-          ? `Vitest subset failed (exit ${exitCode}).`
-          : `test:critical failed (exit ${exitCode}).`,
-        error: 'tests_failed',
-        data: {
-          suite,
-          testFiles: parsedFiles.files.length > 0 ? parsedFiles.files : undefined,
-          exitCode,
-          output: combined || '(no output)',
-          truncated: truncatedStdout.truncated || truncatedStderr.truncated,
-        },
-      };
-    }
-
-    const message = error instanceof Error ? error.message : String(error);
+  const stdout = truncateTestOutput(result.stdout);
+  const stderr = truncateTestOutput(result.stderr);
+  const output = [stdout.text, stderr.text].filter(Boolean).join('\n').trim();
+  if (result.startError && !output) {
     return {
       ok: false as const,
-      summary: `Test run failed: ${message}`,
+      summary: `Vitest could not start (${result.startError}). This is an environment problem, not a test failure.`,
       error: 'execution_failed',
     };
   }
+  const data = {
+    suite,
+    testFiles: subset,
+    exitCode: result.exitCode,
+    sandbox: Boolean(sandbox),
+    output: output || '(no output)',
+    truncated: stdout.truncated || stderr.truncated,
+  };
+  if (result.timedOut) {
+    return { ok: false as const, summary: 'Test run timed out or was interrupted.', error: 'test_timeout', data };
+  }
+  const name = subset ? 'Vitest subset' : 'test:critical';
+  if (result.exitCode !== 0) {
+    const denied = restricted && NODE_ACCESS_DENIED.test(output)
+      ? ' Something was refused by the sandbox: these tests may read the repository and write to the temp folder (os.tmpdir()) only, and start no process or worker.'
+      : '';
+    return { ok: false as const, summary: `${name} failed (exit ${result.exitCode}).${denied}`, error: 'tests_failed', data };
+  }
+  if (sandbox) recordEndoVerifyPassed(sandbox.revision);
+  return {
+    ok: true as const,
+    summary: subset
+      ? `Vitest subset passed (${subset.length} file${subset.length === 1 ? '' : 's'}).`
+      : `test:critical passed${sandbox ? ' in the draft sandbox' : ''}.`,
+    data,
+  };
 };
 
 export const runTestsTool: NativeToolDefinition = {

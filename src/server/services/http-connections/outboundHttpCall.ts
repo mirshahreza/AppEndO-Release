@@ -1,6 +1,6 @@
 import http from "node:http";
 import https from "node:https";
-import { createSsrfGuardedFetch } from "../ai/mcp/mcpUrlGuard";
+import { outboundNetwork, readTextCapped, type OutboundNetwork } from "../../http/safeFetch";
 
 export type OutboundHttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
 
@@ -15,18 +15,12 @@ export type OutboundHttpResult = {
 const CALL_TIMEOUT_MS = 15000;
 const MAX_RESPONSE_BYTES = 200_000;
 
-const ssrfGuardedFetch = createSsrfGuardedFetch();
-
-function parseHttpResponseText(rawText: string): { body: unknown; truncated: boolean } {
-  const truncated = rawText.length > MAX_RESPONSE_BYTES;
-  const text = truncated ? rawText.slice(0, MAX_RESPONSE_BYTES) : rawText;
-  let parsedBody: unknown = text;
+function parseHttpResponseText(text: string): unknown {
   try {
-    parsedBody = text ? JSON.parse(text) : null;
+    return text ? JSON.parse(text) : null;
   } catch {
-    // Non-JSON response - return as plain text.
+    return text; // not JSON
   }
-  return { body: parsedBody, truncated };
 }
 
 /**
@@ -38,7 +32,8 @@ function executeNodeHttpCall(
   headers: Record<string, string>,
   body: string,
   signal: AbortSignal,
-): Promise<{ status: number; headers: Record<string, string>; rawText: string }> {
+  network: OutboundNetwork,
+): Promise<{ status: number; headers: Record<string, string>; text: string; truncated: boolean }> {
   return new Promise((resolve, reject) => {
     const isHttps = url.protocol === "https:";
     const transport = isHttps ? https : http;
@@ -51,22 +46,24 @@ function executeNodeHttpCall(
     const req = transport.request(
       {
         protocol: url.protocol,
-        hostname: url.hostname,
+        hostname: url.hostname.replace(/^\[|\]$/g, ""),
         port,
         path: `${url.pathname}${url.search}`,
         method,
         headers: requestHeaders,
+        lookup: network.lookup,
+        agent: false, // a shared agent could reuse a connection that the lookup never checked
       },
       (res) => {
         const status = res.statusCode ?? 0;
         if (status >= 300 && status < 400) {
           res.resume();
-          reject(new Error("MCP HTTP redirect is not allowed."));
+          reject(new Error("HTTP redirect is not allowed."));
           return;
         }
         const chunks: Buffer[] = [];
-        res.on("data", (chunk: Buffer) => chunks.push(chunk));
-        res.on("end", () => {
+        let left = MAX_RESPONSE_BYTES;
+        const finish = (truncated: boolean) => {
           const responseHeaders: Record<string, string> = {};
           for (const [key, value] of Object.entries(res.headers)) {
             if (value === undefined) {
@@ -77,9 +74,20 @@ function executeNodeHttpCall(
           resolve({
             status,
             headers: responseHeaders,
-            rawText: Buffer.concat(chunks).toString("utf8"),
+            text: new TextDecoder().decode(Buffer.concat(chunks), { stream: truncated }),
+            truncated,
           });
+        };
+        res.on("data", (chunk: Buffer) => {
+          if (left < 0) return;
+          chunks.push(chunk.subarray(0, left));
+          left -= chunk.length;
+          if (left < 0) {
+            finish(true);
+            res.destroy();
+          }
         });
+        res.on("end", () => finish(false));
         res.on("error", reject);
       },
     );
@@ -104,33 +112,35 @@ function executeNodeHttpCall(
 }
 
 /**
- * One outbound call with the time and size limits every caller shares. The caller checks the address first
- * (`validateMcpRemoteUrl`) and builds the headers and the body.
+ * One outbound call with the time and size limits every caller shares. The connection itself refuses a
+ * blocked address. The caller builds the headers and the body. Tests may pass their own network.
  */
 export async function executeHttpCall(
   method: OutboundHttpMethod,
   url: URL,
   headers: Record<string, string>,
   body: string | undefined,
+  network: OutboundNetwork = outboundNetwork,
 ): Promise<OutboundHttpResult> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), CALL_TIMEOUT_MS);
   const startedAt = Date.now();
   try {
     if (method === "GET" && body !== undefined) {
-      const nodeResult = await executeNodeHttpCall(method, url, headers, body, controller.signal);
+      // An address literal never reaches the lookup.
+      const checkedUrl = network.assertUrl(url.toString());
+      const nodeResult = await executeNodeHttpCall(method, checkedUrl, headers, body, controller.signal, network);
       const durationMs = Date.now() - startedAt;
-      const { body: parsedBody, truncated } = parseHttpResponseText(nodeResult.rawText);
       return {
         status: nodeResult.status,
         headers: nodeResult.headers,
-        body: parsedBody,
+        body: parseHttpResponseText(nodeResult.text),
         durationMs,
-        truncated,
+        truncated: nodeResult.truncated,
       };
     }
 
-    const response = await ssrfGuardedFetch(url, {
+    const response = await network.fetch(url, {
       method,
       headers,
       body,
@@ -138,15 +148,14 @@ export async function executeHttpCall(
     });
     const durationMs = Date.now() - startedAt;
 
-    const rawText = await response.text();
-    const { body: parsedBody, truncated } = parseHttpResponseText(rawText);
+    const { text, truncated } = await readTextCapped(response, MAX_RESPONSE_BYTES);
 
     const responseHeaders: Record<string, string> = {};
     response.headers.forEach((value, key) => {
       responseHeaders[key] = value;
     });
 
-    return { status: response.status, headers: responseHeaders, body: parsedBody, durationMs, truncated };
+    return { status: response.status, headers: responseHeaders, body: parseHttpResponseText(text), durationMs, truncated };
   } finally {
     clearTimeout(timeout);
   }

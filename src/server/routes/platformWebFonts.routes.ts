@@ -1,13 +1,10 @@
-import multer from 'multer';
 import { Router, type Express } from 'express';
 import { PlatformWebFontsController } from '../controllers/platformWebFonts.controller';
 import { requireRole } from '../middleware/auth.middleware';
 import { getDefaultPlatformWebFontsService } from '../services/platform/platformWebFonts.service';
+import { uploadSingle } from '../utils/uploadStorage';
 
-const webFontUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
-});
+const receiveFont = uploadSingle('file', { maxFileBytes: 10 * 1024 * 1024 });
 
 export const mountPlatformWebFontsRoutes = (app: Express): void => {
   const service = getDefaultPlatformWebFontsService();
@@ -16,7 +13,7 @@ export const mountPlatformWebFontsRoutes = (app: Express): void => {
   const router = Router();
 
   router.get('/', controller.listFonts);
-  router.post('/upload', adminOnly, webFontUpload.single('file'), controller.uploadFont);
+  router.post('/upload', adminOnly, receiveFont, controller.uploadFont);
   router.put('/:fontId/script', adminOnly, controller.updateFontScript);
   router.delete('/:fontId', adminOnly, controller.deleteFont);
 

@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { readRuntimeSettings } from '../config/settingsFile';
 import { asyncHandler } from '../utils/asyncHandler';
 import { productionHttpInstallBlocked } from '../setup/productionInstallHttpGate';
+import { needsInstallSetupToken } from '../setup/installSetupToken';
 import { InstallService } from '../services/install/install.service';
 
 export class InstallController {
@@ -14,12 +15,18 @@ export class InstallController {
     return new InstallController(new InstallService({ settingsPath }), settingsPath);
   }
 
-  getStatus = asyncHandler(async (_req: Request, res: Response) => {
+  getStatus = asyncHandler(async (req: Request, res: Response) => {
     const nodeEnv = readRuntimeSettings(this.settingsPath).nodeEnv;
-    const result = productionHttpInstallBlocked(nodeEnv)
-      ? await this.installService.getInstallGateStatus()
-      : await this.installService.getStatus();
-    res.json(result.body);
+    if (productionHttpInstallBlocked(nodeEnv)) {
+      res.json((await this.installService.getInstallGateStatus()).body);
+      return;
+    }
+    // The drafts name the database host and user, so they are for whoever may run the setup.
+    if (needsInstallSetupToken(req, nodeEnv)) {
+      res.json({ ...(await this.installService.getInstallGateStatus()).body, setupTokenRequired: true });
+      return;
+    }
+    res.json((await this.installService.getStatus()).body);
   });
 
   testDatabase = asyncHandler(async (req: Request, res: Response) => {

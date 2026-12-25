@@ -12,24 +12,25 @@ import {
 describe('entityAccess', () => {
   it('builds user entity keys from id and email', () => {
     expect(buildUserAccessEntityKeys(7, 'user@example.com')).toEqual(['7', 'user@example.com']);
-    expect(resolvePrimaryUserAccessEntityKey(7, 'user@example.com')).toBe('user@example.com');
-    expect(resolvePrimaryUserAccessEntityKey(7, null)).toBe('7');
+    expect(resolvePrimaryUserAccessEntityKey(7)).toBe('7');
   });
 
   it('normalizes role entity keys', () => {
     expect(buildRoleAccessEntityKey('developer')).toBe('DEVELOPER');
   });
 
-  it('detects user membership in allow/deny lists case-insensitively', () => {
+  it('finds a user in an allow list by id only, and in a deny list by id or email', () => {
     const acl = {
       accessMode: 'specific' as const,
       allowRoles: [],
-      allowUsers: ['User@Example.com'],
+      allowUsers: ['User@Example.com', '7'],
       denyRoles: [],
-      denyUsers: [],
+      denyUsers: ['Other@Example.com'],
     };
 
-    expect(entityInAccessList(acl, 'user', ['7', 'user@example.com'], 'allow')).toBe(true);
+    expect(entityInAccessList(acl, 'user', ['7', 'x@example.com'], 'allow')).toBe(true);
+    expect(entityInAccessList(acl, 'user', ['8', 'user@example.com'], 'allow')).toBe(false);
+    expect(entityInAccessList(acl, 'user', ['8', 'other@example.com'], 'deny')).toBe(true);
     expect(entityInAccessList(acl, 'user', ['9'], 'allow')).toBe(false);
   });
 
@@ -44,14 +45,29 @@ describe('entityAccess', () => {
       },
       'user',
       ['7', 'user@example.com'],
-      'user@example.com',
+      '7',
       'allow',
       true,
     );
 
     expect(next.accessMode).toBe('specific');
-    expect(next.allowUsers).toEqual(['user@example.com']);
+    expect(next.allowUsers).toEqual(['7']);
     expect(next.denyUsers).toEqual([]);
+  });
+
+  it('replaces an old email entry with the id when the user is allowed again', () => {
+    const next = applyEntityAccessDecision(
+      { accessMode: 'specific', allowRoles: [], allowUsers: ['user@example.com', '9'], denyRoles: [], denyUsers: [] },
+      'user', ['7', 'user@example.com'], '7', 'allow',
+    );
+    expect(next.allowUsers).toEqual(['9', '7']);
+  });
+
+  it('keeps an open function open to the others when one user is denied, then cleared', () => {
+    const open = { accessMode: 'authenticated' as const, allowRoles: [], allowUsers: [], denyRoles: [], denyUsers: [] };
+    const denied = applyEntityAccessDecision(open, 'user', ['7'], '7', 'deny');
+    expect(denied).toEqual({ ...open, denyUsers: ['7'] });
+    expect(applyEntityAccessDecision(denied, 'user', ['7'], '7', 'none')).toEqual(open);
   });
 
   it('removes role from deny list when unselected', () => {
@@ -77,7 +93,7 @@ describe('entityAccess', () => {
     const acl = {
       accessMode: 'specific' as const,
       allowRoles: [],
-      allowUsers: ['user@example.com'],
+      allowUsers: ['7'],
       denyRoles: [],
       denyUsers: [],
     };
@@ -147,7 +163,7 @@ describe('entityAccess', () => {
       },
       'user',
       ['7', 'user@example.com'],
-      'user@example.com',
+      '7',
       'none',
     );
 

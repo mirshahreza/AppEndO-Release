@@ -206,6 +206,8 @@ export const createScheduledAction = async (input: {
   skillId?: string | null;
   modelId?: string;
   audience?: AssistantAudienceScope;
+  /** #327 P3 — kept beside the audience, in the same JSON; every run of the action starts with it. */
+  fromUntrustedChat?: boolean;
 }): Promise<MyScheduledAction> => {
   const [next] = checkSchedule(input.schedule, input.kind);
   await assertRoomForScheduledAction(input.ownerUserId);
@@ -226,7 +228,9 @@ export const createScheduledAction = async (input: {
     grantKey: input.grantId ?? null,
     skillId: input.skillId ?? null,
     modelId: input.modelId ?? null,
-    audience: input.audience ? JSON.stringify(input.audience) : null,
+    audience: input.audience || input.fromUntrustedChat
+      ? JSON.stringify({ ...input.audience, ...(input.fromUntrustedChat ? { fromUntrustedChat: true } : {}) })
+      : null,
     status: 'active',
     nextRunAt: next ?? null,
   });

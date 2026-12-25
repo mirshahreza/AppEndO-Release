@@ -201,6 +201,14 @@ base_auth_refresh_tokens.updated_at NULL
 base_auth_refresh_tokens.updated_by NULL
 base_auth_refresh_tokens.user_agent NULL
 base_auth_refresh_tokens.user_id NOT NULL
+base_auth_throttles.blocked_until NULL
+base_auth_throttles.bucket_key NOT NULL
+base_auth_throttles.bucket_kind NOT NULL
+base_auth_throttles.expires_at NOT NULL
+base_auth_throttles.fail_count NOT NULL
+base_auth_throttles.id NOT NULL
+base_auth_throttles.last_failed_at NOT NULL
+base_auth_throttles.window_started_at NOT NULL
 base_contact_messages.created_at NULL
 base_contact_messages.created_by NULL
 base_contact_messages.id NOT NULL
@@ -433,6 +441,7 @@ base_logs_auth_audit.updated_at NULL
 base_logs_auth_audit.updated_by NULL
 base_logs_auth_audit.user_agent NULL
 base_logs_auth_audit.user_id NULL
+base_otp_challenges.attempt_count NOT NULL
 base_otp_challenges.channel NOT NULL
 base_otp_challenges.created_at NULL
 base_otp_challenges.created_by NULL
@@ -665,11 +674,23 @@ base_user_profiles.updated_at NULL
 base_user_profiles.updated_by NULL
 base_user_profiles.user_id NOT NULL
 base_user_profiles.website NULL
+base_user_recovery_codes.code_hash NOT NULL
+base_user_recovery_codes.created_at NOT NULL
+base_user_recovery_codes.id NOT NULL
+base_user_recovery_codes.used_at NULL
+base_user_recovery_codes.user_id NOT NULL
 base_user_roles.created_at NULL
 base_user_roles.created_by NULL
 base_user_roles.role_name NOT NULL
 base_user_roles.updated_at NULL
 base_user_roles.user_id NOT NULL
+base_user_totp.confirmed_at NULL
+base_user_totp.created_at NOT NULL
+base_user_totp.id NOT NULL
+base_user_totp.last_used_step NULL
+base_user_totp.secret_ref NOT NULL
+base_user_totp.updated_at NOT NULL
+base_user_totp.user_id NOT NULL
 base_users_attributes.created_at NULL
 base_users_attributes.created_by NULL
 base_users_attributes.definition_id NOT NULL
@@ -694,6 +715,7 @@ base_users.mobile NULL
 base_users.mobile_verified_at NULL
 base_users.must_change_password NOT NULL
 base_users.password_hash NOT NULL
+base_users.token_version NOT NULL
 base_users.unlocked_at NULL
 base_users.unlocked_by NULL
 base_users.updated_at NULL

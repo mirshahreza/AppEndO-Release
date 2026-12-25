@@ -1,6 +1,7 @@
 import { fromDbDate, fromDbId, fromDbIdOrNull, toDbBigint, toDbBigintOrNull } from '../../db/controlPlaneDbValues';
 import { loadUsernameMap } from './userQueryHelpers';
 import { getRoleModel, getUserRoleModel, type RoleAttributes } from './userSequelizeModels';
+import { changeRoleOfHolders } from './userTokenVersion';
 
 const mapRoleRow = (row: RoleAttributes, usernameById: Map<number, string>) => {
   const createdBy = fromDbIdOrNull(row.createdBy);
@@ -64,7 +65,9 @@ export async function updateRole(name: string, note: unknown, actorId: number | 
 }
 
 export async function renameUserRoleAssignments(nextName: string, currentName: string) {
-  await getUserRoleModel().update({ roleName: nextName }, { where: { roleName: currentName } });
+  await changeRoleOfHolders(currentName, () => (
+    getUserRoleModel().update({ roleName: nextName }, { where: { roleName: currentName } })
+  ));
 }
 
 export async function findRoleNameById(roleId: number) {
@@ -77,7 +80,7 @@ export async function findRoleNameById(roleId: number) {
 }
 
 export async function deleteUserRolesByName(roleName: string) {
-  await getUserRoleModel().destroy({ where: { roleName } });
+  await changeRoleOfHolders(roleName, () => getUserRoleModel().destroy({ where: { roleName } }));
 }
 
 export async function deleteRole(roleId: number) {

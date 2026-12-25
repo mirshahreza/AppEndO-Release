@@ -39,9 +39,14 @@ export type InstallSettingsPublic = {
 
 export const INSTALL_WIZARD_API_VERSION = 2;
 
+/** Carries the token from the server console (#327, L12). */
+export const INSTALL_SETUP_TOKEN_HEADER = 'x-appendo-setup-token';
+
 export type InstallStatusResponse = {
   success: true;
   apiVersion: number;
+  /** This browser must send the setup token first; until then only the gate fields are here. */
+  setupTokenRequired?: boolean;
   install: InstallSettingsPublic;
   defaultDatabase?: {
     provider: ControlPlaneProviderId;

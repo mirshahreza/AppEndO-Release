@@ -30,6 +30,17 @@ export function readCatalogState(): CatalogState {
   }
 }
 
+const DAY_MS = 86_400_000;
+const MAX_CHECK_AGE_DAYS = 14;
+const MAX_CATALOG_AGE_DAYS = 90;
+
+/** A signature never expires, so a mirror can serve an old catalog forever: say so instead of "up to date". */
+export function describeCatalogStatus(state: CatalogState, catalog: PackageCatalog | null, now = Date.now()): PackageCatalogStatus {
+  if (state.status !== 'ok' || !catalog) return state.status;
+  const olderThan = (at: string | null, days: number): boolean => !at || now - Date.parse(at) > days * DAY_MS;
+  return olderThan(state.checkedAt, MAX_CHECK_AGE_DAYS) || olderThan(catalog.publishedAt, MAX_CATALOG_AGE_DAYS) ? 'stale' : 'ok';
+}
+
 export function writeCatalogState(patch: Partial<CatalogState>): void {
   fs.mkdirSync(catalogDir(), { recursive: true });
   atomicWriteText(statePath(), JSON.stringify({ ...readCatalogState(), ...patch }, null, 2));

@@ -9,6 +9,7 @@ import {
   renderTemplate,
 } from '../../../shared/api/contracts/messaging/template';
 import type { HttpChannelConfig, MessagingTestResult } from '../../../shared/api/contracts/messaging/types';
+import { readTextCapped } from '../../http/safeFetch';
 import { createSsrfGuardedFetch, validateMcpRemoteUrl } from '../ai/mcp/mcpUrlGuard';
 import { isMessagingDevelopmentLogMode, isOutboundMessagingBlocked } from './messagingConfig';
 
@@ -28,6 +29,7 @@ export type SendHttpChannelOptions = {
   fetchImpl?: typeof fetch;
 };
 
+const MAX_RESPONSE_BYTES = 256_000;
 const DEFAULT_OUTBOX_PATH = path.join('logs', 'messaging-outbox.ndjson');
 
 const placeholderValues = (message: HttpChannelMessage, secrets: Record<string, string>): Record<string, string> => {
@@ -160,7 +162,7 @@ export async function sendHttpChannel(
   try {
     target = await validateMcpRemoteUrl(built.url);
   } catch (error) {
-    const reason = error instanceof Error ? error.message.replace(/^MCP /, '') : 'blocked';
+    const reason = error instanceof Error ? error.message : 'blocked';
     return fail(`The channel URL is not allowed: ${reason}`);
   }
 
@@ -176,7 +178,9 @@ export async function sendHttpChannel(
     return fail(error instanceof Error ? error.message : 'The request failed.');
   }
 
-  const text = redactSecrets(await response.text().catch(() => ''), secrets);
+  // The service has answered: a body that breaks off or stalls must not turn into a second send.
+  const answer = await readTextCapped(response, MAX_RESPONSE_BYTES).catch(() => ({ text: '' }));
+  const text = redactSecrets(answer.text, secrets);
   const responseSnippet = snippet(text);
   if (response.status < 200 || response.status >= 300) {
     return fail(`The service answered HTTP ${response.status}.`, response.status, responseSnippet);

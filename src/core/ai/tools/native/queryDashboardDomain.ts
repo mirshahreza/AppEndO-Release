@@ -52,6 +52,7 @@ const executeQueryDashboardDomain = async (args: Record<string, unknown>, contex
       policyContextKey: `mcp:query_dashboard_domain:${userId ?? 'admin'}`,
       settingsPath: SETTINGS_PATH,
       actorUserId: userId,
+      principal: { userId, email: principal?.email ?? null, roles: principal?.roles ?? [], isAdmin },
     });
     // #31 decision 17 — the pivot goes to the chat as a table; the model gets a summary unless it asked.
     const rows = pivotResultToRows(result) ?? findTableRows(result);

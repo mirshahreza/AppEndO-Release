@@ -125,7 +125,7 @@ handler();`,
     useGlobalConfig: true,
     enableLogs: true,
     isBuiltIn: true,
-    accessControl: BUILTIN_DEVELOPER_ACCESS_CONTROL
+    accessControl: BUILTIN_AUTHENTICATED_ACCESS_CONTROL
   },
   {
     id: 'fn-profile-save',
@@ -158,7 +158,7 @@ handler();`,
     useGlobalConfig: true,
     enableLogs: true,
     isBuiltIn: true,
-    accessControl: BUILTIN_DEVELOPER_ACCESS_CONTROL
+    accessControl: BUILTIN_AUTHENTICATED_ACCESS_CONTROL
   },
   {
     id: 'fn-profile-update-my-account',
@@ -239,9 +239,7 @@ async function handler() {
   if (!payload.currentPassword || !payload.newPassword) {
     return res.status(400).json({ success: false, error: 'currentPassword and newPassword are required.' });
   }
-  if (String(payload.newPassword).length < 8) {
-    return res.status(400).json({ success: false, error: 'New password must be at least 8 characters.' });
-  }
+  // The live route applies assertPasswordPolicy: 8+ characters, 12+ for ADMIN and DEVELOPER.
 
   const users = await db.query('SELECT id, password_hash FROM base_users WHERE id = ? LIMIT 1', [actorUserId]);
   const user = users?.[0] || null;
@@ -255,7 +253,7 @@ async function handler() {
 handler();`,
     testPayload: `{
   "currentPassword": "old-password",
-  "newPassword": "new-password-123"
+  "newPassword": "a new long pass phrase"
 }`,
     memoryLimit: 128,
     timeoutMs: 1500,

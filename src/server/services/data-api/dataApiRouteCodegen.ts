@@ -120,10 +120,10 @@ const buildListHandlerBody = (): string => `const query = req.query ?? {};
   );
   const offset = (page - 1) * pageSize;
   const filterWhere = ALLOW_FILTER
-    ? buildWhereFromFilter(parseFilterQuery(query), allowedFilterFields, model.columns)
+    ? buildWhereFromFilter(parseFilterQuery(query), allowedFilterFields, model.columns, sequelize)
     : {};
   const searchWhere = ALLOW_FILTER
-    ? buildSearchWhere(parseSearchQuery(query), resolveSearchableFields(allowedFilterFields, model.columns, []))
+    ? buildSearchWhere(parseSearchQuery(query), resolveSearchableFields(allowedFilterFields, model.columns, []), sequelize)
     : {};
   const where = {
     ...DEFAULT_WHERE,
@@ -292,7 +292,7 @@ const buildLookupHandlerBody = (): string => `const query = req.query ?? {};
   const params = req.params ?? {};
   const viewName = typeof query.view === 'string' ? query.view.trim() : undefined;
   const readableAttributes = resolveReadableAttributes(OPERATION, model, viewName);
-  const lookupWhere = resolveLookupWhere(OPERATION, query, params, model.columns);
+  const lookupWhere = resolveLookupWhere(OPERATION, query, params, model.columns, readableAttributes ?? []);
   const row = await ${'${MODEL_ALIAS}'}.findOne({
     where: lookupWhere,
     attributes: readableAttributes,
@@ -384,6 +384,7 @@ const buildOperationHandlerBody = (
     allowedFields: new Set(resolveReadableAttributes(OPERATION, model) ?? []),
     ModelCtor: ${modelAlias},
     sequelize,
+    hasRowFilter: Object.keys(DEFAULT_WHERE).length > 0,
     dialect: source.type,
     noCache: Boolean(req.body?.noCache) || req.query?.noCache === '1',
   });

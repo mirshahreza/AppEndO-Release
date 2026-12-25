@@ -8,6 +8,8 @@ import type { AiMcpServerConfig } from '../../../../shared/api/contracts/ai/type
 import { assertNodeOffersDevelopment } from '../../node/activeNode';
 import { assertStdioCommandAllowed } from './mcpPolicy';
 import { createSsrfGuardedFetch, validateMcpRemoteUrl } from './mcpUrlGuard';
+import { assertMcpServerMayStart, mcpServerFingerprint } from './mcpServerReview';
+import { resolveStdioCommandPath } from './stdioCommand';
 import { sanitizeMcpToolOutput } from './mcpOutputSanitizer';
 
 const MCP_CONNECT_TIMEOUT_MS = 30_000;
@@ -40,8 +42,10 @@ const createTransport = async (server: AiMcpServerConfig): Promise<Transport> =>
     assertNodeOffersDevelopment('This node does not run local MCP commands. Use an HTTP MCP server.');
     const stdioAllowlist = aiManager.getSettings()?.mcp?.stdioAllowlist ?? [];
     assertStdioCommandAllowed(server.command || '', stdioAllowlist);
+    assertMcpServerMayStart(server);
     return new StdioClientTransport({
-      command: server.command || '',
+      // The path that was checked, not a second lookup of the name.
+      command: resolveStdioCommandPath(server.command || '') || server.command || '',
       args: server.args,
       env: server.env,
       stderr: 'pipe',
@@ -93,7 +97,7 @@ class McpConnectionManager {
 
   private async open(server: AiMcpServerConfig): Promise<Client> {
     const existing = this.connections.get(server.id);
-    if (existing?.initialized) {
+    if (existing?.initialized && mcpServerFingerprint(existing.server) === mcpServerFingerprint(server)) {
       return existing.client;
     }
 

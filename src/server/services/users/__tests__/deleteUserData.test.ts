@@ -14,7 +14,7 @@ import {
   resetRecordEventModelCacheForTests,
 } from '../../../domain/record-events/recordEventSequelizeModels';
 import { getHotAuthAuditModel } from '../../../domain/retention/archiveSequelizeModels';
-import { getUserModel, getUserProfileModel } from '../../../domain/users/userSequelizeModels';
+import { getRoleModel, getUserModel, getUserProfileModel, getUserRoleModel } from '../../../domain/users/userSequelizeModels';
 import { addDocument } from '../../documents/documents.service';
 import { configureFileStoreRootForTests, saveStoredFile } from '../../files/fileStore.service';
 
@@ -62,7 +62,7 @@ beforeEach(async () => {
   configureRecordEventSequelizeForTests(db);
   await ensureRecordEventTables(db);
   for (const model of [
-    getUserModel(db), getUserProfileModel(db), getDocumentModel(db), getStoredFileModel(db), getAiAgentRunModel(db),
+    getUserModel(db), getUserProfileModel(db), getRoleModel(db), getUserRoleModel(db), getDocumentModel(db), getStoredFileModel(db), getAiAgentRunModel(db),
     getAiAgentTraceModel(db), getAiAgentApplySnapshotModel(db), getAiChatSessionModel(db), getHotAuthAuditModel(db),
   // eslint-disable-next-line no-await-in-loop
   ]) await model.sync();
@@ -103,6 +103,17 @@ describe('deleteUserWithData', () => {
     expect(await getUserProfileModel(db).count({ where: { userId: String(leaver) } })).toBe(0);
     expect(await filesOnDisk()).toBe(2);
     expect(approvalRuns.sort()).toEqual([`run-${leaver}`, 'run-held'].sort());
+  });
+
+  it('refuses to delete the last active administrator', async () => {
+    const [first, second] = [await addUser('first'), await addUser('second')];
+    for (const id of [first, second]) await getUserRoleModel(db).create({ userId: String(id), roleName: 'ADMIN' });
+
+    await deleteUserWithData(first);
+    await getUserRoleModel(db).destroy({ where: { userId: String(first) } });
+    await expect(deleteUserWithData(second)).rejects.toMatchObject({ statusCode: 409 });
+
+    expect(await getUserModel(db).count({ where: { id: String(second) } })).toBe(1);
   });
 
   it('keeps the documents of the organization, in the name of the built-in administrator', async () => {

@@ -37,7 +37,7 @@ import { shouldPreserveExternalHtmlOnVisualUpdate } from '../../lib/richTextVisu
 import { useMonacoTheme } from '../../theme/colorMode';
 import { MONACO_EDITOR_LTR_SHELL_CLASS } from '../monacoEditorLtr';
 
-const MonacoEditor = lazy(() => import('@monaco-editor/react'));
+const MonacoEditor = lazy(loadMonacoEditorReactModule);
 
 import type { HtmlEditorProps } from './htmlEditorProps';
 import { HtmlSourceEditor } from './HtmlSourceEditor';
@@ -46,6 +46,7 @@ import {
   resolveHtmlEditorBodyHeightPx,
   resolveHtmlEditorChromeHeightPx,
 } from './htmlEditorLayout';
+import { loadMonacoEditorReactModule } from '../monacoEditorReactLoader';
 
 export type { HtmlEditorProps } from './htmlEditorProps';
 

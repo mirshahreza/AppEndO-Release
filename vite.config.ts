@@ -8,6 +8,7 @@ import { collectAppLucideIcons } from './scripts/vite/appLucideIcons';
 import { lucideIconManualChunk } from './scripts/vite/lucideManualChunk';
 import { entrySizeBudgetPlugin } from './scripts/vite/entrySizeBudgetPlugin';
 import { fixReactDoodleSvgProps } from './scripts/vite/fixReactDoodleSvgProps';
+import { monacoAssetsPlugin } from './scripts/vite/monacoAssetsPlugin';
 import { prodIndexHtmlPlugin } from './scripts/vite/prodIndexHtmlPlugin';
 import { tablerIconBucketsPlugin, tablerIconChunk } from './scripts/vite/tablerIconBucketsPlugin';
 import { sharedUiBarrelPlugin } from './scripts/vite/sharedUiBarrelPlugin';
@@ -35,6 +36,7 @@ export default defineConfig(() => {
       },
       fixReactDoodleSvgProps(),
       prodIndexHtmlPlugin(),
+      monacoAssetsPlugin(__dirname),
       sharedUiBarrelPlugin(),
       tablerIconBucketsPlugin(__dirname),
       entrySizeBudgetPlugin(),

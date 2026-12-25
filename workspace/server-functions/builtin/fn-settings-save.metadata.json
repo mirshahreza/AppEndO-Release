@@ -11,13 +11,10 @@
   "accessControl": {
     "accessMode": "specific",
     "allowRoles": [
-      "DEVELOPER",
-      "USER"
+      "DEVELOPER"
     ],
     "allowUsers": [],
     "denyRoles": [],
-    "denyUsers": [
-      "behzad.tabrizi@append.os"
-    ]
+    "denyUsers": []
   }
 }

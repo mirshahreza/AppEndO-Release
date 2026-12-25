@@ -3,6 +3,7 @@ import type {
   InstallEmailPayload,
   InstallRedisPayload,
 } from '../../shared/api/contracts/install/types';
+import { PRIVILEGED_PASSWORD_MIN_LENGTH } from '../../shared/api/contracts/auth/passwordPolicy';
 import type { CacheDriver } from '../../shared/api/contracts/cache/types';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import { isControlPlaneProviderId } from '../../shared/api/contracts/install/controlPlaneProviders';
@@ -109,7 +110,9 @@ export const getAdminFieldErrors = (input: {
       : !EMAIL_PATTERN.test(email)
         ? fieldState(true, installText('validation.adminEmailInvalid', t))
         : fieldState(false),
-    password: requiredInvalid(input.password),
+    password: input.password && input.password.length < PRIVILEGED_PASSWORD_MIN_LENGTH
+      ? fieldState(true, installText('validation.adminPasswordTooShort', t))
+      : requiredInvalid(input.password),
     confirmPassword,
   };
 };

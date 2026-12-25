@@ -61,7 +61,8 @@ export async function startServer() {
     if (firstBoot !== 'ready' || !isInstallComplete(settingsPath)) {
       adoptSettingsFileJwtSecrets(settingsPath);
       const { startInstallPendingServer } = await import('./bootstrapInstallPending');
-      await startInstallPendingServer(settingsPath);
+      const { installedApiExposureRules } = await import('./verticals/installedApiExposureRules');
+      await startInstallPendingServer(settingsPath, installedApiExposureRules());
       return;
     }
   } else {
@@ -125,22 +126,22 @@ export async function startServer() {
     setInProcessDispatchApp(app);
   }
 
-  applyBaseMiddleware(app, {
-    resolveHttpMethodLogId,
-    sanitizeClientPayloadForLog,
-  });
-  app.use(createRootRedirectMiddleware());
-  app.use(stripSpaBookmarkQueryParamsMiddleware);
   {
-    // Issue #290: classify every /api request, block internal ones without a session, rate-limit public ones.
     const { createApiExposureGuard } = await import('./middleware/apiExposureGuard');
     const { installedApiExposureRules } = await import('./verticals/installedApiExposureRules');
     const { readSettingsObject } = await import('./config/settingsFile');
-    app.use('/api', createApiExposureGuard({
-      rules: installedApiExposureRules(),
-      readSettings: () => readSettingsObject(settingsPath).apiExposure,
-    }));
+    applyBaseMiddleware(app, {
+      resolveHttpMethodLogId,
+      sanitizeClientPayloadForLog,
+      // Issue #290: classify every /api request, block internal ones without a session, rate-limit public ones.
+      apiGuard: createApiExposureGuard({
+        rules: installedApiExposureRules(),
+        readSettings: () => readSettingsObject(settingsPath).apiExposure,
+      }),
+    });
   }
+  app.use(createRootRedirectMiddleware());
+  app.use(stripSpaBookmarkQueryParamsMiddleware);
 
   // MUST run before API routes: /api/boot is handled earlier in the stack, so a
   // listener registered on the Vite middleware never sees it. Without this, the SPA

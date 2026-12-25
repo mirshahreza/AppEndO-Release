@@ -1,11 +1,11 @@
 import type { Request, Response } from 'express';
 import { logger } from '../../core/logging/Logger';
-import { REFRESH_COOKIE_NAME } from '../constants/auth';
+import { LOGIN_CHALLENGE_COOKIE_NAME, REFRESH_COOKIE_NAME } from '../constants/auth';
 import { isHttpError } from '../errors/HttpError';
 import { getCurrentRefreshJti, hasAdminRole, normalizeAuthRoles } from '../middleware/auth.middleware';
 import { AuthService } from '../services/auth.service';
 import { asyncHandler } from '../utils/asyncHandler';
-import { applyAuthSideEffects } from '../utils/authCookies';
+import { applyAuthSideEffects, clearLoginChallengeCookie, setLoginChallengeCookie } from '../utils/authCookies';
 import { sendHttpError } from '../utils/controllerHttp';
 import { toAuthAuditContext } from '../utils/requestContext';
 import {
@@ -24,18 +24,22 @@ export class AuthController {
 
   login = asyncHandler(async (req: Request, res: Response) => {
     const { identifier, email, password, otpCode, challengeId } = req.body || {};
+    const challengeCookie: unknown = req.cookies?.[LOGIN_CHALLENGE_COOKIE_NAME];
     const result = await this.authService.login({
       identifier: identifier !== undefined ? String(identifier) : undefined,
       email: email !== undefined ? String(email) : undefined,
       password: String(password || ''),
       otpCode: otpCode !== undefined ? String(otpCode) : undefined,
       challengeId: challengeId !== undefined ? Number(challengeId) : undefined,
+      challengeSecret: typeof challengeCookie === 'string' ? challengeCookie : undefined,
       ip: req.ip || 'unknown-ip',
       audit: toAuthAuditContext(req),
     });
     if ('cookies' in result) {
       applyAuthSideEffects(res, result, req);
+      if (challengeCookie) clearLoginChallengeCookie(res);
     }
+    if ('challengeSecret' in result) setLoginChallengeCookie(res, result.challengeSecret, req);
     res.json(result.body);
   }, 'Internal server error.', {
     onError: (error, req, res) => {
@@ -148,12 +152,7 @@ export class AuthController {
 
       res.json({ success: true, data: { redirectTo } });
     } catch (error) {
-      if (isHttpError(error)) {
-        sendHttpError(res, error, 'Could not sign in as member.');
-        return;
-      }
-      const message = error instanceof Error ? error.message : 'Could not sign in as member.';
-      res.status(500).json({ success: false, error: message });
+      sendHttpError(res, error, 'Could not sign in as member.');
     }
   }, 'Could not sign in as member.');
 

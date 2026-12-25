@@ -226,6 +226,12 @@ const run = async (): Promise<void> => {
     await new Promise(() => undefined);
   }
   await esbuild.build(buildOptions);
+  // Installed servers have no scripts/ folder, so the operator's way back in ships next to the server.
+  await esbuild.build({
+    ...buildOptions,
+    entryPoints: [path.join(root, 'scripts', 'admin-reset-second-factor.ts')],
+    outfile: path.join(root, 'dist', 'reset-second-factor.cjs'),
+  });
   loadBuiltServerBundle(root);
   if (isVerticalProductProductBuild()) {
     assertVerticalProductDistOutput(path.join(root, 'dist'), path.join(root, 'package.json'));

@@ -4,6 +4,7 @@
  * - Tokens: HttpOnly cookies only (`access_token`, `refresh_token`) — never localStorage.
  * - Boot: `restoreBrowserSession()` — me → optional refresh → me retry.
  * - Runtime: `apiFetch` reactive 401 refresh on non-exempt `/api` routes.
+ * - 403 `REAUTH_REQUIRED`: one shared dialog, then the request is sent once more.
  * - GET 504 is not retried. A Data API timeout already ran the query; a second call duplicates that load.
  * - `/api/auth/me` stays on `isAuthExemptEndpoint` so boot restore owns silent refresh.
  *
@@ -12,6 +13,8 @@
  */
 import { fetchFirst } from './firstRequests';
 import { trackPendingRead } from './pendingReads';
+import { REAUTH_REQUIRED_CODE } from './contracts/auth/secondFactor';
+import { confirmRecentSignIn } from './reauthGate';
 import { attachIdentityClientHeader } from '../lib/clientContext';
 import { recordPageLoadProfileFromResponse } from '../lib/pageLoadProfile/recordFromResponse';
 import { isPageLoadProfilingEnabled } from '../lib/pageLoadProfile/store';
@@ -391,6 +394,11 @@ const invokeFetchWithTimeout = (
   });
 };
 
+const asksForRecentSignIn = async (response: Response): Promise<boolean> => {
+  const body = await response.clone().json().catch(() => null) as { code?: unknown } | null;
+  return body?.code === REAUTH_REQUIRED_CODE;
+};
+
 export async function apiFetch(input: RequestInfo | URL, init: ApiFetchInit = {}): Promise<Response> {
   const requestInit: RequestInit = { ...init };
   delete (requestInit as ApiFetchInit).timeoutMs;
@@ -430,8 +438,22 @@ export async function apiFetch(input: RequestInfo | URL, init: ApiFetchInit = {}
     return finalResponse;
   };
 
+  const sendAgain = (): Promise<Response> => invokeFetchWithTimeout(input, {
+    ...requestInit,
+    headers,
+    credentials: requestInit.credentials ?? 'include',
+    cache: requestInit.cache ?? (isApi ? 'no-store' : 'default'),
+  }, timeoutMs);
+
+  /** Once: a second refusal goes to the caller, and so does the first when the user closes the dialog. */
+  const afterReauth = async (answer: Response): Promise<Response> => (
+    isApi && answer.status === 403 && await asksForRecentSignIn(answer) && await confirmRecentSignIn()
+      ? sendAgain()
+      : answer
+  );
+
   if (!isApi || isAuthExempt || response.status !== 401) {
-    return finishProfileCapture(response);
+    return finishProfileCapture(await afterReauth(response));
   }
 
   const refreshed = await refreshAccessTokenWithLock();
@@ -441,11 +463,5 @@ export async function apiFetch(input: RequestInfo | URL, init: ApiFetchInit = {}
     throw new SessionExpiredError(response);
   }
 
-  const retried = await invokeFetchWithTimeout(input, {
-    ...requestInit,
-    headers,
-    credentials: requestInit.credentials ?? 'include',
-    cache: requestInit.cache ?? (isApi ? 'no-store' : 'default'),
-  }, timeoutMs);
-  return finishProfileCapture(retried);
+  return finishProfileCapture(await afterReauth(await sendAgain()));
 }

@@ -14,6 +14,9 @@ vi.mock('../../../core/ai/AiManager', () => ({
   },
 }));
 
+// The agents' settings are in the database, which a unit test does not have.
+vi.mock('../ai/agentOverrides.service', () => ({ refreshAgentOverrides: vi.fn(async () => undefined) }));
+
 vi.mock('../ai/chatContextEntity.service', () => ({
   resolveChatContextEntityBlock: resolveEntityBlock,
 }));
@@ -66,7 +69,7 @@ describe('AiService.chat (CACL entity context)', () => {
     buildPreload.mockClear();
   });
 
-  it('appends the server-loaded entity block to ask-mode system context', async () => {
+  it('gives the server-loaded entity block to the model as data, not as system text', async () => {
     resolveEntityBlock.mockResolvedValueOnce('## Attached record — Feedback ticket #9');
 
     await service.chat(
@@ -78,9 +81,12 @@ describe('AiService.chat (CACL entity context)', () => {
     );
 
     expect(processChat).toHaveBeenCalledWith(
-      [{ role: 'user', content: 'hello' }],
+      [
+        { role: 'user', content: expect.stringContaining('## Attached record — Feedback ticket #9') },
+        { role: 'user', content: 'hello' },
+      ],
       'm1',
-      expect.stringContaining('## Attached record — Feedback ticket #9'),
+      expect.not.stringContaining('## Attached record'),
     );
     expect(auditLaunch).toHaveBeenCalledOnce();
   });

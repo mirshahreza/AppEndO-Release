@@ -7,7 +7,7 @@ import { ProfileService } from '../services/profile.service';
 export const mountProfileRoutes = (app: Express): void => {
   const service = new ProfileService();
   const controller = new ProfileController(service);
-  const routeGuard = createBuiltInRouteGuard();
+  const routeGuard = createBuiltInRouteGuard('authenticated');
   const router = Router();
 
   router.get('/', requireAuth, controller.getProfile);

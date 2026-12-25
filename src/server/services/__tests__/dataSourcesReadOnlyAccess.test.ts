@@ -210,3 +210,49 @@ describe('DataSourcesService read-only login (#31 decision 15)', () => {
     expect(connection).toMatchObject({ username: 'assistant_ro', password: 'stored-ro' });
   });
 });
+
+describe('DataSourcesService SQL Console query (#327 Q6)', () => {
+  const setup = async (allowedSchemas: string[]) => {
+    await new DataSourcesService({ settingsPath }).saveReadOnlyAccess('ds_default', {
+      username: 'assistant_ro',
+      password: 'ro-secret-value',
+      allowedSchemas,
+    });
+    const readOnlyQuery = vi.fn(async () => [{ a: 1 }]) as unknown as ReturnType<typeof vi.fn> & ReadOnlyQueryRunner;
+    const edgeDbQuery = vi.fn(async () => ({ data: [{ a: 2 }], count: 1, source: { id: 'ds_default', name: 'default-db', type: 'SQL Server' } }));
+    const service = new DataSourcesService({
+      settingsPath,
+      readOnlyQuery,
+      edgeDbQuery: edgeDbQuery as never,
+      getQueryReadonlyLimits: limits,
+    });
+    const run = (sql: string, allowWrite?: boolean) => service.executeDataSourceQuery({ dataSourceId: 'ds_default', sql, allowWrite });
+    return { readOnlyQuery, edgeDbQuery, run };
+  };
+
+  it('reads with the read-only login when it may read the schemas', async () => {
+    const { readOnlyQuery, edgeDbQuery, run } = await setup(['dbo']);
+    const result = await run('SELECT a FROM demo');
+    expect(result.body).toMatchObject({ data: [{ a: 1 }], source: { id: 'ds_default' } });
+    expect(readOnlyQuery.mock.calls[0][0]).toMatchObject({ username: 'assistant_ro', sqlLoginOnly: true });
+    expect(edgeDbQuery).not.toHaveBeenCalled();
+  });
+
+  it('keeps the main login for other schemas, plans and write mode', async () => {
+    const { readOnlyQuery, edgeDbQuery, run } = await setup(['reporting']);
+    await run('SELECT a FROM demo');
+    await run('SELECT a FROM dbo.demo');
+    await run('EXPLAIN SELECT a FROM reporting.demo');
+    await run('EXEC sync_rows', true);
+    expect(edgeDbQuery).toHaveBeenCalledTimes(4);
+    expect(readOnlyQuery).not.toHaveBeenCalled();
+  });
+
+  it('refuses a procedure and a hidden second statement without write mode', async () => {
+    const { readOnlyQuery, edgeDbQuery, run } = await setup(['dbo']);
+    await expect(run('EXEC sync_rows')).rejects.toMatchObject({ statusCode: 400 });
+    await expect(run("SELECT '--' AS a; DELETE FROM demo")).rejects.toMatchObject({ statusCode: 400 });
+    expect(edgeDbQuery).not.toHaveBeenCalled();
+    expect(readOnlyQuery).not.toHaveBeenCalled();
+  });
+});

@@ -19,8 +19,13 @@ vi.mock('../../domain/users/userSequelizeModels', () => ({
 
 vi.mock('../../domain/users/userRepository', () => ({
   findUserIdEmail: vi.fn(async (userId: number) => ({ id: userId, email: 'user@example.test' })),
+  findAuthUserRecordById: vi.fn(async (userId: number) => ({ id: userId, email: 'user@example.test', username: 'user', roles: [] })),
   revokeUserRefreshTokens: vi.fn(),
   updateUserPasswordHash: vi.fn(),
+}));
+
+vi.mock('../../domain/users/userRoleRepository', () => ({
+  getUserRolesForRequest: vi.fn(async (userId: number) => (userId === 1 ? ['ADMIN'] : ['STAFF'])),
 }));
 
 vi.mock('../../services/auth.service', () => ({

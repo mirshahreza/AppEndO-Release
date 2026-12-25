@@ -1,6 +1,6 @@
 import { Router, type Express } from 'express';
 import { RecordPolicyAdminController } from '../controllers/record-policy-admin.controller';
-import { requireAuth, requireRole } from '../middleware/auth.middleware';
+import { requireRole } from '../middleware/auth.middleware';
 import { RecordPolicyAdminService } from '../services/record-policy-admin.service';
 
 export const mountRecordPolicyAdminRoutes = (app: Express): void => {
@@ -9,15 +9,15 @@ export const mountRecordPolicyAdminRoutes = (app: Express): void => {
   const adminOnly = requireRole('ADMIN');
   const router = Router();
 
-  router.get('/dimensions', requireAuth, controller.listDimensions);
-  router.get('/dimensions/:key', requireAuth, controller.getDimension);
+  router.get('/dimensions', adminOnly, controller.listDimensions);
+  router.get('/dimensions/:key', adminOnly, controller.getDimension);
 
-  router.get('/policies', requireAuth, controller.listPolicies);
-  router.get('/policies/:id', requireAuth, controller.getPolicy);
+  router.get('/policies', adminOnly, controller.listPolicies);
+  router.get('/policies/:id', adminOnly, controller.getPolicy);
   router.put('/policies', adminOnly, controller.savePolicy);
   router.delete('/policies/:id', adminOnly, controller.removePolicy);
 
-  router.get('/bindings/:edgeModelId', requireAuth, controller.getBinding);
+  router.get('/bindings/:edgeModelId', adminOnly, controller.getBinding);
   router.put('/bindings', adminOnly, controller.saveBinding);
   router.delete('/bindings/:edgeModelId', adminOnly, controller.removeBinding);
 

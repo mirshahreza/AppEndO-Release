@@ -36,12 +36,15 @@ export const isDesignerExportDataSource = (value: unknown): value is DesignerExp
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-// OWASP CSV/Excel formula injection: spreadsheet apps treat a leading =, +, -, @, tab, or CR
-// as a live formula. Prefix a single quote so the cell stays literal text.
-export const DESIGNER_EXPORT_FORMULA_TRIGGER = /^[=+\-@\t\r]/;
+// OWASP CSV/Excel formula injection: spreadsheet apps treat a leading =, +, -, @ (also full-width, also after
+// spaces), tab, CR or LF as a live formula. Prefix a single quote so the cell stays literal text.
+export const DESIGNER_EXPORT_FORMULA_TRIGGER = /^(?:[\t\r\n]|[\s\u0000-\u001f\u200b-\u200f]*[=+\-@\uff1d\uff0b\uff0d\uff20])/;
+
+/** A plain negative number is data, not a formula. */
+const NEGATIVE_NUMBER_TEXT = /^-\d[\d,]*(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 
 export const neutralizeDesignerExportFormulaText = (text: string): string => (
-  DESIGNER_EXPORT_FORMULA_TRIGGER.test(text) ? `'${text}` : text
+  DESIGNER_EXPORT_FORMULA_TRIGGER.test(text) && !NEGATIVE_NUMBER_TEXT.test(text) ? `'${text}` : text
 );
 
 const escapeCsvCell = (value: unknown): string => {

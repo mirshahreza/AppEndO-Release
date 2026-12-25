@@ -17,6 +17,16 @@ describe('assertCatalogOutboundUrl', () => {
     )).toThrow(HttpError);
   });
 
+  it('does not take a sibling path with the same prefix for the base path', () => {
+    const check = (target: string) => () => assertCatalogOutboundUrl('https://api.example.com/api/v1', target);
+    expect(check('https://api.example.com/api/v1')).not.toThrow();
+    expect(check('https://api.example.com/api/v1/users')).not.toThrow();
+    expect(check('https://api.example.com/api/v10/users')).toThrow(HttpError);
+    expect(check('https://api.example.com/api/v1/../admin')).toThrow(HttpError);
+    expect(check('https://api.example.com/api/v1/..%2fadmin')).toThrow(HttpError);
+    expect(check('https://api.example.com:8443/api/v1/users')).toThrow(HttpError);
+  });
+
   it('rejects loopback even when path matches', () => {
     expect(() => assertCatalogOutboundUrl(
       'https://api.example.com',

@@ -25,6 +25,7 @@ import { AiFieldAssistProvider } from './shared/ui/ai-field-assist/AiFieldAssist
 import { EndoHost } from './shared/ui/shell/EndoHost';
 import { PageGuideHost } from './shared/ui/shell/pageGuide/PageGuideHost';
 import { AppToastHost } from './shared/ui/AppToastHost';
+import { ReauthDialogHost } from './shared/ui/ReauthDialogHost';
 import { UiToastProvider } from './shared/ui/UiToastProvider';
 
 const BOOT_SPLASH_SAFETY_MS = 12_000;
@@ -108,6 +109,7 @@ export default function App() {
                   <PlatformAppRoutes />
                   <EndoHost />
                   <PageGuideHost />
+                  <ReauthDialogHost />
                 </AiFieldAssistProvider>
               </ViewportTierProvider>
             </AccentThemeProvider>

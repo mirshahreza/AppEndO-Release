@@ -44,4 +44,4 @@ npm run test:critical
 
 ## Related
 
-- Security backlog: [issue #330](https://github.com/mirshahreza/AppEndO/issues/330)
+- Security backlog: [issue #327](https://github.com/mirshahreza/AppEndO-Platform/issues/327)

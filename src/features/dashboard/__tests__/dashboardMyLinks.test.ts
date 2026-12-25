@@ -41,6 +41,7 @@ describe('dashboardMyLinks', () => {
       'my-apis',
       'active-sessions',
       'change-password',
+      'second-factor',
       'logout',
     ]);
   });
@@ -60,6 +61,7 @@ describe('dashboardMyLinks', () => {
       'my-office:my-workbooks',
       'active-sessions',
       'change-password',
+      'second-factor',
       'logout',
     ]);
   });
@@ -70,6 +72,7 @@ describe('dashboardMyLinks', () => {
       'my-apis',
       'active-sessions',
       'change-password',
+      'second-factor',
       'delete-account',
       'logout',
     ]);

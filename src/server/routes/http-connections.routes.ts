@@ -1,7 +1,7 @@
 import { Router, type Express } from 'express';
 import { createBuiltInRouteGuard } from '../middleware/builtInFunctionAccess.middleware';
 import { parseOpenApiConnectorSpec } from '../../shared/lib/openApiConnectorSpec';
-import { validateMcpRemoteUrl, createSsrfGuardedFetch } from '../services/ai/mcp/mcpUrlGuard';
+import { safeFetch } from '../http/safeFetch';
 import {
   createHttpConnection,
   deleteHttpConnection,
@@ -18,7 +18,7 @@ const isValidAuthKind = (value: unknown): value is HttpConnectionAuthKind => (
   typeof value === 'string' && (VALID_AUTH_KINDS as string[]).includes(value)
 );
 
-const ssrfGuardedFetch = createSsrfGuardedFetch();
+const SPEC_LIMITS = { timeoutMs: 15_000, maxBytes: 5_000_000 };
 
 export const mountHttpConnectionRoutes = (app: Express): void => {
   const routeGuard = createBuiltInRouteGuard('ADMIN');
@@ -44,8 +44,7 @@ export const mountHttpConnectionRoutes = (app: Express): void => {
     try {
       let raw = specText;
       if (!raw && specUrl) {
-        const url = await validateMcpRemoteUrl(specUrl);
-        const response = await ssrfGuardedFetch(url, { headers: { Accept: 'application/json' } });
+        const response = await safeFetch(specUrl, { headers: { Accept: 'application/json' } }, SPEC_LIMITS);
         if (!response.ok) {
           res.status(400).json({ success: false, error: `Failed to fetch spec: HTTP ${response.status}` });
           return;

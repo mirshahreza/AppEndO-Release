@@ -33,12 +33,14 @@ const formatResultPreview = (sql: string, result: ExecuteDataSourceQueryResult |
 
 type SqlConsoleAiPanelProps = {
   dataSourceId: string;
+  dataSourceType?: string | null;
   sql: string;
   onRunSuggestedSql: (sql: string, allowWrite: boolean) => Promise<ExecuteDataSourceQueryResult | null>;
 };
 
 export const SqlConsoleAiPanel: React.FC<SqlConsoleAiPanelProps> = ({
   dataSourceId,
+  dataSourceType,
   sql,
   onRunSuggestedSql,
 }) => {
@@ -78,7 +80,7 @@ export const SqlConsoleAiPanel: React.FC<SqlConsoleAiPanelProps> = ({
       id: `sql-console-cmd-${Date.now()}-${index}`,
       command,
       language: 'sql',
-      effect: validateExecuteDataSourceSql(command).ok ? 'read' : 'write',
+      effect: validateExecuteDataSourceSql(command, dataSourceType ?? '').ok ? 'read' : 'write',
       status: 'pending',
     }));
 

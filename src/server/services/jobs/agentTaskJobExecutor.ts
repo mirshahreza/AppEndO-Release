@@ -10,6 +10,7 @@ import type { OperationRisk } from '../../../shared/api/contracts/api-catalog/ty
 import type { AgentTaskJobEnvelope } from '../../domain/jobs/jobTypes';
 import { logger } from '../../../core/logging/Logger';
 import { resolveAgentRunContext } from '../ai/agent.service';
+import { withChatUntrustedContent } from '../ai/chatUntrustedContent';
 import { registerBuiltinCapabilityPacks } from '../ai/mcp/builtin';
 import { holdMcpServers, registerMcpTools } from '../ai/mcp/mcpToolAdapter';
 import { formatRunCultureBlock } from '../../../core/ai/agent/runCultureContext';
@@ -111,7 +112,8 @@ export const executeAgentTaskForJob = async (
     toolCallId: message.toolCallId,
     name: message.name,
     // #203 — an event's text and a workflow's data were written elsewhere, as an attached file was: untrusted.
-    ...(envelope.scheduled?.fromEvent || envelope.workflowStep ? { carriesAttachedFiles: true } : {}),
+    // #327 P3 — so may be the instructions of a task proposed in a chat that had read such content.
+    ...(envelope.scheduled?.fromEvent || envelope.workflowStep || envelope.fromUntrustedChat ? { carriesAttachedFiles: true } : {}),
   }));
 
   const timeZone = envelope.scheduled?.timeZone ?? envelope.workflowStep?.timeZone;
@@ -195,7 +197,7 @@ export const executeAgentTaskForJob = async (
       if (saved?.decisions[approvalId] === 'denied') work.decline(String(call.args?.operationId ?? '').trim());
     }
     // #31 decision 28 — a background run is metered for, and budgeted as, the user who started it.
-    const result = await endsWithSignal(runWithRunAttribution({ runId: run.runId, ...(envelope.grantId ? { grantId: envelope.grantId } : {}) }, () => runWithAiUsageContext({ userId: envelope.actorUserId }, () => runWithRunAbortSignal(signal, () => aiManager.processAgentRun({
+    const result = await endsWithSignal(runWithRunAttribution({ runId: run.runId, ...(envelope.grantId ? { grantId: envelope.grantId } : {}) }, () => runWithAiUsageContext({ userId: envelope.actorUserId }, () => runWithRunAbortSignal(signal, () => withChatUntrustedContent(chatSessionId, envelope.actorUserId, () => aiManager.processAgentRun({
       messages: saved?.pause.messages ?? messages,
       // #243 — only a run with a user can ask for approval; without one, gated calls are refused.
       actorUserId: envelope.actorUserId,
@@ -242,7 +244,7 @@ export const executeAgentTaskForJob = async (
         work.onEvent(event);
         void run.publish(event as Record<string, unknown>);
       },
-    })))), signal);
+    }))))), signal);
     let note: WorkDoneNote | undefined;
     if (result.paused) {
       const { resumeRunId: _resumed, ...agentTask } = envelope;

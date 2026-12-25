@@ -6,6 +6,7 @@ import type {
   DbEnrichmentQuestion,
   DbEnrichmentQuestionKind,
 } from '../../../shared/api/contracts/db-enrichment';
+import { escapeHtml, toInlineScriptJson } from '../../utils/inlineHtml';
 import type { ExportLabels } from './dbEnrichmentExportLabels';
 import { buildExportGroups, domainNames, openQuestions, type ExportGroup } from './dbEnrichmentExportModel';
 
@@ -56,15 +57,6 @@ const fill = (template: string, values: Record<string, string | number>): string
 /** Picks the singular or plural key for a count and fills `{count}`. */
 const countLabel = (t: DbDocumentationTranslate, count: number, oneKey: string, otherKey: string): string => (
   fill(t(count === 1 ? oneKey : otherKey), { count })
-);
-
-const escapeHtml = (value: string): string => (
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 );
 
 const slugify = (value: string): string => (
@@ -379,9 +371,6 @@ const buildGlossaryTier = (documentation: DbEnrichmentDocumentation, t: DbDocume
       </div>
     </section>`;
 };
-
-/** JSON for an inline <script>: `<` is escaped so a translated string can never close the tag. */
-const toInlineScriptJson = (value: unknown): string => JSON.stringify(value).replace(/</g, '\\u003c');
 
 const buildInlineScript = (t: DbDocumentationTranslate): string => `
 (function () {

@@ -256,7 +256,7 @@ async function loadPackageModules(
   const { serverModules, sessionContextKeys } = readServerModuleManifest(files);
   const packageDir = serverModules.length ? files.root : '';
   for (const serverModule of serverModules) {
-    const code = files.readText(serverModule.entry);
+    const code = files.readCheckedText(serverModule.entry);
     if (code == null) {
       throw new Error(`Server module entry "${serverModule.entry}" is missing from ${packageId}@${version}.`);
     }

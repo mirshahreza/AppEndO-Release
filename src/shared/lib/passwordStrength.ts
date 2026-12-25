@@ -1,54 +1,27 @@
+import { isPasswordLongEnough } from '../api/contracts/auth/passwordPolicy';
+
 export type PasswordStrengthLabel = 'Weak' | 'Fair' | 'Good' | 'Strong';
 
-export type PasswordCriterionId = 'length' | 'lower' | 'upper' | 'digit' | 'symbol';
-
-/** Display text comes from culture keys (`auth.public.passwordStrength.*`); these are internal values. */
-type PasswordCriterion = {
-  id: PasswordCriterionId;
-  shortLabel: string;
-  met: boolean;
-};
-
 type PasswordStrength = {
-  score: number;
-  maxScore: number;
   label: PasswordStrengthLabel;
-  criteria: PasswordCriterion[];
+  /** 0 to 100, for the bar. */
+  fillPercent: number;
+  longEnough: boolean;
 };
 
-const CRITERIA_DEFS: ReadonlyArray<{ id: PasswordCriterionId; shortLabel: string; test: (value: string) => boolean }> = [
-  { id: 'length', shortLabel: '8+', test: (value: string) => value.length >= 8 },
-  { id: 'lower', shortLabel: 'a-z', test: (value: string) => /[a-z]/.test(value) },
-  { id: 'upper', shortLabel: 'A-Z', test: (value: string) => /[A-Z]/.test(value) },
-  { id: 'digit', shortLabel: '0-9', test: (value: string) => /\d/.test(value) },
-  { id: 'symbol', shortLabel: '#', test: (value: string) => /[^A-Za-z0-9]/.test(value) },
-];
-
-const labelForScore = (score: number): PasswordStrengthLabel => {
-  if (score <= 1) return 'Weak';
-  if (score <= 2) return 'Fair';
-  if (score <= 4) return 'Good';
-  return 'Strong';
+/**
+ * Length only, like the server (#327): no "one capital and one digit" rule. Below the shortest allowed length
+ * it is always weak. Text of the labels comes from culture keys (`auth.public.passwordStrength.*`).
+ */
+export const evaluatePasswordStrength = (password: string, minLength: number): PasswordStrength => {
+  const longEnough = isPasswordLongEnough(password, minLength);
+  const extra = [...password].length - minLength;
+  // The same few characters again and again are quick to guess at any length.
+  const repeats = new Set(password).size < 5;
+  const label = !longEnough || repeats ? 'Weak' : extra < 4 ? 'Fair' : extra < 8 ? 'Good' : 'Strong';
+  const fillPercent = password ? { Weak: 25, Fair: 50, Good: 75, Strong: 100 }[label] : 0;
+  return { label, fillPercent, longEnough };
 };
-
-export const evaluatePasswordStrength = (password: string): PasswordStrength => {
-  const criteria = CRITERIA_DEFS.map((item) => ({
-    id: item.id,
-    shortLabel: item.shortLabel,
-    met: item.test(password),
-  }));
-  const score = criteria.filter((item) => item.met).length;
-
-  return {
-    score,
-    maxScore: criteria.length,
-    label: labelForScore(score),
-    criteria,
-  };
-};
-
-export const isPasswordStrong = (password: string): boolean =>
-  evaluatePasswordStrength(password).label === 'Strong';
 
 export const passwordStrengthBarClass = (label: PasswordStrengthLabel): string => {
   switch (label) {

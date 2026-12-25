@@ -7,7 +7,9 @@ import {
 } from '../../domain/users/userRepository';
 import { HttpError } from '../../errors/HttpError';
 import type { ActorContext } from '../../types/requestContext';
-import { actorId } from './shared';
+import { actorId, assertActorMayManage } from './shared';
+import { assertAnotherAdminRemains, getUserRolesForRequest } from '../../domain/users/userRoleRepository';
+import { getControlPlaneSequelize } from '../../db/controlPlaneSequelize';
 import { invalidateUsersListEdgeCache } from '../edgeResponseCache';
 import { USERS_LOCK_CHANGE_REASON } from '../../../shared/api/contracts/record-events';
 import {
@@ -27,8 +29,12 @@ export async function lockUserAccount(
   if (user.is_builtin) {
     throw new HttpError(400, 'Built-in users cannot be locked.');
   }
+  await assertActorMayManage(actor, userId);
 
   const before = await loadUserHistorySnapshot(userId);
+  if ((await getUserRolesForRequest(userId)).includes('ADMIN')) {
+    await getControlPlaneSequelize().transaction((transaction) => assertAnotherAdminRemains(userId, transaction));
+  }
   await lockUser(actorId(actor), userId);
 
   await invalidateUsersListEdgeCache();
@@ -49,6 +55,7 @@ export async function unlockUserAccount(
   if (!user) {
     throw new HttpError(404, 'User not found.');
   }
+  await assertActorMayManage(actor, userId);
 
   const before = await loadUserHistorySnapshot(userId);
   await unlockUser(actorId(actor), userId);

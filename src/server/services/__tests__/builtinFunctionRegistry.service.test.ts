@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   mergeBuiltinFunctionDefaults,
 } from '../builtinFunctionRegistry.service';
+import { canAccessManagedFunction } from '../../../shared/api/contracts/server-functions/accessControl';
 import { BUILTIN_AUTHENTICATED_ACCESS_CONTROL, INITIAL_FUNCTIONS } from '../../../shared/api/contracts/server-functions/initialFunctions';
 
 describe('builtinFunctionRegistry.service', () => {
@@ -19,6 +20,20 @@ describe('builtinFunctionRegistry.service', () => {
     expect(merged.enableLogs).toBe(false);
     expect(merged.testPayload).toBe('{"query":{"page":2}}');
     expect(merged.routeKey).toBe('GET /api/users');
+  });
+
+  /** #327 A4 — no access list is not an open one. */
+  it('marks a record without an access list, and closes a broken one', () => {
+    const { accessControl: _omitted, ...withoutList } = INITIAL_FUNCTIONS.find((item) => item.id === 'fn-users-list')!;
+    const user = { isAuthenticated: true, roles: ['STAFF'] };
+
+    const undeclared = mergeBuiltinFunctionDefaults(withoutList, { enableLogs: true });
+    expect(undeclared.accessControlDeclared).toBe(false);
+    expect(canAccessManagedFunction(user, undeclared.accessControl)).toBe(false);
+
+    const broken = mergeBuiltinFunctionDefaults(withoutList, { accessControl: '{oops' as never });
+    expect(broken.accessControlDeclared).toBe(true);
+    expect(canAccessManagedFunction(user, broken.accessControl)).toBe(false);
   });
 
   it('merges runtime and cache overrides onto curated defaults', () => {

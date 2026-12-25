@@ -15,7 +15,7 @@
 import crypto from 'node:crypto';
 import { SETTINGS_PATH } from '../../../src/server/config/settingsFile';
 import { getAuthSecrets } from '../../../src/server/config/authSecrets';
-import { applySecuritySettingsFromPlatformCache } from '../../../src/server/db/securitySettingsStore';
+import { loadSecuritySettings } from '../../../src/server/db/securitySettingsStore';
 import { encryptCredential, isCredentialEncryptedBlob } from '../../../src/server/domain/security/credentialVault/credentialCrypto';
 import { isLegacyWorkflowCredentialBlob } from '../../../src/server/domain/workflow/workflowCredentialCrypto';
 import { updateRowOrThrow } from '../../../src/server/db/controlPlaneTableModel';
@@ -67,7 +67,7 @@ const parseStoredBlob = (raw: string): unknown => {
 
 const main = async (): Promise<void> => {
   try {
-    applySecuritySettingsFromPlatformCache(SETTINGS_PATH);
+    await loadSecuritySettings(SETTINGS_PATH);
   } catch {
     // Defaults in getAuthSecrets() match a fresh install's JWT-derived workflow key.
   }

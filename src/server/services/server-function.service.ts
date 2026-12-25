@@ -100,7 +100,6 @@ type EdgeExecutePrepared = {
   dbContext?: {
     dataSourceId?: string;
     dataSourceName?: string;
-    database?: string;
   };
   cache: {
     enabled: boolean;
@@ -379,8 +378,8 @@ export class ServerFunctionService {
       dbContext: dbRecord
         ? {
             dataSourceId: typeof dbRecord.dataSourceId === 'string' ? dbRecord.dataSourceId : undefined,
+            // `database` is never taken from a request: on SQLite it is a file path.
             dataSourceName: typeof dbRecord.dataSourceName === 'string' ? dbRecord.dataSourceName : undefined,
-            database: typeof dbRecord.database === 'string' ? dbRecord.database : undefined,
           }
         : undefined,
       cache: {

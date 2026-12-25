@@ -87,6 +87,64 @@ const toAgentCapabilityScope = (raw: string | null): AiAgentCapabilityScope => (
   parseAgentCapabilityScopeJson(raw)
 );
 
+/**
+ * What a chat has read from outside (#327 P3). It lives beside the capability scope in the same JSON
+ * column, is written by the server only, and is never part of what the API returns.
+ */
+const readUntrustedSources = (raw: string | null | undefined): string[] => {
+  if (!raw?.trim()) return [];
+  try {
+    const { untrustedSources } = JSON.parse(raw) as { untrustedSources?: unknown };
+    return Array.isArray(untrustedSources) ? untrustedSources.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+
+const serializeScopeWithSources = (scope: AiAgentCapabilityScope, sources: readonly string[]): string => (
+  sources.length === 0
+    ? serializeAgentCapabilityScope(scope)
+    : JSON.stringify({ ...JSON.parse(serializeAgentCapabilityScope(scope)), untrustedSources: sources })
+);
+
+const readScopeColumn = async (sessionId: number, userId: number): Promise<string | null> => {
+  const row = await getAiChatSessionModel().findOne({
+    attributes: ['agentCapabilityScopeJson'],
+    where: { id: toDbBigint(sessionId), userId: toDbBigint(userId), deletedAt: { [Op.is]: null } },
+    raw: true,
+  });
+  return row?.agentCapabilityScopeJson ?? null;
+};
+
+export const listChatSessionUntrustedSources = async (sessionId: number, userId: number): Promise<string[]> => (
+  readUntrustedSources(await readScopeColumn(sessionId, userId))
+);
+
+/** True only for a chat of this user that is known to have read nothing from outside. */
+export const isCleanChatSession = async (sessionId: number, userId: number): Promise<boolean> => {
+  const row = await getAiChatSessionModel().findOne({
+    attributes: ['agentCapabilityScopeJson'],
+    where: { id: toDbBigint(sessionId), userId: toDbBigint(userId), deletedAt: { [Op.is]: null } },
+    raw: true,
+  });
+  return row !== null && readUntrustedSources(row.agentCapabilityScopeJson).length === 0;
+};
+
+export const addChatSessionUntrustedSources = async (
+  sessionId: number,
+  userId: number,
+  sources: readonly string[],
+): Promise<void> => {
+  const raw = await readScopeColumn(sessionId, userId);
+  const known = readUntrustedSources(raw);
+  const next = [...new Set([...known, ...sources])];
+  if (next.length === known.length) return;
+  await getAiChatSessionModel().update(
+    { agentCapabilityScopeJson: serializeScopeWithSources(toAgentCapabilityScope(raw), next) },
+    { where: { id: toDbBigint(sessionId), userId: toDbBigint(userId), deletedAt: { [Op.is]: null } } },
+  );
+};
+
 const resolveMessageCount = (row: ChatSessionRow): number => {
   if (row.message_count > 0) {
     return row.message_count;
@@ -331,7 +389,12 @@ export const updateChatSession = async (input: {
       messageCount: nextMessages.length,
       totalInputTokens: tokenTotals.totalInputTokens,
       totalOutputTokens: tokenTotals.totalOutputTokens,
-      agentCapabilityScopeJson: serializeAgentCapabilityScope(nextAgentCapabilityScope),
+      ...(input.agentCapabilityScope !== undefined ? {
+        agentCapabilityScopeJson: serializeScopeWithSources(
+          nextAgentCapabilityScope,
+          await listChatSessionUntrustedSources(input.sessionId, input.userId),
+        ),
+      } : {}),
       updatedAt: new Date(),
       updatedBy: toDbBigintOrNull(input.actorId),
     },

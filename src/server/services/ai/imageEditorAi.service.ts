@@ -1,4 +1,5 @@
 import { aiManager } from '../../../core/ai/AiManager';
+import { isAiBudgetExceededError } from '../../../core/ai/usage/aiUsageMeter';
 import {
   runOpenAiImageEditor,
   runOpenAiResponsesImageEditor,
@@ -51,6 +52,16 @@ const resolveMaxImageBytes = (entry: { modelId: string; deploymentName?: string 
     : DALL_E_2_MAX_IMAGE_BYTES
 );
 
+/** A spent budget is a refusal the person can read, not a server error. */
+const refuseWhenBudgetIsSpent = async <T>(call: Promise<T>): Promise<T> => {
+  try {
+    return await call;
+  } catch (error) {
+    if (isAiBudgetExceededError(error)) throw new HttpError(429, error.message);
+    throw error;
+  }
+};
+
 export class ImageEditorAiService {
   async edit(params: {
     prompt: unknown;
@@ -87,7 +98,8 @@ export class ImageEditorAiService {
     }
 
     const imageDataUrl = shouldUseDedicatedOpenAiImageApi(entry)
-      ? await runOpenAiImageEditor({
+      ? await refuseWhenBudgetIsSpent(runOpenAiImageEditor({
+        usageTarget: { modelId: entry.id, provider: entry.provider },
         provider: entry.provider,
         apiKey: providerConfig.apiKey,
         baseUrl: entry.baseUrl ?? providerConfig.baseUrl,
@@ -99,9 +111,10 @@ export class ImageEditorAiService {
         imageBuffer: parsedImage.buffer,
         imageMime: parsedImage.mime,
         timeoutMs: entry.timeoutMs,
-      })
+      }))
       : shouldUseOpenAiResponsesImageApi(entry)
-        ? await runOpenAiResponsesImageEditor({
+        ? await refuseWhenBudgetIsSpent(runOpenAiResponsesImageEditor({
+          usageTarget: { modelId: entry.id, provider: entry.provider },
           provider: entry.provider,
           apiKey: providerConfig.apiKey,
           baseUrl: entry.baseUrl ?? providerConfig.baseUrl,
@@ -112,7 +125,7 @@ export class ImageEditorAiService {
           prompt,
           imageDataUrl: params.imageDataUrl.trim(),
           timeoutMs: entry.timeoutMs,
-        })
+        }))
         : (() => {
           throw new HttpError(400, `Model "${entry.name}" cannot return edited images.`);
         })();

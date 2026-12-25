@@ -55,28 +55,29 @@ const resolveField = (field: string, metadata: OlapCubeMetadata): string => {
   throw new Error(`OLAP field "${field}" is not in the cube metadata.`);
 };
 
-const quoteMdx = (uniqueName: string): string => uniqueName;
+/** A name inside [ ]: a closing bracket is doubled, or the value could end the name and add MDX. */
+const mdxBracket = (name: string): string => `[${name.replace(/]/g, ']]')}]`;
 
 const compilePivotSpecToMdx = (spec: PivotSpec, metadata: OlapCubeMetadata): string => {
   const rowSet = spec.rows.length > 0
-    ? spec.rows.map((item) => quoteMdx(resolveField(item.field, metadata))).join(' * ')
+    ? spec.rows.map((item) => resolveField(item.field, metadata)).join(' * ')
     : '{}';
   const colSet = spec.columns.length > 0
-    ? spec.columns.map((item) => quoteMdx(resolveField(item.field, metadata))).join(' * ')
-    : spec.measures.map((item) => quoteMdx(resolveField(item.field, metadata))).join(', ');
+    ? spec.columns.map((item) => resolveField(item.field, metadata)).join(' * ')
+    : spec.measures.map((item) => resolveField(item.field, metadata)).join(', ');
   const measureSet = spec.measures
-    .map((item) => quoteMdx(resolveField(item.field, metadata)))
+    .map((item) => resolveField(item.field, metadata))
     .join(', ');
   const slicer = Object.entries(spec.filters ?? {}).map(([field, operators]) => {
     const eq = operators.eq;
     if (eq == null) {
       return null;
     }
-    return `${quoteMdx(resolveField(field, metadata))}.[${String(eq)}]`;
+    return `${resolveField(field, metadata)}.${mdxBracket(String(eq))}`;
   }).filter(Boolean);
   const where = slicer.length > 0 ? ` WHERE (${slicer.join(', ')})` : '';
   const columns = spec.columns.length > 0 ? `{${colSet}} * {${measureSet}}` : `{${measureSet}}`;
-  return `SELECT ${columns} ON COLUMNS, ${rowSet} ON ROWS FROM [${metadata.cube}]${where}`;
+  return `SELECT ${columns} ON COLUMNS, ${rowSet} ON ROWS FROM ${mdxBracket(metadata.cube)}${where}`;
 };
 
 const compilePivotSpecToDax = (spec: PivotSpec, metadata: OlapCubeMetadata): string => {

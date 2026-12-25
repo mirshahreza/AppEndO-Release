@@ -47,8 +47,8 @@
     ],
     "summary": "Logs pivot"
   },
-  "publishedAt": "2026-11-13T03:45:52.938Z",
-  "version": 82,
+  "publishedAt": "2026-12-25T12:25:41.650Z",
+  "version": 83,
   "runtime": {
     "useGlobalConfig": true
   },

@@ -12,6 +12,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { getControlPlaneSequelize } from '../src/server/db/controlPlaneSequelize';
+import { getCredentialVaultModel } from '../src/server/domain/security/credentialVault/credentialVaultSequelizeModel';
+import { PLATFORM_SECURITY_OWNER_TYPE } from '../src/server/domain/security/credentialVault/platformSettingsVault';
 
 const ROOT = process.cwd();
 const SETTINGS_PATH = path.join(ROOT, 'settings.json');
@@ -128,6 +130,11 @@ type SecuritySettings = {
   refreshTokenSecret: string;
 };
 
+type SecurityBackup = {
+  settingsRow: Record<string, unknown>;
+  vaultRows: Awaited<ReturnType<ReturnType<typeof getCredentialVaultModel>['findAll']>>;
+};
+
 const deriveCredentialMasterKeyHex = (accessTokenSecret: string): string => {
   const key = crypto.scryptSync(accessTokenSecret, CREDENTIAL_DEV_SALT, KEY_BYTES);
   return key.toString('hex');
@@ -136,7 +143,7 @@ const deriveCredentialMasterKeyHex = (accessTokenSecret: string): string => {
 const patchSettingsForProductionMeasure = async (): Promise<{
   backup: SettingsBackup;
   prodEnv: ProdMeasureEnv;
-  securityBackup: SecuritySettings | null;
+  securityBackup: SecurityBackup;
 }> => {
   const { getPlatformBlobSection, upsertPlatformBlobSection } = await import(
     '../src/server/domain/settings/platformBlobSectionRepository'
@@ -147,13 +154,12 @@ const patchSettingsForProductionMeasure = async (): Promise<{
   const runtime = (parsed.runtime ?? {}) as Record<string, unknown>;
   const priorAccessSecret = String(runtime.accessTokenSecret ?? '');
   const credentialMasterKeyHex = deriveCredentialMasterKeyHex(priorAccessSecret);
+  // The measured server moves the secrets below into the credential vault, so its rows are put back too.
   const existingSecurity = await getPlatformBlobSection('security');
-  const securityBackup: SecuritySettings | null = existingSecurity
-    ? {
-      accessTokenSecret: String(existingSecurity.value.accessTokenSecret ?? ''),
-      refreshTokenSecret: String(existingSecurity.value.refreshTokenSecret ?? ''),
-    }
-    : null;
+  const securityBackup: SecurityBackup = {
+    settingsRow: existingSecurity?.value ?? {},
+    vaultRows: await getCredentialVaultModel().findAll({ where: { ownerType: PLATFORM_SECURITY_OWNER_TYPE }, raw: true }),
+  };
   const measureSecrets: SecuritySettings = {
     accessTokenSecret: `measure_boot_access_${crypto.randomBytes(16).toString('hex')}`,
     refreshTokenSecret: `measure_boot_refresh_${crypto.randomBytes(16).toString('hex')}`,
@@ -180,7 +186,7 @@ const patchSettingsForProductionMeasure = async (): Promise<{
 type ProdPatchState = {
   backup: SettingsBackup;
   prodEnv: ProdMeasureEnv;
-  securityBackup: SecuritySettings | null;
+  securityBackup: SecurityBackup;
 };
 
 const restoreProdPatch = async (patch: ProdPatchState | null): Promise<void> => {
@@ -189,17 +195,15 @@ const restoreProdPatch = async (patch: ProdPatchState | null): Promise<void> => 
   }
   fs.writeFileSync(SETTINGS_PATH, patch.backup.raw, 'utf8');
   patch.backup.restored = true;
-  if (patch.securityBackup) {
-    const { upsertPlatformBlobSection } = await import(
-      '../src/server/domain/settings/platformBlobSectionRepository'
-    );
-    await getControlPlaneSequelize().authenticate();
-    await upsertPlatformBlobSection(
-      'security',
-      patch.securityBackup as unknown as Record<string, unknown>,
-      null,
-    );
+  const { upsertPlatformBlobSection } = await import(
+    '../src/server/domain/settings/platformBlobSectionRepository'
+  );
+  await getControlPlaneSequelize().authenticate();
+  await getCredentialVaultModel().destroy({ where: { ownerType: PLATFORM_SECURITY_OWNER_TYPE } });
+  if (patch.securityBackup.vaultRows.length > 0) {
+    await getCredentialVaultModel().bulkCreate(patch.securityBackup.vaultRows);
   }
+  await upsertPlatformBlobSection('security', patch.securityBackup.settingsRow, null);
   console.log('[measure-boot] Restored settings.json and platform security JWT.');
 };
 

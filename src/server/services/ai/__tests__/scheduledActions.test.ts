@@ -38,6 +38,11 @@ import {
 } from '../scheduledActionRunner';
 import { checkSchedule, configureScheduledActionsSequelizeForTests, createScheduledAction } from '../scheduledActions.service';
 
+const CLEAN_CHAT = vi.hoisted(() => 5);
+vi.mock('../../../domain/ai/chatHistoryRepository', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../domain/ai/chatHistoryRepository')>()),
+  isCleanChatSession: async (sessionId: number) => sessionId === CLEAN_CHAT,
+}));
 let caller = { userId: 7, roles: ['CLERK'] };
 vi.mock('../../../middleware/auth.middleware', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../middleware/auth.middleware')>()),
@@ -270,6 +275,13 @@ describe('scheduled work of the assistant', () => {
     await settleScheduledRun(run.runKey, { status: 'completed', text: '3 orders' });
     const mine = (await call('GET', `/api/ai/my-schedules/${PROPOSAL}`)).body.item;
     expect(mine).toMatchObject({ status: 'active', lastRun: { status: 'completed', result: '3 orders' } });
+  });
+
+  it('starts every run as untrusted when its chat had read content from outside (#327 P3)', async () => {
+    await startAgentWork();
+    await runOnce();
+    expect(enqueue.mock.calls[0]![0]).toMatchObject({ fromUntrustedChat: true });
+    expect((await call('GET', `/api/ai/my-schedules/${PROPOSAL}`)).body.item).not.toHaveProperty('fromUntrustedChat');
   });
 
   it('skips a time while the run before it is still going', async () => {

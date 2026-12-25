@@ -42,6 +42,7 @@ export const profileQueryKeys = {
   attributeSummary: (userId?: number | null) => [...profileQueryKeys.all, 'attribute-summary', userId ?? 'none'] as const,
   editableAttributes: (userId?: number | null) => [...profileQueryKeys.all, 'editable-attributes', userId ?? 'none'] as const,
   editableProfileFields: (userId?: number | null) => [...profileQueryKeys.all, 'editable-profile-fields', userId ?? 'none'] as const,
+  secondFactor: () => [...profileQueryKeys.all, 'second-factor'] as const,
   sessions: (userId?: number | null) => [...profileQueryKeys.all, 'sessions', userId ?? 'none'] as const,
 };
 

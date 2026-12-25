@@ -1,19 +1,13 @@
-import multer from 'multer';
 import { Router, type Express } from 'express';
 import { PackageController } from '../controllers/package.controller';
 import { requireRole } from '../middleware/auth.middleware';
 import { PACKAGE_ARTIFACT_MAX_BYTES } from '../../core/packages/packageArtifactLimits';
+import { uploadSingle } from '../utils/uploadStorage';
 
-const packageUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: PACKAGE_ARTIFACT_MAX_BYTES },
-  fileFilter: (_req, file, cb) => {
-    if (!file.originalname.toLowerCase().endsWith('.zip')) {
-      cb(new Error('Only .zip files are accepted.'));
-      return;
-    }
-    cb(null, true);
-  },
+const receivePackageZip = uploadSingle('file', {
+  maxFileBytes: PACKAGE_ARTIFACT_MAX_BYTES,
+  storage: 'disk-then-memory',
+  refuse: (file) => (file.originalname.toLowerCase().endsWith('.zip') ? null : 'Only .zip files are accepted.'),
 });
 
 export const mountPackageRoutes = (app: Express): void => {
@@ -23,7 +17,7 @@ export const mountPackageRoutes = (app: Express): void => {
 
   router.post('/export/functions/preview', adminOnly, controller.previewFunctionExport);
   router.post('/export/functions', adminOnly, controller.exportFunctions);
-  router.post('/import/preview', adminOnly, packageUpload.single('file'), controller.previewImport);
+  router.post('/import/preview', adminOnly, receivePackageZip, controller.previewImport);
   router.post('/install/preview', adminOnly, controller.previewInstall);
   router.post('/bundle/download-plan', adminOnly, controller.bundleDownloadPlan);
 

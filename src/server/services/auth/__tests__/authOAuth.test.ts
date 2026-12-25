@@ -27,7 +27,7 @@ import {
   findUserIdentityByProviderSubject,
 } from '../../../domain/auth/userIdentityRepository';
 import { assignUserRoles } from '../../../domain/users/userRoleRepository';
-import { deleteUser, deleteUserProfile, findUserIdByUsername, insertUser } from '../../../domain/users/userRepository';
+import { deleteUser, deleteUserProfile, findUserIdByUsername, insertUser, updateUserEmailVerifiedAt } from '../../../domain/users/userRepository';
 
 const {
   mockExchangeOAuthToken,
@@ -66,9 +66,9 @@ const baseProvider = (overrides: Partial<IdentityProviderConfig> = {}): Identity
   ...overrides,
 });
 
-const buildCallbackState = (providerId: string, redirectUri: string): string => {
-  const { sessionId, state } = createOAuthSession({ providerId, redirectUri });
-  return `${sessionId}.${state}`;
+const startedSession = (providerId: string, redirectUri: string): { stateParam: string; browserKey: string } => {
+  const { sessionId, state, browserKey } = createOAuthSession({ providerId, redirectUri });
+  return { stateParam: `${sessionId}.${state}`, browserKey };
 };
 
 const stubSessionResult = {
@@ -92,6 +92,7 @@ async function createTestUser(email: string): Promise<number> {
     throw new Error('Failed to create test user.');
   }
   await assignUserRoles(userId, ['USER']);
+  await updateUserEmailVerifiedAt(userId, email);
   return userId;
 }
 
@@ -120,7 +121,7 @@ describe('auth oauth state store', () => {
       redirectUri: 'http://localhost:3000/api/auth/oauth/google-dev/callback',
     });
 
-    const consumed = consumeOAuthSession(created.sessionId, created.state, 'google-dev');
+    const consumed = consumeOAuthSession(created.sessionId, created.state, 'google-dev', created.browserKey);
     expect(consumed.codeVerifier).toBeTruthy();
     expect(consumed.redirectUri).toContain('/callback');
   });
@@ -131,7 +132,17 @@ describe('auth oauth state store', () => {
       redirectUri: 'http://localhost:3000/api/auth/oauth/google-dev/callback',
     });
 
-    expect(() => consumeOAuthSession(created.sessionId, 'wrong-state', 'google-dev')).toThrow('OAUTH_STATE');
+    expect(() => consumeOAuthSession(created.sessionId, 'wrong-state', 'google-dev', created.browserKey)).toThrow('OAUTH_STATE');
+  });
+});
+
+describe('oauth sign-in belongs to one browser (#327 L7)', () => {
+  it('refuses a callback without the cookie, or with the cookie of another browser', () => {
+    const start = () => createOAuthSession({ providerId: 'google-dev', redirectUri: 'http://localhost:3000/cb' });
+    const mine = start();
+    const theirs = start();
+    expect(() => consumeOAuthSession(theirs.sessionId, theirs.state, 'google-dev', mine.browserKey)).toThrow('OAUTH_STATE');
+    expect(() => consumeOAuthSession(mine.sessionId, mine.state, 'google-dev', '')).toThrow('OAUTH_STATE');
   });
 });
 
@@ -272,7 +283,7 @@ describe.skipIf(!dbReady)('oauth callback integration (mock IdP)', () => {
       const result = await completeOAuthCallback({
         providerId,
         code: 'mock-code',
-        stateParam: buildCallbackState(providerId, redirectUri),
+        ...startedSession(providerId, redirectUri),
         audit: testAuditContext,
       });
 
@@ -313,7 +324,7 @@ describe.skipIf(!dbReady)('oauth callback integration (mock IdP)', () => {
       const result = await completeOAuthCallback({
         providerId,
         code: 'mock-code',
-        stateParam: buildCallbackState(providerId, redirectUri),
+        ...startedSession(providerId, redirectUri),
         audit: testAuditContext,
       });
 
@@ -346,7 +357,7 @@ describe.skipIf(!dbReady)('oauth callback integration (mock IdP)', () => {
       const result = await completeOAuthCallback({
         providerId,
         code: 'mock-code',
-        stateParam: buildCallbackState(providerId, redirectUri),
+        ...startedSession(providerId, redirectUri),
         audit: testAuditContext,
       });
 
@@ -384,7 +395,7 @@ describe.skipIf(!dbReady)('oauth callback integration (mock IdP)', () => {
       const result = await completeOAuthCallback({
         providerId,
         code: 'mock-code',
-        stateParam: buildCallbackState(providerId, redirectUri),
+        ...startedSession(providerId, redirectUri),
         audit: testAuditContext,
       });
 
@@ -420,7 +431,7 @@ describe.skipIf(!dbReady)('oauth callback integration (mock IdP)', () => {
       const result = await completeOAuthCallback({
         providerId,
         code: 'mock-code',
-        stateParam: buildCallbackState(providerId, redirectUri),
+        ...startedSession(providerId, redirectUri),
         audit: testAuditContext,
       });
 
@@ -468,7 +479,7 @@ describe.skipIf(!dbReady)('oauth callback integration (mock IdP)', () => {
       const result = await completeOAuthCallback({
         providerId,
         code: 'mock-code',
-        stateParam: buildCallbackState(providerId, redirectUri),
+        ...startedSession(providerId, redirectUri),
         audit: testAuditContext,
       });
 

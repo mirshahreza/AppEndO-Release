@@ -11,12 +11,9 @@
   "accessControl": {
     "accessMode": "specific",
     "allowRoles": [
-      "DEVELOPER",
-      "USER"
+      "DEVELOPER"
     ],
-    "allowUsers": [
-      "kimia.petrochemical@append.os"
-    ],
+    "allowUsers": [],
     "denyRoles": [],
     "denyUsers": []
   }

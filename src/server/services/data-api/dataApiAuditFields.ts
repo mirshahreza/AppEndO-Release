@@ -1,5 +1,15 @@
 type DataApiAuditOperationKind = 'create' | 'update' | 'patch';
 
+/** Fields the server stamps itself; a caller's values for them are ignored. */
+export const DATA_API_AUDIT_FIELDS: ReadonlySet<string> = new Set([
+  'createdBy',
+  'createdAt',
+  'updatedBy',
+  'updatedAt',
+  'statusCodeUpdatedBy',
+  'statusCodeUpdatedAt',
+]);
+
 const hasWritableField = (writeFields: readonly string[], field: string): boolean =>
   writeFields.includes(field);
 

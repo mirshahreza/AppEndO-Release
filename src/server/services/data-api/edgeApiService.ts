@@ -99,7 +99,10 @@ export class EdgeApiService {
     const nextOperations = patch.operations
       ? enrichEdgeApiOperationsFromModel(patch.operations, model)
       : existing.operations;
-    assertNoNewProtectedTableWriteOperations(model, nextOperations, existing.operations);
+    // Renaming or closing an old definition stays possible; its write operations no longer run.
+    if (patch.operations) {
+      assertNoNewProtectedTableWriteOperations(model, nextOperations, existing.operations);
+    }
 
     const updated: EdgeApiDefinition = {
       ...existing,

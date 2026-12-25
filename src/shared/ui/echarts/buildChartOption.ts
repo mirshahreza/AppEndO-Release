@@ -15,6 +15,7 @@ import {
   buildWaterfallBars,
   linearTrendline,
 } from './chartTransforms';
+import { escapeHtml } from '../../lib/escapeHtml';
 import { buildChartChrome, cartesianAxis, ECHARTS_TRACK } from './echartsTheme';
 
 type SeriesStyle = {
@@ -352,11 +353,13 @@ export const buildFunnelChartOption = (
     trigger: 'item',
     formatter: (params: unknown) => {
       const item = params as { name?: string; value?: number; data?: { conversionRate?: number } };
+      // ECharts puts what a formatter returns into the page as HTML.
+      const line = `${escapeHtml(String(item.name ?? ''))}: ${escapeHtml(String(item.value ?? ''))}`;
       const rate = item.data?.conversionRate;
       if (showConversionRate && typeof rate === 'number') {
-        return `${item.name}: ${item.value} (${rate}%)`;
+        return `${line} (${rate}%)`;
       }
-      return `${item.name}: ${item.value}`;
+      return line;
     },
   },
   series: [{
@@ -396,7 +399,7 @@ export const buildWaterfallChartOption = (
         const rise = list.find((item) => (item as { seriesName?: string }).seriesName === 'Change') as
           | { name?: string; data?: { delta?: number } }
           | undefined;
-        return `${rise?.name ?? ''}: ${rise?.data?.delta ?? 0}`;
+        return `${escapeHtml(String(rise?.name ?? ''))}: ${escapeHtml(String(rise?.data?.delta ?? 0))}`;
       },
     },
     xAxis: { type: 'category', data: bars.map((bar) => bar.name), ...cartesianAxis(false) },

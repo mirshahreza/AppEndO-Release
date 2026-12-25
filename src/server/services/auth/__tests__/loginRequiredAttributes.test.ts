@@ -2,12 +2,12 @@ import bcrypt from 'bcryptjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../../errors/HttpError';
 
+vi.mock('../totp.service', () => ({ isSecondFactorOn: vi.fn(async () => false), useSecondFactorCode: vi.fn() }));
 vi.mock('../../../domain/users/userRepository', () => ({
-  clearLoginFailCount: vi.fn(),
   deleteUser: vi.fn(),
   deleteUserProfile: vi.fn(),
   findUserIdBuiltin: vi.fn(),
-  incrementLoginFailCount: vi.fn(),
+  replacePasswordHashOfSamePassword: vi.fn(),
   revokeUserRefreshTokens: vi.fn(),
   updateUserLastLoginAt: vi.fn(),
 }));
@@ -27,10 +27,10 @@ vi.mock('../../attributes/sessionContext.service', () => ({
 }));
 
 vi.mock('../loginAttempt.service', () => ({
-  checkLoginRateLimit: vi.fn(() => ({ blocked: false, retryAfterSeconds: 0 })),
   clearLoginFailures: vi.fn(),
-  getLoginRateLimitKey: vi.fn(() => 'rate-key'),
   registerLoginFailure: vi.fn(),
+  reserveOtpSend: vi.fn(async () => ({ blocked: false, retryAfterSeconds: 0 })),
+  runLoginAttempt: vi.fn(async (_attempt: unknown, check: () => Promise<unknown>) => ({ result: await check() })),
 }));
 
 vi.mock('../refreshToken.service', () => ({
@@ -59,7 +59,6 @@ vi.mock('../verification.service', () => ({
   assertEmailVerifiedForLogin: vi.fn(),
 }));
 
-import { clearLoginFailCount } from '../../../domain/users/userRepository';
 import {
   formatMissingRequiredAttributesMessage,
   resolveMissingRequiredAttributes,
@@ -85,13 +84,13 @@ const baseUser = {
   is_builtin: false,
   email_verified_at: '2026-01-01T00:00:00.000Z',
   mobile: null,
+  must_change_password: false,
 };
 
 describe('login required attributes enforcement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(resolveUserByIdentifier).mockResolvedValue({ kind: 'email', user: baseUser });
-    vi.mocked(clearLoginFailCount).mockResolvedValue(undefined);
     vi.mocked(issueSessionTokens).mockResolvedValue({
       accessToken: 'access-token',
       refreshToken: 'refresh-token',

@@ -13,9 +13,7 @@
     "allowRoles": [
       "DEVELOPER"
     ],
-    "allowUsers": [
-      "pouya.hosseini@append.os"
-    ],
+    "allowUsers": [],
     "denyRoles": [],
     "denyUsers": []
   }

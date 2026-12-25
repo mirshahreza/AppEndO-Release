@@ -31,8 +31,9 @@ import {
   type DesignerDatePickerGranularity,
   type DesignerDatePickerHourCycle,
 } from '../lib/designerDatePickerConfig';
+import { loadMonacoEditorReactModule } from './monacoEditorReactLoader';
 
-const Editor = lazy(() => import('@monaco-editor/react'));
+const Editor = lazy(loadMonacoEditorReactModule);
 
 export const DESIGNER_MONACO_LINE_HEIGHT = 18;
 export const DESIGNER_CODE_EDITOR_DEFAULT_LINES = 8;

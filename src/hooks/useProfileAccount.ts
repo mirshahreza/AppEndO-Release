@@ -6,13 +6,16 @@ import {
   useDeleteMyAccountMutation,
 } from '../shared/api/queries/profile';
 import { formatDeleteErrorMessage } from '../shared/api/mutationErrorMessage';
-import { isPasswordStrong } from '../shared/lib/passwordStrength';
+import { isPasswordLongEnough, passwordMinLengthFor } from '../shared/api/contracts/auth/passwordPolicy';
+import { useAuth } from '../contexts/AuthContext';
 import { useOptionalCultureT } from '../core/culture/CultureContext';
 import { authPublicKey, profileKey } from '../core/culture/translations/cultureKeyHelpers';
+import { serverErrorText } from '../shared/lib/serverErrorText';
 
 export function useProfileAccount() {
   const t = useOptionalCultureT();
   const queryClient = useQueryClient();
+  const { currentUser } = useAuth();
   const changeMyPasswordMutation = useChangeMyPasswordMutation();
   const deleteMyAccountMutation = useDeleteMyAccountMutation();
 
@@ -20,6 +23,7 @@ export function useProfileAccount() {
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
   const [isActiveSessionsOpen, setIsActiveSessionsOpen] = useState(false);
+  const [isSecondFactorOpen, setIsSecondFactorOpen] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -59,9 +63,12 @@ export function useProfileAccount() {
   const openActiveSessions = () => setIsActiveSessionsOpen(true);
   const closeActiveSessions = () => setIsActiveSessionsOpen(false);
 
+  const openSecondFactor = () => setIsSecondFactorOpen(true);
+  const closeSecondFactor = () => setIsSecondFactorOpen(false);
+
   const submitChangePassword = async () => {
-    if (!isPasswordStrong(newPassword)) {
-      setChangePasswordError(t(authPublicKey('passwordStrength.notStrongEnough')));
+    if (!isPasswordLongEnough(newPassword, passwordMinLengthFor(currentUser?.roles ?? []))) {
+      setChangePasswordError(t(authPublicKey('passwordPolicy.tooShort')));
       return { success: false as const, requiresLogout: false as const };
     }
     if (newPassword !== confirmPassword) {
@@ -81,7 +88,7 @@ export function useProfileAccount() {
         return { success: true as const, requiresLogout: true as const };
       }
 
-      setChangePasswordError(typeof data.error === 'string' ? data.error : t(profileKey('errors.changePassword')));
+      setChangePasswordError(serverErrorText(data, t) || t(profileKey('errors.changePassword')));
       return { success: false as const, requiresLogout: false as const };
     } catch (error) {
       setChangePasswordError(formatDeleteErrorMessage(error, t, profileKey('errors.changePassword')));
@@ -127,6 +134,7 @@ export function useProfileAccount() {
     isChangePasswordOpen,
     isDeleteAccountOpen,
     isActiveSessionsOpen,
+    isSecondFactorOpen,
     currentPassword,
     setCurrentPassword,
     newPassword,
@@ -147,6 +155,8 @@ export function useProfileAccount() {
     closeDeleteAccount,
     openActiveSessions,
     closeActiveSessions,
+    openSecondFactor,
+    closeSecondFactor,
     submitChangePassword,
     submitDeleteAccount,
     isChangingPassword: changeMyPasswordMutation.isPending,

@@ -1,5 +1,5 @@
 import path from 'path';
-import express, { type Express, type Request } from 'express';
+import express, { type Express, type Request, type Response } from 'express';
 import { logger } from '../../core/logging/Logger';
 import {
   canAccessFunctionDoc,
@@ -9,6 +9,7 @@ import { openApiSpecService } from '../services/openApiSpec.service';
 import { refreshOpenApiDocumentationCaches } from '../services/openApiDocRefresh';
 import { toAccessibleRouteListItem } from '../services/openApiRouteCatalog';
 import { toFunctionDocAccessPrincipal } from '../utils/functionDocAccess';
+import { createCspNonce, escapeHtml, toInlineScriptJson } from '../utils/inlineHtml';
 import { formatDisplayDateYmd } from '../../shared/lib/gridDateFormat';
 
 const swaggerUiDistPath = path.join(process.cwd(), 'node_modules/swagger-ui-dist');
@@ -22,9 +23,22 @@ type SwaggerUiRenderOptions = {
   functionId?: string;
 };
 
+const buildDocsPageCsp = (nonce: string): string => [
+  "default-src 'none'",
+  `script-src 'self' 'nonce-${nonce}'`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+
 const renderSwaggerUiHtml = (
   openApiUrl: string,
   title: string,
+  nonce: string,
   options: SwaggerUiRenderOptions = {},
 ): string => {
   const statusUrl = options.functionId
@@ -36,7 +50,7 @@ const renderSwaggerUiHtml = (
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${title}</title>
+    <title>${escapeHtml(title)}</title>
     <link rel="stylesheet" href="/api/docs/swagger-ui/swagger-ui.css" />
     <style>
       html { box-sizing: border-box; overflow-y: scroll; }
@@ -231,10 +245,10 @@ const renderSwaggerUiHtml = (
     <div id="swagger-ui"></div>
     <script src="/api/docs/swagger-ui/swagger-ui-bundle.js" crossorigin></script>
     <script src="/api/docs/swagger-ui/swagger-ui-standalone-preset.js" crossorigin></script>
-    <script>
+    <script nonce="${nonce}">
       (function () {
-        const specUrl = ${JSON.stringify(openApiUrl)};
-        const statusUrl = ${JSON.stringify(statusUrl)};
+        const specUrl = ${toInlineScriptJson(openApiUrl)};
+        const statusUrl = ${toInlineScriptJson(statusUrl)};
 
         const versionIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 
@@ -351,6 +365,17 @@ const renderSwaggerUiHtml = (
     </script>
   </body>
 </html>`;
+};
+
+const sendDocsPage = (
+  res: Response,
+  openApiUrl: string,
+  title: string,
+  options?: SwaggerUiRenderOptions,
+): void => {
+  const nonce = createCspNonce();
+  res.setHeader('Content-Security-Policy', buildDocsPageCsp(nonce));
+  res.type('html').send(renderSwaggerUiHtml(openApiUrl, title, nonce, options));
 };
 
 const assertFunctionDocAccess = async (req: Request, functionId: string): Promise<void> => {
@@ -476,21 +501,19 @@ export const mountDocsRoutes = (app: Express): void => {
         res.status(404).json({ success: false, error: 'Function not found.' });
         return;
       }
-      res.type('html').send(renderSwaggerUiHtml(
+      sendDocsPage(
+        res,
         `/api/docs/routes/${encodeURIComponent(req.params.functionId)}/openapi.json`,
         `${fn.name} — Route Doc`,
         { functionId: req.params.functionId },
-      ));
+      );
     } catch (error) {
       next(error);
     }
   });
 
   app.get('/api/docs', (_req, res) => {
-    res.type('html').send(renderSwaggerUiHtml(
-      '/api/docs/openapi.json',
-      'AppEndO API Docs',
-    ));
+    sendDocsPage(res, '/api/docs/openapi.json', 'AppEndO API Docs');
   });
 
   logger.info('Server', 'Mounted OpenAPI docs routes at /api/docs');

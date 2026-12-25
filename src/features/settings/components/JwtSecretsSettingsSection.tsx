@@ -24,9 +24,6 @@ export const JwtSecretsSettingsSection: React.FC = () => {
     return <div className="text-sm text-slate-500">{t('settings.forms.jwt.loading')}</div>;
   }
 
-  const accessPreview = securityQuery.data?.accessTokenSecretPreview ?? '—';
-  const refreshPreview = securityQuery.data?.refreshTokenSecretPreview ?? '—';
-
   return (
     <SettingsFormGroup
       title={t('settings.forms.jwt.title')}
@@ -37,7 +34,7 @@ export const JwtSecretsSettingsSection: React.FC = () => {
         <SettingsField
           label={t('settings.forms.jwt.accessSecret')}
           htmlFor="jwtAccessTokenSecret"
-          hint={t('settings.forms.jwt.current', { preview: accessPreview })}
+          hint={t('settings.forms.jwt.secretHint')}
           labelInfo={t('settings.forms.jwt.accessSecretInfo')}
         >
           <UiInput
@@ -54,7 +51,7 @@ export const JwtSecretsSettingsSection: React.FC = () => {
         <SettingsField
           label={t('settings.forms.jwt.refreshSecret')}
           htmlFor="jwtRefreshTokenSecret"
-          hint={t('settings.forms.jwt.current', { preview: refreshPreview })}
+          hint={t('settings.forms.jwt.secretHint')}
           labelInfo={t('settings.forms.jwt.refreshSecretInfo')}
         >
           <UiInput

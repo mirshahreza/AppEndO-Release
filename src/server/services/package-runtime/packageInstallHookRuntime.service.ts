@@ -116,7 +116,12 @@ export async function runPackageInstallHooks(
   const logs: string[] = [];
 
   for (const hook of hooks) {
-    const source = packageFiles.readText(hook.entry);
+    let source: string | null;
+    try {
+      source = packageFiles.readCheckedText(hook.entry);
+    } catch (error: unknown) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error), details: [hook.id] };
+    }
     if (!source) {
       return {
         ok: false,

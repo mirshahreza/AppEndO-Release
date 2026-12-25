@@ -1,45 +1,14 @@
 import { Router, type Express, type NextFunction, type Request, type Response } from 'express';
-import multer from 'multer';
 import { ComponentDesignerController } from '../controllers/component-designer.controller';
 import { canAccessAnyBuilderFolder } from '../domain/component-designer/builderFolderPermissions';
 import { hasAdminRole, normalizeAuthRoles } from '../middleware/auth.middleware';
 import { requireBuilderArea } from '../services/settings/builderAreaGate';
 import { ComponentDesignerService, type ComponentDesignerServiceDeps } from '../services/component-designer.service';
+import { uploadSingle } from '../utils/uploadStorage';
 
-const connectorFileUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    const name = file.originalname.toLowerCase();
-    if (
-      !name.endsWith('.json')
-      && !name.endsWith('.csv')
-      && !name.endsWith('.xlsx')
-      && !name.endsWith('.xls')
-    ) {
-      cb(new Error('Only .json, .csv, and .xlsx files are accepted.'));
-      return;
-    }
-    cb(null, true);
-  },
-});
-
-const tabularImportUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    const name = file.originalname.toLowerCase();
-    if (
-      !name.endsWith('.json')
-      && !name.endsWith('.csv')
-      && !name.endsWith('.xlsx')
-      && !name.endsWith('.xls')
-    ) {
-      cb(new Error('Only .csv, .xlsx, and .json files are accepted.'));
-      return;
-    }
-    cb(null, true);
-  },
+const receiveTableFile = uploadSingle('file', {
+  maxFileBytes: 5 * 1024 * 1024,
+  refuse: (file) => (/\.(json|csv|xlsx|xls)$/i.test(file.originalname) ? null : 'Only .csv, .xlsx, and .json files are accepted.'),
 });
 
 /**
@@ -103,12 +72,12 @@ export const mountComponentDesignerRoutes = (app: Express, deps: ComponentDesign
   router.post(
     '/connectors/:id/upload-file',
     authoring,
-    connectorFileUpload.single('file'),
+    receiveTableFile,
     controller.uploadDataConnectorFile,
   );
   router.post(
     '/import-tabular',
-    tabularImportUpload.single('file'),
+    receiveTableFile,
     controller.importTabularFile,
   );
   router.post('/export', controller.exportDesignerData);

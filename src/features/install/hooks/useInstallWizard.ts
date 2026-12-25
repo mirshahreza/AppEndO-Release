@@ -11,7 +11,9 @@ import { INSTALL_WIZARD_API_VERSION, INSTALL_COMPLETE_REDIRECT_PATH } from '../.
 import { DEFAULT_EMAIL_SMTP } from '../../../shared/api/contracts/messaging/constants';
 import type { CacheDriver } from '../../../shared/api/contracts/cache/types';
 import {
+  fetchInstallStatus,
   installQueryKeys,
+  setInstallSetupToken,
   useInstallCompleteMutation,
   useInstallConfigureAdminMutation,
   useInstallInitDatabaseMutation,
@@ -119,6 +121,7 @@ export function useInstallWizard() {
   const t = useCultureT();
   const statusQuery = useInstallStatusQuery();
 
+  const [setupToken, setSetupTokenState] = useState('');
   const [stepIndex, setStepIndex] = useState(initialWizardState.stepIndex);
   const [furthestStepIndex, setFurthestStepIndex] = useState(initialWizardState.furthestStepIndex);
   const [databaseForm, setDatabaseForm] = useState<InstallDatabasePayload>(defaultDatabase());
@@ -169,6 +172,12 @@ export function useInstallWizard() {
   const saveEmail = useInstallSaveEmailMutation();
   const skipEmail = useInstallSkipEmailMutation();
   const completeInstall = useInstallCompleteMutation();
+
+  const setupTokenRequired = statusQuery.data?.setupTokenRequired === true;
+  const setSetupToken = useCallback((value: string) => {
+    setSetupTokenState(value);
+    setInstallSetupToken(value);
+  }, []);
 
   const showToast = useCallback((type: AppToastType, text: string) => {
     setStepError(null);
@@ -505,7 +514,8 @@ export function useInstallWizard() {
 
   const capabilitiesFieldErrors = useMemo(() => getCapabilitiesFieldErrors(nodeName), [nodeName]);
 
-  const canProceedFromCurrentStep = currentStepValidation.valid;
+  const canProceedFromCurrentStep = currentStepValidation.valid
+    && (currentStepId !== 'welcome' || !setupTokenRequired || Boolean(setupToken.trim()));
 
   const canActivateStep = useCallback(
     (index: number) => index <= furthestStepIndex,
@@ -624,6 +634,20 @@ export function useInstallWizard() {
       return false;
     }
 
+    if (currentStepId === 'welcome' && setupTokenRequired) {
+      try {
+        const status = await fetchInstallStatus();
+        if (status.setupTokenRequired) {
+          showStepError(installText('setupToken.wrong', t));
+          return false;
+        }
+        queryClient.setQueryData(installQueryKeys.status(), { ...status, setupTokenRequired: true });
+      } catch (error) {
+        showStepError(installText('setupToken.wrong', t), installErrorDetail(error, t));
+        return false;
+      }
+    }
+
     if (currentStepId === 'database') {
       const connected = await verifyDatabaseConnection();
       if (!connected) {
@@ -651,6 +675,7 @@ export function useInstallWizard() {
     nodeName,
     prefillEmailFromAdmin,
     redisForm,
+    setupTokenRequired,
     showStepError,
     stepIndex,
     t,
@@ -916,6 +941,9 @@ export function useInstallWizard() {
 
   return {
     statusQuery,
+    setupTokenRequired,
+    setupToken,
+    setSetupToken,
     wizardSteps,
     stepIndex,
     setStepIndex,

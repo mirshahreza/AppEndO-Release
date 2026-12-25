@@ -1,11 +1,14 @@
 import { hashPassword } from '../../utils/bcryptAsync';
-import { findAuthUserByEmail } from '../../domain/users/userRepository';
-import { updateUserPasswordHash } from '../../domain/users/userRepository';
+import { findAuthUserByEmail, findAuthUserById, updateUserPasswordHash } from '../../domain/users/userRepository';
 import { HttpError } from '../../errors/HttpError';
 import type { AuthAuditContext } from '../../types/requestContext';
 import { buildAppLink, sendEmail } from '../email/email.service';
 import { readAuthOtpSettings } from './authSettings.service';
-import { createOtpChallenge, verifyOtpChallenge, verifyOtpChallengeBySecret } from './otp.service';
+import { notifyAccountChange } from './accountChangeNotice.service';
+import { runInBackground } from './authBackground';
+import { reserveOtpSend } from './loginAttempt.service';
+import { consumeLinkChallenge, createOtpChallenge, findLinkChallenge } from './otp.service';
+import { assertPasswordPolicy } from './passwordPolicy';
 import { logAuthEvent } from './sessionAudit.service';
 
 export const requestPasswordReset = async (input: {
@@ -17,38 +20,39 @@ export const requestPasswordReset = async (input: {
     throw new HttpError(400, 'Email is required.');
   }
 
-  const user = await findAuthUserByEmail(email);
-  if (user) {
-    const otpSettings = readAuthOtpSettings();
+  // In the background: neither the answer nor its time tells whether the account exists.
+  runInBackground('Password reset mail', async () => {
+    const user = await findAuthUserByEmail(email);
+    if (!user || (await reserveOtpSend(user.id)).blocked) {
+      await logAuthEvent(input.audit, 'FORGOT_PASSWORD', {
+        userId: user?.id,
+        email,
+        success: !user,
+        reason: user ? 'Too many messages' : 'No matching account',
+      });
+      return;
+    }
+
     const { challengeId, secret } = await createOtpChallenge({
       userId: user.id,
       purpose: 'RESET_PASSWORD',
       channel: 'EMAIL',
       target: email,
-      expirySeconds: otpSettings.expirySeconds,
-      mode: 'link',
+      expirySeconds: readAuthOtpSettings().expirySeconds,
     });
-
     const resetUrl = buildAppLink(`/reset-password?token=${encodeURIComponent(secret)}&challenge=${challengeId}`);
     await sendEmail({
       to: email,
       subject: 'Reset your password',
       text: `Reset your AppEndO password by opening this link:\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
     });
-
     await logAuthEvent(input.audit, 'FORGOT_PASSWORD', {
       userId: user.id,
       email,
       success: true,
       metadata: { challengeId },
     });
-  } else {
-    await logAuthEvent(input.audit, 'FORGOT_PASSWORD', {
-      email,
-      success: true,
-      reason: 'No matching account',
-    });
-  }
+  });
 
   return {
     body: {
@@ -65,21 +69,19 @@ export const resetPasswordWithToken = async (input: {
   audit: AuthAuditContext;
 }) => {
   const newPassword = String(input.newPassword || '');
-  if (newPassword.length < 8) {
-    throw new HttpError(400, 'New password must be at least 8 characters.');
+  const verified = await findLinkChallenge({ purposes: ['RESET_PASSWORD'], secret: input.token });
+  const user = await findAuthUserById(verified.userId);
+  // A link sent to an address the user no longer has is worth nothing.
+  if (!user || user.email?.toLowerCase() !== verified.target.toLowerCase()) {
+    throw new HttpError(400, 'Invalid or expired token.');
   }
-
-  const verified = input.challengeId
-    ? await verifyOtpChallenge({ challengeId: input.challengeId, secret: input.token })
-    : await verifyOtpChallengeBySecret({ purpose: 'RESET_PASSWORD', secret: input.token });
-
-  if ('purpose' in verified && verified.purpose !== 'RESET_PASSWORD') {
-    throw new HttpError(400, 'Invalid reset token.');
-  }
+  assertPasswordPolicy(newPassword, { roles: user.roles, username: user.username, email: user.email });
 
   const hash = await hashPassword(newPassword);
+  await consumeLinkChallenge(verified);
   // #437 — the user chose this password, which clears a forced change.
   await updateUserPasswordHash(hash, verified.userId, false);
+  notifyAccountChange(verified.userId, 'password-changed');
 
   await logAuthEvent(input.audit, 'RESET_PASSWORD', {
     userId: verified.userId,

@@ -187,6 +187,7 @@ export function useUsersPage() {
   }, [openUserFunctionAccess]);
 
   const [historyUser, setHistoryUser] = useState<UserRecord | null>(null);
+  const [secondFactorUser, setSecondFactorUser] = useState<UserRecord | null>(null);
   const [notifyTargetUser, setNotifyTargetUser] = useState<UserRecord | null>(null);
 
   const tableActions = useMemo<UserTableActionHandlers>(() => ({
@@ -196,6 +197,7 @@ export function useUsersPage() {
     onEditFunctionAccess: openEditFunctionAccess,
     onStartChangePassword: modals.startChangePassword,
     onStartResetPassword: modals.startResetPassword,
+    onStartResetSecondFactor: setSecondFactorUser,
     onToggleLocked: mutations.handleToggleLocked,
     onLoginAs: mutations.handleLoginAs,
     onRequestDelete: mutations.setDeleteUser,
@@ -290,6 +292,7 @@ export function useUsersPage() {
     deleteUserId: modals.deleteUser?.id ?? null,
     changePasswordUserId: modals.changePasswordUser?.id ?? null,
     resetPasswordUserId: modals.resetPasswordUser?.id ?? null,
+    secondFactorUserId: secondFactorUser?.id ?? null,
     lockConfirmUserId: modals.lockConfirmUser?.id ?? null,
     openEditFromUrl,
   });
@@ -302,6 +305,7 @@ export function useUsersPage() {
     isRefreshingUsers: list.isRefreshingUsers,
     isRetryingUsers: list.isRetryingUsers,
     toast: modals.toast,
+    showToast: modals.showToast,
     availableRoles: list.availableRoles,
     genderOptions: list.genderOptions,
     personTypeOptions: list.personTypeOptions,
@@ -353,6 +357,8 @@ export function useUsersPage() {
     changePasswordError: modals.changePasswordError,
     submitChangePassword: mutations.submitChangePassword,
     changePasswordMutation: mutations.changePasswordMutation,
+    secondFactorUser,
+    setSecondFactorUser,
     resetPasswordUser: modals.resetPasswordUser,
     setResetPasswordUser: modals.setResetPasswordUser,
     resetError: modals.resetError,

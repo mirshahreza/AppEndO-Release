@@ -5,6 +5,7 @@ import {
   ChevronRight,
   KeyRound,
   LogOut,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { canSelfDeleteAccount } from '../app/guards/roleAccess';
@@ -41,6 +42,11 @@ import {
   buildSideHintContent,
   SideHintTooltip,
 } from '../shared/ui/SideHintTooltip';
+
+// Loaded when opened, like the same dialog on the dashboard.
+const ProfileSecondFactorModal = React.lazy(
+  () => import('./profile/ProfileSecondFactorModal').then((m) => ({ default: m.ProfileSecondFactorModal })),
+);
 
 interface ProfileDrawerProps {
   isOpen: boolean;
@@ -233,6 +239,13 @@ export const ProfileDrawer = ({
                   >
                     {t(profileKey('actions.changePassword'))}
                   </ProfileNavButton>
+                  <ProfileNavButton
+                    hue="emerald"
+                    icon={<ShieldCheck className="h-3.5 w-3.5" />}
+                    onClick={account.openSecondFactor}
+                  >
+                    {t(profileKey('secondFactor.title'))}
+                  </ProfileNavButton>
                   {showDeleteAccount ? (
                     !isDeleteAccountRevealed ? (
                       <div className="px-2.5 pt-1">
@@ -281,6 +294,12 @@ export const ProfileDrawer = ({
         userId={currentUser?.id}
         onClose={account.closeMore}
       />
+
+      {account.isSecondFactorOpen ? (
+        <React.Suspense fallback={null}>
+          <ProfileSecondFactorModal open onClose={account.closeSecondFactor} />
+        </React.Suspense>
+      ) : null}
 
       <ProfileChangePasswordModal
         open={account.isChangePasswordOpen}

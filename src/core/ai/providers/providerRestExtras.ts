@@ -5,6 +5,8 @@ import {
   formatGeneratedImageContent,
   type OpenAiImagesGenerationsPayload,
 } from './openAiModelRouting';
+import { checkAiBudget, type AiUsageTarget } from '../usage/aiUsageMeter';
+import { IMAGE_USAGE_KIND, recordImageUsage } from '../usage/imageUsage';
 import { fetchWithTimeout, readResponseError, type ProviderRuntimeConfig } from './providerUtils';
 
 /**
@@ -67,8 +69,9 @@ export const checkOllamaConnection = async (config: ProviderRuntimeConfig): Prom
 };
 
 /** An OpenAI image model (gpt-image-*, dall-e-*) answering a chat turn with one image. */
-export const createOpenAiImageChatProvider = (config: ProviderRuntimeConfig): IAiProvider => {
+export const createOpenAiImageChatProvider = (config: ProviderRuntimeConfig, usageTarget: AiUsageTarget): IAiProvider => {
   const generate = async (messages: ChatMessage[], systemContext?: string): Promise<string> => {
+    await checkAiBudget(usageTarget, IMAGE_USAGE_KIND);
     const response = await fetchWithTimeout(
       `${openAiBaseUrl(config)}/images/generations`,
       {
@@ -85,6 +88,7 @@ export const createOpenAiImageChatProvider = (config: ProviderRuntimeConfig): IA
     );
     if (!response.ok) throw new Error(await readResponseError(response));
     const data = await response.json() as OpenAiImagesGenerationsPayload;
+    recordImageUsage(usageTarget, data);
     const image = data.data?.[0];
     if (!image) throw new Error('Image generation returned no image data.');
     return formatGeneratedImageContent(image);

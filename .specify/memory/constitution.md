@@ -50,7 +50,7 @@ This constitution wins on architecture, security, and import boundaries. `AGENTS
 | **Platform database** | PostgreSQL control-plane pool | `controlPlane` helpers for all `base_*` tables |
 | **Edge database** | Multi-engine dynamic router | `EdgeDbRouter` for user-configured external data sources only |
 | **Auth** | JWT + httpOnly cookies | `auth.middleware.ts`, `authCookies.ts`, `authSession.ts` |
-| **Edge execution** | Node.js `vm` sandbox | `src/core/api/sandbox.ts` — restricted runtime |
+| **Edge execution** | QuickJS (WebAssembly) isolate | `src/core/api/isolate/` — restricted runtime |
 
 AppEndO is **greenfield**. Do not add legacy migration paths, compatibility renames, backfill scripts, or runtime schema upgrade logic unless an approved spec explicitly requires it.
 
@@ -466,7 +466,7 @@ Security is **fail-closed**. When uncertain, reject and escalate to the product 
 
 ### 5.3 Sandbox Execution — Header Stripping
 
-Edge functions execute in a restricted Node.js `vm` sandbox (`src/core/api/sandbox.ts`).
+Edge functions run in a QuickJS (WebAssembly) isolate inside a worker (`src/core/api/isolate/`), with limits on memory, time and host calls. `node:vm` is not a security boundary and MUST NOT run code that people or packages supply.
 
 | ID | Rule |
 | --- | --- |
@@ -508,6 +508,10 @@ HTTP request/response payloads persisted to `base_logs_app` MUST be sanitized be
 | **S-25** | All mutation endpoints: Zod validation (B-21–B-26) |
 | **S-26** | SQL MUST use parameterized queries — never string-interpolate user input |
 | **S-27** | Secrets MUST NOT appear in API responses, error messages, or client-side state |
+| **S-28** | Every internal route MUST name who may call it (a role guard, `createBuiltInRouteGuard`, or a listed reason in `routeAuthorization.guard.test.ts`). A missing or broken access list denies. Routes in `neverDelegatedRoutes.ts` stay with ADMIN and DEVELOPER whatever the list says |
+| **S-29** | A server request whose address a user, package or remote service can choose MUST go through `safeFetch` (`src/server/http/safeFetch.ts`) |
+| **S-30** | A file that a person uploaded MUST be sent with `sendUserFile` (`src/server/http/sendUserFile.ts`) and received with `uploadStorage.ts` |
+| **S-31** | Every archive and file parser that reads outside data MUST have limits on size, entries and time (`zipLimits.ts`, `xlsxReader.ts`, `pdfText.ts`) |
 
 ---
 

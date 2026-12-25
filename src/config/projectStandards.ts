@@ -1956,7 +1956,7 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
     {
       id: 'ai.mcp.inbound-host',
       title: 'AI Inbound MCP Host',
-      value: 'outside programs connect to GET/POST/DELETE /api/mcp (Streamable HTTP) with their own key (Authorization Bearer or X-API-Key); a person makes the key for themself (/api/ai/my-mcp-clients), it is kept as a hash, ends after at most 365 days, and the program works as that user and never beyond their access; key, user, roles and ai.mcp.inboundHost { enabled, whoMayConnect } are read again for every request and before every operation; a read key only reads, a write key changes data without asking, sensitive and non-grantable operations are refused to both; every builtin tool needs a line in INBOUND_TOOL_ACCESS (read, write, never); packs = ai.mcp.defaultCapabilityPackIds ∩ packs of the user; sessions belong to one key; shard docs/standards/ai-mcp.md (Outside programs)',
+      value: 'outside programs connect to GET/POST/DELETE /api/mcp (Streamable HTTP) with their own key (Authorization Bearer or X-API-Key); a person makes the key for themself (/api/ai/my-mcp-clients), it is kept as a hash, ends after at most 365 days, and the program works as that user and never beyond their access; key, user, roles and ai.mcp.inboundHost { enabled, whoMayConnect } are read again for every request and before every operation; a read key only reads and gets no web tool (web_search, fetch_url, screenshot_url, http_request need a write key), a write key changes data without asking, sensitive and non-grantable operations are refused to both; every builtin tool needs a line in INBOUND_TOOL_ACCESS (read, write, never); packs = ai.mcp.defaultCapabilityPackIds ∩ packs of the user; sessions belong to one key; shard docs/standards/ai-mcp.md (Outside programs)',
       appliesTo: ['mcp.routes', 'mcp-clients.routes', 'mcpClients.service', 'mcp/inbound', 'aiMcp settings'],
     },
     {
@@ -2026,6 +2026,30 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       appliesTo: ['platform portals', 'PortalsPageView', 'usePortalsPage'],
     },
     {
+      id: 'security.route.authorization-required',
+      title: 'Every Route Names Who May Call It',
+      value: 'every internal API route has a role guard, createBuiltInRouteGuard with an explicit default, or a listed reason in scripts/ci/__tests__/routeAuthorization.guard.test.ts; a missing, empty or broken access list denies; routes in neverDelegatedRoutes.ts stay with ADMIN and DEVELOPER; see constitution S-28',
+      appliesTo: ['api routes', 'middleware', 'server functions'],
+    },
+    {
+      id: 'security.outbound.safe-fetch',
+      title: 'Outbound Requests Go Through safeFetch',
+      value: 'a server request whose address a user, package or remote service can choose uses safeFetch (src/server/http/safeFetch.ts), which pins the checked address, refuses private targets and redirects, and caps time and size; internal targets only through outbound.allowedPrivateTargets in settings.json; guard outboundFetch.guard.test.ts; see constitution S-29',
+      appliesTo: ['server fetch', 'connectors', 'workflow http', 'webhooks'],
+    },
+    {
+      id: 'security.user-files.one-door',
+      title: 'User Files Have One Way In And Out',
+      value: 'receive multipart files with src/server/utils/uploadStorage.ts and send uploaded files with sendUserFile (type from the bytes, attachment unless a raster picture, nosniff, sandbox CSP); guard userFileResponses.guard.test.ts; see constitution S-30',
+      appliesTo: ['uploads', 'downloads', 'attachments', 'avatars'],
+    },
+    {
+      id: 'security.parsers.limits',
+      title: 'Archives And Parsers Have Limits',
+      value: 'open outside ZIP files with openZipWithinLimits and read XLSX and PDF in their worker with memory and time limits; no new parser without limits on size, entries and time; see constitution S-31',
+      appliesTo: ['zip', 'xlsx', 'pdf', 'import'],
+    },
+    {
       id: 'auth.dev.simple-login-preset',
       title: 'Development Simple Login Preset',
       value: 'during development keep auth on simple username/password login only — OTP (authOtpEnabled), email-verify gates, and public registration stay off via M0_DEV_SIMPLE_AUTH_PRESET; enforced on non-production server boot and npm run setup; do not enable these in Settings or seeds unless running auth E2E tests (M0_DEV_AUTH_PRESET); production operators enable hardening in Settings when needed',
@@ -2042,6 +2066,12 @@ export const PROJECT_STANDARDS: ProjectStandardsResource = {
       title: 'Browser Session Restore (HttpOnly cookies)',
       value: 'JWTs live only in HttpOnly SameSite=Lax cookies (access_token 15m, refresh_token 7d with server rotation in base_auth_refresh_tokens); on app boot AuthProvider.checkSession must call restoreBrowserSession() in authSession.ts (GET /api/auth/me, silent POST /api/auth/refresh only when /me lacks success+user, then GET /me again); keep /api/auth/me on isAuthExemptEndpoint; reactive 401 refresh on other /api routes stays in apiFetch; never store access tokens in localStorage; regression tests authSession.restore.test.ts — do not bypass restoreBrowserSession from AuthContext',
       appliesTo: ['AuthContext', 'authSession.ts', 'login', 'session', 'refresh token', 'checkSession'],
+    },
+    {
+      id: 'auth.recent-sign-in',
+      title: 'Sensitive Routes Need A Recent Sign-In',
+      value: 'a route that gives access away (roles, passwords, locks, login-as), changes how people sign in, holds data source credentials, exports or imports the platform, or installs packages or libraries uses requireRecentAuth after its role guard and is listed in recentAuthRoutes.test.ts; it answers 403 REAUTH_REQUIRED after 10 minutes, apiFetch opens the one ReauthDialogHost and repeats the request once; the assistant, MCP programs and login-as sessions never pass; request bodies name a second factor code otpCode so the log masks it; see docs/standards/dev-auth.md §Two-step sign-in and recent sign-in',
+      appliesTo: ['requireRecentAuth', 'auth_time', 'reauth', 'second factor', 'TOTP', 'token_version', 'routes'],
     },
     {
       id: 'platform.zip-extension-growth',

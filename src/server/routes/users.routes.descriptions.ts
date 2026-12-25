@@ -112,7 +112,7 @@ export const USERS_OPERATIONS: OperationDefinition[] = [
   describe('core.users.setRoles', {
     routes: [{ method: 'PUT', path: '/api/users/:id/roles' }],
     summary: 'Replaces the roles of a user.',
-    purpose: 'Give or take away roles. Send the full list the user should have after the change.',
+    purpose: 'Give or take away roles. Send the full list the user should have after the change. Refused for the assistant: needs a recent sign-in.',
     input: {
       type: 'object',
       properties: {
@@ -128,7 +128,7 @@ export const USERS_OPERATIONS: OperationDefinition[] = [
   describe('core.users.lock', {
     routes: [{ method: 'PATCH', path: '/api/users/:id/lock' }],
     summary: 'Locks a user account so it cannot sign in.',
-    purpose: 'Block an account without deleting it.',
+    purpose: 'Block an account without deleting it. Refused for the assistant: needs a recent sign-in.',
     input: { type: 'object', properties: { id: userId }, required: ['id'], additionalProperties: false },
     risk: 'sensitive',
     tags: ['idempotent'],
@@ -136,7 +136,7 @@ export const USERS_OPERATIONS: OperationDefinition[] = [
   describe('core.users.unlock', {
     routes: [{ method: 'PATCH', path: '/api/users/:id/unlock' }],
     summary: 'Unlocks a locked user account.',
-    purpose: 'Let a locked account sign in again.',
+    purpose: 'Let a locked account sign in again. Refused for the assistant: needs a recent sign-in.',
     input: { type: 'object', properties: { id: userId }, required: ['id'], additionalProperties: false },
     risk: 'sensitive',
     tags: ['idempotent'],

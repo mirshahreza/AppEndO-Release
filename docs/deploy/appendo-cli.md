@@ -110,6 +110,16 @@ npm run appendo -- stop-release private-vertical                # stop that loca
   `/api/ready`, `GET /` and `/api/about` with the new version, then the switch moves and the old slot stops at once.
   Background workers run only in the live slot. A failing new slot is stopped and the old one keeps serving — no
   rollback, fix forward with a new release. `--maintenance` stops the old slot first and shows the maintenance page.
+- **Slot units** listen on 127.0.0.1 only and run in a systemd sandbox (`NoNewPrivileges`, `PrivateTmp`,
+  `ProtectSystem=strict`, writes only below the deploy root). Units written before #327 keep working; every app release warns
+  about them. `appendo server setup <product> <env>` lists them and `--apply` adds the drop-in `50-appendo-hardening.conf`,
+  used from the slot's next start. A `persistent/` link to a folder outside the deploy root is added as writable at that moment:
+  run `--apply` first and add later folders to the unit by hand. To listen elsewhere on purpose, set `APPENDO_LISTEN_HOST` in
+  `persistent/secrets.env`, which stays `root:root 0600`.
+- **`appendo check`** also reads the production dependencies: `npm audit` (high or critical stops it), registry signatures (a wrong
+  one stops it) and an SBOM in `~/.appendo/sbom/<commit>.cdx.json`. Without a network it only warns.
+- **Install scripts** of npm packages never run (`.npmrc`, and `--ignore-scripts` on the server). After an install on a
+  developer machine run `npm run deps:rebuild`.
 - **Secrets** never travel: the Built tree and the archive are scanned (values never printed); `npm run appendo -- hooks install`
   adds the same scan as a pre-commit hook.
 - **Public source-export** (`appendo release appendo-public prod`): the snapshot is scanned for secrets and hygiene

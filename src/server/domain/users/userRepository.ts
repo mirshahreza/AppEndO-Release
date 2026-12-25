@@ -9,6 +9,8 @@ import {
 import { getControlPlaneSequelize } from '../../db/controlPlaneSequelize';
 import { fromDbDate, fromDbId, fromDbIdOrNull, toDbBigint, toDbBigintOrNull } from '../../db/controlPlaneDbValues';
 import { containsInsensitive, containsInsensitiveSqlCondition } from '../../db/controlPlaneTextFilters';
+import { accountBucket } from '../auth/authThrottleKeys';
+import { clearAuthThrottles } from '../auth/authThrottleRepository';
 import { normalizeRoleName } from './roleUtils';
 import { buildUserPersonTypeCodeFilter } from './userPersonTypeListFilter';
 import { buildUserRoleNamesFilter } from './userRoleListFilter';
@@ -26,6 +28,7 @@ import {
   type UserAttributes,
   type UserProfileAttributes,
 } from './userSequelizeModels';
+import { raiseTokenVersion } from './userTokenVersion';
 import { insertSqlServerUserWithIdentity } from '../../db/sqlServerIdentityUserInsert';
 import {
   listWhereTreeToIr,
@@ -695,7 +698,26 @@ export async function findUserPasswordHash(userId: number) {
   return { id: fromDbId(row.id), password_hash: row.passwordHash };
 }
 
+/** Lets the user sign in at once. The counters are only a delay, so a failure here is not an error. */
+async function clearSignInWait(userId: number) {
+  try {
+    await clearAuthThrottles([accountBucket({ userId })]);
+  } catch {
+    // The table is missing during an upgrade; the wait ends by itself.
+  }
+}
+
+/** Another address is not verified until its owner confirms it, whoever changed it. */
 export async function updateUserEmail(email: string | null, actorId: number | null, userId: number) {
+  await getUserModel().update(
+    { emailVerifiedAt: null },
+    {
+      where: {
+        id: toDbBigint(userId),
+        ...(email === null ? {} : { [Op.or]: [{ email: null }, { email: { [Op.ne]: email } }] }),
+      },
+    },
+  );
   await getUserModel().update(
     {
       email,
@@ -709,6 +731,7 @@ export async function updateUserEmail(email: string | null, actorId: number | nu
 /**
  * #437 — every password write states the forced-change flag: `true` when someone other than the
  * user chose the password (admin reset or admin-set password), `false` when the user chose it.
+ * A new password also ends every session of the user (#327, L4) and any wait after failed sign-ins.
  */
 export async function updateUserPasswordHash(
   passwordHash: string,
@@ -718,6 +741,16 @@ export async function updateUserPasswordHash(
   await getUserModel().update(
     { passwordHash, mustChangePassword },
     { where: { id: toDbBigint(userId) } },
+  );
+  await revokeUserRefreshTokens(userId);
+  await clearSignInWait(userId);
+}
+
+/** The same password hashed again at the current cost: sessions stay. Skipped if it changed meanwhile. */
+export async function replacePasswordHashOfSamePassword(userId: number, oldHash: string, newHash: string) {
+  await getUserModel().update(
+    { passwordHash: newHash },
+    { where: { id: toDbBigint(userId), passwordHash: oldHash } },
   );
 }
 
@@ -731,12 +764,14 @@ export async function updateUserUpdatedBy(actorId: number | null, userId: number
   );
 }
 
-export async function updateUserEmailVerifiedAt(userId: number) {
+/** Marks `email` verified. False when the user has another address by now. */
+export async function updateUserEmailVerifiedAt(userId: number, email: string): Promise<boolean> {
   const now = new Date();
-  await getUserModel().update(
+  const [count] = await getUserModel().update(
     { emailVerifiedAt: now, updatedAt: now },
-    { where: { id: toDbBigint(userId) } },
+    { where: { id: toDbBigint(userId), email: caseInsensitiveEquals(email) } },
   );
+  return count > 0;
 }
 
 export async function updateUserLastLoginAt(userId: number) {
@@ -754,6 +789,7 @@ export async function deleteUser(userId: number) {
   await getUserModel().destroy({ where: { id: toDbBigint(userId) } });
 }
 
+/** An administrator's lock. It ends the user's sessions too, on every path that locks (#327, L3). */
 export async function lockUser(actorId: number | null, userId: number) {
   const now = new Date();
   await getUserModel().update(
@@ -766,6 +802,7 @@ export async function lockUser(actorId: number | null, userId: number) {
     },
     { where: { id: toDbBigint(userId) } },
   );
+  await revokeUserRefreshTokens(userId);
 }
 
 export async function unlockUser(actorId: number | null, userId: number) {
@@ -782,73 +819,14 @@ export async function unlockUser(actorId: number | null, userId: number) {
     },
     { where: { id: toDbBigint(userId) } },
   );
+  await clearSignInWait(userId);
 }
 
-async function setUserLocked(locked: boolean, actorId: number | null, userId: number) {
-  const now = new Date();
-  const actor = toDbBigintOrNull(actorId);
-  await getUserModel().update(
-    locked
-      ? {
-          locked: 1,
-          lockedAt: now,
-          lockedBy: actor,
-          unlockedAt: null,
-          unlockedBy: null,
-          loginFailCount: 0,
-          loginFailLastAt: null,
-        }
-      : {
-          locked: 0,
-          lockedAt: null,
-          lockedBy: null,
-          unlockedAt: now,
-          unlockedBy: actor,
-        },
-    { where: { id: toDbBigint(userId) } },
-  );
-}
-
-export async function incrementLoginFailCount(userId: number, maxAttempts: number) {
-  const row = await getUserModel().findOne({
-    attributes: ['loginFailCount'],
-    where: { id: toDbBigint(userId) },
-    raw: true,
-  });
-  if (!row) return;
-
-  const nextCount = Number(row.loginFailCount) + 1;
-  const shouldLock = nextCount >= maxAttempts;
-  const now = new Date();
-
-  await getUserModel().update(
-    {
-      loginFailCount: nextCount,
-      loginFailLastAt: now,
-      ...(shouldLock
-        ? {
-            locked: 1,
-            lockedAt: now,
-            lockedBy: toDbBigint(userId),
-            unlockedAt: null,
-            unlockedBy: null,
-          }
-        : {}),
-    },
-    { where: { id: toDbBigint(userId) } },
-  );
-}
-
-export async function clearLoginFailCount(userId: number) {
-  await getUserModel().update(
-    { loginFailCount: 0, loginFailLastAt: null },
-    { where: { id: toDbBigint(userId) } },
-  );
-}
-
+/** Ends every session. The access tokens already given out stop working on admin routes too (#327, M3). */
 export async function revokeUserRefreshTokens(userId: number) {
   await getAuthRefreshTokenModel().update(
     { revokedAt: new Date() },
     { where: { userId: toDbBigint(userId), revokedAt: null } },
   );
+  await raiseTokenVersion(userId);
 }

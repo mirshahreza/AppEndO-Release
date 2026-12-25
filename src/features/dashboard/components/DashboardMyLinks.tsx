@@ -21,6 +21,9 @@ import { DashboardWidgetShell } from './DashboardWidgetShell';
 const ProfileActiveSessionsModal = React.lazy(
   () => import('../../../components/profile/ProfileActiveSessions').then((m) => ({ default: m.ProfileActiveSessionsModal })),
 );
+const ProfileSecondFactorModal = React.lazy(
+  () => import('../../../components/profile/ProfileSecondFactorModal').then((m) => ({ default: m.ProfileSecondFactorModal })),
+);
 const ProfileChangePasswordModal = React.lazy(
   () => import('../../../components/profile/ProfileAccountModals').then((m) => ({ default: m.ProfileChangePasswordModal })),
 );
@@ -68,6 +71,10 @@ export const DashboardMyLinks: React.FC<DashboardMyLinksProps> = ({ links, class
     }
     if (link.kind === 'password') {
       account.openChangePassword();
+      return;
+    }
+    if (link.kind === 'second-factor') {
+      account.openSecondFactor();
       return;
     }
     if (link.kind === 'delete') {
@@ -134,6 +141,9 @@ export const DashboardMyLinks: React.FC<DashboardMyLinksProps> = ({ links, class
             userId={currentUser?.id}
             onClose={account.closeActiveSessions}
           />
+        ) : null}
+        {account.isSecondFactorOpen ? (
+          <ProfileSecondFactorModal open onClose={account.closeSecondFactor} />
         ) : null}
         {account.isChangePasswordOpen ? (
           <ProfileChangePasswordModal

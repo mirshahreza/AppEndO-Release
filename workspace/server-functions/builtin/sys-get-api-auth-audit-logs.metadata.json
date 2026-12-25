@@ -11,13 +11,9 @@
   "accessControl": {
     "accessMode": "specific",
     "allowRoles": [
-      "DEVELOPER",
-      "USER"
+      "DEVELOPER"
     ],
-    "allowUsers": [
-      "pouya.hosseini@append.os",
-      "mahsa.shirazi@append.os"
-    ],
+    "allowUsers": [],
     "denyRoles": [],
     "denyUsers": []
   }

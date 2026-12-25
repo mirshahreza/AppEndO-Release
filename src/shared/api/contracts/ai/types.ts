@@ -169,7 +169,31 @@ export type AiMcpServerConfig = {
   accessControl?: FunctionAccessControl;
 };
 
+/** #327 P4 — what an administrator approved of an external server. No `tools`: only its start. */
+export type AiMcpServerReview = {
+  fingerprint: string;
+  /** Tool name to the hash of its definition. */
+  tools?: Record<string, string>;
+  /** Tools that only read: they run without asking the user first. */
+  readOnlyTools?: string[];
+};
+
+export type AiMcpServerReviewState = {
+  fingerprint: string;
+  approved: boolean;
+  /** The command line or the address. */
+  launch: string;
+};
+
+export type AiMcpToolReviewItem = {
+  name: string;
+  description: string;
+  state: 'new' | 'changed' | 'approved';
+  readOnly: boolean;
+};
+
 export type AiMcpServerPublicConfig = Omit<AiMcpServerConfig, 'env'> & {
+  review?: AiMcpServerReviewState;
   env?: Record<string, string>;
   hasEnv: boolean;
   sourcePluginId?: string;
@@ -206,6 +230,8 @@ export type AiMcpSettings = {
   inboundHost?: AiMcpInboundHostSettings;
   /** Access control for built-in packs and package MCP servers keyed by resource id. */
   resourceAccessControl?: Record<string, FunctionAccessControl>;
+  /** Approvals of external servers by server id (#327 P4). */
+  serverReviews?: Record<string, AiMcpServerReview>;
 };
 
 import type { EuaAssistSettings } from './euaAssistSettings';

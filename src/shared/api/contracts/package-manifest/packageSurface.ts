@@ -37,6 +37,14 @@ export const isPackageUiRouteSurface = (value: unknown): value is PackageUiRoute
   typeof value === 'string' && (PACKAGE_UI_ROUTE_SURFACES as readonly string[]).includes(value)
 );
 
+/** A role a package names for its page (`allowRoles`), written as roles are compared: in capitals. */
+export const PACKAGE_PAGE_ROLE_RE = /^[A-Z][A-Z0-9_-]{1,63}$/;
+
+/** Who may open a Studio page of a package: always ADMIN, and the roles the manifest names for it. */
+export const packagePageRoles = (allowRoles: readonly string[] | undefined): string[] => (
+  [...new Set(['ADMIN', ...(allowRoles ?? [])])]
+);
+
 export function buildPackagePageLoaderRef(packageId: string, pageKey: string): string {
   return `${packageId}:${pageKey}`;
 }

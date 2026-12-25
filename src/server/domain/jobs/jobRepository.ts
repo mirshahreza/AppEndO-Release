@@ -140,6 +140,7 @@ export const buildAgentTaskJobPayload = (input: EnqueueAgentTaskJobInput & Pick<
     ...(input.grantId ? { grantId: input.grantId } : {}),
     ...(input.scheduled ? { scheduled: input.scheduled } : {}),
     ...(input.workflowStep ? { workflowStep: input.workflowStep } : {}),
+    ...(input.fromUntrustedChat ? { fromUntrustedChat: true } : {}),
     ...(input.resumeRunId ? { resumeRunId: input.resumeRunId } : {}),
   };
   return JSON.stringify(envelope);
@@ -185,6 +186,7 @@ export const parseAgentTaskJobPayload = (raw: string | null): AgentTaskJobEnvelo
           ...(typeof parsed.workflowStep.timeZone === 'string' ? { timeZone: parsed.workflowStep.timeZone } : {}),
         },
       } : {}),
+      ...(parsed.fromUntrustedChat ? { fromUntrustedChat: true } : {}),
       ...(typeof parsed.resumeRunId === 'string' && parsed.resumeRunId ? { resumeRunId: parsed.resumeRunId } : {}),
     };
   } catch {

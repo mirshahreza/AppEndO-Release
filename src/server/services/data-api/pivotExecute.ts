@@ -2,6 +2,7 @@ import type { ModelCtor, Sequelize, WhereOptions } from 'sequelize';
 import type { PivotResult, PivotSpec, PivotSourceKind } from '../../../shared/api/contracts/data-api';
 import { parsePivotSpec } from '../../../shared/api/contracts/data-api';
 import type { StoredDataSource } from '../../db/dataSourcesStore';
+import { HttpError } from '../../errors/HttpError';
 import {
   DATA_SOURCE_TYPE_ELASTICSEARCH_ANALYTICS,
   DATA_SOURCE_TYPE_MONGODB_ANALYTICS,
@@ -39,8 +40,17 @@ type ExecutePivotInput = {
   dialect?: string;
   cubeAnnotation?: CubeAnnotation;
   olapMetadata?: OlapCubeMetadata;
+  /** The operation hides rows (record scope or the definition's own filter). */
+  hasRowFilter?: boolean;
   noCache?: boolean;
 };
+
+/** These engines get no SQL WHERE, so a row filter cannot be applied to them. */
+const EXTERNAL_SOURCE_KINDS: ReadonlySet<PivotSourceKind> = new Set([
+  'olap-bridge',
+  'mongo-aggregation',
+  'elasticsearch-aggregation',
+]);
 
 type ExecutePivotOutput = {
   success: true;
@@ -55,13 +65,9 @@ type ExecutePivotOutput = {
 };
 
 const resolveSourceKind = (
-  spec: PivotSpec,
   dataSource: StoredDataSource,
   cubeAnnotation?: CubeAnnotation,
 ): PivotSourceKind => {
-  if (spec.source?.kind) {
-    return spec.source.kind;
-  }
   if (dataSource.type === DATA_SOURCE_TYPE_OLAP_BRIDGE) {
     return 'olap-bridge';
   }
@@ -97,6 +103,7 @@ const callOlapBridge = async (
     },
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
     signal: AbortSignal.timeout(30_000),
+    redirect: 'error',
   });
   if (!response.ok) {
     throw new Error(`OLAP bridge request failed (${response.status}).`);
@@ -109,7 +116,7 @@ const executeMongoPivot = async (
   dataSource: StoredDataSource,
 ): Promise<PivotResult> => {
   const options = analyticsOptionsOf(dataSource);
-  const collection = spec.source?.collection || options.collection;
+  const collection = options.collection;
   if (!collection) {
     throw new Error('MongoDB Analytics requires a declared collection.');
   }
@@ -140,7 +147,7 @@ const executeElasticsearchPivot = async (
   dataSource: StoredDataSource,
 ): Promise<PivotResult> => {
   const options = analyticsOptionsOf(dataSource);
-  const index = spec.source?.index || options.index;
+  const index = options.index;
   if (!index) {
     throw new Error('Elasticsearch Analytics requires a declared index.');
   }
@@ -179,8 +186,8 @@ const executeOlapPivot = async (
   metadata?: OlapCubeMetadata,
 ): Promise<PivotResult> => {
   const options = analyticsOptionsOf(dataSource);
-  const catalog = spec.source?.catalog || options.catalog || dataSource.database || '';
-  const cube = spec.source?.cube || options.cube || '';
+  const catalog = options.catalog || dataSource.database || '';
+  const cube = options.cube || '';
   if (!catalog || !cube) {
     throw new Error('OLAP Bridge requires catalog and cube.');
   }
@@ -205,8 +212,12 @@ const executeOlapPivot = async (
 };
 
 export const executePivot = async (input: ExecutePivotInput): Promise<ExecutePivotOutput> => {
-  const spec = parsePivotSpec(input.spec);
-  const sourceKind = resolveSourceKind(spec, input.dataSource, input.cubeAnnotation);
+  // The data source decides the engine, collection, index and cube; the caller's `source` is ignored.
+  const { source: _ignoredSource, ...spec } = parsePivotSpec(input.spec);
+  const sourceKind = resolveSourceKind(input.dataSource, input.cubeAnnotation);
+  if (input.hasRowFilter && EXTERNAL_SOURCE_KINDS.has(sourceKind)) {
+    throw new HttpError(403, 'This pivot has a row filter that cannot be applied on this data source.');
+  }
   const options = analyticsOptionsOf(input.dataSource);
   const ttlMs = options.pivotCacheTtlMs;
   const cacheLookup = {

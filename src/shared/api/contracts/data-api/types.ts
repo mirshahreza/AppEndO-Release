@@ -320,6 +320,9 @@ export const defaultEdgeApiRuntimeSettings = (): EdgeApiRuntimeSettings => ({
   useGlobalConfig: true,
 });
 
+/** A new Data API opens to ADMIN only; the author widens it on the Access tab. */
 export const defaultEdgeApiAccessControl = (): FunctionAccessControl => ({
   ...EMPTY_FUNCTION_ACCESS_CONTROL,
+  accessMode: 'specific',
+  allowRoles: ['ADMIN'],
 });

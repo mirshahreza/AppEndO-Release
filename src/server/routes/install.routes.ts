@@ -1,6 +1,8 @@
 import { Router, type Express } from 'express';
 import { InstallController } from '../controllers/install.controller';
 import { readRuntimeSettings } from '../config/settingsFile';
+import { isInstallComplete } from '../db/installSettingsStore';
+import { announceInstallSetupToken, requireInstallSetupToken } from '../setup/installSetupToken';
 import {
   PRODUCTION_HTTP_INSTALL_BLOCKED_MESSAGE,
   productionHttpInstallBlocked,
@@ -13,12 +15,12 @@ type InstallRoutesDeps = {
 export const mountInstallRoutes = (app: Express, deps: InstallRoutesDeps): void => {
   const controller = new InstallController().withSettingsPath(deps.settingsPath);
   const router = Router();
+  const readNodeEnv = () => readRuntimeSettings(deps.settingsPath).nodeEnv;
 
   router.get('/status', controller.getStatus);
 
   router.use((_req, res, next) => {
-    const nodeEnv = readRuntimeSettings(deps.settingsPath).nodeEnv;
-    if (!productionHttpInstallBlocked(nodeEnv)) {
+    if (!productionHttpInstallBlocked(readNodeEnv())) {
       next();
       return;
     }
@@ -27,6 +29,7 @@ export const mountInstallRoutes = (app: Express, deps: InstallRoutesDeps): void 
       error: PRODUCTION_HTTP_INSTALL_BLOCKED_MESSAGE,
     });
   });
+  router.use(requireInstallSetupToken(readNodeEnv));
   router.post('/database/test', controller.testDatabase);
   router.post('/database/save', controller.saveDatabase);
   router.post('/database/init', controller.initDatabase);
@@ -44,4 +47,8 @@ export const mountInstallRoutes = (app: Express, deps: InstallRoutesDeps): void 
   router.post('/complete', controller.complete);
 
   app.use('/api/install', router);
+
+  if (!isInstallComplete(deps.settingsPath) && !productionHttpInstallBlocked(readNodeEnv())) {
+    announceInstallSetupToken();
+  }
 };

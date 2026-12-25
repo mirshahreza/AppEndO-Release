@@ -7,6 +7,8 @@ import { AppButton } from '../shared/ui/AppButton';
 import { apiPost } from '../shared/api/client';
 import { useOptionalCultureT } from '../core/culture/CultureContext';
 import { authPublicKey } from '../core/culture/translations/cultureKeyHelpers';
+import { serverErrorText } from '../shared/lib/serverErrorText';
+import { PASSWORD_MIN_LENGTH } from '../shared/api/contracts/auth/passwordPolicy';
 
 export const ResetPassword: React.FC = () => {
   const t = useOptionalCultureT();
@@ -33,7 +35,7 @@ export const ResetPassword: React.FC = () => {
       setError(t(authPublicKey('resetTokenMissing')));
       return;
     }
-    if (newPassword.length < 8) {
+    if (newPassword.length < PASSWORD_MIN_LENGTH) {
       setError(t(authPublicKey('passwordTooShort')));
       return;
     }
@@ -44,7 +46,7 @@ export const ResetPassword: React.FC = () => {
 
     setIsLoading(true);
     try {
-      const { data, response } = await apiPost<{ success?: boolean; message?: string; error?: string }>(
+      const { data, response } = await apiPost<{ success?: boolean; message?: string; error?: string; errorKey?: string }>(
         '/api/auth/reset-password',
         { token, challengeId, newPassword },
       );
@@ -55,7 +57,7 @@ export const ResetPassword: React.FC = () => {
         return;
       }
 
-      setError(data.error || t(authPublicKey('unableToResetPassword')));
+      setError(serverErrorText(data, t) || t(authPublicKey('unableToResetPassword')));
     } catch {
       setError(t(authPublicKey('unableToResetPasswordRetry')));
     } finally {

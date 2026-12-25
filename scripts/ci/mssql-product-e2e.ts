@@ -6,6 +6,7 @@
  * Prints durations. Does not print the database password.
  */
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
@@ -102,8 +103,8 @@ function writeSettings(): string {
     nodeEnv: 'production',
     port: Number(PORT),
     appUrl: `http://127.0.0.1:${PORT}`,
-    accessTokenSecret: 'ci-e2e-access-token-secret',
-    refreshTokenSecret: 'ci-e2e-refresh-token-secret',
+    accessTokenSecret: 'ci-e2e-access-token-secret-0123456789',
+    refreshTokenSecret: 'ci-e2e-refresh-token-secret-0123456789',
   };
   example.auth = {
     authRegistrationEnabled: false,
@@ -199,6 +200,8 @@ async function main(): Promise<void> {
   const settingsPath = writeSettings();
   process.env.APPENDO_SETTINGS_PATH = settingsPath;
   process.env.NODE_ENV = 'production';
+  // Production keeps its session secrets in the credential vault, which needs a master key.
+  process.env.APPENDO_CREDENTIAL_MASTER_KEY ||= crypto.randomBytes(32).toString('hex');
   const app = await loadApp();
 
   const schemaStarted = Date.now();
@@ -238,8 +241,8 @@ async function main(): Promise<void> {
   const platformSeeds = app.readPlatformBlobSeedsFromExample();
   platformSeeds.security = {
     ...(platformSeeds.security ?? {}),
-    accessTokenSecret: 'ci-e2e-access-token-secret',
-    refreshTokenSecret: 'ci-e2e-refresh-token-secret',
+    accessTokenSecret: 'ci-e2e-access-token-secret-0123456789',
+    refreshTokenSecret: 'ci-e2e-refresh-token-secret-0123456789',
   };
   await app.initializePlatformSettingsCache(platformSeeds, adminId);
   app.writeInstallSettings(settingsPath, {

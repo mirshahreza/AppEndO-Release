@@ -4547,6 +4547,113 @@
       "checks": []
     },
     {
+      "name": "base_auth_throttles",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "bucket_kind",
+          "type": "nvarchar(16)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "bucket_key",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "fail_count",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "window_started_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "last_failed_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "blocked_until",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "expires_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        }
+      ],
+      "indexes": [
+        {
+          "name": "idx_auth_throttles_expires_at",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "expires_at"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_auth_throttles_bucket",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "bucket_kind",
+            "bucket_key"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [],
+      "checks": []
+    },
+    {
       "name": "base_component_usage_summary",
       "columns": [
         {
@@ -8938,6 +9045,17 @@
           "identity": null,
           "computed": null,
           "default": null
+        },
+        {
+          "name": "attempt_count",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_otp_challenges_attempt_count_df",
+            "definition": "((0))"
+          }
         }
       ],
       "indexes": [
@@ -13502,6 +13620,94 @@
       "checks": []
     },
     {
+      "name": "base_user_recovery_codes",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "user_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "code_hash",
+          "type": "nvarchar(64)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "used_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_user_recovery_codes_user_code",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "user_id",
+            "code_hash"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_user_recovery_codes_user_id_fkey",
+          "columns": [
+            "user_id"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO_ACTION"
+        }
+      ],
+      "checks": []
+    },
+    {
       "name": "base_user_roles",
       "columns": [
         {
@@ -13589,6 +13795,112 @@
           ],
           "onDelete": "CASCADE",
           "onUpdate": "CASCADE"
+        }
+      ],
+      "checks": []
+    },
+    {
+      "name": "base_user_totp",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "1,1",
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "user_id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "secret_ref",
+          "type": "nvarchar(128)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "confirmed_at",
+          "type": "datetimeoffset(7)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "last_used_step",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        },
+        {
+          "name": "updated_at",
+          "type": "datetimeoffset(7)",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": null,
+            "definition": "(getdate())"
+          }
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_user_totp_user_id",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "user_id"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": null,
+          "kind": "primary-key",
+          "unique": true,
+          "clustered": true,
+          "keys": [
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "base_user_totp_user_id_fkey",
+          "columns": [
+            "user_id"
+          ],
+          "refTable": "base_users",
+          "refColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO_ACTION"
         }
       ],
       "checks": []
@@ -13779,6 +14091,17 @@
           "computed": null,
           "default": {
             "name": "base_users_must_change_password_df",
+            "definition": "((0))"
+          }
+        },
+        {
+          "name": "token_version",
+          "type": "int",
+          "nullable": false,
+          "identity": null,
+          "computed": null,
+          "default": {
+            "name": "base_users_token_version_df",
             "definition": "((0))"
           }
         }

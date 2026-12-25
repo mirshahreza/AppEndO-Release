@@ -1,4 +1,5 @@
-import AdmZip from 'adm-zip';
+import type AdmZip from 'adm-zip';
+import { openZipWithinLimits, PACKAGE_ZIP_LIMITS } from '../../../core/archive/zipLimits';
 import { computePackageArtifactHashFromZip } from '../../../core/packages/packageArtifactHash';
 import {
   normalizeArtifactManifestForValidation,
@@ -188,8 +189,9 @@ function enrichRepackAdditionsWithDesignerUiExports(
 export function enrichPackageArtifactBuffer(buffer: Buffer): Buffer {
   let zip: AdmZip;
   try {
-    zip = new AdmZip(buffer);
+    zip = openZipWithinLimits(buffer, PACKAGE_ZIP_LIMITS);
   } catch {
+    // The upload opens the same bytes next and reports what is wrong with them.
     return buffer;
   }
 

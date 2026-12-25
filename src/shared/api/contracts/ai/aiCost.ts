@@ -119,7 +119,8 @@ export const AI_BUDGET_LIMIT_MICROS_MAX = 1_000_000_000 * 1_000_000;
 /**
  * One budget rule: the spend of a user (`target` = user id) or of everyone with a role (`target` =
  * role name) in the current day, week (from Monday) or month, all in UTC, may not pass
- * `limitMicros`. A role rule counts every call made by a user who had that role at the time.
+ * `limitMicros`. A role rule counts every call made by a user who had that role at the time. A user
+ * rule for `AI_BUDGET_EVERY_USER` is a separate limit for each user, not one for all together.
  */
 export type AiBudgetRule = {
   id: string;
@@ -127,6 +128,25 @@ export type AiBudgetRule = {
   target: string;
   period: AiBudgetPeriod;
   limitMicros: number;
+};
+
+export const AI_BUDGET_EVERY_USER = '*';
+
+/**
+ * #327 P7 — the budget while an administrator has saved none: 20 USD a day for each user, far above
+ * normal work. It is shown as a rule in Settings, where it can be changed. The number means
+ * something only in USD, so with prices in another currency an administrator sets the first rule.
+ */
+export const DEFAULT_AI_BUDGET_RULES: readonly AiBudgetRule[] = [
+  { id: 'every-user-daily', scope: 'user', target: AI_BUDGET_EVERY_USER, period: 'day', limitMicros: 20 * 1_000_000 },
+];
+
+export const effectiveAiBudgetRules = (
+  settings: { budgets?: AiBudgetRule[]; models: ReadonlyArray<{ pricing?: AiModelPricing }> },
+): readonly AiBudgetRule[] => {
+  if (settings.budgets) return settings.budgets;
+  const currency = settings.models.find((model) => model.pricing?.currency)?.pricing?.currency ?? DEFAULT_AI_COST_CURRENCY;
+  return currency === DEFAULT_AI_COST_CURRENCY ? DEFAULT_AI_BUDGET_RULES : [];
 };
 
 const RULE_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -150,9 +170,11 @@ const normalizeAiBudgetRule = (raw: unknown, index: number): AiBudgetRule => {
   }
   const rawTarget = String(input.target ?? '').trim();
   let target: string;
-  if (scope === 'user') {
+  if (scope === 'user' && rawTarget === AI_BUDGET_EVERY_USER) {
+    target = AI_BUDGET_EVERY_USER;
+  } else if (scope === 'user') {
     if (!/^\d+$/.test(rawTarget) || Number(rawTarget) <= 0 || !Number.isSafeInteger(Number(rawTarget))) {
-      throw new AiValidationError(`Budget rule ${index + 1}: a user rule needs a user id.`);
+      throw new AiValidationError(`Budget rule ${index + 1}: a user rule needs a user id, or * for every user.`);
     }
     target = String(Number(rawTarget));
   } else {
@@ -207,7 +229,7 @@ export const matchingAiBudgetRules = (
 ): AiBudgetRule[] => {
   const roleSet = new Set(roles.map((role) => role.trim().toUpperCase()));
   return rules.filter((rule) => (
-    rule.scope === 'user' ? rule.target === String(userId) : roleSet.has(rule.target)
+    rule.scope === 'user' ? rule.target === String(userId) || rule.target === AI_BUDGET_EVERY_USER : roleSet.has(rule.target)
   ));
 };
 

@@ -16,7 +16,7 @@ import { HttpError } from '../../errors/HttpError';
 import { getCachedFlatSettings, mergeCachedFlatSettings } from '../settings/appSettingsCache';
 import { dispatchNotificationForRole } from '../notifications/notificationDispatch';
 import { fetchCatalogBytes } from './catalogFetch';
-import { readCachedCatalog, readCatalogState, writeCachedCatalog, writeCatalogState } from './catalogStore';
+import { describeCatalogStatus, readCachedCatalog, readCatalogState, writeCachedCatalog, writeCatalogState } from './catalogStore';
 import { computePackageUpdates, computePlatformUpdate, type InstalledPackageVersion } from './computeUpdates';
 
 const FETCH_TIMEOUT_MS = 10_000;
@@ -61,8 +61,10 @@ export function readPackageUpdates(deps: PackageUpdatesDeps = defaultPackageUpda
   const platformVersion = deps.platformVersion();
   const base = { platformVersion, settings, platform: null, packages: [], catalogPublishedAt: null };
   if (deps.trustedKeys.length === 0) return { ...base, status: 'unsupported', checkedAt: null };
-  const { status, checkedAt } = readCatalogState();
+  const state = readCatalogState();
+  const { checkedAt } = state;
   const catalog = readCachedCatalog(deps.trustedKeys);
+  const status = describeCatalogStatus(state, catalog);
   if (!catalog) return { ...base, status, checkedAt };
   return {
     ...base,

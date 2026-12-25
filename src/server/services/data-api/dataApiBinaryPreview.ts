@@ -71,6 +71,11 @@ const toBuffer = (value: unknown): Buffer | null => {
 /** Stored xs thumbnails are always JPEG from the upload / create pipeline. */
 const XS_THUMB_MIME = 'image/jpeg';
 
+/** A small file can decode to gigabytes of pixels. */
+const MAX_PREVIEW_PIXELS = 50_000_000;
+/** Pictures decoded at the same time for one request. */
+const PREVIEW_CONCURRENCY = 4;
+
 const buildPreviewUrl = async (
   row: Record<string, unknown>,
   config: EdgeApiBinaryPreviewConfig,
@@ -96,7 +101,7 @@ const buildPreviewUrl = async (
   }
 
   try {
-    const thumb = await sharp(full, { failOn: 'error' })
+    const thumb = await sharp(full, { failOn: 'error', limitInputPixels: MAX_PREVIEW_PIXELS })
       .resize({ height: 100, withoutEnlargement: true })
       .jpeg({ quality: 72 })
       .toBuffer();
@@ -106,25 +111,16 @@ const buildPreviewUrl = async (
   }
 };
 
-export const extendAttributesForBinaryPreview = (
-  attributes: string[] | { include: unknown[]; exclude?: string[] } | undefined,
+export const extendAttributesForBinaryPreview = <T>(
+  attributes: Array<string | T>,
   config: EdgeApiBinaryPreviewConfig,
   readableAttributes: string[] | undefined,
-): string[] | { include: unknown[]; exclude?: string[] } | undefined => {
+): Array<string | T> => {
   const extraFields = [config.xsField, config.fullField]
     .filter((field): field is string => Boolean(field?.trim()))
     .filter((field) => !readableAttributes?.includes(field));
 
-  if (extraFields.length === 0) {
-    return attributes;
-  }
-
-  if (!attributes || Array.isArray(attributes)) {
-    const base = attributes ?? readableAttributes ?? [];
-    return [...base, ...extraFields.filter((field) => !base.includes(field))];
-  }
-
-  return attributes;
+  return [...attributes, ...extraFields.filter((field) => !attributes.includes(field))];
 };
 
 export const applyBinaryPreviewToRows = async (
@@ -135,12 +131,16 @@ export const applyBinaryPreviewToRows = async (
   (config.stripFields ?? [config.xsField, config.fullField].filter(Boolean)) as string[],
   );
 
-  return Promise.all(rows.map(async (row) => {
-    const filePreviewUrl = await buildPreviewUrl(row, config);
-    const next = { ...row, [config.outputField]: filePreviewUrl };
-    for (const field of stripFields) {
-      delete next[field];
-    }
-    return next;
-  }));
+  const result: Record<string, unknown>[] = [];
+  for (let start = 0; start < rows.length; start += PREVIEW_CONCURRENCY) {
+    result.push(...await Promise.all(rows.slice(start, start + PREVIEW_CONCURRENCY).map(async (row) => {
+      const filePreviewUrl = await buildPreviewUrl(row, config);
+      const next = { ...row, [config.outputField]: filePreviewUrl };
+      for (const field of stripFields) {
+        delete next[field];
+      }
+      return next;
+    })));
+  }
+  return result;
 };

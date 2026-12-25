@@ -3,10 +3,8 @@ import { parseDesignerSheetData } from './visualizationDataModel';
 import { MOCK_SHEET_DATA_JSON } from './visualizationMockFixtures';
 import { readString } from './runtimeShared';
 import { UiInput, UiSelect } from '../../shared/ui/HeroFieldControls';
-import {
-  compileDesignerConditionExpression,
-  isSafeDesignerRuntimeExpression,
-} from './visibilityConditionEngine';
+import { evaluateDesignerExpressionSource } from './designerExpressionEvaluator';
+import { compileDesignerConditionExpression } from './visibilityConditionEngine';
 import { executeDynamicActions, type DynamicActionRuntimeContext } from './bindingDynamicActionsRuntime';
 import { createDynamicActionsEventBindingDefinition, resolveDynamicActions } from './bindingDynamicActionsEngine';
 import type { DesignerBindingDefinitions, DesignerNode } from './types';
@@ -55,28 +53,18 @@ export const evaluateSheetFormulaValue = (
   if (!expression) {
     return '';
   }
-  if (!isSafeDesignerRuntimeExpression(expression)) {
-    return '';
-  }
   try {
     const aliasPatched = columns.reduce((compiled, column) => (
       /^[A-Za-z_][A-Za-z0-9_]*$/.test(column.key)
         ? compiled.replace(new RegExp(`\\b${column.key}\\b`, 'g'), `item?.${column.key}`)
         : compiled
     ), compileDesignerConditionExpression(expression).replace(/\brow\./g, 'item?.'));
-    const evaluator = new Function(
-      'designerStore',
-      'dataContext',
-      'item',
-      'index',
-      `return (${aliasPatched});`,
-    ) as (
-      designerStore: Record<string, unknown>,
-      dataContext: Record<string, unknown> | null,
-      item: RuntimeSheetRow,
-      index: number,
-    ) => unknown;
-    return evaluator(designerStore, buildFormulaScope(row, columns), row, 0);
+    return evaluateDesignerExpressionSource(aliasPatched, {
+      designerStore,
+      dataContext: buildFormulaScope(row, columns),
+      item: row,
+      index: 0,
+    });
   } catch {
     return '';
   }

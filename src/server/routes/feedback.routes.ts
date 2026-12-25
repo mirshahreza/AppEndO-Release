@@ -1,15 +1,17 @@
 import { Router, type Express } from 'express';
-import multer from 'multer';
 import { FeedbackController } from '../controllers/feedback.controller';
 import { optionalAuth, requireAuth } from '../middleware/auth.middleware';
 import { createBuiltInRouteGuard } from '../middleware/builtInFunctionAccess.middleware';
 import { FeedbackService } from '../services/feedback/feedback.service';
 import { FeedbackTextToolsService } from '../services/feedback/feedbackTextTools.service';
 import { FeedbackTriageService } from '../services/feedback/feedbackTriage.service';
+import { uploadArray } from '../utils/uploadStorage';
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 3 },
+// Open to anonymous visitors, so a slow sender must not hold the files in memory.
+const receiveFiles = uploadArray('files', 3, {
+  maxFileBytes: 10 * 1024 * 1024,
+  maxTotalBytes: 30 * 1024 * 1024,
+  storage: 'disk-then-memory',
 });
 
 export const mountFeedbackRoutes = (app: Express, settingsPath: string): void => {
@@ -26,7 +28,7 @@ export const mountFeedbackRoutes = (app: Express, settingsPath: string): void =>
   router.get('/policy', controller.getBootPolicy);
   router.get('/subjects', controller.getSubjects);
   router.post('/', optionalAuth, controller.submit);
-  router.post('/attachments', optionalAuth, upload.array('files', 3), controller.uploadAttachments);
+  router.post('/attachments', optionalAuth, receiveFiles, controller.uploadAttachments);
   router.get('/attachments/:id', requireAuth, controller.downloadAttachment);
 
   router.get('/mine', requireAuth, controller.listMine);

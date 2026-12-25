@@ -10,9 +10,12 @@ import {
 } from '../../../services/ai/mcp/mcpUrlGuard';
 import type { WorkspaceDataConnector } from '../../../../domain/component-designer/dataConnectorTypes';
 import { HttpError } from '../../../errors/HttpError';
+import { readTextCapped } from '../../../http/safeFetch';
+import { joinConnectorUrl } from './connectorUrl';
 
 const guardedFetch = createSsrfGuardedFetch();
 const MAX_RESPONSE_BYTES = 2_000_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 
 type GraphqlAdapterInput = {
   connector: WorkspaceDataConnector;
@@ -41,15 +44,6 @@ const buildAuthHeaders = (connector: WorkspaceDataConnector): Record<string, str
   return headers;
 };
 
-const joinUrl = (baseUrl: string, graphqlPath?: string): string => {
-  const base = baseUrl.trim().replace(/\/+$/, '');
-  const suffix = (graphqlPath?.trim() || '/graphql').replace(/^\/+/, '');
-  if (/^https?:\/\//i.test(suffix)) {
-    return suffix;
-  }
-  return `${base}/${suffix}`;
-};
-
 export const runGraphqlAdapter = async (
   input: GraphqlAdapterInput,
 ): Promise<DesignerConnectorQueryResult> => {
@@ -63,7 +57,7 @@ export const runGraphqlAdapter = async (
     throw new HttpError(400, 'GraphQL query is required on the connector or request.');
   }
 
-  const targetUrl = joinUrl(baseUrl, input.connector.graphqlPath);
+  const targetUrl = joinConnectorUrl(baseUrl, input.connector.graphqlPath?.trim() || '/graphql').toString();
   const validateUrl = input.validateUrl ?? validateMcpRemoteUrl;
   const fetchImpl = input.fetchImpl ?? guardedFetch;
 
@@ -81,18 +75,23 @@ export const runGraphqlAdapter = async (
       query,
       variables: input.variables ?? {},
     }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-
-  const contentLength = response.headers.get('content-length');
-  if (contentLength && Number(contentLength) > MAX_RESPONSE_BYTES) {
-    throw new HttpError(502, 'GraphQL response exceeds size limit.');
-  }
 
   if (!response.ok) {
     throw new HttpError(502, `GraphQL request failed (${response.status}).`);
   }
 
-  const payload = await response.json() as unknown;
+  const { text, truncated } = await readTextCapped(response, MAX_RESPONSE_BYTES);
+  if (truncated) {
+    throw new HttpError(502, 'GraphQL response exceeds size limit.');
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    throw new HttpError(502, 'GraphQL response is not valid JSON.');
+  }
   if (
     payload
     && typeof payload === 'object'

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { executeServerFunction } from '../../sandbox';
-import { resetIsolatePoolForTests } from '../isolatePool';
+import { ISOLATE_BUSY_ERROR_NAME, resetIsolatePoolForTests, runInIsolate } from '../isolatePool';
 
 const createFakeReq = () => ({ body: {}, query: {}, params: {}, method: 'POST', headers: {} });
 
@@ -181,4 +181,65 @@ describe('Server Function isolate: no escape to Node', () => {
     expect(state.statusCode).toBe(500);
     expect((state.body as { error: string }).error).toMatch(/never finished/);
   });
+});
+
+describe('isolate limits (#327 R6, R7)', () => {
+  afterAll(async () => {
+    await resetIsolatePoolForTests();
+  });
+
+  const start = (code: string, options: { totalMs?: number; ping?: () => Promise<unknown> } = {}) => runInIsolate({
+    label: 'Test run',
+    prelude: 'globalThis.ping = globalThis.__isolate.call.bind(null, "ping"); globalThis.check = (schema, value) => globalThis.__isolate.sync("validateSchema", [schema, value]); globalThis.__isolateOutput = () => __isolate.encode(globalThis.out);',
+    code: `(async () => { ${code} })()`,
+    filename: 'test.js',
+    data: null,
+    timeoutMs: 300,
+    memoryLimitMb: 32,
+    hostCallTimeouts: { ping: { ms: 5000, message: 'ping timed out', totalMs: options.totalMs ?? 300 } },
+  }, { ping: options.ping ?? (() => new Promise((resolve) => { setTimeout(resolve, 20); })) });
+
+  it('stops a run that keeps waiting for quick host calls, and the pool stays usable', async () => {
+    const started = Date.now();
+    expect(await start('while (true) await ping();')).toMatchObject({ ok: false, errorName: 'TimeoutError', error: expect.stringMatching(/took longer than 3 seconds/) });
+    expect(Date.now() - started).toBeLessThan(6000);
+    expect(await start('out = 1;')).toMatchObject({ ok: true, output: 1 });
+  }, 20000);
+
+  it('lets a run wait for a slow host call within its allowance', async () => {
+    const slow = () => new Promise((resolve) => { setTimeout(() => resolve('late'), 3000); });
+    expect(await start('out = await ping();', { totalMs: 5000, ping: slow })).toMatchObject({ ok: true, output: 'late' });
+  }, 20000);
+
+  it('limits the number of host calls of a run', async () => {
+    const result = await start('for (let i = 0; i < 10001; i += 1) ping();', { totalMs: 5000, ping: async () => null });
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/more than 10000 calls|timed out/) });
+  }, 20000);
+
+  it('refuses new runs when the queue is full', async () => {
+    const runs = Array.from({ length: 260 }, () => start('out = 1;'));
+    const results = await Promise.all(runs);
+    const refused = results.filter((result) => !result.ok);
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.length).toBeLessThanOrEqual(60);
+    expect(refused.every((result) => !result.ok && result.errorName === ISOLATE_BUSY_ERROR_NAME)).toBe(true);
+  }, 30000);
+
+  it('answers 503 for a server function when the queue is full', async () => {
+    const states = await Promise.all(Array.from({ length: 260 }, () => run('res.json({ ok: true });')));
+    expect(new Set(states.map((state) => state.statusCode))).toEqual(new Set([200, 503]));
+  }, 30000);
+
+  it('runs schema patterns in linear time and keeps schemas apart', async () => {
+    const started = Date.now();
+    const result = await start(`out = [
+      check({ type: 'string', pattern: '^(a+)+$' }, 'a'.repeat(40) + '!').valid,
+      check({ type: 'string', pattern: '^(a+)+$' }, 'aaa').valid,
+      check({ $id: 'https://example.test/x', type: 'string' }, 'x').valid,
+      check({ $id: 'https://example.test/x', type: 'number' }, 'x').valid,
+      check({ type: 'string', pattern: '^(?=a)' }, 'a').errors[0].slice(0, 14),
+    ];`);
+    expect(result).toMatchObject({ ok: true, output: [false, true, true, false, 'SCHEMA_INVALID'] });
+    expect(Date.now() - started).toBeLessThan(3000);
+  }, 20000);
 });

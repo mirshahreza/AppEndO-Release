@@ -23,7 +23,7 @@
  * database.
  */
 import { SETTINGS_PATH } from '../../../src/server/config/settingsFile';
-import { applySecuritySettingsFromPlatformCache } from '../../../src/server/db/securitySettingsStore';
+import { loadSecuritySettings } from '../../../src/server/db/securitySettingsStore';
 import { closeControlPlaneSequelize, getControlPlaneSequelize } from '../../../src/server/db/controlPlaneSequelize';
 import { ensureCredentialVaultTable } from '../../../src/server/domain/security/credentialVault/credentialVaultSequelizeModel';
 import {
@@ -184,7 +184,7 @@ const migrateSmtp = async (): Promise<boolean> => {
 
 const main = async (): Promise<void> => {
   try {
-    applySecuritySettingsFromPlatformCache(SETTINGS_PATH);
+    await loadSecuritySettings(SETTINGS_PATH);
   } catch {
     // JWT-derived vault key still works from getAuthSecrets() defaults.
   }

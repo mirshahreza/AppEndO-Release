@@ -27,6 +27,7 @@ export class AuthService {
     password: string;
     otpCode?: string;
     challengeId?: number;
+    challengeSecret?: string;
     ip: string;
     audit: AuthAuditContext;
   }) {

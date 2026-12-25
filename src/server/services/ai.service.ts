@@ -1,5 +1,6 @@
 import type { ChatMessage } from '../../core/ai/IAiProvider';
 import { aiManager } from '../../core/ai/AiManager';
+import { wrapAttachedRecord } from '../../core/ai/agent/untrustedContent';
 import { agentRegistry } from '../../core/ai/agents/agentRegistry';
 import { resolveAgentModelId } from '../../core/ai/agent/codingModelRoute';
 import type { AiSettings } from '../../shared/api/contracts/ai/types';
@@ -65,8 +66,7 @@ const buildSystemContext = async (
     const productParts = [buildAiSystemContext(normalizedPageContext, agent.identity), '', PRODUCT_AUDIENCE_RULES];
     const agentInstructions = agentInstructionsBlock(agent);
     if (agentInstructions) productParts.push('', agentInstructions);
-    if (entityBlock?.trim()) productParts.push('', entityBlock.trim());
-    return productParts.join('\n');
+    return { systemContext: productParts.join('\n'), entityBlock };
   }
 
   const base = buildAiSystemContextWithResources(
@@ -79,18 +79,21 @@ const buildSystemContext = async (
   const parts = [base];
   const agentInstructions = agentInstructionsBlock(agentRegistry.forAudience(entityOptions?.audience));
   if (agentInstructions) parts.push('', agentInstructions);
-  if (entityBlock?.trim()) {
-    parts.push('', entityBlock.trim());
-  }
-
   // Ask has no tools: lookup profile only, never the Agent coding seeds (playbook, workflow shards).
   const preload = await buildPageContextPreload(normalizedPageContext, '', 'ask_lookup');
   if (preload.block?.trim()) {
     parts.push('', preload.block.trim());
   }
 
-  return parts.join('\n');
+  return { systemContext: parts.join('\n'), entityBlock };
 };
+
+/** #327 P3 — the record's text is data: it goes in a user turn, never in the system text. */
+const withAttachedRecord = (messages: ChatMessage[], entityBlock: string | null | undefined): ChatMessage[] => (
+  entityBlock?.trim()
+    ? [{ role: 'user', content: wrapAttachedRecord(entityBlock.trim()) }, ...messages]
+    : messages
+);
 
 const maybeAuditAskLaunch = (
   messages: ChatMessage[],
@@ -185,12 +188,12 @@ export class AiService {
 
     // Outside the try: a record the user may not read must surface as its own 403/404.
     const normalizedMessages = await withAskFiles(normalizeAskMessagesForModel(messages), resolvedModelId, entityOptions);
-    const systemContext = await buildSystemContext(pageContext, contextResources, entityOptions);
+    const { systemContext, entityBlock } = await buildSystemContext(pageContext, contextResources, entityOptions);
     maybeAuditAskLaunch(normalizedMessages, entityOptions);
 
     try {
       const text = stripStudioLinks(await aiManager.processChat(
-        normalizedMessages,
+        withAttachedRecord(normalizedMessages, entityBlock),
         resolvedModelId,
         systemContext,
       ), entityOptions?.audience);
@@ -225,14 +228,14 @@ export class AiService {
 
     // Outside the try: a record the user may not read must surface as its own 403/404.
     const normalizedMessages = await withAskFiles(normalizeAskMessagesForModel(messages), resolvedModelId, entityOptions);
-    const systemContext = await buildSystemContext(pageContext, contextResources, entityOptions);
+    const { systemContext, entityBlock } = await buildSystemContext(pageContext, contextResources, entityOptions);
     maybeAuditAskLaunch(normalizedMessages, entityOptions);
 
     // #31 decision 26 — streamed text loses its Studio links in a product portal.
     const streamGuard = createStudioLinkStreamGuard(entityOptions?.audience);
     try {
       const result = await aiManager.processChatStream(
-        normalizedMessages,
+        withAttachedRecord(normalizedMessages, entityBlock),
         resolvedModelId,
         (delta) => {
           const text = streamGuard.push(delta);

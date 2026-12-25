@@ -17,6 +17,7 @@ import { useListPageToolbarScroll } from '../../../../shared/lib/useListPageTool
 import { cn } from '../../../../lib/utils';
 import { McpBuiltinPackModal } from './McpBuiltinPackModal';
 import { McpServerDeleteModal } from './McpServerDeleteModal';
+import { McpServerReviewModal } from './McpServerReviewModal';
 import { McpServerFormModal } from './McpServerFormModal';
 import { McpHttpModal } from './McpHttpModal';
 import { McpInboundHostModal } from './McpInboundHostModal';
@@ -47,10 +48,11 @@ export const McpServersSection: React.FC<McpServersSectionProps> = ({ page }) =>
       testingServerId: page.testingServerId,
       onOpenAccess: page.openAccessRow,
       onTest: (server) => { void page.handleTest(server); },
+      onReview: page.setReviewTarget,
       onEdit: page.openEditRow,
       onDelete: page.setDeleteTarget,
     }, t),
-    [page.handleTest, page.openAccessRow, page.openEditRow, page.setDeleteTarget, page.testingServerId, t],
+    [page.handleTest, page.openAccessRow, page.openEditRow, page.setDeleteTarget, page.setReviewTarget, page.testingServerId, t],
   );
 
   const isLoading = page.settingsQuery.isLoading || page.serversQuery.isLoading;
@@ -203,6 +205,12 @@ export const McpServersSection: React.FC<McpServersSectionProps> = ({ page }) =>
         isDeleting={page.isDeleting}
         onCancel={() => page.setDeleteTarget(null)}
         onConfirm={() => { void page.handleDelete(); }}
+      />
+
+      <McpServerReviewModal
+        server={page.reviewTarget}
+        onClose={() => page.setReviewTarget(null)}
+        onApproved={page.handleReviewed}
       />
 
       <McpResourceAccessModal

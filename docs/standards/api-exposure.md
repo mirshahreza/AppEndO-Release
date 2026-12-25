@@ -91,7 +91,8 @@ proxy_read_timeout 1h;
 | `auth-signup` | 20 / 600 s | enforce |
 | `auth-password` (forgot, reset) | 5 / 900 s | enforce |
 | `auth-code` (verification email, OTP / SMS words in public functions) | 5 / 600 s | enforce |
-| `auth-session` (refresh, logout, me, config) | 120 / 60 s | report |
+| `auth-session` (logout, me, config) | 120 / 60 s | report |
+| `auth-refresh` (refresh) | 600 / 60 s per IP, and 60 / 60 s per user in the route | enforce |
 | `portal-lookup` (inquiry, track) | 10 / 60 s | report |
 | `portal-signup` (private-vertical self-registration) | 20 / 600 s | report |
 | `portal-qr-export` (member QR, #360) | 30 / 60 s | enforce |
@@ -144,3 +145,44 @@ removes the route at startup and answers 404, whatever the user's role.
   `scripts/ci/__tests__/nodeFeatureRoutes.guard.test.ts`.
 - Building something is `development`; running it is `apps`; operating an installation is
   `administration`. A published page must work on a node that only has `apps`.
+
+## Outbound requests
+
+Every request whose address a user, builder, package, assistant or remote server can choose goes
+through `src/server/http/safeFetch.ts` (issue #327).
+
+- `safeFetch(url, init, { timeoutMs, maxBytes })` — the default. The time limit covers the body, and
+  the body stops at `maxBytes`. It never follows a redirect.
+- `createSsrfGuardedFetch()` — the same connection rules without limits, for long MCP streams or an
+  injected `fetchImpl`. Then pass a `signal` and read with `readTextCapped` / `readJsonCapped`.
+- `fetchOwnServer(port, path, …)` — a user-written relative path on this server.
+- A request that carries a stored key must stay under the address the key belongs to:
+  `findOutsideBaseUrl` in `src/server/http/urlScope.ts`.
+- Rules (`outboundAddress.ts`): http and https only, no user name or password in the URL, no
+  localhost, and only public addresses from the IANA special-purpose lists. An unknown address is
+  refused. The name is resolved and checked inside the connection, so a DNS answer that changes
+  after the check does not help an attacker.
+- These requests connect directly and do not read `HTTP_PROXY` / `HTTPS_PROXY`.
+- Guard: `scripts/ci/__tests__/outboundFetch.guard.test.ts`. A raw `fetch` needs an entry with a
+  reason: a constant address, or an ADMIN-only setting that is internal on purpose.
+
+### Reaching an internal host
+
+Private addresses are refused by default. To let an ERP or an identity provider on the internal
+network answer, list it in `settings.json` on the server (read again when the file changes; there is
+no screen for it, and the server log names the list when it is loaded):
+
+```json
+"outbound": { "allowedPrivateTargets": ["erp.corp.example", "10.20.0.15", "10.30.4.0/24"] }
+```
+
+- An entry is an exact host name, an address, or a range of at least /8 (IPv4) or /32 (IPv6). There
+  are no wildcards and no switch that turns the guard off. A wrong entry is dropped.
+- The list opens the target for **every** outbound feature, builders and workflows included. Prefer
+  one host over a range.
+- Metadata and link-local addresses (`169.254.0.0/16`, `168.63.129.16`, `fe80::/10` …) stay refused
+  even when listed. An OIDC issuer still needs https.
+- Second layer, on the host: an egress firewall for the server account, and IMDSv2 on AWS.
+
+`GET /api/about` answers only the server itself (loopback, no forwarded client), a trusted IP or a signed-in user; others get
+403, also when nginx does not include the snippet. The nginx patterns ignore case and a trailing slash, as Express does.

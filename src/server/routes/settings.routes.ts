@@ -7,6 +7,7 @@ import { RouteLoadingController } from '../controllers/routeLoading.controller';
 import { StudioToolsSettingsController } from '../controllers/studioToolsSettings.controller';
 import { SessionContextSettingsController } from '../controllers/session-context-settings.controller';
 import { createBuiltInRouteGuard } from '../middleware/builtInFunctionAccess.middleware';
+import { requireRecentAuth } from '../middleware/requireRecentAuth';
 import { RouteLoadingService } from '../services/routeLoading/routeLoading.service';
 import { SettingsService, type SettingsServiceDeps } from '../services/settings.service';
 
@@ -27,12 +28,12 @@ export const mountSettingsRoutes = (app: Express, deps: SettingsServiceDeps): vo
   router.get('/node', controller.getNodeSettings);
   router.put('/node', controller.putNodeSettings);
   router.get('/security', controller.getSecuritySettings);
-  router.put('/security', controller.putSecuritySettings);
+  router.put('/security', requireRecentAuth, controller.putSecuritySettings);
   router.get('/transfer/catalog', controller.getTransferCatalog);
-  router.post('/transfer/export', controller.exportTransfer);
-  router.post('/transfer/import', controller.importTransfer);
-  router.get('/export/platform', controller.exportPlatform);
-  router.post('/import/platform', controller.importPlatform);
+  router.post('/transfer/export', requireRecentAuth, controller.exportTransfer);
+  router.post('/transfer/import', requireRecentAuth, controller.importTransfer);
+  router.get('/export/platform', requireRecentAuth, controller.exportPlatform);
+  router.post('/import/platform', requireRecentAuth, controller.importPlatform);
   router.get('/session-context', sessionContextController.list);
   router.put('/session-context', sessionContextController.save);
   router.get('/api-exposure/status', apiExposureStatusController.get);
@@ -49,7 +50,8 @@ export const mountSettingsRoutes = (app: Express, deps: SettingsServiceDeps): vo
   router.get('/studio-tools/config', studioToolsController.get);
   router.put('/studio-tools/config', studioToolsController.put);
   router.get('/', controller.get);
-  router.post('/', controller.post);
+  // The whole settings file, with the sign-in, network and API exposure rules in it.
+  router.post('/', requireRecentAuth, controller.post);
 
   app.use('/api/settings', routeGuard, router);
 };

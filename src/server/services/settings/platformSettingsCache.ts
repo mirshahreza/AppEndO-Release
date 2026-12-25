@@ -140,14 +140,6 @@ export async function reloadPlatformSettingsCacheFromDatabase(): Promise<void> {
   initialized = true;
 }
 
-export const buildPlatformSettingsExportPayload = (): Record<string, unknown> => {
-  const output: Record<string, unknown> = {};
-  blobCache.forEach((value, key) => {
-    output[key] = value;
-  });
-  return output;
-};
-
 /** Persist a platform blob — updates in-memory cache immediately, then DB. */
 export const persistPlatformBlob = (
   sectionKey: PlatformBlobSectionKey,

@@ -16,6 +16,8 @@ vi.mock('../../../domain/jobs/jobRepository', () => ({
   retryFailedJob: vi.fn(),
 }));
 
+vi.mock('../../ai/chatUntrustedContent', () => ({ mayCarryUntrustedContent: vi.fn(async (sessionId?: number) => sessionId !== 5) }));
+
 const baseBody = {
   mode: 'agent' as const,
   messages: [{ role: 'user' as const, content: 'refactor the export pipeline' }],
@@ -45,6 +47,20 @@ describe('p-102 — JobsService.enqueueOwnAgentTask (non-admin, self-scoped enqu
       executionProfile: 'agent_implement',
       messages: [{ role: 'user', content: 'refactor the export pipeline', toolCallId: undefined, name: undefined }],
     }));
+  });
+
+  it('marks a task whose messages may hold content from outside (#327 P3)', async () => {
+    const { enqueueAgentTaskJob } = await import('../../../domain/jobs/jobRepository');
+    const { JobsService } = await import('../jobs.service');
+    const flagOf = async (over: object) => {
+      await new JobsService().enqueueOwnAgentTask({ ...baseBody, ...over }, 7);
+      return vi.mocked(enqueueAgentTaskJob).mock.calls.at(-1)![0].fromUntrustedChat;
+    };
+    const answered = [...baseBody.messages, { role: 'assistant' as const, content: 'I read the page.' }, ...baseBody.messages];
+    expect(await flagOf({})).toBeUndefined();
+    expect(await flagOf({ sessionId: 5, messages: answered })).toBeUndefined();
+    expect(await flagOf({ sessionId: 6 })).toBe(true);
+    expect(await flagOf({ messages: answered })).toBe(true);
   });
 
   it('rejects ask/plan mode — background execution is Agent-mode only per the p-102 design', async () => {

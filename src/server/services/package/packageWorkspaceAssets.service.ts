@@ -5,7 +5,7 @@ import {
   displayPackageWorkspaceAssetName,
 } from '../../../shared/lib/packageWorkspaceAssets';
 
-const ALLOWED_EXTENSIONS = new Set([
+export const ALLOWED_EXTENSIONS: ReadonlySet<string> = new Set([
   '.png',
   '.jpg',
   '.jpeg',

@@ -1,13 +1,14 @@
 import { randomBytes } from 'node:crypto';
-import bcrypt from 'bcryptjs';
 
 import { env as appEnv } from '../config/env';
+import { hashPassword } from '../utils/bcryptAsync';
+import { PASSWORD_MIN_LENGTH, PRIVILEGED_PASSWORD_MIN_LENGTH } from '../../shared/api/contracts/auth/passwordPolicy';
 import { getUserModel } from '../domain/users/userSequelizeModels';
 
 /** Development-only seed password (README, setup.ts, e2e). Never used in production (SEC-1-4). */
 export const DEV_ADMIN_PASSWORD = 'admin123';
 
-/** Optional override for the seeded `admin` password (at least 8 characters). */
+/** Optional override for the seeded `admin` password (12+ characters in production, 8+ in development). */
 export const ADMIN_PASSWORD_ENV = 'APPENDO_ADMIN_PASSWORD';
 
 export type BootstrapAdminPasswordSource = 'env' | 'dev-default' | 'generated';
@@ -17,19 +18,28 @@ export type BootstrapAdminPassword = {
   source: BootstrapAdminPasswordSource;
 };
 
+const passwordFromEnv = (processEnv: NodeJS.ProcessEnv, isProduction: boolean): string | null => {
+  const value = processEnv[ADMIN_PASSWORD_ENV]?.trim() ?? '';
+  if (!value) return null;
+  const minLength = isProduction ? PRIVILEGED_PASSWORD_MIN_LENGTH : PASSWORD_MIN_LENGTH;
+  if (value.length >= minLength) return value;
+  console.warn(`[AppEndO] ${ADMIN_PASSWORD_ENV} is ignored: it needs at least ${minLength} characters.`);
+  return null;
+};
+
 const generateAdminPassword = (): string => randomBytes(18).toString('base64url');
 
 /**
  * SEC-1-4 — the bootstrap `admin` password.
- * `APPENDO_ADMIN_PASSWORD` (8+ characters) wins. Otherwise development keeps the documented
+ * `APPENDO_ADMIN_PASSWORD` wins when it is long enough (production: 12 characters). Otherwise development keeps the documented
  * dev password, and production gets a random one that the caller must show once.
  */
 export function resolveBootstrapAdminPassword(
   processEnv: NodeJS.ProcessEnv = process.env,
   isProduction: boolean = appEnv.isProduction,
 ): BootstrapAdminPassword {
-  const fromEnv = processEnv[ADMIN_PASSWORD_ENV]?.trim() ?? '';
-  if (fromEnv.length >= 8) return { password: fromEnv, source: 'env' };
+  const fromEnv = passwordFromEnv(processEnv, isProduction);
+  if (fromEnv) return { password: fromEnv, source: 'env' };
   if (isProduction) return { password: generateAdminPassword(), source: 'generated' };
   return { password: DEV_ADMIN_PASSWORD, source: 'dev-default' };
 }
@@ -65,7 +75,7 @@ export async function ensureBootstrapAdminPassword(
   processEnv: NodeJS.ProcessEnv = process.env,
   isProduction: boolean = appEnv.isProduction,
 ): Promise<BootstrapAdminPasswordSource | 'kept' | 'missing'> {
-  const explicit = (processEnv[ADMIN_PASSWORD_ENV]?.trim().length ?? 0) >= 8;
+  const explicit = passwordFromEnv(processEnv, isProduction) !== null;
   const user = await getUserModel().findOne({
     attributes: ['id', 'email', 'passwordHash'],
     where: { username: 'admin' },
@@ -76,7 +86,7 @@ export async function ensureBootstrapAdminPassword(
   const resolved = resolveBootstrapAdminPassword(processEnv, isProduction);
   await getUserModel().update(
     {
-      passwordHash: bcrypt.hashSync(resolved.password, 10),
+      passwordHash: await hashPassword(resolved.password),
       email: user.email?.trim() ? user.email : 'admin@append.os',
       // #437 — a generated one-time password must be replaced at the first sign-in.
       mustChangePassword: resolved.source === 'generated',

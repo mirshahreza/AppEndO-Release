@@ -1,4 +1,6 @@
 import type { Browser } from 'playwright';
+import { startGuardedForwardProxy, type GuardedForwardProxy } from '../../../../http/guardedForwardProxy';
+import { outboundNetwork } from '../../../../http/safeFetch';
 import { validateMcpRemoteUrl } from '../mcpUrlGuard';
 
 export const SCREENSHOT_URL_TOOL_NAME = 'screenshot_url';
@@ -44,15 +46,20 @@ const captureWithPlaywright = async (input: {
   validateUrl: typeof validateMcpRemoteUrl;
 }): Promise<{ buffer: Buffer; finalUrl: string }> => {
   let browser: Browser | null = null;
+  let proxy: GuardedForwardProxy | null = null;
   try {
     const { chromium } = await import('playwright');
+    // The route check below does not see redirects or the address the browser connects to; the proxy does.
+    proxy = await startGuardedForwardProxy(outboundNetwork);
     browser = await chromium.launch({
       headless: true,
-      args: ['--disable-dev-shm-usage'],
+      proxy: { server: proxy.server, username: proxy.username, password: proxy.password, bypass: '<-loopback>' },
+      args: ['--disable-dev-shm-usage', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
     });
     const page = await browser.newPage({
       viewport: { width: input.width, height: input.height },
       userAgent: 'AppEndO-Agent/1.0',
+      serviceWorkers: 'block',
     });
     page.setDefaultTimeout(SCREENSHOT_TIMEOUT_MS);
 
@@ -77,6 +84,7 @@ const captureWithPlaywright = async (input: {
     return { buffer, finalUrl };
   } finally {
     await browser?.close();
+    await proxy?.close();
   }
 };
 

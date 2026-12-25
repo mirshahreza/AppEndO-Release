@@ -83,6 +83,23 @@ describe('docs.routes', () => {
     await expect(response.text()).resolves.toContain('swagger-ui');
   });
 
+  it('runs only its own script and shows a function name as text', async () => {
+    const { openApiSpecService } = await import('../../services/openApiSpec.service');
+    vi.mocked(openApiSpecService.findFunctionInput).mockResolvedValue({
+      id: 'smoke.echo',
+      name: '</title><script>alert(1)</script>',
+      folder: 'smoke',
+      method: 'GET',
+      path: '/api/smoke/echo',
+    } as never);
+    const response = await fetch(`${baseUrl}/api/docs/routes/smoke.echo`);
+    const html = await response.text();
+    expect(html).not.toContain('<script>alert(1)');
+    const nonce = /<script nonce="([^"]+)">/.exec(html)?.[1];
+    expect(nonce).toBeTruthy();
+    expect(response.headers.get('content-security-policy')).toContain(`script-src 'self' 'nonce-${nonce}'`);
+  });
+
   it('registers aggregated OpenAPI JSON at GET /api/docs/openapi.json', async () => {
     const response = await fetch(`${baseUrl}/api/docs/openapi.json`);
     expect(response.status).toBe(200);

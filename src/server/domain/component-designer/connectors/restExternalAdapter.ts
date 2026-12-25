@@ -10,9 +10,12 @@ import {
 } from '../../../services/ai/mcp/mcpUrlGuard';
 import type { WorkspaceDataConnector } from '../../../../domain/component-designer/dataConnectorTypes';
 import { HttpError } from '../../../errors/HttpError';
+import { readTextCapped } from '../../../http/safeFetch';
+import { joinConnectorUrl } from './connectorUrl';
 
 const guardedFetch = createSsrfGuardedFetch();
 const MAX_RESPONSE_BYTES = 2_000_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 
 type RestExternalAdapterInput = {
   connector: WorkspaceDataConnector;
@@ -39,18 +42,6 @@ const buildAuthHeaders = (connector: WorkspaceDataConnector): Record<string, str
   return headers;
 };
 
-const joinUrl = (baseUrl: string, pathSuffix?: string): string => {
-  const base = baseUrl.trim().replace(/\/+$/, '');
-  const suffix = (pathSuffix ?? '').trim();
-  if (!suffix) {
-    return base;
-  }
-  if (/^https?:\/\//i.test(suffix)) {
-    return suffix;
-  }
-  return `${base}/${suffix.replace(/^\/+/, '')}`;
-};
-
 export const runRestExternalAdapter = async (
   input: RestExternalAdapterInput,
 ): Promise<DesignerConnectorQueryResult> => {
@@ -60,8 +51,7 @@ export const runRestExternalAdapter = async (
   }
 
   const pathSuffix = input.path?.trim() || input.connector.defaultPath?.trim() || '';
-  const targetUrl = joinUrl(baseUrl, pathSuffix);
-  const url = new URL(targetUrl);
+  const url = joinConnectorUrl(baseUrl, pathSuffix);
   if (input.query) {
     for (const [key, value] of Object.entries(input.query)) {
       if (key.trim() && value !== undefined && value !== null) {
@@ -83,18 +73,23 @@ export const runRestExternalAdapter = async (
   const response = await fetchImpl(validated, {
     method,
     headers: buildAuthHeaders(input.connector),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-
-  const contentLength = response.headers.get('content-length');
-  if (contentLength && Number(contentLength) > MAX_RESPONSE_BYTES) {
-    throw new HttpError(502, 'External API response exceeds size limit.');
-  }
 
   if (!response.ok) {
     throw new HttpError(502, `External API request failed (${response.status}).`);
   }
 
-  const payload = await response.json() as unknown;
+  const { text, truncated } = await readTextCapped(response, MAX_RESPONSE_BYTES);
+  if (truncated) {
+    throw new HttpError(502, 'External API response exceeds size limit.');
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    throw new HttpError(502, 'External API response is not valid JSON.');
+  }
   const mapping = input.responseMapping ?? input.connector.responseMapping;
   const mapped = mapConnectorPayloadToQueryResult(payload, mapping);
 

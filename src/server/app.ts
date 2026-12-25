@@ -1,4 +1,4 @@
-import express, { type Express, type NextFunction, type Request, type Response } from 'express';
+import express, { type Express, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import fs from 'fs';
@@ -8,13 +8,15 @@ import { LogLevel, logger } from '../core/logging/Logger';
 import { env } from './config/env';
 import { assertJwtSecretsForBoot, usesDefaultJwtSecrets } from './config/authSecrets';
 import { errorMiddleware } from './middleware/error.middleware';
-import { createJsonBodyParserMiddleware } from './middleware/jsonBodyParser.middleware';
+import { createJsonBodyParserMiddleware, jsonBodyErrorMiddleware } from './middleware/jsonBodyParser.middleware';
 import { securityHeadersMiddleware } from './middleware/securityHeaders.middleware';
 import { csrfOriginGuardMiddleware } from './middleware/csrfOriginGuard.middleware';
 import type { ListenHost } from './config/listenHost';
 import { resolveRequestId } from './requestId';
 import { recordEventRequestAls } from './domain/client-context/requestAls';
 import { readAssistantDispatchMark } from './domain/client-context/assistantDispatchMark';
+import { ALLOWED_EXTENSIONS as WORKSPACE_ASSET_EXTENSIONS } from './services/package/packageWorkspaceAssets.service';
+import { requestLogPath } from './utils/requestLogPath';
 import { verticalDbInstallBlockPromise } from './verticals/serverVerticalImportBridge';
 
 type BaseMiddlewareOptions = {
@@ -23,6 +25,8 @@ type BaseMiddlewareOptions = {
     sanitized: unknown;
     stats: Record<string, number> | null;
   };
+  /** The exposure guard: refuses a request to `/api` before its body is read (#327 R1). */
+  apiGuard?: RequestHandler;
 };
 
 export const createApp = (): Express => {
@@ -30,6 +34,7 @@ export const createApp = (): Express => {
   // Issue #290: only the local nginx (loopback) may supply the client IP via X-Forwarded-For, so
   // req.ip and the rate limiters see the real visitor instead of 127.0.0.1 for everyone.
   app.set('trust proxy', 'loopback');
+  app.disable('x-powered-by');
   return app;
 };
 
@@ -100,15 +105,6 @@ export const applyBaseMiddleware = (app: Express, options: BaseMiddlewareOptions
       next();
     });
   });
-  app.use(createJsonBodyParserMiddleware());
-  app.use((error: any, _req: Request, res: Response, next: NextFunction) => {
-    if (error?.type === 'entity.too.large') {
-      res.status(413).json({ success: false, error: 'Uploaded payload is too large.' });
-      return;
-    }
-    next(error);
-  });
-
   app.use((req, res, next) => {
     const startedAt = process.hrtime.bigint();
     // An in-process request (EndO operations, `light-my-request`) emits `finish` twice: log it once.
@@ -183,10 +179,16 @@ export const applyBaseMiddleware = (app: Express, options: BaseMiddlewareOptions
         logMeta.requestPayloadOmissions = payloadOmissions;
       }
 
-      logger.info('HTTP', `${req.method} ${req.originalUrl}`, logMeta);
+      logger.info('HTTP', `${req.method} ${requestLogPath(req.originalUrl)}`, logMeta);
     });
     next();
   });
+
+  // After the log, so refused requests are in it; before the parser, so nobody can make the server read a
+  // large body without a session or past a rate limit.
+  if (options.apiGuard) app.use('/api', options.apiGuard);
+  app.use(createJsonBodyParserMiddleware());
+  app.use(jsonBodyErrorMiddleware);
 
   assertJwtSecretsForBoot(env.isProduction);
   if (usesDefaultJwtSecrets()) {
@@ -269,10 +271,36 @@ export const createSpaDistStaticHandler = (distPath: string) => express.static(d
   maxAge: STATIC_ASSET_MAX_AGE_MS,
 });
 
-/** Serve platform asset roots (fonts, PWA icons, package assets) with a multi-day cache. */
-export const createPlatformAssetStaticHandler = (rootPath: string) => express.static(rootPath, {
-  maxAge: STATIC_ASSET_MAX_AGE_MS,
-});
+/** Pictures and fonts, the only things in the platform asset folders that a page may ask for. */
+const PLATFORM_ASSET_EXTENSIONS = new Set([...WORKSPACE_ASSET_EXTENSIONS, '.otf']);
+/** For an SVG opened as a page of its own: no script, no request, no origin. */
+const PLATFORM_ASSET_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
+/**
+ * Serve platform asset roots (fonts, PWA icons, package assets) with a multi-day cache. People can write
+ * into these folders and the address is on the app's own origin, so any other file type is a 404 (#327 X3).
+ */
+export const createPlatformAssetStaticHandler = (rootPath: string): RequestHandler => {
+  const serveFile = express.static(rootPath, {
+    maxAge: STATIC_ASSET_MAX_AGE_MS,
+    index: false,
+    redirect: false,
+    setHeaders: (res) => { res.setHeader('Content-Security-Policy', PLATFORM_ASSET_CSP); },
+  });
+  return (req, res, next) => {
+    let extension = '';
+    try {
+      extension = path.extname(decodeURIComponent(req.path)).toLowerCase();
+    } catch {
+      // Not a valid address: refused below.
+    }
+    if (!PLATFORM_ASSET_EXTENSIONS.has(extension)) {
+      res.status(404).type('text/plain; charset=utf-8').send('Not found');
+      return;
+    }
+    serveFile(req, res, next);
+  };
+};
 
 export const applyErrorMiddleware = (app: Express): void => {
   app.use(errorMiddleware);

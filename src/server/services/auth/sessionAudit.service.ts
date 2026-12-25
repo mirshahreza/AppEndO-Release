@@ -15,6 +15,14 @@ const safeSerializeMetadata = (metadata: unknown): string | null => {
   }
 };
 
+/** Names the person behind a login-as session, whatever the event is. */
+const withActor = (audit: AuthAuditContext, metadata: unknown): unknown => {
+  if (audit.actorUserId === undefined) return metadata;
+  return metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+    ? { actorUserId: audit.actorUserId, ...metadata }
+    : { actorUserId: audit.actorUserId, ...(metadata === undefined ? {} : { value: metadata }) };
+};
+
 export const logAuthEvent = async (
   audit: AuthAuditContext,
   eventType: AuthAuditEvent,
@@ -42,7 +50,7 @@ export const logAuthEvent = async (
     reason: reason || null,
     ipAddress: audit.ipAddress || null,
     userAgent: audit.userAgent || null,
-    metadataJson: safeSerializeMetadata(metadata),
+    metadataJson: safeSerializeMetadata(withActor(audit, metadata)),
   }, eventType);
 };
 

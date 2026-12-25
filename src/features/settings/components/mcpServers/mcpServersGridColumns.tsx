@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Pencil, PlugZap, Trash2, X } from 'lucide-react';
+import { Check, Pencil, PlugZap, ShieldCheck, Trash2, X } from 'lucide-react';
 import { cn } from '../../../../lib/utils';
 import type { TranslationFn } from '../../../../core/culture/TranslationRuntime';
 import { columnCommonKey, columnsMcpServersKey } from '../../../../core/culture/translations/cultureKeyHelpers';
@@ -26,6 +26,7 @@ type McpServersGridColumnHandlers = {
   testingServerId: string | null;
   onOpenAccess: (row: McpGridRow) => void;
   onTest: (server: NonNullable<McpGridRow['server']>) => void;
+  onReview: (server: NonNullable<McpGridRow['server']>) => void;
   onEdit: (row: McpGridRow) => void;
   onDelete: (server: NonNullable<McpGridRow['server']>) => void;
 };
@@ -50,6 +51,9 @@ export function createMcpServersGridColumns(
             ) : null}
           </div>
           <p className="truncate font-mono text-[11px] text-slate-500">{row.subtitle}</p>
+          {row.server?.review && !row.server.review.approved ? (
+            <p className="truncate text-xs text-amber-700">{t(columnsMcpServersKey('needsReview'))}</p>
+          ) : null}
         </div>
       ),
       sort: false,
@@ -94,7 +98,7 @@ export function createMcpServersGridColumns(
     {
       id: 'actions',
       label: '',
-      width: 114,
+      width: 145,
       headerClassName: 'text-end',
       cellClassName: 'text-end',
       card: { role: 'actions' },
@@ -139,6 +143,16 @@ export function createMcpServersGridColumns(
               <PlugZap className="h-3.5 w-3.5" />
             </AppButton>
           )}
+          {row.kind === 'external-server' && row.server?.review ? (
+            <AppButton
+              size="icon-sm"
+              className="text-emerald-700 hover:bg-emerald-50"
+              aria-label={t(columnsMcpServersKey('reviewNamed')).replace('{label}', row.label)}
+              onClick={() => handlers.onReview(row.server!)}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+            </AppButton>
+          ) : null}
           <AppButton
             size="icon-sm"
             className="text-indigo-600 hover:bg-indigo-50"

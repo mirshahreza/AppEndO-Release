@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { inflateSync } from 'node:zlib';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
+import { PdfReadError, readPdfText } from '../../../../services/documents/pdfText';
 import { FileManagerService } from '../../../../services/file-manager.service';
 import type { FileManagerScope } from '../../../../../shared/api/contracts/file-manager/types';
 import type { ActionDefinition, ActionExecutor } from '../types';
@@ -307,61 +307,6 @@ export const documentDocxGenerateExecutor: ActionExecutor = {
   },
 };
 
-const inflatePdfContentStreams = (raw: string): string =>
-  raw.replace(/stream\r?\n([\s\S]*?)\r?\nendstream/g, (_full, data: string) => {
-    try {
-      return inflateSync(Buffer.from(data, 'latin1')).toString('latin1');
-    } catch {
-      return data;
-    }
-  });
-
-/** Best-effort text extraction from PDF content streams (literal and hex Tj/TJ, covering pdf-lib StandardFonts). */
-function extractPdfLatinText(buffer: Buffer): string {
-  const raw = inflatePdfContentStreams(buffer.toString('latin1'));
-  const chunks: string[] = [];
-  const decodeLiteral = (inner: string): string => inner
-    .replace(/\\n/g, '\n')
-    .replace(/\\r/g, '')
-    .replace(/\\t/g, '\t')
-    .replace(/\\(.)/g, '$1');
-  const decodeHex = (hex: string): string => {
-    const clean = hex.replace(/\s+/g, '');
-    const bytes = Buffer.alloc(Math.floor(clean.length / 2));
-    for (let i = 0; i < bytes.length; i += 1) {
-      bytes[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-    }
-    return bytes.toString('latin1');
-  };
-  const tj = /\((?:\\.|[^\\)])*\)\s*Tj/g;
-  let match: RegExpExecArray | null = tj.exec(raw);
-  while (match) {
-    const inner = match[0].slice(1, match[0].lastIndexOf(')'));
-    chunks.push(decodeLiteral(inner));
-    match = tj.exec(raw);
-  }
-  const hexTj = /<([0-9A-Fa-f\s]+)>\s*Tj/g;
-  let hexMatch: RegExpExecArray | null = hexTj.exec(raw);
-  while (hexMatch) {
-    chunks.push(decodeHex(hexMatch[1]));
-    hexMatch = hexTj.exec(raw);
-  }
-  const arrayTj = /\[(.*?)\]\s*TJ/gs;
-  let arrayMatch = arrayTj.exec(raw);
-  while (arrayMatch) {
-    const literals = arrayMatch[1].match(/\((?:\\.|[^\\)])*\)/g) ?? [];
-    for (const lit of literals) {
-      chunks.push(decodeLiteral(lit.slice(1, -1)));
-    }
-    const hexes = arrayMatch[1].match(/<([0-9A-Fa-f\s]+)>/g) ?? [];
-    for (const hex of hexes) {
-      chunks.push(decodeHex(hex.slice(1, -1)));
-    }
-    arrayMatch = arrayTj.exec(raw);
-  }
-  return chunks.join(' ').replace(/\s+/g, ' ').trim();
-}
-
 export const documentPdfExtractTextDefinition: ActionDefinition = {
   key: 'document.pdf-extract-text',
   version: '1',
@@ -415,7 +360,18 @@ export const documentPdfExtractTextExecutor: ActionExecutor = {
     if (!buffer || buffer.length === 0) {
       return { status: 'FAILED', errorCode: 'PDF_SOURCE_REQUIRED', errorClass: 'VALIDATION', safeMessage: 'Provide input.path or input.content.' };
     }
-    const text = extractPdfLatinText(buffer);
-    return { status: 'SUCCEEDED', output: { text, length: text.length } };
+    try {
+      // Read in a thread with limits on time and memory: a small PDF can unpack to gigabytes.
+      const text = (await readPdfText(buffer)).replace(/\s+/g, ' ').trim();
+      return { status: 'SUCCEEDED', output: { text, length: text.length } };
+    } catch (error) {
+      if (!(error instanceof PdfReadError)) throw error;
+      const safeMessage = {
+        password: 'The PDF is protected by a password.',
+        damaged: 'The PDF could not be read: it is damaged.',
+        tooHeavy: 'The PDF takes too much time or memory to read.',
+      }[error.reason];
+      return { status: 'FAILED', errorCode: 'PDF_UNREADABLE', errorClass: 'VALIDATION', safeMessage };
+    }
   },
 };

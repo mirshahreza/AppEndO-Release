@@ -15,8 +15,6 @@
     ],
     "allowUsers": [],
     "denyRoles": [],
-    "denyUsers": [
-      "mahsa.shirazi@append.os"
-    ]
+    "denyUsers": []
   }
 }

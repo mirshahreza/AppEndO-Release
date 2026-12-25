@@ -32,6 +32,7 @@ import {
   buildDataApiManagedFunctionMetadata,
   buildDataApiManagedFunctionTestPayload,
 } from '../../../shared/api/openapi/buildDataApiFunctionMetadata';
+import { assertNoNewProtectedTableWriteOperations, isPlatformTable } from './dataApiProtectedTableWrites';
 import { getDataApiVerticalExtension } from './dataApiVerticalExtension';
 import { buildDataApiPublishedRouteCode } from './dataApiRouteCodegen';
 import { refreshOpenApiDocumentationCaches } from '../openApiDocRefresh';
@@ -174,6 +175,11 @@ export const publishEdgeApiDefinition = (definitionId: string): EdgeApiDefinitio
   const model = getEdgeModelById(definition.edgeModelId);
   if (!model) {
     throw new Error(`Edge model not found: ${definition.edgeModelId}`);
+  }
+
+  // Seeds and package installs save without the builder's check.
+  if (isPlatformTable(model)) {
+    assertNoNewProtectedTableWriteOperations(model, definition.operations.filter((operation) => operation.enabled));
   }
 
   const enrichedDefinition = saveEdgeApiDefinition({

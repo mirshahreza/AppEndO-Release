@@ -6,8 +6,9 @@ import { Code2 } from 'lucide-react';
 import type { DesignerDiagnostic } from '../../../../domain/component-designer/types';
 import { setupDesignerCodeEditorOnMount } from '../../editor/setupDesignerMonaco';
 import { LiveDesignerDockPanelHeader } from './LiveDesignerDockPanelHeader';
+import { loadMonacoEditorReactModule } from '../../../../shared/ui/monacoEditorReactLoader';
 
-const MonacoEditor = lazy(() => import('@monaco-editor/react'));
+const MonacoEditor = lazy(loadMonacoEditorReactModule);
 
 type LiveDesignerCodePanelProps = {
   documentKey: string;

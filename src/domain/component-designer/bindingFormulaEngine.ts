@@ -1,7 +1,5 @@
-import {
-  compileDesignerConditionExpression,
-  isSafeDesignerRuntimeExpression,
-} from './visibilityConditionEngine';
+import { evaluateDesignerExpressionSource } from './designerExpressionEvaluator';
+import { compileDesignerConditionExpression } from './visibilityConditionEngine';
 import type { DesignerBindingDefinition, DesignerNode } from './types';
 
 const propertyBindingKeyForProp = (targetProp: string): string => `prop:${targetProp}`;
@@ -41,25 +39,14 @@ export const evaluateDesignerFormulaValue = (
   if (expression.length === 0) {
     return undefined;
   }
-  if (!isSafeDesignerRuntimeExpression(expression)) {
-    return undefined;
-  }
 
   try {
-    const compiled = compileDesignerConditionExpression(expression);
-    const evaluator = new Function(
-      'designerStore',
-      'dataContext',
-      'item',
-      'index',
-      `return (${compiled});`,
-    ) as (
-      designerStore: Record<string, unknown>,
-      dataContext: Record<string, unknown> | null,
-      item: unknown,
-      index: number | undefined,
-    ) => unknown;
-    return evaluator(designerStore, dataContext, scope.item, scope.index);
+    return evaluateDesignerExpressionSource(compileDesignerConditionExpression(expression), {
+      designerStore,
+      dataContext,
+      item: scope.item,
+      index: scope.index,
+    });
   } catch {
     return undefined;
   }

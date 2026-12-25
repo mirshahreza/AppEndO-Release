@@ -3,12 +3,12 @@ import {
 } from '../../shared/ui/appFeedbackToast';
 import { patchNestedStoreValue } from './designerPreviewResolvers';
 import {
-  compileDynamicActionValueExpression,
   resolveMutationRuntimeUrl,
   resolveNavigateTargetTemplate,
   resolveStoreTemplateRecord,
 } from './bindingDynamicActionsEngine';
-import { isSafeDesignerRuntimeExpression } from './visibilityConditionEngine';
+import { evaluateDesignerExpressionSource } from './designerExpressionEvaluator';
+import { compileDesignerConditionExpression } from './visibilityConditionEngine';
 import { resolveChartDataPointClickPayload } from './bindingChartEngine';
 import { designerFetch, parseApiErrorMessage } from './bindingMutationRuntime';
 import {
@@ -260,18 +260,12 @@ const evaluateDynamicActionExpression = (
   }
 
   try {
-    if (!isSafeDesignerRuntimeExpression(trimmed)) {
-      return null;
-    }
-    const compiled = compileDynamicActionValueExpression(trimmed);
     const target = event?.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
-    const evaluator = new Function(
-      'designerStore',
-      'event',
-      'value',
-      `return (${compiled});`,
-    );
-    return evaluator(readActionDesignerStore(context), event, target?.value ?? '');
+    return evaluateDesignerExpressionSource(compileDesignerConditionExpression(trimmed), {
+      designerStore: readActionDesignerStore(context),
+      event,
+      value: target?.value ?? '',
+    });
   } catch {
     return null;
   }

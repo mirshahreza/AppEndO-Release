@@ -221,5 +221,9 @@
   "install.welcome.term.capabilities": "قابلیت های گره",
   "install.welcome.term.database": "پایگاه داده",
   "install.welcome.term.email": "ایمیل خروجی",
-  "install.welcome.term.node": "گره AppEndO"
+  "install.welcome.term.node": "گره AppEndO",
+  "install.setupToken.label": "توکن راه‌اندازی",
+  "install.setupToken.hint": "سرور هنگام شروع آن را در کنسول خود چاپ کرده است.",
+  "install.setupToken.wrong": "این توکن راه‌اندازی درست نیست. دوباره آن را از کنسول سرور کپی کنید.",
+  "install.validation.adminPasswordTooShort": "دست‌کم ۱۲ نویسه وارد کنید."
 }

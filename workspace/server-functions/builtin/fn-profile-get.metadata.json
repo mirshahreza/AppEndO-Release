@@ -9,14 +9,9 @@
   "updatedAt": "2026-07-06T22:22:42.029Z",
   "updatedBy": "m.mirshahreza@son.ir",
   "accessControl": {
-    "accessMode": "specific",
-    "allowRoles": [
-      "DEVELOPER",
-      "USER"
-    ],
-    "allowUsers": [
-      "iran.pharma@append.os"
-    ],
+    "accessMode": "authenticated",
+    "allowRoles": [],
+    "allowUsers": [],
     "denyRoles": [],
     "denyUsers": []
   }

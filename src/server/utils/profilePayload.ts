@@ -1,3 +1,5 @@
+import { detectRasterImageMime, isRasterImageMime } from './rasterImage';
+
 const PROFILE_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 const PROFILE_IMAGE_XS_MAX_BYTES = 256 * 1024;
 export const BASE_INFO_ROOT_GENDER = '100.1';
@@ -66,6 +68,9 @@ const parseBase64Image = (value: unknown, maxBytes: number, fieldName: string): 
   if (buffer.length > maxBytes) {
     throw new Error(`${fieldName} exceeds max size.`);
   }
+  if (!detectRasterImageMime(buffer)) {
+    throw new Error(`${fieldName} must be a PNG, JPEG, WebP or GIF image.`);
+  }
   return buffer;
 };
 
@@ -92,6 +97,9 @@ export const normalizeProfilePayload = (payload: Record<string, unknown>) => {
   const profileImageBody = parseBase64Image(payload.profileImageBody, PROFILE_IMAGE_MAX_BYTES, 'profileImageBody');
   const profileImageBodyXs = parseBase64Image(payload.profileImageBodyXs, PROFILE_IMAGE_XS_MAX_BYTES, 'profileImageBodyXs');
 
+  const imageBytes = profileImageBody ?? profileImageBodyXs;
+  const declaredMime = toOptionalTrimmed(payload.profileImageMime);
+
   const normalized = {
     firstname: toOptionalTrimmed(payload.firstname ?? payload.firstName),
     lastname: toOptionalTrimmed(payload.lastname ?? payload.lastName),
@@ -108,7 +116,10 @@ export const normalizeProfilePayload = (payload: Record<string, unknown>) => {
     companyName: toOptionalTrimmed(payload.companyName ?? payload.company_name),
     registrationNumber: toOptionalTrimmed(payload.registrationNumber ?? payload.registration_number),
     website: toOptionalTrimmed(payload.website),
-    profileImageMime: toOptionalTrimmed(payload.profileImageMime),
+    // The bytes decide the type; a declared type is only kept for a picture that is already stored.
+    profileImageMime: imageBytes
+      ? detectRasterImageMime(imageBytes)
+      : isRasterImageMime(declaredMime) ? declaredMime : null,
     profileImageBody,
     profileImageBodyXs,
   };

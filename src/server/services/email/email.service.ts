@@ -222,7 +222,6 @@ export const sendEmail = async (input: {
       channelKey: channel.key,
       to: input.to,
       subject: input.subject,
-      text: input.text,
     });
     return { delivered: false, mode: 'log' };
   }

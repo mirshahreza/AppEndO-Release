@@ -7,6 +7,8 @@ export type RequestDbContext = {
 export type AuthAuditContext = {
   ipAddress?: string | null;
   userAgent?: string | null;
+  /** #327 — the person behind a login-as session; written to every audit entry of that session. */
+  actorUserId?: number;
 };
 
 export type ActorContext = {

@@ -1,5 +1,6 @@
 import { sendEmail } from '../../../../services/email/email.service';
 import { findEmailChannel } from '../../../../services/messaging/messagingSettings';
+import { readTextCapped } from '../../../../http/safeFetch';
 import { validateMcpRemoteUrl, createSsrfGuardedFetch } from '../../../../services/ai/mcp/mcpUrlGuard';
 import { parseNotificationUserId } from '../../../../services/notifications/userNotification.service';
 import { dispatchNotification, dispatchNotificationForRole } from '../../../../services/notifications/notificationDispatch';
@@ -169,6 +170,8 @@ export const communicationNotificationSendExecutor: ActionExecutor = {
  * outbound HTTP stack.
  */
 const guardedFetch = createSsrfGuardedFetch();
+const WEBHOOK_TIMEOUT_MS = 30_000;
+const WEBHOOK_MAX_RESPONSE_BYTES = 1_000_000;
 
 export const communicationWebhookNotifyDefinition: ActionDefinition = {
   key: 'communication.webhook-notify',
@@ -198,7 +201,7 @@ export const communicationWebhookNotifyDefinition: ActionDefinition = {
       },
     },
   },
-  executionTimeoutMs: 30000,
+  executionTimeoutMs: WEBHOOK_TIMEOUT_MS,
   idempotency: { guarantee: 'NONE' },
   cancellationSupport: 'SUPPORTED',
   sideEffectClass: 'WRITE_EXTERNAL',
@@ -236,9 +239,9 @@ export const communicationWebhookNotifyExecutor: ActionExecutor = {
           ...(typeof extraHeaders === 'object' && extraHeaders !== null ? (extraHeaders as Record<string, string>) : {}),
         },
         body: JSON.stringify(payload ?? {}),
-        signal: context.cancellationSignal,
+        signal: AbortSignal.any([context.cancellationSignal, AbortSignal.timeout(WEBHOOK_TIMEOUT_MS)]),
       });
-      const text = await response.text();
+      const { text } = await readTextCapped(response, WEBHOOK_MAX_RESPONSE_BYTES);
       let parsedBody: unknown = text;
       try {
         parsedBody = JSON.parse(text);

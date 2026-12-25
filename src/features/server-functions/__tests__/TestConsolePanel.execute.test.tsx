@@ -9,6 +9,7 @@ import type { ServerFunctionItem } from '../../../shared/server-functions/server
 import { TestConsolePanel, type TestConsolePanelProps } from '../components/TestConsolePanel';
 
 vi.mock('@monaco-editor/react', () => ({
+  loader: { config: () => undefined },
   default: ({ value }: { value?: string }) => (
     <textarea data-testid="mock-monaco" readOnly value={value || ''} />
   ),

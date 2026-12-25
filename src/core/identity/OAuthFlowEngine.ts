@@ -8,6 +8,7 @@ import {
   getEnabledIdentityProvider,
   resolveOAuthAdapter,
 } from './ProviderRegistry';
+import { isSharedTenantIssuer, SHARED_TENANT_MESSAGE } from './sharedTenantIssuer';
 import { createOAuthSession, consumeOAuthSession } from './stateStore';
 import { exchangeOAuthToken, fetchOAuthProfile } from './TokenExchangeEngine';
 import { resolveLoginUserById, resolveOAuthUserLink } from './IdentityLinkService';
@@ -19,7 +20,10 @@ type OAuthCallbackErrorCode =
   | 'oauth_no_account'
   | 'oauth_link_denied';
 
-export const startOAuthFlow = async (providerId: string): Promise<{ authorizeUrl: string }> => {
+export const startOAuthFlow = async (
+  providerId: string,
+  options: { reauth?: boolean; returnTo?: string } = {},
+): Promise<{ authorizeUrl: string; browserKey: string }> => {
   const provider = getEnabledIdentityProvider(providerId);
   if (!provider) {
     throw new HttpError(404, 'Identity provider is not enabled.');
@@ -36,9 +40,14 @@ export const startOAuthFlow = async (providerId: string): Promise<{ authorizeUrl
     throw new HttpError(503, 'Identity provider is not fully configured.');
   }
 
-  const { sessionId, state, codeChallenge } = createOAuthSession({
+  if (isSharedTenantIssuer(provider.issuerUrl)) {
+    throw new HttpError(503, SHARED_TENANT_MESSAGE);
+  }
+
+  const { sessionId, state, browserKey, codeChallenge } = createOAuthSession({
     providerId: provider.id,
     redirectUri,
+    returnTo: options.returnTo,
   });
 
   const authorizeUrl = await adapter.buildAuthorizationUrl({
@@ -50,9 +59,16 @@ export const startOAuthFlow = async (providerId: string): Promise<{ authorizeUrl
     clientId,
     scopes: adapter.defaultScopes,
     issuerUrl: provider.issuerUrl,
+    forceLogin: options.reauth,
   });
 
-  return { authorizeUrl };
+  return { authorizeUrl, browserKey };
+};
+
+/** When the person signed in at the provider, if it says so: a session kept there is not a new sign-in here. */
+const providerAuthTime = (claims: Record<string, unknown> | undefined): number | undefined => {
+  const authTime = Number(claims?.auth_time);
+  return Number.isSafeInteger(authTime) && authTime > 0 ? authTime : undefined;
 };
 
 export const completeOAuthCallback = async (input: {
@@ -60,6 +76,8 @@ export const completeOAuthCallback = async (input: {
   code?: string;
   error?: string;
   stateParam?: string;
+  /** The cookie of the browser that started this sign-in. */
+  browserKey?: string;
   audit: AuthAuditContext;
 }) => {
   if (input.error?.trim()) {
@@ -67,7 +85,7 @@ export const completeOAuthCallback = async (input: {
   }
 
   const provider = getEnabledIdentityProvider(input.providerId);
-  if (!provider) {
+  if (!provider || isSharedTenantIssuer(provider.issuerUrl)) {
     return { errorCode: 'oauth_provider' as const };
   }
 
@@ -83,13 +101,13 @@ export const completeOAuthCallback = async (input: {
   }
 
   const [sessionId, state] = stateParam.split('.');
-  if (!sessionId || !state) {
+  if (!sessionId || !state || !input.browserKey) {
     return { errorCode: 'oauth_state' as const };
   }
 
   let session;
   try {
-    session = consumeOAuthSession(sessionId, state, provider.id);
+    session = consumeOAuthSession(sessionId, state, provider.id, input.browserKey);
   } catch {
     return { errorCode: 'oauth_state' as const };
   }
@@ -147,7 +165,11 @@ export const completeOAuthCallback = async (input: {
         providerId: provider.id,
         providerKind: provider.kind,
       },
+      authTime: providerAuthTime(claims.rawClaims),
     });
+    if (!('cookies' in sessionResult)) {
+      return { secondFactor: sessionResult, returnTo: session.returnTo };
+    }
 
     await logAuthEvent(input.audit, 'OAUTH_LOGIN_SUCCESS', {
       userId: loginUser.id,
@@ -161,7 +183,7 @@ export const completeOAuthCallback = async (input: {
       },
     });
 
-    return { sessionResult };
+    return { sessionResult, returnTo: session.returnTo };
   } catch (error) {
     await logAuthEvent(input.audit, 'OAUTH_LOGIN_FAILED', {
       success: false,

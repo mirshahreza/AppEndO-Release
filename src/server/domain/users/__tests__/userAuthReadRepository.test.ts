@@ -18,7 +18,8 @@ vi.mock('../../../db/controlPlaneDatabase', () => ({
   readControlPlaneDatabaseSettings: () => ({ provider: 'sqlserver', url: '' }),
 }));
 
-vi.mock('../../../config/settingsFile', () => ({
+vi.mock('../../../config/settingsFile', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../config/settingsFile')>()),
   SETTINGS_PATH: '/tmp/settings.json',
 }));
 

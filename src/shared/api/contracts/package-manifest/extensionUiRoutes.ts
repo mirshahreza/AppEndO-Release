@@ -8,6 +8,8 @@ export type ExtensionUiRouteCapability = {
   suggestedMountId?: string;
   /** studio = admin package page; personal = signed-in My page, no sidebar; public = chrome-less share URL. */
   surface?: PackageUiRouteSurface;
+  /** Roles that may open a studio page next to ADMIN. Without it only ADMIN may. */
+  allowRoles?: string[];
 };
 
 export type ExtensionUiRoutesPreview = {
@@ -27,6 +29,7 @@ export type ExtensionUiRoutesPreviewRoute = {
   loaderRef: string;
   entry: string;
   surface?: PackageUiRouteSurface;
+  allowRoles?: string[];
 };
 
 export const DEFAULT_EXTENSION_UI_ROUTE_MOUNT_ID = 'studio';
@@ -70,6 +73,7 @@ export function buildExtensionUiRoutePreviewRoute(
     loaderRef: buildPackagePageLoaderRef(packageId, route.pageKey),
     entry: route.entry,
     ...(route.surface ? { surface: route.surface } : {}),
+    ...(route.allowRoles ? { allowRoles: route.allowRoles } : {}),
   };
 }
 

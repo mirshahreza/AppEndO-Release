@@ -48,17 +48,12 @@ describe('Phase 46 - graphql adapter', () => {
       const body = JSON.parse(String(init?.body ?? '{}')) as { query?: string; variables?: Record<string, unknown> };
       expect(body.query).toContain('orders');
       expect(body.variables).toEqual({ limit: 10 });
-      return {
-        ok: true,
-        status: 200,
-        headers: { get: () => null },
-        json: async () => ({
-          data: {
-            orders: [{ id: 'o1' }, { id: 'o2' }],
-            pageInfo: { total: 2 },
-          },
-        }),
-      };
+      return Response.json({
+        data: {
+          orders: [{ id: 'o1' }, { id: 'o2' }],
+          pageInfo: { total: 2 },
+        },
+      });
     }) as unknown as typeof fetch;
 
     const result = await runGraphqlAdapter({
@@ -92,12 +87,7 @@ describe('Phase 46 - rest-external adapter', () => {
       meta: { count: 2 },
     };
 
-    const fetchImpl = vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      headers: { get: () => null },
-      json: async () => remotePayload,
-    })) as unknown as typeof fetch;
+    const fetchImpl = vi.fn(async () => Response.json(remotePayload)) as unknown as typeof fetch;
 
     const validateUrl = vi.fn(async (url: string) => new URL(url));
 
@@ -119,12 +109,7 @@ describe('Phase 46 - rest-external adapter', () => {
   });
 
   it('honors path override and query params on the outbound URL', async () => {
-    const fetchImpl = vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      headers: { get: () => null },
-      json: async () => ({ data: [{ id: 1 }], total: 1 }),
-    })) as unknown as typeof fetch;
+    const fetchImpl = vi.fn(async () => Response.json({ data: [{ id: 1 }], total: 1 })) as unknown as typeof fetch;
 
     const validateUrl = vi.fn(async (url: string) => new URL(url));
 
@@ -142,6 +127,36 @@ describe('Phase 46 - rest-external adapter', () => {
     });
 
     expect(validateUrl).toHaveBeenCalledWith('https://api.example.com/customers?page=2');
+  });
+});
+
+describe('connector address and limits', () => {
+  const connector = makeConnector({
+    id: 'keyed',
+    connectorType: 'rest-external',
+    baseUrl: 'https://api.example.com/api/v1',
+    graphqlQuery: 'query { a }',
+    auth: { kind: 'bearer', token: 'secret-key' },
+  });
+
+  it.each([
+    'https://evil.example/steal', 'HTTPS://evil.example/steal', '//evil.example/steal', 'ftp://evil.example/',
+    '\\\\evil.example\\x', '../v10/users', '/../../admin', '..%2fadmin',
+  ])('refuses the path %s, so the key stays with the connector', async (path) => {
+    const { runGraphqlAdapter } = await import('../graphqlAdapter');
+    const fetchImpl = vi.fn();
+    const validateUrl = async (url: string) => new URL(url);
+    await expect(runRestExternalAdapter({ connector, path, fetchImpl, validateUrl })).rejects.toThrow('base URL');
+    await expect(runGraphqlAdapter({ connector: { ...connector, graphqlPath: path }, fetchImpl, validateUrl })).rejects.toThrow('base URL');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('stops an endless response and sends a time limit', async () => {
+    const endless = new ReadableStream<Uint8Array>({ pull: (stream) => stream.enqueue(new Uint8Array(200_000).fill(32)) });
+    const fetchImpl = vi.fn(async (_url: unknown, _init?: RequestInit) => new Response(endless));
+    await expect(runRestExternalAdapter({ connector, path: '/a', fetchImpl, validateUrl: async (url) => new URL(url) }))
+      .rejects.toThrow('exceeds size limit');
+    expect(fetchImpl.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
   });
 });
 

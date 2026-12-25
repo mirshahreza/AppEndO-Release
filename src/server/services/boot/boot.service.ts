@@ -121,7 +121,8 @@ export class BootService {
     ] = await Promise.all([
       getPlatformRuntimeConfig(),
       Promise.resolve(cultureService.getCultures()),
-      installService.getStatus(),
+      // Sent before sign-in: the gate only, never the database or mail drafts.
+      installService.getInstallGateStatus(),
       Promise.resolve(readCultureTranslationsBootMeta(this.settingsPath)),
       feedbackService.getBootPolicy(),
       Promise.resolve(routeLoadingService.getConfig()),

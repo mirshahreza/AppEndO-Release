@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
-import AdmZip from 'adm-zip';
+import type AdmZip from 'adm-zip';
+import { FILE_MANAGER_ZIP_LIMITS, openZipWithinLimits, ZipLimitError } from '../../core/archive/zipLimits';
 import type {
   FileManagerConfig,
   FileManagerContent,
@@ -72,6 +73,34 @@ const propagateServiceFailure = <T>(source: ServiceFailure): ServiceResult<T> =>
   error: source.error,
 });
 
+/** Opens an archive whose packed size was checked: 413 when it unpacks to too much, 400 when broken. */
+const openArchiveFile = async (absolutePath: string): Promise<ServiceResult<AdmZip>> => {
+  try {
+    return { ok: true, body: openZipWithinLimits(await fsp.readFile(absolutePath), FILE_MANAGER_ZIP_LIMITS) };
+  } catch (error) {
+    return error instanceof ZipLimitError
+      ? { ok: false, status: 413, error: error.message }
+      : { ok: false, status: 400, error: 'Failed to read zip archive.' };
+  }
+};
+
+/** Unpacks one entry off the main thread; rejects when the data is damaged or longer than declared. */
+const readZipEntryData = (entry: AdmZip.IZipEntry): Promise<Buffer> => new Promise((resolve, reject) => {
+  entry.getDataAsync((data, error) => {
+    if (error) reject(new Error(String(error)));
+    else resolve(data);
+  });
+});
+
+/** An uploaded file: in memory, or still in the upload folder on disk (`utils/uploadStorage.ts`). */
+export type FileManagerUploadSource =
+  | { originalName: string; buffer: Buffer }
+  | { originalName: string; path: string; sizeBytes: number };
+
+const uploadSourceSize = (file: FileManagerUploadSource): number => (
+  'path' in file ? file.sizeBytes : file.buffer.length
+);
+
 const toIsoString = (value: Date | null): string | null => (
   value ? value.toISOString() : null
 );
@@ -83,6 +112,24 @@ const pathExists = (absolutePath: string): Promise<boolean> => (
 const createMoveStagingEntryName = (): string => (
   `.appendo-move-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 );
+
+const createExtractStagingFolderName = (): string => (
+  `.appendo-extract-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+);
+
+/** Windows briefly refuses to rename a folder while a virus scanner or indexer looks at its files. */
+const renameNewFolder = async (from: string, to: string): Promise<void> => {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await fsp.rename(from, to);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? '';
+      if (attempt >= 5 || !['EPERM', 'EACCES', 'EBUSY'].includes(code)) throw error;
+      await new Promise((resolve) => { setTimeout(resolve, 100 * attempt); });
+    }
+  }
+};
 
 const relocateFileManagerEntry = async (
   sourceAbsolutePath: string,
@@ -842,7 +889,7 @@ export class FileManagerService {
 
   async uploadFiles(
     parentPath: string,
-    files: Array<{ originalName: string; buffer: Buffer }>,
+    files: FileManagerUploadSource[],
     scope: FileManagerScope,
   ): Promise<ServiceResult<FileManagerUploadResult>> {
     ensureFileManagerWorkspaceDirectory();
@@ -887,7 +934,7 @@ export class FileManagerService {
         continue;
       }
 
-      if (file.buffer.length > FILE_MANAGER_UPLOAD_MAX_BYTES) {
+      if (uploadSourceSize(file) > FILE_MANAGER_UPLOAD_MAX_BYTES) {
         skipped.push({
           name: sanitizedName,
           reason: `File exceeds ${FILE_MANAGER_UPLOAD_MAX_BYTES} bytes.`,
@@ -908,7 +955,11 @@ export class FileManagerService {
         continue;
       }
 
-      await fsp.writeFile(targetResolved.absolutePath, file.buffer);
+      if ('path' in file) {
+        await fsp.copyFile(file.path, targetResolved.absolutePath, fs.constants.COPYFILE_EXCL);
+      } else {
+        await fsp.writeFile(targetResolved.absolutePath, file.buffer);
+      }
       const stat = await fsp.stat(targetResolved.absolutePath);
       uploaded.push({
         name: sanitizedName,
@@ -979,14 +1030,12 @@ export class FileManagerService {
       return { ok: false, status: 409, error: 'An extract destination folder with that name already exists.' };
     }
 
-    let zip: AdmZip;
-    try {
-      zip = new AdmZip(await fsp.readFile(resolved.absolutePath));
-    } catch {
-      return { ok: false, status: 400, error: 'Failed to read zip archive.' };
+    const opened = await openArchiveFile(resolved.absolutePath);
+    if (opened.ok === false) {
+      return propagateServiceFailure(opened);
     }
 
-    const entries = zip.getEntries();
+    const entries = opened.body.getEntries();
     if (entries.length === 0) {
       return { ok: false, status: 400, error: 'Zip archive is empty.' };
     }
@@ -1002,15 +1051,27 @@ export class FileManagerService {
       }
     }
 
-    await fsp.mkdir(destinationResolved.absolutePath, { recursive: true });
-    for (const entry of entries) {
-      const targetPath = path.join(destinationResolved.absolutePath, entry.entryName);
-      if (entry.isDirectory || entry.entryName.endsWith('/')) {
-        await fsp.mkdir(targetPath, { recursive: true });
-        continue;
+    // Unpacked beside the target and renamed at the end, so a failure leaves no half-filled folder.
+    const stagingPath = path.join(parentAbsolutePath, createExtractStagingFolderName());
+    try {
+      await fsp.mkdir(stagingPath);
+      for (const entry of entries) {
+        const targetPath = path.join(stagingPath, entry.entryName);
+        if (entry.isDirectory || entry.entryName.endsWith('/')) {
+          await fsp.mkdir(targetPath, { recursive: true });
+          continue;
+        }
+        await fsp.mkdir(path.dirname(targetPath), { recursive: true });
+        await fsp.writeFile(targetPath, await readZipEntryData(entry));
       }
-      await fsp.mkdir(path.dirname(targetPath), { recursive: true });
-      await fsp.writeFile(targetPath, entry.getData());
+      if (await pathExists(destinationResolved.absolutePath)) {
+        return { ok: false, status: 409, error: 'An extract destination folder with that name already exists.' };
+      }
+      await renameNewFolder(stagingPath, destinationResolved.absolutePath);
+    } catch {
+      return { ok: false, status: 400, error: 'Failed to extract zip archive. Nothing was written.' };
+    } finally {
+      await fsp.rm(stagingPath, { recursive: true, force: true }).catch(() => undefined);
     }
 
     return {
@@ -1051,20 +1112,19 @@ export class FileManagerService {
       return { ok: false, status: 413, error: `Zip file exceeds ${FILE_MANAGER_ZIP_MAX_BYTES} bytes edit limit.` };
     }
 
-    try {
-      const zip = new AdmZip(await fsp.readFile(resolved.absolutePath));
-      return {
-        ok: true,
-        body: {
-          zip,
-          absolutePath: resolved.absolutePath,
-          relativePath: resolved.relativePath,
-          sizeBytes: stat.size,
-        },
-      };
-    } catch {
-      return { ok: false, status: 400, error: 'Failed to read zip archive.' };
+    const opened = await openArchiveFile(resolved.absolutePath);
+    if (opened.ok === false) {
+      return propagateServiceFailure(opened);
     }
+    return {
+      ok: true,
+      body: {
+        zip: opened.body,
+        absolutePath: resolved.absolutePath,
+        relativePath: resolved.relativePath,
+        sizeBytes: stat.size,
+      },
+    };
   }
 
   private async persistZipArchive(zip: AdmZip, absolutePath: string): Promise<ServiceResult<{ path: string }>> {
@@ -1156,7 +1216,9 @@ export class FileManagerService {
       };
     }
 
-    const buffer = entry.getData();
+    // Unpacked only after the size checks below.
+    const readEntry = (): Promise<Buffer | null> => readZipEntryData(entry).catch(() => null);
+    const damaged: ServiceFailure = { ok: false, status: 400, error: 'The zip entry is damaged.' };
 
     if (isFileManagerImagePath(validation.normalized)) {
       if (sizeBytes > FILE_MANAGER_BINARY_MAX_BYTES) {
@@ -1166,6 +1228,8 @@ export class FileManagerService {
           error: `Image exceeds ${FILE_MANAGER_BINARY_MAX_BYTES} bytes preview limit.`,
         };
       }
+      const buffer = await readEntry();
+      if (!buffer) return damaged;
 
       return {
         ok: true,
@@ -1191,6 +1255,8 @@ export class FileManagerService {
           error: `Text file exceeds ${FILE_MANAGER_TEXT_MAX_BYTES} bytes preview limit.`,
         };
       }
+      const buffer = await readEntry();
+      if (!buffer) return damaged;
 
       if (!isFileManagerTextPath(validation.normalized) && !isLikelyUtf8TextBuffer(buffer)) {
         return {
@@ -1570,7 +1636,7 @@ export class FileManagerService {
   async uploadZipEntries(
     archivePath: string,
     destinationParentPath: string,
-    files: Array<{ originalName: string; buffer: Buffer }>,
+    files: FileManagerUploadSource[],
     scope: FileManagerScope,
   ): Promise<ServiceResult<FileManagerZipUploadResult>> {
     const opened = await this.openZipArchive(archivePath, scope);
@@ -1598,7 +1664,7 @@ export class FileManagerService {
         continue;
       }
 
-      if (file.buffer.length > FILE_MANAGER_UPLOAD_MAX_BYTES) {
+      if (uploadSourceSize(file) > FILE_MANAGER_UPLOAD_MAX_BYTES) {
         skipped.push({
           name: sanitizedName,
           reason: `File exceeds ${FILE_MANAGER_UPLOAD_MAX_BYTES} bytes.`,
@@ -1612,12 +1678,12 @@ export class FileManagerService {
         continue;
       }
 
-      opened.body.zip.addFile(entryPath, file.buffer);
+      opened.body.zip.addFile(entryPath, 'path' in file ? await fsp.readFile(file.path) : file.buffer);
       uploaded.push({
         name: sanitizedName,
         path: entryPath,
         kind: 'file',
-        sizeBytes: file.buffer.length,
+        sizeBytes: uploadSourceSize(file),
         compressedSizeBytes: 0,
       });
     }

@@ -947,7 +947,12 @@ export function useDataStudioPage() {
     sql: string,
     _panelId: string,
     dataSourceId: string,
-  ) => executeDataSourceQueryMutation.mutateAsync({ dataSourceId, sql }), [executeDataSourceQueryMutation]);
+  ) => executeDataSourceQueryMutation.mutateAsync({
+    dataSourceId,
+    sql,
+    // Run on a procedure is the operator's own choice to execute it.
+    allowWrite: /^\s*(call|exec|execute)\b/i.test(sql),
+  }), [executeDataSourceQueryMutation]);
 
   const handleOpenRelations = useCallback((row: DataStudioExplorerObjectRow) => {
     if (!selectedDataSourceId) {

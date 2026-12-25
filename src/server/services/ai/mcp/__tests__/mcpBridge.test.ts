@@ -8,7 +8,7 @@ import {
   isStdioCommandAllowed,
   validateMcpServerPolicyAtSave,
 } from '../mcpPolicy';
-import { isBlockedIpAddress, validateMcpRemoteUrl } from '../mcpUrlGuard';
+import { createSsrfGuardedFetch, isBlockedIpAddress, validateMcpRemoteUrl, validateMcpRemoteUrlHostname } from '../mcpUrlGuard';
 import { buildMcpRegistryToolName, parseMcpRegistryToolName } from '../mcpToolNaming';
 import { registerMcpTools } from '../mcpToolAdapter';
 import { listMcpToolDescriptors } from '../McpBridge';
@@ -35,11 +35,27 @@ describe('mcpUrlGuard', () => {
   });
 });
 
+describe('mcpUrlGuard special addresses', () => {
+  // The whole table is in src/server/http/__tests__/outboundAddress.test.ts.
+  it.each([
+    '[::]', '[::ffff:127.0.0.1]', '[::ffff:169.254.169.254]', '[::127.0.0.1]', '[64:ff9b::a9fe:a9fe]', '[64:ff9b:1::]',
+    '[2002:7f00:1::]', '[2001:0::]', '[fe90::1]', '[febf::1]', '[fec0::1]', '[ff02::1]', '[100::1]', '[2001:db8::]',
+    '100.64.0.1', '192.0.0.1', '198.18.0.1', '224.0.0.1', '240.0.0.1', '192.0.2.1', '198.51.100.1', '203.0.113.1',
+    '168.63.129.16', 'localhost.', 'foo.localhost',
+  ])('refuses %s at the check and at the request', async (host) => {
+    const url = `http://${host}/mcp`;
+    expect(() => validateMcpRemoteUrlHostname(url)).toThrow();
+    await expect(validateMcpRemoteUrl(url)).rejects.toThrow();
+    await expect(createSsrfGuardedFetch()(url)).rejects.toThrow(/must not target|blocked address/);
+  });
+});
+
 describe('mcpPolicy', () => {
   it('rejects stdio commands outside allowlist', () => {
     expect(isStdioCommandAllowed('npx', ['node'])).toBe(false);
     expect(isStdioCommandAllowed('npx', ['npx'])).toBe(true);
-    expect(isStdioCommandAllowed('/usr/bin/node', ['node'])).toBe(true);
+    // #327 P4: the same name in another folder is another program (see mcpServerReview.test.ts).
+    expect(isStdioCommandAllowed('/tmp/other/node', ['node'])).toBe(false);
     expect(isStdioCommandAllowed('node', [])).toBe(false);
   });
 

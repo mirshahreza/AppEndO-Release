@@ -77,7 +77,8 @@ vi.mock('../dataApiBinaryPreview', () => ({
   extendAttributesForBinaryPreview: vi.fn((attrs: unknown) => attrs),
 }));
 
-vi.mock('../dataApiAuditFields', () => ({
+vi.mock('../dataApiAuditFields', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../dataApiAuditFields')>()),
   applyDataApiAuditFields: vi.fn(() => ({ title: 'hello' })),
 }));
 

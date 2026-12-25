@@ -6,8 +6,9 @@ import {
   SURFACE_BG_CLASS,
   TEXT_MUTED_CLASS,
 } from '../../../shared/ui/neutralTones';
+import { loadMonacoEditorReactModule } from '../../../shared/ui/monacoEditorReactLoader';
 
-const Editor = lazy(() => import('@monaco-editor/react'));
+const Editor = lazy(loadMonacoEditorReactModule);
 
 type NavigationManifestJsonEditorProps = {
   value: string;

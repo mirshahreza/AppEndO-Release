@@ -332,21 +332,6 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
         );
       }
 
-      const satisfyLibraries = this.deps.satisfyLibraries
-        ?? (async (candidate: AnyPackageManifest) => {
-          const { getDeveloperLibrariesService } = await import('../libraries/developerLibraries.service');
-          return getDeveloperLibrariesService().satisfy(readPackageLibraries(candidate));
-        });
-      const libraryResult = await satisfyLibraries(installManifest);
-      if (libraryResult.ok === false) {
-        return await failInstall(
-          libraryResult.error,
-          'libraries_unsatisfied',
-          libraryResult.details,
-          { error: libraryResult.error, details: libraryResult.details },
-        );
-      }
-
       const installRegistry = this.deps.registry.buildCandidateRegistry(
         packageId,
         registryManifest,
@@ -371,6 +356,22 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
           'conflict_denied',
           details,
           { error: 'Install blocked due to object conflicts.', details },
+        );
+      }
+
+      // After the conflict checks: nothing is downloaded for a package they refuse.
+      const satisfyLibraries = this.deps.satisfyLibraries
+        ?? (async (candidate: AnyPackageManifest) => {
+          const { getDeveloperLibrariesService } = await import('../libraries/developerLibraries.service');
+          return getDeveloperLibrariesService().satisfy(readPackageLibraries(candidate));
+        });
+      const libraryResult = await satisfyLibraries(installManifest);
+      if (libraryResult.ok === false) {
+        return await failInstall(
+          libraryResult.error,
+          'libraries_unsatisfied',
+          libraryResult.details,
+          { error: libraryResult.error, details: libraryResult.details },
         );
       }
 
@@ -463,7 +464,7 @@ class DefaultPackageLifecycleCoordinator implements PackageLifecycleCoordinator 
 
         // The whole package goes into its runtime folder: from here on every server runtime reads
         // it there, and the zip is needed only to install again.
-        if (!ensurePackageRuntimeFiles(packageId, selected.version)) {
+        if (!ensurePackageRuntimeFiles(packageId, selected.version, { restore: true })) {
           return await failInstall(
             `Package "${packageId}"@${selected.version} could not be extracted into its runtime folder.`,
             'invalid_manifest',

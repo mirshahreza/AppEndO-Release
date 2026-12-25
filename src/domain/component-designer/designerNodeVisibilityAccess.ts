@@ -47,20 +47,20 @@ export const compileNodeVisibilityAccessToCondition = (
   const acl = normalizeFunctionAccessControl(access);
   const mode = resolveFunctionAccessMode(acl);
 
-  if (mode === 'public' || mode === 'authenticated') {
+  if (mode === 'public') {
     return undefined;
   }
 
   const parts: string[] = [];
 
   if (acl.denyRoles.length > 0) {
-    parts.push(`![${JSON.stringify(acl.denyRoles)}].includes(${ROLE_EXPR})`);
+    parts.push(`!${JSON.stringify(acl.denyRoles)}.includes(${ROLE_EXPR})`);
   }
 
   if (acl.denyUsers.length > 0) {
     const users = acl.denyUsers.map((user) => user.toLowerCase());
     parts.push(
-      `![${JSON.stringify(users)}].includes(${USER_ID_EXPR}) && ![${JSON.stringify(users)}].includes(${USER_EMAIL_EXPR})`,
+      `!${JSON.stringify(users)}.includes(${USER_ID_EXPR}) && !${JSON.stringify(users)}.includes(${USER_EMAIL_EXPR})`,
     );
   }
 
@@ -71,8 +71,13 @@ export const compileNodeVisibilityAccessToCondition = (
   if (acl.allowUsers.length > 0) {
     const users = acl.allowUsers.map((user) => user.toLowerCase());
     allowParts.push(
-      `[${JSON.stringify(users)}].includes(${USER_ID_EXPR}) || [${JSON.stringify(users)}].includes(${USER_EMAIL_EXPR})`,
+      `${JSON.stringify(users)}.includes(${USER_ID_EXPR}) || ${JSON.stringify(users)}.includes(${USER_EMAIL_EXPR})`,
     );
+  }
+
+  // A closed list without entries admits nobody.
+  if (mode === 'specific' && allowParts.length === 0) {
+    return 'false';
   }
 
   if (allowParts.length > 0) {

@@ -7,6 +7,8 @@ import type {
 import { API_CATALOG_CONNECTION_ENVIRONMENTS } from '../../../shared/api/contracts/api-catalog/types';
 import { env } from '../../config/env';
 import { HttpError } from '../../errors/HttpError';
+import { logger } from '../../../core/logging/Logger';
+import { toInlineScriptJson } from '../../utils/inlineHtml';
 import { apiCatalogConnectionFamiliesRepository } from '../../domain/api-catalog/apiCatalogConnectionFamiliesRepository';
 import { apiCatalogConnectionsRepository } from '../../domain/api-catalog/apiCatalogConnectionsRepository';
 import {
@@ -21,6 +23,15 @@ export type ApiCatalogOAuthSessionStatus = {
   connectionId?: string;
   error?: string;
 };
+
+/** Fixed codes only: text from the provider never reaches the page or the caller. */
+export type ApiCatalogOAuthErrorCode =
+  | 'oauth_missing_parameters'
+  | 'oauth_denied'
+  | 'oauth_provider_error'
+  | 'oauth_connect_failed';
+
+const toLoggableErrorCode = (value: string): string => value.replace(/[^\w.-]/g, '_').slice(0, 64);
 
 type PendingOAuthSession = {
   state: string;
@@ -235,25 +246,40 @@ export const startApiCatalogOAuth = async (
   return { authorizeUrl: `${config.authorizationUrl}?${params.toString()}`, sessionId };
 };
 
+const isSameState = (left: string, right: string): boolean => {
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+
 export const completeApiCatalogOAuthCallback = async (
   code: string,
   stateParam: string,
   oauthError?: string,
 ): Promise<{ sessionId: string; result: ApiCatalogOAuthSessionStatus }> => {
   purgeExpiredSessions();
-  if (oauthError) {
-    const sessionId = stateParam.split('.')[0] || 'unknown';
-    return { sessionId, result: { status: 'error', error: oauthError } };
-  }
-
+  // State comes first: an error callback without a session we started is not ours to report.
   const [sessionId, state] = stateParam.split('.');
   if (!sessionId || !state) throw new HttpError(400, 'Invalid OAuth state.');
 
   const session = pendingSessions.get(sessionId);
-  if (!session || session.state !== state) throw new HttpError(400, 'OAuth session was not found or has expired.');
+  if (!session || !isSameState(session.state, state)) {
+    throw new HttpError(400, 'OAuth session was not found or has expired.');
+  }
   if (session.expiresAt <= Date.now()) {
     pendingSessions.delete(sessionId);
     throw new HttpError(400, 'OAuth session has expired.');
+  }
+
+  const fail = (error: ApiCatalogOAuthErrorCode) => {
+    const result: ApiCatalogOAuthSessionStatus = { status: 'error', error };
+    session.result = result;
+    return { sessionId, result };
+  };
+
+  if (oauthError) {
+    logger.warn('ApiCatalog', 'OAuth provider returned an error.', { code: toLoggableErrorCode(oauthError) });
+    return fail(oauthError === 'access_denied' ? 'oauth_denied' : 'oauth_provider_error');
   }
 
   try {
@@ -308,10 +334,11 @@ export const completeApiCatalogOAuthCallback = async (
     session.result = result;
     return { sessionId, result };
   } catch (error) {
-    const message = error instanceof HttpError ? error.message : 'OAuth connect failed.';
-    const result: ApiCatalogOAuthSessionStatus = { status: 'error', error: message };
-    session.result = result;
-    return { sessionId, result };
+    logger.warn('ApiCatalog', 'OAuth connect failed.', {
+      status: error instanceof HttpError ? error.statusCode : null,
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+    return fail('oauth_connect_failed');
   }
 };
 
@@ -333,8 +360,9 @@ export const getApiCatalogOAuthSessionStatus = (sessionId: string): ApiCatalogOA
 export const buildApiCatalogOAuthCallbackHtml = (
   sessionId: string,
   result: ApiCatalogOAuthSessionStatus,
+  nonce: string,
 ): string => {
-  const payload = JSON.stringify({
+  const payload = toInlineScriptJson({
     type: 'appendo-api-catalog-oauth',
     sessionId,
     status: result.status,
@@ -348,7 +376,7 @@ export const buildApiCatalogOAuthCallbackHtml = (
 <html lang="en">
   <head><meta charset="utf-8" /><title>API connection</title></head>
   <body><p>${message}</p>
-  <script>
+  <script nonce="${nonce}">
     (function () {
       var payload = ${payload};
       try {

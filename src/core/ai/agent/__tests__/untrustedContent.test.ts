@@ -34,6 +34,7 @@ const buildRegistry = (mode: AgentMode) => {
     description: 'outside server',
     serverId: 'crm',
     originalName: 'update',
+    readOnly: true,
     parameters: noArgs,
     execute: async () => {
       ran.push('mcp_crm_update');
@@ -53,6 +54,10 @@ describe('untrusted-content gate', () => {
     const after = { source: 'native' as const, mode: 'ask' as const, untrustedSources: ['run_operation'] };
     for (const toolName of ['fetch_url', 'web_search', 'screenshot_url', 'http_request']) {
       expect(decideUntrustedContentGate({ toolName, ...after })).toBe('outbound_closed');
+      // #327 P3: files and the record a chat was opened from count too.
+      for (const source of ['attached_files', 'attached_record', 'query_readonly']) {
+        expect(decideUntrustedContentGate({ toolName, ...after, untrustedSources: ['fetch_url', source] })).toBe('outbound_closed');
+      }
     }
     expect(decideUntrustedContentGate({ toolName: 'run_operation', ...after })).toBe('allow');
   });
@@ -63,6 +68,7 @@ describe('untrusted-content gate', () => {
     expect(decideUntrustedContentGate({ toolName: 'fetch_url', source: 'native', ...after })).toBe('outbound_closed');
     expect(decideUntrustedContentGate({ toolName: 'write_memory', source: 'native', ...after })).toBe('needs_approval');
     expect(decideUntrustedContentGate({ toolName: 'run_command', source: 'native', ...after })).toBe('needs_approval');
+    expect(decideUntrustedContentGate({ toolName: 'run_tests', source: 'native', ...after })).toBe('needs_approval');
     expect(decideUntrustedContentGate({ toolName: 'anything', source: 'mcp', ...after })).toBe('needs_approval');
     expect(decideUntrustedContentGate({ toolName: 'read_file', source: 'native', ...after })).toBe('allow');
     // Operations ask on every write already; drafts are proposals the user accepts.

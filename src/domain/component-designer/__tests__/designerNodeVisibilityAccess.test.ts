@@ -63,4 +63,24 @@ describe('designerNodeVisibilityAccess', () => {
     }));
     expect(access.allowRoles).toEqual(['USER']);
   });
+
+  const visibleTo = (access: Parameters<typeof compileNodeVisibilityAccessToCondition>[0], user: object) => {
+    const condition = compileNodeVisibilityAccessToCondition(access);
+    return condition === undefined || new Function('store', `return ${condition};`)({ user }) === true;
+  };
+  const access = (patch: object) => ({
+    accessMode: 'specific' as const, allowRoles: [], allowUsers: [], denyRoles: [], denyUsers: [], ...patch,
+  });
+
+  it('hides the node from everyone when a closed list is empty', () => {
+    expect(visibleTo(access({}), { role: 'EDITOR' })).toBe(false);
+  });
+
+  it('applies deny and user lists', () => {
+    const denied = access({ accessMode: 'authenticated', denyRoles: ['EDITOR'] });
+    expect(visibleTo(denied, { role: 'EDITOR' })).toBe(false);
+    expect(visibleTo(denied, { role: 'VIEWER' })).toBe(true);
+    expect(visibleTo(access({ allowUsers: ['7'] }), { id: 7 })).toBe(true);
+    expect(visibleTo(access({ allowUsers: ['7'] }), { id: 8 })).toBe(false);
+  });
 });

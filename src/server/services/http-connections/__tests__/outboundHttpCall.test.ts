@@ -7,7 +7,10 @@ const { fetchMock, httpsRequestMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("node:https", () => ({ default: { request: httpsRequestMock } }));
-vi.mock("../../ai/mcp/mcpUrlGuard", () => ({ createSsrfGuardedFetch: () => fetchMock }));
+vi.mock("../../../http/safeFetch", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../http/safeFetch")>();
+  return { ...actual, outboundNetwork: { ...actual.outboundNetwork, fetch: fetchMock } };
+});
 
 import { executeHttpCall } from "../outboundHttpCall";
 
@@ -61,6 +64,7 @@ describe("executeHttpCall", () => {
       const result = await executeHttpCall("GET", url, {}, '{"a":1}');
       expect(fetchMock).not.toHaveBeenCalled();
       expect(written).toBe('{"a":1}');
+      expect(httpsRequestMock.mock.calls[0][0]).toMatchObject({ lookup: expect.any(Function), agent: false });
       expect(result.body).toEqual({ from: "get-body" });
     });
 

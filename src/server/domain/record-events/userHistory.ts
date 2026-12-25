@@ -181,6 +181,17 @@ export const emitUserDeletedHistory = async (
   });
 };
 
+/** #327 — an administrator removed the user's second factor. */
+export const emitUserSecondFactorResetHistory = (userId: number) => emitUserChange({
+  userId,
+  eventKind: 'field.changed',
+  field: 'second_factor',
+  fromValue: scalar('on'),
+  toValue: scalar('off'),
+  reason: parseChangeReason(),
+  correlationId: crypto.randomUUID(),
+});
+
 export const emitUserSnapshotDiff = async (
   before: UserHistorySnapshot,
   after: UserHistorySnapshot,

@@ -69,6 +69,7 @@ import { normalizeDesignerViewport } from '../../domain/component-designer/state
 import type { DesignerBindingDefinition, DesignerDocument, DesignerWorkspacePrefs } from '../../domain/component-designer/types';
 import { validateDesignerDocument } from '../../domain/component-designer/validation';
 import { HttpError } from '../errors/HttpError';
+import { fetchOwnServer, safeFetch } from '../http/safeFetch';
 import {
   getBuiltInComponentRecord,
   getBuiltInComponentRecordByName,
@@ -95,6 +96,10 @@ export type ComponentDesignerServiceDeps = {
 
 const normalizeRoles = (roles: readonly string[] | undefined): string[] =>
   (roles ?? []).map((role) => role.trim().toUpperCase()).filter(Boolean);
+
+const PREVIEW_MAX_BINDINGS = 50;
+const PREVIEW_TOTAL_TIMEOUT_MS = 60_000;
+const PREVIEW_MAX_RESPONSE_BYTES = 2_000_000;
 
 export class ComponentDesignerService {
   constructor(private readonly deps: ComponentDesignerServiceDeps) {}
@@ -480,6 +485,9 @@ export class ComponentDesignerService {
       : {};
 
     const bindingKeys = Object.keys(bindingDefinitions);
+    if (bindingKeys.length > PREVIEW_MAX_BINDINGS) {
+      throw new HttpError(400, `A preview runs at most ${PREVIEW_MAX_BINDINGS} bindings.`);
+    }
     const bindingSet = new Set(bindingKeys);
     const dependencyMap = new Map<string, string[]>();
     const graph = new Map<string, string[]>();
@@ -548,12 +556,18 @@ export class ComponentDesignerService {
       });
     }
 
-    const baseUrl = `http://127.0.0.1:${this.deps.serverPort}`;
-    const fetchImpl = (input: string, init?: RequestInit) => {
-      const absolute = /^https?:\/\//i.test(input)
-        ? input
-        : `${baseUrl}${input.startsWith('/') ? input : `/${input}`}`;
-      return fetch(absolute, init);
+    const deadline = Date.now() + PREVIEW_TOTAL_TIMEOUT_MS;
+    const fetchImpl = async (input: string, init?: RequestInit): Promise<Response> => {
+      const limits = { timeoutMs: deadline - Date.now(), maxBytes: PREVIEW_MAX_RESPONSE_BYTES };
+      if (limits.timeoutMs <= 0) {
+        throw new Error('The preview timeout for all bindings was reached.');
+      }
+      const response = /^https?:\/\//i.test(input)
+        ? await safeFetch(input, init, limits)
+        : await fetchOwnServer(this.deps.serverPort, input, init, limits);
+      // The body is read here so that the timeout of the binding covers it too.
+      const body = response.body ? await response.arrayBuffer() : null;
+      return new Response(body, { status: response.status, headers: response.headers });
     };
 
     const resolvedBindings = {
@@ -751,7 +765,7 @@ export class ComponentDesignerService {
     };
   }
 
-  uploadDataConnectorFile(id: string, fileName: string, contents: Buffer) {
+  async uploadDataConnectorFile(id: string, fileName: string, contents: Buffer) {
     const connector = getWorkspaceDataConnector(id);
     if (!connector) {
       throw new HttpError(404, `Connector "${id}" was not found.`);
@@ -766,7 +780,7 @@ export class ComponentDesignerService {
     let format: 'csv' | 'json' = lower.endsWith('.csv') ? 'csv' : 'json';
 
     if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
-      const rows = parseXlsxBufferToRows(contents);
+      const rows = await parseXlsxBufferToRows(contents);
       savedName = fileName.replace(/\.(xlsx|xls)$/i, '.json');
       savedContents = JSON.stringify(rows, null, 2);
       format = 'json';
@@ -788,7 +802,7 @@ export class ComponentDesignerService {
     };
   }
 
-  importTabularFile(fileName: string, contents: Buffer) {
+  async importTabularFile(fileName: string, contents: Buffer) {
     const lower = fileName.toLowerCase();
     let rows: Record<string, unknown>[];
     let format: 'csv' | 'xlsx' | 'json';
@@ -797,7 +811,7 @@ export class ComponentDesignerService {
       rows = parseCsvText(contents.toString('utf8'));
       format = 'csv';
     } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
-      rows = parseXlsxBufferToRows(contents);
+      rows = await parseXlsxBufferToRows(contents);
       format = 'xlsx';
     } else if (lower.endsWith('.json')) {
       const parsed = JSON.parse(contents.toString('utf8')) as unknown;

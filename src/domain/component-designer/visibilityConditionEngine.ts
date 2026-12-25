@@ -1,3 +1,4 @@
+import { evaluateDesignerExpressionSource } from './designerExpressionEvaluator';
 import type { DesignerDocument, DesignerNode } from './types';
 import {
   canAccessManagedFunction,
@@ -234,31 +235,6 @@ export const documentUsesVisibilityConditions = (document: DesignerDocument): bo
   return false;
 };
 
-/**
- * Reject expression breakouts before `new Function` (`;`, backticks, eval/Function/import).
- * Path rewrite alone does not stop statement injection inside designer-authored strings.
- */
-export const isSafeDesignerRuntimeExpression = (expression: string): boolean => {
-  const trimmed = expression.trim();
-  if (!trimmed) {
-    return true;
-  }
-  if (/[;`\\]/.test(trimmed) || trimmed.includes('${')) {
-    return false;
-  }
-  if (/\b(?:eval|Function|import|require|constructor|process|globalThis)\b/.test(trimmed)) {
-    return false;
-  }
-  // Allow `new Date(...)` / similar constructors; block other `new` breakouts.
-  if (/\bnew\b/.test(trimmed) && !/\bnew\s+Date\s*\(/.test(trimmed)) {
-    return false;
-  }
-  if (trimmed.includes('=>')) {
-    return false;
-  }
-  return true;
-};
-
 export const evaluateDesignerCondition = (
   designerStore: Record<string, unknown>,
   dataContext: Record<string, unknown> | null,
@@ -269,25 +245,13 @@ export const evaluateDesignerCondition = (
   if (!trimmed) {
     return true;
   }
-  if (!isSafeDesignerRuntimeExpression(trimmed)) {
-    return false;
-  }
-
   try {
-    const compiled = compileDesignerConditionExpression(trimmed);
-    const evaluator = new Function(
-      'designerStore',
-      'dataContext',
-      'item',
-      'index',
-      `return Boolean(${compiled});`,
-    ) as (
-      designerStore: Record<string, unknown>,
-      dataContext: Record<string, unknown> | null,
-      item: unknown,
-      index: number | undefined,
-    ) => boolean;
-    return Boolean(evaluator(designerStore, dataContext, scope.item, scope.index));
+    return Boolean(evaluateDesignerExpressionSource(compileDesignerConditionExpression(trimmed), {
+      designerStore,
+      dataContext,
+      item: scope.item,
+      index: scope.index,
+    }));
   } catch {
     return false;
   }
@@ -303,8 +267,7 @@ export const evaluateDesignerCondition = (
  * Node ids are generated with hyphens throughout this codebase (palette-item-id prefix +
  * timestamp + random suffix) and routinely end up as the last segment of a store path
  * (`ui.visibility.<nodeId>`, `dynamic.<nodeId>`). Any code that builds a literal
- * `store.${path}`-style expression string — for codegen output or for a `new
- * Function(...)`-evaluated runtime expression — must go through this, not raw
+ * `store.${path}`-style expression string — for codegen output or for a runtime expression — must go through this, not raw
  * string interpolation, or the resulting code/expression can be syntactically invalid.
  */
 export const buildStorePathAccessExpression = (root: string, path: string): string => {
@@ -360,6 +323,9 @@ export const compileDesignerConditionExpression = (condition: string): string =>
   return compiled;
 };
 
+/** Exported pages run conditions through the same evaluator as the preview (see the import in `codegen.ts`). */
+export const EVALUATE_DESIGNER_CONDITION_IMPORT = "import { evaluateDesignerCondition as evaluateCondition } from '@/domain/component-designer/visibilityConditionEngine';";
+
 export const renderEvaluateDesignerConditionDefinition = (): string[] => [
   `function ${EVALUATE_DESIGNER_CONDITION_FN}(`,
   '  designerStore: Record<string, unknown>,',
@@ -367,33 +333,7 @@ export const renderEvaluateDesignerConditionDefinition = (): string[] => [
   '  scope: { item?: unknown; index?: number },',
   '  condition: string,',
   '): boolean {',
-  '  const trimmed = condition.trim();',
-  '  if (!trimmed) {',
-  '    return true;',
-  '  }',
-  '  try {',
-  '    const formatPathChain = (root: string, path: string): string => {',
-  '      const chain = path',
-  '        .split(\'.\')',
-  '        .filter(Boolean)',
-  '        .map((segment) => {',
-  '          if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(segment)) {',
-  '            return `?.${segment}`;',
-  '          }',
-  '          return `?.[${JSON.stringify(segment)}]`;',
-  '        })',
-  '        .join(\'\');',
-  '      return `(${root}${chain})`;',
-  '    };',
-  '    let compiled = trimmed',
-  "      .replace(/\\bstore\\.([A-Za-z0-9_.-]+)/g, (_, path: string) => formatPathChain('designerStore', path))",
-  "      .replace(/\\bdata\\.([A-Za-z0-9_.-]+)/g, (_, path: string) => formatPathChain('dataContext', path))",
-  "      .replace(/\\bdataContext\\.([A-Za-z0-9_.-]+)/g, (_, path: string) => formatPathChain('dataContext', path));",
-  "    const evaluator = new Function('designerStore', 'dataContext', 'item', 'index', `return Boolean(${compiled});`);",
-  '    return Boolean(evaluator(designerStore, dataContext, scope.item, scope.index));',
-  '  } catch {',
-  '    return false;',
-  '  }',
+  '  return evaluateCondition(designerStore, dataContext, scope, condition);',
   '}',
 ];
 

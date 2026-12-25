@@ -384,7 +384,7 @@ export class ComponentDesignerController {
       res.status(400).json({ success: false, error: 'File is required.' });
       return;
     }
-    const result = this.service.uploadDataConnectorFile(
+    const result = await this.service.uploadDataConnectorFile(
       String(req.params.id || ''),
       file.originalname || 'data.json',
       file.buffer,
@@ -422,7 +422,7 @@ export class ComponentDesignerController {
       res.status(400).json({ success: false, error: 'File is required.' });
       return;
     }
-    const result = this.service.importTabularFile(
+    const result = await this.service.importTabularFile(
       file.originalname || 'import.csv',
       file.buffer,
     );

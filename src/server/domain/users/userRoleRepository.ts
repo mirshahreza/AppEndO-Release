@@ -1,9 +1,10 @@
 import { normalizeRoleName } from './roleUtils';
 import { HttpError } from '../../errors/HttpError';
-import { QueryTypes } from 'sequelize';
+import { QueryTypes, type Transaction } from 'sequelize';
 import { getControlPlaneSequelize } from '../../db/controlPlaneSequelize';
 import { fromDbId, toDbBigint } from '../../db/controlPlaneDbValues';
 import { getRoleModel, getUserRoleModel } from './userSequelizeModels';
+import { raiseTokenVersion } from './userTokenVersion';
 import {
   getCachedUserRoles,
   invalidateUserRolesCache,
@@ -104,12 +105,31 @@ async function listUserRoleRows(userId: number) {
   return rows.map((row) => ({ role_name: row.roleName }));
 }
 
-export async function deleteUserRoles(userId: number) {
-  await getUserRoleModel().destroy({ where: { userId: toDbBigint(userId) } });
+export async function deleteUserRoles(userId: number, transaction?: Transaction) {
+  await getUserRoleModel().destroy({ where: { userId: toDbBigint(userId) }, transaction });
+}
+
+/**
+ * #327 A3 — refuses to take the last usable administrator away. Call it in the transaction that
+ * removes the role or the user: the update of the ADMIN role row makes two such changes wait for
+ * each other, so they cannot both count the other one as the admin who stays.
+ */
+export async function assertAnotherAdminRemains(userId: number, transaction: Transaction): Promise<void> {
+  await getRoleModel().update({ name: 'ADMIN' }, { where: { name: 'ADMIN' }, transaction });
+  const admins = await getControlPlaneSequelize().query<{ id: unknown }>(
+    `SELECT u.id FROM base_users u
+     WHERE u.locked = 0
+     AND EXISTS (SELECT 1 FROM base_user_roles ur WHERE ur.user_id = u.id AND ur.role_name = 'ADMIN')`,
+    { type: QueryTypes.SELECT, transaction },
+  );
+  if (!admins.some((row) => fromDbId(row.id) !== userId)) {
+    throw new HttpError(409, 'This is the last active administrator. Give another user the ADMIN role first.');
+  }
 }
 
 export async function insertUserRole(userId: number, roleName: string) {
   await getUserRoleModel().create({ userId: toDbBigint(userId), roleName });
+  await raiseTokenVersion(userId);
   await invalidateUserRolesCache(userId);
 }
 
@@ -182,16 +202,22 @@ export async function assignUserRoles(userId: number, roles: string[]) {
   if (invalid.length > 0) {
     throw new HttpError(400, `Invalid roles: ${invalid.join(', ')}`);
   }
-  await deleteUserRoles(userId);
-  if (resolved.length === 0) {
-    await invalidateUserRolesCache(userId);
-    await setCachedUserRoles(userId, []);
-    return;
-  }
-
-  for (const roleName of resolved) {
-    await insertUserRole(userId, roleName);
-  }
+  const keepsAdmin = resolved.some((roleName) => normalizeRoleName(roleName) === 'ADMIN');
+  const changed = await getControlPlaneSequelize().transaction(async (transaction) => {
+    const current = (await getUserRoleModel().findAll({
+      attributes: ['roleName'], where: { userId: toDbBigint(userId) }, raw: true, transaction,
+    })).map((row) => row.roleName);
+    if (!keepsAdmin && current.some((roleName) => normalizeRoleName(roleName) === 'ADMIN')) {
+      await assertAnotherAdminRemains(userId, transaction);
+    }
+    await deleteUserRoles(userId, transaction);
+    for (const roleName of resolved) {
+      await getUserRoleModel().create({ userId: toDbBigint(userId), roleName }, { transaction });
+    }
+    return [...current].sort().join('\n') !== [...resolved].sort().join('\n');
+  });
+  // #327 M3 — a token with the roles from before stops working on admin routes.
+  if (changed) await raiseTokenVersion(userId);
 
   const cachedRoles = Array.from(
     new Set(resolved.map((roleName) => normalizeRoleName(roleName)).filter(Boolean)),

@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { applyBinaryPreviewToRows } from '../dataApiBinaryPreview';
 
@@ -65,5 +66,18 @@ describe('dataApiBinaryPreview', () => {
 
     expect(typeof rows[0].filePreviewUrl).toBe('string');
     expect(String(rows[0].filePreviewUrl)).toMatch(/^data:image\/jpeg;base64,/);
+  });
+
+  it('does not decode a picture of more than 50 megapixels, and keeps the order of the rows (#327 R8)', async () => {
+    const huge = await sharp({ create: { width: 10_000, height: 10_000, channels: 3, background: '#fff' } }).png().toBuffer();
+    const row = (id: number, file: Buffer) => ({ id, fileName: 'a.png', fileMime: 'image/png', file });
+    const small = Buffer.from(PNG_BASE64, 'base64');
+    const rows = await applyBinaryPreviewToRows(
+      [row(0, huge), ...[1, 2, 3, 4, 5, 6, 7, 8].map((id) => row(id, small))],
+      { mimeField: 'fileMime', xsField: 'fileXs', fullField: 'file', outputField: 'filePreviewUrl', stripFields: ['file'] },
+    );
+    expect(rows.map((item) => item.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(rows[0]!.filePreviewUrl).toBeNull();
+    expect(rows[8]!.filePreviewUrl).toMatch(/^data:image/);
   });
 });

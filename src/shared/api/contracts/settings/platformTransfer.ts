@@ -38,7 +38,6 @@ export const PLATFORM_TRANSFER_CATALOG: PlatformTransferCatalogEntry[] = [
   { key: 'platformRouteLoading', group: 'platform-blobs', label: 'Route loading', description: 'Boot and lazy-route loading chrome (portal logo + orbital ring).', defaultSelected: true },
   { key: 'platformStudioTools', group: 'platform-blobs', label: 'Studio tools', description: 'Which Studio tools show in the page header, and which builder areas are open.', defaultSelected: true },
   { key: 'identity-providers', group: 'platform-blobs', label: 'Identity Providers', description: 'OAuth and external identity provider configuration.', defaultSelected: true },
-  { key: 'security', group: 'platform-blobs', label: 'JWT Secrets', description: 'Platform-wide token signing secrets.', sensitive: true, defaultSelected: false },
   { key: 'scheduler', group: 'platform-blobs', label: 'Scheduler', description: 'Scheduled task definitions.', defaultSelected: true },
   { key: 'git', group: 'platform-blobs', label: 'Git', description: 'Git integration preferences.', defaultSelected: true },
   { key: 'server-functions', group: 'app-settings', label: 'Server Functions', description: 'Sandbox execution policy for server functions.', defaultSelected: true },

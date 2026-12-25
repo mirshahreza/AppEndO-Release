@@ -286,7 +286,7 @@ export type PrepareDeps = {
 
 function npmCi(dir: string, log: (s: string) => void): void {
   log('installing production dependencies (npm ci --omit=dev; cached per lock file)');
-  const r = spawnSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: dir, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund', '--ignore-scripts', '--legacy-peer-deps'], { cwd: dir, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 });
   if (r.status !== 0) throw new CliError(`npm ci failed in ${dir}:\n${`${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-15).join('\n')}`);
 }
 

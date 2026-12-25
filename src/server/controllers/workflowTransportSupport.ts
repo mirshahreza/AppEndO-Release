@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { getAccessTokenSecret } from '../constants/auth';
 import { isWorkflowDomainError } from '../domain/workflow/errors';
+import { sendUnexpectedError } from '../utils/controllerHttp';
 
 /**
  * Shared transport plumbing for every Workflow HTTP controller (Designer, Runtime, Work Items,
@@ -37,8 +38,7 @@ export const handleWorkflowError = (error: unknown, _req: Request, res: Response
     res.status(statusForWorkflowCode(error.code, error.message)).json({ success: false, code: error.code, error: error.message, details: error.details ?? null });
     return true;
   }
-  const message = error instanceof Error ? error.message : 'Unexpected error.';
-  res.status(500).json({ success: false, code: 'WF_EXEC_ENGINE_INVARIANT', error: message });
+  sendUnexpectedError(res, error, 'Unexpected error.', { code: 'WF_EXEC_ENGINE_INVARIANT' });
   return true;
 };
 

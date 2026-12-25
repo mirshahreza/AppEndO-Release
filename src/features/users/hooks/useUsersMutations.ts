@@ -26,6 +26,8 @@ import { EMPTY_FORM } from '../constants';
 import { normalizeRoleSelection, userHasAdminRole, canDeleteUserRecord } from '../utils';
 import { validateMembershipForm } from '../userFormValidation';
 import type { UsersModalsState } from './useUsersModals';
+import { serverErrorText } from '../../../shared/lib/serverErrorText';
+import { PASSWORD_MIN_LENGTH } from '../../../shared/api/contracts/auth/passwordPolicy';
 
 type UseUsersMutationsInput = UsersModalsState & {
   isAdmin: boolean;
@@ -261,7 +263,7 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
 
   const submitChangePassword = async () => {
     if (!changePasswordUser) return;
-    if (newPassword.length < 8) {
+    if (newPassword.length < PASSWORD_MIN_LENGTH) {
       setChangePasswordError(USER_PASSWORD_TOO_SHORT);
       return;
     }
@@ -282,7 +284,7 @@ export function useUsersMutations(input: UseUsersMutationsInput) {
         setConfirmPassword('');
         showToast('success', toastText('feedback.passwordChanged'));
       } else {
-        setChangePasswordError(typeof data.error === 'string' ? data.error : t('users.changePassword.failed'));
+        setChangePasswordError(serverErrorText(data, t) || t('users.changePassword.failed'));
       }
     } catch (error) {
       setChangePasswordError(formatDeleteErrorMessage(error, t, 'users.changePassword.failed'));

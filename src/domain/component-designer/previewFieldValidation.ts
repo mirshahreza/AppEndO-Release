@@ -1,10 +1,8 @@
 import type { RegionFormFieldMapping } from './bindingRegionEngine';
 import { readBoolean, readNumber, readString } from './runtimeShared';
 import type { CrossFieldRule, DesignerDocument, DesignerNode } from './types';
-import {
-  compileDesignerConditionExpression,
-  isSafeDesignerRuntimeExpression,
-} from './visibilityConditionEngine';
+import { DisallowedExpressionError, evaluateDesignerExpressionSource } from './designerExpressionEvaluator';
+import { compileDesignerConditionExpression } from './visibilityConditionEngine';
 
 const DEFAULT_REQUIRED_MESSAGE = 'This field is required.';
 const DEFAULT_PATTERN_MESSAGE = 'Value does not match the required pattern.';
@@ -14,6 +12,24 @@ const DEFAULT_MIN_VALUE_MESSAGE = (min: string) => `Minimum value is ${min}.`;
 const DEFAULT_MAX_VALUE_MESSAGE = (max: string) => `Maximum value is ${max}.`;
 
 type DesignerNodeProps = DesignerNode['props'];
+
+/** A broken rule is skipped, as before; a rule that asks for something not allowed fails the field. */
+const passesExpressionRule = (
+  rule: string,
+  designerStore: Record<string, unknown>,
+  formValues: Record<string, string>,
+  value: string,
+): boolean => {
+  try {
+    return Boolean(evaluateDesignerExpressionSource(compileDesignerConditionExpression(rule), {
+      designerStore,
+      dataContext: formValues,
+      value,
+    }));
+  } catch (error) {
+    return !(error instanceof DisallowedExpressionError);
+  }
+};
 
 const resolveValidationMessage = (props: DesignerNodeProps, fallback: string): string =>
   readString(props.errorMessage, fallback);
@@ -42,30 +58,8 @@ export const validateDesignerFieldNode = (
   const validationRule = typeof props.validationRule === 'string'
     ? props.validationRule.trim()
     : '';
-  if (validationRule.length > 0) {
-    try {
-      if (!isSafeDesignerRuntimeExpression(validationRule)) {
-        return readString(props.validationErrorMessage || props.errorMessage, 'Value is invalid.');
-      }
-      const compiled = compileDesignerConditionExpression(validationRule);
-      const evaluator = new Function(
-        'designerStore',
-        'dataContext',
-        'value',
-        `return Boolean(${compiled});`,
-      ) as (
-        designerStore: Record<string, unknown>,
-        dataContext: Record<string, unknown> | null,
-        value: string,
-      ) => boolean;
-
-      const isValid = evaluator(designerStore, formValues, value);
-      if (!isValid) {
-        return readString(props.validationErrorMessage || props.errorMessage, 'Value is invalid.');
-      }
-    } catch {
-      // Ignore evaluation error
-    }
+  if (validationRule.length > 0 && !passesExpressionRule(validationRule, designerStore, formValues, value)) {
+    return readString(props.validationErrorMessage || props.errorMessage, 'Value is invalid.');
   }
 
   if (trimmed.length === 0) {
@@ -260,20 +254,7 @@ export const validateCrossFieldRules = (
       }
       case 'expression': {
         if (!rule.expression) break;
-        try {
-          if (!isSafeDesignerRuntimeExpression(rule.expression)) {
-            failed = true;
-            break;
-          }
-          const compiled = compileDesignerConditionExpression(rule.expression);
-          const evaluator = new Function(
-            'designerStore', 'dataContext', 'value',
-            `return Boolean(${compiled});`,
-          ) as (s: Record<string, unknown>, d: Record<string, unknown>, v: string) => boolean;
-          failed = !evaluator(designerStore, formValues, vals[0] ?? '');
-        } catch {
-          /* skip broken expressions */
-        }
+        failed = !passesExpressionRule(rule.expression, designerStore, formValues, vals[0] ?? '');
         break;
       }
     }

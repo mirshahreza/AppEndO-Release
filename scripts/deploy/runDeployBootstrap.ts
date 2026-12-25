@@ -13,12 +13,8 @@ import { controlPlaneHasSchema } from '../../src/server/db/controlPlaneInstall';
 import { ensureControlPlaneFeatureTables } from '../../src/server/db/ensureControlPlaneFeatureTables';
 import { closeControlPlaneSequelize } from '../../src/server/db/controlPlaneSequelize';
 import { usesDefaultJwtSecrets } from '../../src/server/config/authSecrets';
+import { loadSecuritySettings } from '../../src/server/db/securitySettingsStore';
 import {
-  getSecuritySettingsFromRuntime,
-  saveSecuritySettings,
-} from '../../src/server/db/securitySettingsStore';
-import {
-  flushPlatformBlobWrites,
   initializePlatformSettingsCache,
   isPlatformSettingsCacheInitialized,
 } from '../../src/server/services/settings/platformSettingsCache';
@@ -141,20 +137,16 @@ export async function ensureFirstBootControlPlaneSchema(settingsPath: string): P
 }
 
 /**
- * Platform cache seed reads settings.example.json, whose JWT values are development
- * placeholders. An older database can also still hold those placeholders. Production
- * boot then exits with "configure platform JWT secrets" even though settings.json
- * already has the secrets written for this deploy.
+ * Moves the JWT secrets of this server into the credential vault: the stored ones, or on a first start the
+ * ones written to settings.json. Secrets rotated in Studio are kept.
  */
 async function publishSettingsJwtSecrets(settingsPath: string): Promise<void> {
-  const runtimeSecrets = getSecuritySettingsFromRuntime(settingsPath);
-  if (usesDefaultJwtSecrets(runtimeSecrets)) return;
   if (!isPlatformSettingsCacheInitialized()) {
     await initializePlatformSettingsCache({}, null);
   }
-  saveSecuritySettings(settingsPath, runtimeSecrets);
-  await flushPlatformBlobWrites();
-  console.log('[deploy:bootstrap] Stored JWT secrets from settings.json.');
+  await loadSecuritySettings(settingsPath);
+  if (usesDefaultJwtSecrets()) return;
+  console.log('[deploy:bootstrap] JWT secrets are stored.');
 }
 
 async function runPlatformInstall(settingsPath: string, secrets: DeployBootstrapSecrets): Promise<void> {

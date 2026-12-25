@@ -24,6 +24,19 @@ export type PackageInstallPreviewRequest = {
   plannedPackages?: Record<string, string>;
 };
 
+/** What the package runs on the server. An unsigned one installs only with the sha256 that was reviewed. */
+export type PackageInstallReview = {
+  sha256: string;
+  fromCatalog: boolean;
+  serverCode: string[];
+  libraries: Array<{ name: string; versionRange: string | null; /** Null when npm could not tell. */ resolvedVersion: string | null }>;
+  /** Command lines of the stdio MCP servers. */
+  stdioServers: string[];
+  dbScripts: string[];
+  /** Studio pages it opens to more than ADMIN. */
+  pageRoles: Array<{ pageKey: string; roles: string[] }>;
+};
+
 export type PackageInstallPreview = {
   schema: 'package-install-preview';
   schemaVersion: '1.0.0';
@@ -38,6 +51,7 @@ export type PackageInstallPreview = {
   effectivePolicy: Record<string, InstallOverrideValue>;
   /** #203 — the skills it brings for the assistant and how they did in their tests. */
   skillQuality: SkillQuality[];
+  review: PackageInstallReview;
   installBlocked: boolean;
   blockReason?: string;
 };

@@ -1,3 +1,5 @@
+import { MONACO_VS_PATH } from './monacoAssets';
+
 const MONACO_LOAD_RETRY_DELAYS_MS = [0, 400, 800, 1_600, 3_200, 5_000] as const;
 
 const sleep = (ms: number): Promise<void> =>
@@ -17,7 +19,10 @@ export const isTransientMonacoEditorLoadError = (error: unknown): boolean => {
   );
 };
 
-/** Retry while Vite re-optimizes deps or the dev proxy is catching up after a server rebuild. */
+/**
+ * The only way to load the editor: it points the loader at our own files first.
+ * Retry while Vite re-optimizes deps or the dev proxy is catching up after a server rebuild.
+ */
 export const loadMonacoEditorReactModule = async (): Promise<
   typeof import('@monaco-editor/react')
 > => {
@@ -27,7 +32,9 @@ export const loadMonacoEditorReactModule = async (): Promise<
       await sleep(delayMs);
     }
     try {
-      return await import('@monaco-editor/react');
+      const module = await import('@monaco-editor/react');
+      module.loader.config({ paths: { vs: MONACO_VS_PATH } });
+      return module;
     } catch (error) {
       lastError = error;
       if (!isTransientMonacoEditorLoadError(error)) {

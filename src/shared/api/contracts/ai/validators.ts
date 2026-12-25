@@ -29,6 +29,7 @@ import type {
   AiModelPublicEntry,
   AiMcpServerConfig,
   AiMcpServerPublicConfig,
+  AiMcpServerReview,
   AiMcpInboundHostSettings,
   AiMcpSettings,
   AiProviderConfig,
@@ -294,6 +295,24 @@ const normalizeAiMcpInboundHostSettings = (raw: unknown): AiMcpInboundHostSettin
   };
 };
 
+const normalizeMcpServerReviews = (raw: unknown): Record<string, AiMcpServerReview> | undefined => {
+  if (!isRecord(raw)) return undefined;
+  const reviews = Object.entries(raw).flatMap(([serverId, value]): Array<[string, AiMcpServerReview]> => {
+    if (!isRecord(value) || typeof value.fingerprint !== 'string') return [];
+    return [[serverId, {
+      fingerprint: value.fingerprint,
+      ...(isRecord(value.tools) ? {
+        tools: Object.fromEntries(Object.entries(value.tools)
+          .filter((entry): entry is [string, string] => typeof entry[1] === 'string')),
+      } : {}),
+      ...(Array.isArray(value.readOnlyTools) ? {
+        readOnlyTools: value.readOnlyTools.filter((name): name is string => typeof name === 'string'),
+      } : {}),
+    }]];
+  });
+  return reviews.length > 0 ? Object.fromEntries(reviews) : undefined;
+};
+
 export const normalizeAiMcpSettings = (raw: unknown): AiMcpSettings => {
   const defaults = DEFAULT_AI_MCP_SETTINGS;
   const input = isRecord(raw) ? raw : {};
@@ -338,11 +357,14 @@ export const normalizeAiMcpSettings = (raw: unknown): AiMcpSettings => {
     )
     : defaults.resourceAccessControl;
 
+  const serverReviews = normalizeMcpServerReviews(input.serverReviews);
+
   return {
     stdioAllowlist,
     defaultCapabilityPackIds: defaultCapabilityPackIds?.length ? defaultCapabilityPackIds : undefined,
     inboundHost,
     resourceAccessControl,
+    ...(serverReviews ? { serverReviews } : {}),
   };
 };
 
@@ -358,10 +380,9 @@ const normalizeAgentDisplayName = (raw: unknown): string | undefined => {
   return name;
 };
 
-/** #31 decision 28 — the budget rules, kept only when there are any. */
+/** #31 decision 28 — the budget rules. An empty list is kept: it is a choice, no list means the default (#327 P7). */
 const budgetsOf = (raw: unknown): Pick<AiSettings, 'budgets'> => {
-  const budgets = normalizeAiBudgetRules(raw);
-  return budgets.length > 0 ? { budgets } : {};
+  return raw === undefined || raw === null ? {} : { budgets: normalizeAiBudgetRules(raw) };
 };
 
 export const normalizeAiSettings = (raw: unknown): AiSettings => {

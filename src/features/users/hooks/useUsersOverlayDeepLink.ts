@@ -20,6 +20,7 @@ type Args = {
   deleteUserId: number | null;
   changePasswordUserId: number | null;
   resetPasswordUserId: number | null;
+  secondFactorUserId: number | null;
   lockConfirmUserId: number | null;
   openEditFromUrl: (userId: number, mode: EditMode) => void;
 };
@@ -34,6 +35,7 @@ export function useUsersOverlayDeepLink(args: Args): void {
       deleteUserId: args.deleteUserId,
       changePasswordUserId: args.changePasswordUserId,
       resetPasswordUserId: args.resetPasswordUserId,
+      secondFactorUserId: args.secondFactorUserId,
       lockConfirmUserId: args.lockConfirmUserId,
     }),
     [args],

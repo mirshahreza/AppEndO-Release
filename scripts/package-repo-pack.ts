@@ -58,6 +58,8 @@ type RepoManifest = {
     route?: string;
     surface?: 'studio' | 'personal' | 'public';
     suggestedRoutePattern?: string;
+    /** Roles that may open a studio page next to ADMIN. */
+    allowRoles?: string[];
     /** Inline npm deps (except React / router / query, which stay host globals). Needed for Word. */
     bundleNpm?: boolean;
   }>;
@@ -232,6 +234,7 @@ async function main(): Promise<void> {
       entry,
       suggestedRoutePattern,
       ...(surface !== 'studio' ? { surface } : {}),
+      ...(page.allowRoles !== undefined ? { allowRoles: page.allowRoles } : {}),
     });
   }
 

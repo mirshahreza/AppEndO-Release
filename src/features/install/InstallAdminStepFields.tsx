@@ -12,6 +12,7 @@ import { FORM_FIELD_LABEL_CLASS } from '../../shared/ui/FormSection';
 import { TEXT_DEFAULT_CLASS, TEXT_MUTED_CLASS } from '../../shared/ui/neutralTones';
 import { encodeProfileImageFieldFromFile, PROFILE_IMAGE_ACCEPT } from '../../shared/lib/profileImageField';
 import { generateRandomPassword } from '../../shared/lib/generateRandomPassword';
+import { PRIVILEGED_PASSWORD_MIN_LENGTH } from '../../shared/api/contracts/auth/passwordPolicy';
 import { InstallAdminPasswordHints } from './InstallAdminPasswordHints';
 import { getInstallAdminExistingAccountMessage } from './installWizardI18n';
 import { installWizardFieldProps, type InstallWizardFieldState } from './installWizardFieldErrors';
@@ -178,7 +179,7 @@ export const InstallAdminStepFields: React.FC<InstallAdminStepFieldsProps> = ({
             />
           </FormField>
         </div>
-        <InstallAdminPasswordHints password={values.password} />
+        <InstallAdminPasswordHints password={values.password} minLength={PRIVILEGED_PASSWORD_MIN_LENGTH} />
       </FormSection>
 
       <FormSection

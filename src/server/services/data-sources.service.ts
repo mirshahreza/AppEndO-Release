@@ -25,7 +25,12 @@ import {
   type QueryReadonlyLimits,
   type ReadOnlyQueryRunner,
 } from './data-sources/readOnlyConnection';
-import { isReadOnlySqlDialect } from './ai/mcp/builtin/readOnlySql';
+import {
+  checkReferencedSchemas,
+  findReferencedObjects,
+  isReadOnlySqlDialect,
+  parseReadOnlySql,
+} from './ai/mcp/builtin/readOnlySql';
 import type { EdgeDbQueryFn } from './server-function.service';
 import { createId } from '../utils/createId';
 import { testDataSourceConnectivity } from '../utils/dataSourceConnectivity';
@@ -1226,6 +1231,30 @@ export class DataSourcesService {
     };
   }
 
+  /**
+   * The source's read-only login, when one is set and may read every schema the statement uses.
+   * Otherwise the main login runs the statement, which the parser has already limited to reading.
+   */
+  private resolveConsoleReadOnlyConnection(source: StoredDataSource, sql: string) {
+    const access = source.readOnlyAccess;
+    if (!access?.password || !isReadOnlySqlDialect(source.type)) return null;
+    const parsed = parseReadOnlySql(sql, source.type);
+    if (!parsed.ok) return null;
+    const schemas = checkReferencedSchemas(parsed.tokens, source.type, access.allowedSchemas, source.database ?? '');
+    if (!schemas.ok) return null;
+    // A name without a schema belongs to the default schema of the database.
+    const defaultSchema = {
+      'SQL Server': 'dbo',
+      PostgreSQL: 'public',
+      MySQL: source.database ?? '',
+      Oracle: source.username ?? '',
+    }[source.type].toLowerCase();
+    const readsDefaultSchema = access.allowedSchemas.some((schema) => schema.trim().toLowerCase() === defaultSchema);
+    if (!readsDefaultSchema && findReferencedObjects(parsed.tokens).some(({ parts }) => parts.length === 1)) return null;
+    const limits = (this.deps.getQueryReadonlyLimits ?? (() => readQueryReadonlyLimits(this.deps.settingsPath)))();
+    return buildReadOnlyConnectionSource(source, access, limits.timeoutMs);
+  }
+
   async executeDataSourceQuery(input: Record<string, unknown>) {
     const parsed = executeDataSourceQueryInputSchema.safeParse(input);
     if (!parsed.success) {
@@ -1233,15 +1262,15 @@ export class DataSourcesService {
     }
 
     const { dataSourceId, sql, allowWrite } = parsed.data;
-    const validation = validateExecuteDataSourceSql(sql, { allowWrite });
-    if (!validation.ok) {
-      throw new HttpError(400, validation.reason);
-    }
-
     const sources = getDataSourcesFromSettings(this.deps.settingsPath);
     const source = sources.find((item) => item.id === dataSourceId);
     if (!source) {
       throw new HttpError(404, 'Data source not found.');
+    }
+
+    const validation = validateExecuteDataSourceSql(sql, source.type, { allowWrite });
+    if (!validation.ok) {
+      throw new HttpError(400, validation.reason);
     }
 
     if (!this.deps.edgeDbQuery) {
@@ -1249,11 +1278,14 @@ export class DataSourcesService {
     }
 
     try {
-      const queryResult = await this.deps.edgeDbQuery(
-        sql.trim(),
-        [],
-        { dataSourceId: source.id, database: source.database },
-      );
+      const readOnly = validation.mode === 'read' ? this.resolveConsoleReadOnlyConnection(source, sql) : null;
+      const queryResult = readOnly
+        ? { data: await (this.deps.readOnlyQuery ?? runOnReadOnlyConnection)(readOnly, sql.trim(), []), source: undefined }
+        : await this.deps.edgeDbQuery(
+          sql.trim(),
+          [],
+          { dataSourceId: source.id, database: source.database },
+        );
       const rawRows = Array.isArray(queryResult.data) ? queryResult.data : [];
       const { rows, truncated } = truncateDataSourceQueryResult(rawRows);
 

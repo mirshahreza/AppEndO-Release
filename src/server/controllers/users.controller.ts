@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type { UsersService } from '../services/users.service';
+import { sendUserFile } from '../http/sendUserFile';
 import { asyncHandler } from '../utils/asyncHandler';
 import { toActorContext, toAuthAuditContext, toRequestDbContext } from '../utils/requestContext';
 
@@ -15,8 +16,7 @@ export class UsersController {
     }
     res.setHeader('Cache-Control', 'private, no-cache, must-revalidate');
     res.setHeader('ETag', result.etag);
-    res.type(result.mime);
-    res.send(result.body);
+    sendUserFile(res, { bytes: result.body, name: 'avatar', inline: true });
   }, 'Failed to load user avatar.');
 
   listUsers = asyncHandler(async (req: Request, res: Response) => {
@@ -60,6 +60,15 @@ export class UsersController {
     );
     res.json(result.body);
   }, 'Failed to reset user password.');
+
+  resetSecondFactor = asyncHandler(async (req: Request, res: Response) => {
+    const result = await this.usersService.adminResetSecondFactor(
+      toActorContext(req, true),
+      toAuthAuditContext(req),
+      Number(req.params.id),
+    );
+    res.json(result.body);
+  }, 'Failed to remove two-step sign-in of the user.');
 
   updateUser = asyncHandler(async (req: Request, res: Response) => {
     const result = await this.usersService.updateUser(
@@ -111,7 +120,11 @@ export class UsersController {
   }, 'Failed to load session preview.');
 
   deleteUser = asyncHandler(async (req: Request, res: Response) => {
-    const result = await this.usersService.deleteUser(toRequestDbContext(req), Number(req.params.id));
+    const result = await this.usersService.deleteUser(
+      toRequestDbContext(req),
+      toActorContext(req, true),
+      Number(req.params.id),
+    );
     res.json(result.body);
   }, 'Failed to delete user.');
 

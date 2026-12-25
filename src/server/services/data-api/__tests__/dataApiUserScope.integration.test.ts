@@ -65,7 +65,7 @@ const DEFINITION = {
   operations: [
     // The first GET has no scope: the GET cache must still go per user because the list below is scoped.
     { id: 'op_titles', kind: 'list', method: 'GET', enabled: true, fields: { read: ['id', 'title'] } },
-    { id: 'op_lookup', kind: 'lookup', method: 'GET', enabled: true, recordScopeTree: OWN_ROWS_TREE },
+    { id: 'op_lookup', kind: 'lookup', method: 'GET', pathPattern: '/api/orders/by-title/:title', enabled: true, recordScopeTree: OWN_ROWS_TREE },
     { id: 'op_list', kind: 'list', method: 'GET', enabled: true, recordScopeTree: OWN_ROWS_TREE, query: { defaultPageSize: 50, maxPageSize: 100 } },
     { id: 'op_get', kind: 'getOne', method: 'GET', enabled: true, recordScopeTree: OWN_ROWS_TREE },
     { id: 'op_patch', kind: 'patch', method: 'PATCH', enabled: true, recordScopeTree: OWN_ROWS_TREE, fields: { write: ['title'] } },

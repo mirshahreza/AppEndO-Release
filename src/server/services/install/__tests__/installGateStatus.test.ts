@@ -17,6 +17,8 @@ describe('InstallService.getInstallGateStatus', () => {
     workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-install-gate-'));
     const settingsPath = path.join(workDir, 'settings.json');
     fs.writeFileSync(settingsPath, JSON.stringify({
+      database: { host: 'db.internal', password: 'db-password' },
+      email: { host: 'mail.internal', password: 'mail-password' },
       install: {
         pending: false,
         completed: true,
@@ -29,8 +31,8 @@ describe('InstallService.getInstallGateStatus', () => {
 
     expect(result.body.success).toBe(true);
     expect(result.body.install.completed).toBe(true);
-    expect(result.body).not.toHaveProperty('defaultDatabase');
-    expect(result.body).not.toHaveProperty('defaultCache');
-    expect(result.body).not.toHaveProperty('defaultEmail');
+    // /api/boot sends this before sign-in: a new field here needs a decision (#327).
+    expect(Object.keys(result.body).sort()).toEqual(['apiVersion', 'install', 'success']);
+    expect(JSON.stringify(result.body)).not.toMatch(/internal|password/);
   });
 });

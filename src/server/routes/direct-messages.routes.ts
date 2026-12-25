@@ -1,14 +1,11 @@
 import { Router, type Express } from 'express';
-import multer from 'multer';
 import { requireAuth } from '../middleware/auth.middleware';
 import { createUserRateLimiter } from '../middleware/rateLimit';
 import { DirectMessagesController } from '../controllers/directMessages.controller';
 import { DirectMessageService } from '../services/direct-messages/directMessage.service';
+import { uploadArray } from '../utils/uploadStorage';
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 3 },
-});
+const receiveFiles = uploadArray('files', 3, { maxFileBytes: 10 * 1024 * 1024, maxTotalBytes: 30 * 1024 * 1024 });
 
 export const mountDirectMessagesRoutes = (app: Express, settingsPath: string): void => {
   const service = new DirectMessageService(settingsPath);
@@ -17,7 +14,7 @@ export const mountDirectMessagesRoutes = (app: Express, settingsPath: string): v
   const rateLimit = createUserRateLimiter({ keyPrefix: 'direct-messages', maxPerMinute: 90 });
 
   router.get('/recipients', requireAuth, rateLimit, controller.searchRecipients);
-  router.post('/attachments', requireAuth, rateLimit, upload.array('files', 3), controller.uploadAttachments);
+  router.post('/attachments', requireAuth, rateLimit, receiveFiles, controller.uploadAttachments);
   router.get('/attachments/:attachmentId', requireAuth, rateLimit, controller.downloadAttachment);
   router.post('/threads', requireAuth, rateLimit, controller.createThread);
   router.get('/threads/:threadId', requireAuth, rateLimit, controller.getThread);

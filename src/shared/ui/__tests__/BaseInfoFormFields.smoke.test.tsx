@@ -5,6 +5,7 @@ import { BaseInfoFormFields } from '../BaseInfoFormFields';
 import { EMPTY_BASE_INFO_EDIT_FORM } from '../../api/contracts/base-info/editForm';
 
 vi.mock('@monaco-editor/react', () => ({
+  loader: { config: () => undefined },
   default: () => <div data-testid="monaco-mock">monaco</div>,
 }));
 

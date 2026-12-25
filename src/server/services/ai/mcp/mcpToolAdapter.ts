@@ -8,6 +8,7 @@ import {
   resolveEnabledMcpServers,
 } from './McpBridge';
 import { mcpConnectionManager } from './McpConnectionManager';
+import { partitionReviewedMcpTools } from './mcpServerReview';
 
 export type McpRegistrationWarning = {
   serverId: string;
@@ -57,7 +58,15 @@ export const registerMcpTools = async (
   const descriptorGroups = await Promise.all(
     enabledServers.map(async (server) => {
       try {
-        return await listMcpToolDescriptors(server);
+        const { usable, refused } = partitionReviewedMcpTools(server, await listMcpToolDescriptors(server));
+        if (refused.length > 0) {
+          warnings.push({
+            serverId: server.id,
+            serverLabel: server.label,
+            message: `These tools are off until an administrator reviews them in Settings, MCP servers: ${refused.join(', ')}`,
+          });
+        }
+        return usable;
       } catch (error) {
         warnings.push({
           serverId: server.id,
@@ -80,6 +89,7 @@ export const registerMcpTools = async (
       serverId: descriptor.serverId,
       originalName: descriptor.toolName,
       allowedTools: server.allowedTools,
+      readOnly: descriptor.readOnly,
       parameters: mcpSchemaToParameters(descriptor.inputSchema),
       execute: async (args: Record<string, unknown>, _context: ToolExecutionContext): Promise<ToolResult> => (
         executeMcpTool(server, descriptor.toolName, args)

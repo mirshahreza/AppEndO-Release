@@ -29,6 +29,9 @@ import {
   peekCultureTranslationBundleEtag,
   readBuiltCultureTranslationBundle,
 } from '../services/platform/platformCultureTranslations.service';
+import { userCanOpenDesignerPage } from '../services/platform/designerPageAccess.service';
+import { resolvePublishedDesignerDraftLookup } from '../services/component-designer/publishCoordinator.service';
+import { HttpError } from '../errors/HttpError';
 import { loadPublishedDesignerPageLayout } from '../services/platform/publishedDesignerPage.service';
 import { loadPublishedPortalShellLayout } from '../services/platform/publishedPortalShellLayout.service';
 import {
@@ -132,6 +135,10 @@ export class PlatformController {
     const publishedVersion = Number.isInteger(parsedVersion) && parsedVersion! > 0
       ? parsedVersion
       : undefined;
+    const target = resolvePublishedDesignerDraftLookup(componentPath);
+    if (target && !(req.auth && await userCanOpenDesignerPage(target.draftId, req.auth))) {
+      throw new HttpError(403, 'You do not have access to this page.');
+    }
     const draft = loadPublishedDesignerPageLayout(componentPath, publishedVersion);
     res.setHeader('Cache-Control', 'private, max-age=60');
     res.json({ success: true, draft });

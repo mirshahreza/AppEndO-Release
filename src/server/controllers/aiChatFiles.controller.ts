@@ -1,5 +1,4 @@
-import type { NextFunction, Request, Response } from 'express';
-import multer from 'multer';
+import type { Request, Response } from 'express';
 import {
   CHAT_FILE_MAX_BYTES,
   CHAT_FILE_TYPES,
@@ -7,22 +6,12 @@ import {
 } from '../../shared/api/contracts/ai/chatFiles';
 import type { AgentMessageAttachment } from '../../shared/api/contracts/ai/agentMessageAttachments';
 import { asyncHandler } from '../utils/asyncHandler';
+import { uploadSingle } from '../utils/uploadStorage';
 import { findStoredFileForUser, readStoredFileBytes, saveStoredFile } from '../services/files/fileStore.service';
 
 /** #31 — a chat message's files go to the File Store first; the message then holds the reference. */
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: CHAT_FILE_MAX_BYTES, files: 1 } });
-
-export const chatFileUploadMiddleware = (req: Request, res: Response, next: NextFunction): void => {
-  upload.single('file')(req, res, (error: unknown) => {
-    if (!error) {
-      next();
-      return;
-    }
-    const tooLarge = error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE';
-    res.status(tooLarge ? 413 : 400).json({ error: tooLarge ? 'The file is too large.' : 'The upload could not be read.' });
-  });
-};
+export const chatFileUploadMiddleware = uploadSingle('file', { maxFileBytes: CHAT_FILE_MAX_BYTES });
 
 export const uploadChatFile = asyncHandler(async (req: Request, res: Response) => {
   const file = req.file;

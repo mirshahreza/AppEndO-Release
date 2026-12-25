@@ -64,6 +64,15 @@ export async function updateRoleRecord(
   }
 
   const nextName = name ? String(name).trim() : current.name;
+  // Everyone who holds the old name gets the new one, so a rename could hand out ADMIN.
+  if (nextName !== current.name) {
+    if (isBaseRole(current.name)) {
+      throw new HttpError(400, 'Base roles cannot be renamed.');
+    }
+    if (isBaseRole(nextName) || isRetiredRoleName(nextName)) {
+      throw new HttpError(400, `Role name "${nextName.toUpperCase()}" is reserved.`);
+    }
+  }
   const nextNote = note ?? current.note;
   const currentActorId = actorId(actor);
   await updateRole(nextName, nextNote, currentActorId, roleId);

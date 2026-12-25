@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import os from 'os';
 import path from 'path';
 import { createInitialDesignerState } from '../../../domain/component-designer/state';
@@ -185,5 +187,65 @@ describe('ComponentDesignerService listDrafts', () => {
     expect(fs.existsSync(path.join(snapshotDir, '1.json'))).toBe(true);
     const after = JSON.parse(fs.readFileSync(publishIndexPath, 'utf8'));
     expect(after.components['general/published-only']?.draftId).toBe('draft-published-only');
+  });
+});
+
+describe('ComponentDesignerService previewRuntime requests', () => {
+  const api = (endpointRef: string, extra: Record<string, unknown> = {}) => ({ sourceType: 'api', endpointRef, ...extra });
+
+  const withServer = async (
+    answer: (req: http.IncomingMessage, res: http.ServerResponse) => void,
+    run: (port: number, seen: string[]) => Promise<void>,
+  ) => {
+    const seen: string[] = [];
+    const server = http.createServer((req, res) => { seen.push(req.url ?? ''); answer(req, res); });
+    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    try {
+      await run((server.address() as AddressInfo).port, seen);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  };
+
+  it('refuses an absolute private address and still calls a relative one on this server', async () => {
+    await withServer((_req, res) => { res.setHeader('content-type', 'application/json'); res.end('{"secret":"inside"}'); }, async (port, seen) => {
+      const service = new ComponentDesignerService({ serverPort: port });
+      const { body } = await service.previewRuntime('t', { bindingDefinitions: {
+        loopback: api(`http://127.0.0.1:${port}/loopback`),
+        mapped: api(`http://[::ffff:127.0.0.1]:${port}/mapped`),
+        metadata: api('http://169.254.169.254/latest/meta-data/'),
+        doubled: api('/.//evil.example/x'),
+        own: api('/api/items'),
+      } });
+      expect(seen).toEqual(['/api/items']);
+      expect(body.results).toMatchObject({ loopback: null, mapped: null, metadata: null, doubled: null, own: { secret: 'inside' } });
+    });
+  });
+
+  it('does not follow a redirect and stops an endless answer', async () => {
+    await withServer((req, res) => {
+      if (req.url === '/away') {
+        res.writeHead(302, { Location: '/target' }).end();
+        return;
+      }
+      const chunk = 'x'.repeat(200_000);
+      const write = () => { while (!res.destroyed && res.write(chunk)); };
+      res.on('drain', write);
+      write();
+    }, async (port, seen) => {
+      const service = new ComponentDesignerService({ serverPort: port });
+      const { body } = await service.previewRuntime('t', { bindingDefinitions: { away: api('/away'), endless: api('/endless') } });
+      expect(seen).toEqual(['/away', '/endless']);
+      expect(body.results).toEqual({ away: null, endless: null });
+      expect(JSON.stringify(body.diagnostics)).toContain('larger than');
+    });
+  });
+
+  it('runs at most 50 bindings', async () => {
+    const service = new ComponentDesignerService({ serverPort: 1 });
+    const bindings = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`b${i}`, { sourceType: 'static', fallbackValue: i }]));
+    await expect(service.previewRuntime('t', { bindingDefinitions: bindings(51) })).rejects.toThrow('at most 50');
+    await expect(service.previewRuntime('t', { bindingDefinitions: bindings(50) })).resolves.toMatchObject({ statusCode: 200 });
   });
 });

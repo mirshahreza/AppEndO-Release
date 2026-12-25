@@ -1,9 +1,7 @@
 import type { DesignerDataGridColumn } from './designerDataGridColumns';
 import type { DesignerGridRowAction, DesignerGridRowActionBehavior } from './designerGridActionColumns';
-import {
-  compileDesignerConditionExpression,
-  isSafeDesignerRuntimeExpression,
-} from './visibilityConditionEngine';
+import { evaluateDesignerExpressionSource } from './designerExpressionEvaluator';
+import { compileDesignerConditionExpression } from './visibilityConditionEngine';
 
 export type DesignerGridRowDisablePreset =
   | 'none'
@@ -175,21 +173,12 @@ const evaluateDesignerRowExpression = (
   if (!trimmed) {
     return false;
   }
-  if (!isSafeDesignerRuntimeExpression(trimmed)) {
-    return false;
-  }
 
   try {
-    const compiled = compileDesignerRowConditionExpression(trimmed);
-    const evaluator = new Function(
-      'designerStore',
-      'item',
-      `return Boolean(${compiled});`,
-    ) as (
-      designerStore: Record<string, unknown> | null | undefined,
-      item: Record<string, unknown>,
-    ) => boolean;
-    return Boolean(evaluator(designerStore ?? {}, row));
+    return Boolean(evaluateDesignerExpressionSource(compileDesignerRowConditionExpression(trimmed), {
+      designerStore: designerStore ?? {},
+      item: row,
+    }));
   } catch {
     return false;
   }

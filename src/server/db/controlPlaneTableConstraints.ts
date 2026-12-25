@@ -278,6 +278,43 @@ export const CONTROL_PLANE_TABLE_CONSTRAINTS: Readonly<Record<string, ControlPla
       },
     ],
   },
+  base_auth_throttles: {
+    indexes: [
+      { name: 'uq_auth_throttles_bucket', columns: ['bucket_kind', 'bucket_key'], unique: true },
+      { name: 'idx_auth_throttles_expires_at', columns: ['expires_at'], unique: false },
+    ],
+    foreignKeys: [],
+  },
+  base_user_totp: {
+    indexes: [
+      { name: 'uq_user_totp_user_id', columns: ['user_id'], unique: true },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_user_totp_user_id_fkey',
+        columns: ['user_id'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'CASCADE',
+        onUpdate: 'NO ACTION',
+      },
+    ],
+  },
+  base_user_recovery_codes: {
+    indexes: [
+      { name: 'uq_user_recovery_codes_user_code', columns: ['user_id', 'code_hash'], unique: true },
+    ],
+    foreignKeys: [
+      {
+        name: 'base_user_recovery_codes_user_id_fkey',
+        columns: ['user_id'],
+        table: 'base_users',
+        referencedColumns: ['id'],
+        onDelete: 'CASCADE',
+        onUpdate: 'NO ACTION',
+      },
+    ],
+  },
   base_contact_messages: {
     indexes: [
       { name: 'idx_contact_messages_created_at', columns: ['created_at DESC'], unique: false },

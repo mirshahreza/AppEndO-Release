@@ -97,8 +97,10 @@ export const Login = () => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [otpCode, setOtpCode] = useState('');
-  const [otpChallengeId, setOtpChallengeId] = useState<number | null>(null);
-  const [otpHint, setOtpHint] = useState('');
+  const [searchParams] = useSearchParams();
+  // After an external sign-in the server sends the user here for the code of their authenticator app.
+  const [otpChallengeId, setOtpChallengeId] = useState<number | null>(() => Number(searchParams.get('challenge')) || null);
+  const [otpHint, setOtpHint] = useState(() => (otpChallengeId ? t(authPublicKey('secondFactorHint')) : ''));
   const { config: authConfig, isLoading: isAuthConfigLoading, registrationEnabled } = useAuthPublicConfig();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -109,7 +111,6 @@ export const Login = () => {
   const bootQuery = useAppBootQuery();
   const leftLoginRef = useRef(false);
   const [redirectHold, setRedirectHold] = useState('');
-  const [searchParams] = useSearchParams();
   const platformConfig = useOptionalPlatformConfig();
   const returnTo = searchParams.get('return')?.trim() || '/';
   const postLoginDestination =
@@ -208,13 +209,15 @@ export const Login = () => {
 
     if (result.requiresOtp && result.challengeId) {
       setOtpChallengeId(result.challengeId);
-      setOtpHint(result.maskedTarget || t(authPublicKey('otpDefaultHint')));
+      setOtpHint(result.secondFactor
+        ? t(authPublicKey('secondFactorHint'))
+        : result.maskedTarget || t(authPublicKey('otpDefaultHint')));
       setIsLoading(false);
       return;
     }
 
     if (result.success) {
-      void storeBrowserLoginCredentials(identifier, password);
+      if (password) void storeBrowserLoginCredentials(identifier, password);
       navigate(postLoginDestination);
       return;
     }
@@ -381,6 +384,7 @@ export const Login = () => {
                     id="login-otp"
                     name="otp"
                     size="md"
+                    autoFocus
                     value={otpCode}
                     onChange={(e) => {
                       setOtpCode(e.target.value);
@@ -399,7 +403,7 @@ export const Login = () => {
                   />
                   <button
                     type="button"
-                    className="mt-2 ps-[4px] text-left text-xs font-semibold text-slate-500 transition-colors hover:text-slate-700"
+                    className="mt-2 ps-[4px] text-start text-xs font-semibold text-slate-500 transition-colors hover:text-slate-700"
                     onClick={() => {
                       setOtpChallengeId(null);
                       setOtpCode('');

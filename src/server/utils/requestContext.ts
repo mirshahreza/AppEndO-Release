@@ -10,6 +10,7 @@ export const toRequestDbContext = (req: Request): RequestDbContext => ({
 export const toAuthAuditContext = (req: Request): AuthAuditContext => ({
   ipAddress: req.ip || null,
   userAgent: req.get('user-agent') || null,
+  ...(req.auth?.actorUserId !== undefined ? { actorUserId: req.auth.actorUserId } : {}),
 });
 
 export const toActorContext = (req: Request, isAdmin: boolean): ActorContext => {

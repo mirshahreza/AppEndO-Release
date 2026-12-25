@@ -1,5 +1,6 @@
 import type { ToolResult } from '../../../../shared/api/contracts/ai/agentTypes';
 import type { AiMcpServerConfig } from '../../../../shared/api/contracts/ai/types';
+import { hashMcpToolDefinition, type McpToolDefinitionLike } from './mcpServerReview';
 import { mcpConnectionManager } from './McpConnectionManager';
 import { summarizeMcpToolOutput } from './mcpOutputSanitizer';
 import { buildMcpRegistryToolName } from './mcpToolNaming';
@@ -10,6 +11,7 @@ type McpToolDescriptor = {
   toolName: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  definitionHash: string;
 };
 
 export const resolveEnabledMcpServers = (
@@ -43,7 +45,18 @@ export const listMcpToolDescriptors = async (
       inputSchema: (tool.inputSchema && typeof tool.inputSchema === 'object')
         ? tool.inputSchema as Record<string, unknown>
         : { type: 'object', properties: {} },
+      definitionHash: hashMcpToolDefinition(tool),
     }));
+};
+
+/** All tools of a server as it gives them, for the review of an administrator. */
+export const readMcpToolDefinitions = async (server: AiMcpServerConfig): Promise<McpToolDefinitionLike[]> => {
+  const release = mcpConnectionManager.hold(server.id);
+  try {
+    return (await mcpConnectionManager.listTools(server)).tools ?? [];
+  } finally {
+    await release();
+  }
 };
 
 export const executeMcpTool = async (

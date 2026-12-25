@@ -1,3 +1,4 @@
+import { EVALUATE_DESIGNER_CONDITION_FN, EVALUATE_DESIGNER_CONDITION_IMPORT } from './visibilityConditionEngine';
 import type {
   DesignerBindingDefinition,
   DesignerBindingDefinitions,
@@ -551,6 +552,9 @@ export const generateDesignerTsx = (
       : []),
     ...(documentHasRegionFieldValidationConstraints(exportDocument, registry)
       ? ["import { validateDesignerFieldNode } from '@/domain/component-designer/previewFieldValidation';"]
+      : []),
+    ...(renderBindingHookDefinitions(exportDocument, registry).some((line) => line.startsWith(`function ${EVALUATE_DESIGNER_CONDITION_FN}(`))
+      ? [EVALUATE_DESIGNER_CONDITION_IMPORT]
       : []),
     ...buildTsxImportLines(importRequirements),
   ];

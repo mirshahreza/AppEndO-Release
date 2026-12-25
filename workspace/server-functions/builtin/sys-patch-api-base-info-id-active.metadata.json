@@ -11,8 +11,7 @@
   "accessControl": {
     "accessMode": "specific",
     "allowRoles": [
-      "DEVELOPER",
-      "USER"
+      "DEVELOPER"
     ],
     "allowUsers": [],
     "denyRoles": [],

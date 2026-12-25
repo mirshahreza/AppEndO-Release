@@ -5,6 +5,8 @@ import type { McpClientAccess } from '../../../../../shared/api/contracts/ai/mcp
  * that may write. `never`: it needs a person, a chat or a sandbox that a program does not have. A
  * tool that is not here is `never`; the guard test fails until a new pack tool gets a line.
  * `run_operation` is `read`: the operation executor decides by the risk of the operation.
+ * Tools that send a request out are `write` (#327 P3): a read key reaches the data of its user, and
+ * together with a web address that data could be sent anywhere.
  */
 export const INBOUND_TOOL_ACCESS: Readonly<Record<string, McpClientAccess | 'never'>> = {
   read_file: 'read',
@@ -18,9 +20,6 @@ export const INBOUND_TOOL_ACCESS: Readonly<Record<string, McpClientAccess | 'nev
   git_log: 'read',
   git_show: 'read',
   git_blame: 'read',
-  web_search: 'read',
-  fetch_url: 'read',
-  screenshot_url: 'read',
   get_project_standards: 'read',
   get_base_component_guide: 'read',
   get_sandbox_reference: 'read',
@@ -53,6 +52,9 @@ export const INBOUND_TOOL_ACCESS: Readonly<Record<string, McpClientAccess | 'nev
 
   run_tests: 'write',
   http_request: 'write',
+  web_search: 'write',
+  fetch_url: 'write',
+  screenshot_url: 'write',
   // It takes any HTTP method.
   data_api_try: 'write',
   test_server_function: 'write',

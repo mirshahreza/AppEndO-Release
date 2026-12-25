@@ -23,4 +23,10 @@ describe('resolveAuthRateLimitKey', () => {
       forwarded: '9.9.9.9',
     }))).toBe('192.168.1.5');
   });
+
+  it('counts one IPv6 network as one client (#327 L13)', () => {
+    const key = (ip: string) => resolveAuthRateLimitKey(asRequest({ ip }));
+    expect(key('2001:db8:1:2::1')).toBe(key('2001:db8:1:2:ffff::9'));
+    expect(key('2001:db8:1:2::1')).not.toBe(key('2001:db8:1:3::1'));
+  });
 });

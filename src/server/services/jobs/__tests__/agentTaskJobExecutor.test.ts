@@ -11,6 +11,7 @@ import {
 import { configureAgentRunsSequelizeForTests, updateWaitingAgentRunState } from '../../ai/agentRuns';
 import { configureAgentStopsSequelizeForTests } from '../../ai/agentStopGate';
 import { currentRunAttribution } from '../../../../core/ai/agent/runAttribution';
+import { noteUntrustedContent, untrustedContentSources } from '../../../../core/ai/agent/untrustedContent';
 import { executeAgentTaskForJob } from '../agentTaskJobExecutor';
 import { AgentRunAbortedError, currentRunAbortSignal } from '../../../../core/ai/agent/runAbort';
 import { AgentRunTimeoutError, endsWithSignal } from '../agentRunLimits';
@@ -56,6 +57,13 @@ vi.mock('../../ai/mcp/mcpToolAdapter', () => ({
   holdMcpServers: (...args: unknown[]) => holdMcpServers(...args),
 }));
 
+const chatSources = vi.hoisted(() => ({ known: [] as string[], add: vi.fn(async (_session: number, _user: number, _sources: readonly string[]) => undefined) }));
+vi.mock('../../../domain/ai/chatHistoryRepository', () => ({
+  listChatSessionUntrustedSources: async () => chatSources.known,
+  addChatSessionUntrustedSources: chatSources.add,
+  isCleanChatSession: async () => chatSources.known.length === 0,
+}));
+
 const openDelegatedGrant = vi.hoisted(() => vi.fn());
 vi.mock('../../ai/delegatedGrants.service', () => ({ DELEGATED_GRANT_REFUSAL_MESSAGES: {},
   openDelegatedGrant,
@@ -97,6 +105,32 @@ const envelopeOf = (over: Partial<AgentTaskJobEnvelope> = {}): AgentTaskJobEnvel
   messages: [{ role: 'user', content: 'do the thing' }],
   executionProfile: 'agent_implement',
   ...over,
+});
+
+describe('untrusted content of a background run (#327 P3)', () => {
+  it('starts untrusted when its instructions came from a chat that had read such content', async () => {
+    await executeAgentTaskForJob(envelopeOf({ fromUntrustedChat: true }));
+    expect(processAgentRun.mock.calls[0]![0].messages).toEqual([expect.objectContaining({ carriesAttachedFiles: true })]);
+    await executeAgentTaskForJob(envelopeOf());
+    expect(processAgentRun.mock.calls[1]![0].messages[0]).not.toHaveProperty('carriesAttachedFiles');
+  });
+
+  it('shares what was read with the chat it answers to, both ways', async () => {
+    chatSources.known = ['fetch_url'];
+    let atStart: readonly string[] = [];
+    processAgentRun.mockImplementationOnce(async () => {
+      atStart = [...untrustedContentSources()];
+      noteUntrustedContent('run_operation');
+      return { text: 'done', modelId: 'mock-model', iterationCount: 1, traces: [] };
+    });
+    try {
+      await executeAgentTaskForJob(envelopeOf({ sessionId: 99 }));
+    } finally {
+      chatSources.known = [];
+    }
+    expect(atStart).toEqual(['fetch_url']);
+    expect(chatSources.add).toHaveBeenCalledWith(99, 7, ['fetch_url', 'run_operation']);
+  });
 });
 
 describe('V5 P11 § V5-21 / p-102 — executeAgentTaskForJob', () => {

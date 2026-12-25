@@ -47,9 +47,8 @@ done
 
 # Realpath of dist/server.cjs is /opt/appendo/dist/server.cjs. Dependencies
 # installed under source/node_modules are visible from that path only if
-# /opt/appendo/node_modules points at them.
+# /opt/appendo/node_modules points at them; the image makes that link, because this script is not root.
 ln -sfn "$SOURCE_ROOT/node_modules" "$RUN_ROOT/node_modules"
-ln -sfn "$SOURCE_ROOT/node_modules" "$RELEASE_ROOT/node_modules"
 ln -sfn "$RELEASE_ROOT/dist" "$RUN_ROOT/dist"
 
 KEY_FILE="$DATA_ROOT/credential-master-key"

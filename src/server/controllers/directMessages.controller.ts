@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendUserFile } from '../http/sendUserFile';
 import { asyncHandler } from '../utils/asyncHandler';
 import { DirectMessageService, DirectMessageServiceError } from '../services/direct-messages/directMessage.service';
 import { invalidatePersonalInboxProjection } from '../services/personal-inbox/personalInboxProjectionInvalidate';
@@ -54,9 +55,7 @@ export class DirectMessagesController {
         return;
       }
       const file = await this.service.getAttachmentForDownload(req.auth!, attachmentId);
-      res.setHeader('Content-Type', file.mimeType);
-      res.setHeader('Content-Disposition', `inline; filename="${file.fileName}"`);
-      res.send(file.buffer);
+      sendUserFile(res, { bytes: file.buffer, name: file.fileName, inline: true });
     } catch (err) {
       if (!handleServiceError(res, err)) {
         throw err;

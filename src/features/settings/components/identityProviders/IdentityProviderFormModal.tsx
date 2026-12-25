@@ -61,7 +61,7 @@ export const IdentityProviderFormModal: React.FC<Props> = ({
   const fieldsDisabled = !form.enabled;
   const showIssuerUrl = form.kind === 'microsoft-oauth' || form.kind === 'oidc-generic';
   const issuerHint = form.kind === 'microsoft-oauth'
-    ? t('settings.forms.identity.form.issuerHintMicrosoft', { url: isolateText('https://login.microsoftonline.com/common/v2.0') })
+    ? t('settings.forms.identity.form.issuerHintMicrosoft', { url: isolateText('https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0') })
     : t('settings.forms.identity.form.issuerHintOidc', { url: isolateText('https://your-org.okta.com/oauth2/default') });
   const redirectHint = form.id.trim()
     ? t('settings.forms.identity.form.redirectHint', { url: isolateText(buildDefaultIdentityProviderRedirectUri(form.id.trim())) })

@@ -4,14 +4,15 @@
 # Same archive, same steps, same lock, same ledger. No product-specific code: everything comes from
 # ${DEPLOY_ROOT}/appendo-server.env, written by `appendo server setup`.
 #
-#   appendo-server.sh ping | setup-check | setup [--apply] | lock-status
-#   appendo-server.sh unpack <archive.tar.gz>            -> prints the release dir
+#   appendo-server.sh ping | setup-check | setup [--apply] | lock-status | print-unit <a|b>
+#   appendo-server.sh unpack <archive.tar.gz> [sha256]   -> prints the release dir; refuses a file with another sha256
 #   appendo-server.sh fetch-git <tag>                    -> prints the release dir (Built repo checkout)
 #   appendo-server.sh db  <release-dir> [--contract] [--by <who>] [--via git|ssh]
 #   appendo-server.sh app <release-dir> [--maintenance] [--by <who>] [--via git|ssh]
 #   appendo-server.sh sync-workspace <release-dir> <slot>  -> release workspace files into the slot's live workspace
 #   appendo-server.sh slot-extras <slot-dir> [live-slot-dir] -> slot copies, package overlay + links (also part of app)
 #   appendo-server.sh db-tasks <release-dir>            -> opt-in db tasks (also part of db)
+#   appendo-server.sh reset-second-factor <username>    -> remove two-step sign-in from an account (lost phone and codes)
 #   appendo-server.sh status | logs [lines] | ledger [lines]
 #
 # Rules: no rollback (fix forward); the old slot keeps serving when the new one fails its checks;
@@ -27,6 +28,7 @@ SLOT_B_PORT="${SLOT_B_PORT:-3001}"
 APP_USER="${APP_USER:-${PRODUCT}}"
 SERVICE_MANAGER="${SERVICE_MANAGER:-systemd}"   # systemd | process
 PROXY="${PROXY:-nginx}"                         # nginx | file
+SYSTEMD_DIR="${SYSTEMD_DIR:-/etc/systemd/system}"
 NODE_BIN="${NODE_BIN:-$(command -v node || echo /usr/bin/node)}"
 HEALTH_WAIT_SECS="${HEALTH_WAIT_SECS:-240}"
 PERSISTENT="${PERSISTENT:-settings.json}"
@@ -95,8 +97,8 @@ setup_missing() {
   for d in slots/a slots/b releases artifacts persistent .appendo; do [[ -d "${DEPLOY_ROOT}/${d}" ]] || missing+=("dir ${d}"); done
   [[ -f "${DEPLOY_ROOT}/maintenance/index.html" ]] || missing+=("maintenance page")
   if [[ "${SERVICE_MANAGER}" == "systemd" ]]; then
-    for s in a b; do [[ -f "/etc/systemd/system/$(unit_of "${s}")" ]] || missing+=("unit $(unit_of "${s}")"); done
-    [[ -f "/etc/systemd/system/${PRODUCT}-health.timer" ]] || missing+=("health timer")
+    for s in a b; do [[ -f "${SYSTEMD_DIR}/$(unit_of "${s}")" ]] || missing+=("unit $(unit_of "${s}")"); done
+    [[ -f "${SYSTEMD_DIR}/${PRODUCT}-health.timer" ]] || missing+=("health timer")
   fi
   if [[ "${PROXY}" == "nginx" ]]; then [[ -f "${NGINX_UPSTREAM}" ]] || missing+=("nginx switch ${NGINX_UPSTREAM}"); fi
   local live; live="$(active_slot)"
@@ -110,9 +112,67 @@ setup_missing() {
   printf '%s\n' "${missing[@]+"${missing[@]}"}"
 }
 
-write_unit() { # slot
+# Units written before #327 listen on every network card and have no sandbox. They still work, so this is a
+# warning and never stops a release; `setup --apply` adds the missing lines as a drop-in.
+HARDENING_DROPIN="50-appendo-hardening.conf"
+unit_outdated() {
+  [[ "${SERVICE_MANAGER}" == "systemd" ]] || return 0
+  local s unit
+  for s in a b; do
+    unit="${SYSTEMD_DIR}/$(unit_of "${s}")"
+    [[ -f "${unit}" ]] || continue
+    if ! grep -qs '^Environment=APPENDO_LISTEN_HOST=' "${unit}" "${unit}.d/"*.conf || ! grep -qs '^NoNewPrivileges=' "${unit}" "${unit}.d/"*.conf; then
+      printf '%s\n' "unit $(unit_of "${s}") listens on every network card or has no sandbox"
+    fi
+  done
+}
+
+# Folders the app writes that a symlink puts outside the deploy root.
+external_write_paths() {
+  local entry target root; root="$(readlink -f "${DEPLOY_ROOT}")"
+  for entry in "${DEPLOY_ROOT}"/persistent/* "${DEPLOY_ROOT}"/slots/?/*; do
+    [[ -L "${entry}" ]] || continue
+    target="$(readlink -f "${entry}" 2>/dev/null || true)"
+    if [[ -n "${target}" && "${target}" != "${DEPLOY_ROOT}"/* && "${target}" != "${root}"/* ]]; then echo "${target}"; fi
+  done | sort -u
+}
+
+hardening_lines() { # [Service] lines: nginx is the only way in, and the app writes only below the deploy root
+  local home="true" app_home p
+  app_home="$(getent passwd "${APP_USER}" 2>/dev/null | cut -d: -f6 || true)"
+  for p in "${DEPLOY_ROOT}" "$(readlink -f "${NODE_BIN}" 2>/dev/null || echo "${NODE_BIN}")" "${app_home}" $(external_write_paths); do
+    case "${p}/" in /home/*|/root/*) home="read-only";; esac
+  done
+  cat <<LINES
+Environment=APPENDO_LISTEN_HOST=127.0.0.1
+Environment=npm_config_cache=${DEPLOY_ROOT}/persistent/npm-cache
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=${DEPLOY_ROOT}
+LINES
+  for p in $(external_write_paths); do echo "ReadWritePaths=-${p}"; done
+  cat <<LINES
+ProtectHome=${home}
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+UMask=0027
+LINES
+}
+
+# systemd reads this file as root before it starts the app; the app user never needs to open it.
+protect_secrets_env() {
+  local f="${DEPLOY_ROOT}/persistent/secrets.env"
+  if [[ "${SERVICE_MANAGER}" == "systemd" && -f "${f}" ]]; then
+    { chown root:root "${f}" && chmod 0600 "${f}"; } || log "WARNING: could not make ${f} readable by root only"
+  fi
+}
+
+unit_text() { # slot
   local s="$1" port; port="$(port_of "$1")"
-  cat > "/etc/systemd/system/$(unit_of "${s}")" <<UNIT
+  cat <<UNIT
 [Unit]
 Description=${PRODUCT} app slot ${s}
 After=network.target
@@ -127,6 +187,7 @@ Environment=PORT=${port}
 Environment=APPENDO_SLOT=${s}
 Environment=APPENDO_PRODUCT=${PRODUCT}
 Environment=APPENDO_INSTANCE=${PRODUCT}-prod
+$(hardening_lines)
 EnvironmentFile=-${DEPLOY_ROOT}/persistent/secrets.env
 ExecStart=${NODE_BIN} dist/server.cjs
 Restart=on-failure
@@ -137,27 +198,39 @@ WantedBy=multi-user.target
 UNIT
 }
 
+write_unit() { unit_text "$1" > "${SYSTEMD_DIR}/$(unit_of "$1")"; }
+
 cmd_setup() {
   local apply="${1:-}"
   local missing; missing="$(setup_missing)"
-  if [[ -z "${missing}" ]]; then echo "ready: both slots, switch and maintenance page exist"; return 0; fi
-  echo "missing:"; while IFS= read -r line; do echo "  - ${line}"; done <<< "${missing}"
+  local outdated; outdated="$(unit_outdated)"
+  if [[ -z "${missing}" && -z "${outdated}" ]]; then echo "ready: both slots, switch and maintenance page exist"; return 0; fi
+  if [[ -n "${missing}" ]]; then echo "missing:"; while IFS= read -r line; do echo "  - ${line}"; done <<< "${missing}"; fi
+  if [[ -n "${outdated}" ]]; then echo "to harden (a release still works):"; while IFS= read -r line; do echo "  - ${line}"; done <<< "${outdated}"; fi
   if [[ "${apply}" != "--apply" ]]; then echo "plan only; re-run with --apply (owner approval needed on a real server)"; return 0; fi
-  mkdir -p "${DEPLOY_ROOT}"/{slots/a,slots/b,releases,artifacts,persistent,.appendo,maintenance}
+  mkdir -p "${DEPLOY_ROOT}"/{slots/a,slots/b,releases,artifacts,persistent/npm-cache,.appendo,maintenance}
   refresh_maintenance_page "$(dirname "${BASH_SOURCE[0]}")"
   local live; live="$(active_slot)"
   if [[ ! -f "${STATE}/active-slot" && -n "${live}" ]]; then echo "${live}" > "${STATE}/active-slot"; echo "adopted: slot ${live} is live (from ${LIVE_LINK})"; fi
   if [[ "${SERVICE_MANAGER}" == "systemd" ]]; then
-    for s in a b; do [[ -f "/etc/systemd/system/$(unit_of "${s}")" ]] || write_unit "${s}"; done
-    if [[ ! -f "/etc/systemd/system/${PRODUCT}-health.timer" ]]; then
-      cat > "/etc/systemd/system/${PRODUCT}-health.service" <<UNIT
+    if [[ -n "${outdated}" ]]; then
+      for s in a b; do
+        [[ -f "${SYSTEMD_DIR}/$(unit_of "${s}")" ]] || continue
+        mkdir -p "${SYSTEMD_DIR}/$(unit_of "${s}").d"
+        { echo "[Service]"; hardening_lines; } > "${SYSTEMD_DIR}/$(unit_of "${s}").d/${HARDENING_DROPIN}"
+        echo "hardened $(unit_of "${s}") with ${HARDENING_DROPIN}; it applies at the next start of the slot (the next release)"
+      done
+    fi
+    for s in a b; do [[ -f "${SYSTEMD_DIR}/$(unit_of "${s}")" ]] || write_unit "${s}"; done
+    if [[ ! -f "${SYSTEMD_DIR}/${PRODUCT}-health.timer" ]]; then
+      cat > "${SYSTEMD_DIR}/${PRODUCT}-health.service" <<UNIT
 [Unit]
 Description=${PRODUCT} ready check
 [Service]
 Type=oneshot
 ExecStart=/bin/sh -c 'curl -fsS --max-time 10 http://127.0.0.1/api/ready >/dev/null || logger -t ${PRODUCT}-health "api/ready did not answer ready"'
 UNIT
-      cat > "/etc/systemd/system/${PRODUCT}-health.timer" <<UNIT
+      cat > "${SYSTEMD_DIR}/${PRODUCT}-health.timer" <<UNIT
 [Unit]
 Description=${PRODUCT} ready check every 5 minutes
 [Timer]
@@ -184,12 +257,14 @@ UNIT
     echo "wrote ${NGINX_UPSTREAM}; point the site's proxy_pass at http://${PRODUCT//-/_}_app and serve ${DEPLOY_ROOT}/maintenance when it is 503"
   fi
   chown -R "${APP_USER}:${APP_USER}" "${DEPLOY_ROOT}/slots" "${DEPLOY_ROOT}/persistent" 2>/dev/null || true
+  protect_secrets_env
   echo "setup applied"
 }
 
 # ---------- releases ----------
 cmd_unpack() {
-  local archive="$1" hash dir
+  local archive="$1" expected="${2:-}" hash dir
+  if [[ -n "${expected}" && "$(sha256sum < "${archive}" | cut -c1-64)" != "${expected}" ]]; then die "$(basename "${archive}") is not the file that was built (sha256 differs)"; fi
   hash="$(basename "${archive}" .tar.gz)"; hash="${hash##*-}"
   dir="${DEPLOY_ROOT}/releases/${hash}"
   if [[ ! -f "${dir}/appendo-artifact.json" ]]; then
@@ -325,7 +400,7 @@ node_path_for() { # a node_modules the db runner can use: the release's own pack
   # install the release's own packages into its app/node_modules. NODE_PATH alone is not enough: ESM imports in the
   # release ignore NODE_PATH and resolve only from node_modules folders next to the importing file.
   if [[ -f "$1/app/package-lock.json" ]]; then
-    (cd "$1/app" && npm ci --omit=dev --no-audit --no-fund >&2) && { echo "$1/app/node_modules"; return; }
+    (cd "$1/app" && npm ci --omit=dev --no-audit --no-fund --ignore-scripts --legacy-peer-deps >&2) && { echo "$1/app/node_modules"; return; }
     log "npm ci for the release failed; falling back to an app slot's node_modules"
     rm -rf "$1/app/node_modules"
   fi
@@ -404,7 +479,7 @@ slot_start() {
   # The subshell drops the release lock's fd, so the slot process never holds the lock after this run ends.
   ( if [[ -n "${LOCK_FD:-}" ]]; then exec {LOCK_FD}>&-; fi
     cd "${dir}" || exit 1
-    PORT="${port}" APPENDO_SLOT="$1" APPENDO_PRODUCT="${PRODUCT}" APPENDO_INSTANCE="${PRODUCT}-prod" NODE_ENV=production APPENDO_DEPLOY_COPY_ONLY=1 \
+    APPENDO_LISTEN_HOST="${APPENDO_LISTEN_HOST:-127.0.0.1}" PORT="${port}" APPENDO_SLOT="$1" APPENDO_PRODUCT="${PRODUCT}" APPENDO_INSTANCE="${PRODUCT}-prod" NODE_ENV=production APPENDO_DEPLOY_COPY_ONLY=1 \
       nohup "${NODE_BIN}" dist/server.cjs </dev/null >>"${STATE}/slot-$1.log" 2>&1 & echo $! > "${STATE}/slot-$1.pid" )
 }
 slot_stop() {
@@ -447,6 +522,9 @@ do_app() {
   if [[ -z "${maintenance}" && -n "$(setup_missing)" ]]; then
     die "slots are not ready. Run: appendo server setup ${PRODUCT} prod, or release with --maintenance"
   fi
+  local outdated; outdated="$(unit_outdated)"
+  if [[ -n "${outdated}" ]]; then log "WARNING: ${outdated//$'\n'/; }. Run: appendo server setup ${PRODUCT} prod --apply"; fi
+  protect_secrets_env
   next="$( [[ -z "${cur}" ]] && echo a || other "${cur}")"; port="$(port_of "${next}")"
   log "deploying ${version} (${hash:0:12}) into slot ${next} (live: ${cur:-none})"
   slot_stop "${next}"
@@ -486,7 +564,7 @@ do_app() {
       log "node_modules: copied from slot ${cur}"
     elif [[ -f "${DEPLOY_ROOT}/slots/${next}/package-lock.json" ]]; then
       log "node_modules: running npm ci --omit=dev --prefer-offline"
-      (cd "${DEPLOY_ROOT}/slots/${next}" && npm ci --omit=dev --prefer-offline --no-audit --no-fund >&2)
+      (cd "${DEPLOY_ROOT}/slots/${next}" && npm ci --omit=dev --prefer-offline --no-audit --no-fund --ignore-scripts --legacy-peer-deps >&2)
       log "node_modules: npm ci done"
     fi
     [[ -n "${lock_new}" ]] && echo "${lock_new}" > "${DEPLOY_ROOT}/slots/${next}/.lock-hash"
@@ -547,6 +625,19 @@ cmd_status() {
   done
 }
 
+cmd_reset_second_factor() { # username — the live slot's own script; runs in an empty folder, so root leaves no files in the slot
+  local s slot tmp status=0; s="$(active_slot)"
+  [[ -n "${s}" ]] || die "no live slot"
+  slot="${DEPLOY_ROOT}/slots/${s}"
+  [[ -f "${slot}/dist/reset-second-factor.cjs" ]] || die "this release has no dist/reset-second-factor.cjs; deploy a newer one"
+  load_secrets_env
+  tmp="$(mktemp -d)"
+  ( cd "${tmp}" && NODE_ENV=production APPENDO_SETTINGS_PATH="${DEPLOY_ROOT}/persistent/settings.json" \
+      "${NODE_BIN}" "${slot}/dist/reset-second-factor.cjs" "$1" ) || status=$?
+  rm -rf "${tmp}"
+  return "${status}"
+}
+
 parse_common() { BY="${USER:-unknown}"; VIA="ssh"; CONTRACT=""; MAINT=""
   while [[ $# -gt 0 ]]; do case "$1" in
     --by) BY="$2"; shift 2;; --via) VIA="$2"; shift 2;; --contract) CONTRACT=1; shift;; --maintenance) MAINT=1; shift;; *) shift;;
@@ -557,8 +648,9 @@ case "${cmd}" in
   ping) echo "pong ${PRODUCT}";;
   setup-check) setup_missing;;
   setup) cmd_setup "${1:-}";;
+  print-unit) unit_text "${1:?slot}";;
   lock-status) for n in db app; do mkdir -p "${STATE}"; exec {f}>"${STATE}/${n}.lock"; if flock -n "${f}"; then echo "${n} free"; else echo "${n} busy"; fi; done;;
-  unpack) cmd_unpack "${1:?archive}";;
+  unpack) cmd_unpack "${1:?archive}" "${2:-}";;
   fetch-git) cmd_fetch_git "${1:?tag}";;
   db) rel="${1:?release dir}"; shift; parse_common "$@"; with_lock db do_db "${rel}" "${CONTRACT}" "${BY}" "${VIA}";;
   app) rel="${1:?release dir}"; shift; parse_common "$@"; with_lock app do_app "${rel}" "${MAINT}" "${BY}" "${VIA}";;
@@ -566,9 +658,10 @@ case "${cmd}" in
   slot-extras) if [[ -n "${2:-}" ]]; then copy_slot_dirs "$2" "${1:?slot dir}"; fi; apply_package_overlay "${1:?slot dir}"; install_links "${1}";;
   db-tasks) load_secrets_env; run_db_tasks "${1:?release dir}";;
   verify-applied) rel="${1:?release dir}"; db_runner "${rel}" verify;;
+  reset-second-factor) cmd_reset_second_factor "${1:?username}";;
   status) cmd_status;;
   logs) s="$(active_slot)"; n="${1:-200}"
         if [[ "${SERVICE_MANAGER}" == "systemd" ]]; then journalctl -u "$(unit_of "${s:-a}")" -n "${n}" --no-pager; else tail -n "${n}" "${STATE}/slot-${s:-a}.log"; fi;;
   ledger) tail -n "${1:-20}" "${LEDGER}" 2>/dev/null || true;;
-  *) sed -n '2,13p' "$0"; exit 2;;
+  *) sed -n '2,17p' "$0"; exit 2;;
 esac

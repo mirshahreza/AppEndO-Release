@@ -1,6 +1,7 @@
 import { BoundedCache, MAX_CACHED_ROUTE_MATCHES } from '../utils/boundedCache';
-import { BUILTIN_AUTHENTICATED_ACCESS_CONTROL, INITIAL_FUNCTIONS } from '../../shared/api/contracts/server-functions/initialFunctions';
+import { INITIAL_FUNCTIONS } from '../../shared/api/contracts/server-functions/initialFunctions';
 import {
+  DENIED_FUNCTION_ACCESS_CONTROL,
   isPublicFunctionAccessControl,
   normalizeFunctionAccessControl,
   parseFunctionAccessControl,
@@ -21,6 +22,8 @@ import {
 
 export type MergedBuiltinFunctionRecord = ServerFunctionItem & {
   routeKey: string;
+  /** False when neither the catalog nor the metadata file sets an access list: the route's own guard decides. */
+  accessControlDeclared?: boolean;
 };
 
 type BuiltinFunctionRouteMatch = {
@@ -67,12 +70,13 @@ const buildRouteKey = (method: string, routePath: string): string => (
 );
 
 export const mergeBuiltinFunctionDefaults = (
-  defaults: ServerFunctionItem,
+  defaults: Omit<ServerFunctionItem, 'accessControl'> & { accessControl?: FunctionAccessControl },
   override?: BuiltinFunctionMetadataOverride | null,
 ): MergedBuiltinFunctionRecord => {
-  const accessControl = override?.accessControl
-    ? normalizeFunctionAccessControl(parseFunctionAccessControl(override.accessControl))
-    : normalizeFunctionAccessControl(parseFunctionAccessControl(defaults.accessControl));
+  const declaredAccessControl = override?.accessControl ?? defaults.accessControl;
+  const accessControl = declaredAccessControl
+    ? normalizeFunctionAccessControl(parseFunctionAccessControl(declaredAccessControl))
+    : DENIED_FUNCTION_ACCESS_CONTROL;
 
   let metadataJson = defaults.metadataJson ?? null;
   if (override?.metadataJson === null) {
@@ -88,6 +92,7 @@ export const mergeBuiltinFunctionDefaults = (
   return {
     ...defaults,
     accessControl,
+    accessControlDeclared: Boolean(declaredAccessControl),
     hooks: override?.hooks !== undefined
       ? normalizeServerFunctionHooks(override.hooks)
       : normalizeServerFunctionHooks(defaults.hooks),
@@ -117,7 +122,7 @@ const curatedBuiltIns = INITIAL_FUNCTIONS
 
 const buildMetadataOnlyBuiltin = (
   metadata: NonNullable<ReturnType<typeof readBuiltinFunctionMetadata>>,
-): ServerFunctionItem => ({
+): Omit<ServerFunctionItem, 'accessControl'> => ({
   id: metadata.id,
   name: deriveSystemFunctionDisplayName(metadata.method, metadata.path),
   folder: metadata.path.split('/').filter(Boolean)[1] || 'system',
@@ -132,9 +137,6 @@ const buildMetadataOnlyBuiltin = (
   useGlobalConfig: true,
   enableLogs: metadata.enableLogs ?? true,
   isBuiltIn: true,
-  accessControl: metadata.accessControl
-    ? normalizeFunctionAccessControl(parseFunctionAccessControl(metadata.accessControl))
-    : normalizeFunctionAccessControl(BUILTIN_AUTHENTICATED_ACCESS_CONTROL),
 });
 
 const overridesById = (): Map<string, BuiltinFunctionMetadataOverride> => {

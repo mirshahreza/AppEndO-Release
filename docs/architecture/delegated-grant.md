@@ -60,6 +60,8 @@ Approval in a background task is described in `docs/standards/ai-mcp.md` §Appro
 
 The assistant only proposes. `propose_background_task` (`backgroundTaskTools.ts`) checks the operations and sends a `grant_proposal` event; the chat shows it as a card (`GrantProposalCard`) with the whole job, every operation, its fixed values and the end. **Allow and start** calls `POST /api/ai/my-grants`, which checks everything again as the signed-in user, saves the grant and adds the job (`grantedTasks.service.ts`). The proposal id becomes the task id, so one card starts one task. That route refuses any request of the assistant and is not an operation.
 
+The assistant wrote those instructions, so what its chat had read may speak through them (#327 P3). `grantedTasks.service.ts` asks the saved chat, never the browser: unless that chat is the user's own and has read nothing from outside, the task, and every run of a schedule, starts under the untrusted-content rule (`fromUntrustedChat`). What a task reads goes back to the chat that gets its answer (`chatUntrustedContent.ts`).
+
 A task runs once, so its grant ends after 7 days and is not renewed. Work with a schedule has a grant of 30 days that can be renewed; for one later time, until 7 days after it.
 
 | Route | Who | What |

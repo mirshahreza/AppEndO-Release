@@ -14,6 +14,7 @@ import {
 import type { EnqueueServerFunctionJobInput, JobStatus } from '../../domain/jobs/jobTypes';
 import { normalizeAgentRunRequest } from '../../../shared/api/contracts/ai/agentValidators';
 import { AiValidationError } from '../../../shared/api/contracts/ai/errors';
+import { mayCarryUntrustedContent } from '../ai/chatUntrustedContent';
 import type { AssistantAudienceScope } from '../../../shared/api/contracts/ai/assistantAudience';
 
 const parseStatusFilter = (raw: unknown): JobStatus[] | undefined => {
@@ -142,6 +143,9 @@ export class JobsService {
       ? (body as { title: string }).title.trim() || undefined
       : undefined;
 
+    // Without a saved chat, only the user's own words are known to come from the user.
+    const fromUntrustedChat = (request.sessionId || request.messages.some((message) => message.role !== 'user'))
+      && await mayCarryUntrustedContent(request.sessionId, actorUserId);
     const taskId = randomUUID();
     const attemptId = randomUUID();
 
@@ -166,6 +170,7 @@ export class JobsService {
         title,
         createdBy: actorUserId,
         ...(audience ? { audience } : {}),
+        ...(fromUntrustedChat ? { fromUntrustedChat } : {}),
       });
 
       return {

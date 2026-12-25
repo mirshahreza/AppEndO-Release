@@ -18,10 +18,8 @@ export async function ensureControlPlaneBootDataAndCaches(settingsPath: string):
   console.log('[AppEndO] Ensuring control-plane reference data…');
   await ensureControlPlaneInitialized(settingsPath, { ensureSchema: false });
   console.log('[AppEndO] Loading platform and application settings caches…');
-  await Promise.all([
-    ensureControlPlaneFeatureTables(settingsPath),
-    bootstrapPlatformSettingsCaches(settingsPath),
-  ]);
+  const tablesReady = ensureControlPlaneFeatureTables(settingsPath);
+  await Promise.all([tablesReady, bootstrapPlatformSettingsCaches(settingsPath, () => tablesReady)]);
 
   const prebuildCultureBundles = async (): Promise<void> => {
     try {

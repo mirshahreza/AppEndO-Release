@@ -1,7 +1,9 @@
+import { Op } from 'sequelize';
 import { fromDbDate, fromDbId, toDbBigint, toDbBigintOrNull } from '../../db/controlPlaneDbValues';
+import { incrementColumn } from '../../db/controlPlaneTableModel';
 import { getOtpChallengeModel } from '../users/userSequelizeModels';
 
-export type OtpPurpose = 'LOGIN' | 'VERIFY_EMAIL' | 'RESET_PASSWORD';
+export type OtpPurpose = 'LOGIN' | 'SECOND_FACTOR' | 'VERIFY_EMAIL' | 'RESET_PASSWORD' | 'CHANGE_EMAIL';
 
 export const deleteActiveOtpChallenges = async (userId: number, purpose: OtpPurpose) => {
   await getOtpChallengeModel().destroy({
@@ -48,11 +50,22 @@ export const findOtpChallengeById = async (challengeId: number) => {
   };
 };
 
-export const markOtpChallengeUsed = async (challengeId: number) => {
-  await getOtpChallengeModel().update(
-    { usedAt: new Date() },
-    { where: { id: toDbBigint(challengeId) } },
+/** Takes one try from the challenge. False when it is used or has no tries left. */
+export const countOtpAttempt = async (challengeId: number, maxAttempts: number): Promise<boolean> => {
+  const [count] = await getOtpChallengeModel().update(
+    { attemptCount: incrementColumn('attempt_count') as unknown as number },
+    { where: { id: toDbBigint(challengeId), usedAt: null, attemptCount: { [Op.lt]: maxAttempts } } },
   );
+  return count > 0;
+};
+
+/** False when another request used the challenge first. */
+export const markOtpChallengeUsed = async (challengeId: number): Promise<boolean> => {
+  const [count] = await getOtpChallengeModel().update(
+    { usedAt: new Date() },
+    { where: { id: toDbBigint(challengeId), usedAt: null } },
+  );
+  return count > 0;
 };
 
 export const findActiveOtpChallengeByHash = async (purpose: OtpPurpose, otpHash: string) => {

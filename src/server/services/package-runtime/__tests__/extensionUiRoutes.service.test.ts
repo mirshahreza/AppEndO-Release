@@ -127,6 +127,19 @@ describe('extensionUiRoutes.service', () => {
     expect(applied.routes[0]?.pageKey).toBe('hello-page');
   });
 
+  it('applies the roles of the new version on an update, and drops those it no longer names (#336)', async () => {
+    const rolesAfter = async (version: string, allowRoles?: string[]) => {
+      const manifest = buildManifest('demo-routes');
+      if (allowRoles) manifest.capabilities.ui_routes![0].allowRoles = allowRoles;
+      await applyExtensionUiRoutes('demo-routes', version, manifest, null);
+      await confirmExtensionUiRoutes('demo-routes', version, manifest, null);
+      return JSON.parse(fs.readFileSync(deploymentAppliedPath('demo-routes'), 'utf8')).routes[0].allowRoles;
+    };
+    expect(await rolesAfter('1.0.0', ['OLD_ROLE'])).toEqual(['OLD_ROLE']);
+    expect(await rolesAfter('1.1.0', ['NEW_ROLE'])).toEqual(['NEW_ROLE']);
+    expect(await rolesAfter('1.2.0')).toBeUndefined();
+  });
+
   it('adopts existing designer pages instead of conflicting or overlaying package routes', async () => {
     platformStore.pageModules.set('hello-page', '__core__');
     const conflicts = await collectExtensionUiRoutesConflicts('demo-routes', buildManifest('demo-routes'));

@@ -13,7 +13,7 @@ import {
   firePlatformEventAfterHook,
   PLATFORM_EVENT_USERS_ROLES_UPDATED,
 } from '../platformEventHooks';
-import { actorId } from './shared';
+import { actorId, assertActorMayManage } from './shared';
 import {
   emitUserRolesDiff,
   stripUserHistoryPayload,
@@ -36,6 +36,7 @@ export async function updateUserRoles(
   if (!existing) {
     throw new HttpError(404, 'User not found.');
   }
+  await assertActorMayManage(actor, userId, roles);
   const beforeRoles = await getUserRolesForRequest(userId);
 
   const validation = await validateRoles(roles);

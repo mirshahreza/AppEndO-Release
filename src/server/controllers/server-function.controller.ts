@@ -1,9 +1,9 @@
 import type { Request, Response } from 'express';
-import { isHttpError } from '../errors/HttpError';
 import { normalizeAuthRoles } from '../middleware/auth.middleware';
 import { getSessionContextForUser } from '../services/attributes/sessionContext.service';
 import type { EdgeDbQueryFn, ServerFunctionService } from '../services/server-function.service';
 import { asyncHandler } from '../utils/asyncHandler';
+import { sendHttpError } from '../utils/controllerHttp';
 
 export class ServerFunctionController {
   constructor(
@@ -34,16 +34,7 @@ export class ServerFunctionController {
       if (res.headersSent) {
         return true;
       }
-      if (isHttpError(error)) {
-        res.status(error.statusCode).json({
-          success: false,
-          error: error.message,
-          ...error.body,
-        });
-        return true;
-      }
-      const message = error instanceof Error ? error.message : 'Request failed.';
-      res.status(500).json({ success: false, error: message });
+      sendHttpError(res, error, 'Request failed.');
       return true;
     },
   });

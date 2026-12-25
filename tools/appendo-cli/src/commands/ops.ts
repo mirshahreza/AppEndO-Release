@@ -4,6 +4,7 @@ import path from 'node:path';
 import { buildArtifact, releaseChildEnv } from '../artifact';
 import { findBoundaryViolations, listSourceFiles } from '../boundaries';
 import { writeCheck, type CheckRecord } from '../checks';
+import { supplyChainSteps } from '../supplyChain';
 import { loadEnvironment } from '../environments';
 import { loadCatalog, requireProduct, validateCatalog } from '../products';
 import { formatSecretHits, scanStaged } from '../secretScan';
@@ -32,7 +33,8 @@ function lastGreenBatch(repo: string): string {
 }
 
 /**
- * appendo check: all six local CI checks (ci:local:full, incl. build and the SQL Server e2e) + product guards,
+ * appendo check: all six local CI checks (ci:local:full, incl. build and the SQL Server e2e) + product guards +
+ * production dependencies (npm audit, registry signatures, SBOM; an unreachable registry only warns),
  * recorded per commit for `release`. PRs run only the light tier, so this is where the heavy checks gate a release.
  * A commit that already passed a batch or full run on this machine is not run again.
  */
@@ -46,6 +48,7 @@ export async function checkCommand(args: Args): Promise<number> {
     console.log(`${g.ok ? 'ok  ' : 'FAIL'} ${g.name}${g.ok ? '' : `\n${g.detail}`}`);
   }
   if (args.flags['guards-only'] !== true) {
+    steps.push(...supplyChainSteps(repo, sha));
     if (lastGreenBatch(repo) === sha) {
       console.log(`ok   ci:local:full (already passed for ${sha.slice(0, 12)} on this machine)`);
       steps.push({ name: 'ci:local:full', ok: true });

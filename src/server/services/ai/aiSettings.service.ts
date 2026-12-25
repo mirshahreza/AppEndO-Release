@@ -34,6 +34,7 @@ import {
   mergeAiModel,
   mergeAiProvider,
   mergeMcpServer,
+  mergeMcpServerReview,
   mergeAiAgentSettings,
   mergeWebSearchSettings,
   mergeHttpSettings,
@@ -45,8 +46,16 @@ import {
   removeMcpServer,
   saveAiSettingsToFile,
 } from '../../db/aiSettingsStore';
-import { testMcpServerConnection } from './mcp/McpBridge';
-import { findPluginMcpServerOwner, listEffectivePublicMcpServers, listInstalledPluginMcpServers } from './mcp/packageMcpRegistry';
+import { readMcpToolDefinitions, testMcpServerConnection } from './mcp/McpBridge';
+import {
+  describeMcpToolsForReview,
+  hashMcpToolDefinition,
+  hashMcpToolList,
+  mcpServerFingerprint,
+  mcpServerReviewState,
+  parseMcpServerReviewPayload,
+} from './mcp/mcpServerReview';
+import { findPluginMcpServerOwner, listEffectivePublicMcpServers, listInstalledPluginMcpServers, resolveEffectiveMcpServers } from './mcp/packageMcpRegistry';
 import { validateMcpServerPolicyAtSave } from './mcp/mcpPolicy';
 import {
   assertMcpResourceInCatalog,
@@ -281,10 +290,14 @@ export class AiSettingsService {
 
   listMcpServers() {
     const settings = this.readSettings();
+    const states = new Map(resolveEffectiveMcpServers(settings.mcpServers).map((server) => (
+      [server.id, mcpServerReviewState(server, settings.mcp.serverReviews?.[server.id])]
+    )));
     return {
       body: {
         success: true as const,
-        mcpServers: listEffectivePublicMcpServers(settings.mcpServers),
+        mcpServers: listEffectivePublicMcpServers(settings.mcpServers)
+          .map((server) => ({ ...server, review: states.get(server.id) })),
       },
     };
   }
@@ -342,7 +355,7 @@ export class AiSettingsService {
     };
   }
 
-  async testMcpServer(serverId: string) {
+  private async requireMcpServer(serverId: string) {
     const settings = await hydrateAiSettingsSecrets(this.readSettings());
     const settingsServer = settings.mcpServers.find((item) => item.id === serverId);
     const pluginServer = listInstalledPluginMcpServers().find((item) => item.id === serverId);
@@ -350,6 +363,44 @@ export class AiSettingsService {
     if (!server) {
       throw new AiValidationError(`MCP server "${serverId}" was not found.`);
     }
+    return server;
+  }
+
+  /**
+   * #327 P4 — an administrator approves an external server in two steps. The first request echoes how
+   * the server starts, approves that and answers with its tools; the second echoes the hash of that
+   * list, so what is approved is what was shown.
+   */
+  async reviewMcpServer(serverId: string, payload: unknown) {
+    const task = parseMcpServerReviewPayload(payload);
+    const server = await this.requireMcpServer(serverId);
+    if (mcpServerFingerprint(server) !== task.fingerprint) {
+      throw new AiValidationError(`MCP server "${serverId}" changed. Refresh the list and review it again.`);
+    }
+    const known = this.readSettings().mcp.serverReviews?.[serverId];
+    const review = known?.fingerprint === task.fingerprint ? known : { fingerprint: task.fingerprint };
+    if (review !== known) await this.publishSettings(await mergeMcpServerReview(this.deps.settingsPath, serverId, review));
+
+    const tools = await readMcpToolDefinitions(server);
+    const toolsHash = hashMcpToolList(tools);
+    if (task.toolsHash === undefined) {
+      return { body: { success: true as const, approved: false, toolsHash, tools: describeMcpToolsForReview(tools, review) } };
+    }
+    if (task.toolsHash !== toolsHash) {
+      throw new AiValidationError(`The tools of MCP server "${serverId}" changed. Read them again before you approve.`);
+    }
+    const names = new Set(tools.map((tool) => tool.name));
+    const approved = {
+      fingerprint: task.fingerprint,
+      tools: Object.fromEntries(tools.map((tool) => [tool.name, hashMcpToolDefinition(tool)])),
+      readOnlyTools: task.readOnlyTools.filter((name) => names.has(name)),
+    };
+    await this.publishSettings(await mergeMcpServerReview(this.deps.settingsPath, serverId, approved));
+    return { body: { success: true as const, approved: true, toolsHash, tools: describeMcpToolsForReview(tools, approved) } };
+  }
+
+  async testMcpServer(serverId: string) {
+    const server = await this.requireMcpServer(serverId);
 
     const result = await testMcpServerConnection(server);
     return {

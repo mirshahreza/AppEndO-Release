@@ -90,11 +90,7 @@ vi.mock('../../../src/server/db/controlPlaneSequelize', () => ({
 }));
 
 vi.mock('../../../src/server/db/securitySettingsStore', () => ({
-  getSecuritySettingsFromRuntime: vi.fn(() => ({
-    accessTokenSecret: 'prod-access-secret',
-    refreshTokenSecret: 'prod-refresh-secret',
-  })),
-  saveSecuritySettings: vi.fn(),
+  loadSecuritySettings: vi.fn(async () => undefined),
 }));
 
 vi.mock('../../../src/server/config/authSecrets', () => ({
@@ -104,7 +100,6 @@ vi.mock('../../../src/server/config/authSecrets', () => ({
 vi.mock('../../../src/server/services/settings/platformSettingsCache', () => ({
   isPlatformSettingsCacheInitialized: vi.fn(() => true),
   initializePlatformSettingsCache: vi.fn(async () => undefined),
-  flushPlatformBlobWrites: vi.fn(async () => undefined),
 }));
 
 import { runDeployBootstrap } from '../../deploy/runDeployBootstrap';
@@ -184,7 +179,7 @@ async function installVerticalProductLine(existingSchema: boolean): Promise<stri
       password: 'secret',
       adminUsername: 'admin',
       adminEmail: 'admin@example.com',
-      adminPassword: 'secret',
+      adminPassword: 'first-boot-password',
       nodeEnv: 'production',
     },
     postInstall: false,

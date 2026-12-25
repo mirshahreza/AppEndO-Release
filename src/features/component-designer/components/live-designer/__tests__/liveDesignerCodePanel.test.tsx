@@ -7,6 +7,7 @@ import '@testing-library/jest-dom/vitest';
 import { LiveDesignerCodePanel } from '../LiveDesignerCodePanel';
 
 vi.mock('@monaco-editor/react', () => ({
+  loader: { config: () => undefined },
   default: ({ value }: { value: string }) => (
     <textarea aria-label="monaco-editor" value={value} readOnly />
   ),

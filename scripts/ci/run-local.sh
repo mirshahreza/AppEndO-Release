@@ -291,6 +291,7 @@ run_unit() {
   fi
   npm run test:ci:guards \
     && npm run test:ci -- --maxWorkers="${vitest_workers}" \
+    && npm run test:ci:security -- --maxWorkers="${vitest_workers}" \
     && { [ "${release_tests_on}" != "1" ] || npm run test:ci:release -- --maxWorkers="${vitest_workers}"; } \
     && env -u MSSQL_SA_PASSWORD npx tsx scripts/ci/control-plane-model-columns.ts \
     && node scripts/ci/check-operator-scripts.mjs

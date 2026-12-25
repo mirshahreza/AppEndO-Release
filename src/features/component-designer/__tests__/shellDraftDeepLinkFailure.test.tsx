@@ -32,6 +32,7 @@ vi.mock('@dnd-kit/utilities', () => ({
 }));
 
 vi.mock('@monaco-editor/react', () => ({
+  loader: { config: () => undefined },
   default: ({ value, onChange }: { value: string; onChange?: (value: string) => void }) => (
     <textarea aria-label="monaco-editor" value={value} onChange={(event) => onChange?.(event.target.value)} />
   ),

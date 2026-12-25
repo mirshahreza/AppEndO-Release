@@ -19,7 +19,7 @@ import {
   APP_TABLE_GRID_AUDIT_TEXT_CLASS,
   APP_TABLE_GRID_ACTOR_TEXT_CLASS,
 } from '../../shared/ui/surfaceClasses';
-import { Lock, LockOpen, LogIn, History, Pencil, Send, Shield, Tags, Trash2 } from 'lucide-react';
+import { Lock, LockOpen, LogIn, History, Pencil, Send, Shield, ShieldOff, Tags, Trash2 } from 'lucide-react';
 import { AppGridRowActions, type GridRowActionItem } from '../../shared/ui/AppGridRowActions';
 import {
   DEFAULT_GRID_MAX_VISIBLE_ACTIONS,
@@ -99,7 +99,7 @@ export function createUserCardRowActions(
     },
     {
       id: 'history',
-      label: 'History',
+      label: t('roles.list.history'),
       icon: <History className="h-3.5 w-3.5" />,
       intent: 'view',
       onClick: () => handlers.onOpenHistory(user),
@@ -131,6 +131,13 @@ export function createUserCardRowActions(
       icon: <ResetPasswordActionIcon />,
       intent: 'edit',
       onClick: () => handlers.onStartResetPassword(user),
+    },
+    {
+      id: 'reset-second-factor',
+      label: t('users.secondFactor.reset'),
+      icon: <ShieldOff className="h-3.5 w-3.5" />,
+      intent: 'edit',
+      onClick: () => handlers.onStartResetSecondFactor(user),
     },
     {
       id: 'delete',
@@ -190,7 +197,7 @@ function createUserTableIconActions(
     ...sendMessage,
     {
       id: 'history',
-      label: 'History',
+      label: t('roles.list.history'),
       icon: <History className="h-3.5 w-3.5" />,
       intent: 'view',
       onClick: () => handlers.onOpenHistory(user),
@@ -222,6 +229,13 @@ function createUserTableIconActions(
       icon: <ResetPasswordActionIcon />,
       intent: 'edit',
       onClick: () => handlers.onStartResetPassword(user),
+    },
+    {
+      id: 'reset-second-factor',
+      label: t('users.secondFactor.reset'),
+      icon: <ShieldOff className="h-3.5 w-3.5" />,
+      intent: 'edit',
+      onClick: () => handlers.onStartResetSecondFactor(user),
     },
     {
       id: 'delete',
@@ -630,6 +644,7 @@ export const USER_GRID_QUERY_COLUMNS: ReadonlyArray<AppTableGridColumnDef<UserRe
     onEditFunctionAccess: noopUserGridCell,
     onStartChangePassword: noopUserGridCell,
     onStartResetPassword: noopUserGridCell,
+    onStartResetSecondFactor: noopUserGridCell,
     onToggleLocked: noopUserGridCell,
     onLoginAs: noopUserGridCell,
     onRequestDelete: noopUserGridCell,

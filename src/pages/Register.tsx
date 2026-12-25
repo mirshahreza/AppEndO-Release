@@ -9,6 +9,7 @@ import { apiPost } from '../shared/api/client';
 import { useAuthPublicConfig } from '../shared/lib/authPublicConfig';
 import { useOptionalCultureT } from '../core/culture/CultureContext';
 import { authPublicKey } from '../core/culture/translations/cultureKeyHelpers';
+import { serverErrorText } from '../shared/lib/serverErrorText';
 
 export const Register: React.FC = () => {
   const t = useOptionalCultureT();
@@ -33,7 +34,7 @@ export const Register: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const { data, response } = await apiPost<{ success?: boolean; message?: string; error?: string }>(
+      const { data, response } = await apiPost<{ success?: boolean; message?: string; error?: string; errorKey?: string }>(
         '/api/auth/register',
         { email, username, password, firstName, lastName, termsAccepted },
       );
@@ -44,7 +45,7 @@ export const Register: React.FC = () => {
         return;
       }
 
-      setError(data.error || t(authPublicKey('registrationFailed')));
+      setError(serverErrorText(data, t) || t(authPublicKey('registrationFailed')));
     } catch {
       setError(t(authPublicKey('registrationFailedRetry')));
     } finally {

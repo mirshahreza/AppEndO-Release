@@ -1,6 +1,6 @@
-import { buildPlatformSettingsExportPayload } from './platformSettingsCache';
 import { readRuntimeSettings, writeSettingsObject, readSettingsObject } from '../../config/settingsFile';
-import { getSecuritySettings, saveSecuritySettingsAsync } from '../../db/securitySettingsStore';
+import { getAuthSecrets, JWT_SECRET_MIN_LENGTH } from '../../config/authSecrets';
+import { saveSecuritySettingsAsync } from '../../db/securitySettingsStore';
 import { HttpError } from '../../errors/HttpError';
 import { readConfiguredRootRedirect, type RootRedirectSource } from '../../http/rootRedirect';
 import type { ActorContext } from '../../types/requestContext';
@@ -84,58 +84,35 @@ function applyRootRedirectPatch(runtime: { rootRedirect?: string }, raw: unknown
   runtime.rootRedirect = sanitized;
 }
 
-export const readPlatformSecuritySettings = (settingsPath: string) => {
-  const security = getSecuritySettings(settingsPath);
+export const readPlatformSecuritySettings = () => {
+  const secrets = getAuthSecrets();
   return {
-    hasAccessTokenSecret: Boolean(security.accessTokenSecret),
-    hasRefreshTokenSecret: Boolean(security.refreshTokenSecret),
-    accessTokenSecretPreview: security.accessTokenSecret.slice(0, 4) + '…',
-    refreshTokenSecretPreview: security.refreshTokenSecret.slice(0, 4) + '…',
+    hasAccessTokenSecret: Boolean(secrets.accessTokenSecret),
+    hasRefreshTokenSecret: Boolean(secrets.refreshTokenSecret),
   };
 };
 
+/** Rotates the session signing secrets: everyone has to sign in again. */
 export const updatePlatformSecuritySettings = async (
-  settingsPath: string,
-  payload: { accessTokenSecret?: string; refreshTokenSecret?: string },
+  payload: { accessTokenSecret?: unknown; refreshTokenSecret?: unknown },
   actor: ActorContext | null,
 ) => {
-  const current = getSecuritySettings(settingsPath);
-  const next = {
-    accessTokenSecret: payload.accessTokenSecret?.trim() || current.accessTokenSecret,
-    refreshTokenSecret: payload.refreshTokenSecret?.trim() || current.refreshTokenSecret,
-  };
-  await saveSecuritySettingsAsync(next, actor?.userId ?? null);
-  return readPlatformSecuritySettings(settingsPath);
-};
-
-const exportPlatformSettings = () => ({
-  version: 1 as const,
-  exportedAt: new Date().toISOString(),
-  platform: buildPlatformSettingsExportPayload(),
-});
-
-const importPlatformSettings = async (
-  payload: { platform?: Record<string, unknown> },
-  actor: ActorContext | null,
-): Promise<{ imported: string[] }> => {
-  const { replaceCachedPlatformBlob } = await import('./platformSettingsCache');
-  const imported: string[] = [];
-  const platform = payload.platform;
-  if (!platform || typeof platform !== 'object') {
-    return { imported };
-  }
-
-  for (const [key, value] of Object.entries(platform)) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      continue;
+  const current = getAuthSecrets();
+  const read = (value: unknown, fallback: string): string => {
+    const secret = typeof value === 'string' ? value.trim() : '';
+    if (!secret) return fallback;
+    if (secret.length < JWT_SECRET_MIN_LENGTH) {
+      throw new HttpError(400, `A session secret must be at least ${JWT_SECRET_MIN_LENGTH} characters.`);
     }
-    await replaceCachedPlatformBlob(
-      key as import('../../../shared/api/contracts/settings/scopes').PlatformBlobSectionKey,
-      value as Record<string, unknown>,
-      actor?.userId ?? null,
-    );
-    imported.push(key);
+    return secret;
+  };
+  const next = {
+    accessTokenSecret: read(payload.accessTokenSecret, current.accessTokenSecret),
+    refreshTokenSecret: read(payload.refreshTokenSecret, current.refreshTokenSecret),
+  };
+  if (next.accessTokenSecret === next.refreshTokenSecret) {
+    throw new HttpError(400, 'The two session secrets must be different.');
   }
-
-  return { imported };
+  await saveSecuritySettingsAsync(next, actor?.userId ?? null);
+  return readPlatformSecuritySettings();
 };

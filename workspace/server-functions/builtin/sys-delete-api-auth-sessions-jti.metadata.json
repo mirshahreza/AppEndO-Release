@@ -13,9 +13,7 @@
     "allowRoles": [
       "DEVELOPER"
     ],
-    "allowUsers": [
-      "mahsa.shirazi@append.os"
-    ],
+    "allowUsers": [],
     "denyRoles": [],
     "denyUsers": []
   }

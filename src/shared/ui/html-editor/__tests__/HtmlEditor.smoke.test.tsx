@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { HtmlEditor } from '../HtmlEditor';
 
 vi.mock('@monaco-editor/react', () => ({
+  loader: { config: () => undefined },
   default: () => <div data-testid="monaco-mock">monaco</div>,
 }));
 

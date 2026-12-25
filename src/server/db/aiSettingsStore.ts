@@ -29,6 +29,7 @@ import type {
   AiHttpSettings,
   AiMcpInboundHostSettings,
   AiMcpServerConfig,
+  AiMcpServerReview,
   AiModelEntry,
   AiProviderConfig,
   AiProviderKind,
@@ -420,6 +421,18 @@ export const mergeDefaultCapabilityPackIds = async (
       ...current.mcp,
       defaultCapabilityPackIds,
     },
+  });
+};
+
+export const mergeMcpServerReview = async (
+  settingsPath: string,
+  serverId: string,
+  review: AiMcpServerReview,
+): Promise<AiSettings> => {
+  const current = getAiSettings(settingsPath);
+  return persistAiSettings(settingsPath, {
+    ...current,
+    mcp: { ...current.mcp, serverReviews: { ...(current.mcp.serverReviews ?? {}), [serverId]: review } },
   });
 };
 

@@ -84,6 +84,14 @@ describe('sendHttpChannel', () => {
     expect(result).toMatchObject({ ok: false, status: 500, responseSnippet: 'boom' });
   });
 
+  it('stops reading an endless response', async () => {
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({ pull: (stream) => { sent += 1; stream.enqueue(new Uint8Array(100_000).fill(120)); } });
+    const result = await sendHttpChannel(channel(), message, secrets, { force: true, fetchImpl: async () => new Response(endless) });
+    expect(result.ok).toBe(true);
+    expect(sent).toBeLessThan(10);
+  });
+
   it('refuses a private address', async () => {
     const fetchImpl = respond(200, '');
     const result = await sendHttpChannel(channel({ urlTemplate: 'http://127.0.0.1/send' }), message, secrets, { force: true, fetchImpl });

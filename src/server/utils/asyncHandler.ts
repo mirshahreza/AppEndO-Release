@@ -1,4 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
+import { sendUnexpectedError } from './controllerHttp';
 
 type AsyncRequestHandler = (
   req: Request,
@@ -52,8 +53,7 @@ const reportRequestError = (
     // Some mounts call the wrapper as (req, res) only. Throwing "next is not a function"
     // from this async callback is an unhandled rejection and kills the process.
     if (!res.headersSent) {
-      const message = error instanceof Error && error.message ? error.message : fallbackMessage;
-      res.status(500).json({ success: false, error: message || fallbackMessage });
+      sendUnexpectedError(res, error, fallbackMessage);
     }
   } catch (forwardError) {
     console.error('[asyncHandler] Failed to report request error:', forwardError);

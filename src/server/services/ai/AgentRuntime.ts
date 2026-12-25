@@ -8,6 +8,7 @@ import type { AiMcpServerConfig } from '../../../shared/api/contracts/ai/types';
 import type { McpAccessContextSnapshot } from '../../../shared/api/contracts/ai/mcpAccess';
 import { insertAgentTraces } from '../../domain/ai/agentTraceRepository';
 import { updateChatSessionContextHistorySummary } from '../../domain/ai/chatHistoryRepository';
+import { withChatUntrustedContent } from './chatUntrustedContent';
 import { registerBuiltinCapabilityPacks } from './mcp/builtin';
 import { registerMcpTools, type McpRegistrationWarning } from './mcp/mcpToolAdapter';
 import { buildEngineeringPipelineStreamEvent } from '../../../shared/api/contracts/endo/engineeringPipeline.types';
@@ -350,7 +351,7 @@ class AgentRuntime {
       ? await fetchPlanIssue(request.planIssueNumber)
       : null;
 
-    const result = await aiManager.processAgentRun({
+    const result = await withChatUntrustedContent(request.sessionId, actorUserId, () => aiManager.processAgentRun({
       messages,
       actorUserId,
       mode: request.mode as AgentMode,
@@ -393,7 +394,7 @@ class AgentRuntime {
         });
       },
       onEvent,
-    });
+    }));
 
     if (routing.useEngineeringPipeline && result.changeSets?.length) {
       const reversePlan = buildSemanticPlanFromChangeSets({

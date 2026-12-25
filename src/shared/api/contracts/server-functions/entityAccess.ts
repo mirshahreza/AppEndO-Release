@@ -91,10 +91,8 @@ export const buildUserAccessEntityKeys = (
   return keys;
 };
 
-export const resolvePrimaryUserAccessEntityKey = (
-  userId: number,
-  email?: string | null,
-): string => (email?.trim() || String(userId)).trim();
+/** Lists store the user id: an email entry never opens a function (see `accessControl.ts`). */
+export const resolvePrimaryUserAccessEntityKey = (userId: number): string => String(userId);
 
 export const buildRoleAccessEntityKey = (roleName: string): string => (
   roleName.trim().toUpperCase()
@@ -136,7 +134,9 @@ export const entityInAccessList = (
   const list = normalized[listFieldFor(kind, tone)];
 
   if (kind === 'user') {
-    return entityMatchesUserKeys(entityKeys, list);
+    // Same rule as the check itself: an allow entry counts by user id only.
+    const keys = tone === 'allow' ? entityKeys.filter((key) => /^\d+$/.test(key.trim())) : entityKeys;
+    return entityMatchesUserKeys(keys, list);
   }
 
   const roleKey = entityKeys[0]?.trim().toUpperCase();
@@ -174,17 +174,22 @@ export const applyEntityAccessSelection = (
   let oppositeList = [...normalized[oppositeField]];
 
   if (selected) {
-    if (primaryKey && !targetList.some((entry) => matchesEntry(entry))) {
-      targetList.push(primaryKey);
+    if (primaryKey && !targetList.includes(primaryKey)) {
+      targetList = [...targetList.filter((entry) => !matchesEntry(entry)), primaryKey];
     }
     oppositeList = oppositeList.filter((entry) => !matchesEntry(entry));
   } else {
     targetList = targetList.filter((entry) => !matchesEntry(entry));
   }
 
+  // Only an allow entry closes an open function. A deny, or clearing an entry, keeps it open to the
+  // others: 'specific' with no allow entry would shut everyone out.
+  const closes = tone === 'allow' && selected;
+  const accessMode = closes || normalized.accessMode === 'specific' ? 'specific' : 'authenticated';
+
   const next: FunctionAccessControl = {
     ...normalized,
-    accessMode: 'specific',
+    accessMode,
     [targetField]: targetList,
     [oppositeField]: oppositeList,
   };

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, apiGet, apiPost } from '../client';
+import { ApiError, apiRequest, type ApiMutationResponse } from '../client';
 import type {
   InstallAdminPayload,
   InstallCachePayload,
@@ -9,10 +9,27 @@ import type {
   InstallRedisPayload,
   InstallStatusResponse,
 } from '../contracts/install/types';
+import { INSTALL_SETUP_TOKEN_HEADER } from '../contracts/install/types';
 
 export const installQueryKeys = {
   all: ['install'] as const,
   status: () => [...installQueryKeys.all, 'status'] as const,
+};
+
+/** In memory only: a reload asks again. */
+let setupToken = '';
+
+export const setInstallSetupToken = (value: string): void => {
+  setupToken = value.trim();
+};
+
+const setupTokenHeaders = (): Record<string, string> => (
+  setupToken ? { [INSTALL_SETUP_TOKEN_HEADER]: setupToken } : {}
+);
+
+export const fetchInstallStatus = async (): Promise<InstallStatusResponse> => {
+  const { data } = await apiRequest<InstallStatusResponse>('/api/install/status', { headers: setupTokenHeaders() });
+  return data;
 };
 
 type InstallApiPayload = Record<string, unknown> & {
@@ -57,12 +74,18 @@ const assertInstallApiSuccess = <T extends InstallApiPayload>(
   return data;
 };
 
+const sendInstall = <T,>(path: string, body: unknown) => apiRequest<T>(path, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...setupTokenHeaders() },
+  body: JSON.stringify(body),
+});
+
 const postInstall = async <T extends InstallApiPayload>(
   path: string,
   body: unknown,
   fallback: string,
 ): Promise<T> => {
-  const { data, response } = await apiPost<T>(path, body);
+  const { data, response } = await sendInstall<T>(path, body);
   return assertInstallApiSuccess(response, data, fallback);
 };
 
@@ -89,8 +112,7 @@ export function useInstallStatusQuery(enabled = true) {
       } catch {
         // Boot can fail before install is reachable; fall through to the dedicated endpoint.
       }
-      const { data } = await apiGet<InstallStatusResponse>('/api/install/status');
-      return data;
+      return fetchInstallStatus();
     },
     enabled,
     staleTime: Infinity,
@@ -101,7 +123,7 @@ export function useInstallStatusQuery(enabled = true) {
 export function useInstallTestDatabaseMutation() {
   return useMutation({
     mutationFn: async (payload: InstallDatabasePayload) => {
-      const { data, response } = await apiPost('/api/install/database/test', payload);
+      const { data, response } = await sendInstall<ApiMutationResponse>('/api/install/database/test', payload);
       if (!response.ok) {
         throw new ApiError(
           getInstallApiErrorMessage(response, data, 'Database connection failed.'),

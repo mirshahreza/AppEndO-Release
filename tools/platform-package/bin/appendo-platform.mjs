@@ -250,6 +250,9 @@ function refuseUnpackedFields(repo) {
   for (const item of [...(repo.serverModules ?? []), ...(repo.uiPages ?? [])]) {
     if (item.bundleNpm) left.push(`${item.pageKey ?? item.id}.bundleNpm`);
     if (item.surface === 'personal') left.push(`${item.pageKey}.surface personal`);
+    if (item.surface === 'public' && item.allowRoles !== undefined) {
+      throw new Error(`${item.pageKey}: allowRoles is only for studio pages; a public page is not limited by role.`);
+    }
   }
   if (left.length > 0) {
     throw new Error(`appendo-platform pack does not ship ${left.map((field) => `"${field}"`).join(', ')} from appendo.package.json. Remove it, or pack with "npm run package:pack" in the platform repository.`);
@@ -258,8 +261,9 @@ function refuseUnpackedFields(repo) {
 
 /** The check install runs on the manifest, the operations' descriptions and the agents, bundled by the release. */
 async function checkPackageContent(manifest, files) {
-  const { api_catalog: catalog, agents, agent_skills: skills, agent_events: events } = manifest.capabilities;
-  if (!catalog && !agents && !skills && !events) return;
+  const { api_catalog: catalog, agents, agent_skills: skills, agent_events: events, ui_routes: routes } = manifest.capabilities;
+  const opensPages = (routes ?? []).some((route) => route.allowRoles !== undefined);
+  if (!catalog && !agents && !skills && !events && !opensPages) return;
   const file = path.join(platformRoot, 'bin/content-check.mjs');
   if (!fs.existsSync(file)) throw new Error('This @appendo/platform has no content check. Take a newer release.');
   const { packageContentProblems } = await import(pathToFileURL(file).href);
@@ -312,7 +316,12 @@ async function packPackage(packageDir) {
   const uiRoutes = (repo.uiPages ?? []).filter((page) => page.entry && page.pageKey).map((page) => {
     const entry = `ui/${page.pageKey}.js`;
     add(entry, fs.readFileSync(path.join(buildDir, 'ui', `${page.pageKey}.js`)));
-    return { pageKey: page.pageKey, entry, suggestedRoutePattern: `packages/${repo.id}/${page.route ?? page.pageKey}` };
+    return {
+      pageKey: page.pageKey,
+      entry,
+      suggestedRoutePattern: `packages/${repo.id}/${page.route ?? page.pageKey}`,
+      ...(page.allowRoles !== undefined ? { allowRoles: page.allowRoles } : {}),
+    };
   });
   // Pages a signed-out visitor may load: uiPages marked surface 'public' (as in the platform's own package
   // pack), plus any key listed in publicUiModules. Each must name a UI page or the client boot module.
@@ -557,6 +566,18 @@ function db(argv) {
   console.log('db: done');
 }
 
+/** Removes two-step sign-in from an account: for the last administrator, without the phone and the recovery codes. */
+function resetSecondFactor(argv) {
+  const username = argv[1];
+  if (!username || username.startsWith('-')) throw new Error('Usage: appendo-platform reset-second-factor <username> [--settings <settings.json>]');
+  const settings = path.resolve(readFlag(argv, '--settings') ?? 'settings.json');
+  if (!fs.existsSync(settings)) throw new Error(`${settings} does not exist. Pass --settings <settings.json>.`);
+  const script = path.join(platformRoot, 'dist', 'reset-second-factor.cjs');
+  if (!fs.existsSync(script)) throw new Error('This @appendo/platform has no dist/reset-second-factor.cjs. Take a newer release.');
+  const env = { ...process.env, APPENDO_SETTINGS_PATH: settings };
+  process.exitCode = spawnSync(process.execPath, [script, username], { stdio: 'inherit', env }).status ?? 1;
+}
+
 const argv = process.argv.slice(2);
 const command = argv[0];
 const packageDir = path.resolve(readFlag(argv, '--package') ?? '.');
@@ -573,9 +594,11 @@ if (command === 'check-platform-update' || command === 'update-platform') {
   }
   const version = readFlag(argv, '--version') ?? report.latest;
   const before = update.readPinnedPlatform(pkg)?.version ?? 'unset';
+  const integrity = await update.verifyPlatformTarball(version, { token: tokenEnv ? process.env[tokenEnv] : undefined });
   update.writePackageJson(file, update.applyPlatformDependency(pkg, version));
   console.log(`updated @appendo/platform ${before} -> ${version}`);
   update.npmInstall(packageDir);
+  update.assertInstalledIntegrity(packageDir, integrity);
   // The kit belongs to the version just installed, not to this (older) running copy.
   const installed = path.join(packageDir, 'node_modules/@appendo/platform');
   if (fs.existsSync(path.join(installed, 'agent-kit/kit.json'))) {
@@ -614,12 +637,19 @@ if (command === 'check-platform-update' || command === 'update-platform') {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   }
+} else if (command === 'reset-second-factor') {
+  try {
+    resetSecondFactor(argv);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
 } else if (command === 'dev') {
   dev(packageDir).catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   });
 } else {
-  console.error('Usage: appendo-platform <build|pack|ui-check|dev|db|check-platform-update|update-platform|sync-agent-kit> [--package <dir>] [--settings <settings.json>] [--version X.Y.Z]');
+  console.error('Usage: appendo-platform <build|pack|ui-check|dev|db|reset-second-factor|check-platform-update|update-platform|sync-agent-kit> [--package <dir>] [--settings <settings.json>] [--version X.Y.Z]');
   process.exit(1);
 }

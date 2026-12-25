@@ -23,7 +23,7 @@
  */
 import { SETTINGS_PATH } from '../../../src/server/config/settingsFile';
 import { rotateDefaultDataSourcePasswordCipher } from '../../../src/server/config/dataSourceSecrets';
-import { applySecuritySettingsFromPlatformCache } from '../../../src/server/db/securitySettingsStore';
+import { loadSecuritySettings } from '../../../src/server/db/securitySettingsStore';
 import { closeControlPlaneSequelize, getControlPlaneSequelize } from '../../../src/server/db/controlPlaneSequelize';
 import { ensureCredentialVaultTable } from '../../../src/server/domain/security/credentialVault/credentialVaultSequelizeModel';
 import { rotateDbVaultSecrets } from '../../../src/server/domain/security/credentialVault/credentialVault';
@@ -43,7 +43,7 @@ const printResult = (label: string, result: WalkerResult): void => {
 
 const main = async (): Promise<void> => {
   try {
-    applySecuritySettingsFromPlatformCache(SETTINGS_PATH);
+    await loadSecuritySettings(SETTINGS_PATH);
   } catch {
     // JWT-derived vault key still works from getAuthSecrets() defaults.
   }

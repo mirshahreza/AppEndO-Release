@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -116,7 +117,7 @@ describe('extensionPlatformCapabilities.service', () => {
           version,
           artifactPath: `artifacts/${packageId}/${version}.zip`,
           manifestPath: `manifests/${packageId}/${version}.manifest.json`,
-          artifactSha256: 'a'.repeat(64),
+          artifactSha256: createHash('sha256').update(fs.readFileSync(path.join(packageDirs.artifacts, packageId, `${version}.zip`))).digest('hex'),
           requiredAppVersion: '1.0.0',
         }],
       }],
@@ -199,7 +200,7 @@ describe('extensionPlatformCapabilities.service', () => {
           version,
           artifactPath: `artifacts/${packageId}/${version}.zip`,
           manifestPath: `manifests/${packageId}/${version}.manifest.json`,
-          artifactSha256: 'a'.repeat(64),
+          artifactSha256: createHash('sha256').update(fs.readFileSync(path.join(packageDirs.artifacts, packageId, `${version}.zip`))).digest('hex'),
           requiredAppVersion: '1.0.0',
         }],
       }],

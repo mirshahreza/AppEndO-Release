@@ -22,6 +22,8 @@ import { executeFetchUrl } from '../builtin/webTools';
 import { executeHttpRequest } from '../builtin/httpTools';
 import { DEFAULT_AI_HTTP_SETTINGS, DEFAULT_AI_WEB_SEARCH_SETTINGS } from '../../../../../shared/api/contracts/ai/constants';
 import { registerMcpTools } from '../mcpToolAdapter';
+import { mcpServerFingerprint } from '../mcpServerReview';
+import { aiManager } from '../../../../../core/ai/AiManager';
 import { listMcpToolDescriptors } from '../McpBridge';
 
 vi.mock('../McpBridge', async (importOriginal) => {
@@ -128,18 +130,26 @@ describe('M2g Manual QA smoke', () => {
         toolName: 'echo',
         description: 'Echo',
         inputSchema: { type: 'object', properties: {} },
+        definitionHash: 'hash-1',
       }]);
+      const demoServer = {
+        id: 'demo-server',
+        label: 'Demo MCP',
+        enabled: true,
+        transport: 'sse' as const,
+        url: 'https://example.com/mcp',
+      };
+      vi.spyOn(aiManager, 'getSettings').mockReturnValue({
+        mcp: {
+          stdioAllowlist: [],
+          serverReviews: { 'demo-server': { fingerprint: mcpServerFingerprint(demoServer), tools: { echo: 'hash-1' } } },
+        },
+      } as never);
 
       const registry = new ToolRegistry({ mode: 'agent', allowedGroups: ['read', 'search', 'standards'] });
       const result = await registerMcpTools(
         registry,
-        [{
-          id: 'demo-server',
-          label: 'Demo MCP',
-          enabled: true,
-          transport: 'sse',
-          url: 'https://example.com/mcp',
-        }],
+        [demoServer],
         ['demo-server'],
       );
 

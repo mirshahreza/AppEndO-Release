@@ -32,6 +32,23 @@ Login, refresh, logout, and OAuth callback all use the same cookie builder, so s
 
 The browser install wizard (`POST /api/install/*`) stays **blocked** in production unless `APPENDO_ALLOW_HTTP_INSTALL=1` or `APPENDO_LOCAL_PROD_PUBLISH=1`.
 
-**`GET /api/install/status`** is always available so the login page and `InstallGate` can read whether setup is complete. In production that response is **sanitized**: it returns `success`, `apiVersion`, and `install.pending` / `install.completed` only — no database host, SMTP draft, or other secrets.
+When it is open, every setup request needs the **setup token** that the server prints in its console at start (`[AppEndO] Setup token: …`); `/install` asks for it on the first step. The token is made anew at every start. Outside production, a browser on the server itself needs no token; one that comes through a proxy or from another machine does.
+
+**`GET /api/install/status`** is always available so the login page and `InstallGate` can read whether setup is complete. In production that response is **sanitized**: it returns `success`, `apiVersion`, and `install.pending` / `install.completed` only — no database host, SMTP draft, or other secrets. A caller who still has to show the setup token gets the same short answer, with `setupTokenRequired`.
 
 For first-time server setup in production, use `npm run deploy:bootstrap` (see [private-vertical-github-pull.md](./private-vertical-github-pull.md)).
+
+## Content-Security-Policy rollout
+
+Every response enforces a small policy (`object-src 'none'; base-uri 'self'; frame-ancestors 'self'`). The full policy for
+client pages is sent as `Content-Security-Policy-Report-Only` first. Violations arrive at `POST /api/csp-report` and are
+logged as `CspReport` (directive, blocked origin and page path only).
+
+When the log stays quiet, enforce it in `settings.json`:
+
+```json
+{ "securityHeaders": { "csp": "enforce" } }
+```
+
+`"report-only"` is the default. No value turns the policy off. The full policy still allows `'unsafe-eval'`: the
+spreadsheet widget (FortuneSheet) builds functions from text. Designer expressions no longer need it.

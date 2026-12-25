@@ -5,11 +5,18 @@ type OAuthPendingSession = {
   state: string;
   codeVerifier: string;
   redirectUri: string;
+  browserKeyHash: Buffer;
+  /** Page of this application to open after the sign-in. */
+  returnTo: string;
   expiresAt: number;
 };
 
 const pendingSessions = new Map<string, OAuthPendingSession>();
-const SESSION_TTL_MS = 10 * 60 * 1000;
+export const OAUTH_SESSION_TTL_SECONDS = 10 * 60;
+const SESSION_TTL_MS = OAUTH_SESSION_TTL_SECONDS * 1000;
+const MAX_PENDING_SESSIONS = 10_000;
+
+const sha256 = (value: string): Buffer => crypto.createHash('sha256').update(value).digest();
 
 const toBase64Url = (buffer: Buffer): string => (
   buffer
@@ -34,14 +41,26 @@ const purgeExpiredOAuthSessions = (): void => {
   }
 };
 
+/** Only a path of this application, so a link cannot send the signed-in person to another site. */
+const toLocalPath = (value: string | undefined): string => (
+  value && value.length <= 2048 && /^\/(?![/\\])[\x21-\x5b\x5d-\x7e]*$/.test(value) ? value : '/'
+);
+
 export const createOAuthSession = (input: {
   providerId: string;
   redirectUri: string;
-}): { sessionId: string; state: string; codeVerifier: string; codeChallenge: string } => {
+  returnTo?: string;
+}): { sessionId: string; state: string; browserKey: string; codeVerifier: string; codeChallenge: string } => {
   purgeExpiredOAuthSessions();
+  // The start address is public, so the store is bounded: the oldest sign-in gives way.
+  if (pendingSessions.size >= MAX_PENDING_SESSIONS) {
+    const oldest = pendingSessions.keys().next().value;
+    if (oldest !== undefined) pendingSessions.delete(oldest);
+  }
 
   const sessionId = toBase64Url(crypto.randomBytes(16));
   const state = toBase64Url(crypto.randomBytes(16));
+  const browserKey = toBase64Url(crypto.randomBytes(32));
   const codeVerifier = createCodeVerifier();
   const codeChallenge = createCodeChallenge(codeVerifier);
 
@@ -50,16 +69,23 @@ export const createOAuthSession = (input: {
     state,
     codeVerifier,
     redirectUri: input.redirectUri,
+    browserKeyHash: sha256(browserKey),
+    returnTo: toLocalPath(input.returnTo),
     expiresAt: Date.now() + SESSION_TTL_MS,
   });
 
-  return { sessionId, state, codeVerifier, codeChallenge };
+  return { sessionId, state, browserKey, codeVerifier, codeChallenge };
 };
 
+/**
+ * `browserKey` is the cookie set when this browser started the sign-in (#327, L7). Without it a stranger could
+ * send someone a finished callback link and sign them in to the stranger's account.
+ */
 export const consumeOAuthSession = (
   sessionId: string,
   state: string,
   providerId: string,
+  browserKey: string,
 ): OAuthPendingSession => {
   purgeExpiredOAuthSessions();
 
@@ -70,6 +96,9 @@ export const consumeOAuthSession = (
     throw new Error('OAUTH_STATE');
   }
   if (session.state !== state || session.providerId !== providerId) {
+    throw new Error('OAUTH_STATE');
+  }
+  if (!crypto.timingSafeEqual(session.browserKeyHash, sha256(browserKey))) {
     throw new Error('OAUTH_STATE');
   }
   if (session.expiresAt <= Date.now()) {

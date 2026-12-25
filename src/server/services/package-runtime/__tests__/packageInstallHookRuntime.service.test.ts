@@ -78,7 +78,7 @@ function seedArtifact(packageId: string, manifest: PackageManifest, hookEntry: s
           version: '1.0.0',
           artifactPath: artifactRel,
           manifestPath: path.join('manifests', packageId, '1.0.0.manifest.json').replace(/\\/g, '/'),
-          artifactSha256: crypto.randomBytes(32).toString('hex'),
+          artifactSha256: crypto.createHash('sha256').update(fs.readFileSync(artifactAbs)).digest('hex'),
           requiredAppVersion: '>=1.0.0',
           createdAt: new Date().toISOString(),
         }],

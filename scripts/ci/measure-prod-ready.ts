@@ -3,6 +3,7 @@
  * milliseconds from process start until GET /api/ready. Password stays in the environment.
  */
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { protectDeveloperSettings } from './ciDeveloperSettings.mjs';
@@ -31,8 +32,8 @@ function writeSettings(): string {
     nodeEnv: 'production',
     port: Number(port),
     appUrl: `http://127.0.0.1:${port}`,
-    accessTokenSecret: 'ci-startup-access-token-secret',
-    refreshTokenSecret: 'ci-startup-refresh-token-secret',
+    accessTokenSecret: 'ci-startup-access-token-secret-0123456789',
+    refreshTokenSecret: 'ci-startup-refresh-token-secret-0123456789',
   };
   const sources = Array.isArray(example.dataSources) ? example.dataSources as Array<Record<string, unknown>> : [];
   if (sources[0]) {
@@ -93,6 +94,8 @@ async function main(): Promise<void> {
   const settingsPath = writeSettings();
   process.env.APPENDO_SETTINGS_PATH = settingsPath;
   process.env.NODE_ENV = 'production';
+  // Production keeps its session secrets in the credential vault, which needs a master key.
+  process.env.APPENDO_CREDENTIAL_MASTER_KEY ||= crypto.randomBytes(32).toString('hex');
   const { ensureControlPlaneInitialized, resetControlPlaneInitState } = await import('../../src/server/db/controlPlaneInit');
   const { closeControlPlaneSequelize } = await import('../../src/server/db/controlPlaneSequelize');
   resetControlPlaneInitState();
@@ -103,8 +106,8 @@ async function main(): Promise<void> {
   const { initializePlatformSettingsCache } = await import('../../src/server/services/settings/platformSettingsCache');
   await initializePlatformSettingsCache({
     security: {
-      accessTokenSecret: 'ci-startup-access-token-secret',
-      refreshTokenSecret: 'ci-startup-refresh-token-secret',
+      accessTokenSecret: 'ci-startup-access-token-secret-0123456789',
+      refreshTokenSecret: 'ci-startup-refresh-token-secret-0123456789',
     },
   }, null);
   await closeControlPlaneSequelize().catch(() => undefined);

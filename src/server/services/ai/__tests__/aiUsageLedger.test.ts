@@ -7,12 +7,13 @@ import {
   setAiUsageSink,
 } from '../../../../core/ai/usage/aiUsageMeter';
 import { DEFAULT_AI_SETTINGS } from '../../../../shared/api/contracts/ai/constants';
-import type { AiBudgetRule } from '../../../../shared/api/contracts/ai/aiCost';
+import { DEFAULT_AI_BUDGET_RULES, type AiBudgetRule } from '../../../../shared/api/contracts/ai/aiCost';
 import type { AiModelEntry, AiSettings } from '../../../../shared/api/contracts/ai/types';
 import * as repository from '../../../domain/ai/aiUsageRepository';
 import { getAiUsageModel } from '../../../domain/ai/aiUsageSequelizeModels';
 import { draftTaskUsageKind } from '../localModels/structuredDraft';
 import { createAiCostService } from '../aiCost.service';
+import { recordImageUsage } from '../../../../core/ai/usage/imageUsage';
 import { createAiUsageLedger, type AiUsageLedgerDeps } from '../aiUsageLedger.service';
 import { sweepAiUsageRetentionOnce } from '../aiUsageRetentionSweep';
 
@@ -166,6 +167,31 @@ describe('budgets', () => {
     // Another user is not affected; a call with no user has no budget.
     await expect(ledger.checkBudget({ modelId: pricedModel.id, provider: 'openai' }, { userId: 9 })).resolves.toBeUndefined();
     await expect(ledger.checkBudget({ modelId: pricedModel.id, provider: 'openai' }, {})).resolves.toBeUndefined();
+  });
+
+  it('without saved budgets each user has the default day budget; an empty saved list is a choice (#327 P7)', async () => {
+    const everyUser = DEFAULT_AI_BUDGET_RULES[0]!;
+    const target = { modelId: pricedModel.id, provider: 'openai' as const };
+    const { deps, notifications } = harness([], { sumSpend: async (scope) => ('userId' in scope && scope.userId === 7 ? everyUser.limitMicros : 0) });
+    const ledger = createAiUsageLedger(deps);
+    await expect(ledger.checkBudget(target, { userId: 7 })).rejects.toBeInstanceOf(AiBudgetExceededError);
+    await expect(ledger.checkBudget(target, { userId: 8 })).resolves.toBeUndefined();
+    expect(notifications[0]).toMatchObject({ title: 'AI budget spent: user user7', metadata: { target: '7' } });
+
+    const chosenNone = createAiUsageLedger({ ...deps, settings: () => ({ ...settingsWith(), budgets: [] }) });
+    await expect(chosenNone.checkBudget(target, { userId: 7 })).resolves.toBeUndefined();
+  });
+
+  it('an image call is metered, also when the provider reports no tokens (#327 P7)', async () => {
+    const ledger = createAiUsageLedger(harness().deps);
+    setAiUsageSink(ledger);
+    const target = { modelId: pricedModel.id, provider: 'openai' as const };
+    recordImageUsage(target, { usage: { input_tokens: 50, output_tokens: 1_000 } });
+    recordImageUsage(target, { data: [] });
+    await vi.waitFor(async () => expect(await rows()).toHaveLength(2));
+    const saved = await rows();
+    expect(saved.map((row) => row.kind)).toEqual(['image', 'image']);
+    expect(saved.every((row) => Number(row.costMicros) > 0)).toBe(true);
   });
 
   it('spend before the current period does not count', async () => {

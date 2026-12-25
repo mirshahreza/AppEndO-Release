@@ -221,5 +221,9 @@
   "install.welcome.term.capabilities": "قدرات العقدة",
   "install.welcome.term.database": "قاعدة البيانات",
   "install.welcome.term.email": "البريد الإلكتروني الصادر",
-  "install.welcome.term.node": "عقدة AppEndO"
+  "install.welcome.term.node": "عقدة AppEndO",
+  "install.setupToken.label": "رمز الإعداد",
+  "install.setupToken.hint": "طبعه الخادم في وحدة التحكم عند بدء تشغيله.",
+  "install.setupToken.wrong": "رمز الإعداد غير صحيح. انسخه مجددًا من وحدة تحكم الخادم.",
+  "install.validation.adminPasswordTooShort": "استخدم 12 حرفًا على الأقل."
 }

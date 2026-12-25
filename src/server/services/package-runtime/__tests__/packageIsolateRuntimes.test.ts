@@ -320,7 +320,7 @@ const registerArtifact = (packageId: string, zipBuffer: Buffer): void => {
       version: '1.0.0',
       artifactPath: artifactRel,
       manifestPath: `manifests/${packageId}/1.0.0.manifest.json`,
-      artifactSha256: crypto.randomBytes(32).toString('hex'),
+      artifactSha256: crypto.createHash('sha256').update(zipBuffer).digest('hex'),
       requiredAppVersion: '>=1.0.0',
       createdAt: new Date().toISOString(),
     }],

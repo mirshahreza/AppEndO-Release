@@ -9,6 +9,7 @@ import type { DesignerBindingDefinition } from '../../../../domain/component-des
 // The Body JSON field is now a Monaco-backed DesignerCodeEditorField — stub Monaco with a plain
 // textarea so it renders synchronously in jsdom (matches the pattern used by other designer tests).
 vi.mock('@monaco-editor/react', () => ({
+  loader: { config: () => undefined },
   default: ({ value, onChange, 'aria-label': ariaLabel }: { value: string; onChange?: (value: string) => void; 'aria-label'?: string }) => (
     <textarea aria-label={ariaLabel ?? 'monaco-editor'} value={value} onChange={(event) => onChange?.(event.target.value)} />
   ),

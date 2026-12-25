@@ -8,6 +8,7 @@ import { validateMcpRemoteUrl } from '../ai/mcp/mcpUrlGuard';
 import { catalogOutboundJsonRequest } from './apiCatalogOutboundHttp.service';
 import { logApiCatalogConnectionActivity } from './apiCatalogConnectionAudit.service';
 import { HttpError } from '../../errors/HttpError';
+import { findOutsideBaseUrl } from '../../http/urlScope';
 import { apiCatalogConnectionFamiliesRepository } from '../../domain/api-catalog/apiCatalogConnectionFamiliesRepository';
 import { apiCatalogConnectionsRepository } from '../../domain/api-catalog/apiCatalogConnectionsRepository';
 import {
@@ -40,14 +41,11 @@ const proxyCallBodySchema = z.object({
 type ProxyCallResult = { status: number; headers: Record<string, string>; body: unknown; truncated: boolean; replayed?: boolean };
 
 export const assertCatalogOutboundUrl = (baseUrl: string, targetUrl: string): void => {
-  const base = new URL(baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);
-  const target = new URL(targetUrl);
-  if (base.protocol !== target.protocol || base.host !== target.host) {
+  const outside = findOutsideBaseUrl(baseUrl, targetUrl);
+  if (outside === 'origin') {
     throw new HttpError(403, 'Outbound URL must stay on the connection family base URL.');
   }
-  const basePath = base.pathname.replace(/\/$/, '');
-  const targetPath = target.pathname;
-  if (basePath && basePath !== '/' && !targetPath.startsWith(basePath)) {
+  if (outside === 'path') {
     throw new HttpError(403, 'Outbound URL must stay under the connection family base path.');
   }
 };

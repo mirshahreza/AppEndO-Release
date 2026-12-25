@@ -45,7 +45,7 @@ describe('#31 provider REST extras', () => {
       return json({ data: [{ b64_json: 'AAAA' }] });
     });
     vi.stubGlobal('fetch', fetchMock);
-    const provider = createOpenAiImageChatProvider({ displayName: 'img', modelId: 'gpt-image-1', apiKey: 'k' });
+    const provider = createOpenAiImageChatProvider({ displayName: 'img', modelId: 'gpt-image-1', apiKey: 'k' }, { modelId: 'image', provider: 'openai' });
     const text = await provider.chat([{ role: 'user', content: 'a red cube' }]);
     expect(fetchMock.mock.calls[0]![0]).toBe('https://api.openai.com/v1/images/generations');
     expect(text).toContain('data:image/png;base64,AAAA');

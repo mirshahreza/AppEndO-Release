@@ -23,6 +23,7 @@ import { resetEndoSessionSurface } from '../shared/ui/shell/resetEndoSessionSurf
 import { setBootAuthSnapshot } from '../shared/api/queries/bootSession';
 import { ensureSignedInBoot } from '../shared/api/queries/boot';
 import { getPublicPortalExtension, getShellIdentityExtension } from '../app/platform/clientVerticalExtension';
+import { clearUiContextChatSessionStores } from '../shared/lib/uiContextChatSessionStore';
 
 const resetVerticalShellIdentityQueries = (client: QueryClient) => {
   getShellIdentityExtension()?.resetQueriesOnAuthChange(client);
@@ -39,7 +40,7 @@ interface AuthContextType {
   currentUser: { id: number; email: string; role: string; roles: string[] } | null;
   /** #437 — signed in, but only the change-password screen is allowed until the password is changed. */
   mustChangePassword: boolean;
-  login: (identifier: string, password: string, otp?: { challengeId: number; otpCode: string }) => Promise<{ success: boolean; error?: string; errorKey?: string; requiresOtp?: boolean; challengeId?: number; message?: string; maskedTarget?: string }>;
+  login: (identifier: string, password: string, otp?: { challengeId: number; otpCode: string }) => Promise<{ success: boolean; error?: string; errorKey?: string; requiresOtp?: boolean; challengeId?: number; message?: string; maskedTarget?: string; secondFactor?: boolean }>;
   loginAs: (userId: number) => Promise<boolean>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
@@ -57,6 +58,8 @@ type AuthUserPayload = {
 type AuthSessionResponse = {
   success?: boolean;
   requiresOtp?: boolean;
+  /** The code of the authenticator app is asked, not one sent by email. */
+  secondFactor?: boolean;
   challengeId?: number;
   message?: string;
   maskedTarget?: string;
@@ -244,6 +247,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         return {
           success: false,
           requiresOtp: true,
+          secondFactor: data.secondFactor === true,
           challengeId: data.challengeId,
           message: data.message,
           maskedTarget: data.maskedTarget,
@@ -313,6 +317,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } catch {
       // Best effort logout
     }
+    clearUiContextChatSessionStores();
     clearAuthState();
     setBootAuthSnapshot(null, 'change', queryClient);
     resetProfileQueriesOnAuthChange(queryClient);

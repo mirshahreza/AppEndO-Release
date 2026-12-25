@@ -1,5 +1,5 @@
 import type { AgentMessage, AgentRunConfig } from './types';
-import { UNTRUSTED_CONTENT_RULES } from './untrustedContent';
+import { UNTRUSTED_CONTENT_RULES, wrapAttachedRecord } from './untrustedContent';
 import { buildAiSystemContextWithResources } from '../../../shared/api/contracts/ai/chatContextResources';
 import { DEFAULT_AI_AGENT_SETTINGS } from '../../../shared/api/contracts/ai/constants';
 import type { McpAccessContextSnapshot } from '../../../shared/api/contracts/ai/mcpAccess';
@@ -493,7 +493,7 @@ export const assembleAgentContext = (
   // #31 decision 26 — a product portal gets the short product-assistant prompt only: no coding
   // identity, standards, workspace notes, Studio page preloads or build rules.
   if (isProductAudience(config.audience)) {
-    return finishAssembledContext(messages, workingTurns, resolvedHistorySummary, buildProductAudienceSystemParts(config));
+    return finishAssembledContext(messages, workingTurns, resolvedHistorySummary, buildProductAudienceSystemParts(config), config.contextEntityBlock);
   }
 
   const systemParts = [
@@ -519,10 +519,6 @@ export const assembleAgentContext = (
   // #31 decision 22 — what this user asked the assistant to remember (data, not instructions).
   if (config.userMemoryBlock?.trim()) {
     systemParts.push('', config.userMemoryBlock.trim());
-  }
-
-  if (config.contextEntityBlock?.trim()) {
-    systemParts.push('', config.contextEntityBlock.trim());
   }
 
   if (config.contextEntity) {
@@ -643,7 +639,7 @@ export const assembleAgentContext = (
     );
   }
 
-  return finishAssembledContext(messages, workingTurns, resolvedHistorySummary, systemParts);
+  return finishAssembledContext(messages, workingTurns, resolvedHistorySummary, systemParts, config.contextEntityBlock);
 };
 
 /** #31 decision 26 — the product-audience system prompt parts. */
@@ -660,7 +656,6 @@ const buildProductAudienceSystemParts = (config: AgentRunConfig): string[] => {
   if (agentInstructions) parts.push('', agentInstructions);
   if (config.runCultureBlock?.trim()) parts.push('', config.runCultureBlock.trim());
   if (config.userMemoryBlock?.trim()) parts.push('', config.userMemoryBlock.trim());
-  if (config.contextEntityBlock?.trim()) parts.push('', config.contextEntityBlock.trim());
   if (config.contextEntity) parts.push('', formatChatContextEntityToolHint(config.contextEntity));
   return parts;
 };
@@ -671,6 +666,7 @@ const finishAssembledContext = (
   workingTurns: number,
   resolvedHistorySummary: string | undefined,
   systemParts: string[],
+  attachedRecord: string | undefined,
 ): AssembledContext => {
   // p-61 Phase C — flat history is the default. The old path sliced context to the last
   // `workingTurns * 2` (≈16) messages on every assembly, which made the model forget its own
@@ -705,6 +701,10 @@ const finishAssembledContext = (
       },
       ...workingMessages,
     ];
+  }
+
+  if (attachedRecord?.trim()) {
+    workingMessages = [{ role: 'user', content: wrapAttachedRecord(attachedRecord.trim()) }, ...workingMessages];
   }
 
   return {

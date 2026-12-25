@@ -1,6 +1,7 @@
 import { Router, type Express, type Request, type Response } from 'express';
 import { createBuiltInRouteGuard } from '../middleware/builtInFunctionAccess.middleware';
 import { asyncHandler } from '../utils/asyncHandler';
+import { buildNoncePageCsp, createCspNonce } from '../utils/inlineHtml';
 import { ApiCatalogUserConnectionsService } from '../services/api-catalog/apiCatalogUserConnections.service';
 import {
   buildApiCatalogOAuthCallbackHtml,
@@ -51,7 +52,7 @@ export const mountApiCatalogUserRoutes = (app: Express): void => {
     res.json(await proxyUserConnectionCall(userIdOf(req), req.body, req.auth?.roles ?? []));
   }, 'Failed to run the outbound request.'));
 
-  app.use('/api/api-catalog/user', createBuiltInRouteGuard(), router);
+  app.use('/api/api-catalog/user', createBuiltInRouteGuard('authenticated'), router);
 };
 
 export const mountApiCatalogOAuthCallbackRoute = (app: Express): void => {
@@ -59,21 +60,23 @@ export const mountApiCatalogOAuthCallbackRoute = (app: Express): void => {
     const code = typeof req.query.code === 'string' ? req.query.code : '';
     const state = typeof req.query.state === 'string' ? req.query.state : '';
     const oauthError = typeof req.query.error === 'string' && req.query.error.trim()
-      ? String(req.query.error_description || req.query.error).trim()
+      ? req.query.error.trim()
       : undefined;
+    const nonce = createCspNonce();
+    res.set('Cache-Control', 'no-store');
+    res.set('Content-Security-Policy', buildNoncePageCsp(nonce));
 
     if (!oauthError && (!code.trim() || !state.trim())) {
       res.status(400).type('html').send(buildApiCatalogOAuthCallbackHtml('unknown', {
         status: 'error',
-        error: 'Missing OAuth callback parameters.',
-      }));
+        error: 'oauth_missing_parameters',
+      }, nonce));
       return;
     }
 
     const { sessionId, result } = oauthError
       ? await completeApiCatalogOAuthCallback('', state, oauthError)
       : await completeApiCatalogOAuthCallback(code, state);
-    res.set('Cache-Control', 'no-store');
-    res.type('html').send(buildApiCatalogOAuthCallbackHtml(sessionId, result));
+    res.type('html').send(buildApiCatalogOAuthCallbackHtml(sessionId, result, nonce));
   }, 'Failed to complete OAuth callback.'));
 };

@@ -522,6 +522,12 @@ export function useResetPasswordMutation() {
   });
 }
 
+export function useResetUserSecondFactorMutation() {
+  return useMutation({
+    mutationFn: (userId: number) => apiDelete<{ success: boolean; wasOn?: boolean; error?: string }>(`/api/users/${userId}/second-factor`),
+  });
+}
+
 export function useDeleteUserMutation() {
   const queryClient = useQueryClient();
 

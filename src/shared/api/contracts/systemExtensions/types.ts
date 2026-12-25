@@ -65,6 +65,8 @@ export type OAuthAuthorizationContext = {
   scopes: string[];
   /** OIDC issuer URL — required for microsoft-oauth and oidc-generic adapters. */
   issuerUrl?: string;
+  /** #327 — ask the person to sign in again at the provider, where it supports that. */
+  forceLogin?: boolean;
 };
 
 export type OAuthTokenExchangeContext = {

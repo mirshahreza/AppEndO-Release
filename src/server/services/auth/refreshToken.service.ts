@@ -1,6 +1,6 @@
 import crypto from 'crypto';
-import jwt from 'jsonwebtoken';
 import {
+  consumeRefreshToken,
   findRefreshTokenByJti,
   findRefreshTokenSession,
   listRefreshTokensForUser,
@@ -9,49 +9,56 @@ import {
   revokeRefreshToken as revokeRefreshTokenRow,
 } from '../../domain/auth/authRefreshTokenRepository';
 import { findAuthUserById } from '../../domain/users/userRepository';
+import { readTokenVersion } from '../../domain/users/userTokenVersion';
 import { setCachedUserRoles } from '../../domain/users/userRolesCache';
 import { HttpError } from '../../errors/HttpError';
-import { toJwtAuthPayload } from '../../middleware/auth.middleware';
+import { verifyRefreshToken } from '../../middleware/auth.middleware';
 import type { AuthAuditContext } from '../../types/requestContext';
+import { assertMayManageUser } from '../users/assertMayManageUser';
 import { logAuthEvent } from './sessionAudit.service';
-import {
-  ACCESS_TOKEN_TTL_SECONDS,
-  getRefreshTokenSecret,
-  REFRESH_TOKEN_TTL_SECONDS,
-} from '../../constants/auth';
+import { ACCESS_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_SECONDS } from '../../constants/auth';
 import { hashToken, signAccessToken, signRefreshToken } from './token.service';
-import type { AuthUser, SessionCookies } from './types';
+import type { AuthUser, LoginAsActor, SessionClaims, SessionCookies } from './types';
 
 const persistRefreshToken = async (
   audit: AuthAuditContext,
   userId: number,
   jti: string,
   refreshToken: string,
+  actor?: LoginAsActor,
 ): Promise<void> => {
   await persistRefreshTokenRow({
     userId,
     jti,
     tokenHash: hashToken(refreshToken),
-    expiresAt: Date.now() + (REFRESH_TOKEN_TTL_SECONDS * 1000),
+    expiresAt: actor ? actor.sessionEndsAt * 1000 : Date.now() + (REFRESH_TOKEN_TTL_SECONDS * 1000),
     userAgent: audit.userAgent || null,
     ipAddress: audit.ipAddress || null,
   });
 };
 
-const revokeRefreshToken = async (jti: string, replacedByJti?: string): Promise<void> => {
-  await revokeRefreshTokenRow(jti, replacedByJti);
+/** Every call follows a full sign-in, or is a login-as, where the person at the keyboard is not the user. */
+const claimsOfNewSession = async (userId: number, actor?: LoginAsActor, signedInAt?: number): Promise<SessionClaims> => {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    ...(actor ? { actor } : { authTime: Math.min(now, signedInAt ?? now) }),
+    tokenVersion: (await readTokenVersion(userId)) ?? 0,
+  };
 };
 
 export const issueSessionTokens = async (
   audit: AuthAuditContext,
   sessionUser: AuthUser,
   auditMetadata?: Record<string, unknown>,
+  actor?: LoginAsActor,
+  signedInAt?: number,
 ): Promise<SessionCookies> => {
-  const accessToken = signAccessToken(sessionUser);
+  const claims = await claimsOfNewSession(sessionUser.id, actor, signedInAt);
+  const accessToken = signAccessToken(sessionUser, claims);
   const refreshJti = crypto.randomUUID();
-  const refreshToken = signRefreshToken(sessionUser, refreshJti);
+  const refreshToken = signRefreshToken(sessionUser, refreshJti, claims);
 
-  await persistRefreshToken(audit, sessionUser.id, refreshJti, refreshToken);
+  await persistRefreshToken(audit, sessionUser.id, refreshJti, refreshToken, actor);
   await logAuthEvent(audit, 'LOGIN_SUCCESS', {
     userId: sessionUser.id,
     email: sessionUser.email,
@@ -93,20 +100,20 @@ const readRecentRotation = (jti: string): RefreshSessionResult | null => {
   return cached.result;
 };
 
+/** An entry holds live tokens, so it must not outlast the grace time. */
+const dropExpiredRotations = (): void => {
+  const now = Date.now();
+  for (const [jti, cached] of recentRotationByPreviousJti) {
+    if (cached.expiresAt > now) break;
+    recentRotationByPreviousJti.delete(jti);
+  }
+};
+
 export const refreshSession = async (refreshToken: string | undefined, audit: AuthAuditContext) => {
   if (!refreshToken) {
     throw new HttpError(401, 'Missing refresh token.', { clearCookies: true });
   }
-  let jti = '';
-  try {
-    const decoded = jwt.verify(refreshToken, getRefreshTokenSecret());
-    const payload = toJwtAuthPayload(decoded);
-    if (payload?.type === 'refresh' && payload.jti) {
-      jti = payload.jti;
-    }
-  } catch {
-    jti = '';
-  }
+  const jti = verifyRefreshToken(refreshToken)?.jti ?? '';
   if (jti) {
     const inflight = refreshInflightByJti.get(jti);
     if (inflight) return inflight;
@@ -115,6 +122,7 @@ export const refreshSession = async (refreshToken: string | undefined, audit: Au
   }
   const promise = rotateRefreshSession(refreshToken, audit).then((result) => {
     if (jti) {
+      dropExpiredRotations();
       recentRotationByPreviousJti.set(jti, {
         result,
         expiresAt: Date.now() + REFRESH_ROTATION_GRACE_MS,
@@ -134,103 +142,161 @@ export const refreshSession = async (refreshToken: string | undefined, audit: Au
   }
 };
 
-const rotateRefreshSession = async (refreshToken: string | undefined, audit: AuthAuditContext) => {
-  if (!refreshToken) {
-    throw new HttpError(401, 'Missing refresh token.', { clearCookies: true });
-  }
+const endSession = (message: string): HttpError => new HttpError(401, message, { clearCookies: true });
 
+/** The person behind a login-as session may still act as the user: not locked, and still above them. */
+const assertActorMayContinue = async (actorUserId: number, target: { id: number; roles: string[] }): Promise<void> => {
+  const actor = await findAuthUserById(actorUserId);
+  if (!actor || actor.locked) throw endSession('The login-as session has ended.');
   try {
-    const decoded = jwt.verify(refreshToken, getRefreshTokenSecret());
-    const payload = toJwtAuthPayload(decoded);
-    if (!payload) {
-      throw new Error('Invalid token payload');
-    }
-    if (payload.type !== 'refresh' || !payload.jti) {
-      throw new Error('Invalid token type');
-    }
-
-    const tokenRow = await findRefreshTokenByJti(payload.jti);
-
-    const isValidRow = tokenRow
-      && !tokenRow.revoked_at
-      && Number(tokenRow.expires_at) > Date.now()
-      && tokenRow.token_hash === hashToken(refreshToken);
-
-    if (!isValidRow) {
-      await logAuthEvent(audit, 'REFRESH_FAILED', {
-        email: payload.email,
-        userId: Number(payload.sub),
-        success: false,
-        reason: 'Refresh token expired or revoked',
-      });
-      throw new HttpError(401, 'Refresh token expired or revoked.', { clearCookies: true });
-    }
-
-    const user = await findAuthUserById(Number(payload.sub));
-    if (!user) {
-      throw new HttpError(401, 'User not found.', { clearCookies: true });
-    }
-
-    const sessionUser: AuthUser = {
-      id: user.id,
-      email: user.email,
-      role: user.role,
-      roles: user.roles,
-      mustChangePassword: user.must_change_password,
-    };
-
-    const nextJti = crypto.randomUUID();
-    const nextAccessToken = signAccessToken(sessionUser);
-    const nextRefreshToken = signRefreshToken(sessionUser, nextJti);
-
-    await revokeRefreshToken(payload.jti, nextJti);
-    await persistRefreshToken(audit, user.id, nextJti, nextRefreshToken);
-    await setCachedUserRoles(user.id, user.roles);
-    await logAuthEvent(audit, 'REFRESH_SUCCESS', {
-      userId: user.id,
-      email: user.email,
-      success: true,
-      metadata: { previousJti: payload.jti, nextJti },
-    });
-
-    return {
-      cookies: { accessToken: nextAccessToken, refreshToken: nextRefreshToken },
-      body: {
-        success: true as const,
-        accessToken: nextAccessToken,
-        tokenType: 'Bearer' as const,
-        expiresIn: ACCESS_TOKEN_TTL_SECONDS,
-      },
-    };
-  } catch (error) {
-    if (error instanceof HttpError) {
-      throw error;
-    }
-    await logAuthEvent(audit, 'REFRESH_FAILED', {
-      success: false,
-      reason: 'Invalid refresh token payload/signature',
-    });
-    throw new HttpError(401, 'Invalid refresh token.', { clearCookies: true });
+    assertMayManageUser({ userId: actor.id, roles: actor.roles }, target);
+  } catch {
+    throw endSession('The login-as session has ended.');
   }
 };
 
-export const logoutSession = async (refreshToken: string | undefined, audit: AuthAuditContext) => {
-  if (refreshToken) {
-    try {
-      const decoded = jwt.verify(refreshToken, getRefreshTokenSecret());
-      const payload = toJwtAuthPayload(decoded);
-      if (payload && payload.type === 'refresh' && payload.jti) {
-        await revokeRefreshToken(payload.jti);
-        await logAuthEvent(audit, 'LOGOUT', {
-          userId: Number(payload.sub),
-          email: payload.email,
-          success: true,
-          metadata: { jti: payload.jti },
-        });
-      }
-    } catch {
-      // Ignore invalid token on logout.
+const rotateRefreshSession = async (refreshToken: string, requestAudit: AuthAuditContext): Promise<RefreshSessionResult> => {
+  const payload = verifyRefreshToken(refreshToken);
+  if (!payload?.jti) {
+    await logAuthEvent(requestAudit, 'REFRESH_FAILED', {
+      success: false,
+      reason: 'Invalid refresh token payload/signature',
+    });
+    throw endSession('Invalid refresh token.');
+  }
+  const userId = Number(payload.sub);
+  const audit: AuthAuditContext = payload.actorUserId === undefined
+    ? requestAudit
+    : { ...requestAudit, actorUserId: payload.actorUserId };
+
+  const tokenRow = await findRefreshTokenByJti(payload.jti);
+  const known = tokenRow && tokenRow.user_id === userId && tokenRow.token_hash === hashToken(refreshToken)
+    ? tokenRow
+    : undefined;
+
+  if (known?.revoked_at && known.replaced_by_jti) {
+    // Another tab or node exchanged it moments ago: this browser already has, or is getting, the new cookies.
+    if (Date.now() - known.revoked_at.getTime() <= REFRESH_ROTATION_GRACE_MS) {
+      throw new HttpError(401, 'Refresh token was just exchanged.');
     }
+    // Two holders of one token: one of them stole it, and nothing tells which (RFC 9700, 4.14.2).
+    const revokedCount = await revokeAllUserRefreshTokensExcept(userId, null);
+    await logAuthEvent(audit, 'REFRESH_REUSE_DETECTED', {
+      email: payload.email,
+      userId,
+      success: false,
+      reason: 'An exchanged refresh token was used again. Every session of the user was closed.',
+      metadata: { jti: payload.jti, revokedCount },
+    });
+    throw endSession('Refresh token expired or revoked.');
+  }
+
+  if (!known || known.revoked_at || Number(known.expires_at) <= Date.now()) {
+    await logAuthEvent(audit, 'REFRESH_FAILED', {
+      email: payload.email,
+      userId,
+      success: false,
+      reason: 'Refresh token expired or revoked',
+    });
+    throw endSession('Refresh token expired or revoked.');
+  }
+
+  const user = await findAuthUserById(userId);
+  if (!user) {
+    throw endSession('User not found.');
+  }
+  if (user.locked) {
+    await revokeAllUserRefreshTokensExcept(userId, null);
+    await logAuthEvent(audit, 'REFRESH_FAILED', {
+      email: user.email,
+      userId,
+      success: false,
+      reason: 'Account locked',
+    });
+    throw endSession('Refresh token expired or revoked.');
+  }
+
+  let actor: LoginAsActor | undefined;
+  if (payload.actorUserId !== undefined) {
+    await assertActorMayContinue(payload.actorUserId, { id: user.id, roles: user.roles });
+    actor = { userId: payload.actorUserId, sessionEndsAt: payload.exp ?? 0 };
+  }
+
+  const sessionUser: AuthUser = {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    roles: user.roles,
+    mustChangePassword: user.must_change_password,
+  };
+
+  const nextJti = crypto.randomUUID();
+  // A refresh proves nothing about the person, so the time of their sign-in stays as it was.
+  const claims: SessionClaims = {
+    ...(actor ? { actor } : { authTime: payload.authTime }),
+    tokenVersion: (await readTokenVersion(user.id)) ?? 0,
+  };
+  const nextAccessToken = signAccessToken(sessionUser, claims);
+  const nextRefreshToken = signRefreshToken(sessionUser, nextJti, claims);
+
+  // The new token is stored first, so closing every session at this moment closes it too. Then one UPDATE
+  // decides which request exchanges the old token, on any number of nodes.
+  await persistRefreshToken(audit, user.id, nextJti, nextRefreshToken, actor);
+  if (!(await consumeRefreshToken(payload.jti, nextJti))) {
+    await revokeRefreshTokenRow(nextJti);
+    throw new HttpError(401, 'Refresh token was just exchanged.');
+  }
+  await setCachedUserRoles(user.id, user.roles);
+  await logAuthEvent(audit, 'REFRESH_SUCCESS', {
+    userId: user.id,
+    email: user.email,
+    success: true,
+    metadata: { previousJti: payload.jti, nextJti },
+  });
+
+  return {
+    cookies: { accessToken: nextAccessToken, refreshToken: nextRefreshToken },
+    body: {
+      success: true as const,
+      accessToken: nextAccessToken,
+      tokenType: 'Bearer' as const,
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+    },
+  };
+};
+
+/**
+ * #327 M2 — the user just proved again who they are: the session goes on with new tokens and a new
+ * `auth_time`. The old refresh token is exchanged, so another tab that holds it follows as after a refresh.
+ */
+export const renewSessionAfterReauth = async (
+  user: AuthUser,
+  refreshToken: string | undefined,
+  audit: AuthAuditContext,
+): Promise<SessionCookies> => {
+  const claims = await claimsOfNewSession(user.id);
+  const jti = crypto.randomUUID();
+  const next = signRefreshToken(user, jti, claims);
+  await persistRefreshToken(audit, user.id, jti, next);
+  const previous = refreshToken ? verifyRefreshToken(refreshToken) : null;
+  if (previous?.jti && Number(previous.sub) === user.id) await consumeRefreshToken(previous.jti, jti);
+  return { accessToken: signAccessToken(user, claims), refreshToken: next };
+};
+
+export const logoutSession = async (refreshToken: string | undefined, audit: AuthAuditContext) => {
+  const payload = refreshToken ? verifyRefreshToken(refreshToken) : null;
+  if (payload?.jti) {
+    await revokeRefreshTokenRow(payload.jti);
+    await logAuthEvent(
+      payload.actorUserId === undefined ? audit : { ...audit, actorUserId: payload.actorUserId },
+      'LOGOUT',
+      {
+        userId: Number(payload.sub),
+        email: payload.email,
+        success: true,
+        metadata: { jti: payload.jti },
+      },
+    );
   }
 
   return {
@@ -287,7 +353,7 @@ export const revokeUserSession = async (input: {
   }
 
   if (!sessionRow.revoked_at) {
-    await revokeRefreshToken(jti);
+    await revokeRefreshTokenRow(jti);
   }
 
   await logAuthEvent(audit, 'SESSION_REVOKE', {

@@ -199,6 +199,30 @@ describe('appendo-platform pack public UI modules', () => {
     fs.rmSync(pkg, { recursive: true, force: true });
   }, 120_000);
 
+  it('ships the roles of a studio page, and refuses roles that install would refuse (#336)', () => {
+    const pkg = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-pack-roles-'));
+    const pack = (page: Record<string, unknown>) => {
+      write(path.join(pkg, 'appendo.package.json'), JSON.stringify({
+        id: 'demo', name: 'Demo', version: '1.0.0', requiredAppVersion: '>=0.0.1',
+        uiPages: [{ pageKey: 'demo-page', entry: 'ui/Page.tsx', route: 'page', ...page }],
+      }));
+      return spawnSync(process.execPath, [stagedBin, 'pack', '--package', pkg], { encoding: 'utf8' });
+    };
+    write(path.join(pkg, 'ui/Page.tsx'), 'export default function Page() { return null; }\n');
+
+    const ok = pack({ allowRoles: ['DEMO_USER'] });
+    expect(ok.status, ok.stderr).toBe(0);
+    const manifest = JSON.parse(new AdmZip(path.join(pkg, 'dist/demo-1.0.0.zip')).readAsText('package.json'));
+    expect(manifest.capabilities.ui_routes[0].allowRoles).toEqual(['DEMO_USER']);
+
+    for (const page of [{ allowRoles: ['demo user'] }, { allowRoles: [] }, { allowRoles: ['DEMO_USER'], surface: 'public' }]) {
+      const bad = pack(page);
+      expect(bad.status).not.toBe(0);
+      expect(bad.stderr).toContain('allowRoles');
+    }
+    fs.rmSync(pkg, { recursive: true, force: true });
+  }, 120_000);
+
   it('ships the operations catalog with its texts, checks them as install does, and refuses a field it does not ship', () => {
     const pkg = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-pack-catalog-'));
     const repo = {

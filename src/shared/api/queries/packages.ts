@@ -279,6 +279,7 @@ async function reinstallPackage(
     targetDataSource?: string;
     overridePolicy?: InstallPackagePayload['overridePolicy'];
     installOptionalRecords?: boolean;
+    reviewedSha256?: string;
   },
 ): Promise<InstallPackageResult> {
   const { data, response } = await apiPost<InstallPackageResponse>(
@@ -431,6 +432,7 @@ export function useReinstallPackageMutation() {
         targetDataSource?: string;
         overridePolicy?: InstallPackagePayload['overridePolicy'];
         installOptionalRecords?: boolean;
+        reviewedSha256?: string;
       };
     }) => reinstallPackage(packageId, payload),
     onSettled: async () => {

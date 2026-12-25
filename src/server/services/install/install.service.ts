@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import { resetControlPlaneInitState, ensureControlPlaneInitialized } from '../../db/controlPlaneInit';
 import { cacheManager } from '../../../core/cache/CacheManager';
 import { DEFAULT_CACHE_SETTINGS } from '../../../shared/api/contracts/cache/constants';
@@ -56,6 +55,8 @@ import { closeControlPlanePool, initControlPlanePool, isControlPlanePoolReady } 
 import { closeControlPlaneSequelize, isControlPlaneSequelizeOpen } from '../../db/controlPlaneSequelize';
 import { createControlPlanePgPool } from '../../db/controlPlanePgPool';
 import { HttpError } from '../../errors/HttpError';
+import { hashPassword } from '../../utils/bcryptAsync';
+import { assertPasswordPolicy } from '../auth/passwordPolicy';
 import { ensureDevSimpleAuthSettings } from '../../setup/greenfieldInstall';
 import { getSettingsSection, upsertSettingsSection } from '../../domain/settings/settingsSectionRepository';
 import { verifySmtpSettings, type SmtpSettings, normalizeSmtpAuth } from '../email/email.service';
@@ -68,7 +69,7 @@ import {
   replaceCachedPlatformBlob,
 } from '../settings/platformSettingsCache';
 import { readPlatformBlobSeedsFromExample } from '../settings/platformSettingsSeed';
-import { applySecuritySettingsFromPlatformCache } from '../../db/securitySettingsStore';
+import { loadSecuritySettings } from '../../db/securitySettingsStore';
 import {
   DEFAULT_CONTROL_PLANE_PROVIDER,
   isControlPlaneProviderId,
@@ -591,7 +592,7 @@ export class InstallService {
       const adminActorId = await ensureBootstrapAdminUser();
       await initializeAppSettingsCache(adminActorId);
       await initializePlatformSettingsCache(readPlatformBlobSeedsFromExample(), adminActorId);
-      applySecuritySettingsFromPlatformCache(this.deps.settingsPath);
+      await loadSecuritySettings(this.deps.settingsPath);
       await ensureDevSimpleAuthSettings(adminActorId);
       await backfillBootstrapAdminAuditFields(adminActorId);
     });
@@ -640,8 +641,10 @@ export class InstallService {
       throw new HttpError(400, 'Passwords do not match.');
     }
 
+    assertPasswordPolicy(password, { roles: ['ADMIN'], username, email });
+
     const admin = await withInstallDatabase(this.deps.settingsPath, () => findFirstAdminUser());
-    const hash = bcrypt.hashSync(password, 10);
+    const hash = await hashPassword(password);
     const profileInput: Record<string, unknown> = {
       firstName: payload.firstName,
       lastName: payload.lastName,

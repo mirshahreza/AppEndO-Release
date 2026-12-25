@@ -54,6 +54,7 @@ import { listEdgeModels } from './data-api/edgeModelStore';
 import { listEdgeApiDefinitions } from './data-api/edgeApiStore';
 import { findCatalogSha256 } from './package-market/catalogArtifact';
 import { assertPackageSourceAllowed, assertStoredPackageAllowed } from './package/packageSourcePolicy';
+import { assertPackageInstallReviewed } from './package/packageInstallReview';
 import { activeNodeHasFeature } from './node/activeNode';
 import { buildPackageEdgeDataExportEntries } from './package/packageEdgeDataExport.service';
 import { buildPackageWorkflowExportEntries } from './package/packageWorkflowExport.service';
@@ -455,6 +456,7 @@ export class PackagesService {
 
   async install(packageId: string, actor: string, body: Record<string, unknown>) {
     assertStoredPackageAllowed(packageId, body.version);
+    assertPackageInstallReviewed({ packageId, version: body.version, reviewedSha256: body.reviewedSha256, actor });
     const result = await getDefaultPackageLifecycleCoordinator().install(packageId, actor, {
       version: typeof body.version === 'string' ? body.version : undefined,
       targetDataSource: typeof body.targetDataSource === 'string' ? body.targetDataSource : undefined,
@@ -486,6 +488,7 @@ export class PackagesService {
 
   async reinstall(packageId: string, actor: string, body: Record<string, unknown>) {
     assertStoredPackageAllowed(packageId, body.version);
+    assertPackageInstallReviewed({ packageId, version: body.version, reviewedSha256: body.reviewedSha256, actor });
     const result = await getDefaultPackageLifecycleCoordinator().reinstall(packageId, actor, {
       version: typeof body.version === 'string' ? body.version : undefined,
       targetDataSource: typeof body.targetDataSource === 'string' ? body.targetDataSource : undefined,

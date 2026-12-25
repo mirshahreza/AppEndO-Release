@@ -21,6 +21,16 @@ const ensureDir = async (dirPath: string) => {
   await fs.mkdir(dirPath, { recursive: true });
 };
 
+/** The file of a storage key; a key that leaves the attachments folder is refused. */
+const attachmentPath = (storageKey: string): string => {
+  const root = path.resolve(ATTACHMENTS_DIR);
+  const target = path.resolve(root, storageKey);
+  if (!target.startsWith(`${root}${path.sep}`)) {
+    throw new DirectMessageAttachmentError('DM_ATTACHMENT_INVALID', 'One or more attachments are invalid.');
+  }
+  return target;
+};
+
 const sanitizeFileName = (fileName: string): string =>
   fileName.replace(/[^\w.\-() ]+/g, '_').slice(0, 200) || 'attachment';
 
@@ -60,8 +70,10 @@ export const stageDirectMessageAttachments = async (
 
     const attachmentId = crypto.randomUUID();
     const safeName = sanitizeFileName(file.fileName);
-    const storageKey = path.join('staged', file.stagedSessionKey, `${attachmentId}-${safeName}`);
-    const absolutePath = path.join(ATTACHMENTS_DIR, storageKey);
+    // The key comes from the request, so it is never used as a folder name.
+    const folder = crypto.createHash('sha256').update(file.stagedSessionKey).digest('hex').slice(0, 32);
+    const storageKey = path.join('staged', folder, `${attachmentId}-${safeName}`);
+    const absolutePath = attachmentPath(storageKey);
     await ensureDir(path.dirname(absolutePath));
     await fs.writeFile(absolutePath, file.buffer);
 
@@ -153,7 +165,7 @@ export const listDirectMessageAttachmentsByMessageIds = async (
 };
 
 export const readDirectMessageAttachmentFile = async (storageKey: string): Promise<Buffer> => {
-  const absolutePath = path.join(ATTACHMENTS_DIR, storageKey);
+  const absolutePath = attachmentPath(storageKey);
   return fs.readFile(absolutePath);
 };
 

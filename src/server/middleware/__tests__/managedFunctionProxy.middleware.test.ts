@@ -148,6 +148,29 @@ describe('managedFunctionProxy middleware', () => {
     });
   });
 
+  it('never lets the caller choose the data source or the database (Q3)', async () => {
+    registryMock.resolve.mockReturnValue({
+      function: { id: 'demo.fn', code: '//', path: '/api/demo/fn', method: 'POST', access_control: { accessMode: 'public' } },
+      params: {},
+    });
+    const req = {
+      method: 'POST',
+      originalUrl: '/api/demo/fn?dataSourceId=ds_other&database=other',
+      url: '/api/demo/fn',
+      body: { dataSourceId: 'ds_other', database: 'other', dbContext: { dataSourceId: 'ds_other', database: 'other' } },
+      params: {},
+      query: { dataSourceId: 'ds_other', database: 'other' },
+      headers: { 'x-append-datasource-id': 'ds_other', 'x-append-datasource-name': 'Other', 'x-append-database': 'other' },
+      auth: { userId: 7, role: 'ADMIN', roles: ['ADMIN'] },
+    } as unknown as Request;
+
+    await middleware(req, createResponse(), next);
+
+    expect(executeManagedFunctionMock).toHaveBeenCalledOnce();
+    const overrides = (executeManagedFunctionMock.mock.calls[0] as unknown[])[4] as Record<string, unknown>;
+    expect(overrides.dbContext).toBeUndefined();
+  });
+
   it('returns HttpError status payloads without calling next', async () => {
     const { HttpError } = await import('../../errors/HttpError');
     executeManagedFunctionMock.mockRejectedValueOnce(new HttpError(400, 'Function argument validation failed.'));

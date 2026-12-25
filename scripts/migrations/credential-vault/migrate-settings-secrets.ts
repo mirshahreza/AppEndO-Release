@@ -14,7 +14,7 @@
  * Never copies GIT_GITHUB_OAUTH_CLIENT_SECRET or other env values onto disk.
  */
 import { SETTINGS_PATH, readSettingsObject, writeSettingsObject } from '../../../src/server/config/settingsFile';
-import { applySecuritySettingsFromPlatformCache } from '../../../src/server/db/securitySettingsStore';
+import { loadSecuritySettings } from '../../../src/server/db/securitySettingsStore';
 import { closeControlPlaneSequelize, getControlPlaneSequelize } from '../../../src/server/db/controlPlaneSequelize';
 import { ensureCredentialVaultTable } from '../../../src/server/domain/security/credentialVault/credentialVaultSequelizeModel';
 import {
@@ -200,7 +200,7 @@ const migrateIdentity = async (): Promise<number> => {
 
 const main = async (): Promise<void> => {
   try {
-    applySecuritySettingsFromPlatformCache(SETTINGS_PATH);
+    await loadSecuritySettings(SETTINGS_PATH);
   } catch {
     // JWT-derived vault key still works from getAuthSecrets() defaults.
   }

@@ -55,7 +55,7 @@ export const buildDesignerXlsxArrayBuffer = async (
   });
 
   if (includeHeader) {
-    const header = sheet.addRow(resolved.map((column) => column.label));
+    const header = sheet.addRow(resolved.map((column) => neutralizeDesignerExportFormulaText(column.label)));
     header.font = { bold: true };
   }
   for (const row of rows) {

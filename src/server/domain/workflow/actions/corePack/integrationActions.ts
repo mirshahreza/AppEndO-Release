@@ -1,3 +1,4 @@
+import { readTextCapped } from '../../../../http/safeFetch';
 import { validateMcpRemoteUrl, createSsrfGuardedFetch } from '../../../../services/ai/mcp/mcpUrlGuard';
 import type { ActionDefinition, ActionExecutor } from '../types';
 
@@ -13,6 +14,7 @@ import type { ActionDefinition, ActionExecutor } from '../types';
  */
 
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+const HTTP_REQUEST_TIMEOUT_MS = 30_000;
 export const DEFAULT_HTTP_MAX_RESPONSE_BYTES = 1_000_000;
 export const HARD_CAP_HTTP_MAX_RESPONSE_BYTES = 10_000_000;
 
@@ -66,7 +68,7 @@ export const integrationHttpRequestDefinition: ActionDefinition = {
       },
     },
   },
-  executionTimeoutMs: 30000,
+  executionTimeoutMs: HTTP_REQUEST_TIMEOUT_MS,
   idempotency: { guarantee: 'NONE' },
   cancellationSupport: 'SUPPORTED',
   sideEffectClass: 'WRITE_EXTERNAL',
@@ -109,15 +111,11 @@ export const integrationHttpRequestExecutor: ActionExecutor = {
         method,
         headers: typeof headers === 'object' && headers !== null ? (headers as Record<string, string>) : undefined,
         body: body !== undefined && method !== 'GET' ? JSON.stringify(body) : undefined,
-        signal: context.cancellationSignal,
+        signal: AbortSignal.any([context.cancellationSignal, AbortSignal.timeout(HTTP_REQUEST_TIMEOUT_MS)]),
       });
 
-      const contentLength = response.headers.get('content-length');
-      if (contentLength && Number(contentLength) > maxResponseBytes) {
-        return { status: 'FAILED', errorCode: 'HTTP_RESPONSE_TOO_LARGE', errorClass: 'VALIDATION', safeMessage: `Response exceeds ${maxResponseBytes} byte limit.` };
-      }
-      const text = await response.text();
-      if (text.length > maxResponseBytes) {
+      const { text, truncated } = await readTextCapped(response, maxResponseBytes);
+      if (truncated) {
         return { status: 'FAILED', errorCode: 'HTTP_RESPONSE_TOO_LARGE', errorClass: 'VALIDATION', safeMessage: `Response exceeds ${maxResponseBytes} byte limit.` };
       }
       context.writeTraceMetadata({ type: 'HTTP_REQUEST_RESULT', payload: { status: response.status } });

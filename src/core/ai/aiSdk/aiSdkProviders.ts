@@ -125,7 +125,7 @@ const assemble = (
 
 const openAi = (config: KindedConfig): IAiProvider => {
   requireField(config.apiKey, 'OpenAI provider requires apiKey.');
-  if (requiresOpenAiImagesApi(config.modelId)) return createOpenAiImageChatProvider(config);
+  if (requiresOpenAiImagesApi(config.modelId)) return createOpenAiImageChatProvider(config, usageTargetOf(config));
   const baseURL = trimSlash(config.baseUrl || OPENAI_API_BASE_URL);
   const official = isOfficialOpenAiBaseUrl(baseURL);
   // Not stored: reasoning carries over turns only as encrypted content, which only reasoning models accept.

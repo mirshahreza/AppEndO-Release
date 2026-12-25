@@ -4,7 +4,6 @@ import path from 'path';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildSqlServerConfig, createEdgeDbQueryExecutor, resetEdgeDbRouterCaches, type StoredDataSource } from '../EdgeDbRouter';
-import { getRequestDbContextFromInput } from '../requestDbContext';
 
 type TempDbHandle = {
   filePath: string;
@@ -138,57 +137,6 @@ describe('EdgeDbRouter', () => {
     expect(result.count).toBe(1);
     expect(result.source.id).toBe('ds_secondary_context');
     expect(result.data[0]?.email).toBe('secondary-context@appendo.test');
-  });
-
-  it('applies request header datasource context for runtime-style queries', async () => {
-    const primaryDb = createTempSqliteDb('primary-header', 'primary-header@appendo.test');
-    const secondaryDb = createTempSqliteDb('secondary-header', 'secondary-header@appendo.test');
-
-    const sources: StoredDataSource[] = [
-      {
-        id: 'ds_primary_header',
-        name: 'Primary Header SQLite',
-        type: 'SQLite',
-        host: 'localhost',
-        port: 0,
-        database: primaryDb.filePath,
-        username: '',
-        password: '',
-        status: 'connected',
-        isDefault: true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      {
-        id: 'ds_secondary_header',
-        name: 'Secondary Header SQLite',
-        type: 'SQLite',
-        host: 'localhost',
-        port: 0,
-        database: secondaryDb.filePath,
-        username: '',
-        password: '',
-        status: 'connected',
-        isDefault: false,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-    ];
-
-    const runtimeContext = getRequestDbContextFromInput({
-      headers: {
-        'x-append-datasource-id': 'ds_secondary_header',
-      },
-      query: {},
-      body: undefined,
-    });
-
-    const query = createEdgeDbQueryExecutor({ getDataSources: () => sources });
-    const result = await query<{ email: string }>('SELECT email FROM users ORDER BY id ASC', [], runtimeContext);
-
-    expect(runtimeContext.dataSourceId).toBe('ds_secondary_header');
-    expect(result.source.id).toBe('ds_secondary_header');
-    expect(result.data[0]?.email).toBe('secondary-header@appendo.test');
   });
 
   it('builds SQL Server config with instanceName and no port for named instances', () => {

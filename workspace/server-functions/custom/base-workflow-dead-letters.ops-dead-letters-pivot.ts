@@ -76,6 +76,7 @@ export default async function handler(req: any, res: any) {
     allowedFields: new Set(resolveReadableAttributes(OPERATION, model) ?? []),
     ModelCtor: BaseWorkflowDeadLetters,
     sequelize,
+    hasRowFilter: Object.keys(DEFAULT_WHERE).length > 0,
     dialect: source.type,
     noCache: Boolean(req.body?.noCache) || req.query?.noCache === '1',
   });

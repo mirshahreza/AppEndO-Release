@@ -173,10 +173,8 @@ export async function refreshServerRuntimeAfterInstall(settingsPath: string): Pr
   const cpPool = await rebindControlPlanePool(settingsPath);
   await ensureControlPlaneInitialized(settingsPath, { ensureSchema: false });
   await closeControlPlaneSequelize();
-  await Promise.all([
-    ensureControlPlaneFeatureTables(settingsPath),
-    reloadAllPlatformSettingsCaches(settingsPath),
-  ]);
+  const tablesReady = ensureControlPlaneFeatureTables(settingsPath);
+  await Promise.all([tablesReady, reloadAllPlatformSettingsCaches(settingsPath, () => tablesReady)]);
   initComponentUsagePersistence();
   await ensureDevSimpleAuthSettings(null);
 

@@ -30,14 +30,17 @@ export type IsolateRunRequest = {
   filename: string;
   /** JSON-safe data the prelude reads as `__isolate.data`. */
   data: unknown;
-  /** CPU budget: total time spent executing inside the isolate (waiting on host calls does not count). */
+  /** CPU budget: total time spent executing inside the isolate (waiting on host calls does not count; see `WALL_CLOCK_GRACE_MS` for that). */
   timeoutMs: number;
   memoryLimitMb: number;
   maxStackBytes?: number;
   /** Folder developer libraries are read from by `resolveModule`; no libraries when omitted. */
   libsRoot?: string;
-  /** Per-capability reply deadlines enforced in the worker (the call rejects with `message`). */
-  hostCallTimeouts?: Record<string, { ms: number; message: string }>;
+  /**
+   * Per-capability reply deadlines enforced in the worker (the call rejects with `message`). `totalMs` is
+   * how much longer the whole run may take once it uses the capability (default: `ms`).
+   */
+  hostCallTimeouts?: Record<string, { ms: number; message: string; totalMs?: number }>;
 };
 
 export type IsolateRunResult =
@@ -96,6 +99,19 @@ const WORKER_HEAP_LIMIT_MB = 256;
 export const DEFAULT_ISOLATE_MAX_STACK_BYTES = 1024 * 1024;
 /** Workers resolve their own dependencies (QuickJS, RE2, Ajv) from this module's location, not the working directory. */
 const WORKER_MODULE_BASE = fileURLToPath(import.meta.url);
+
+/**
+ * #327 R6 — `timeoutMs` counts only time inside the isolate, so a loop of short host calls would hold a
+ * worker for ever. The run's real time ends at `timeoutMs`, plus a grace for the worker to answer by
+ * itself, plus for each kind of host call it made what that kind may take in total. The allowance is
+ * what lets a function wait for a slow workflow or HTTP service; the maximum holds whatever is declared.
+ */
+const WALL_CLOCK_GRACE_MS = 2_000;
+const DEFAULT_HOST_CALL_ALLOWANCE_MS = 60_000;
+const MAX_WALL_CLOCK_MS = 180_000;
+/** Runs waiting for a worker; more are refused at once instead of piling up in memory. */
+const MAX_QUEUED_RUNS = 200;
+export const ISOLATE_BUSY_ERROR_NAME = 'IsolateBusyError';
 
 let nextJobId = 1;
 let poolWorkers: PoolWorker[] = [];
@@ -167,9 +183,30 @@ const dispatchRun = (pooledWorker: PoolWorker, pending: PendingRun): void => {
   pooledWorker.busy = true;
   let settled = false;
 
+  const startedAt = Date.now();
+  let allowedMs = pending.request.timeoutMs + WALL_CLOCK_GRACE_MS;
+  const usedCapabilities = new Set<string>();
+  let deadlineTimer: NodeJS.Timeout | undefined;
+  const armDeadline = (): void => {
+    clearTimeout(deadlineTimer);
+    const limitMs = Math.min(allowedMs, MAX_WALL_CLOCK_MS);
+    deadlineTimer = setTimeout(() => {
+      // One more turn: if this thread was the busy one, the worker's answer may be waiting already.
+      deadlineTimer = setTimeout(() => {
+        void release(() => pending.resolve({
+          ok: false,
+          error: `${pending.request.label} was stopped: it took longer than ${Math.round(limitMs / 1000)} seconds, waiting included.`,
+          errorName: 'TimeoutError',
+          errorStackLine: '',
+        }), true);
+      }, 100);
+    }, Math.max(0, startedAt + limitMs - Date.now()));
+  };
+
   const release = async (finish: () => void, retireWorker: boolean) => {
     if (settled) return;
     settled = true;
+    clearTimeout(deadlineTimer);
     pooledWorker.worker.removeAllListeners('message');
     pooledWorker.worker.removeAllListeners('error');
     pooledWorker.worker.removeAllListeners('exit');
@@ -205,6 +242,12 @@ const dispatchRun = (pooledWorker: PoolWorker, pending: PendingRun): void => {
   pooledWorker.worker.on('message', (message: WorkerOutboundMessage) => {
     if (!message || message.jobId !== jobId) return;
     if (message.type === 'hostCall') {
+      if (Object.prototype.hasOwnProperty.call(pending.capabilities, message.name) && !usedCapabilities.has(message.name)) {
+        usedCapabilities.add(message.name);
+        const declared = pending.request.hostCallTimeouts?.[message.name];
+        allowedMs += declared ? declared.totalMs ?? declared.ms : DEFAULT_HOST_CALL_ALLOWANCE_MS;
+        armDeadline();
+      }
       void answerHostCall(message);
       return;
     }
@@ -233,6 +276,7 @@ const dispatchRun = (pooledWorker: PoolWorker, pending: PendingRun): void => {
     libsRoot: pending.request.libsRoot,
     hostCallTimeouts: pending.request.hostCallTimeouts,
   });
+  armDeadline();
 };
 
 let creatingWorkers = 0;
@@ -268,6 +312,15 @@ export const runInIsolate = (
   request: IsolateRunRequest,
   capabilities: Record<string, IsolateHostCapability> = {},
 ): Promise<IsolateRunResult> => new Promise((resolve, reject) => {
+  if (runQueue.length >= MAX_QUEUED_RUNS) {
+    resolve({
+      ok: false,
+      error: 'The server is busy running other functions. Try again in a moment.',
+      errorName: ISOLATE_BUSY_ERROR_NAME,
+      errorStackLine: '',
+    });
+    return;
+  }
   runQueue.push({ request, capabilities, resolve, reject });
   void drainRunQueue();
 });

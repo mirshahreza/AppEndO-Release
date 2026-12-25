@@ -9,22 +9,18 @@ import {
   runTestsTool,
 } from '../runTests';
 
-const execFileMock = vi.hoisted(() => vi.fn());
-
-vi.mock('node:child_process', () => ({
-  execFile: execFileMock,
+type Run = { file: string; args: string[] };
+const passed = { exitCode: 0, stdout: 'Tests  3 passed', stderr: '', timedOut: false };
+const runMock = vi.hoisted(() => vi.fn());
+vi.mock('../sandboxProcess', () => ({
+  restrictedVitestArgs: () => ['--restricted'],
+  runSandboxProcess: ({ file, args }: { file: string; args: (home: string) => string[] }) => runMock({ file, args: args('/home') }),
 }));
-
-vi.mock('node:util', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('node:util')>();
-  return {
-    ...actual,
-    promisify: () => execFileMock,
-  };
-});
+const lastRun = () => runMock.mock.calls[0]![0] as Run;
 
 const fsMocks = vi.hoisted(() => {
-  const existsSync = vi.fn(() => true);
+  // While the server modules load, no packages folder: this is not a deploy copy.
+  const existsSync = vi.fn((target?: unknown) => !/[\\/]packages$/.test(String(target)));
   const readFileSync = vi.fn((target: unknown) => (
     String(target).replace(/\\/g, '/').endsWith('node_modules/vitest/package.json')
       ? JSON.stringify({ bin: { vitest: './vitest.mjs' } })
@@ -33,15 +29,15 @@ const fsMocks = vi.hoisted(() => {
   return { existsSync, readFileSync };
 });
 
-vi.mock('node:fs', () => ({
-  default: fsMocks,
-  ...fsMocks,
-}));
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return { ...actual, ...fsMocks, default: { ...actual, ...fsMocks } };
+});
 
 describe('run_tests tool', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    execFileMock.mockResolvedValue({ stdout: 'Tests  3 passed', stderr: '' });
+    runMock.mockResolvedValue(passed);
     vi.mocked(fs.existsSync).mockImplementation(() => true);
   });
 
@@ -57,18 +53,30 @@ describe('run_tests tool', () => {
     expect(names).toContain(RUN_TESTS_TOOL_NAME);
   });
 
+  it('restricts tests that may be drafts, and says when the sandbox refused something (#327 P2)', async () => {
+    const drafted = 'packages/demo/a.test.ts';
+    await executeRunTests({ testFiles: [drafted] });
+    expect(lastRun().args.slice(1)).toEqual(['run', '--restricted', drafted]);
+    runMock.mockResolvedValue({ ...passed, exitCode: 1, stdout: 'Error: Access to this API has been restricted.' });
+    expect((await executeRunTests({ testFiles: ['src/a/__tests__/a.test.ts', drafted] })).summary).toMatch(/refused by the sandbox/);
+  });
+
+  it('reports a run that was stopped or took too long', async () => {
+    runMock.mockResolvedValue({ ...passed, exitCode: 1, timedOut: true });
+    expect(await executeRunTests({})).toMatchObject({ ok: false, error: 'test_timeout' });
+  });
+
   it('runs the test:critical files with the Vitest entry point by default (no npm, no .cmd)', async () => {
     const result = await executeRunTests({});
     expect(result.ok).toBe(true);
-    expect(execFileMock).toHaveBeenCalled();
-    const [executable, args] = execFileMock.mock.calls[0] ?? [];
+    const { file: executable, args } = lastRun();
     expect(executable).toBe(process.execPath);
     expect(String(args[0]).replace(/\\/g, '/')).toMatch(/node_modules\/vitest\/vitest\.mjs$/);
     expect(args.slice(1)).toEqual(['run', 'src/a/__tests__/a.test.ts', 'src/b/__tests__/b.test.ts']);
   });
 
   it('reports a Vitest that cannot start as an environment problem, not failed tests', async () => {
-    execFileMock.mockRejectedValue(Object.assign(new Error('spawn EINVAL'), { code: 'EINVAL' }));
+    runMock.mockResolvedValue({ exitCode: 1, stdout: '', stderr: '', timedOut: false, startError: 'EINVAL' });
     const result = await executeRunTests({});
     expect(result.ok).toBe(false);
     expect(result.error).toBe('execution_failed');
@@ -79,7 +87,7 @@ describe('run_tests tool', () => {
     const testFile = 'src/server/services/ai/__tests__/postApplyVerify.service.test.ts';
     const result = await executeRunTests({ testFiles: [testFile] });
     expect(result.ok).toBe(true);
-    const [executable, args] = execFileMock.mock.calls[0] ?? [];
+    const { file: executable, args } = lastRun();
     expect(executable).toBe(process.execPath);
     expect(args.slice(1)).toEqual(['run', testFile]);
   });
@@ -101,7 +109,7 @@ describe('run_tests tool', () => {
     expect(result.error).toBe('test_files_not_found');
     expect(result.summary).toContain(missing);
     expect(result.summary).toMatch(/not by Vitest/);
-    expect(execFileMock).not.toHaveBeenCalled();
+    expect(runMock).not.toHaveBeenCalled();
   });
 
   it('explains that a server function source is not a test target (MQA-5 WF-4)', async () => {
@@ -112,17 +120,13 @@ describe('run_tests tool', () => {
   });
 
   it('reports failed exit codes', async () => {
-    execFileMock.mockRejectedValue({
-      code: 1,
-      stdout: 'FAIL 1 test',
-      stderr: '',
-    });
+    runMock.mockResolvedValue({ exitCode: 1, stdout: 'FAIL 1 test', stderr: '', timedOut: false });
 
     const result = await executeRunTests({});
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error).toBe('tests_failed');
-      expect(result.data?.exitCode).toBe(1);
+      expect(result.data).toMatchObject({ exitCode: 1 });
     }
   });
 

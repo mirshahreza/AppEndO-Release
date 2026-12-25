@@ -49,6 +49,13 @@ export type UiMapChoroplethProps = {
   style?: React.CSSProperties;
 };
 
+/** Leaflet reads a string popup as HTML, and a label comes from a data row: always hand it a node. */
+export const createMapPopupText = (text: string): HTMLElement => {
+  const node = document.createElement('span');
+  node.textContent = text;
+  return node;
+};
+
 const OSM_TILE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
@@ -351,7 +358,7 @@ export const UiMapPin: React.FC<UiMapPinProps> = ({
       for (const pin of next.data) {
         const marker = L.marker([pin.lat, pin.lng]);
         if (pin.label) {
-          marker.bindPopup(pin.label);
+          marker.bindPopup(createMapPopupText(pin.label));
         }
         marker.addTo(map);
         markers.push(marker);
@@ -540,7 +547,7 @@ export const UiMapChoropleth: React.FC<UiMapChoroplethProps> = ({
           const code = String(props.regionCode ?? props.code ?? '');
           const label = String(props.label ?? code);
           const value = valueByCode.get(code) ?? Number(props.value ?? 0);
-          featureLayer.bindPopup(`${label}: ${value}`);
+          featureLayer.bindPopup(createMapPopupText(`${label}: ${value}`));
         },
       }).addTo(map);
 

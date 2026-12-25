@@ -65,6 +65,25 @@ describe('packageDeploymentToPlatformRows', () => {
     expect(rows.bindings[0]?.ownerPackageId).toBe('inventory');
   });
 
+  it('opens a studio page to ADMIN and the roles of its route, and without roles to ADMIN only (#336)', () => {
+    const route = { title: 'Page', mountId: 'studio', loaderRef: 'demo:page', entry: 'ui/page.js' };
+    const rows = deploymentAppliedToPlatformRows({
+      schema: 'package-deployment-applied',
+      schemaVersion: '1.0.0',
+      packageId: 'demo',
+      version: '1.0.0',
+      appliedAt: '2026-06-17T12:00:00.000Z',
+      kind: 'extension-ui-routes',
+      routes: [
+        { ...route, pageKey: 'open', routePattern: 'demo/open', allowRoles: ['DEMO_USER', 'ADMIN'] },
+        { ...route, pageKey: 'closed', routePattern: 'demo/closed' },
+      ],
+    } satisfies ExtensionUiRoutesDeploymentApplied);
+    const expected = [['ADMIN', 'DEMO_USER'], ['ADMIN']];
+    expect(rows.pageModules.map((page) => page.defaultRoles)).toEqual(expected);
+    expect(rows.bindings.map((binding) => (binding.auth as { allowRoles: string[] }).allowRoles)).toEqual(expected);
+  });
+
   it('merges overlays without duplicate keys', () => {
     const base = deploymentAppliedToPlatformRows(verticalAppApplied);
     const duplicate = deploymentAppliedToPlatformRows({

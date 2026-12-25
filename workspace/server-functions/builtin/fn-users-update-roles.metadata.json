@@ -11,13 +11,9 @@
   "accessControl": {
     "accessMode": "specific",
     "allowRoles": [
-      "DEVELOPER",
-      "USER"
+      "DEVELOPER"
     ],
-    "allowUsers": [
-      "iran.pharma@append.os",
-      "mohsen.tehrani@append.os"
-    ],
+    "allowUsers": [],
     "denyRoles": [],
     "denyUsers": []
   },

@@ -1,5 +1,6 @@
-import Ajv from 'ajv';
+import Ajv, { type ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
+import { RE2 } from 're2-wasm';
 
 /**
  * Canonical JSON Schema validation primitive for AppEndO. Repository Reality Audit (Workflow
@@ -9,10 +10,50 @@ import addFormats from 'ajv-formats';
  * `REF` schemas are not resolvable (no schema registry exists anywhere in the repo either — same
  * "no registry" gap shape already documented for Actions/events), so validation against a `REF`
  * honestly reports `SCHEMA_REF_UNRESOLVED` rather than silently passing or guessing.
+ *
+ * #327 R7: patterns run on RE2, whose time is linear, because a schema's author and the sender of the
+ * value are both outside this code. RE2 has no lookahead, lookbehind or back-references: a schema with
+ * one is `SCHEMA_INVALID`. `isolateWorkerSource.ts` holds a copy; keep them in step.
  */
 
-const ajv = new Ajv({ strict: false, allErrors: true });
-addFormats(ajv);
+const SCHEMA_CACHE_MAX = 200;
+
+type CompiledSchema = { validate: ValidateFunction; dispose: () => void };
+const schemaCache = new Map<string, CompiledSchema>();
+
+const compileSchema = (schema: object): CompiledSchema => {
+  const patterns: RE2[] = [];
+  const regExp = Object.assign((pattern: string) => {
+    const re2 = new RE2(pattern, 'u');
+    patterns.push(re2);
+    return re2;
+  }, { code: 'new RE2' });
+  // Patterns live in WebAssembly memory, which is not garbage collected.
+  const dispose = () => { for (const re2 of patterns) (re2 as unknown as { wrapper: { delete: () => void } }).wrapper.delete(); };
+  try {
+    // One instance per schema: a shared one keeps every schema, and an `$id` of one is seen by the others.
+    const ajv = new Ajv({ strict: false, allErrors: true, code: { regExp } });
+    addFormats(ajv);
+    return { validate: ajv.compile(schema), dispose };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+};
+
+/** Compiled schemas, the least recently used dropped first. */
+const compiledSchema = (schema: object): ValidateFunction => {
+  const key = JSON.stringify(schema);
+  const compiled = schemaCache.get(key) ?? compileSchema(schema);
+  schemaCache.delete(key);
+  schemaCache.set(key, compiled);
+  if (schemaCache.size > SCHEMA_CACHE_MAX) {
+    const [oldestKey, oldest] = schemaCache.entries().next().value!;
+    schemaCache.delete(oldestKey);
+    oldest.dispose();
+  }
+  return compiled.validate;
+};
 
 export type JsonSchemaRefOrInline = { type: 'REF'; ref: string } | { type: 'INLINE'; schema: unknown };
 
@@ -23,9 +64,9 @@ export function validateJsonSchema(schema: unknown, value: unknown): JsonSchemaV
   if (schema === null || typeof schema !== 'object' || Object.keys(schema).length === 0) {
     return { valid: true };
   }
-  let validate: ReturnType<typeof ajv.compile>;
+  let validate: ValidateFunction;
   try {
-    validate = ajv.compile(schema);
+    validate = compiledSchema(schema);
   } catch (error) {
     return { valid: false, errors: [`SCHEMA_INVALID: ${error instanceof Error ? error.message : 'could not compile schema'}`] };
   }

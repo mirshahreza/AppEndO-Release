@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashToken, signRefreshToken } from '../token.service';
 import type { AuthUser } from '../types';
 
+vi.mock('../../../domain/users/userTokenVersion', () => ({ readTokenVersion: vi.fn(async () => 0) }));
 vi.mock('../../../domain/auth/authRefreshTokenRepository', () => ({
+  consumeRefreshToken: vi.fn(async () => true),
   findRefreshTokenByJti: vi.fn(),
   persistRefreshToken: vi.fn(),
   revokeRefreshToken: vi.fn(),
@@ -23,7 +25,7 @@ vi.mock('../sessionAudit.service', () => ({
   logAuthEvent: vi.fn(),
 }));
 
-import { findRefreshTokenByJti, persistRefreshToken, revokeRefreshToken } from '../../../domain/auth/authRefreshTokenRepository';
+import { consumeRefreshToken, findRefreshTokenByJti, persistRefreshToken } from '../../../domain/auth/authRefreshTokenRepository';
 import { findAuthUserById } from '../../../domain/users/userRepository';
 import { REFRESH_ROTATION_GRACE_MS, refreshSession, resetRefreshRotationGraceForTests } from '../refreshToken.service';
 
@@ -45,7 +47,7 @@ describe('refresh token rotation grace', () => {
     resetRefreshRotationGraceForTests();
     vi.mocked(findRefreshTokenByJti).mockReset();
     vi.mocked(persistRefreshToken).mockReset();
-    vi.mocked(revokeRefreshToken).mockReset();
+    vi.mocked(consumeRefreshToken).mockReset().mockResolvedValue(true);
     vi.mocked(findAuthUserById).mockReset();
     vi.mocked(findAuthUserById).mockResolvedValue({
       id: user.id,
@@ -73,7 +75,7 @@ describe('refresh token rotation grace', () => {
 
     expect(first.cookies.refreshToken).toBe(second.cookies.refreshToken);
     expect(first.body.accessToken).toBe(second.body.accessToken);
-    expect(revokeRefreshToken).toHaveBeenCalledTimes(1);
+    expect(consumeRefreshToken).toHaveBeenCalledTimes(1);
     expect(persistRefreshToken).toHaveBeenCalledTimes(1);
   });
 

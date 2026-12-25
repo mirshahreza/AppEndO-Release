@@ -18,7 +18,7 @@ for (const key of Object.keys(pkg.scripts)) {
   }
 }
 
-for (const field of ['test:ci:guards', 'test:ci', 'test:ci:release']) {
+for (const field of ['test:ci:guards', 'test:ci', 'test:ci:security', 'test:ci:release']) {
   const line = pkg.scripts[field];
   if (typeof line !== 'string') continue;
   const parts = line.split(/\s+/).filter(Boolean).filter((p) => !/[\\/](vertical|optional-product|private-vertical|optional-product)[\\/\-]/i.test(p));

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { assertMutationAccepted } from '../mutationErrorMessage';
 import { apiDelete, apiGet, apiPost, apiPut } from '../client';
-import type { AiMcpServerConfig, AiMcpServerPublicConfig } from '../contracts/ai/types';
+import type { AiMcpServerConfig, AiMcpServerPublicConfig, AiMcpToolReviewItem } from '../contracts/ai/types';
 import { aiModelsQueryKeys } from './aiModels';
 
 export const mcpServersQueryKeys = {
@@ -79,6 +79,28 @@ export function useDeleteMcpServerMutation() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: mcpServersQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: aiModelsQueryKeys.all });
+    },
+  });
+}
+
+type McpServerReviewResponse = {
+  success: boolean;
+  approved: boolean;
+  toolsHash: string;
+  tools: AiMcpToolReviewItem[];
+  error?: string;
+};
+
+export function useReviewMcpServerMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...payload }: { id: string; fingerprint: string; toolsHash?: string; readOnlyTools?: string[] }) => {
+      const { data, response } = await apiPost<McpServerReviewResponse>(`/api/ai/mcp-servers/${id}/review`, payload);
+      assertMutationAccepted(data, response, 'Failed to review MCP server.');
+      return data;
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: mcpServersQueryKeys.all });
     },
   });
 }

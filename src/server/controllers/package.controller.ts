@@ -10,6 +10,7 @@ import {
   previewPluginInstall,
   previewZipImport,
 } from '../services/package/packageArtifactPreview.service';
+import { getDeveloperLibrariesService } from '../services/libraries/developerLibraries.service';
 import { asyncHandler } from '../utils/asyncHandler';
 
 export class PackageController {
@@ -78,7 +79,13 @@ export class PackageController {
       return;
     }
 
-    res.json({ success: true, preview: built.preview });
+    const { review } = built.preview;
+    const versions = await getDeveloperLibrariesService().resolveVersions(review.libraries.map((item) => ({
+      name: item.name,
+      ...(item.versionRange ? { versionRange: item.versionRange } : {}),
+    })));
+    const libraries = review.libraries.map((item) => ({ ...item, resolvedVersion: versions.get(item.name) ?? null }));
+    res.json({ success: true, preview: { ...built.preview, review: { ...review, libraries } } });
   }, 'Failed to preview package install.');
 
   bundleDownloadPlan = asyncHandler(async (req: Request, res: Response) => {

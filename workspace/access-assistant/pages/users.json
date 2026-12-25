@@ -24,13 +24,6 @@
       ]
     },
     {
-      "surfaceId": "users-roles",
-      "title": "User roles",
-      "functionIds": [
-        "fn-users-update-roles"
-      ]
-    },
-    {
       "surfaceId": "users-lock",
       "title": "Lock and unlock",
       "functionIds": [

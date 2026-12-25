@@ -219,4 +219,19 @@ describe('Login oauth surface', () => {
       expect(screen.getByText('Sign-in session expired. Please try again.')).toBeInTheDocument();
     });
   });
+
+  it('asks for the code of the authenticator app after an external sign-in (#327)', async () => {
+    mockLogin.mockResolvedValue({ success: true });
+    const { container } = renderLogin('/login?challenge=42&return=%2Fstudio');
+    const code = await waitFor(() => {
+      const input = container.querySelector('#login-otp');
+      expect(input).toBeTruthy();
+      return input!;
+    });
+    fireEvent.change(code, { target: { value: '123456' } });
+    fireEvent.submit(container.querySelector('#login-form')!);
+    await waitFor(() => expect(mockLogin).toHaveBeenCalledWith('', '', { challengeId: 42, otpCode: '123456' }));
+    // There is no password here to offer to the browser.
+    expect(mockStoreBrowserLoginCredentials).not.toHaveBeenCalled();
+  });
 });

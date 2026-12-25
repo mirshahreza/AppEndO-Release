@@ -35,7 +35,9 @@ export const resolveOAuthUserLink = async (input: {
   if (email) {
     const user = await findAuthUserByEmail(email);
     if (user) {
-      if (!input.claims.emailVerified) {
+      // Both sides must be proven: a stranger could have registered here with an address they do not own,
+      // and wait for its owner to sign in.
+      if (!input.claims.emailVerified || !user.email_verified_at) {
         return { kind: 'denied', code: 'oauth_link_denied' };
       }
       await createUserIdentity({
@@ -79,18 +81,7 @@ export const resolveLoginUserById = async (userId: number): Promise<ResolvedLogi
   if (!user) {
     throw new HttpError(404, 'User not found.');
   }
-  return {
-    id: user.id,
-    email: user.email,
-    username: user.username,
-    role: user.role,
-    roles: user.roles,
-    locked: user.locked,
-    password_hash: user.password_hash,
-    is_builtin: user.is_builtin,
-    email_verified_at: user.email_verified_at,
-    mobile: user.mobile,
-  };
+  return user;
 };
 
 type LinkedIdentitySummary = {

@@ -4,10 +4,11 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { HttpError } from '../errors/HttpError';
 import { parsePivotSpec } from '../../shared/api/contracts/data-api';
 import { dashboardCanvasPivotRequestSchema } from '../../shared/api/contracts/dashboard-canvas';
-import { normalizeFunctionAccessControl } from '../../shared/api/contracts/server-functions/accessControl';
+import { parseFunctionAccessControl, type FunctionAccessControl } from '../../shared/api/contracts/server-functions/accessControl';
 import {
   addWidgetComment,
   assertDashboardPageAccess,
+  assertMayManageDashboardSharing,
   collectDeveloperWidgetNodeIds,
   executeDashboardDomainPivot,
   listWidgetComments,
@@ -23,6 +24,7 @@ import {
   writeCanvasPersonalization,
 } from '../services/dashboard-canvas/dashboardCanvas.service';
 import type { ActorContext } from '../types/requestContext';
+import { hasAdminRole, normalizeAuthRoles } from '../middleware/auth.middleware';
 import { getDataSourcesFromSettings } from '../db/dataSourcesStore';
 import { executePivot } from '../services/data-api/pivotExecute';
 import { executeDraftDashboardWidget } from '../../core/ai/tools/native/draftDashboardWidget';
@@ -31,17 +33,34 @@ const actorOf = (req: Request): ActorContext => ({
   userId: Number(req.auth?.userId || 0),
   email: req.auth?.email,
   role: req.auth?.role,
-  isAdmin: req.auth?.role === 'ADMIN',
+  isAdmin: hasAdminRole(req),
 });
+
+const principalOf = (req: Request) => ({
+  userId: req.auth?.userId ? Number(req.auth.userId) : null,
+  email: req.auth?.email ?? null,
+  roles: normalizeAuthRoles(req),
+  isAdmin: hasAdminRole(req),
+});
+
+/** Cache scope of a pivot: the user and every role they hold. */
+const policyContextKeyOf = (req: Request): string => (
+  [req.auth?.userId ?? 'anon', ...normalizeAuthRoles(req).sort()].join(':')
+);
 
 const accessInput = (req: Request, pageId: string, wantPersonalize = false) => ({
   pageId,
-  userId: req.auth?.userId ? Number(req.auth.userId) : null,
-  email: req.auth?.email ?? null,
-  roles: req.auth?.role ? [req.auth.role] : [],
-  isAdmin: req.auth?.role === 'ADMIN',
+  ...principalOf(req),
   wantPersonalize,
 });
+
+/** Sharing without a list would open the page to every signed-in user, so the list is required. */
+const parseAccessControlInput = (value: unknown): FunctionAccessControl => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new HttpError(400, 'accessControl is required.');
+  }
+  return parseFunctionAccessControl(value);
+};
 
 export class DashboardCanvasController {
   getConfig = asyncHandler(async (req: Request, res: Response) => {
@@ -110,10 +129,8 @@ export class DashboardCanvasController {
             pageId: parsed.pageId,
             domainEntryId: parsed.domainEntryId,
             spec: parsed.spec,
-            policyContextKey: [
-              req.auth?.userId ?? 'anon',
-              req.auth?.role ?? '',
-            ].join(':'),
+            policyContextKey: policyContextKeyOf(req),
+            principal: principalOf(req),
             settingsPath: SETTINGS_PATH,
             actorUserId: req.auth?.userId ? Number(req.auth.userId) : null,
           });
@@ -141,10 +158,8 @@ export class DashboardCanvasController {
       pageId: parsed.pageId,
       domainEntryId: parsed.domainEntryId,
       spec: parsed.spec,
-      policyContextKey: [
-        req.auth?.userId ?? 'anon',
-        req.auth?.role ?? '',
-      ].join(':'),
+      policyContextKey: policyContextKeyOf(req),
+      principal: principalOf(req),
       settingsPath: SETTINGS_PATH,
       actorUserId: req.auth?.userId ? Number(req.auth.userId) : null,
     });
@@ -183,7 +198,7 @@ export class DashboardCanvasController {
     if (!req.auth?.userId) {
       throw new HttpError(401, 'Authentication is required.');
     }
-    const access = await readPageAccess(pageId);
+    const access = await readPageAccess(await assertMayManageDashboardSharing(pageId, principalOf(req)));
     res.json({ success: true, access });
   }, 'Failed to load dashboard sharing.');
 
@@ -192,13 +207,10 @@ export class DashboardCanvasController {
     if (!req.auth?.userId) {
       throw new HttpError(401, 'Authentication is required.');
     }
-    const existing = await readPageAccess(pageId);
-    if (existing && existing.ownerUserId !== Number(req.auth.userId) && req.auth.role !== 'ADMIN') {
-      throw new HttpError(403, 'Only the page owner can change sharing.');
-    }
+    const accessKey = await assertMayManageDashboardSharing(pageId, principalOf(req));
     const access = await upsertPageAccess({
-      pageId,
-      accessControl: normalizeFunctionAccessControl(req.body?.accessControl),
+      pageId: accessKey,
+      accessControl: parseAccessControlInput(req.body?.accessControl),
       accessPermission: req.body?.accessPermission === 'personalize' ? 'personalize' : 'view',
       ownerUserId: Number(req.auth.userId),
       embedAllowedOrigins: Array.isArray(req.body?.embedAllowedOrigins)

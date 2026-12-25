@@ -1,15 +1,10 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import type { NativeToolDefinition } from '../ToolRegistry';
-import { resolveJailedSubprocessEnv } from '../subprocessEnvJail';
 import { resolveNodePackageBin } from '../nodePackageBin';
 import { materializeEndoSandbox, recordEndoVerifyPassed } from './endoSandbox';
 import { APPROVAL_REQUIRED_SUMMARY, isApprovedToolCall, type EndoApprovalAsk } from './endoApprovalBroker';
-import { currentRunAbortSignal } from '../../agent/runAbort';
-
-const execFileAsync = promisify(execFile);
+import { restrictedVitestArgs, runSandboxProcess } from './sandboxProcess';
 
 /**
  * #201 — verification tools. They run in the run's worktree sandbox (HEAD + the run's drafts),
@@ -26,34 +21,15 @@ const MAX_REPORTED_ERRORS = 40;
 
 type ExecResult = { exitCode: number; output: string; timedOut: boolean };
 
-export const runInSandbox = async (cwd: string, file: string, args: string[], timeoutMs: number): Promise<ExecResult> => {
-  const env = { ...resolveJailedSubprocessEnv(), NODE_OPTIONS: '--max-old-space-size=6144', CI: '1' };
-  try {
-    const { stdout, stderr } = await execFileAsync(file, args, {
-      cwd,
-      timeout: timeoutMs,
-      maxBuffer: 32_000_000,
-      encoding: 'utf8',
-      windowsHide: true,
-      env,
-      // #31 — a stopped run kills its verify subprocess.
-      signal: currentRunAbortSignal(),
-    });
-    return { exitCode: 0, output: `${stdout}\n${stderr}`.trim(), timedOut: false };
-  } catch (error: unknown) {
-    const execError = (error ?? {}) as { stdout?: string; stderr?: string; code?: number | string; killed?: boolean; signal?: string };
-    return {
-      exitCode: typeof execError.code === 'number' ? execError.code : 1,
-      output: `${execError.stdout ?? ''}\n${execError.stderr ?? ''}`.trim() || (error instanceof Error ? error.message : String(error)),
-      timedOut: Boolean(execError.killed || execError.signal),
-    };
-  }
+const runInSandbox = async (cwd: string, file: string, args: string[] | ((home: string) => string[]), timeoutMs: number): Promise<ExecResult> => {
+  const result = await runSandboxProcess({ cwd, file, args, timeoutMs });
+  return { exitCode: result.exitCode, output: `${result.stdout}\n${result.stderr}`.trim() || result.startError || '', timedOut: result.timedOut };
 };
 
 const tail = (text: string): string => (text.length > MAX_OUTPUT_CHARS ? `… ${text.slice(-MAX_OUTPUT_CHARS)}` : text);
 
 /** A package CLI to run in the sandbox: `bin` is what the details panel and safety check show. */
-type PackageCommand = { packageName: string; bin: string; args: string[] };
+type PackageCommand = { packageName: string; bin: string; args: string[]; runsDrafts?: boolean };
 
 const packageCommand = (packageName: string, bin: string, args: string[]): PackageCommand => ({ packageName, bin, args });
 
@@ -143,7 +119,7 @@ const ALLOWED_COMMANDS: Record<string, AllowedCommand> = {
     build: (dir, draftedPaths) => {
       const files = draftedPaths.filter(isLintableDraft);
       if (files.length === 0) return { unavailable: 'No drafted source files to find related tests for.' };
-      return packageCommand('vitest', 'vitest', ['related', '--run', '--passWithNoTests', ...files]);
+      return { ...packageCommand('vitest', 'vitest', ['related', '--run', '--passWithNoTests', ...files]), runsDrafts: true };
     },
   },
   'english-copy': {
@@ -235,7 +211,9 @@ export const executeRunCommand = async (args: Record<string, unknown>) => {
   if (!resolved) {
     return { ok: false as const, summary: `${built.bin} is not installed in the sandbox.`, error: 'command_unavailable', data: { command: name } };
   }
-  const result = await runInSandbox(sandbox.dir, resolved.file, [...resolved.args, ...built.args], COMMAND_TIMEOUT_MS);
+  const result = await runInSandbox(sandbox.dir, resolved.file, (home) => [
+    ...resolved.args, ...built.args, ...(built.runsDrafts ? restrictedVitestArgs(sandbox.dir, home) : []),
+  ], COMMAND_TIMEOUT_MS);
   const data = { command: name, commandLine, branch: sandbox.branch, exitCode: result.exitCode, output: tail(result.output) };
   return result.exitCode === 0
     ? { ok: true as const, summary: `${name} passed.`, data }

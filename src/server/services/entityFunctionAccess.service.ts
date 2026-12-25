@@ -173,7 +173,7 @@ const resolveUserEntity = async (userId: number) => {
 
   const roles = await getUserRolesForRequest(userId);
   const entityKeys = buildUserAccessEntityKeys(userId, user.email);
-  const entityKey = resolvePrimaryUserAccessEntityKey(userId, user.email);
+  const entityKey = resolvePrimaryUserAccessEntityKey(userId);
   const entityLabel = user.username?.trim() || user.email?.trim() || `User #${userId}`;
   const adminBypass =
     rolesHaveFunctionAccessBypass(roles) || isBuiltinAdminUsername(user.username);

@@ -80,6 +80,8 @@ export type AgentTaskJobEnvelope = {
   scheduled?: { actionId: string; timeZone: string; fromEvent?: boolean };
   /** #203 — an agent step of a workflow; `taskId` is then the id of that step and `subjectId` what its grant is for. */
   workflowStep?: { subjectId: string; timeZone?: string };
+  /** #327 P3 — its instructions come from a chat that had read content from outside, so it starts untrusted. */
+  fromUntrustedChat?: boolean;
   /** #243 — goes on with this run, which waited for the user's approval, instead of starting one. */
   resumeRunId?: string;
 };
@@ -103,6 +105,7 @@ export type EnqueueAgentTaskJobInput = {
   grantId?: string;
   scheduled?: AgentTaskJobEnvelope['scheduled'];
   workflowStep?: AgentTaskJobEnvelope['workflowStep'];
+  fromUntrustedChat?: boolean;
 };
 
 /** DB Enricher — one job per DbEnrichmentRun row. */

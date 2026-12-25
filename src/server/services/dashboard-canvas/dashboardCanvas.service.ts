@@ -1,9 +1,15 @@
 import { randomUUID } from 'crypto';
 import type { FunctionAccessControl } from '../../../shared/api/contracts/server-functions/accessControl';
 import {
+  DENIED_FUNCTION_ACCESS_CONTROL,
   canAccessManagedFunction,
   normalizeFunctionAccessControl,
+  parseFunctionAccessControl,
 } from '../../../shared/api/contracts/server-functions/accessControl';
+import { rolesHaveFunctionAccessBypass } from '../../../shared/lib/server-functions/functionAccessBypass';
+import { canAccessBuilderFolder } from '../../domain/component-designer/builderFolderPermissions';
+import { getUserRolesForRequest } from '../../domain/users/userRoleRepository';
+import { userCanOpenDesignerPage } from '../platform/designerPageAccess.service';
 import type { PivotSpec } from '../../../shared/api/contracts/data-api';
 import {
   DASHBOARD_CANVAS_CONFIG_PROP,
@@ -63,6 +69,31 @@ const readPublishedDashboardPage = (pageId: string) => {
   const published = listDesignerPublishEntriesForDraft(pageId)[0]?.entry;
   return published ? getDesignerDraftVersion(published.draftId, published.publishedVersion) : null;
 };
+
+type DashboardPageIdentity = { draftId: string; accessKey: string; folder?: string; createdBy?: string };
+
+/**
+ * The lookups above also find a page by name, folder path or other letter case. Access is decided on
+ * the ids of the page they find, and only those ids are accepted, so an alias cannot dodge a rule.
+ * The canvas sends the document id, so that is the key of the access row.
+ */
+const identifyDashboardPage = (pageId: string): DashboardPageIdentity | null => {
+  const page = getDesignerDraft(pageId) ?? readPublishedDashboardPage(pageId);
+  if (!page?.document) return null;
+  const accessKey = page.document.id;
+  const draftId = page.id ?? accessKey;
+  if (pageId !== accessKey && pageId !== draftId) return null;
+  return { draftId, accessKey, folder: page.folder, createdBy: page.metadata?.createdBy };
+};
+
+const isOpsPage = (page: DashboardPageIdentity): boolean => (
+  isOpsDashboardPageKey(page.draftId) || isOpsDashboardPageKey(page.accessKey)
+);
+
+const readAccessOfPage = async (page: DashboardPageIdentity) => (
+  await readPageAccess(page.accessKey)
+    ?? (page.draftId === page.accessKey ? null : await readPageAccess(page.draftId))
+);
 
 export const loadDashboardPage = (pageId: string): { document: DesignerDocument; config: DashboardCanvasPageConfig } => {
   const draft = getDesignerDraft(pageId) ?? readPublishedDashboardPage(pageId);
@@ -158,6 +189,35 @@ const resolveDomainDataSource = (
   return source;
 };
 
+export type DashboardPrincipal = {
+  userId: number | null;
+  email?: string | null;
+  roles?: string[];
+  isAdmin?: boolean;
+};
+
+/** A caller that names no principal acts as `actorUserId`, with the roles that user holds now. */
+const resolvePivotPrincipal = async (input: {
+  principal?: DashboardPrincipal;
+  actorUserId?: number | null;
+}): Promise<DashboardPrincipal> => {
+  if (input.principal) return input.principal;
+  const userId = input.actorUserId ?? null;
+  const roles = userId ? await getUserRolesForRequest(userId) : [];
+  return { userId, roles, isAdmin: roles.includes('ADMIN') };
+};
+
+const assertMayCallDataApi = (principal: DashboardPrincipal, accessControl: unknown): void => {
+  const roles = principal.roles ?? [];
+  if (rolesHaveFunctionAccessBypass(roles)) return;
+  if (!canAccessManagedFunction(
+    { ...principal, roles, isAuthenticated: Boolean(principal.userId) },
+    parseFunctionAccessControl(accessControl),
+  )) {
+    throw new HttpError(403, 'You do not have access to the data of this widget.');
+  }
+};
+
 export const executeDashboardDomainPivot = async (input: {
   pageId: string;
   domainEntryId: string;
@@ -165,6 +225,7 @@ export const executeDashboardDomainPivot = async (input: {
   policyContextKey: string;
   settingsPath: string;
   actorUserId?: number | null;
+  principal?: DashboardPrincipal;
 }): Promise<Record<string, unknown>> => {
   const { config } = loadDashboardPage(input.pageId);
   const entry = config.domain.find((item) => item.id === input.domainEntryId);
@@ -187,10 +248,15 @@ export const executeDashboardDomainPivot = async (input: {
       model.dataSourceId === dataSource.id
       && isRecord(entry.dataSourceRef) && entry.dataSourceRef.edgeModelId === model.id
     )) ?? models.find((model) => model.dataSourceId === dataSource.id);
-  const definition = published
-    ? listEdgeApiDefinitions().find((item) => item.edgeModelId === published.id)
-    : undefined;
+  const definitions = published
+    ? listEdgeApiDefinitions().filter((item) => item.edgeModelId === published.id)
+    : [];
+  const definition = definitions.find((item) => item.operations.some((operation) => operation.kind === 'pivot'))
+    ?? definitions[0];
   const pivotOp = definition?.operations.find((operation) => operation.kind === 'pivot');
+  if (definition) {
+    assertMayCallDataApi(await resolvePivotPrincipal(input), definition.accessControl);
+  }
 
   if (definition && pivotOp) {
     const executor = new DataApiExecutor({ getDataSources: () => sources });
@@ -263,9 +329,10 @@ export const readPageAccess = async (pageId: string) => {
   let accessControl: FunctionAccessControl | null = null;
   if (row.accessControl) {
     try {
-      accessControl = normalizeFunctionAccessControl(JSON.parse(row.accessControl));
+      accessControl = parseFunctionAccessControl(JSON.parse(row.accessControl));
     } catch {
-      accessControl = null;
+      // A broken list must not read as "no list".
+      accessControl = DENIED_FUNCTION_ACCESS_CONTROL;
     }
   }
   return {
@@ -304,18 +371,76 @@ export const upsertPageAccess = async (input: {
   return readPageAccess(input.pageId);
 };
 
-export const assertDashboardPageAccess = async (input: {
+/** The person who made the page, as the draft records them (the email of the account). */
+const isDashboardPageAuthor = (page: DashboardPageIdentity, principal: DashboardPrincipal): boolean => {
+  const author = page.createdBy?.trim().toLowerCase();
+  const email = principal.email?.trim().toLowerCase();
+  return Boolean(principal.userId && author && email && author === email);
+};
+
+/** A page that is not shared is for those who may open a route that shows it, and those who build it. */
+const canOpenUnsharedDashboard = async (page: DashboardPageIdentity, principal: DashboardPrincipal): Promise<boolean> => {
+  if (!principal.userId) return false;
+  const roles = principal.roles ?? [];
+  if (rolesHaveFunctionAccessBypass(roles) || isDashboardPageAuthor(page, principal)) return true;
+  if (canAccessBuilderFolder(page.folder, roles)) return true;
+  return userCanOpenDesignerPage(page.draftId, {
+    userId: principal.userId,
+    email: principal.email ?? '',
+    role: roles[0] ?? '',
+    roles,
+  });
+};
+
+/**
+ * Sharing gives the page to others: ADMIN, the owner of the access row, or before there is one the
+ * author. Returns the key of the access row.
+ */
+export const assertMayManageDashboardSharing = async (
+  pageId: string,
+  principal: DashboardPrincipal,
+): Promise<string> => {
+  const page = identifyDashboardPage(pageId);
+  if (!page) {
+    throw new HttpError(404, 'Dashboard page was not found.');
+  }
+  if (principal.isAdmin) return page.accessKey;
+  if (!principal.userId || isOpsPage(page)) {
+    throw new HttpError(403, 'Only an administrator can change the sharing of this page.');
+  }
+  const existing = await readAccessOfPage(page);
+  const allowed = existing
+    ? existing.ownerUserId === principal.userId
+    : isDashboardPageAuthor(page, principal);
+  if (!allowed) {
+    throw new HttpError(403, 'Only the page owner can change sharing.');
+  }
+  return page.accessKey;
+};
+
+export const assertDashboardPageAccess = async (input: DashboardPrincipal & {
   pageId: string;
-  userId: number | null;
-  email?: string | null;
-  roles?: string[];
-  isAdmin?: boolean;
   wantPersonalize?: boolean;
 }): Promise<{ permission: DashboardAccessPermission; publicVisitor: boolean }> => {
-  const access = await readPageAccess(input.pageId);
+  const page = identifyDashboardPage(input.pageId);
+  if (!page) {
+    throw input.userId
+      ? new HttpError(404, 'Dashboard page was not found.')
+      : new HttpError(401, 'Authentication is required.');
+  }
+  // The Insights pages show accounts, sign-ins and logs. No sharing opens them.
+  if (isOpsPage(page) && !input.isAdmin) {
+    throw input.userId
+      ? new HttpError(403, 'This dashboard is open to administrators only.')
+      : new HttpError(401, 'Authentication is required.');
+  }
+  const access = await readAccessOfPage(page);
   if (!access?.accessControl) {
     if (!input.userId) {
       throw new HttpError(401, 'Authentication is required.');
+    }
+    if (!(await canOpenUnsharedDashboard(page, input))) {
+      throw new HttpError(403, 'This dashboard is not shared with you.');
     }
     return { permission: 'personalize', publicVisitor: false };
   }

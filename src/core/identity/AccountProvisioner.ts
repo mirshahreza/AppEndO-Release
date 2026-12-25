@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import { assignUserRoles, validateRoles } from '../../server/domain/users/userRoleRepository';
 import {
   findAuthUserByEmail,
@@ -8,16 +7,15 @@ import {
   updateUserEmailVerifiedAt,
 } from '../../server/domain/users/userRepository';
 import { HttpError } from '../../server/errors/HttpError';
+import { hashPassword } from '../../server/utils/bcryptAsync';
 import { normalizeProfilePayload } from '../../server/utils/profilePayload';
 import { upsertUserProfile } from '../../server/services/users/userProfile.service';
 import { readAuthRegistrationSettings } from '../../server/services/auth/authSettings.service';
 import type { IdentityProviderConfig } from '../../shared/api/contracts/auth/identityProviders';
 import type { NormalizedIdentityClaims } from '../../shared/api/contracts/systemExtensions/types';
 
-const buildRandomPasswordHash = (): string => {
-  const secret = crypto.randomBytes(32).toString('hex');
-  return bcrypt.hashSync(secret, 10);
-};
+/** Nobody knows this password: the account signs in with its provider, or sets one by reset link. */
+const buildRandomPasswordHash = (): Promise<string> => hashPassword(crypto.randomBytes(32).toString('hex'));
 
 const resolveUsernameBase = (email: string | undefined, subject: string): string => {
   const fromEmail = email?.split('@')[0]?.trim().toLowerCase();
@@ -61,7 +59,7 @@ export const provisionOAuthUser = async (input: {
   }
 
   const username = await resolveUniqueUsername(resolveUsernameBase(email, input.claims.subject));
-  const passwordHash = buildRandomPasswordHash();
+  const passwordHash = await buildRandomPasswordHash();
   await insertUser(username, email, passwordHash, input.actorId ?? null);
   const inserted = await findUserIdByUsername(username);
   const userId = Number(inserted?.id || 0);
@@ -72,7 +70,7 @@ export const provisionOAuthUser = async (input: {
   await assignUserRoles(userId, [roleId]);
 
   if (input.claims.emailVerified) {
-    await updateUserEmailVerifiedAt(userId);
+    await updateUserEmailVerifiedAt(userId, email);
   }
 
   if (input.claims.givenName || input.claims.familyName) {

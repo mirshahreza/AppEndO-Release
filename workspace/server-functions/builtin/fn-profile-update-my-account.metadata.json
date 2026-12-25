@@ -9,10 +9,8 @@
   "updatedAt": "2026-09-12T16:32:48.166Z",
   "updatedBy": "seed-change-reason",
   "accessControl": {
-    "accessMode": "specific",
-    "allowRoles": [
-      "DEVELOPER"
-    ],
+    "accessMode": "authenticated",
+    "allowRoles": [],
     "allowUsers": [],
     "denyRoles": [],
     "denyUsers": []

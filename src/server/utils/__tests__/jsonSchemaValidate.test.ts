@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateAgainstJsonSchema } from '../jsonSchemaValidate';
+import { validateAgainstJsonSchema, validateJsonSchema } from '../jsonSchemaValidate';
 
 describe('validateAgainstJsonSchema', () => {
   it('treats an empty inline schema as imposing no constraints (matches existing corePack placeholder schemas)', () => {
@@ -26,5 +26,41 @@ describe('validateAgainstJsonSchema', () => {
   it('reports SCHEMA_INVALID instead of throwing on an uncompilable schema', () => {
     const result = validateAgainstJsonSchema({ type: 'INLINE', schema: { type: 'not-a-real-type' } }, {});
     expect(result.valid).toBe(false);
+  });
+});
+
+describe('schemas from outside (#327 R7)', () => {
+  it('runs patterns in linear time, in properties and property names too', () => {
+    const attack = `${'a'.repeat(40)}!`;
+    const started = Date.now();
+    expect(validateJsonSchema({ type: 'string', pattern: '^(a+)+$' }, attack).valid).toBe(false);
+    expect(validateJsonSchema({ type: 'string', pattern: '^(a+)+$' }, 'aaaa').valid).toBe(true);
+    expect(validateJsonSchema({ patternProperties: { '^(a+)+$': { type: 'number' } } }, { [attack]: 'x' }).valid).toBe(true);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it('keeps unicode patterns and formats working', () => {
+    expect(validateJsonSchema({ pattern: '^\\p{L}+$' }, 'سلام')).toEqual({ valid: true });
+    expect(validateJsonSchema({ pattern: '^\\d{4}/\\d{2}$' }, '1405/10')).toEqual({ valid: true });
+    expect(validateJsonSchema({ type: 'string', format: 'email' }, 'a@example.test')).toEqual({ valid: true });
+    expect(validateJsonSchema({ type: 'string', format: 'email' }, 'nope').valid).toBe(false);
+    expect(validateJsonSchema({ type: 'string', format: 'date-time' }, '2026-01-02T03:04:05Z')).toEqual({ valid: true });
+  });
+
+  it('says SCHEMA_INVALID for a pattern RE2 does not have', () => {
+    for (const pattern of ['^(?=a)a', '(?<!a)b', '(a)\\1']) {
+      const result = validateJsonSchema({ type: 'string', pattern }, 'a');
+      expect(result).toMatchObject({ valid: false, errors: [expect.stringMatching(/^SCHEMA_INVALID: Invalid regular expression/)] });
+    }
+  });
+
+  it('keeps schemas with the same $id apart, and works after old ones are dropped', () => {
+    expect(validateJsonSchema({ $id: 'https://example.test/same', type: 'string' }, 'x').valid).toBe(true);
+    expect(validateJsonSchema({ $id: 'https://example.test/same', type: 'number' }, 'x').valid).toBe(false);
+    for (let index = 0; index < 220; index += 1) {
+      expect(validateJsonSchema({ type: 'string', pattern: `^a${index}$` }, `a${index}`).valid).toBe(true);
+    }
+    expect(validateJsonSchema({ type: 'string', pattern: '^a0$' }, 'a0').valid).toBe(true);
+    expect(validateJsonSchema({ type: 'string', pattern: '^a0$' }, 'a1').valid).toBe(false);
   });
 });

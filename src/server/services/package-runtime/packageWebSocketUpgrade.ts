@@ -1,10 +1,9 @@
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
-import jwt from 'jsonwebtoken';
 import { logger } from '../../../core/logging/Logger';
 import { env } from '../../config/env';
-import { ACCESS_COOKIE_NAME, getAccessTokenSecret } from '../../constants/auth';
-import { toJwtAuthPayload } from '../../middleware/auth.middleware';
+import { ACCESS_COOKIE_NAME } from '../../constants/auth';
+import { verifyAccessToken } from '../../middleware/auth.middleware';
 import { isCsrfOriginAllowed, readCsrfTrustedOrigins } from '../../middleware/csrfOriginGuard.middleware';
 import { activeNodeHasFeature } from '../node/activeNode';
 import {
@@ -88,15 +87,11 @@ const isOriginAllowed = (req: IncomingMessage): boolean => {
 export const authenticateWebSocketRequest = (req: IncomingMessage): PackageWebSocketAuth | null => {
   const token = readCookie(req.headers.cookie, ACCESS_COOKIE_NAME);
   if (!token) return null;
-  try {
-    const payload = toJwtAuthPayload(jwt.verify(token, getAccessTokenSecret()));
-    // A background run's token and a session that must change its password open no socket.
-    if (!payload || payload.type !== 'access' || payload.delegatedGrantId || payload.mustChangePassword) return null;
-    const roles = (payload.roles?.length ? payload.roles : [payload.role]).map((role) => role.toUpperCase());
-    return { userId: payload.sub, email: payload.email, roles };
-  } catch {
-    return null;
-  }
+  const payload = verifyAccessToken(token);
+  // A background run's token and a session that must change its password open no socket.
+  if (!payload || payload.delegatedGrantId || payload.mustChangePassword) return null;
+  const roles = (payload.roles?.length ? payload.roles : [payload.role]).map((role) => role.toUpperCase());
+  return { userId: payload.sub, email: payload.email, roles };
 };
 
 const findRoute = (pathname: string): PackageWebSocketRoute | null => {

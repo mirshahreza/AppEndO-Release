@@ -13,9 +13,7 @@
     "allowRoles": [
       "DEVELOPER"
     ],
-    "allowUsers": [
-      "mohsen.tehrani@append.os"
-    ],
+    "allowUsers": [],
     "denyRoles": [],
     "denyUsers": []
   },

@@ -44,6 +44,11 @@ import {
 import { getJobModel } from '../domain/jobs/jobSequelizeModel';
 import { getStoredFileModel } from '../domain/files/storedFileSequelizeModels';
 import {
+  getAuthThrottleModel,
+  getUserRecoveryCodeModel,
+  getUserTotpModel,
+} from '../domain/auth/authSecuritySequelizeModels';
+import {
   getAuthRefreshTokenModel,
   getOtpChallengeModel,
   getRoleModel,
@@ -155,6 +160,9 @@ export const CONTROL_PLANE_TABLE_MODELS: ReadonlyArray<(sequelize: Sequelize) =>
   getUserIdentityModel,
   getAuthRefreshTokenModel,
   getOtpChallengeModel,
+  getAuthThrottleModel,
+  getUserTotpModel,
+  getUserRecoveryCodeModel,
   getUserNotificationModel,
   getUserNotificationPreferenceModel,
   getUserNotificationDigestItemModel,

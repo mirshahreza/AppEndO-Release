@@ -140,7 +140,7 @@ export const AccessControlModal: React.FC<AccessControlModalProps> = ({
   const userPickerItems = useMemo(
     () => userItems
       .map((user) => {
-        const value = (user.email?.trim() || String(user.id)).trim();
+        const value = String(user.id);
         const label = user.username?.trim() || user.email?.trim() || interpolateOperationsTemplate(t('accessControl.userFallback'), { id: user.id });
         const detail = user.email?.trim() && user.username?.trim() ? user.email.trim() : undefined;
         return { value, label, detail };
@@ -148,6 +148,14 @@ export const AccessControlModal: React.FC<AccessControlModalProps> = ({
       .filter((item) => item.value)
       .sort((left, right) => left.label.localeCompare(right.label)),
     [t, userItems],
+  );
+
+  const userLabels = useMemo(
+    () => new Map<string, string>(userPickerItems.map(({ value, label }: { value: string; label: string }) => [value, label])),
+    [userPickerItems],
+  );
+  const entryLabel = (field: FunctionAccessListField, item: string): string => (
+    field.endsWith('Users') ? userLabels.get(item) ?? item : item
   );
 
   const updateMode = (nextMode: FunctionAccessMode) => {
@@ -277,7 +285,9 @@ export const AccessControlModal: React.FC<AccessControlModalProps> = ({
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto p-[15px] sm:grid-cols-2 lg:grid-cols-4">
           {ACCESS_COLUMNS.map((column) => {
             const items = normalized[column.field] || [];
-            const columnDisabled = editingBlocked || !isSpecific;
+            // Signed-in mode is open to all but the denied, so only its deny lists are editable.
+            const columnActive = isSpecific || (mode === 'authenticated' && column.tone === 'deny');
+            const columnDisabled = editingBlocked || !columnActive;
             return (
               <div
                 key={column.field}
@@ -317,7 +327,7 @@ export const AccessControlModal: React.FC<AccessControlModalProps> = ({
                 <div className="min-h-0 flex-1 overflow-y-auto p-2">
                   {items.length === 0 ? (
                     <p className={cn('px-1 py-2 text-xs', TEXT_MUTED_CLASS)}>
-                      {t(isSpecific ? 'accessControl.noEntries' : 'accessControl.selectSpecific')}
+                      {t(columnActive ? 'accessControl.noEntries' : 'accessControl.selectSpecific')}
                     </p>
                   ) : (
                     <div className="flex flex-col gap-1">
@@ -331,11 +341,11 @@ export const AccessControlModal: React.FC<AccessControlModalProps> = ({
                               : 'border-rose-100 bg-rose-50 text-rose-800',
                           )}
                         >
-                          <bdi className="min-w-0 truncate">{item}</bdi>
+                          <bdi className="min-w-0 truncate">{entryLabel(column.field, item)}</bdi>
                           {!columnDisabled ? (
                             <button
                               type="button"
-                              aria-label={interpolateOperationsTemplate(t('accessControl.remove'), { name: item })}
+                              aria-label={interpolateOperationsTemplate(t('accessControl.remove'), { name: entryLabel(column.field, item) })}
                               className={cn(
                                 'ms-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded',
                                 column.tone === 'allow'

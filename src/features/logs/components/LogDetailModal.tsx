@@ -14,12 +14,13 @@ import {
   TEXT_DEFAULT_CLASS,
   TEXT_MUTED_CLASS,
 } from '../../../shared/ui/neutralTones';
+import { loadMonacoEditorReactModule } from '../../../shared/ui/monacoEditorReactLoader';
 
 type LogDetailModalProps = {
   page: LogsPageModel;
 };
 
-const Editor = lazy(() => import('@monaco-editor/react'));
+const Editor = lazy(loadMonacoEditorReactModule);
 
 const LogFacts: React.FC<{ log: NonNullable<LogsPageModel['selectedLog']> }> = ({ log }) => {
   const t = useOptionalCultureT();

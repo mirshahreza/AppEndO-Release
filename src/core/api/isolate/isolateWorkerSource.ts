@@ -59,6 +59,7 @@ const quickjsVariant = quickjsVariantExport.default || quickjsVariantExport;
 
 const BASE_PRELUDE = ${JSON.stringify(ISOLATE_BASE_PRELUDE)};
 const DEFAULT_MAX_STACK_BYTES = 1024 * 1024;
+const MAX_HOST_CALLS_PER_RUN = 10000;
 
 ${ISOLATE_CODEC_SOURCE}
 
@@ -115,8 +116,39 @@ const regexMatch = (pattern, text, options) => {
   return { ok: true, matched: matches.length > 0, matches };
 };
 
-const ajv = new Ajv({ strict: false, allErrors: true });
-addFormats(ajv);
+const SCHEMA_CACHE_MAX = 50;
+const schemaCache = new Map();
+
+const compileSchema = (schema) => {
+  const patterns = [];
+  const regExp = Object.assign((pattern) => {
+    const re2 = new RE2(pattern, 'u');
+    patterns.push(re2);
+    return re2;
+  }, { code: 'new RE2' });
+  const dispose = () => { for (const re2 of patterns) re2.wrapper.delete(); };
+  try {
+    const ajv = new Ajv({ strict: false, allErrors: true, code: { regExp } });
+    addFormats(ajv);
+    return { validate: ajv.compile(schema), dispose };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+};
+
+const compiledSchema = (schema) => {
+  const key = JSON.stringify(schema);
+  const compiled = schemaCache.get(key) || compileSchema(schema);
+  schemaCache.delete(key);
+  schemaCache.set(key, compiled);
+  if (schemaCache.size > SCHEMA_CACHE_MAX) {
+    const [oldestKey, oldest] = schemaCache.entries().next().value;
+    schemaCache.delete(oldestKey);
+    oldest.dispose();
+  }
+  return compiled.validate;
+};
 
 const validateSchema = (schema, value) => {
   if (schema === null || typeof schema !== 'object' || Object.keys(schema).length === 0) {
@@ -124,7 +156,7 @@ const validateSchema = (schema, value) => {
   }
   let validateFn;
   try {
-    validateFn = ajv.compile(schema);
+    validateFn = compiledSchema(schema);
   } catch (error) {
     return { valid: false, errors: ['SCHEMA_INVALID: ' + ((error && error.message) || 'could not compile schema')] };
   }
@@ -396,6 +428,9 @@ const runJob = async (job) => {
     const callFn = context.newFunction('call', (nameHandle, payloadHandle) => {
       const name = context.getString(nameHandle);
       const payload = context.getString(payloadHandle);
+      if (nextCallId >= MAX_HOST_CALLS_PER_RUN) {
+        throw new Error(job.label + ' made more than ' + MAX_HOST_CALLS_PER_RUN + ' calls to the server.');
+      }
       const id = ++nextCallId;
       const deferred = context.newPromise();
       const entry = { deferred, timer: null };

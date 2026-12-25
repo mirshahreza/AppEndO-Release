@@ -135,6 +135,20 @@ export const InstallWizardPage: React.FC = () => {
               <li>{t(installKey('welcome.bullet2'))}</li>
               <li>{t(installKey('welcome.bullet3'))}</li>
             </ul>
+            {wizard.setupTokenRequired ? (
+              <FormField
+                label={t(installKey('setupToken.label'))}
+                hint={t(installKey('setupToken.hint'))}
+                required
+                invalid={!wizard.setupToken.trim()}
+              >
+                <UiPasswordInput
+                  value={wizard.setupToken}
+                  onChange={(e) => wizard.setSetupToken(e.target.value)}
+                  ariaLabel={t(installKey('setupToken.label'))}
+                />
+              </FormField>
+            ) : null}
           </div>
         );
       case 'database': {

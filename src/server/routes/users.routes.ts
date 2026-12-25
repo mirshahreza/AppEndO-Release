@@ -1,8 +1,24 @@
-import { Router, type Express } from 'express';
+import { Router, type Express, type RequestHandler } from 'express';
 import { UsersController } from '../controllers/users.controller';
 import { createBuiltInRouteGuard } from '../middleware/builtInFunctionAccess.middleware';
+import { requireRecentAuth } from '../middleware/requireRecentAuth';
 import { requireUsersListAccess } from '../middleware/usersListAccess.middleware';
 import { UsersService } from '../services/users.service';
+
+/** The user form saves everything in one request: only roles, a password or another email need a recent sign-in. */
+const recentAuthForAccountChange: RequestHandler = (req, res, next) => {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const sensitive = ['password', 'role', 'roles', 'email'].some((field) => body[field] !== undefined && body[field] !== '');
+  if (sensitive) requireRecentAuth(req, res, next);
+  else next();
+};
+
+/** An account without a role is harmless; one with roles is a way to hand them out. */
+const recentAuthForRoles: RequestHandler = (req, res, next) => {
+  const { role, roles } = (req.body ?? {}) as Record<string, unknown>;
+  if (role || (Array.isArray(roles) ? roles.length > 0 : roles)) requireRecentAuth(req, res, next);
+  else next();
+};
 
 export const mountUsersRoutes = (app: Express): void => {
   const service = new UsersService();
@@ -13,19 +29,21 @@ export const mountUsersRoutes = (app: Express): void => {
 
   const usersRouter = Router();
   usersRouter.get('/', controller.listUsers);
-  usersRouter.post('/', controller.createUser);
-  usersRouter.post('/:id/change-password', controller.changePassword);
+  usersRouter.post('/', recentAuthForRoles, controller.createUser);
+  usersRouter.post('/:id/change-password', requireRecentAuth, controller.changePassword);
+  // Nobody learns the random password this sets, so it gives no access to anyone.
   usersRouter.post('/:id/reset-password', controller.resetPassword);
-  usersRouter.put('/:id', controller.updateUser);
+  usersRouter.put('/:id', recentAuthForAccountChange, controller.updateUser);
   usersRouter.put('/:id/profile', controller.updateUserProfile);
-  usersRouter.put('/:id/roles', controller.updateUserRoles);
+  usersRouter.put('/:id/roles', requireRecentAuth, controller.updateUserRoles);
   usersRouter.get('/:id/attributes', controller.getUserAttributes);
   usersRouter.put('/:id/attributes', controller.updateUserAttributes);
   usersRouter.get('/:id/session-preview', controller.getUserSessionPreview);
+  usersRouter.delete('/:id/second-factor', requireRecentAuth, controller.resetSecondFactor);
   usersRouter.delete('/:id', controller.deleteUser);
-  usersRouter.patch('/:id/lock', controller.lockUser);
-  usersRouter.patch('/:id/unlock', controller.unlockUser);
-  usersRouter.patch('/:id/locked', controller.setUserLocked);
+  usersRouter.patch('/:id/lock', requireRecentAuth, controller.lockUser);
+  usersRouter.patch('/:id/unlock', requireRecentAuth, controller.unlockUser);
+  usersRouter.patch('/:id/locked', requireRecentAuth, controller.setUserLocked);
   usersRouter.get('/:id/devices', controller.listDevices);
 
   app.use('/api/users', routeGuard, usersRouter);

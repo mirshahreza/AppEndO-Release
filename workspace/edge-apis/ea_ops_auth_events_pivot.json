@@ -44,8 +44,8 @@
     ],
     "summary": "Auth events pivot"
   },
-  "publishedAt": "2026-10-02T23:23:22.128Z",
-  "version": 137,
+  "publishedAt": "2026-12-25T12:25:42.702Z",
+  "version": 138,
   "runtime": {
     "useGlobalConfig": true
   },

@@ -6,9 +6,11 @@ import type { StoredFileRecord } from '../../domain/files/storedFileRepository';
 import { getStoredFileModel } from '../../domain/files/storedFileSequelizeModels';
 import { getRecordEventModel } from '../../domain/record-events/recordEventSequelizeModels';
 import { getHotAuthAuditModel } from '../../domain/retention/archiveSequelizeModels';
-import { getUserModel, getUserProfileModel } from '../../domain/users/userSequelizeModels';
+import { assertAnotherAdminRemains } from '../../domain/users/userRoleRepository';
+import { getUserModel, getUserProfileModel, getUserRoleModel } from '../../domain/users/userSequelizeModels';
 import { HttpError } from '../../errors/HttpError';
 import { logger } from '../../../core/logging/Logger';
+import { forgetSecondFactorKeyOf } from '../auth/totp.service';
 import { AGENT_RUN_SUBJECT_KIND, isAgentRunActive, stopAgentRun } from '../ai/agentRuns';
 
 /**
@@ -70,6 +72,9 @@ const handOverOrganizationDocuments = async (userId: string, transaction: Transa
 const deleteRows = async (userId: string): Promise<{ files: StoredFileRecord[]; runKeys: string[] }> => {
   const db = getControlPlaneSequelize();
   return db.transaction(async (transaction) => {
+    if (await getUserRoleModel(db).count({ where: { userId, roleName: 'ADMIN' }, transaction }) > 0) {
+      await assertAnotherAdminRemains(Number(userId), transaction);
+    }
     await handOverOrganizationDocuments(userId, transaction);
 
     const ofUser = { where: { userId }, transaction };
@@ -138,10 +143,12 @@ const deleteLeftovers = async (files: readonly StoredFileRecord[], runKeys: read
 export const deleteUserWithData = async (userId: number): Promise<void> => {
   const id = String(userId);
   await endActiveRuns(id);
+  const forgetSecondFactorKey = await forgetSecondFactorKeyOf(userId);
   const { files, runKeys } = await deleteRows(id).catch((error: unknown) => {
     if (!(error instanceof ForeignKeyConstraintError)) throw error;
     logger.warn('Users', 'A user is still named by other records', { userId, constraint: error.index });
     throw new HttpError(409, 'This user cannot be deleted: other records, such as feedback or verified answers, still name them. Nothing was deleted. Lock the user instead.');
   });
+  await forgetSecondFactorKey();
   await deleteLeftovers(files, runKeys);
 };

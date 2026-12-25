@@ -1,4 +1,4 @@
-import { Op, type Includeable, type Order, type WhereOptions } from 'sequelize';
+import { Op, type Includeable, type Order, type Sequelize, type WhereOptions } from 'sequelize';
 import { literal } from 'sequelize';
 import type {
   EdgeApiComputedField,
@@ -14,6 +14,8 @@ import {
 import { resolveDefaultDataApiReadFields } from '../../../shared/lib/edgeApiOperations';
 import { compileComputedSqlForDialect } from './computedSqlDialect';
 import { compileJsonExtractionSql } from '../../domain/data-api/jsonFieldExtraction';
+import { containsLiteral, startsWithLiteral } from '../../db/controlPlaneTextFilters';
+import { HttpError } from '../../errors/HttpError';
 
 export type ParsedFilter = Record<string, Record<string, string>>;
 
@@ -65,6 +67,7 @@ export const buildWhereFromFilter = (
   filter: ParsedFilter,
   allowedFields: Set<string>,
   columns: EdgeModelDefinition['columns'],
+  sequelize: Sequelize,
 ): WhereOptions => {
   const where: WhereOptions = {};
   const columnByField = new Map(columns.map((column) => [column.field, column]));
@@ -79,6 +82,7 @@ export const buildWhereFromFilter = (
     const attribute = column.field;
     // One field can carry several operators (a range is gte + lt): keep them all.
     const conditions: Array<[symbol, unknown]> = [];
+    const addLike = (operators: { [Op.like]?: unknown }) => conditions.push([Op.like, operators[Op.like]]);
     for (const [operator, rawValue] of Object.entries(operators)) {
       switch (operator) {
         case 'eq':
@@ -86,10 +90,10 @@ export const buildWhereFromFilter = (
           break;
         case 'like':
         case 'contains':
-          conditions.push([Op.like, `%${rawValue}%`]);
+          addLike(containsLiteral(rawValue, sequelize));
           break;
         case 'startsWith':
-          conditions.push([Op.like, `${rawValue}%`]);
+          addLike(startsWithLiteral(rawValue, sequelize));
           break;
         case 'ne':
         case 'neq':
@@ -150,12 +154,13 @@ export const resolveSearchableFields = (
 export const buildSearchWhere = (
   search: string,
   searchableFields: string[],
+  sequelize: Sequelize,
 ): WhereOptions => {
   if (!search || searchableFields.length === 0) {
     return {};
   }
   return {
-    [Op.or]: searchableFields.map((field) => ({ [field]: { [Op.like]: `%${search}%` } })),
+    [Op.or]: searchableFields.map((field) => ({ [field]: containsLiteral(search, sequelize) })),
   } as WhereOptions;
 };
 
@@ -198,8 +203,9 @@ export const resolveReadableAttributes = (
   model: EdgeModelDefinition,
   viewName?: string,
 ): string[] | undefined => {
-  if (viewName && operation.query?.views?.[viewName]) {
-    return operation.query.views[viewName];
+  const views = operation.query?.views;
+  if (viewName && views && Object.prototype.hasOwnProperty.call(views, viewName)) {
+    return views[viewName];
   }
 
   const configured = operation.fields?.read;
@@ -215,23 +221,18 @@ export const parseIncludeAliases = (
   operation: EdgeApiOperation,
 ): string[] => {
   const raw = typeof query.include === 'string' ? query.include.trim() : '';
-  const allowed = new Set(operation.query?.includes ?? []);
+  // Only relations the definition declares: an include returns columns of another table.
+  const enabledConfigs = (operation.includeConfigs ?? []).filter((item) => item.enabled);
+  const allowed = new Set([...(operation.query?.includes ?? []), ...enabledConfigs.map((item) => item.as)]);
 
   if (raw) {
     return raw
       .split(',')
       .map((item) => item.trim())
-      .filter((item) => item && (allowed.size === 0 || allowed.has(item)));
+      .filter((item) => item && allowed.has(item));
   }
 
-  const configured = (operation.includeConfigs ?? []).filter((item) => item.enabled);
-  if (configured.length > 0) {
-    return configured
-      .map((item) => item.as)
-      .filter((alias) => allowed.size === 0 || allowed.has(alias));
-  }
-
-  return [];
+  return enabledConfigs.map((item) => item.as);
 };
 
 const parseIncludeOrder = (order: string | undefined): Order | undefined => {
@@ -251,16 +252,25 @@ const parseIncludeOrder = (order: string | undefined): Order | undefined => {
   });
 };
 
+/** Without a field list, a relation returns its table's default readable columns (never secrets). */
+const defaultIncludeAttributes = (
+  association: EdgeModelDefinition['associations'][number],
+  allModels: EdgeModelDefinition[],
+): { attributes?: string[] } => {
+  const target = allModels.find((item) => item.id === association.targetModelId);
+  return target ? { attributes: resolveDefaultDataApiReadFields(target) } : {};
+};
+
 const buildNestedIncludeOptions = (
   aliases: string[],
   model: EdgeModelDefinition,
   allModels: EdgeModelDefinition[],
 ): Includeable[] => aliases
-  .map((alias) => {
+  .map((alias): Includeable | null => {
     for (const def of allModels) {
       const association = def.associations.find((item) => item.as === alias);
       if (association) {
-        return { association: alias };
+        return { association: alias, ...defaultIncludeAttributes(association, allModels) };
       }
     }
 
@@ -268,7 +278,7 @@ const buildNestedIncludeOptions = (
     if (!association) {
       return null;
     }
-    return { association: alias };
+    return { association: alias, ...defaultIncludeAttributes(association, allModels) };
   })
   .filter((item): item is Includeable => Boolean(item));
 
@@ -331,7 +341,7 @@ export const buildIncludeOptionsFromOperation = (
         return null;
       }
 
-      const base: Includeable = { association: alias };
+      const base: Includeable = { association: alias, ...defaultIncludeAttributes(association, allModels) };
       return applyIncludeConfig(base, configByAlias.get(alias), model, allModels);
     })
     .filter((item): item is Includeable => Boolean(item));
@@ -413,22 +423,10 @@ export const buildQueryAttributes = (
   computedFields: EdgeApiComputedField[] | undefined,
   model: EdgeModelDefinition,
   dialect?: string | null,
-): string[] | { include: Array<[ReturnType<typeof literal>, string]>; exclude?: string[] } | undefined => {
+): Array<string | [ReturnType<typeof literal>, string]> => {
   const computedIncludes = buildComputedAttributeIncludes(computedFields, model, dialect);
-  if (computedIncludes.length === 0) {
-    return readableAttributes;
-  }
-
-  if (!readableAttributes) {
-    return {
-      include: computedIncludes,
-    };
-  }
-
-  return {
-    include: computedIncludes,
-    exclude: [],
-  };
+  // A plain list: Sequelize's { include } form would add every column of the table.
+  return [...(readableAttributes ?? resolveDefaultDataApiReadFields(model)), ...computedIncludes];
 };
 
 export const resolveLookupWhere = (
@@ -436,7 +434,14 @@ export const resolveLookupWhere = (
   query: Record<string, unknown>,
   params: Record<string, string> | undefined,
   columns: EdgeModelDefinition['columns'],
+  readableFields: readonly string[],
 ): WhereOptions => {
+  const readable = new Set(readableFields);
+  // The author may look up by a column the answer does not show, but only by naming it in the path.
+  const declaredParams = new Set([...operation.pathPattern.matchAll(/:([A-Za-z0-9_]+)/g)].map((match) => match[1]));
+  const isPlainValue = (value: unknown): value is string | number => (
+    (typeof value === 'string' && value.trim() !== '') || typeof value === 'number'
+  );
   const columnByField = new Map(columns.map((column) => [column.field, column]));
   const columnByName = new Map(columns.map((column) => [column.name, column]));
 
@@ -446,7 +451,7 @@ export const resolveLookupWhere = (
         continue;
       }
       const column = columnByField.get(key) ?? columnByName.get(key);
-      if (column) {
+      if (column && isPlainValue(value) && (declaredParams.has(key) || readable.has(column.field))) {
         return { [column.field]: value };
       }
     }
@@ -460,10 +465,10 @@ export const resolveLookupWhere = (
       continue;
     }
     const column = columnByField.get(key) ?? columnByName.get(key);
-    if (column && value != null && String(value).trim()) {
+    if (column && readable.has(column.field) && isPlainValue(value)) {
       return { [column.field]: value };
     }
   }
 
-  throw new Error('Lookup requires an alternate key query parameter or path param.');
+  throw new HttpError(400, 'Lookup requires an alternate key query parameter or path param.');
 };

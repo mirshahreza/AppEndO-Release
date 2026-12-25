@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import { SETTINGS_PATH } from '../../../src/server/config/settingsFile';
 import { getAuthSecrets } from '../../../src/server/config/authSecrets';
 import { closeControlPlaneSequelize } from '../../../src/server/db/controlPlaneSequelize';
-import { applySecuritySettingsFromPlatformCache } from '../../../src/server/db/securitySettingsStore';
+import { loadSecuritySettings } from '../../../src/server/db/securitySettingsStore';
 import { HTTP_CONNECTIONS_INDEX_PATH } from '../../../src/core/runtime/runtimePaths';
 import { ensureCredentialVaultTable } from '../../../src/server/domain/security/credentialVault/credentialVaultSequelizeModel';
 import { setSecret } from '../../../src/server/domain/security/credentialVault/credentialVault';
@@ -133,7 +133,7 @@ const countLegacyBlobs = (): number => {
 
 const main = async (): Promise<void> => {
   try {
-    applySecuritySettingsFromPlatformCache(SETTINGS_PATH);
+    await loadSecuritySettings(SETTINGS_PATH);
   } catch {
     // Defaults in getAuthSecrets() match a fresh install's JWT-derived HTTP key.
   }

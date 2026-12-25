@@ -287,6 +287,7 @@ const startRun = async (action: ActionRow, run: RunRow): Promise<void> => {
     skillId: action.skillId,
     operationIds: (await readOwnDelegatedGrant(action.grantKey!, ownerUserId))?.operations.map((item) => item.operationId),
   });
+  const savedAudience = action.audience ? JSON.parse(action.audience) as { fromUntrustedChat?: unknown } | null : null;
   const jobId = await enqueueAgentTaskJob({
     taskId: run.runKey,
     attemptId: randomUUID(),
@@ -297,7 +298,8 @@ const startRun = async (action: ActionRow, run: RunRow): Promise<void> => {
     ...(action.modelId ? { modelId: action.modelId } : {}),
     title: action.title,
     createdBy: ownerUserId,
-    audience: parseAssistantAudienceScope(action.audience ? JSON.parse(action.audience) : null),
+    audience: parseAssistantAudienceScope(savedAudience),
+    ...(savedAudience?.fromUntrustedChat ? { fromUntrustedChat: true } : {}),
     grantId: action.grantKey!,
     scheduled: { actionId: action.actionKey, timeZone: action.timeZone, ...(run.eventText ? { fromEvent: true } : {}) },
   });

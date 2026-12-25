@@ -22,21 +22,35 @@ export const resolveHttpMethodLogId = (req: Request): string => {
 const LOG_SANITIZE_MAX_TEXT_BYTES = 4096;
 const LOG_SANITIZE_MAX_DEPTH = 10;
 
-const SENSITIVE_HEADER_KEYS = new Set(['cookie', 'authorization']);
-const SENSITIVE_FIELD_KEYS = new Set([
-  'password',
-  'newpassword',
-  'currentpassword',
-  'confirmpassword',
-  'passwordhash',
-  'refreshtoken',
-  'accesstoken',
-  'privatekey',
-  'passphrase',
-  'passwordcipher',
-  'privatekeycipher',
-  'passphrasecipher',
-]);
+const REDACTED = '[REDACTED]';
+
+/**
+ * #327 L10 — by pattern, so a new field such as `giteaAccessToken` is masked without anyone listing it.
+ * Compared with the name in lower case and without separators.
+ */
+const SENSITIVE_NAME = new RegExp([
+  'passw(or)?d', 'passphrase', 'passcode', 'pwd', 'secret', 'token', 'apikey', 'accesskey', 'privatekey', 'masterkey',
+  'signingkey', 'credential', 'cipher', 'connectionstring', 'authorization', 'cookie', 'signature', 'recoverycode',
+  'otp(code|hash)?$', '^otp', 'jwt', 'csrf', 'smtppass$', '^pass$', '^pin(code)?$', 'verificationcode',
+].join('|'));
+/** Counts and switches, for example `maxTokens: 4096` or `hasClientSecret: true`: they hold no secret. */
+const NUMERIC_SECRET_NAME = /^otp|otp(code)?$|pin(code)?$|passcode|verificationcode/;
+
+const normalizeName = (key: string): string => key.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const isSensitiveField = (key: string, value: unknown): boolean => {
+  const name = normalizeName(key);
+  if (!SENSITIVE_NAME.test(name) || value === null || value === undefined || typeof value === 'boolean') return false;
+  return typeof value === 'number' ? NUMERIC_SECRET_NAME.test(name) : true;
+};
+
+/** Secrets inside a longer text: a link with a token, a bearer header, a connection string. */
+export const redactSecretsInText = (text: string): string => text
+  .replace(/([?&](?:[\w.-]{0,60}(?:token|secret|passw(?:or)?d|pwd|api[_-]?key|signature|credential)[\w.-]{0,60}|sig|code|state|otp)=)[^&#\s"'<>]+/gi, `$1${REDACTED}`)
+  .replace(/("[^"]*(?:token|secret|passw(?:or)?d|api[_-]?key|otp)[^"]*"\s*:\s*)"(?:[^"\\]|\\.)*"/gi, `$1"${REDACTED}"`)
+  .replace(/\b(Bearer|Basic)\s+[\w.~+/-]{8,}=*/gi, `$1 ${REDACTED}`)
+  .replace(/\b(password|pwd)\s*=\s*[^;\s"'&]+/gi, `$1=${REDACTED}`)
+  .replace(/(\b[a-z][a-z0-9+.-]{0,20}:\/\/[^\s:/@]*:)[^\s@/]+@/gi, `$1${REDACTED}@`);
 
 type PayloadSanitizeStats = {
   removedBinaryFields: number;
@@ -45,10 +59,6 @@ type PayloadSanitizeStats = {
   removedDeepFields: number;
   redactedSensitiveFields: number;
 };
-
-const isSensitiveFieldKey = (key: string) => SENSITIVE_FIELD_KEYS.has(key.toLowerCase());
-
-const isSensitiveHeaderKey = (key: string) => SENSITIVE_HEADER_KEYS.has(key.toLowerCase());
 
 const isSerializedBufferObject = (value: unknown): boolean => {
   if (!value || typeof value !== 'object') return false;
@@ -84,7 +94,7 @@ const sanitizePayloadValue = (
       stats.removedLargeTextFields += 1;
       return undefined;
     }
-    return value;
+    return redactSecretsInText(value as string);
   }
 
   if (valueType === 'number' || valueType === 'boolean' || valueType === 'bigint') {
@@ -124,10 +134,12 @@ const sanitizePayloadValue = (
     }
 
     const outputObject: Record<string, unknown> = {};
+    // An OAuth answer: only next to `state` is `code` a secret and not, say, a country code.
+    const isOAuthAnswer = 'code' in obj && 'state' in obj;
     for (const [key, nestedValue] of Object.entries(value as Record<string, unknown>)) {
-      if (isSensitiveFieldKey(key) || isSensitiveHeaderKey(key)) {
+      if (isSensitiveField(key, nestedValue) || (isOAuthAnswer && (key === 'code' || key === 'state'))) {
         stats.redactedSensitiveFields += 1;
-        outputObject[key] = '[REDACTED]';
+        outputObject[key] = REDACTED;
         continue;
       }
       const sanitizedNested = sanitizePayloadValue(nestedValue, stats, seen, depth + 1);

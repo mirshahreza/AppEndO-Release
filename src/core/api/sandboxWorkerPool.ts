@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { runInIsolate, type IsolateHostCapability } from './isolate/isolatePool';
+import { ISOLATE_BUSY_ERROR_NAME, runInIsolate, type IsolateHostCapability } from './isolate/isolatePool';
 import { ISOLATE_LIBRARY_REQUIRE_SOURCE } from './isolate/isolateLibraryRequire';
 
 /**
@@ -68,6 +68,7 @@ type SandboxCallHttpConnectorFn = (
 
 const WORKFLOW_START_TIMEOUT_MS = 15000;
 const HTTP_CONNECTOR_CALL_TIMEOUT_MS = 20000;
+const DB_QUERY_TIMEOUT_MS = 30000;
 
 /** Plain JavaScript run inside the isolate before the function code. */
 const SERVER_FUNCTION_PRELUDE = String.raw`
@@ -256,13 +257,17 @@ export const runSandboxInWorkerPool = async (
       libsRoot: libsRoot ?? defaultLibsRoot(),
       hostCallTimeouts: {
         'workflow.start': { ms: WORKFLOW_START_TIMEOUT_MS, message: 'workflow.start() timed out waiting for a response.' },
-        'workflow.startAndWait': { ms: WORKFLOW_START_TIMEOUT_MS, message: 'workflow.startAndWait() timed out waiting for a response.' },
-        'connectors.call': { ms: HTTP_CONNECTOR_CALL_TIMEOUT_MS, message: 'connectors.call() timed out waiting for a response.' },
+        'workflow.startAndWait': { ms: WORKFLOW_START_TIMEOUT_MS, message: 'workflow.startAndWait() timed out waiting for a response.', totalMs: WORKFLOW_START_TIMEOUT_MS * 3 },
+        'connectors.call': { ms: HTTP_CONNECTOR_CALL_TIMEOUT_MS, message: 'connectors.call() timed out waiting for a response.', totalMs: HTTP_CONNECTOR_CALL_TIMEOUT_MS * 3 },
+        'db.query': { ms: DB_QUERY_TIMEOUT_MS, message: 'db.query() timed out waiting for the database.' },
       },
     },
     buildCapabilities(dbQuery, startWorkflow, callHttpConnector),
   );
   if (!result.ok) {
+    if (result.errorName === ISOLATE_BUSY_ERROR_NAME) {
+      return { responseStatusCode: 503, responseCaptured: true, responseContentType: 'json', responseBody: { success: false, error: result.error } };
+    }
     throw new Error(result.error);
   }
   const output = asRecord(result.output);

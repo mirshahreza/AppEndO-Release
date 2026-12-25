@@ -1,6 +1,8 @@
+import { PASSWORD_MIN_LENGTH } from '../../shared/api/contracts/auth/passwordPolicy';
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export const USER_PASSWORD_MIN_LENGTH = 8;
+export const USER_PASSWORD_MIN_LENGTH = PASSWORD_MIN_LENGTH;
 
 export const isValidEmail = (value: string): boolean => {
   const trimmed = value.trim();

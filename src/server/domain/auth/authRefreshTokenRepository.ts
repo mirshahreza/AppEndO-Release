@@ -1,6 +1,8 @@
 import { Op } from 'sequelize';
 import { fromDbDate, fromDbId, toDbBigint } from '../../db/controlPlaneDbValues';
+import { clientIpBucket } from '../../utils/clientIpBucket';
 import { getAuthRefreshTokenModel } from '../users/userSequelizeModels';
+import { raiseTokenVersion } from '../users/userTokenVersion';
 
 export const persistRefreshToken = async (input: {
   userId: number;
@@ -20,13 +22,10 @@ export const persistRefreshToken = async (input: {
   });
 };
 
-export const revokeRefreshToken = async (jti: string, replacedByJti?: string) => {
+export const revokeRefreshToken = async (jti: string) => {
   await getAuthRefreshTokenModel().update(
-    {
-      revokedAt: new Date(),
-      ...(replacedByJti ? { replacedByJti } : {}),
-    },
-    { where: { tokenJti: jti } },
+    { revokedAt: new Date() },
+    { where: { tokenJti: jti, revokedAt: null } },
   );
 };
 
@@ -87,5 +86,29 @@ export const revokeAllUserRefreshTokensExcept = async (userId: number, exceptJti
       },
     },
   );
+  // The kept session gets a token of the new version at its next refresh.
+  await raiseTokenVersion(userId);
   return count;
+};
+
+/** Whether the user got a session from the same network (IPv6: the same /64) since `since`. */
+export const hasRecentSessionFromIp = async (userId: number, ip: string, since: Date): Promise<boolean> => {
+  const rows = await getAuthRefreshTokenModel().findAll({
+    attributes: ['ipAddress'],
+    where: { userId: toDbBigint(userId), createdAt: { [Op.gte]: since } },
+    order: [['id', 'DESC']],
+    limit: 50,
+    raw: true,
+  });
+  const here = clientIpBucket(ip);
+  return rows.some((row) => Boolean(row.ipAddress) && clientIpBucket(row.ipAddress) === here);
+};
+
+/** Marks the token used and names its successor. False when another request already did, or it is revoked. */
+export const consumeRefreshToken = async (jti: string, replacedByJti: string): Promise<boolean> => {
+  const [count] = await getAuthRefreshTokenModel().update(
+    { revokedAt: new Date(), replacedByJti },
+    { where: { tokenJti: jti, revokedAt: null } },
+  );
+  return count > 0;
 };

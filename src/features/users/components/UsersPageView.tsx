@@ -16,6 +16,7 @@ import {
   UserTableGrid,
 } from './index';
 import { UserHistoryDialog } from './UserHistoryDialog';
+import { UserSecondFactorResetModal } from './UserSecondFactorResetModal';
 import { EntityFunctionAccessModal } from '../../../shared/ui/EntityFunctionAccessModal';
 import { ListFilterDialog, ListFilterSummaryBand, ListPageShell, useRecordSubjectTimelineCopy } from '../../../shared/ui';
 import { SendMessageDialog } from '../../../shared/notifications/SendMessageDialog';
@@ -165,6 +166,14 @@ export const UsersPageView: React.FC<UsersPageViewProps> = ({ page, renderDirect
       onClose={() => page.setResetPasswordUser(null)}
       onSubmit={() => void page.submitResetPassword()}
     />
+
+    {page.secondFactorUser ? (
+      <UserSecondFactorResetModal
+        user={page.secondFactorUser}
+        onClose={() => page.setSecondFactorUser(null)}
+        onDone={(message) => page.showToast('success', message)}
+      />
+    ) : null}
 
     <UserDeleteConfirmModal
       user={page.deleteUser}

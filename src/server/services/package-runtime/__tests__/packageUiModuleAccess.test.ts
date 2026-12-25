@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ExtensionUiRoutesPreviewRoute } from '../../../../shared/api/contracts/package-manifest/extensionUiRoutes';
 import type { AuthRequestContext } from '../../../middleware/auth.middleware';
 
 const store = vi.hoisted(() => ({ applied: [] as unknown[] }));
@@ -14,8 +15,8 @@ import { listAccessiblePageKeys } from '../../feedback/feedbackPageAccess';
 import { userCanLoadPackageUiModule } from '../packageUiModuleAccess';
 
 const user = (...roles: string[]) => ({ userId: 5, role: roles[0], roles }) as unknown as AuthRequestContext;
-const route = (pageKey: string, surface: 'personal' | 'studio') => ({
-  pageKey, surface, title: pageKey, mountId: 'studio', routePattern: pageKey, loaderRef: `notes:${pageKey}`,
+const route = (pageKey: string, surface: 'personal' | 'studio', more: Partial<ExtensionUiRoutesPreviewRoute> = {}) => ({
+  ...more, pageKey, surface, title: pageKey, mountId: 'studio', routePattern: pageKey, loaderRef: `notes:${pageKey}`,
 });
 
 /** #290 — a package from the marketplace keeps its pages only in its deployment record. */
@@ -35,6 +36,15 @@ describe('who may load the code of an installed package page', () => {
     expect(userCanLoadPackageUiModule('notes', 'notes-admin', user('EMPLOYEE'))).toBe(false);
     expect(userCanLoadPackageUiModule('notes', 'notes-admin', user('ADMIN'))).toBe(true);
     expect(listAccessiblePageKeys(user('EMPLOYEE'))).toEqual(['my-notes']);
+  });
+
+  it('gives an admin page also to the roles its package names, and to nobody else (#336)', () => {
+    store.applied = [{ ...(store.applied[0] as object), routes: [route('notes-admin', 'studio', { allowRoles: ['NOTES_EDITOR'] })] }];
+    for (const [role, may] of [['NOTES_EDITOR', true], ['ADMIN', true], ['EMPLOYEE', false]] as const) {
+      expect(userCanLoadPackageUiModule('notes', 'notes-admin', user(role))).toBe(may);
+      expect(listAccessiblePageKeys(user(role)).includes('notes-admin')).toBe(may);
+    }
+    expect(userCanLoadPackageUiModule('notes', 'notes-admin', undefined)).toBe(false);
   });
 
   it('gives nothing without a session, for another package, or after the package is gone', () => {

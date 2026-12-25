@@ -3,6 +3,7 @@ import { cacheManager } from '../../core/cache/CacheManager';
 import { buildEdgeResponseCacheKey } from '../../shared/lib/cacheKeyFormat';
 import { VERTICAL_MEMBER_DIRECTORY_LIST_BUILTIN_CACHE_GENERATION } from '../verticals/serverVerticalImportBridge';
 import type { MergedBuiltinFunctionRecord } from '../services/builtinFunctionRegistry.service';
+import { sendUnexpectedError } from '../utils/controllerHttp';
 import {
   resolveServerFunctionRuntimeConfig,
   runtimeConfigInputFromBuiltinRecord,
@@ -149,8 +150,7 @@ export const createBuiltInRuntimePolicyMiddleware = () => (
       }
       next();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Built-in runtime policy failed.';
-      res.status(500).json({ success: false, error: message });
+      sendUnexpectedError(res, error, 'Built-in runtime policy failed.');
     }
   }
 );

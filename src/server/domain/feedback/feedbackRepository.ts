@@ -661,6 +661,21 @@ export const feedbackRepository = {
     return rows.map(mapFeedbackAttachmentRow);
   },
 
+  /** Files uploaded before `before` whose message was never sent, oldest first. */
+  async findAbandonedAttachments(before: Date, limit: number): Promise<FeedbackAttachmentRow[]> {
+    const rows = await models().attachment.findAll({
+      where: { messageId: null, createdAt: { [Op.lt]: before } },
+      order: [['id', 'ASC']],
+      limit,
+    });
+    return rows.map(mapFeedbackAttachmentRow);
+  },
+
+  /** False when a message has taken the attachment meanwhile. */
+  async deleteUnlinkedAttachment(id: IdInput): Promise<boolean> {
+    return await models().attachment.destroy({ where: { id: idParam(id), messageId: null } }) > 0;
+  },
+
   async linkAttachments(ids: IdInput[], feedbackId: IdInput, messageId: IdInput): Promise<void> {
     if (ids.length === 0) return;
     await models().attachment.update(

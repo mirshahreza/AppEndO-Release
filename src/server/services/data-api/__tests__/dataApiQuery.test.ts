@@ -1,14 +1,19 @@
-import { Op } from 'sequelize';
+import { Op, Sequelize } from 'sequelize';
 import { describe, expect, it } from 'vitest';
 import {
   buildWhereFromFilter,
   buildComputedAttributeIncludes,
   buildIncludeOptionsFromOperation,
+  buildQueryAttributes,
+  buildSearchWhere,
   interpolateComputedExpression,
   parseFilterQuery,
   parseIncludeAliases,
+  resolveLookupWhere,
 } from '../dataApiQuery';
 import type { EdgeApiOperation, EdgeModelDefinition } from '../../../../shared/api/contracts/data-api';
+
+const mssql = { getDialect: () => 'mssql' } as unknown as Sequelize;
 
 const sampleModel: EdgeModelDefinition = {
   id: 'model_customers',
@@ -87,7 +92,7 @@ describe('parseFilterQuery', () => {
 
 describe('buildWhereFromFilter', () => {
   const where = (operators: Record<string, string>) => (
-    buildWhereFromFilter({ id: operators }, new Set(['id']), sampleModel.columns)
+    buildWhereFromFilter({ id: operators }, new Set(['id']), sampleModel.columns, mssql)
   );
 
   it('keeps both ends of a range on one field', () => {
@@ -98,6 +103,69 @@ describe('buildWhereFromFilter', () => {
   it('keeps a single operator plain', () => {
     expect(where({ eq: '5' })).toEqual({ id: '5' });
     expect(where({ in: '1, 2' })).toEqual({ id: { [Op.in]: ['1', '2'] } });
+  });
+});
+
+const column = (name: string): EdgeModelDefinition['columns'][number] => ({
+  name,
+  field: name,
+  dataType: 'nvarchar',
+  sequelizeType: 'STRING',
+  allowNull: true,
+  isPrimaryKey: false,
+  isForeignKey: false,
+});
+
+const userModel: EdgeModelDefinition = {
+  ...sampleModel,
+  id: 'model_users',
+  columns: [...sampleModel.columns, column('code'), column('password_hash'), column('national_no')],
+  associations: [{ ...sampleModel.associations[0], targetModelId: 'model_users', as: 'managers' }],
+};
+
+const operationOf = (patch: Partial<EdgeApiOperation>): EdgeApiOperation => ({
+  id: 'op',
+  method: 'GET',
+  kind: 'lookup',
+  pathPattern: '/api/users/lookup',
+  enabled: true,
+  ...patch,
+});
+
+describe('hidden columns stay hidden (#327 Q2, Q8)', () => {
+  it('a computed field does not bring back every column', () => {
+    const attributes = buildQueryAttributes(['id', 'code'], [
+      { id: 'c1', outputField: 'total', kind: 'scalar_subquery', expression: '(SELECT 1)' },
+    ], userModel);
+    expect(Array.isArray(attributes)).toBe(true);
+    expect(attributes.map((item) => (Array.isArray(item) ? item[1] : item))).toEqual(['id', 'code', 'total']);
+  });
+
+  it('lookup works on a readable column or one the path names, never on another', () => {
+    const readable = ['id', 'code'];
+    expect(resolveLookupWhere(operationOf({}), { code: 'a1' }, undefined, userModel.columns, readable)).toEqual({ code: 'a1' });
+    expect(() => resolveLookupWhere(operationOf({}), { password_hash: 'x' }, undefined, userModel.columns, readable)).toThrow();
+    expect(() => resolveLookupWhere(operationOf({}), {}, { national_no: '1' }, userModel.columns, readable)).toThrow();
+    expect(resolveLookupWhere(
+      operationOf({ pathPattern: '/api/users/by-no/:national_no' }), {}, { national_no: '1' }, userModel.columns, readable,
+    )).toEqual({ national_no: '1' });
+    // ?code[x]=y arrives as an object, never a value to compare with.
+    expect(() => resolveLookupWhere(operationOf({}), { code: { x: 'y' } }, undefined, userModel.columns, readable)).toThrow();
+  });
+
+  it('includes only declared relations, without the secret columns of the other table', () => {
+    expect(parseIncludeAliases({ include: 'managers' }, operationOf({ kind: 'list' }))).toEqual([]);
+    const declared = operationOf({ kind: 'list', includeConfigs: [{ as: 'managers', enabled: true }] });
+    const aliases = parseIncludeAliases({ include: 'managers' }, declared);
+    expect(aliases).toEqual(['managers']);
+    expect(buildIncludeOptionsFromOperation(aliases, declared, userModel))
+      .toEqual([{ association: 'managers', attributes: ['id', 'code', 'national_no'] }]);
+  });
+
+  it('escapes LIKE wildcards of the caller', () => {
+    expect(buildSearchWhere('50%_[a', ['code'], mssql)).toEqual({ [Op.or]: [{ code: { [Op.like]: '%50[%][_][[]a%' } }] });
+    expect(buildWhereFromFilter({ code: { startsWith: '%' } }, new Set(['code']), userModel.columns, mssql))
+      .toEqual({ code: { [Op.like]: '[%]%' } });
   });
 });
 

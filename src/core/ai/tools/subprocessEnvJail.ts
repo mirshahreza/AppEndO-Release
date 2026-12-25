@@ -9,10 +9,7 @@
  * allowlist of the env vars a subprocess actually needs, dropping everything else — not physical
  * process/container isolation (that remains out of scope; see D-008).
  *
- * Deliberately NOT applied to `runTests.ts`: that tool genuinely needs the application's broader
- * environment (DB connection, etc.) to run tests meaningfully, and it does not mutate anything
- * outside the workspace — a different risk profile than a shell-executing tool with no legitimate
- * need for application secrets.
+ * It applies to `runTests.ts` as well (#327 P2): the tests may be code the assistant just drafted.
  */
 
 /** Env var name prefixes/exact names a subprocess like `git` legitimately needs to function. */

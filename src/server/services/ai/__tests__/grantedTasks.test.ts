@@ -23,6 +23,11 @@ import { configureAgentRunsSequelizeForTests } from '../agentRuns';
 import { configureDelegatedGrantsSequelizeForTests, listOwnDelegatedGrants, runMayWriteUnasked } from '../delegatedGrants.service';
 import { executeProposeBackgroundTask, proposedOperations } from '../mcp/builtin/backgroundTaskTools';
 
+const CLEAN_CHAT = vi.hoisted(() => 5);
+vi.mock('../../../domain/ai/chatHistoryRepository', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../domain/ai/chatHistoryRepository')>()),
+  isCleanChatSession: async (sessionId: number) => sessionId === CLEAN_CHAT,
+}));
 let caller = { userId: 7, roles: ['CLERK'] };
 vi.mock('../../../middleware/auth.middleware', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../middleware/auth.middleware')>()),
@@ -125,6 +130,17 @@ describe('the user starts a proposed task', () => {
     expect((await call('GET', '/api/ai/my-grants')).status).toBe(403);
     mark.mockRestore();
     expect(await listOwnDelegatedGrants(7)).toEqual([]);
+  });
+
+  it('starts it as untrusted unless its chat is known to have read nothing from outside (#327 P3)', async () => {
+    const start = async (proposalId: string, sessionId?: number) => {
+      expect((await call('POST', '/api/ai/my-grants', body({ proposalId, ...(sessionId ? { sessionId } : {}) }))).status).toBe(201);
+      return enqueue.mock.calls.at(-1)![0].fromUntrustedChat;
+    };
+    expect(await start(randomUUID(), CLEAN_CHAT)).toBe(false);
+    expect(await start(randomUUID(), 6)).toBe(true);
+    expect(await start(randomUUID())).toBe(true);
+    expect((await call('POST', '/api/ai/my-grants', body({ proposalId: randomUUID(), fromUntrustedChat: false }))).status).toBe(400);
   });
 
   it('leaves no permission behind when the task could not start', async () => {

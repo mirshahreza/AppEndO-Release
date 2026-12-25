@@ -1,5 +1,6 @@
 import type { NativeToolDefinition } from '../../../../../core/ai/tools/ToolRegistry';
 import type { AiWebSearchSettings } from '../../../../../shared/api/contracts/ai/types';
+import { readJsonCapped, readTextCapped } from '../../../../http/safeFetch';
 import { createSsrfGuardedFetch, validateMcpRemoteUrl } from '../mcpUrlGuard';
 import { formatFetchedBody, resolveFetchUrlFormat } from './htmlToReadableMarkdown';
 import { executeScreenshotUrl, SCREENSHOT_URL_TOOL_NAME } from './webScreenshot';
@@ -10,6 +11,9 @@ export { SCREENSHOT_URL_TOOL_NAME };
 
 const FETCH_URL_TIMEOUT_MS = 30_000;
 const FETCH_URL_MAX_BYTES = 256_000;
+/** Markup is much larger than the text it holds, so more is read than is returned. */
+const FETCH_URL_MAX_DOWNLOAD_BYTES = 2_000_000;
+const SEARCH_MAX_RESPONSE_BYTES = 2_000_000;
 
 type WebSearchType = 'web' | 'news' | 'images';
 
@@ -149,7 +153,7 @@ export const executeWebSearch = async (
   }
 
   const maxResults = resolveMaxResults(args, settings);
-  const fetchImpl = deps.fetchImpl ?? fetch;
+  const fetchImpl = deps.fetchImpl ?? createSsrfGuardedFetch();
 
   try {
     let results: WebSearchResult[] = [];
@@ -181,7 +185,7 @@ export const executeWebSearch = async (
         };
       }
 
-      results = parseBraveResults(await response.json(), searchType);
+      results = parseBraveResults(await readJsonCapped(response, SEARCH_MAX_RESPONSE_BYTES), searchType);
     } else if (settings.provider === 'tavily') {
       const response = await fetchImpl('https://api.tavily.com/search', {
         method: 'POST',
@@ -206,7 +210,7 @@ export const executeWebSearch = async (
         };
       }
 
-      results = parseTavilyResults(await response.json());
+      results = parseTavilyResults(await readJsonCapped(response, SEARCH_MAX_RESPONSE_BYTES));
     } else if (settings.provider === 'serper') {
       const endpoint = searchType === 'news'
         ? 'https://google.serper.dev/news'
@@ -235,7 +239,7 @@ export const executeWebSearch = async (
         };
       }
 
-      results = parseSerperResults(await response.json(), searchType);
+      results = parseSerperResults(await readJsonCapped(response, SEARCH_MAX_RESPONSE_BYTES), searchType);
     }
 
     const limited = results.slice(0, maxResults);
@@ -294,9 +298,10 @@ export const executeFetchUrl = async (
     }
 
     const contentType = response.headers.get('content-type') ?? 'unknown';
-    const rawBody = await response.text();
-    const formatted = formatFetchedBody(rawBody, contentType, format);
-    const { text, truncated } = truncateBody(formatted);
+    const page = await readTextCapped(response, FETCH_URL_MAX_DOWNLOAD_BYTES);
+    const formatted = formatFetchedBody(page.text, contentType, format);
+    const body = truncateBody(formatted);
+    const truncated = page.truncated || body.truncated;
 
     return {
       ok: true,
@@ -309,7 +314,7 @@ export const executeFetchUrl = async (
         contentType,
         format,
         truncated,
-        body: text,
+        body: page.truncated && !body.truncated ? `${body.text}\n… [content truncated]` : body.text,
       },
     };
   } catch (error) {

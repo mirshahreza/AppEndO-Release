@@ -94,18 +94,9 @@ describe('appendo-http pack', () => {
   });
 
   it('http_request calls allowlisted hosts with mocked fetch', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      headers: {
-        get: (name: string) => (name.toLowerCase() === 'content-type' ? 'application/json' : null),
-        forEach: (callback: (value: string, key: string) => void) => {
-          callback('application/json', 'content-type');
-          callback('Bearer secret', 'authorization');
-        },
-      },
-      text: async () => '{"ok":true}',
-    });
+    const fetchImpl = vi.fn().mockResolvedValue(new Response('{"ok":true}', {
+      headers: { 'content-type': 'application/json', authorization: 'Bearer secret' },
+    }));
 
     const result = await executeHttpRequest(
       {

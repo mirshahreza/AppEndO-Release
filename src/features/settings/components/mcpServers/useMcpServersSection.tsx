@@ -134,6 +134,7 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
     setDeleteError(null);
     setDeleteTargetState(next);
   }, []);
+  const [reviewTarget, setReviewTarget] = useState<AiMcpServerPublicConfig | null>(null);
   const [testingServerId, setTestingServerId] = useState<string | null>(null);
   const [webSearchDraft, setWebSearchDraft] = useState(toWebSearchDraft());
   const [webSearchError, setWebSearchError] = useState<string | null>(null);
@@ -278,6 +279,11 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
     } catch (error) {
       setDeleteError(formatDeleteErrorMessage(error, t));
     }
+  };
+
+  const handleReviewed = (server: AiMcpServerPublicConfig) => {
+    setReviewTarget(null);
+    setToast({ type: 'success', text: t('settings.mcp.toast.approved', { name: isolateText(server.label) }) });
   };
 
   const handleTest = async (server: AiMcpServerPublicConfig) => {
@@ -465,6 +471,9 @@ export function useMcpServersSection(options?: { enabled?: boolean }) {
     deleteError,
     isDeleting: deleteMutation.isPending,
     handleDelete,
+    reviewTarget,
+    setReviewTarget,
+    handleReviewed,
     handleTest,
     testingServerId,
     isSaving: createMutation.isPending || updateMutation.isPending,

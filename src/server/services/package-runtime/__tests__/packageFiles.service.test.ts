@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import AdmZip from 'adm-zip';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ensurePackageRuntimeFiles,
+  openPackageFiles,
+  PackageFileChangedError,
   packageFilesAt,
 } from '../packageFiles.service';
 
@@ -86,9 +89,97 @@ describe('package files live in runtimes/<id>/<version>', () => {
     expect(files.list()).toEqual(['db/install/b.sql', 'package.json']);
   });
 
+  it('keeps the old files when the new zip cannot be unpacked', () => {
+    const base = tempDir();
+    const runtimes = path.join(base, 'runtimes');
+    const root = path.join(runtimes, 'demo', '1.0.0');
+    const good = writeZip(path.join(base, 'a.zip'), { 'package.json': '{"id":"demo"}' });
+    ensurePackageRuntimeFiles('demo', '1.0.0', { runtimesRoot: runtimes, artifactPath: good });
+
+    const zip = new AdmZip();
+    zip.addFile('package.json', Buffer.from('{"id":"demo","v":2}'));
+    zip.addFile('z.txt', Buffer.from('x'.repeat(5000)));
+    const bytes = zip.toBuffer();
+    // The last entry declares fewer bytes than it holds.
+    bytes.writeUInt32LE(10, bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 24);
+    const bad = path.join(base, 'b.zip');
+    fs.writeFileSync(bad, bytes);
+    expect(() => ensurePackageRuntimeFiles('demo', '1.0.0', { runtimesRoot: runtimes, artifactPath: bad })).toThrow();
+    expect(packageFilesAt(root).readJson('package.json')).toEqual({ id: 'demo' });
+    expect(fs.readdirSync(runtimes)).toEqual(['demo']);
+  });
+
   it('has nothing to open without a zip or a manifest in the runtime folder', () => {
     const runtimes = tempDir();
     fs.mkdirSync(path.join(runtimes, 'demo', '1.0.0', 'ui'), { recursive: true });
     expect(ensurePackageRuntimeFiles('demo', '1.0.0', { runtimesRoot: runtimes, artifactPath: null })).toBeNull();
+  });
+});
+
+describe('what runs is what was installed (#327 P5)', () => {
+  const storage = 'packages-storage';
+  const zipPath = path.join(storage, 'artifacts', 'demo', '1.0.0.zip');
+  const root = path.join(storage, 'runtimes', 'demo', '1.0.0');
+  const main = path.join(root, 'server', 'main.cjs');
+  const hashes = path.join(storage, 'manifests', 'demo', '1.0.0.files.json');
+  const GOOD = { 'package.json': '{"id":"demo"}', 'server/main.cjs': 'good' };
+  const cwd = process.cwd();
+  const sha = () => createHash('sha256').update(fs.readFileSync(zipPath)).digest('hex');
+  const index = (artifactSha256: string) => fs.writeFileSync(path.join(storage, 'index.json'), JSON.stringify({
+    packages: [{ packageId: 'demo', versions: [{ version: '1.0.0', artifactPath: 'artifacts/demo/1.0.0.zip', artifactSha256 }] }],
+  }));
+  const code = () => openPackageFiles('demo', '1.0.0')?.readCheckedText('server/main.cjs');
+
+  beforeEach(() => {
+    process.chdir(tempDir());
+    fs.mkdirSync(path.dirname(zipPath), { recursive: true });
+    writeZip(zipPath, GOOD);
+    index(sha());
+  });
+  afterEach(() => process.chdir(cwd));
+
+  it('refuses code that was changed in the runtime folder, also when the zip is gone', () => {
+    expect(code()).toBe('good');
+    fs.writeFileSync(main, 'evil');
+    expect(code).toThrow(PackageFileChangedError);
+    fs.rmSync(zipPath);
+    expect(code).toThrow(PackageFileChangedError);
+    fs.writeFileSync(path.join(root, 'server', 'added.cjs'), 'evil');
+    expect(() => openPackageFiles('demo', '1.0.0')!.readCheckedText('server/added.cjs')).toThrow(PackageFileChangedError);
+    // Files an admin may edit in Studio are still read.
+    expect(openPackageFiles('demo', '1.0.0')!.readText('server/main.cjs')).toBe('evil');
+  });
+
+  it('checks a package installed before the hashes were kept', () => {
+    code();
+    fs.rmSync(hashes);
+    fs.writeFileSync(main, 'evil');
+    expect(code).toThrow(PackageFileChangedError);
+  });
+
+  it('is put right by a repair', () => {
+    code();
+    fs.writeFileSync(main, 'evil');
+    ensurePackageRuntimeFiles('demo', '1.0.0', { restore: true });
+    expect(code()).toBe('good');
+  });
+
+  it('never unpacks a zip that is not the one in the index', () => {
+    const uploaded = sha();
+    writeZip(zipPath, { ...GOOD, 'server/main.cjs': 'evil' });
+    index(uploaded);
+    expect(openPackageFiles('demo', '1.0.0')).toBeNull();
+    writeZip(zipPath, GOOD);
+    index(sha());
+    expect(code()).toBe('good');
+    writeZip(zipPath, { ...GOOD, 'server/main.cjs': 'evil and longer' });
+    expect(code()).toBe('good');
+  });
+
+  it('runs a copy-only deploy, which has neither the zip nor the hashes', () => {
+    code();
+    fs.rmSync(zipPath);
+    fs.rmSync(hashes);
+    expect(code()).toBe('good');
   });
 });

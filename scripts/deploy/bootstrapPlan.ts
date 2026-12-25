@@ -309,7 +309,9 @@ export function missingFreshInstallFields(secrets: DeployBootstrapSecrets): stri
   if (!secrets.password) missing.push('APPENDO_DB_PASSWORD');
   if (!secrets.adminUsername?.trim()) missing.push('APPENDO_ADMIN_USERNAME');
   if (!secrets.adminEmail?.trim()) missing.push('APPENDO_ADMIN_EMAIL');
-  if (!secrets.adminPassword) missing.push('APPENDO_ADMIN_PASSWORD');
+  if ((secrets.adminPassword?.length ?? 0) < PRIVILEGED_PASSWORD_MIN_LENGTH) {
+    missing.push(`APPENDO_ADMIN_PASSWORD (at least ${PRIVILEGED_PASSWORD_MIN_LENGTH} characters)`);
+  }
   return missing;
 }
 
@@ -386,4 +388,5 @@ function numberOrUndefined(value: unknown): number | undefined {
     return Number.isFinite(parsed) ? parsed : undefined;
   }
   return undefined;
-}
+}import { PRIVILEGED_PASSWORD_MIN_LENGTH } from '../../src/shared/api/contracts/auth/passwordPolicy';
+

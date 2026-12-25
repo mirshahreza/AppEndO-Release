@@ -5,6 +5,8 @@ import {
 import { INSTALL_WIZARD_API_VERSION } from '../../shared/api/contracts/install/types';
 import { buildDefaultEuaCapabilities } from '../../shared/api/contracts/ai/euaFieldAssist';
 import { buildPwaWebManifest, DEFAULT_PWA_SETTINGS } from '../../shared/api/contracts/settings/pwa';
+import { env } from '../config/env';
+import { needsInstallSetupToken } from './installSetupToken';
 import { getRequestPathname } from '../utils/requestPaths';
 
 const INSTALL_RUNTIME_CONFIG = {
@@ -57,6 +59,7 @@ const INSTALL_AUTH_CONFIG = {
 export function mountInstallPendingBootStubs(
   app: Express,
   isPromoted: () => boolean = () => false,
+  readNodeEnv: () => string = () => env.nodeEnv,
 ): void {
   app.use((req, res, next) => {
     if (isPromoted()) {
@@ -93,6 +96,7 @@ export function mountInstallPendingBootStubs(
               pending: true,
               completed: false,
             },
+            ...(needsInstallSetupToken(req, readNodeEnv()) ? { setupTokenRequired: true } : {}),
           },
           enabledPackages: [],
           pwa: DEFAULT_PWA_SETTINGS,

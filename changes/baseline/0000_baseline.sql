@@ -501,6 +501,19 @@ IF OBJECT_ID(N'dbo.base_auth_refresh_tokens', N'U') IS NULL
     CONSTRAINT [base_auth_refresh_tokens_token_jti_key] UNIQUE NONCLUSTERED ([token_jti])
   );
 
+IF OBJECT_ID(N'dbo.base_auth_throttles', N'U') IS NULL
+  CREATE TABLE dbo.[base_auth_throttles] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [bucket_kind] nvarchar(16) NOT NULL,
+    [bucket_key] nvarchar(64) NOT NULL,
+    [fail_count] int NOT NULL,
+    [window_started_at] datetimeoffset(7) NOT NULL,
+    [last_failed_at] datetimeoffset(7) NOT NULL,
+    [blocked_until] datetimeoffset(7) NULL,
+    [expires_at] datetimeoffset(7) NOT NULL,
+    PRIMARY KEY CLUSTERED ([id])
+  );
+
 IF OBJECT_ID(N'dbo.base_component_usage_summary', N'U') IS NULL
   CREATE TABLE dbo.[base_component_usage_summary] (
     [component_name] nvarchar(256) NOT NULL,
@@ -1021,6 +1034,7 @@ IF OBJECT_ID(N'dbo.base_otp_challenges', N'U') IS NULL
     [used_at] datetime2(7) NULL,
     [created_at] datetime2(7) NULL CONSTRAINT [base_otp_challenges_created_at_df] DEFAULT (getdate()),
     [created_by] bigint NULL,
+    [attempt_count] int NOT NULL CONSTRAINT [base_otp_challenges_attempt_count_df] DEFAULT ((0)),
     CONSTRAINT [base_otp_challenges_pkey] PRIMARY KEY CLUSTERED ([id])
   );
 
@@ -1534,6 +1548,16 @@ IF OBJECT_ID(N'dbo.base_user_profiles', N'U') IS NULL
     CONSTRAINT [base_user_profiles_pkey] PRIMARY KEY CLUSTERED ([user_id])
   );
 
+IF OBJECT_ID(N'dbo.base_user_recovery_codes', N'U') IS NULL
+  CREATE TABLE dbo.[base_user_recovery_codes] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [user_id] bigint NOT NULL,
+    [code_hash] nvarchar(64) NOT NULL,
+    [used_at] datetimeoffset(7) NULL,
+    [created_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    PRIMARY KEY CLUSTERED ([id])
+  );
+
 IF OBJECT_ID(N'dbo.base_user_roles', N'U') IS NULL
   CREATE TABLE dbo.[base_user_roles] (
     [user_id] bigint NOT NULL,
@@ -1542,6 +1566,18 @@ IF OBJECT_ID(N'dbo.base_user_roles', N'U') IS NULL
     [updated_at] datetime2(7) NULL CONSTRAINT [base_user_roles_updated_at_df] DEFAULT (getdate()),
     [created_at] datetime2(7) NULL CONSTRAINT [base_user_roles_created_at_df] DEFAULT (getdate()),
     CONSTRAINT [base_user_roles_pkey] PRIMARY KEY CLUSTERED ([user_id], [role_name])
+  );
+
+IF OBJECT_ID(N'dbo.base_user_totp', N'U') IS NULL
+  CREATE TABLE dbo.[base_user_totp] (
+    [id] bigint IDENTITY(1,1) NOT NULL,
+    [user_id] bigint NOT NULL,
+    [secret_ref] nvarchar(128) NOT NULL,
+    [confirmed_at] datetimeoffset(7) NULL,
+    [last_used_step] bigint NULL,
+    [created_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    [updated_at] datetimeoffset(7) NOT NULL DEFAULT (getdate()),
+    PRIMARY KEY CLUSTERED ([id])
   );
 
 IF OBJECT_ID(N'dbo.base_users', N'U') IS NULL
@@ -1567,6 +1603,7 @@ IF OBJECT_ID(N'dbo.base_users', N'U') IS NULL
     [updated_at] datetime2(7) NULL CONSTRAINT [base_users_updated_at_df] DEFAULT (getdate()),
     [updated_by] bigint NULL,
     [must_change_password] bit NOT NULL CONSTRAINT [base_users_must_change_password_df] DEFAULT ((0)),
+    [token_version] int NOT NULL CONSTRAINT [base_users_token_version_df] DEFAULT ((0)),
     CONSTRAINT [base_users_pkey] PRIMARY KEY CLUSTERED ([id]),
     CONSTRAINT [base_users_email_key] UNIQUE NONCLUSTERED ([email]),
     CONSTRAINT [base_users_username_key] UNIQUE NONCLUSTERED ([username])
@@ -2238,6 +2275,12 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_auth_refresh_tokens') AND name = N'idx_base_auth_refresh_tokens_user_id')
   CREATE NONCLUSTERED INDEX [idx_base_auth_refresh_tokens_user_id] ON dbo.[base_auth_refresh_tokens] ([user_id]);
 
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_auth_throttles') AND name = N'idx_auth_throttles_expires_at')
+  CREATE NONCLUSTERED INDEX [idx_auth_throttles_expires_at] ON dbo.[base_auth_throttles] ([expires_at]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_auth_throttles') AND name = N'uq_auth_throttles_bucket')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_auth_throttles_bucket] ON dbo.[base_auth_throttles] ([bucket_kind], [bucket_key]);
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_component_usage_summary') AND name = N'ix_component_usage_summary_last_hit')
   CREATE NONCLUSTERED INDEX [ix_component_usage_summary_last_hit] ON dbo.[base_component_usage_summary] ([last_hit_at]);
 
@@ -2513,6 +2556,12 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_user_profiles') AND name = N'idx_base_user_profiles_lastname')
   CREATE NONCLUSTERED INDEX [idx_base_user_profiles_lastname] ON dbo.[base_user_profiles] ([lastname]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_user_recovery_codes') AND name = N'uq_user_recovery_codes_user_code')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_user_recovery_codes_user_code] ON dbo.[base_user_recovery_codes] ([user_id], [code_hash]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_user_totp') AND name = N'uq_user_totp_user_id')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_user_totp_user_id] ON dbo.[base_user_totp] ([user_id]);
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_users') AND name = N'idx_base_users_created_at')
   CREATE NONCLUSTERED INDEX [idx_base_users_created_at] ON dbo.[base_users] ([created_at]);
@@ -2814,11 +2863,17 @@ IF OBJECT_ID(N'dbo.base_user_profiles_person_type_code_fkey', N'F') IS NULL
 IF OBJECT_ID(N'dbo.base_user_profiles_user_id_fkey', N'F') IS NULL
   ALTER TABLE dbo.[base_user_profiles] ADD CONSTRAINT [base_user_profiles_user_id_fkey] FOREIGN KEY ([user_id]) REFERENCES dbo.[base_users] ([id]) ON DELETE CASCADE ON UPDATE CASCADE;
 
+IF OBJECT_ID(N'dbo.base_user_recovery_codes_user_id_fkey', N'F') IS NULL
+  ALTER TABLE dbo.[base_user_recovery_codes] ADD CONSTRAINT [base_user_recovery_codes_user_id_fkey] FOREIGN KEY ([user_id]) REFERENCES dbo.[base_users] ([id]) ON DELETE CASCADE;
+
 IF OBJECT_ID(N'dbo.base_user_roles_role_name_fkey', N'F') IS NULL
   ALTER TABLE dbo.[base_user_roles] ADD CONSTRAINT [base_user_roles_role_name_fkey] FOREIGN KEY ([role_name]) REFERENCES dbo.[base_roles] ([name]) ON DELETE CASCADE ON UPDATE CASCADE;
 
 IF OBJECT_ID(N'dbo.base_user_roles_user_id_fkey', N'F') IS NULL
   ALTER TABLE dbo.[base_user_roles] ADD CONSTRAINT [base_user_roles_user_id_fkey] FOREIGN KEY ([user_id]) REFERENCES dbo.[base_users] ([id]) ON DELETE CASCADE ON UPDATE CASCADE;
+
+IF OBJECT_ID(N'dbo.base_user_totp_user_id_fkey', N'F') IS NULL
+  ALTER TABLE dbo.[base_user_totp] ADD CONSTRAINT [base_user_totp_user_id_fkey] FOREIGN KEY ([user_id]) REFERENCES dbo.[base_users] ([id]) ON DELETE CASCADE;
 
 IF OBJECT_ID(N'dbo.base_users_attributes_definition_id_fkey', N'F') IS NULL
   ALTER TABLE dbo.[base_users_attributes] ADD CONSTRAINT [base_users_attributes_definition_id_fkey] FOREIGN KEY ([definition_id]) REFERENCES dbo.[base_settings_attributes] ([id]);

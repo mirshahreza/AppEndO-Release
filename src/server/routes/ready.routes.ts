@@ -4,6 +4,8 @@ import type { NodeCapability } from '../../shared/nodeCapabilities';
 import { recordFreeze, readClientDiagnostics } from '../diagnostics/clientDiagnosticsStore';
 import { evaluateNodeReadiness } from '../services/nodeReadiness.service';
 import { mountAboutRoute } from './about.routes';
+import { requireAdminOrDeveloper, requireAuth } from '../middleware/auth.middleware';
+import { mountCspReportRoute } from './cspReport.routes';
 
 function mountClientDiagnosticsRoute(app: Express): void {
   app.post('/api/client-diagnostics', (req, res) => {
@@ -19,7 +21,7 @@ function mountClientDiagnosticsRoute(app: Express): void {
     }
     res.json({ success: true });
   });
-  app.get('/api/client-diagnostics', (_req, res) => {
+  app.get('/api/client-diagnostics', requireAuth, requireAdminOrDeveloper, (_req, res) => {
     res.json({ success: true, ...readClientDiagnostics() });
   });
 }
@@ -48,4 +50,5 @@ export function mountReadyRoute(
   });
   mountAboutRoute(app);
   mountClientDiagnosticsRoute(app);
+  mountCspReportRoute(app);
 }

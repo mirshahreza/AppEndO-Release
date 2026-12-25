@@ -9,7 +9,7 @@ import {
 } from '../bootstrapAdminPassword';
 
 describe('bootstrap admin password', () => {
-  it('uses APPENDO_ADMIN_PASSWORD when it is at least 8 characters, in any environment', () => {
+  it('uses APPENDO_ADMIN_PASSWORD when it is long enough, in any environment', () => {
     expect(resolveBootstrapAdminPassword({ APPENDO_ADMIN_PASSWORD: 'collector-secret' }, false))
       .toEqual({ password: 'collector-secret', source: 'env' });
     expect(resolveBootstrapAdminPassword({ APPENDO_ADMIN_PASSWORD: 'collector-secret' }, true))

@@ -48,8 +48,11 @@ export type PackageUpdate = {
   withdrawnReason: LocalizedText | null;
 };
 
-/** `unsupported`: this platform release has no catalog key yet, so nothing is asked from the internet. */
-export type PackageCatalogStatus = 'unsupported' | 'never-checked' | 'ok' | 'unreachable' | 'refused';
+/**
+ * `unsupported`: this platform release has no catalog key yet, so nothing is asked from the internet.
+ * `stale`: the catalog is valid but old, so a mirror may be holding back newer updates.
+ */
+export type PackageCatalogStatus = 'unsupported' | 'never-checked' | 'ok' | 'stale' | 'unreachable' | 'refused';
 
 export type PackageUpdatesReport = {
   status: PackageCatalogStatus;

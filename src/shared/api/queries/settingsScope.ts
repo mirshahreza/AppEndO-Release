@@ -19,8 +19,6 @@ type NodeSettingsSnapshot = {
 type PlatformSecuritySnapshot = {
   hasAccessTokenSecret: boolean;
   hasRefreshTokenSecret: boolean;
-  accessTokenSecretPreview: string;
-  refreshTokenSecretPreview: string;
 };
 
 export const useNodeSettingsQuery = () => useQuery({

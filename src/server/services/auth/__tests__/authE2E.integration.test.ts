@@ -11,6 +11,7 @@ import {
   testAuditContext,
 } from '../../../test/authE2eTestHarness';
 import { AuthService } from '../../auth.service';
+import { waitForBackgroundWork } from '../authBackground';
 import type { Pool } from 'pg';
 
 const sentEmails: SentEmailCapture[] = [];
@@ -58,6 +59,7 @@ describe.skipIf(!dbReady)('auth membership E2E (email-only)', () => {
     });
 
     expect(registerResult.body.success).toBe(true);
+    await waitForBackgroundWork();
     expect(registerResult.body.requiresEmailVerification).toBe(true);
     expect(sentEmails.some((item) => item.subject.includes('Verify'))).toBe(true);
 
@@ -111,6 +113,7 @@ describe.skipIf(!dbReady)('auth membership E2E (email-only)', () => {
       audit: testAuditContext,
     });
     expect(forgotResult.body.success).toBe(true);
+    await waitForBackgroundWork();
 
     const resetEmail = sentEmails.find((item) => item.subject.includes('Reset'));
     expect(resetEmail).toBeDefined();

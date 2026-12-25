@@ -1,5 +1,5 @@
 {
-  "platform": "0.0.55",
+  "platform": "0.0.56",
   "packages": {
     "private-vertical": "0.3.34",
     "optional-product": "0.0.1"

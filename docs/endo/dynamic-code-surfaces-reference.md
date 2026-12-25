@@ -14,7 +14,7 @@
 | Package API Handlers (+ install hook و workflow action پکیج) | `src/server/services/package-runtime/packageApiRuntime.service.ts` و `packageInstallHookRuntime.service.ts` و `src/server/domain/workflow/actions/packageActionSandboxExecutor.ts` روی موتور `src/core/api/isolate/` | نویسنده‌ی پکیج نصب‌شده | همان ایزوله‌ی QuickJS (WebAssembly) داخل `worker_threads` + سقف حافظه ۱۲۸ مگابایت و CPU | فقط API: `require` برای پکیج‌های Libraries (سورس CommonJS از پوشه‌ی libs، بدون ماژول‌های داخلی Node)؛ hook و action بدون `require` |
 | Package UI Module Compile | `src/server/services/package-runtime/packageUiModuleCompile.service.ts` | نویسنده‌ی پکیج نصب‌شده | فقط esbuild bundling، بدون sandbox اجرایی جدا | **بله** — هر import در `node_modules` هاست در زمان build واقعاً bundle می‌شه |
 | Workflow corePack Actions | `src/server/domain/workflow/actions/corePack/*.ts` | نه کد آزاد — طراح Workflow فقط Action آماده رو انتخاب/کانفیگ می‌کنه | Action registry بسته (closed contract)، بدون eval | فقط از طریق Actionهای از پیش ثبت‌شده |
-| Designer Expressions (client) | `src/domain/component-designer/*.ts` (۴ فایل، پایین توضیح داده شده) | طراح UI (متن عبارت در JSON سند ذخیره می‌شه) | **هیچ sandbox‌ای نیست** — `new Function` خام در مرورگر کاربر نهایی | فقط globalهای مرورگر (window/fetch/...)، هیچ util جدیدی وصل نشده |
+| Designer Expressions (client) | `src/domain/component-designer/*.ts` (۴ فایل، پایین توضیح داده شده) | طراح UI (متن عبارت در JSON سند ذخیره می‌شه) | evaluator کوچک با فهرست مجاز (`designerExpressionEvaluator.ts`)، بدون `new Function` | فقط `Math`، `Number`، `Date`، `JSON` و چند تابع ساده؛ نه `window` و نه `fetch` |
 
 ---
 
@@ -144,7 +144,7 @@ Actionهای مرتبط با این گفتگو:
 
 ---
 
-## ۵. Designer Expressions (کلاینت) — بدون سندباکس، اجرای مستقیم در مرورگر کاربر نهایی
+## ۵. Designer Expressions (کلاینت) — evaluator با فهرست مجاز
 
 **فایل‌ها** (هر ۴ تا مسیر واقعی runtime، نه فقط ابزار داخلی طراحی):
 
@@ -155,10 +155,10 @@ Actionهای مرتبط با این گفتگو:
 | `designerGridRowDisableRules.ts` | شرط غیرفعال بودن ردیف گرید | `designerStore, item` |
 | `bindingDynamicActionsRuntime.ts` | `valueExpression` یک dynamic action (مثل setValue) | `designerStore, event, value` |
 
-عبارت به‌صورت متن در JSON سند طراحی ذخیره می‌شه و با `new Function(...)` — بدون هیچ نوع sandbox، بدون scope محدودشده — در مرورگر واقعیِ کاربر نهایی (نه فقط محیط طراحی) اجرا می‌شه؛ صفحه‌ی `DesignerPublishedPage`/`DesignerPublishedShell` همین عبارت‌ها رو برای هر بازدیدکننده اجرا می‌کنه.
+عبارت به‌صورت متن در JSON سند طراحی ذخیره می‌شه و با `designerExpressionEvaluator.ts` (فقط یک عبارت، نام‌ها و متدهای مجاز، بدون `new Function`) در مرورگر واقعیِ کاربر نهایی (نه فقط محیط طراحی) اجرا می‌شه؛ صفحه‌ی `DesignerPublishedPage`/`DesignerPublishedShell` همین عبارت‌ها رو برای هر بازدیدکننده اجرا می‌کنه.
 
 **نکته‌ی مهم و صادقانه:** این سطح **هیچ ارتباطی با `util.regexMatch`/`util.validateSchema` نداره و نباید هم داشته باشه** — دلایل:
-1. مدل اعتماد فرق داره: این عبارت‌ها رو طراح UI (نه یک کاربر نهایی ناشناس) می‌نویسه، و از قبل بدون sandbox در مرورگر اجرا می‌شن؛ اضافه کردن RE2/ajv این‌جا فقط وزن بروزر رو (با WASM) زیاد می‌کنه بدون این‌که مرز امنیتی جدیدی اضافه کنه.
+1. مدل اعتماد فرق داره: این عبارت‌ها رو طراح UI (نه یک کاربر نهایی ناشناس) می‌نویسه، و فقط دادهٔ صفحه را می‌بینند؛ اضافه کردن RE2/ajv این‌جا فقط وزن بروزر رو (با WASM) زیاد می‌کنه بدون این‌که مرز امنیتی جدیدی اضافه کنه.
 2. اگر یک عبارت طراحی حاوی regex باشه، از `RegExp` بومی جاوااسکریپت مرورگر استفاده می‌کنه — همون ریسک ReDoS بومی JS هنوز این‌جا صادقانه باقی مونده (مستند نشده جای دیگه، این سند اولین جاییه که این gap رو صریح می‌گه).
 
 ---

@@ -81,9 +81,7 @@ export function useIdentityProvidersSection(options?: { enabled?: boolean }) {
         kind: row.kind,
         label: row.label,
         redirectUri: buildDefaultIdentityProviderRedirectUri(row.defaultId),
-        issuerUrl: row.kind === 'microsoft-oauth'
-          ? 'https://login.microsoftonline.com/common/v2.0'
-          : '',
+        issuerUrl: '',
       });
     }
     setFormError('');

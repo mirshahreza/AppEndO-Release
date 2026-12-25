@@ -4,7 +4,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useCultureT } from '../../core/culture/CultureContext';
 import { authPublicKey } from '../../core/culture/translations/cultureKeyHelpers';
 import { useChangeMyPasswordMutation } from '../../shared/api/queries/profile';
-import { isPasswordStrong } from '../../shared/lib/passwordStrength';
+import { isPasswordLongEnough, passwordMinLengthFor } from '../../shared/api/contracts/auth/passwordPolicy';
+import { serverErrorText } from '../../shared/lib/serverErrorText';
 import { AppButton } from '../../shared/ui/AppButton';
 import { AppSurfaceBox } from '../../shared/ui/AppSurfaceBox';
 import { PasswordStrengthHints } from '../../shared/ui/PasswordStrengthHints';
@@ -19,7 +20,8 @@ const key = (suffix: string) => authPublicKey(`forcedPasswordChange.${suffix}`);
  */
 export const ForcedPasswordChangePage: React.FC = () => {
   const t = useCultureT();
-  const { logout } = useAuth();
+  const { logout, currentUser } = useAuth();
+  const minLength = passwordMinLengthFor(currentUser?.roles ?? []);
   const changePassword = useChangeMyPasswordMutation();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -29,7 +31,7 @@ export const ForcedPasswordChangePage: React.FC = () => {
   const mismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
   const sameAsCurrent = newPassword.length > 0 && newPassword === currentPassword;
   const canSubmit = Boolean(currentPassword)
-    && isPasswordStrong(newPassword)
+    && isPasswordLongEnough(newPassword, minLength)
     && newPassword === confirmPassword
     && !sameAsCurrent
     && !changePassword.isPending;
@@ -44,7 +46,7 @@ export const ForcedPasswordChangePage: React.FC = () => {
         await logout();
         return;
       }
-      setError(response.status === 401 ? t(key('currentPasswordWrong')) : t(key('failed')));
+      setError(serverErrorText({ errorKey: (data as { errorKey?: unknown }).errorKey }, t) || t(key('failed')));
     } catch {
       setError(t(key('failed')));
     }
@@ -84,7 +86,7 @@ export const ForcedPasswordChangePage: React.FC = () => {
             isInvalid={mismatch}
             errorMessage={mismatch ? t(key('mismatch')) : undefined}
           />
-          <PasswordStrengthHints password={newPassword} />
+          <PasswordStrengthHints password={newPassword} minLength={minLength} />
           {error ? <p className="text-xs font-semibold text-rose-600" role="alert">{error}</p> : null}
           <div className="flex items-center justify-between gap-2 pt-1">
             <AppButton intent="cancel" type="button" onClick={() => void logout()}>

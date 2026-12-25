@@ -32,7 +32,7 @@ export async function rasterizeBrandIconPack(sourceAbsPath: string, brandDirAbs:
 
   await Promise.all(
     STANDARD_BRAND_RASTER_OUTPUTS.map(async ({ file, size }) => {
-      const png = await sharp(sourceBuffer, { failOn: 'error' })
+      const png = await sharp(sourceBuffer, { failOn: 'error', limitInputPixels: 50_000_000 })
         .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
         .png()
         .toBuffer();

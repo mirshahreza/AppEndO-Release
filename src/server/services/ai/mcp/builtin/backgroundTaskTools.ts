@@ -16,6 +16,7 @@ import type { OperationExecutor } from '../../../api-catalog/operationExecutor';
 import { grantOperationView, isGrantableOperation } from '../../delegatedGrants.service';
 import { grantDaysFor } from '../../grantedTasks.service';
 import { checkSchedule } from '../../scheduledActions.service';
+import { saveChatUntrustedContentNow } from '../../chatUntrustedContent';
 import { preApprovalProblem } from '../../grantPreApproval';
 import { listVisibleSkills } from './agentSkillTools';
 import { resolveOperationExecutor, toOperationCaller } from './apiCatalogTools';
@@ -128,6 +129,7 @@ export const executeProposeBackgroundTask = async (
     if (!isHttpError(error) && !(error instanceof ScheduleArgumentError)) throw error;
     return refuse('invalid_arguments', error.message);
   }
+  await saveChatUntrustedContentNow(context.actorUserId);
   context.emit({
     type: 'grant_proposal',
     proposalId: randomUUID(),

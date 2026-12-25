@@ -116,4 +116,24 @@ describe('callHttpConnection', () => {
     const result = await callHttpConnection(baseConnection(), { operationId: 'listPets' });
     expect(result.body).toBe('plain text body');
   });
+
+  it('does not let a path parameter leave the base URL that the secret belongs to', async () => {
+    const connection = baseConnection({ baseUrl: 'https://api.example.com/v1', hasSecret: true, authKind: 'bearer' });
+    for (const petId of ['..', '../../admin', '..\\..\\admin']) {
+      const spec = { operations: [{ operationId: 'getPet', method: 'GET' as const, path: '/{petId}/{petId}' }] };
+      await expect(callHttpConnection({ ...connection, openApiSpec: spec }, { operationId: 'getPet', pathParams: { petId } }))
+        .rejects.toThrow('base URL');
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    await callHttpConnection(connection, { operationId: 'getPet', pathParams: { petId: 'group/one' } });
+    expect(String(fetchMock.mock.calls[0][0])).toBe('https://api.example.com/v1/pets/group%2Fone');
+  });
+
+  it('cuts an endless response at the size limit', async () => {
+    const endless = new ReadableStream<Uint8Array>({ pull: (stream) => stream.enqueue(new Uint8Array(50_000).fill(120)) });
+    fetchMock.mockResolvedValue(new Response(endless));
+    const result = await callHttpConnection(baseConnection(), { operationId: 'listPets' });
+    expect(result.truncated).toBe(true);
+    expect(result.body).toHaveLength(200_000);
+  });
 });

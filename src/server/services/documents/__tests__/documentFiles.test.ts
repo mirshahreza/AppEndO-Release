@@ -71,6 +71,46 @@ describe('document files', () => {
     await expect(readDocumentText(zip({ 'xl/workbook.xml': '<x/>', 'xl/other.xml': bomb }), EXCEL_MIME_TYPE)).rejects.toThrow('too large');
   });
 
+  it('reads an Excel file whose rules name whole columns, and refuses one that merges millions of cells', async () => {
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet('Data');
+    sheet.addRow(['name', 'when', 'sum']);
+    sheet.addRow(['Ada', new Date('2026-01-02T00:00:00Z'), { formula: '1+1', result: 2 }]);
+    sheet.addRow([{ richText: [{ text: 'rich ' }, { text: 'text' }] }]);
+    sheet.mergeCells('A3:B3');
+    const hidden = book.addWorksheet('Hidden');
+    hidden.state = 'hidden';
+    hidden.addRow(['secret']);
+    const plain = Buffer.from(await book.xlsx.writeBuffer());
+    const withSheetPart = (part: string): Buffer => {
+      const archive = new AdmZip(plain);
+      const name = 'xl/worksheets/sheet1.xml';
+      const xml = archive.readAsText(name);
+      const next = xml.includes('<mergeCells') ? xml.replace(/<mergeCells.*<\/mergeCells>/, part) : '';
+      expect(next).toContain(part);
+      archive.updateFile(name, Buffer.from(next));
+      return archive.toBuffer();
+    };
+
+    const { text } = await readDocumentText(plain, EXCEL_MIME_TYPE);
+    expect(text).toBe('## Data\n| name | when | sum |\n| Ada | 2026-01-02 | 2 |\n| rich text |  |');
+
+    // ExcelJS alone makes an object for each of the 17 billion cells of these ranges.
+    const started = Date.now();
+    const rules = '<dataValidations count="1"><dataValidation type="whole" sqref="A1:XFD1048576"><formula1>1</formula1></dataValidation></dataValidations>';
+    expect((await readDocumentText(withSheetPart(rules), EXCEL_MIME_TYPE)).text).toContain('| Ada | 2026-01-02 | 2 |');
+    for (const ref of ['"A1:XFD1048576"', "'A1:XFD1048576'", '"A1&#58;XFD1048576"']) {
+      await expect(readDocumentText(withSheetPart(`<mergeCells><mergeCell ref=${ref}/></mergeCells>`), EXCEL_MIME_TYPE)).rejects.toThrow('too large');
+    }
+    expect(Date.now() - started).toBeLessThan(15_000);
+  }, 30_000);
+
+  it('reads a Word file with unclosed tags in a short time', async () => {
+    const started = Date.now();
+    await readDocumentText(zip({ 'word/document.xml': '<w:t '.repeat(200_000) }), WORD_MIME_TYPE);
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
   it('cuts a very long text and says so', async () => {
     expect(await readDocumentText(Buffer.from('short'), 'text/plain')).toEqual({ text: 'short', isCut: false });
     const long = await readDocumentText(Buffer.from('x'.repeat(300_001)), 'text/plain');

@@ -5,6 +5,7 @@ import type {
 import {
   isControlPlaneProviderId,
 } from '../../shared/api/contracts/install/controlPlaneProviders';
+import { PRIVILEGED_PASSWORD_MIN_LENGTH } from '../../shared/api/contracts/auth/passwordPolicy';
 import type { CacheDriver } from '../../shared/api/contracts/cache/types';
 import type { TranslationFn } from '../../core/culture/TranslationRuntime';
 import type { InstallWizardStepId } from '../../shared/install/installWizardSteps';
@@ -82,6 +83,9 @@ const validateAdminStep = (
   }
   if (!input.password) {
     return { valid: false, message: installText('validation.adminPasswordRequired', t) };
+  }
+  if (input.password.length < PRIVILEGED_PASSWORD_MIN_LENGTH) {
+    return { valid: false, message: installText('validation.adminPasswordTooShort', t) };
   }
   if (input.password !== input.confirmPassword) {
     return { valid: false, message: installText('validation.adminPasswordMismatch', t) };

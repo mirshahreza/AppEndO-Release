@@ -1995,11 +1995,13 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
       setChatTitle(draftTitle);
       setTitleDraft(draftTitle);
     }
-    void persistChatSession(baseMessages, { title: draftTitle });
+    const saved = persistChatSession(baseMessages, { title: draftTitle }).catch(() => undefined);
 
     isProcessingRef.current = true;
     setIsProcessing(true);
     try {
+      // The server keeps the trust state of a chat by session id, so the first turn waits for it.
+      if (!activeSessionIdRef.current) await saved;
       await executeChatTurn({
         userMessageIndex,
         baseMessages,
@@ -2131,12 +2133,14 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
       setChatTitle(draftTitle);
       setTitleDraft(draftTitle);
     }
-    void persistChatSession(baseMessages, { title: draftTitle });
+    const saved = persistChatSession(baseMessages, { title: draftTitle }).catch(() => undefined);
 
     isProcessingRef.current = true;
     setIsProcessing(true);
 
     try {
+      // The server keeps the trust state of a chat by session id, so the first turn waits for it.
+      if (!activeSessionIdRef.current) await saved;
       await executeChatTurn({
         userMessageIndex,
         baseMessages,

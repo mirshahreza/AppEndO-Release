@@ -11,10 +11,12 @@ import {
 } from '../../../core/ai/usage/aiUsageMeter';
 import { logger } from '../../../core/logging/Logger';
 import {
+  AI_BUDGET_EVERY_USER,
   AI_USAGE_DEFAULT_KIND,
   DEFAULT_AI_COST_CURRENCY,
   aiBudgetPeriodStart,
   computeAiCallCostMicros,
+  effectiveAiBudgetRules,
   matchingAiBudgetRules,
   microsToAmount,
   type AiBudgetRule,
@@ -119,13 +121,15 @@ export const createAiUsageLedger = (deps: AiUsageLedgerDeps = defaultDeps()): Ai
     }
   };
 
-  const notifyOnce = async (rule: AiBudgetRule, periodStart: Date, spentMicros: number, currency: string): Promise<void> => {
-    const budgetKey = `${rule.id}:${rule.period}:${periodStart.toISOString().slice(0, 10)}`;
+  const notifyOnce = async (rule: AiBudgetRule, callerId: number, periodStart: Date, spentMicros: number, currency: string): Promise<void> => {
+    // A rule for every user is spent by one user at a time: admins hear of each.
+    const target = rule.target === AI_BUDGET_EVERY_USER ? String(callerId) : rule.target;
+    const budgetKey = `${rule.id}:${target === rule.target ? '' : `${target}:`}${rule.period}:${periodStart.toISOString().slice(0, 10)}`;
     if (notified.has(budgetKey)) return;
     notified.add(budgetKey);
     try {
       if (await deps.wasNotified(budgetKey)) return;
-      const name = rule.scope === 'user' ? await deps.userLabel(Number(rule.target)) : rule.target;
+      const name = rule.scope === 'user' ? await deps.userLabel(Number(target)) : rule.target;
       const amounts = {
         limit: `${microsToAmount(rule.limitMicros)} ${currency}`,
         spent: `${microsToAmount(spentMicros)} ${currency}`,
@@ -136,7 +140,7 @@ export const createAiUsageLedger = (deps: AiUsageLedgerDeps = defaultDeps()): Ai
           title: await agentNotice(userId, `budgetSpent.${rule.scope}`, { name }),
           body: await agentNotice(userId, `budgetSpent.${rule.period}`, amounts),
         }),
-        metadata: { budgetKey, ruleId: rule.id, scope: rule.scope, target: rule.target, period: rule.period, limitMicros: rule.limitMicros, spentMicros },
+        metadata: { budgetKey, ruleId: rule.id, scope: rule.scope, target, period: rule.period, limitMicros: rule.limitMicros, spentMicros },
       });
     } catch (error) {
       notified.delete(budgetKey);
@@ -156,7 +160,7 @@ export const createAiUsageLedger = (deps: AiUsageLedgerDeps = defaultDeps()): Ai
 
     async checkBudget(_target: AiUsageTarget, context: AiUsageContext): Promise<void> {
       const settings = deps.settings();
-      const rules = settings?.budgets ?? [];
+      const rules = settings ? effectiveAiBudgetRules(settings) : [];
       if (!settings || rules.length === 0) return;
       const caller = await resolveCaller(context);
       if (!caller) return;
@@ -167,7 +171,7 @@ export const createAiUsageLedger = (deps: AiUsageLedgerDeps = defaultDeps()): Ai
         const spent = await deps.sumSpend(rule.scope === 'user' ? { userId: caller.userId } : { role: rule.target }, periodStart);
         if (spent >= rule.limitMicros) {
           // eslint-disable-next-line no-await-in-loop
-          await notifyOnce(rule, periodStart, spent, budgetCurrency(settings));
+          await notifyOnce(rule, caller.userId, periodStart, spent, budgetCurrency(settings));
           throw new AiBudgetExceededError(rule.id, rule.period);
         }
       }

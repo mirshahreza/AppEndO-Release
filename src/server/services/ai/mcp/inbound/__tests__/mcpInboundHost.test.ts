@@ -196,7 +196,8 @@ describe('what a program is offered', () => {
     const clerk = await makeKey(CLERK, 'write');
     const readTools = await toolNames(read.key, await start(read.key));
     expect(readTools).toEqual(expect.arrayContaining(['get_project_standards', 'git_status']));
-    expect(readTools).not.toContain('run_tests');
+    // #327 P3 — a key that reads data has no way to send it out.
+    for (const name of ['run_tests', 'web_search', 'fetch_url', 'screenshot_url']) expect(readTools).not.toContain(name);
     const writeTools = await toolNames(write.key, await start(write.key));
     expect(writeTools).toContain('run_tests');
     for (const name of ['git_commit', 'draft_file_patch', 'run_command']) expect(writeTools).not.toContain(name);

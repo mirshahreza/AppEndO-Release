@@ -230,7 +230,7 @@ Open [http://localhost:3000](http://localhost:3000). Published ports are bound t
 
 Redis is not part of this compose file. Cache stays on the in-process memory driver.
 
-**Status:** local evaluation compose, not a release-gated image. A clean volume has not been signed off here as having reached `GET /api/health` and `GET /api/ready` — run that check before you rely on it. The process runs as root. There is no published image registry. ARM is not covered. Change the development seed password before any shared use.
+**Status:** local evaluation compose, not a release-gated image. A clean volume has not been signed off here as having reached `GET /api/health` and `GET /api/ready` — run that check before you rely on it. The process runs as the unprivileged `node` user. There is no published image registry. ARM is not covered. Change the development seed password before any shared use.
 
 ---
 

@@ -17,7 +17,7 @@ export type ResolvedLoginUser = {
   locked: boolean;
   password_hash: string;
   is_builtin: boolean;
-  email_verified_at: string | null;
+  email_verified_at: Date | string | null;
   mobile: string | null;
   must_change_password: boolean;
 };

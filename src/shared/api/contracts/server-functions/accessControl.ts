@@ -29,8 +29,8 @@ export const FUNCTION_ACCESS_CONTRADICTION_RULES = [
   },
   {
     id: 'mode_clears_specific_lists',
-    summary: 'Public and authenticated modes must not persist allow/deny lists.',
-    resolution: 'Non-specific modes clear all four lists during normalize.',
+    summary: 'Public mode keeps no list; authenticated mode keeps deny lists only.',
+    resolution: 'Normalize clears all four lists for public, and the allow lists for authenticated. Specific mode opens only to the listed roles and users, so empty allow lists admit nobody.',
   },
 ] as const;
 
@@ -97,6 +97,15 @@ export const AUTHENTICATED_FUNCTION_ACCESS_CONTROL: FunctionAccessControl = {
   denyUsers: [],
 };
 
+/** What a broken or unreadable ACL becomes: nobody but the bypass roles. */
+export const DENIED_FUNCTION_ACCESS_CONTROL: FunctionAccessControl = {
+  accessMode: 'specific',
+  allowRoles: [],
+  allowUsers: [],
+  denyRoles: [],
+  denyUsers: [],
+};
+
 const ACCESS_MODE_SET = new Set<FunctionAccessMode>(['public', 'authenticated', 'specific']);
 
 const normalizeRoleList = (roles: unknown): string[] => (
@@ -117,22 +126,21 @@ const normalizeUserList = (users: unknown): string[] => (
   )]
 );
 
-const hasSpecificAccessRules = (value: Partial<FunctionAccessControl> | null | undefined): boolean => (
+const hasAllowRules = (value: Partial<FunctionAccessControl> | null | undefined): boolean => (
   normalizeRoleList(value?.allowRoles).length > 0
   || normalizeUserList(value?.allowUsers).length > 0
-  || normalizeRoleList(value?.denyRoles).length > 0
-  || normalizeUserList(value?.denyUsers).length > 0
 );
 
 export const resolveFunctionAccessMode = (
   value: Partial<FunctionAccessControl> | null | undefined,
 ): FunctionAccessMode => {
   const explicitMode = value?.accessMode;
-  if (explicitMode && ACCESS_MODE_SET.has(explicitMode)) {
-    return explicitMode;
+  if (explicitMode) {
+    // An unknown mode is a broken ACL: read it as the closed one.
+    return ACCESS_MODE_SET.has(explicitMode) ? explicitMode : 'specific';
   }
 
-  if (hasSpecificAccessRules(value)) {
+  if (hasAllowRules(value)) {
     return 'specific';
   }
 
@@ -150,14 +158,12 @@ export const normalizeFunctionAccessControl = (
     denyUsers: normalizeUserList(value?.denyUsers),
   };
 
-  if (normalized.accessMode !== 'specific') {
-    return {
-      ...normalized,
-      allowRoles: [],
-      allowUsers: [],
-      denyRoles: [],
-      denyUsers: [],
-    };
+  if (normalized.accessMode === 'public') {
+    return { ...normalized, allowRoles: [], allowUsers: [], denyRoles: [], denyUsers: [] };
+  }
+
+  if (normalized.accessMode === 'authenticated') {
+    return { ...normalized, allowRoles: [], allowUsers: [] };
   }
 
   return reconcileFunctionAccessListConflicts(normalized, 'deny');
@@ -216,10 +222,10 @@ export const addFunctionAccessListEntry = (
     return normalizeFunctionAccessControl(value);
   }
 
-  const normalized = normalizeFunctionAccessControl({
-    ...value,
-    accessMode: 'specific',
-  });
+  // Denying someone on an open function keeps it open to the others; an allow entry closes it.
+  const isDeny = field === 'denyRoles' || field === 'denyUsers';
+  const accessMode = isDeny && resolveFunctionAccessMode(value) !== 'specific' ? 'authenticated' : 'specific';
+  const normalized = normalizeFunctionAccessControl({ ...value, accessMode });
   const oppositeField = OPPOSITE_ACCESS_LIST_FIELD[field];
   const matchesEntry = (other: string) => accessListEntriesConflict(
     field.endsWith('Roles') ? 'allowRoles' : 'allowUsers',
@@ -236,7 +242,7 @@ export const addFunctionAccessListEntry = (
 
   return normalizeFunctionAccessControl({
     ...normalized,
-    accessMode: 'specific',
+    accessMode,
     [field]: targetList,
     [oppositeField]: oppositeList,
   });
@@ -260,80 +266,65 @@ export const removeFunctionAccessListEntry = (
   });
 };
 
+/** No value means the default (signed-in users); a value that cannot be read denies. */
 export const parseFunctionAccessControl = (value: unknown): FunctionAccessControl => {
-  if (!value) {
+  if (value === null || value === undefined) {
     return EMPTY_FUNCTION_ACCESS_CONTROL;
   }
 
+  let parsed: unknown = value;
   if (typeof value === 'string') {
     const trimmed = value.trim();
     if (!trimmed) {
       return EMPTY_FUNCTION_ACCESS_CONTROL;
     }
     try {
-      return normalizeFunctionAccessControl(JSON.parse(trimmed) as Partial<FunctionAccessControl>);
+      parsed = JSON.parse(trimmed);
     } catch {
+      return DENIED_FUNCTION_ACCESS_CONTROL;
+    }
+    if (parsed === null) {
       return EMPTY_FUNCTION_ACCESS_CONTROL;
     }
   }
 
-  if (typeof value === 'object' && !Array.isArray(value)) {
-    return normalizeFunctionAccessControl(value as Partial<FunctionAccessControl>);
+  if (typeof parsed === 'object' && !Array.isArray(parsed)) {
+    return normalizeFunctionAccessControl(parsed as Partial<FunctionAccessControl>);
   }
 
-  return EMPTY_FUNCTION_ACCESS_CONTROL;
+  return DENIED_FUNCTION_ACCESS_CONTROL;
 };
 
-const principalUserKeys = (principal: ManagedFunctionAccessPrincipal): string[] => {
-  const keys = new Set<string>();
-  if (principal.userId != null && Number.isFinite(principal.userId)) {
-    keys.add(String(principal.userId));
-  }
-  if (principal.email?.trim()) {
-    keys.add(principal.email.trim());
-  }
-  return [...keys];
-};
+const principalUserId = (principal: ManagedFunctionAccessPrincipal): string | null => (
+  principal.userId != null && Number.isFinite(principal.userId) ? String(principal.userId) : null
+);
 
-const principalMatchesUserList = (
-  principal: ManagedFunctionAccessPrincipal,
-  users: string[],
-): boolean => {
-  const normalizedUsers = normalizeUserList(users).map((user) => user.toLowerCase());
-  if (normalizedUsers.length === 0) {
-    return false;
-  }
-
-  return principalUserKeys(principal).some((key) => normalizedUsers.includes(key.toLowerCase()));
-};
-
-const canAccessSpecificFunction = (
+const isDeniedPrincipal = (
   principal: ManagedFunctionAccessPrincipal,
   acl: FunctionAccessControl,
 ): boolean => {
   const roles = normalizeRoleList(principal.roles);
-
   if (acl.denyRoles.some((role) => roles.includes(role))) {
-    return false;
-  }
-
-  if (principalMatchesUserList(principal, acl.denyUsers)) {
-    return false;
-  }
-
-  if (acl.allowRoles.length === 0 && acl.allowUsers.length === 0) {
     return true;
   }
+  const keys = [principalUserId(principal), principal.email?.trim().toLowerCase()].filter(Boolean);
+  return acl.denyUsers.some((user) => keys.includes(user.toLowerCase()));
+};
 
-  if (principalMatchesUserList(principal, acl.allowUsers)) {
+/**
+ * An allow entry matches by user id only. An email is not an identity here: a user can change their
+ * own, and anyone can sign up with one that is free, so an email entry never opens anything.
+ */
+const isAllowedPrincipal = (
+  principal: ManagedFunctionAccessPrincipal,
+  acl: FunctionAccessControl,
+): boolean => {
+  const userId = principalUserId(principal);
+  if (userId !== null && acl.allowUsers.includes(userId)) {
     return true;
   }
-
-  if (acl.allowRoles.length > 0 && roles.some((role) => acl.allowRoles.includes(role))) {
-    return true;
-  }
-
-  return false;
+  const roles = normalizeRoleList(principal.roles);
+  return acl.allowRoles.some((role) => roles.includes(role));
 };
 
 export const canAccessManagedFunction = (
@@ -365,11 +356,11 @@ export const canAccessManagedFunctionWithoutBypass = (
     return false;
   }
 
-  if (mode === 'authenticated') {
-    return true;
+  if (isDeniedPrincipal(principal, acl)) {
+    return false;
   }
 
-  return canAccessSpecificFunction(principal, acl);
+  return mode === 'authenticated' || isAllowedPrincipal(principal, acl);
 };
 
 export const isPublicFunctionAccessControl = (

@@ -1,6 +1,7 @@
 import type { NativeToolDefinition } from '../../../../../core/ai/tools/ToolRegistry';
 import { HTTP_REQUEST_TOOL_NAME } from '../../../../../core/ai/tools/httpRequestTool';
 import type { AiHttpSettings } from '../../../../../shared/api/contracts/ai/types';
+import { readTextCapped } from '../../../../http/safeFetch';
 import { createSsrfGuardedFetch, validateMcpRemoteUrl } from '../mcpUrlGuard';
 
 export { HTTP_REQUEST_TOOL_NAME };
@@ -50,19 +51,6 @@ const redactResponseHeaders = (headers: Headers): Record<string, string> => {
     output[key] = SENSITIVE_HEADER_KEYS.has(key.toLowerCase()) ? '[REDACTED]' : value;
   });
   return output;
-};
-
-const truncateBody = (body: string): { text: string; truncated: boolean } => {
-  if (Buffer.byteLength(body, 'utf8') <= HTTP_REQUEST_MAX_BYTES) {
-    return { text: body, truncated: false };
-  }
-
-  let truncated = body;
-  while (truncated.length > 0 && Buffer.byteLength(truncated, 'utf8') > HTTP_REQUEST_MAX_BYTES) {
-    truncated = truncated.slice(0, Math.floor(truncated.length * 0.9));
-  }
-
-  return { text: `${truncated}\n… [content truncated]`, truncated: true };
 };
 
 export const executeHttpRequest = async (
@@ -128,8 +116,7 @@ export const executeHttpRequest = async (
     });
 
     const contentType = response.headers.get('content-type') ?? 'unknown';
-    const rawBody = methodInput === 'HEAD' ? '' : await response.text();
-    const { text, truncated } = truncateBody(rawBody);
+    const { text, truncated } = await readTextCapped(response, HTTP_REQUEST_MAX_BYTES);
 
     return {
       ok: true,
@@ -143,7 +130,7 @@ export const executeHttpRequest = async (
         contentType,
         truncated,
         headers: redactResponseHeaders(response.headers),
-        body: text,
+        body: truncated ? `${text}\n… [content truncated]` : text,
       },
     };
   } catch (error) {

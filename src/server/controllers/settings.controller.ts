@@ -60,12 +60,11 @@ export class SettingsController {
   });
 
   getSecuritySettings = asyncHandler(async (_req: Request, res: Response) => {
-    res.json({ success: true as const, security: readPlatformSecuritySettings(SETTINGS_PATH) });
+    res.json({ success: true as const, security: readPlatformSecuritySettings() });
   });
 
   putSecuritySettings = asyncHandler(async (req: Request, res: Response) => {
     const security = await updatePlatformSecuritySettings(
-      SETTINGS_PATH,
       (req.body || {}) as { accessTokenSecret?: string; refreshTokenSecret?: string },
       toActorContext(req, true),
     );

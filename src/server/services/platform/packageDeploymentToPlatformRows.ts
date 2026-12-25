@@ -19,6 +19,7 @@ import {
   buildPackagePageLoaderRef,
   buildPackageShellLoaderRef,
 } from '../../../shared/api/contracts/package-manifest/verticalApp';
+import { packagePageRoles } from '../../../shared/api/contracts/package-manifest/packageSurface';
 import { listDeploymentAppliedRecords } from '../../../core/packages/PackageFileStore';
 import { AUTHENTICATED_FUNCTION_ACCESS_CONTROL } from '../../../shared/api/contracts/server-functions/accessControl';
 
@@ -161,7 +162,7 @@ function extensionUiRoutesRows(applied: ExtensionUiRoutesDeploymentApplied): Plu
       title: route.title,
       loaderKind: 'package',
       loaderRef: route.loaderRef,
-      defaultRoles: personal ? null : ['admin'],
+      defaultRoles: personal ? null : packagePageRoles(route.allowRoles),
       enabled: true,
       ownerPackageId: packageId,
       ownerPluginVersion: version,
@@ -182,7 +183,7 @@ function extensionUiRoutesRows(applied: ExtensionUiRoutesDeploymentApplied): Plu
       enabled: true,
       auth: personal
         ? { ...AUTHENTICATED_FUNCTION_ACCESS_CONTROL }
-        : { accessMode: 'specific', allowRoles: ['ADMIN'], allowUsers: [], denyRoles: [], denyUsers: [] },
+        : { accessMode: 'specific', allowRoles: packagePageRoles(route.allowRoles), allowUsers: [], denyRoles: [], denyUsers: [] },
       nav: personal
         ? null
         : {

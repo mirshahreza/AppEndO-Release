@@ -7,6 +7,7 @@ import {
 
 export const PLATFORM_SETTINGS_OWNER_ID = 'app';
 
+export const PLATFORM_SECURITY_OWNER_TYPE = 'platform_security';
 export const PLATFORM_SMTP_OWNER_TYPE = 'platform_smtp';
 export const PLATFORM_REDIS_OWNER_TYPE = 'platform_redis';
 export const AI_PROVIDER_OWNER_TYPE = 'ai_provider';

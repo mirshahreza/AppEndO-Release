@@ -5,9 +5,11 @@ import type {
   OAuthTokenExchangeContext,
   OAuthTokenExchangeResult,
 } from '../../../../shared/api/contracts/systemExtensions/types';
+import { safeFetch } from '../../../../server/http/safeFetch';
 import {
   decodeIdTokenPayload,
   fetchOidcDiscovery,
+  OIDC_FETCH_LIMITS,
 } from './oidcDiscovery';
 import type { mapMicrosoftClaims, mapOidcClaims } from './mapOidcClaims';
 
@@ -24,19 +26,6 @@ const requireIssuerUrl = (issuerUrl?: string): string => {
     throw new Error('issuerUrl is required.');
   }
   return normalized;
-};
-
-const resolveIssuerUrl = (ctx: OAuthProfileFetchContext): string => {
-  if (ctx.issuerUrl?.trim()) {
-    return requireIssuerUrl(ctx.issuerUrl);
-  }
-  if (ctx.idToken) {
-    const claims = decodeIdTokenPayload(ctx.idToken);
-    if (typeof claims.iss === 'string' && claims.iss.trim()) {
-      return claims.iss.trim();
-    }
-  }
-  throw new Error('issuerUrl is required.');
 };
 
 export const createOidcOAuthAdapter = (config: OidcAdapterConfig): OAuthIdentityProviderAdapter => ({
@@ -61,6 +50,7 @@ export const createOidcOAuthAdapter = (config: OidcAdapterConfig): OAuthIdentity
       state: ctx.state,
       code_challenge: ctx.codeChallenge,
       code_challenge_method: ctx.codeChallengeMethod,
+      ...(ctx.forceLogin ? { prompt: 'login', max_age: '0' } : {}),
     });
     return `${discovery.authorization_endpoint}?${params.toString()}`;
   },
@@ -75,11 +65,11 @@ export const createOidcOAuthAdapter = (config: OidcAdapterConfig): OAuthIdentity
       code_verifier: ctx.codeVerifier,
     });
 
-    const response = await fetch(discovery.token_endpoint, {
+    const response = await safeFetch(discovery.token_endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
-    });
+    }, OIDC_FETCH_LIMITS);
 
     const payload = await response.json() as {
       access_token?: string;
@@ -105,16 +95,19 @@ export const createOidcOAuthAdapter = (config: OidcAdapterConfig): OAuthIdentity
     };
   },
   fetchProfile: async (ctx: OAuthProfileFetchContext) => {
-    const issuerUrl = resolveIssuerUrl(ctx);
-    const discovery = await fetchOidcDiscovery(issuerUrl);
+    // The issuer comes from the settings only: a token must not choose the server that vouches for it.
+    const discovery = await fetchOidcDiscovery(requireIssuerUrl(ctx.issuerUrl));
 
     if (discovery.userinfo_endpoint) {
-      const response = await fetch(discovery.userinfo_endpoint, {
+      const response = await safeFetch(discovery.userinfo_endpoint, {
         headers: { Authorization: `Bearer ${ctx.accessToken}` },
-      });
+      }, OIDC_FETCH_LIMITS);
       if (response.ok) {
         const raw = await response.json() as Record<string, unknown>;
-        return config.mapClaims(raw);
+        // Entra puts `xms_edov` (the email's domain owner is verified) in the id_token only.
+        const idClaims = ctx.idToken ? decodeIdTokenPayload(ctx.idToken) : null;
+        const isSameSubject = Boolean(idClaims?.sub) && idClaims?.sub === raw.sub;
+        return config.mapClaims(isSameSubject ? { ...idClaims, ...raw } : raw);
       }
     }
 

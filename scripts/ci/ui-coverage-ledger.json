@@ -589,6 +589,12 @@
       }
     },
     {
+      "id": "confirm:src/features/users/components/UserSecondFactorResetModal.tsx",
+      "kind": "confirm",
+      "source": "src/features/users/components/UserSecondFactorResetModal.tsx",
+      "status": "open"
+    },
+    {
       "id": "confirm:src/features/work-items/components/PersonalInboxFolderManageDialog.tsx",
       "kind": "confirm",
       "source": "src/features/work-items/components/PersonalInboxFolderManageDialog.tsx",
@@ -955,6 +961,12 @@
         "rubricVersion": 1,
         "date": "2026-12-21"
       }
+    },
+    {
+      "id": "dialog:src/components/profile/ProfileSecondFactorModal.tsx",
+      "kind": "dialog",
+      "source": "src/components/profile/ProfileSecondFactorModal.tsx",
+      "status": "open"
     },
     {
       "id": "dialog:src/domain/component-designer/DesignerRuntimeDashboardCanvas.tsx",
@@ -2695,6 +2707,12 @@
       }
     },
     {
+      "id": "dialog:src/features/settings/components/mcpServers/McpServerReviewModal.tsx",
+      "kind": "dialog",
+      "source": "src/features/settings/components/mcpServers/McpServerReviewModal.tsx",
+      "status": "open"
+    },
+    {
       "id": "dialog:src/features/settings/components/mcpServers/McpWebSearchModal.tsx",
       "kind": "dialog",
       "source": "src/features/settings/components/mcpServers/McpWebSearchModal.tsx",
@@ -3127,6 +3145,12 @@
         "rubricVersion": 1,
         "date": "2026-12-21"
       }
+    },
+    {
+      "id": "dialog:src/shared/ui/ReauthDialog.tsx",
+      "kind": "dialog",
+      "source": "src/shared/ui/ReauthDialog.tsx",
+      "status": "open"
     },
     {
       "id": "dialog:src/shared/ui/RecordEventHistoryDialog.tsx",

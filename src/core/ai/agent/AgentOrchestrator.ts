@@ -119,7 +119,7 @@ import {
 import { HypothesisLedger, type Hypothesis } from './hypothesisLedger';
 import { throwIfRunAborted } from './runAbort';
 import { runErrorText } from './runErrorText';
-import { noteUntrustedContent, runWithUntrustedContentGuard, untrustedContentSources, UNTRUSTED_OUTPUT_NOTICE } from './untrustedContent';
+import { ATTACHED_FILES_SOURCE, ATTACHED_RECORD_SOURCE, noteUntrustedContent, runWithUntrustedContentGuard, untrustedContentSources, UNTRUSTED_OUTPUT_NOTICE } from './untrustedContent';
 import { PROPOSE_HYPOTHESIS_TOOL_NAME } from '../tools/native/proposeHypothesis';
 
 /** C.4 — extra tool-observation prune when context nears the per-run token budget. */
@@ -332,7 +332,8 @@ export class AgentOrchestrator {
       // #31 (decision 21) — the run keeps its own record of untrusted content it has read.
       return await runWithAgentDraftScope(draftScopeId, () => runWithUntrustedContentGuard(async () => {
         // #31 — files the user attached (an image, a PDF, a text file) can hide instructions too.
-        if (messages.some((message) => message.carriesAttachedFiles)) noteUntrustedContent('attached_files');
+        if (messages.some((message) => message.carriesAttachedFiles)) noteUntrustedContent(ATTACHED_FILES_SOURCE);
+        if (config.contextEntityBlock?.trim()) noteUntrustedContent(ATTACHED_RECORD_SOURCE);
         // #31 — a resumed run gets back its drafts and what it knew about untrusted content.
         if (config.resume) {
           restoreAgentDrafts(config.resume.drafts);

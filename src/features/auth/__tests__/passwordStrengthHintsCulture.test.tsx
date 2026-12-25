@@ -12,6 +12,12 @@ vi.mock('../../../core/culture/CultureContext', () => ({
   useOptionalCultureT: () => (key: string) => irBundle[key] ?? `MISSING:${key}`,
 }));
 
+import {
+  PASSWORD_MIN_LENGTH,
+  PRIVILEGED_PASSWORD_MIN_LENGTH,
+  passwordMinLengthFor,
+} from '../../../shared/api/contracts/auth/passwordPolicy';
+import { evaluatePasswordStrength } from '../../../shared/lib/passwordStrength';
 import { PasswordStrengthHints } from '../../../shared/ui/PasswordStrengthHints';
 
 const STRENGTH_KEYS = [
@@ -21,11 +27,7 @@ const STRENGTH_KEYS = [
   'level.good',
   'level.strong',
   'rule.length',
-  'rule.lower',
-  'rule.upper',
-  'rule.digit',
-  'rule.symbol',
-  'notStrongEnough',
+  'rule.lengthPrivileged',
 ].map((suffix) => `auth.public.passwordStrength.${suffix}`);
 
 describe('password strength hints culture text (#483)', () => {
@@ -36,30 +38,30 @@ describe('password strength hints culture text (#483)', () => {
       expect(usBundle[key], key).toBeTruthy();
       expect(irBundle[key], key).toBeTruthy();
       expect(iqBundle[key], key).toBeTruthy();
-      if (key !== 'auth.public.passwordStrength.rule.symbol') {
-        expect(irBundle[key], key).not.toBe(usBundle[key]);
-        expect(iqBundle[key], key).not.toBe(usBundle[key]);
-      }
+      expect(irBundle[key], key).not.toBe(usBundle[key]);
+      expect(iqBundle[key], key).not.toBe(usBundle[key]);
     }
   });
 
-  it('renders the title, level and rule tooltips from culture keys', () => {
-    const { container } = render(<PasswordStrengthHints password="Abcdefg1!" />);
+  it('renders the title, level and rule from culture keys', () => {
+    const { container } = render(<PasswordStrengthHints password="violet harbour lantern" />);
     expect(screen.getByText(irBundle['auth.public.passwordStrength.title'])).toBeTruthy();
     expect(screen.getByText(irBundle['auth.public.passwordStrength.level.strong'])).toBeTruthy();
-    const titles = Array.from(container.querySelectorAll('[title]')).map((node) => node.getAttribute('title'));
-    expect(titles).toEqual([
-      irBundle['auth.public.passwordStrength.rule.length'],
-      irBundle['auth.public.passwordStrength.rule.lower'],
-      irBundle['auth.public.passwordStrength.rule.upper'],
-      irBundle['auth.public.passwordStrength.rule.digit'],
-      irBundle['auth.public.passwordStrength.rule.symbol'],
-    ]);
+    expect(screen.getByText(irBundle['auth.public.passwordStrength.rule.length'])).toBeTruthy();
     expect(container.textContent).not.toMatch(/Strength|Weak|Fair|Good|Strong|MISSING/);
   });
 
-  it('shows the weak level for a short password', () => {
-    render(<PasswordStrengthHints password="a" />);
+  it('shows the rule for administrators', () => {
+    render(<PasswordStrengthHints password="elevenchars" minLength={PRIVILEGED_PASSWORD_MIN_LENGTH} />);
+    expect(screen.getByText(irBundle['auth.public.passwordStrength.rule.lengthPrivileged'])).toBeTruthy();
     expect(screen.getByText(irBundle['auth.public.passwordStrength.level.weak'])).toBeTruthy();
+  });
+
+  it('asks for no more than the server: length, no kinds of characters (#327)', () => {
+    expect(evaluatePasswordStrength('violet harbour lantern', PASSWORD_MIN_LENGTH)).toMatchObject({ longEnough: true, label: 'Strong' });
+    expect(evaluatePasswordStrength('Aa1!', PASSWORD_MIN_LENGTH)).toMatchObject({ longEnough: false, label: 'Weak' });
+    expect(evaluatePasswordStrength('aaaaaaaaaaaaaaaaaaaa', PASSWORD_MIN_LENGTH).label).toBe('Weak');
+    expect(passwordMinLengthFor(['staff'])).toBe(PASSWORD_MIN_LENGTH);
+    expect(passwordMinLengthFor(['STAFF', 'developer'])).toBe(PRIVILEGED_PASSWORD_MIN_LENGTH);
   });
 });

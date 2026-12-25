@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendUserFile } from '../http/sendUserFile';
 import { asyncHandler } from '../utils/asyncHandler';
 import { FeedbackService, FeedbackServiceError } from '../services/feedback/feedback.service';
 import { FeedbackTextToolsService } from '../services/feedback/feedbackTextTools.service';
@@ -341,8 +342,6 @@ export class FeedbackController {
       return;
     }
     const buffer = await readAttachmentFile(attachment.storageKey);
-    res.setHeader('Content-Type', attachment.mimeType);
-    res.setHeader('Content-Disposition', `inline; filename="${attachment.fileName}"`);
-    res.send(buffer);
+    sendUserFile(res, { bytes: buffer, name: attachment.fileName, inline: true });
   });
 }

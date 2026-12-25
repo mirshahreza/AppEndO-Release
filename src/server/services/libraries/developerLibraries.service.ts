@@ -6,13 +6,16 @@ import {
   CORE_LIBRARY_PACKAGES,
   isCoreLibraryPackage,
   isNpmPackageName,
+  isSemverRange,
   libraryVersionSatisfies,
   normalizeLibraryName,
   readPackageLibraries,
   type PackageLibraryRequirement,
 } from '../../../core/packages/developerLibraries';
+import { resolveJailedSubprocessEnv } from '../../../core/ai/tools/subprocessEnvJail';
 import { parseManifestFile, resolveVersionForInstall } from '../../domain/package-domain/manifestRepository';
 import { getInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
+import { compareSemver } from '../../../shared/lib/semver';
 import type {
   DeveloperLibraryRecord,
   DeveloperLibrarySearchHit,
@@ -24,17 +27,28 @@ import {
   readHostPackageDependencies,
   readInstalledPackageVersion,
 } from './developerLibrariesStore';
+import { safeFetch } from '../../http/safeFetch';
 import { clearPackageUiCompileCache } from '../package-runtime/packageUiModuleCompile.service';
 import { retireIsolateWorkers } from '../../../core/api/isolate/isolatePool';
 
 const execFileAsync = promisify(execFile);
 const NPM_TIMEOUT_MS = 120_000;
+const NPM_VIEW_TIMEOUT_MS = 10_000;
+
+/** Network settings npm needs on top of the jailed environment; nothing else of the server reaches it. */
+const NPM_NETWORK_ENV_KEYS = [
+  'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy',
+  'npm_config_registry', 'NPM_CONFIG_REGISTRY', 'NODE_EXTRA_CA_CERTS',
+];
+
+/** npm never runs a library's install scripts. No shipped package needs one, so there is no exception. */
+const NPM_SAFE_FLAGS = ['--ignore-scripts', '--no-fund', '--no-audit'];
 
 type NpmCommandResult = { ok: true; stdout: string } | { ok: false; error: string };
 
 type DeveloperLibrariesServiceDeps = {
   projectRoot?: string;
-  runNpm?: (args: string[], libsRoot: string) => Promise<NpmCommandResult>;
+  runNpm?: (args: string[], libsRoot: string, timeoutMs?: number) => Promise<NpmCommandResult>;
   searchRegistry?: (query: string) => Promise<DeveloperLibrarySearchHit[]>;
 };
 
@@ -84,7 +98,10 @@ export function developerLibrariesNpmCacheDir(libsRoot: string): string {
 
 export function developerLibrariesNpmEnv(
   libsRoot: string,
-  baseEnv: NodeJS.ProcessEnv = process.env,
+  baseEnv: NodeJS.ProcessEnv = {
+    ...resolveJailedSubprocessEnv(),
+    ...Object.fromEntries(NPM_NETWORK_ENV_KEYS.flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : []))),
+  },
 ): NodeJS.ProcessEnv {
   const cacheDir = developerLibrariesNpmCacheDir(libsRoot);
   fs.mkdirSync(cacheDir, { recursive: true });
@@ -92,11 +109,12 @@ export function developerLibrariesNpmEnv(
     ...baseEnv,
     npm_config_fund: 'false',
     npm_config_audit: 'false',
+    npm_config_ignore_scripts: 'true',
     npm_config_cache: cacheDir,
   };
 }
 
-async function defaultRunNpm(args: string[], libsRoot: string): Promise<NpmCommandResult> {
+async function defaultRunNpm(args: string[], libsRoot: string, timeoutMs = NPM_TIMEOUT_MS): Promise<NpmCommandResult> {
   try {
     const invocation = resolveNpmInvocation(args);
     if (invocation.file === 'npm.cmd') {
@@ -104,7 +122,7 @@ async function defaultRunNpm(args: string[], libsRoot: string): Promise<NpmComma
     }
     const { stdout, stderr } = await execFileAsync(invocation.file, invocation.args, {
       cwd: libsRoot,
-      timeout: NPM_TIMEOUT_MS,
+      timeout: timeoutMs,
       windowsHide: true,
       maxBuffer: 10 * 1024 * 1024,
       env: developerLibrariesNpmEnv(libsRoot),
@@ -122,6 +140,12 @@ async function defaultRunNpm(args: string[], libsRoot: string): Promise<NpmComma
   }
 }
 
+/** `npm view --json` answers one version, or a list when several fit the range. */
+function newestVersion(stdout: string): string | null {
+  const versions = [...stdout.matchAll(/"(\d+\.\d+\.\d+[0-9A-Za-z.+-]*)"/g)].map((match) => match[1]);
+  return versions.sort(compareSemver).at(-1) ?? null;
+}
+
 type NpmSearchObject = {
   package?: {
     name?: string;
@@ -132,7 +156,7 @@ type NpmSearchObject = {
 
 async function defaultSearchRegistry(query: string): Promise<DeveloperLibrarySearchHit[]> {
   const url = `https://registry.npmjs.org/-/v1/search?text=${encodeURIComponent(query)}&size=20`;
-  const response = await fetch(url, { headers: { accept: 'application/json' } });
+  const response = await safeFetch(url, { headers: { accept: 'application/json' } }, { timeoutMs: 15_000, maxBytes: 2_000_000 });
   if (!response.ok) {
     throw new Error(`npm registry search failed (${response.status}).`);
   }
@@ -236,6 +260,13 @@ export class DeveloperLibrariesService {
   }
 
   async install(name: string, versionRange?: string): Promise<{ ok: true; library: DeveloperLibraryRecord } | { ok: false; error: string; statusCode: number }> {
+    if (versionRange?.trim() && !isSemverRange(versionRange)) {
+      return { ok: false, error: 'The library version must be a version range such as ^1.2.0. URLs, git addresses, folders and tags are refused.', statusCode: 400 };
+    }
+    return this.installSpec(name, versionRange);
+  }
+
+  private async installSpec(name: string, versionRange?: string): Promise<{ ok: true; library: DeveloperLibraryRecord } | { ok: false; error: string; statusCode: number }> {
     const packageName = normalizeLibraryName(name);
     if (!isNpmPackageName(packageName)) {
       return { ok: false, error: 'Library name must be a valid npm package name.', statusCode: 400 };
@@ -245,7 +276,7 @@ export class DeveloperLibrariesService {
     }
     const spec = versionRange?.trim() ? `${packageName}@${versionRange.trim()}` : packageName;
     const result = await this.runNpm(
-      ['install', spec, '--prefix', this.libsRoot(), '--omit=dev', '--no-fund', '--no-audit'],
+      ['install', '--prefix', this.libsRoot(), '--omit=dev', ...NPM_SAFE_FLAGS, '--', spec],
       this.libsRoot(),
     );
     if (!result.ok) {
@@ -261,6 +292,9 @@ export class DeveloperLibrariesService {
 
   async upgrade(name: string): Promise<{ ok: true; library: DeveloperLibraryRecord } | { ok: false; error: string; statusCode: number }> {
     const packageName = normalizeLibraryName(name);
+    if (!isNpmPackageName(packageName)) {
+      return { ok: false, error: 'Library name must be a valid npm package name.', statusCode: 400 };
+    }
     if (isCoreLibraryPackage(packageName)) {
       return { ok: false, error: `"${packageName}" is provided by the platform and cannot be upgraded.`, statusCode: 409 };
     }
@@ -271,7 +305,7 @@ export class DeveloperLibrariesService {
     if (!listed) {
       return { ok: false, error: `Library "${packageName}" is not installed.`, statusCode: 404 };
     }
-    return this.install(packageName, 'latest');
+    return this.installSpec(packageName, 'latest');
   }
 
   async uninstall(name: string): Promise<{ ok: true } | { ok: false; error: string; statusCode: number }> {
@@ -294,7 +328,7 @@ export class DeveloperLibrariesService {
       };
     }
     const result = await this.runNpm(
-      ['uninstall', packageName, '--prefix', this.libsRoot(), '--no-fund', '--no-audit'],
+      ['uninstall', '--prefix', this.libsRoot(), ...NPM_SAFE_FLAGS, '--', packageName],
       this.libsRoot(),
     );
     if (!result.ok) {
@@ -330,6 +364,25 @@ export class DeveloperLibrariesService {
         throw new Error(`Failed to prune library "${name}": ${result.error}`);
       }
     }
+  }
+
+  /** The version each library would get now, for the review before an install; null when npm cannot tell. */
+  async resolveVersions(requirements: PackageLibraryRequirement[]): Promise<Map<string, string | null>> {
+    const libsRoot = this.libsRoot();
+    return new Map(await Promise.all(requirements.map(async (requirement): Promise<[string, string | null]> => {
+      const name = normalizeLibraryName(requirement.name);
+      const range = requirement.versionRange?.trim() ?? '';
+      if (isCoreLibraryPackage(name)) return [name, readInstalledPackageVersion(name, this.projectRoot) || null];
+      const installed = readInstalledPackageVersion(name, libsRoot);
+      if (installed && libraryVersionSatisfies(installed, range)) return [name, installed];
+      if (!isNpmPackageName(name) || (range && !isSemverRange(range))) return [name, null];
+      const result = await this.runNpm(
+        ['view', '--json', ...NPM_SAFE_FLAGS, '--', range ? `${name}@${range}` : name, 'version'],
+        libsRoot,
+        NPM_VIEW_TIMEOUT_MS,
+      );
+      return [name, result.ok ? newestVersion(result.stdout) : null];
+    })));
   }
 
   async satisfy(requirements: PackageLibraryRequirement[]): Promise<SatisfyLibrariesResult> {

@@ -37,6 +37,8 @@ export type UserAttributes = ControlPlaneAuditColumns & {
   mobile: string | null;
   mobileVerifiedAt: Date | null;
   mustChangePassword: boolean;
+  /** #327 — raising it ends every access token issued before, on admin routes (`userTokenVersion.ts`). */
+  tokenVersion: number;
 };
 
 export type UserProfileAttributes = ControlPlaneAuditColumns & {
@@ -113,6 +115,8 @@ export type OtpChallengeAttributes = {
   usedAt: Date | null;
   createdAt: Date | null;
   createdBy: string | null;
+  /** Codes tried against this challenge, counted before the comparison. */
+  attemptCount: number;
 };
 
 export type UserNotificationAttributes = {
@@ -178,6 +182,7 @@ export const getUserModel = (
       defaultValue: false,
       field: 'must_change_password',
     },
+    tokenVersion: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, field: 'token_version' },
   });
 
 export const getUserProfileModel = (
@@ -278,6 +283,7 @@ export const getOtpChallengeModel = (
     usedAt: date(true, 'used_at'),
     createdAt: { type: DataTypes.DATE, allowNull: true, defaultValue: DataTypes.NOW, field: 'created_at' },
     createdBy: bigintCol(true, 'created_by'),
+    attemptCount: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, field: 'attempt_count' },
   });
 
 export const getUserNotificationModel = (

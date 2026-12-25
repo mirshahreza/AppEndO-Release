@@ -26,6 +26,7 @@ export const NON_OPERATION_ROUTES: readonly NonOperationRoute[] = [
   { method: 'GET', path: '/api/release-info', reason: 'plumbing', note: 'Version banner.' },
   { method: 'GET', path: '/api/release-info/changelog', reason: 'plumbing', note: 'Version banner.' },
   { method: '*', path: '/api/client-diagnostics', reason: 'plumbing', note: 'Browser error reports.' },
+  { method: 'POST', path: '/api/csp-report', reason: 'plumbing', note: 'Browser reports about the content policy.' },
   { method: 'GET', path: '/api/notifications/unseen-count', reason: 'plumbing', note: 'Bell badge poll.' },
   { method: 'POST', path: '/api/notifications/bell-seen', reason: 'plumbing', note: 'Bell badge reset.' },
   { method: 'GET', path: '/api/documents/:id/content', reason: 'binary', note: 'Download of a document.' },
@@ -99,6 +100,7 @@ export const NON_OPERATION_ROUTES: readonly NonOperationRoute[] = [
   { method: 'GET', path: '/api/record-events/devices', reason: 'chat-excluded', note: 'Device fingerprints of a user.' },
   { method: 'GET', path: '/api/record-events/http-log', reason: 'plumbing', note: 'Link from an event to its log row, for the Timeline.' },
   { method: 'POST', path: '/api/users/:id/change-password', reason: 'chat-excluded', note: 'A password never goes through chat.' },
+  { method: 'DELETE', path: '/api/users/:id/second-factor', reason: 'chat-excluded', note: 'Weakens the sign-in of an account; needs a person who signed in moments ago.' },
   { method: '*', path: '/api/users/:id/session-preview', reason: 'chat-excluded', note: 'Session internals.' },
   { method: '*', path: '/api/users/:id/devices', reason: 'chat-excluded', note: 'Device fingerprints.' },
   { method: 'PUT', path: '/api/users/:id', reason: 'chat-excluded', note: 'Replaces the whole profile; a partial call would clear fields.' },
@@ -152,6 +154,9 @@ export const NON_OPERATION_ROUTES: readonly NonOperationRoute[] = [
   { method: 'POST', path: '/api/dashboard-canvas/explain', reason: 'plumbing', note: 'Chart caption from a pivot result the screen already fetched.' },
   { method: 'POST', path: '/api/dashboard-canvas/draft-widget', reason: 'plumbing', note: 'Dashboard editor: AI draft of a widget for the builder to place; nothing is saved.' },
   { method: 'POST', path: '/api/idea-foundry', reason: 'chat-excluded', note: 'Idea wizard: needs AI model picks from the AI settings surface, which chat cannot reach.' },
+  { method: 'GET', path: '/api/idea-foundry/:id', reason: 'plumbing', note: 'The list already returns every field.' },
+  { method: 'PUT', path: '/api/idea-foundry/:id', reason: 'chat-excluded', note: 'Idea wizard.' },
+  { method: 'PATCH', path: '/api/idea-foundry/:id', reason: 'chat-excluded', note: 'Idea wizard.' },
   { method: 'GET', path: '/api/access-assistant/eligibility', reason: 'plumbing', note: 'Studio tools menu: whether the current page has an access map; chat reads it in core.accessAssistant.getContext.' },
 
   // #31 Phase 2 — the last undescribed platform routes (group B).

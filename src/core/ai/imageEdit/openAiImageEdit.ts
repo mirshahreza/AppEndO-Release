@@ -5,6 +5,8 @@ import {
   supportsOpenAiResponsesImageGeneration,
   type OpenAiResponsesPayload,
 } from '../providers/openAiModelRouting';
+import { checkAiBudget, type AiUsageTarget } from '../usage/aiUsageMeter';
+import { IMAGE_USAGE_KIND, recordImageUsage } from '../usage/imageUsage';
 import type { AiProviderKind } from '../../../shared/api/contracts/ai/types';
 
 type OpenAiImagesPayload = {
@@ -12,6 +14,8 @@ type OpenAiImagesPayload = {
 };
 
 type OpenAiImageApiRequest = {
+  /** The Settings entry the call is metered under. */
+  usageTarget: AiUsageTarget;
   provider: AiProviderKind;
   apiKey: string;
   baseUrl?: string;
@@ -193,6 +197,7 @@ const resolveGeneratedImageDataUrl = async (
 };
 
 async function generateOpenAiImage(params: OpenAiImageApiRequest): Promise<string> {
+  await checkAiBudget(params.usageTarget, IMAGE_USAGE_KIND);
   const modelId = resolveOpenAiModelId(params);
   const { url, headers } = resolveGenerationsEndpoint(params);
   const response = await fetchWithTimeout(
@@ -214,7 +219,9 @@ async function generateOpenAiImage(params: OpenAiImageApiRequest): Promise<strin
     throw new Error(await readResponseError(response));
   }
 
-  return resolveGeneratedImageDataUrl(await response.json() as OpenAiImagesPayload, params.timeoutMs);
+  const data = await response.json() as OpenAiImagesPayload;
+  recordImageUsage(params.usageTarget, data);
+  return resolveGeneratedImageDataUrl(data, params.timeoutMs);
 };
 
 export async function runOpenAiResponsesImageEditor(params: OpenAiResponsesImageEditRequest): Promise<string> {
@@ -223,6 +230,7 @@ export async function runOpenAiResponsesImageEditor(params: OpenAiResponsesImage
     throw new Error(`Model "${params.modelId}" does not support OpenAI Responses image generation.`);
   }
 
+  await checkAiBudget(params.usageTarget, IMAGE_USAGE_KIND);
   const { url, headers } = resolveResponsesEndpoint(params);
   const response = await fetchWithTimeout(
     url,
@@ -250,6 +258,7 @@ export async function runOpenAiResponsesImageEditor(params: OpenAiResponsesImage
   }
 
   const data = await response.json() as OpenAiResponsesPayload;
+  recordImageUsage(params.usageTarget, data);
   const imageDataUrl = extractResponsesImageGenerationDataUrl(data);
   if (!imageDataUrl) {
     throw new Error('Responses API returned no edited image.');
@@ -287,6 +296,7 @@ export async function runOpenAiImageEditor(params: OpenAiImageEditRequest): Prom
   return generateOpenAiImage(params);
 };
 async function editOpenAiImage(params: OpenAiImageEditRequest): Promise<string> {
+  await checkAiBudget(params.usageTarget, IMAGE_USAGE_KIND);
   const editModelId = resolveOpenAiModelId(params);
   const isDallE2 = isDallE2EditModel(editModelId) || isDallE2EditModel(params.modelId);
   const imageMime = isDallE2 ? 'image/png' : (params.imageMime?.trim().toLowerCase() || 'image/png');
@@ -323,5 +333,7 @@ async function editOpenAiImage(params: OpenAiImageEditRequest): Promise<string> 
     throw new Error(await readResponseError(response));
   }
 
-  return resolveGeneratedImageDataUrl(await response.json() as OpenAiImagesPayload, params.timeoutMs);
+  const data = await response.json() as OpenAiImagesPayload;
+  recordImageUsage(params.usageTarget, data);
+  return resolveGeneratedImageDataUrl(data, params.timeoutMs);
 }

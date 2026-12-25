@@ -1,6 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { NodeCapability } from '../../shared/nodeCapabilities';
-import { getRequestDbContextFromInput } from '../../core/database/requestDbContext';
 import {
   canAccessManagedFunction,
   parseFunctionAccessControl,
@@ -221,12 +220,8 @@ export const createManagedFunctionProxyMiddleware = (
         return;
       }
 
-      const runtimeDbContext = getRequestDbContextFromInput({
-        headers: req.headers as Record<string, unknown>,
-        query: req.query as Record<string, unknown>,
-        body: req.body,
-      });
-
+      // No dbContext here: the function's own code names its data source, never the caller. Only the
+      // Studio test run (/api/core/server-functions/execute, ADMIN) can pass another one.
       await edgeService.executeManagedFunction(req, res, executionFunction, edgeDbQuery, {
         functionId: executionFunction.id,
         actorUserId: req.auth?.userId,
@@ -234,9 +229,6 @@ export const createManagedFunctionProxyMiddleware = (
         actorEmail: req.auth?.email,
         sessionContextLoader: req.auth?.userId
           ? (userId) => getSessionContextForUser(userId, req.auth?.role)
-          : undefined,
-        dbContext: runtimeDbContext.dataSourceId || runtimeDbContext.database
-          ? runtimeDbContext
           : undefined,
         edgeCache: {
           requestMethod: req.method,

@@ -1,5 +1,4 @@
-import { Router, type Express, type NextFunction, type Request, type Response } from 'express';
-import multer from 'multer';
+import { Router, type Express, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { DOCUMENT_CONTENT_MAX_CHARS, DOCUMENT_FORMATS, DOCUMENT_MAX_BYTES } from '../../shared/api/contracts/documents/types';
 import { HttpError, isHttpError } from '../errors/HttpError';
@@ -16,6 +15,7 @@ import {
 } from '../services/documents/documents.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { toFunctionDocAccessPrincipal } from '../utils/functionDocAccess';
+import { uploadSingle } from '../utils/uploadStorage';
 
 /**
  * #203 — documents of the signed-in user and of the organization (`/api/documents`). Who may read
@@ -38,14 +38,7 @@ const onError = {
 };
 
 // File names come as UTF-8 (Persian names).
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: DOCUMENT_MAX_BYTES, files: 1, fields: 3 }, defParamCharset: 'utf8' });
-const receiveFile = (req: Request, res: Response, next: NextFunction): void => {
-  upload.single('file')(req, res, (error: unknown) => {
-    if (!error) return next();
-    const tooLarge = error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE';
-    res.status(tooLarge ? 413 : 400).json({ success: false, error: tooLarge ? 'The file is too large.' : 'The upload could not be read.' });
-  });
-};
+const receiveFile = uploadSingle('file', { maxFileBytes: DOCUMENT_MAX_BYTES, maxFields: 3, defParamCharset: 'utf8' });
 
 const jsonList = z.string().transform((value, context) => {
   try {

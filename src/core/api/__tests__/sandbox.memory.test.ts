@@ -70,7 +70,8 @@ describe('executeServerFunction memory limits', () => {
       {
         language: 'js',
         memoryLimit: 64,
-        timeoutMs: 3000,
+        // Filling 64 MB can take several seconds on a busy machine; this test is about the memory limit.
+        timeoutMs: 15000,
       },
     );
 

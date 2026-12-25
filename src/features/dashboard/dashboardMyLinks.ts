@@ -8,6 +8,7 @@ import {
   LogOut,
   MonitorSmartphone,
   Notebook,
+  ShieldCheck,
   Table2,
   Trash2,
 } from 'lucide-react';
@@ -23,7 +24,7 @@ import type { PlatformRuntimeConfig } from '../../shared/api/contracts/platform/
 import type { PackagePersonalShortcut } from '../../shared/api/contracts/package-manifest/packageSurface';
 import { resolveStudioRelativeHref } from '../../shared/lib/studioRelativeHref';
 
-type DashboardMyLinkKind = 'route' | 'sessions' | 'password' | 'delete' | 'logout';
+type DashboardMyLinkKind = 'route' | 'sessions' | 'password' | 'second-factor' | 'delete' | 'logout';
 
 export type DashboardMyLinkTone = 'default' | 'muted' | 'danger';
 
@@ -96,6 +97,14 @@ export const listDashboardMyLinkDefs = (
       labelKey: 'profile.actions.changePassword',
       descriptionKey: 'dashboard.myLinks.changePassword.description',
       icon: KeyRound,
+      tone: 'default',
+    },
+    {
+      id: 'second-factor',
+      kind: 'second-factor',
+      labelKey: 'profile.secondFactor.title',
+      descriptionKey: 'dashboard.myLinks.secondFactor.description',
+      icon: ShieldCheck,
       tone: 'default',
     },
   ];

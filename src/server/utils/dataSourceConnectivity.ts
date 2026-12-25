@@ -229,6 +229,7 @@ export const testDataSourceConnectivity = async (source: any) => {
           'X-Bridge-Api-Key': String(source.password || ''),
         },
         signal: AbortSignal.timeout(5000),
+        redirect: 'error',
       });
       if (!response.ok) {
         return { status: 'error', message: `OLAP bridge health failed (${response.status}).` };

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { sendUserFile } from '../http/sendUserFile';
 import { asyncHandler } from '../utils/asyncHandler';
 import { WorkflowDomainError } from '../domain/workflow/errors';
 import { getWorkItemById } from '../domain/workflow/workItemRepository';
@@ -265,9 +266,7 @@ export class WorkflowWorkItemsController {
       res.status(404).json({ success: false, error: 'Attachment not found.' });
       return;
     }
-    res.setHeader('Content-Type', attachment.mimeType);
-    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(attachment.filename)}"`);
-    res.send(attachment.data);
+    sendUserFile(res, { bytes: attachment.data, name: attachment.filename });
   }, 'Failed to download attachment.', { onError: handleWorkflowError });
 
   deleteAttachment = asyncHandler(async (req: Request, res: Response) => {

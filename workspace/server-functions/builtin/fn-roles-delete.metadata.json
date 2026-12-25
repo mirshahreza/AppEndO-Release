@@ -14,11 +14,7 @@
       "DEVELOPER"
     ],
     "allowUsers": [],
-    "denyRoles": [
-      "USER"
-    ],
-    "denyUsers": [
-      "jahan.mining@append.os"
-    ]
+    "denyRoles": [],
+    "denyUsers": []
   }
 }

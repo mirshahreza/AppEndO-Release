@@ -1,10 +1,10 @@
 import { Router, type Express } from 'express';
-import multer from 'multer';
 import { PlatformController } from '../controllers/platform.controller';
 import { requireAdminOrDeveloper, requireAuth, requireRole } from '../middleware/auth.middleware';
 import { PlatformCrudService } from '../services/platform/platformCrud.service';
 import { getDefaultPlatformCultureSettingsService } from '../services/platform/platformCultureSettings.service';
 import { getDefaultPlatformCultureTranslationsService } from '../services/platform/platformCultureTranslations.service';
+import { uploadSingle } from '../utils/uploadStorage';
 
 export const mountPlatformRoutes = (app: Express): void => {
   const crudService = new PlatformCrudService();
@@ -13,10 +13,7 @@ export const mountPlatformRoutes = (app: Express): void => {
   const controller = new PlatformController(crudService, cultureSettingsService, cultureTranslationsService);
   const adminOnly = requireRole('ADMIN');
   const router = Router();
-  const portalLogoUpload = multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: 2 * 1024 * 1024 },
-  });
+  const receivePortalPicture = uploadSingle('file', { maxFileBytes: 2 * 1024 * 1024 });
 
   router.get('/page-bundle', requireAuth, controller.getPageBundle);
   router.get('/runtime-config', controller.getRuntimeConfig);
@@ -36,8 +33,8 @@ export const mountPlatformRoutes = (app: Express): void => {
   router.put('/portals/:segment', adminOnly, controller.updatePortal);
   router.delete('/portals/:segment', adminOnly, controller.deletePortal);
   router.post('/portals/:segment/duplicate', adminOnly, controller.duplicatePortal);
-  router.post('/portals/:segment/logo', adminOnly, portalLogoUpload.single('file'), controller.uploadPortalLogo);
-  router.post('/portals/:segment/assistant-icon', adminOnly, portalLogoUpload.single('file'), controller.uploadPortalAssistantIcon);
+  router.post('/portals/:segment/logo', adminOnly, receivePortalPicture, controller.uploadPortalLogo);
+  router.post('/portals/:segment/assistant-icon', adminOnly, receivePortalPicture, controller.uploadPortalAssistantIcon);
   router.post('/portals/:segment/pages/menu', adminOnly, controller.appendPortalPageMenu);
 
   router.get('/navigations', adminOnly, controller.listNavigations);

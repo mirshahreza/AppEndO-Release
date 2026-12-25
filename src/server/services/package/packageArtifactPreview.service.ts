@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import path from 'path';
-import AdmZip from 'adm-zip';
+import type AdmZip from 'adm-zip';
+import { openZipWithinLimits, PACKAGE_ZIP_LIMITS } from '../../../core/archive/zipLimits';
 import {
   isVerticalAppManifest,
   validateManifest,
@@ -15,6 +16,7 @@ import { conflictMessages } from '../../domain/package-domain/conflictDetection'
 import { parseManifestFile, resolveVersionForInstall } from '../../domain/package-domain/manifestRepository';
 import type { ConflictItem, InstallPackageOptions } from '../../domain/package-domain/types';
 import { getEffectivePolicy } from '../../domain/package-domain/registryBuilder';
+import { describePackageInstallReview } from './packageInstallReview';
 import { createPackageDependencyService } from '../package-runtime/packageDependency.service';
 import { createPackageRegistryService } from '../package-runtime/packageRegistry.service';
 import { manifestForRegistry } from '../package-runtime/packageVerticalRuntime.service';
@@ -26,6 +28,7 @@ import type {
 } from '../../../shared/api/contracts/package/artifactPreview';
 import {
   packageArtifactSizeLimitError,
+  packageZipOpenError,
 } from '../../../core/packages/packageArtifactLimits';
 
 function hasUnsafeZipEntryPath(entryName: string): boolean {
@@ -58,6 +61,7 @@ function buildPluginInstallPreview(
   version: string,
   manifest: AnyPackageManifest,
   readEntry: (entry: string) => string | null,
+  artifact: { sha256: string; fromCatalog: boolean },
   options: InstallPackageOptions = {},
   planned?: ReadonlyMap<string, string>,
 ): PackageInstallPreview {
@@ -101,6 +105,7 @@ function buildPluginInstallPreview(
     dependencyIssues: dependencyFailure?.details ?? [],
     effectivePolicy: policy,
     skillQuality: isVerticalAppManifest(manifest) ? [] : readPackageSkillQuality(packageId, manifest as PackageManifest, readEntry),
+    review: describePackageInstallReview(manifest, artifact),
     installBlocked,
     blockReason,
   };
@@ -124,9 +129,13 @@ export function previewPluginInstall(
     return { ok: false, error: 'Manifest could not be loaded for preview.' };
   }
 
+  const stored = readPackageIndex().packages.find((item) => item.packageId === packageId)
+    ?.versions.find((item) => item.version === selected.version);
+  const artifact = { sha256: stored?.artifactSha256 ?? '', fromCatalog: Boolean(stored?.catalogSha256) };
+
   return {
     ok: true,
-    preview: buildPluginInstallPreview(packageId, selected.version, manifest, (entry) => readPackageZipTextEntry(packageId, selected.version, entry), {
+    preview: buildPluginInstallPreview(packageId, selected.version, manifest, (entry) => readPackageZipTextEntry(packageId, selected.version, entry), artifact, {
       version: selected.version,
       targetDataSource: request.targetDataSource,
       overridePolicy: request.overridePolicy,
@@ -194,11 +203,11 @@ export function previewZipImport(
 
   let zip: AdmZip;
   try {
-    zip = new AdmZip(buffer);
-  } catch {
+    zip = openZipWithinLimits(buffer, PACKAGE_ZIP_LIMITS);
+  } catch (error) {
     return {
       ...base,
-      validationErrors: ['Could not parse ZIP file. The file may be corrupt.'],
+      validationErrors: [packageZipOpenError(error)],
     };
   }
 
@@ -253,7 +262,8 @@ export function previewZipImport(
       ? [`Package "${packageId}" version "${version}" already exists on this node.`]
       : [],
     installPreview: buildPluginInstallPreview(
-      packageId, version, parsed.manifest, (entry) => zip.getEntry(entry)?.getData().toString('utf8') ?? null, options,
+      packageId, version, parsed.manifest, (entry) => zip.getEntry(entry)?.getData().toString('utf8') ?? null,
+      { sha256: artifactSha256, fromCatalog: false }, options,
     ),
   };
 }

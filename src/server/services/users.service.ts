@@ -5,7 +5,9 @@ import * as userCrudService from './users/userCrud.service';
 import * as userAvatarService from './users/userAvatar.service';
 import * as userLifecycleService from './users/userLifecycle.service';
 import * as userPasswordService from './users/userPassword.service';
+import * as userSecondFactorService from './users/userSecondFactor.service';
 import * as userRolesService from './users/userRoles.service';
+import { assertActorMayManage } from './users/shared';
 import { invalidateOpsDashboardCounts } from '../domain/platform-ops-dashboards/opsDashboardCountStore';
 
 export class UsersService {
@@ -42,6 +44,10 @@ export class UsersService {
     return userPasswordService.adminResetPassword(actor, audit, userId);
   }
 
+  async adminResetSecondFactor(actor: ActorContext, audit: AuthAuditContext, userId: number) {
+    return userSecondFactorService.adminResetSecondFactor(actor, audit, userId);
+  }
+
   async updateUser(_ctx: RequestDbContext, actor: ActorContext, userId: number, payload: Record<string, unknown>) {
     const updated = await userCrudService.updateUser(actor, userId, payload);
     invalidateOpsDashboardCounts();
@@ -63,6 +69,7 @@ export class UsersService {
   }
 
   async updateUserAttributes(actor: ActorContext, userId: number, payload: unknown) {
+    await assertActorMayManage(actor, userId);
     return attributeValueService.updateUserAttributes(actor, userId, payload);
   }
 
@@ -70,8 +77,8 @@ export class UsersService {
     return attributeValueService.getUserSessionPreview(userId);
   }
 
-  async deleteUser(_ctx: RequestDbContext, userId: number) {
-    const deleted = await userCrudService.deleteUserRecord(userId);
+  async deleteUser(_ctx: RequestDbContext, actor: ActorContext, userId: number) {
+    const deleted = await userCrudService.deleteUserRecord(actor, userId);
     invalidateOpsDashboardCounts();
     return deleted;
   }

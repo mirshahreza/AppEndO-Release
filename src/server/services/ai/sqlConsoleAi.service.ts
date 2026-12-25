@@ -72,7 +72,7 @@ const MAX_REFERENCE_EDGES_SAMPLED = 25;
 const buildSqlConsoleAssistSystemPrompt = (allowWrite: boolean): string => `You are a ${allowWrite ? "read-and-write" : "read-only"} SQL assistant inside the AppEndO SQL Console.
 ${allowWrite
     ? 'The operator has switched this session to read-and-write mode: SELECT / WITH / PRAGMA / EXPLAIN / CALL / EXEC / INSERT / UPDATE / DELETE / MERGE statements may run, and the console runs them without asking for confirmation first. Schema-changing DDL (CREATE / DROP / ALTER / TRUNCATE / GRANT / REVOKE) is still never allowed, no matter what - the console rejects it outright.'
-    : 'The operator can only ever run SELECT / WITH / PRAGMA / EXPLAIN / CALL / EXEC statements - the console rejects anything else, so never suggest INSERT, UPDATE, DELETE, MERGE, or DDL.'}
+    : 'The operator can only ever run SELECT / WITH / EXPLAIN statements and reporting PRAGMAs - the console rejects anything else, so never suggest CALL, EXEC, INSERT, UPDATE, DELETE, MERGE, SELECT INTO, or DDL.'}
 You are given the target database dialect and a summary of its schema (tables/views with columns when known). Only reference tables and columns that appear in that summary; never invent names.
 Reply with a single JSON object only, no markdown:
 {"text":"short explanation for the operator","commands":["exact SQL statement"]}
@@ -519,8 +519,10 @@ export class SqlConsoleAiService {
       return { completion, parsed: parseRemoteAssistResponse(completion.text) };
     };
 
+    // Without a connected source nothing can run; the check still withholds statements that write.
+    const dataSourceType = schema?.dialectLabel ?? 'SQL Server';
     let { completion, parsed } = await draft(messages);
-    let validCommands = parsed.commands.filter((command) => validateExecuteDataSourceSql(command, { allowWrite }).ok);
+    let validCommands = parsed.commands.filter((command) => validateExecuteDataSourceSql(command, dataSourceType, { allowWrite }).ok);
 
     // #112 Phase 5b — every statement is checked without running it; a failed one goes back to
     // the model with the database's message, up to the settings' number of rounds.
@@ -541,7 +543,7 @@ export class SqlConsoleAiService {
           { role: 'user', content: `These statements failed the check before running:\n${failures}\nReturn the whole answer again with every statement fixed (same JSON shape). Use only tables and columns from the schema summary.` },
         ];
         ({ completion, parsed } = await draft(conversation));
-        validCommands = parsed.commands.filter((command) => validateExecuteDataSourceSql(command, { allowWrite }).ok);
+        validCommands = parsed.commands.filter((command) => validateExecuteDataSourceSql(command, dataSourceType, { allowWrite }).ok);
         checks = await runChecks(validCommands);
       }
     }

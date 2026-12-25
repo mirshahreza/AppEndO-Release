@@ -12,6 +12,7 @@ import {
 } from '../../domain/security/credentialVault/platformSettingsSecrets';
 import { HttpError } from '../../errors/HttpError';
 import { reloadIdentityProviderRegistry } from '../../../core/identity/OAuthFlowEngine';
+import { isSharedTenantIssuer, SHARED_TENANT_MESSAGE } from '../../../core/identity/sharedTenantIssuer';
 import { testGithubOAuthReachability } from '../../../core/system-extensions/identity-providers/github-oauth/adapter';
 import { testGoogleOAuthReachability } from '../../../core/system-extensions/identity-providers/google-oauth/adapter';
 import { testMicrosoftOAuthReachability } from '../../../core/system-extensions/identity-providers/microsoft-oauth/adapter';
@@ -45,6 +46,12 @@ const assertRedirectUriMatchesProvider = (provider: IdentityProviderConfig): voi
   }
 };
 
+const assertOwnTenantIssuer = (provider: IdentityProviderConfig): void => {
+  if (isSharedTenantIssuer(provider.issuerUrl)) {
+    throw new HttpError(400, SHARED_TENANT_MESSAGE);
+  }
+};
+
 export class IdentityProviderSettingsService {
   constructor(private readonly settingsPath: string = SETTINGS_PATH) {}
 
@@ -67,6 +74,7 @@ export class IdentityProviderSettingsService {
   async createProvider(payload: unknown) {
     try {
       const provider = normalizeIdentityProvider(payload);
+      assertOwnTenantIssuer(provider);
       const saved = await mergeIdentityProvider(this.settingsPath, provider, 'create');
       await this.publish(saved);
       const created = saved.identityProviders.find((item) => item.id === provider.id);
@@ -88,6 +96,7 @@ export class IdentityProviderSettingsService {
   async updateProvider(id: string, payload: unknown) {
     try {
       const incoming = normalizeIdentityProvider({ ...(payload as object), id });
+      assertOwnTenantIssuer(incoming);
       const saved = await mergeIdentityProvider(this.settingsPath, incoming, 'update');
       await this.publish(saved);
       const updated = saved.identityProviders.find((item) => item.id === id);
@@ -134,6 +143,7 @@ export class IdentityProviderSettingsService {
     }
 
     assertRedirectUriMatchesProvider(provider);
+    assertOwnTenantIssuer(provider);
 
     let result: { ok: boolean; message: string };
     switch (provider.kind) {

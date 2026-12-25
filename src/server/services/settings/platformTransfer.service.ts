@@ -25,6 +25,7 @@ import {
   replaceCachedSections,
 } from './appSettingsCache';
 
+/** `security` is left out on purpose: the secrets that sign sessions never leave this server (#327, L6). */
 const PLATFORM_BLOB_KEYS = new Set<string>([
   'ai',
   'cache',
@@ -35,7 +36,6 @@ const PLATFORM_BLOB_KEYS = new Set<string>([
   'platformRouteLoading',
   'platformStudioTools',
   'identity-providers',
-  'security',
   'scheduler',
   'git',
 ]);
@@ -245,7 +245,6 @@ export const exportAllPlatformBlobs = async (): Promise<PlatformTransferBundle> 
     'platformRouteLoading',
     'platformStudioTools',
     'identity-providers',
-    'security',
     'scheduler',
     'git',
   ]);

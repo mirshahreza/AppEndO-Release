@@ -92,6 +92,7 @@ export const mountAiRoutes = (app: Express, deps: AiRoutesDeps): void => {
   adminRouter.put('/mcp-servers/:id', controller.updateMcpServer);
   adminRouter.delete('/mcp-servers/:id', controller.deleteMcpServer);
   adminRouter.post('/mcp-servers/:id/test', controller.testMcpServer);
+  adminRouter.post('/mcp-servers/:id/review', controller.reviewMcpServer);
   adminRouter.put('/web-search', controller.updateWebSearchSettings);
   adminRouter.put('/agent-settings', controller.updateAgentSettings);
   adminRouter.put('/http', controller.updateHttpSettings);

@@ -44,8 +44,8 @@
     ],
     "summary": "Workflow instances pivot"
   },
-  "publishedAt": "2026-11-13T03:45:55.368Z",
-  "version": 140,
+  "publishedAt": "2026-12-25T12:25:41.845Z",
+  "version": 141,
   "runtime": {
     "useGlobalConfig": true
   },

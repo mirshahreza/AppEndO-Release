@@ -3,7 +3,7 @@ import { hasAdminRole } from '../middleware/auth.middleware';
 import type { ProfileService } from '../services/profile.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendJsonBody } from '../utils/controllerHttp';
-import { toActorContext, toRequestDbContext } from '../utils/requestContext';
+import { toActorContext, toAuthAuditContext, toRequestDbContext } from '../utils/requestContext';
 
 export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}
@@ -167,6 +167,7 @@ export class ProfileController {
       toRequestDbContext(req),
       toActorContext(req, hasAdminRole(req)),
       (req.body || {}) as Record<string, unknown>,
+      toAuthAuditContext(req),
     );
     sendJsonBody(res, result.body);
   }, 'Failed to save account.');

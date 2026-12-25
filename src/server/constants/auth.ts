@@ -10,11 +10,16 @@ export function devAuthCookieSuffix(env: NodeJS.ProcessEnv = process.env): strin
 
 export const ACCESS_COOKIE_NAME = `access_token${devAuthCookieSuffix()}`;
 export const REFRESH_COOKIE_NAME = `refresh_token${devAuthCookieSuffix()}`;
+/** Ties an external sign-in to the browser that started it. */
+export const OAUTH_BROWSER_COOKIE_NAME = `oauth_browser${devAuthCookieSuffix()}`;
+/** Proves that this browser did the first step of a sign-in that still needs the code (#327). */
+export const LOGIN_CHALLENGE_COOKIE_NAME = `login_challenge${devAuthCookieSuffix()}`;
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
-const LOGIN_MAX_ATTEMPTS = 3;
-const LOGIN_LOCK_MS = 15 * 60 * 1000;
+/** From the password (or the identity provider) to the code; long enough to reach for the phone. */
+export const SECOND_FACTOR_CHALLENGE_TTL_SECONDS = 5 * 60;
+/** #327 L7 — a login-as session ends this long after it starts; refreshing does not move the end. */
+export const LOGIN_AS_SESSION_TTL_SECONDS = 60 * 60;
 
 export const getAccessTokenSecret = (): string => getAuthSecrets().accessTokenSecret;
 export const getRefreshTokenSecret = (): string => getAuthSecrets().refreshTokenSecret;

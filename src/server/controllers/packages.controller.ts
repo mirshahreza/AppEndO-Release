@@ -3,12 +3,12 @@ import path from 'path';
 import { readPackageUiModuleKeyFromParams } from '../../shared/api/contracts/package-manifest/extensionUiRoutes';
 import { isHttpError } from '../errors/HttpError';
 import type { PackagesService } from '../services/packages.service';
+import { setAssetFileHeaders } from '../http/sendUserFile';
 import { asyncHandler } from '../utils/asyncHandler';
+import { sendUnexpectedError } from '../utils/controllerHttp';
 import { sendCompressedCachedBody } from '../utils/sendCompressedCachedBody';
 import { toRequestDbContext } from '../utils/requestContext';
-import { getAccessTokenFromRequest, isAccessTokenForRequest, toJwtAuthPayload } from '../middleware/auth.middleware';
-import jwt from 'jsonwebtoken';
-import { getAccessTokenSecret } from '../constants/auth';
+import { getAccessTokenFromRequest, isAccessTokenForRequest, verifyAccessToken } from '../middleware/auth.middleware';
 import { resolveSessionPackageCreatedBy } from '../services/package/resolveSessionPackageCreatedBy';
 import { listPackageClientBootModules } from '../services/package-runtime/packageUiRuntime.service';
 
@@ -17,8 +17,7 @@ function tryAttachAuth(req: Request): boolean {
   if (!token) return false;
 
   try {
-    const decoded = jwt.verify(token, getAccessTokenSecret());
-    const payload = toJwtAuthPayload(decoded);
+    const payload = verifyAccessToken(token);
     if (!payload || !isAccessTokenForRequest(req, payload)) return false;
     // #437 — a session that must change its password is anonymous here.
     if (payload.mustChangePassword) return false;
@@ -30,7 +29,9 @@ function tryAttachAuth(req: Request): boolean {
       email: payload.email,
       role: effectiveRoles[0] || payload.role,
       roles: effectiveRoles,
+      ...(payload.actorUserId !== undefined ? { actorUserId: payload.actorUserId } : {}),
     };
+    if (payload.actorUserId !== undefined) req.impersonatorId = payload.actorUserId;
     return true;
   } catch {
     return false;
@@ -58,14 +59,14 @@ export class PackagesController {
   readWorkspaceAsset = asyncHandler(async (req: Request, res: Response) => {
     const relativePath = typeof req.query.path === 'string' ? req.query.path : '';
     const result = this.pluginsService.readWorkspaceAsset(relativePath);
-    res.type(path.extname(result.absPath));
+    setAssetFileHeaders(res, path.extname(result.absPath));
     res.send(result.content);
   }, 'Failed to read workspace asset.');
 
   readPlatformFontAsset = asyncHandler(async (req: Request, res: Response) => {
     const relativePath = typeof req.query.path === 'string' ? req.query.path : '';
     const result = this.pluginsService.readPlatformFontAsset(relativePath);
-    res.type(path.extname(result.absPath));
+    setAssetFileHeaders(res, path.extname(result.absPath));
     res.send(result.content);
   }, 'Failed to read platform font.');
 
@@ -187,8 +188,7 @@ export class PackagesController {
         res.status(413).json({ success: false, error: 'File exceeds 512 MB limit.' });
         return true;
       }
-      const message = error instanceof Error ? error.message : 'Upload failed.';
-      res.status(500).json({ success: false, error: message || 'Upload failed.' });
+      sendUnexpectedError(res, error, 'Upload failed.');
       return true;
     },
   });
@@ -363,7 +363,9 @@ export class PackagesController {
       }
     }
 
-    res.setHeader('Content-Type', resolved.contentType);
+    setAssetFileHeaders(res, resolved.contentType);
+    // A public asset (a logo, a font) may be shown by another site.
+    if (resolved.isPublic) res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Cache-Control', resolved.isPublic ? 'public, max-age=300' : 'private, no-cache');
     res.sendFile(resolved.absPath);
   }, 'Failed to load package static asset.');

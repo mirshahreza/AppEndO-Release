@@ -1,4 +1,4 @@
-import { findUserId, findUserIdEmail, updateUserEmail } from '../domain/users/userRepository';
+import { findUserId, findUserIdEmail } from '../domain/users/userRepository';
 import { upsertUserProfile } from './users/userProfile.service';
 import { invalidateSessionContextIfProfileFieldsChanged } from './attributes/profileInvalidation';
 import { toOptionalTrimmed } from '../utils/usersHelpers';
@@ -10,7 +10,9 @@ import {
 } from '../domain/users/userProfileRepository';
 import { resolveUserAvatarXsSrc } from '../../shared/api/contracts/users/avatar';
 import { HttpError } from '../errors/HttpError';
-import type { ActorContext, RequestDbContext } from '../types/requestContext';
+import type { ActorContext, AuthAuditContext, RequestDbContext } from '../types/requestContext';
+import { assertOwnPassword } from './auth/ownPassword.service';
+import { requestEmailChange } from './auth/verification.service';
 import { getClientAttributeSummary } from './attributes/attributeSummary.service';
 import {
   getMyEditableAttributes,
@@ -109,9 +111,15 @@ export class ProfileService {
     return { body: { success: true as const } };
   }
 
-  async updateMyAccount(_ctx: RequestDbContext, actor: ActorContext, payload: Record<string, unknown>) {
-    const historyPayload = payload;
+  async updateMyAccount(
+    _ctx: RequestDbContext,
+    actor: ActorContext,
+    payload: Record<string, unknown>,
+    audit: AuthAuditContext,
+  ) {
+    const { currentPassword: _password, ...historyPayload } = payload;
     payload = stripUserHistoryPayload(payload);
+    let emailChangePending = false;
     const targetUserId = actor.userId;
     const before = await loadUserHistorySnapshot(targetUserId);
 
@@ -129,7 +137,24 @@ export class ProfileService {
       if (!existing) {
         throw new HttpError(404, 'User not found.');
       }
-      await updateUserEmail(email, actor.userId, targetUserId);
+      const newEmail = email.toLowerCase();
+      if (newEmail !== existing.email?.toLowerCase()) {
+        // #327 L7 — the email resets the password, so changing it needs the password and the new inbox.
+        const currentPassword = String(payload.currentPassword ?? '');
+        if (!currentPassword) {
+          throw new HttpError(400, 'currentPassword is required to change the email address.');
+        }
+        await assertOwnPassword({
+          userId: targetUserId,
+          email: existing.email ?? undefined,
+          password: currentPassword,
+          audit,
+          event: 'CHANGE_EMAIL',
+          mismatchMessage: 'Current password is incorrect.',
+        });
+        await requestEmailChange({ userId: targetUserId, newEmail, audit });
+        emailChangePending = true;
+      }
     }
 
     const profile = normalizeProfilePayload(payload);
@@ -146,7 +171,7 @@ export class ProfileService {
       await emitUserSnapshotDiff(before, after, historyPayload, policy);
     }
 
-    return { body: { success: true as const } };
+    return { body: { success: true as const, emailChangePending } };
   }
 
   async getMyAttributeSummary(_ctx: RequestDbContext, actor: ActorContext) {

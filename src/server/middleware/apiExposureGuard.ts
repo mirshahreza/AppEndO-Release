@@ -30,6 +30,8 @@ import {
   type PublicApiRule,
   type RateLimitedInternalApiRule,
 } from '../config/apiExposure';
+import { clientIpBucket } from '../utils/clientIpBucket';
+import { requestLogPath } from '../utils/requestLogPath';
 import { requireAuth, tryAttachAuth } from './auth.middleware';
 
 export const API_KEY_HEADER = 'x-appendo-api-key';
@@ -323,7 +325,7 @@ export function createApiExposureGuard(options: ApiExposureGuardOptions) {
       if (!tightest || result.remaining < tightest.remaining) tightest = result;
       if (result.allowed) continue;
       if (result.firstRejection) {
-        logger.warn('ApiExposure', `Rate limit ${input.mode === 'enforce' ? 'rejected' : 'exceeded (report only)'}: ${req.method} ${(req.originalUrl || '').split('?')[0]}`, {
+        logger.warn('ApiExposure', `Rate limit ${input.mode === 'enforce' ? 'rejected' : 'exceeded (report only)'}: ${req.method} ${requestLogPath(req.originalUrl || '')}`, {
           group: input.group,
           rule: input.decision.ruleId,
           exposure: input.decision.exposure,
@@ -400,7 +402,7 @@ export function createApiExposureGuard(options: ApiExposureGuardOptions) {
       keys.push({ kind: 'api-key', key: `${group}:key:${apiKeyName}`, limit: limit.limit });
     } else {
       if (client.ip) {
-        keys.push({ kind: 'ip', key: `${group}:ip:${client.ip}`, limit: limit.limit });
+        keys.push({ kind: 'ip', key: `${group}:ip:${clientIpBucket(client.ip)}`, limit: limit.limit });
       } else if (client.behindProxyWithoutHeader) {
         keys.push({
           kind: 'unknown-ip',

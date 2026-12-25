@@ -9,6 +9,7 @@ import {
 } from './auth.middleware';
 import { resolveVerticalCoursesActivitiesApiAllowRoles } from '../verticals/serverVerticalImportBridge';
 import { builtinFunctionRegistry } from '../services/builtinFunctionRegistry.service';
+import { sendUnexpectedError } from '../utils/controllerHttp';
 
 const USERS_LIST_METHOD = 'GET';
 const USERS_LIST_PATH = '/api/users';
@@ -88,8 +89,7 @@ export const requireUsersListAccess = async (
         : 'Missing access token.',
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Users list access check failed.';
-    res.status(500).json({ success: false, error: message });
+    sendUnexpectedError(res, error, 'Users list access check failed.');
   }
 };
 
@@ -174,7 +174,6 @@ export const requireVerticalMemberListFaceAssetAccess = async (
       error: 'Forbidden: insufficient permissions for this server function.',
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Member list face asset access check failed.';
-    res.status(500).json({ success: false, error: message });
+    sendUnexpectedError(res, error, 'Member list face asset access check failed.');
   }
 };

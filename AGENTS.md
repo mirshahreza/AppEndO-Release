@@ -15,7 +15,7 @@ Local CI has two tiers, so merges do not wait on the slow checks:
 Preview either plan with `npm run ci:local:plan` (add `-- --batch`). `npm run ci:local:full` runs all six on any checkout. The six checks are:
 
 1. Typecheck — `tsc` error count must not exceed `scripts/ci/tsc-error-baseline.txt`, and tsc must report no undefined names (`scripts/ci/check-undefined-names.mjs`)
-2. Unit tests and guards — `test:ci:guards`, `test:ci`, model column snapshot (`control-plane-model-columns.ts`), operator-script allowlist; `test:ci:release` (a few slow tests) only in `ci:local:full` / `appendo check` and the batch tier
+2. Unit tests and guards — `test:ci:guards`, `test:ci`, `test:ci:security` (apart, because Windows limits the length of one command), model column snapshot (`control-plane-model-columns.ts`), operator-script allowlist; `test:ci:release` (a few slow tests) only in `ci:local:full` / `appendo check` and the batch tier
 3. Build — `npm run build:app`, alone (not alongside tsc)
 4. Model columns vs database
 5. SQL Server e2e

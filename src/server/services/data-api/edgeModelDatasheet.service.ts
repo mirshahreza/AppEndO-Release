@@ -15,7 +15,7 @@ import {
 import type { StoredDataSource } from '../../db/dataSourcesStore';
 import { HttpError, isHttpError } from '../../errors/HttpError';
 import { getEdgeModelById } from './edgeModelStore';
-import { PROTECTED_TABLE_WRITE_BLOCKED_MESSAGE, isDataApiWriteProtectedTable } from './dataApiProtectedTableWrites';
+import { protectedTableWriteMessage } from './dataApiProtectedTableWrites';
 import { EdgeSequelizeFactory } from './sequelize/edgeSequelizeFactory';
 import { resolvePrimaryKeyFields } from './sequelize/buildDynamicModel';
 
@@ -148,8 +148,9 @@ export class EdgeModelDatasheetService {
     if (model.readOnly || model.objectType === 'VIEW') {
       throw new HttpError(400, 'This object is read-only.');
     }
-    if (isDataApiWriteProtectedTable(model)) {
-      throw new HttpError(403, PROTECTED_TABLE_WRITE_BLOCKED_MESSAGE);
+    const protectedMessage = protectedTableWriteMessage(model);
+    if (protectedMessage) {
+      throw new HttpError(403, protectedMessage);
     }
   }
 

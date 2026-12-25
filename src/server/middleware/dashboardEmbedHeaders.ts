@@ -5,7 +5,7 @@ import { parseDashboardEmbedRequest } from '../../shared/lib/dashboardCanvas';
 import { readDashboardSnapshot, readPageAccess } from '../services/dashboard-canvas/dashboardCanvas.service';
 import { applyDashboardFramePolicy } from './securityHeaders.middleware';
 
-type HeaderResponse = Pick<Response, 'setHeader' | 'removeHeader'>;
+type HeaderResponse = Pick<Response, 'getHeader' | 'setHeader' | 'removeHeader'>;
 
 export { applyDashboardFramePolicy };
 

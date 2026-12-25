@@ -162,7 +162,8 @@ const OAuthConnectRow: React.FC<{
 
   const finishOAuth = useCallback((message: ApiCatalogOAuthMessage) => {
     if (message.status !== 'complete') {
-      setError(message.error || t(`${K}.oauth.error`));
+      // `message.error` is a fixed code, not text for people.
+      setError(t(`${K}.oauth.error`));
       clearPoll();
       return;
     }

@@ -16,6 +16,7 @@ import { apiCatalogRepository } from '../../domain/api-catalog/apiCatalogReposit
 import { enqueueAgentTaskJob } from '../../domain/jobs/jobRepository';
 import { HttpError } from '../../errors/HttpError';
 import type { OperationExecutor } from '../api-catalog/operationExecutor';
+import { mayCarryUntrustedContent } from './chatUntrustedContent';
 import { createDelegatedGrant, hasDelegatedGrantFor, revokeOwnDelegatedGrant } from './delegatedGrants.service';
 import { assertRoomForScheduledAction, checkSchedule, createScheduledAction } from './scheduledActions.service';
 
@@ -58,6 +59,8 @@ export const startGrantedTask = async (
     await assertRoomForScheduledAction(user.userId);
   }
 
+  // #327 P3 — the assistant wrote these instructions: what its chat had read may speak through them.
+  const fromUntrustedChat = await mayCarryUntrustedContent(input.sessionId, user.userId);
   const grant = await createDelegatedGrant({
     ownerUserId: user.userId,
     subjectKind,
@@ -84,6 +87,7 @@ export const startGrantedTask = async (
         skillId: skill?.id ?? null,
         ...(input.modelId ? { modelId: input.modelId } : {}),
         audience: user.audience,
+        fromUntrustedChat,
       });
       return { grant, action };
     } catch (error) {
@@ -113,6 +117,7 @@ export const startGrantedTask = async (
       createdBy: user.userId,
       audience: user.audience,
       grantId: grant.id,
+      fromUntrustedChat,
     });
     return { grant, jobId };
   } catch (error) {

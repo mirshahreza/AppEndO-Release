@@ -815,6 +815,16 @@ export class AiController {
     }
   }, 'Failed to delete MCP server.');
 
+  reviewMcpServer = asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const result = await this.requireSettingsService().reviewMcpServer(String(req.params.id || ''), req.body || {});
+      res.json(result.body);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'MCP server review failed.';
+      res.status(error instanceof AiValidationError ? 400 : 502).json({ success: false, error: message });
+    }
+  }, 'Failed to review MCP server.');
+
   testMcpServer = asyncHandler(async (req: Request, res: Response) => {
     try {
       const result = await this.requireSettingsService().testMcpServer(String(req.params.id || ''));

@@ -240,6 +240,21 @@ describe('feedbackRepository on sqlite', () => {
     expect((await feedbackRepository.findReadCursors([ticket.id], 1n)).size).toBe(0);
   });
 
+  it('finds abandoned attachments and never deletes one that a message has', async () => {
+    const add = (fileName: string) => feedbackRepository.createAttachment({
+      fileName, mimeType: 'image/png', sizeBytes: 1, storageKey: `staged/x/${fileName}`, uploadedByUserId: null, stagedSessionKey: 's9',
+    });
+    const [left, sent] = [await add('left.png'), await add('sent.png')];
+    const ticket = await createTicket();
+    const message = await feedbackRepository.createMessage({ feedbackId: ticket.id, kind: 'SUBMITTER', body: 'x', authorUserId: 1n });
+    await feedbackRepository.linkAttachments([sent.id], ticket.id, message.id);
+    const later = new Date(Date.now() + 60_000);
+    expect((await feedbackRepository.findAbandonedAttachments(later, 10)).map((row) => row.id)).toEqual([left.id]);
+    expect(await feedbackRepository.findAbandonedAttachments(new Date(Date.now() - 60_000), 10)).toEqual([]);
+    expect(await feedbackRepository.deleteUnlinkedAttachment(sent.id)).toBe(false);
+    expect(await feedbackRepository.deleteUnlinkedAttachment(left.id)).toBe(true);
+  });
+
   it('stages, links and counts attachments', async () => {
     const ticket = await createTicket();
     const message = await feedbackRepository.createMessage({

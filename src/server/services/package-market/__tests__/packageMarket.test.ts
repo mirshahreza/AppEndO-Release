@@ -51,7 +51,7 @@ let failing: string | null;
 let deps: PackageMarketDeps;
 
 async function publish(packages: ReturnType<typeof listing>[]): Promise<void> {
-  const catalog = { ...emptyPackageCatalog(), sequence: 5, packages } as PackageCatalog;
+  const catalog = { ...emptyPackageCatalog(), publishedAt: new Date().toISOString(), sequence: 5, packages } as PackageCatalog;
   const bytes = JSON.stringify(catalog);
   files.set('icon.png', ICON);
   for (const item of packages) for (const entry of item.versions) files.set(entry.file, `zip ${item.id} ${entry.version}`);

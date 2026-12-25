@@ -2,7 +2,7 @@ import express, { Router } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { PROJECT_STANDARDS } from '../config/projectStandards';
-import { readRuntimeSettings, resolveListenPort } from './config/settingsFile';
+import { readRuntimeSettings, readSettingsObject, resolveListenPort } from './config/settingsFile';
 import { resolveListenHost } from './config/listenHost';
 import { adoptSettingsFileJwtSecrets } from './setup/deployServerBoot';
 import {
@@ -14,6 +14,7 @@ import {
   listenOnAvailablePort,
   setupGracefulShutdown,
 } from './app';
+import { createApiExposureGuard, type ApiExposureGuardOptions } from './middleware/apiExposureGuard';
 import { mountInstallRoutes } from './routes/install.routes';
 import { mountInstallPendingBootStubs } from './setup/installPendingBootStubs';
 import {
@@ -34,7 +35,10 @@ import {
 } from './utils/requestPaths';
 import { logger } from '../core/logging/Logger';
 
-export async function startInstallPendingServer(settingsPath: string): Promise<void> {
+export async function startInstallPendingServer(
+  settingsPath: string,
+  exposureRules: ApiExposureGuardOptions['rules'],
+): Promise<void> {
   adoptSettingsFileJwtSecrets(settingsPath);
   console.log('[AppEndO] Install wizard pending — starting minimal server (no database required).');
 
@@ -53,9 +57,18 @@ export async function startInstallPendingServer(settingsPath: string): Promise<v
   const isPromoted = () => promoted;
   const healthHandlers = createInstallPromotionHealthHandlers(isPromoted);
 
+  const apiGuard = createApiExposureGuard({
+    rules: exposureRules,
+    readSettings: () => readSettingsObject(settingsPath).apiExposure,
+  });
   applyBaseMiddleware(app, {
     resolveHttpMethodLogId: () => '',
     sanitizeClientPayloadForLog: (payload) => payload,
+    // Before setup ends there is no session to ask for, and only the wizard's routes answer.
+    apiGuard: (req, res, next) => {
+      if (isPromoted()) void apiGuard(req, res, next);
+      else next();
+    },
   });
   app.use(createRootRedirectMiddleware());
 

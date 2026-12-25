@@ -1,8 +1,7 @@
-import { inflateRawSync } from 'node:zlib';
-import AdmZip from 'adm-zip';
-import ExcelJS from 'exceljs';
+import { FILE_MANAGER_ZIP_LIMITS, openZipWithinLimits } from '../../../core/archive/zipLimits';
 import { DOCUMENT_MAX_TEXT_CHARS, EXCEL_MIME_TYPE, PDF_MIME_TYPE, WORD_MIME_TYPE } from '../../../shared/api/contracts/documents/types';
 import { PdfReadError, readPdfText, type PdfFailure } from './pdfText';
+import { readXlsx, XlsxReadError, type XlsxFailure } from './xlsxReader';
 
 /**
  * #203 — what a file says, as text: Word, Excel and PDF files, and plain text. Headings and tables stay
@@ -21,14 +20,6 @@ const cut = (text: string): DocumentText => {
   return clean.length > DOCUMENT_MAX_TEXT_CHARS ? { text: clean.slice(0, DOCUMENT_MAX_TEXT_CHARS), isCut: true } : { text: clean, isCut: false };
 };
 
-/** Unpacks one entry, never past `limit` bytes. */
-const unpack = (entry: AdmZip.IZipEntry, limit: number): Buffer => {
-  const packed = entry.getCompressedData();
-  if (entry.header.method === 0) return packed;
-  if (entry.header.method !== 8) throw new DocumentUnreadableError('The file is packed in an unknown way.');
-  return inflateRawSync(packed, { maxOutputLength: Math.max(1, limit) });
-};
-
 const ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const decodeXml = (value: string): string => value.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (whole, name: string) => {
   if (name[0] !== '#') return ENTITIES[name] ?? whole;
@@ -42,7 +33,8 @@ const wordText = (xml: string): string => {
   let line = '';
   let heading = '';
   const cells: string[][] = [];
-  for (const [token, style, text] of xml.matchAll(/<w:pStyle w:val="([^"]*)"[^>]*>|<w:t(?: [^>]*)?>([^<]*)<\/w:t>|<w:tab\/>|<w:br(?: [^>]*)?\/>|<\/w:p>|<w:tr[ >]|<\/w:tc>|<\/w:tr>/g)) {
+  // No part of the pattern runs past the next `<`, so an unclosed tag cannot make it scan the rest each time.
+  for (const [token, style, text] of xml.matchAll(/<w:pStyle w:val="([^"<]*)"[^<>]*>|<w:t(?: [^<>]*)?>([^<]*)<\/w:t>|<w:tab\/>|<w:br(?: [^<>]*)?\/>|<\/w:p>|<w:tr[ >]|<\/w:tc>|<\/w:tr>/g)) {
     if (style !== undefined) {
       const level = /^(?:heading|title)\s*([1-6])?$/i.exec(style);
       heading = level ? `${'#'.repeat(Number(level[1] ?? 1))} ` : '';
@@ -75,35 +67,34 @@ const wordText = (xml: string): string => {
 /** A `|` inside a cell is written as in Markdown, so the columns stay apart. */
 const rowText = (cells: string[]): string => `| ${cells.map((cell) => cell.replace(/\|/g, '\\|')).join(' | ')} |`;
 
-const cellText = (cell: ExcelJS.Cell): string => {
-  if (cell.isMerged && cell.master !== cell) return '';
-  const raw = cell.value;
-  const value = raw && typeof raw === 'object' && 'result' in raw ? raw.result : raw;
-  if (value instanceof Date) return value.toISOString().replace('T00:00:00.000Z', '').replace(/\.\d+Z$/, 'Z');
-  if (value === null || value === undefined) return '';
-  return typeof value === 'object' ? cell.text : String(value);
+const EXCEL_FAILURES: Readonly<Record<XlsxFailure, string>> = {
+  notExcel: 'This is not an Excel file.',
+  damaged: 'The file could not be read: it is damaged or protected by a password.',
+  tooHeavy: 'The file could not be read: it is too large, or takes too much time or memory.',
 };
 
-const excelText = async (bytes: Buffer): Promise<string> => {
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(bytes as unknown as ExcelJS.Buffer);
+const excelFileText = async (bytes: Buffer): Promise<DocumentText> => {
+  // More than the text that is kept, so a cut text is known to be cut.
+  const { sheets, isCut } = await readXlsx(bytes, { budget: DOCUMENT_MAX_TEXT_CHARS * 2 }).catch((error: unknown) => {
+    throw error instanceof XlsxReadError ? new DocumentUnreadableError(EXCEL_FAILURES[error.reason]) : error;
+  });
   const out: string[] = [];
   let length = 0;
-  for (const sheet of workbook.worksheets) {
-    if (sheet.state !== 'visible') continue;
+  for (const sheet of sheets) {
+    if (!sheet.isVisible) continue;
     out.push(`## ${sheet.name}`);
-    sheet.eachRow((row) => {
-      if (length > DOCUMENT_MAX_TEXT_CHARS) return;
-      const values: string[] = [];
-      row.eachCell({ includeEmpty: true }, (cell) => { values.push(cellText(cell).replace(/\s+/g, ' ').trim()); });
-      if (!values.some(Boolean)) return;
+    for (const row of sheet.rows) {
+      if (length > DOCUMENT_MAX_TEXT_CHARS) break;
+      const values = row.map((value) => value.replace(/\s+/g, ' ').trim());
+      if (!values.some(Boolean)) continue;
       const line = rowText(values);
       length += line.length;
       out.push(line);
-    });
+    }
     out.push('');
   }
-  return out.join('\n');
+  const result = cut(out.join('\n'));
+  return { text: result.text, isCut: result.isCut || isCut };
 };
 
 const PDF_FAILURES: Readonly<Record<PdfFailure, string>> = {
@@ -126,19 +117,14 @@ const pdfFileText = async (bytes: Buffer): Promise<DocumentText> => {
 /** Throws `DocumentUnreadableError` for a broken file or one that is too large once unpacked. */
 export const readDocumentText = async (bytes: Buffer, mimeType: string): Promise<DocumentText> => {
   if (mimeType === PDF_MIME_TYPE) return pdfFileText(bytes);
-  if (mimeType !== WORD_MIME_TYPE && mimeType !== EXCEL_MIME_TYPE) return cut(bytes.toString('utf8').replace(/^\uFEFF/, ''));
+  if (mimeType === EXCEL_MIME_TYPE) return excelFileText(bytes);
+  if (mimeType !== WORD_MIME_TYPE) return cut(bytes.toString('utf8').replace(/^\uFEFF/, ''));
   try {
-    const entries = new AdmZip(bytes).getEntries();
-    if (mimeType === WORD_MIME_TYPE) {
-      const main = entries.find((entry) => entry.entryName === 'word/document.xml');
-      if (!main) throw new DocumentUnreadableError('This is not a Word file.');
-      return cut(wordText(unpack(main, MAX_UNPACKED_BYTES).toString('utf8')));
-    }
-    if (!entries.some((entry) => entry.entryName === 'xl/workbook.xml')) throw new DocumentUnreadableError('This is not an Excel file.');
-    // The reader below unpacks everything by itself, so the real size is measured first.
-    let left = MAX_UNPACKED_BYTES;
-    for (const entry of entries) left -= unpack(entry, left).byteLength;
-    return cut(await excelText(bytes));
+    const main = openZipWithinLimits(bytes, FILE_MANAGER_ZIP_LIMITS).getEntry('word/document.xml');
+    if (!main) throw new DocumentUnreadableError('This is not a Word file.');
+    // Only this part is unpacked, and never past the size it declares.
+    if (main.header.size > MAX_UNPACKED_BYTES) throw new DocumentUnreadableError('The file could not be read: it is too large.');
+    return cut(wordText(main.getData().toString('utf8')));
   } catch (error) {
     if (error instanceof DocumentUnreadableError) throw error;
     throw new DocumentUnreadableError('The file could not be read: it is damaged, protected by a password, or too large.');

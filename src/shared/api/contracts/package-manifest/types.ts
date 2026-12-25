@@ -173,6 +173,8 @@ export type InstallPackagePayload = {
   };
   /** When the package ships optional seed rows, the installer may skip them. Defaults to true. */
   installOptionalRecords?: boolean;
+  /** The sha256 the admin reviewed; needed for a package that is not from the signed catalog. */
+  reviewedSha256?: string;
 };
 
 export const DEFAULT_PACKAGE_INSTALL_OVERRIDE_POLICY: InstallPackagePayload['overridePolicy'] = {

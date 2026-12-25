@@ -65,6 +65,8 @@ export type McpToolDefinition = {
   serverId: string;
   originalName: string;
   allowedTools?: string[];
+  /** Marked by an administrator as reading only. Any other tool of an outside server asks first (#327 P4). */
+  readOnly?: boolean;
   parameters: ToolParameterSchema;
   execute: (args: Record<string, unknown>, context: ToolExecutionContext) => Promise<ToolResult>;
 };
@@ -272,7 +274,7 @@ export class ToolRegistry {
       untrustedSources: untrustedContentSources(),
     });
     if (gate === 'outbound_closed') return null;
-    if (gate === 'needs_approval') {
+    if (gate === 'needs_approval' || (tool.source === 'mcp' && !tool.readOnly)) {
       return { kind: 'tool', subject: name, detail: JSON.stringify(redactHttpRequestArgsForTrace(args), null, 2) };
     }
     if (tool.source !== 'native' || !tool.approval) return null;
@@ -336,10 +338,10 @@ export class ToolRegistry {
       return {
         ok: false,
         error: 'outbound_closed_untrusted',
-        summary: `Outbound requests are closed for the rest of this run because it read content from outside this app (${untrustedSources.join(', ')}). Continue with what you already have; a new run can search or fetch again.`,
+        summary: `Outbound requests are closed for the rest of this chat because it read content from outside this app (${untrustedSources.join(', ')}). Continue with what you already have; a new chat can search or fetch again.`,
       };
     }
-    if (gate === 'needs_approval' && !isApprovedToolCall()) {
+    if ((gate === 'needs_approval' || (tool.source === 'mcp' && !tool.readOnly)) && !isApprovedToolCall()) {
       return { ok: false, error: 'approval_required', summary: APPROVAL_REQUIRED_SUMMARY };
     }
 

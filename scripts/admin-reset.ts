@@ -10,6 +10,7 @@ import {
   revokeUserRefreshTokens,
 } from '../src/server/domain/users/userRepository';
 import { hashPassword } from '../src/server/utils/bcryptAsync';
+import { assertPasswordPolicy } from '../src/server/services/auth/passwordPolicy';
 import { generateRandomPassword } from '../src/server/utils/usersHelpers';
 import { closeControlPlaneSequelize, getControlPlaneSequelize } from '../src/server/db/controlPlaneSequelize';
 
@@ -18,12 +19,12 @@ const printUsage = () => {
 
 Usage:
   npm run install:adminreset
-  npm run install:adminreset -- admin "NewP@ss123"
-  npx tsx scripts/admin-reset.ts --username admin --password "NewP@ss123"
+  npm run install:adminreset -- admin "a long pass phrase"
+  npx tsx scripts/admin-reset.ts --username admin --password "a long pass phrase"
 
 Options:
   --username <name>   Target username (default: admin)
-  --password <value>  New password (min 8 chars). If omitted, a random
+  --password <value>  New password (min 12 chars). If omitted, a random
                        password is generated and printed once.
 `);
 };
@@ -53,11 +54,6 @@ const main = async () => {
 
   const { username = 'admin', password } = parseArgs(process.argv.slice(2));
 
-  if (password && password.length < 8) {
-    console.error('[install:adminreset] --password must be at least 8 characters.');
-    process.exit(1);
-  }
-
   const newPassword = password || generateRandomPassword();
 
   const settingsPath = path.join(process.cwd(), 'settings.json');
@@ -79,6 +75,8 @@ const main = async () => {
       return;
     }
 
+    // Whoever can run this may reset any account, so the stricter rule for administrators applies.
+    if (password) assertPasswordPolicy(password, { roles: ['ADMIN'], username });
     const passwordHash = await hashPassword(newPassword);
     await updateUserPasswordHash(passwordHash, user.id);
     await unlockUser(null, user.id);

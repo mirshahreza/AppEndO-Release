@@ -6,6 +6,7 @@ import { readCheck, type CheckRecord } from '../checks';
 import { loadEnvironment } from '../environments';
 import { githubActionsApi, openRuns, pushBuilt, waitForRun, type ActionsApi } from '../gitTarget';
 import { archiveInfoFromFile, runRelease } from '../localRun';
+import { fileSha256 } from '../publishPlatform';
 import { loadCatalog, releaseGroup, requireProduct, type Catalog, type ProductFile } from '../products';
 import { readSteps } from '../schemaSteps';
 import { installServerFiles, isServerScriptPresent, serverRun, serverRunOrThrow, serverTarget, type ServerTarget } from '../serverOps';
@@ -255,7 +256,7 @@ async function releaseOne(o: One): Promise<number> {
         installServerFiles(s);
         const remoteArchive = `${s.root}/artifacts/${path.basename(run.archive!)}`;
         s.transport.upload(run.archive!, remoteArchive);
-        releaseDir = serverRunOrThrow(s, ['unpack', remoteArchive]).split('\n').pop()!;
+        releaseDir = serverRunOrThrow(s, ['unpack', remoteArchive, fileSha256(run.archive!)]).split('\n').pop()!;
       });
       if (!releaseDir) releaseDir = `${s.root}/releases/${run.hash!.slice(0, 12)}`;
       for (const part of run.parts) {

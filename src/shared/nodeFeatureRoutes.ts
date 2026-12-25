@@ -30,6 +30,7 @@ const ROUTE_FEATURE_RULES: ReadonlyArray<readonly [RouteFeature, RouteRules]> = 
     'GET /platform/cultures',
     'GET /platform/culture-translations/bundle/:bundleId',
     'POST /client-diagnostics',
+    'POST /csp-report',
   ]],
 
   ['worker', ['/jobs/**', '/scheduler/**']],

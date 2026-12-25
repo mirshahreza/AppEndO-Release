@@ -39,12 +39,14 @@ export function resolveUsersOverlayToken(input: {
   deleteUserId: number | null;
   changePasswordUserId: number | null;
   resetPasswordUserId: number | null;
+  secondFactorUserId: number | null;
   lockConfirmUserId: number | null;
 }): string | null {
   return resolvePriorityOverlayToken([
     { token: 'dialog/delete', isOpen: input.deleteUserId !== null, priority: 500 },
     { token: 'dialog/change-password', isOpen: input.changePasswordUserId !== null, priority: 450 },
     { token: 'dialog/reset-password', isOpen: input.resetPasswordUserId !== null, priority: 440 },
+    { token: 'dialog/reset-second-factor', isOpen: input.secondFactorUserId !== null, priority: 435 },
     { token: 'dialog/lock', isOpen: input.lockConfirmUserId !== null, priority: 430 },
     {
       token: input.editMode && input.editingUserId

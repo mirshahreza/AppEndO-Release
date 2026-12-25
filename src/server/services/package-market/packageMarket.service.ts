@@ -18,7 +18,7 @@ import { enrichPackageArtifactBuffer } from '../package/packageComponentExport.s
 import { previewPackageRepackDrift } from '../package/packageRepack.service';
 import { getDefaultPackageLifecycleCoordinator } from '../package-runtime/packageLifecycle.service';
 import { fetchCatalogBytes } from '../package-updates/catalogFetch';
-import { readCachedCatalog, readCatalogState } from '../package-updates/catalogStore';
+import { describeCatalogStatus, readCachedCatalog, readCatalogState } from '../package-updates/catalogStore';
 import { defaultPackageUpdatesDeps, type PackageUpdatesDeps } from '../package-updates/packageUpdates.service';
 import { sha256Of } from './catalogArtifact';
 import { describeMarket, findCatalogVersion, rankByNeed } from './marketPlan';
@@ -66,12 +66,12 @@ const listPackages = (catalog: PackageCatalog, deps: PackageMarketDeps): MarketP
 
 /** From the saved catalog only: opening the page never waits for the internet. */
 export function readPackageMarket(deps: PackageMarketDeps = defaultDeps): PackageMarketReport {
-  const { status, checkedAt } = readCatalogState();
+  const state = readCatalogState();
   const catalog = readCatalog(deps);
   const supported = deps.trustedKeys.length > 0;
   return {
-    status: supported ? status : 'unsupported',
-    checkedAt: supported ? checkedAt : null,
+    status: supported ? describeCatalogStatus(state, catalog) : 'unsupported',
+    checkedAt: supported ? state.checkedAt : null,
     platformVersion: deps.platformVersion(),
     packages: catalog ? listPackages(catalog, deps) : [],
     run,

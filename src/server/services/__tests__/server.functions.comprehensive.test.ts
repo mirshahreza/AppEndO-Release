@@ -163,6 +163,14 @@ describe('Server Functions — comprehensive server suite', () => {
         .toThrow(HttpError);
     });
 
+    it('prepareExecute takes a data source from the request, never a database (#327 Q3)', () => {
+      const prepared = service.prepareExecute({
+        code: 'return 1;',
+        dbContext: { dataSourceId: 'main', dataSourceName: 'Main', database: 'C:/other/secrets.db' },
+      } as never, vi.fn() as EdgeDbQueryFn);
+      expect(prepared.dbContext).toEqual({ dataSourceId: 'main', dataSourceName: 'Main' });
+    });
+
     it('prepareExecute applies managed settings (timeout, RAM, cache, inherit off)', () => {
       const prepared = service.prepareExecute({
         managedFunction: {

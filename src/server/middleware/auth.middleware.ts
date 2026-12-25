@@ -6,11 +6,13 @@ import {
   getAccessTokenSecret,
   getRefreshTokenSecret,
 } from '../constants/auth';
+import { logger } from '../../core/logging/Logger';
+import { isCurrentTokenVersion } from '../domain/users/userTokenVersion';
 import { delegationIdOf } from '../../core/ai/agent/runAttribution';
 import { readAssistantDispatchMark } from '../domain/client-context/assistantDispatchMark';
 import { withGuardRoles } from './routeGuardRoles';
 
-type JwtAuthPayload = {
+export type JwtAuthPayload = {
   sub: number;
   email: string;
   role: string;
@@ -20,6 +22,14 @@ type JwtAuthPayload = {
   mustChangePassword: boolean;
   /** #243 — a background run's token: the grant it acts under. */
   delegatedGrantId?: string;
+  /** #327 — the real person behind a login-as session (RFC 8693 `act`). */
+  actorUserId?: number;
+  /** #327 — when the person last proved who they are (seconds since 1970); absent for a login-as session. */
+  authTime?: number;
+  /** #327 — `base_users.token_version` when the token was made. */
+  tokenVersion: number;
+  /** Expiry, in seconds since 1970. */
+  exp?: number;
 };
 
 export type AuthRequestContext = {
@@ -29,6 +39,12 @@ export type AuthRequestContext = {
   roles: string[];
   /** #437 — only ever true on a route in `PASSWORD_CHANGE_ALLOWED_ROUTES`. */
   mustChangePassword?: boolean;
+  /** #327 — set in a login-as session: the person who signed in as this user. */
+  actorUserId?: number;
+  /** #327 — see `requireRecentAuth`. */
+  authTime?: number;
+  /** #327 — compared on admin routes. Absent for a delegated call, whose token is made anew for each call. */
+  tokenVersion?: number;
 };
 
 /** Error code of the 403 a user who must change their password gets on every other route (#437). */
@@ -51,7 +67,7 @@ export const isPasswordChangeAllowedRoute = (method: string, originalUrl: string
 
 export const toJwtAuthPayload = (decoded: string | jwt.JwtPayload): JwtAuthPayload | null => {
   if (!decoded || typeof decoded === 'string') return null;
-  const { sub, email, role, roles, type, jti, mustChangePassword, dg } = decoded as Record<string, unknown>;
+  const { sub, email, role, roles, type, jti, mustChangePassword, dg, act, exp, auth_time: authTime, tv } = decoded as Record<string, unknown>;
   if ((type !== 'access' && type !== 'refresh') || typeof email !== 'string' || typeof role !== 'string') {
     return null;
   }
@@ -60,6 +76,9 @@ export const toJwtAuthPayload = (decoded: string | jwt.JwtPayload): JwtAuthPaylo
   if (!Number.isFinite(userId)) {
     return null;
   }
+  // A login-as token whose actor cannot be read is refused, not treated as the user's own.
+  const actorUserId = act === undefined ? undefined : Number((act as { sub?: unknown } | null)?.sub);
+  if (actorUserId !== undefined && (!Number.isSafeInteger(actorUserId) || actorUserId <= 0)) return null;
   return {
     sub: userId,
     email,
@@ -71,8 +90,32 @@ export const toJwtAuthPayload = (decoded: string | jwt.JwtPayload): JwtAuthPaylo
     jti: typeof jti === 'string' ? jti : undefined,
     mustChangePassword: mustChangePassword === true,
     ...(typeof dg === 'string' ? { delegatedGrantId: dg } : {}),
+    ...(actorUserId !== undefined ? { actorUserId } : {}),
+    ...(typeof exp === 'number' ? { exp } : {}),
+    ...(typeof authTime === 'number' && actorUserId === undefined ? { authTime } : {}),
+    // Tokens from before the claim existed count as version 0.
+    tokenVersion: typeof tv === 'number' ? tv : 0,
   };
 };
+
+const verifyToken = (token: string, secret: string, type: JwtAuthPayload['type']): JwtAuthPayload | null => {
+  try {
+    const payload = toJwtAuthPayload(jwt.verify(token, secret, { algorithms: ['HS256'] }));
+    return payload?.type === type ? payload : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * #327 L7 — the only places a session token is verified; null when it is not valid. A caller that serves a
+ * request must also ask {@link isAccessTokenForRequest}.
+ */
+export const verifyAccessToken = (token: string): JwtAuthPayload | null =>
+  verifyToken(token, getAccessTokenSecret(), 'access');
+
+export const verifyRefreshToken = (token: string): JwtAuthPayload | null =>
+  verifyToken(token, getRefreshTokenSecret(), 'refresh');
 
 /**
  * #243 — a background run's token counts only on the request this process made for that run: the
@@ -104,13 +147,7 @@ export const hasAdminRole = (req: Request): boolean => normalizeAuthRoles(req).i
 export const getCurrentRefreshJti = (req: Request) => {
   const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;
   if (!refreshToken) return null;
-  try {
-    const decoded = jwt.verify(refreshToken, getRefreshTokenSecret());
-    const payload = toJwtAuthPayload(decoded);
-    return payload?.type === 'refresh' ? payload.jti || null : null;
-  } catch {
-    return null;
-  }
+  return verifyRefreshToken(refreshToken)?.jti || null;
 };
 
 export const tryAttachAuth = (req: Request): boolean => {
@@ -119,30 +156,31 @@ export const tryAttachAuth = (req: Request): boolean => {
     return false;
   }
 
-  try {
-    const decoded = jwt.verify(token, getAccessTokenSecret());
-    const payload = toJwtAuthPayload(decoded);
-    if (!payload || !isAccessTokenForRequest(req, payload)) {
-      return false;
-    }
-    if (payload.mustChangePassword && !isPasswordChangeAllowedRoute(req.method, req.originalUrl || req.url || '')) {
-      req.passwordChangeRequired = true;
-      return false;
-    }
-    const effectiveRoles = payload.roles && payload.roles.length > 0
-      ? payload.roles.map((role) => role.toUpperCase())
-      : [payload.role.toUpperCase()];
-    req.auth = {
-      userId: Number(payload.sub),
-      email: payload.email,
-      role: effectiveRoles[0] || payload.role,
-      roles: effectiveRoles,
-      ...(payload.mustChangePassword ? { mustChangePassword: true } : {}),
-    };
-    return true;
-  } catch {
+  const payload = verifyAccessToken(token);
+  if (!payload || !isAccessTokenForRequest(req, payload)) {
     return false;
   }
+  if (payload.mustChangePassword && !isPasswordChangeAllowedRoute(req.method, req.originalUrl || req.url || '')) {
+    req.passwordChangeRequired = true;
+    return false;
+  }
+  const effectiveRoles = payload.roles && payload.roles.length > 0
+    ? payload.roles.map((role) => role.toUpperCase())
+    : [payload.role.toUpperCase()];
+  req.auth = {
+    userId: Number(payload.sub),
+    email: payload.email,
+    role: effectiveRoles[0] || payload.role,
+    roles: effectiveRoles,
+    ...(payload.mustChangePassword ? { mustChangePassword: true } : {}),
+    ...(payload.actorUserId !== undefined ? { actorUserId: payload.actorUserId } : {}),
+    ...(payload.delegatedGrantId === undefined
+      ? { authTime: payload.authTime, tokenVersion: payload.tokenVersion }
+      : {}),
+  };
+  // Login-as: record events and the request log name the person behind the session.
+  if (payload.actorUserId !== undefined) req.impersonatorId = payload.actorUserId;
+  return true;
 };
 
 const sendPasswordChangeRequired = (res: Response) => {
@@ -196,16 +234,31 @@ export const optionalAuth = (req: Request, res: Response, next: NextFunction) =>
   res.status(401).json({ success: false, error: 'Access token expired or invalid.' });
 };
 
+/**
+ * #327 M3 — goes on only when the token is not older than the last change to the user's roles, lock, password
+ * or sessions. The 401 makes the client refresh, which brings the roles of now or ends the session.
+ */
+export const continueWithCurrentToken = (req: Request, res: Response, next: NextFunction): void | Promise<void> => {
+  const { userId, tokenVersion } = req.auth ?? {};
+  if (userId === undefined || tokenVersion === undefined) {
+    next();
+    return undefined;
+  }
+  return isCurrentTokenVersion(userId, tokenVersion).then(
+    (current) => {
+      if (current) next();
+      else res.status(401).json({ success: false, error: 'Access token expired or invalid.' });
+    },
+    (error: unknown) => {
+      logger.error('Auth', 'The token version could not be read.', { reason: error instanceof Error ? error.message : 'unknown' });
+      res.status(503).json({ success: false, error: 'Your access could not be checked. Try again shortly.' });
+    },
+  );
+};
+
 export const requireAdminOrDeveloper = (req: Request, res: Response, next: NextFunction) => {
-  if (hasAdminRole(req)) {
-    next();
-    return;
-  }
-  const roles = normalizeAuthRoles(req).map((role) => role.toUpperCase());
-  if (roles.includes('DEVELOPER')) {
-    next();
-    return;
-  }
+  const roles = normalizeAuthRoles(req);
+  if (roles.includes('ADMIN') || roles.includes('DEVELOPER')) return continueWithCurrentToken(req, res, next);
   res.status(403).json({ success: false, error: 'Forbidden.' });
 };
 withGuardRoles(requireAdminOrDeveloper, ['ADMIN', 'DEVELOPER']);
@@ -222,6 +275,6 @@ export const requireRole = (...roles: string[]) => {
       res.status(403).json({ success: false, error: 'Forbidden.' });
       return;
     }
-    next();
+    return continueWithCurrentToken(req, res, next);
   }, normalized);
 };

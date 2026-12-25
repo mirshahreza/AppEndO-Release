@@ -1,24 +1,13 @@
 import { AiValidationError } from '../../../../shared/api/contracts/ai/errors';
 import type { AiMcpServerConfig } from '../../../../shared/api/contracts/ai/types';
 import { validateMcpRemoteUrl } from './mcpUrlGuard';
+import { resolveStdioCommandPath } from './stdioCommand';
 
-const commandBasename = (command: string): string => {
-  const trimmed = command.trim();
-  const segments = trimmed.split(/[/\\]/);
-  return segments[segments.length - 1] || trimmed;
-};
-
+/** The command and the allowlist entry must be the same program on disk, not only the same name. */
 export const isStdioCommandAllowed = (command: string, allowlist: string[]): boolean => {
-  const normalized = command.trim();
-  if (!normalized) return false;
   if (allowlist.length === 0) return false;
-
-  const basename = commandBasename(normalized);
-  return allowlist.some((entry) => {
-    const allowed = entry.trim();
-    if (!allowed) return false;
-    return allowed === normalized || allowed === basename;
-  });
+  const program = resolveStdioCommandPath(command);
+  return program !== null && allowlist.some((entry) => resolveStdioCommandPath(entry) === program);
 };
 
 export const assertStdioCommandAllowed = (command: string, allowlist: string[]): void => {
@@ -26,7 +15,7 @@ export const assertStdioCommandAllowed = (command: string, allowlist: string[]):
   if (allowlist.length === 0) {
     throw new Error('Stdio MCP servers are disabled until ai.mcp.stdioAllowlist is configured.');
   }
-  throw new Error(`Stdio command "${command.trim()}" is not in ai.mcp.stdioAllowlist.`);
+  throw new Error(`Stdio command "${command.trim()}" is not in ai.mcp.stdioAllowlist, or was not found on this server.`);
 };
 
 export const validateMcpServerPolicyAtSave = async (
@@ -41,7 +30,7 @@ export const validateMcpServerPolicyAtSave = async (
         );
       }
       throw new AiValidationError(
-        `MCP server "${server.id}" command "${server.command}" is not allowed by ai.mcp.stdioAllowlist.`,
+        `MCP server "${server.id}" command "${server.command}" is not allowed by ai.mcp.stdioAllowlist, or was not found on this server.`,
       );
     }
     return;

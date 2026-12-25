@@ -2,12 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../../errors/HttpError';
 
 vi.mock('../../../domain/users/userRepository', () => ({
-  clearLoginFailCount: vi.fn(),
   deleteUser: vi.fn(),
   deleteUserProfile: vi.fn(),
   findAuthUserById: vi.fn(),
   findUserIdBuiltin: vi.fn(),
-  incrementLoginFailCount: vi.fn(),
   revokeUserRefreshTokens: vi.fn(),
   updateUserLastLoginAt: vi.fn(),
 }));
@@ -31,10 +29,10 @@ vi.mock('../../../domain/users/userRolesCache', () => ({
 }));
 
 vi.mock('../loginAttempt.service', () => ({
-  checkLoginRateLimit: vi.fn(() => ({ blocked: false, retryAfterSeconds: 0 })),
   clearLoginFailures: vi.fn(),
-  getLoginRateLimitKey: vi.fn(() => 'rate-key'),
   registerLoginFailure: vi.fn(),
+  reserveOtpSend: vi.fn(async () => ({ blocked: false, retryAfterSeconds: 0 })),
+  runLoginAttempt: vi.fn(async (_attempt: unknown, check: () => Promise<unknown>) => ({ result: await check() })),
 }));
 
 vi.mock('../refreshToken.service', () => ({
@@ -81,6 +79,7 @@ const userWithRoles = (id: number, roles: string[]) => ({
   username: `u${id}`,
   role: roles[0] ?? 'USER',
   roles,
+  locked: false,
 });
 
 describe('loginAs — delegable permission (owner decision A2)', () => {
@@ -102,6 +101,16 @@ describe('loginAs — delegable permission (owner decision A2)', () => {
     vi.mocked(findAuthUserById).mockResolvedValue(userWithRoles(1, ['ADMIN']) as never);
 
     await expect(loginAs({ targetUserId: 1, actorUserId: 3, actorRoles: ['DEVELOPER'], audit }))
+      .rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it('refuses a non-admin actor who targets a DEVELOPER, and a locked target (#327 A3)', async () => {
+    vi.mocked(findAuthUserById).mockResolvedValue(userWithRoles(1, ['DEVELOPER']) as never);
+    await expect(loginAs({ targetUserId: 1, actorUserId: 3, actorRoles: ['SUPPORT'], audit }))
+      .rejects.toMatchObject({ statusCode: 403 });
+
+    vi.mocked(findAuthUserById).mockResolvedValue({ ...userWithRoles(9, ['USER']), locked: true } as never);
+    await expect(loginAs({ targetUserId: 9, actorUserId: 2, actorRoles: ['ADMIN'], audit }))
       .rejects.toMatchObject({ statusCode: 403 });
   });
 

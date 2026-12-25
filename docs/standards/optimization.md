@@ -4,7 +4,7 @@
 > **Axis aliases:** `dead-code` · `optimization-dead-code` · `optimization-performance` · `optimization-security`  
 > **Skills:** [all](../../.claude/skills/appendo-perf-full/SKILL.md) · [dead-code](../../.claude/skills/appendo-perf-dead-code/SKILL.md) · [performance (runtime)](../../.claude/skills/appendo-perf-app/SKILL.md) · [startup (boot)](../../.claude/skills/appendo-perf-startup/SKILL.md) · [security](../../.claude/skills/appendo-perf-security/SKILL.md)
 
-Hygiene baseline: this shard. Security backlog: [issue #330](https://github.com/mirshahreza/AppEndO/issues/330).
+Hygiene baseline: this shard. Security backlog: [issue #327](https://github.com/mirshahreza/AppEndO-Platform/issues/327).
 
 ---
 
@@ -130,7 +130,7 @@ Knip و TypeScript import تست را usage می‌شمارند. **فقط مصر
 | Entry points در `knip.json` | `main.tsx` · `server/index.ts` · `scripts/*` |
 | Dynamic import | `import(\`…\`)` · lazy routes · `lazyPages.tsx` |
 | Runtime reflection | MCP tool registration · workflow action registry |
-| Generated | `src/generated/**` · Prisma client |
+| Generated | `src/generated/**` |
 | Config-only deps | `@fontsource/*` · `vite` (dev) |
 | Public API عمدی | export برای package ZIP / OpenAPI contract |
 | لود با رشته | `appBootSplashOrbit.tsx` را `prodIndexHtmlPlugin.ts` و `public/dev-boot.js` با رشته لود می‌کنند؛ `VerticalMemberListScopedEditPageChrome` را `codegen.ts` در صفحهٔ منتشرشدهٔ Designer import می‌کند. هر دو در `knip.json` `entry` هستند. مورد جدید از این نوع → به `entry` اضافه کن، حذف نکن |
@@ -171,7 +171,7 @@ Knip و TypeScript import تست را usage می‌شمارند. **فقط مصر
 | سیگنال | کجا بگرد | fix معمول |
 |--------|----------|-----------|
 | Payload سنگین JSON | repositories · `findMany` بدون `select` | slim `select` · pagination · `messageCount` بدون parse کل blob |
-| N+1 query | Prisma loops · nested `include` | `include` batch · raw aggregate |
+| N+1 query | Sequelize loops · nested `include` | `include` batch · raw aggregate |
 | Cache full scan | `listEntries()` · invalidate بدون prefix | [`cache-keys.md`](./cache-keys.md) · `invalidateByPrefix` |
 | Index نبودن | slow list/filter · audit logs | [`apply-performance-indexes.ts`](../../scripts/apply-performance-indexes.ts) |
 | Sandbox compile | cold managed functions | compile cache · worker pool (موجود — tune فقط با evidence) |
@@ -216,7 +216,7 @@ npm run benchmark:api                  # اگر endpoint مشخص است
 
 **هدف:** بستن آسیب‌پذیری‌های واقعی — نه hardening تئوری بدون evidence.
 
-مرجع backlog: [`p-66-security-hardening.md`](https://github.com/mirshahreza/AppEndO/issues/330).
+مرجع backlog: [issue #327](https://github.com/mirshahreza/AppEndO-Platform/issues/327).
 
 ### ۳.۱ Secrets & config
 
@@ -235,7 +235,7 @@ npm run test:critical   # شامل secretsHygiene
 
 | چک | الگو |
 |----|------|
-| SQL injection | `$executeRawUnsafe` + string interpolation → `Prisma.sql` / parameterized |
+| SQL injection | `sequelize.query` + string interpolation → `replacements` / `bind` |
 | XSS | `dangerouslySetInnerHTML` · user SVG · markdown بدون sanitize → DOMPurify |
 | Path traversal | file-manager · upload path — allowlist نه فقط blacklist |
 | SSRF | URL fetch از input کاربر — allowlist host |
@@ -318,7 +318,7 @@ npx vitest run <path-to-related-tests>
 ## Security
 | Severity | Issue | Location | Fix |
 |----------|-------|----------|-----|
-| High | Raw SQL interpolation | `userRepository.ts:468` | Prisma.sql params (verified on source) |
+| High | Raw SQL interpolation | `userRepository.ts:468` | `replacements` (verified on source) |
 
 ## Verification
 - [ ] `npm run lint` ✅
@@ -352,6 +352,6 @@ npx vitest run <path-to-related-tests>
 | Server Functions auth | [`data-studio.md`](./data-studio.md) |
 | Greenfield | [`greenfield.md`](./greenfield.md) |
 | Hygiene baseline | this shard |
-| Security plan | [`p-66-security-hardening.md`](https://github.com/mirshahreza/AppEndO/issues/330) |
+| Security plan | [issue #327](https://github.com/mirshahreza/AppEndO-Platform/issues/327) |
 
 **IDs:** `hygiene.optimization.independent-axes`, `hygiene.optimization.test-only-is-dead`, `hygiene.optimization.verify-before-report`, `hygiene.optimization.dead-code-protected-paths`, `hygiene.optimization.dependency-footprint`

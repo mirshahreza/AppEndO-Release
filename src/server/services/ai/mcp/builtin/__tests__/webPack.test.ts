@@ -59,21 +59,17 @@ describe('appendo-web pack', () => {
   });
 
   it('web_search returns provider results with mocked Brave API', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        web: {
-          results: [
-            {
-              title: 'Vitest',
-              url: 'https://vitest.dev/',
-              description: 'Next generation testing framework',
-            },
-          ],
-        },
-      }),
-    });
+    const fetchImpl = vi.fn().mockImplementation(async () => Response.json({
+      web: {
+        results: [
+          {
+            title: 'Vitest',
+            url: 'https://vitest.dev/',
+            description: 'Next generation testing framework',
+          },
+        ],
+      },
+    }));
 
     const result = await executeWebSearch(
       { query: 'vitest' },
@@ -100,14 +96,7 @@ describe('appendo-web pack', () => {
   });
 
   it('fetch_url fetches allowlisted public URLs with mocked fetch', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      headers: {
-        get: (name: string) => (name.toLowerCase() === 'content-type' ? 'text/plain' : null),
-      },
-      text: async () => 'Hello from example.com',
-    });
+    const fetchImpl = vi.fn().mockImplementation(async () => new Response('Hello from example.com', { headers: { 'content-type': 'text/plain' } }));
 
     const result = await executeFetchUrl(
       { url: 'https://example.com/page' },
@@ -127,14 +116,7 @@ describe('appendo-web pack', () => {
   });
 
   it('fetch_url converts HTML to markdown by default', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      headers: {
-        get: (name: string) => (name.toLowerCase() === 'content-type' ? 'text/html; charset=utf-8' : null),
-      },
-      text: async () => '<html><body><h1>Hello</h1><p>World</p></body></html>',
-    });
+    const fetchImpl = vi.fn().mockImplementation(async () => new Response('<html><body><h1>Hello</h1><p>World</p></body></html>', { headers: { 'content-type': 'text/html; charset=utf-8' } }));
 
     const result = await executeFetchUrl(
       { url: 'https://example.com/page' },
@@ -154,14 +136,27 @@ describe('appendo-web pack', () => {
     }
   });
 
-  it('web_search type=news hits the Brave news endpoint', async () => {
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        results: [{ title: 'News', url: 'https://example.com/n', description: 'Headline' }],
-      }),
+  it('fetch_url stops reading an endless page', async () => {
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull: (stream) => { sent += 1; stream.enqueue(new Uint8Array(100_000).fill(120)); },
     });
+    const result = await executeFetchUrl(
+      { url: 'https://example.com/page', format: 'text' },
+      {
+        getWebSearchSettings: () => DEFAULT_AI_WEB_SEARCH_SETTINGS,
+        validateUrl: async (urlString) => new URL(urlString),
+        fetchImpl: async () => new Response(endless, { headers: { 'content-type': 'text/plain' } }),
+      },
+    );
+    expect(result).toMatchObject({ ok: true, data: { truncated: true } });
+    expect(sent).toBeLessThan(30);
+  });
+
+  it('web_search type=news hits the Brave news endpoint', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async () => Response.json({
+      results: [{ title: 'News', url: 'https://example.com/n', description: 'Headline' }],
+    }));
 
     const result = await executeWebSearch(
       { query: 'vitest', type: 'news' },

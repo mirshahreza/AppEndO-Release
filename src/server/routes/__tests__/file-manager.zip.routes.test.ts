@@ -7,9 +7,12 @@ import AdmZip from 'adm-zip';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FILE_MANAGER_WORKSPACE_DIR } from '../../domain/file-manager/pathScope';
 
-vi.mock('../../middleware/builtInFunctionAccess.middleware', () => ({
-  createBuiltInRouteGuard: () => (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
+vi.mock('../../services/builtinFunctionRegistry.service', () => ({
+  // No metadata file at all: every route falls to the default of the code.
+  builtinFunctionRegistry: { ensureLoaded: async () => undefined, resolve: () => null },
 }));
+
+let roles: string[] = ['ADMIN'];
 
 describe('file-manager zip routes', () => {
   let server: http.Server;
@@ -24,6 +27,10 @@ describe('file-manager zip routes', () => {
     fs.mkdirSync(FILE_MANAGER_WORKSPACE_DIR, { recursive: true });
 
     const app = express();
+    app.use((req, _res, next) => {
+      req.auth = { userId: 1, email: 'u@example.test', role: roles[0], roles };
+      next();
+    });
     const { createJsonBodyParserMiddleware } = await import('../../middleware/jsonBodyParser.middleware');
     app.use(createJsonBodyParserMiddleware());
     const { mountFileManagerRoutes } = await import('../file-manager.routes');
@@ -53,6 +60,18 @@ describe('file-manager zip routes', () => {
     await new Promise<void>((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()));
     });
+  });
+
+  it('refuses a signed-in user without a role when there is no metadata (#327 A1)', async () => {
+    roles = ['STAFF'];
+    try {
+      for (const [method, path] of [['GET', 'entries?scope=project'], ['GET', 'content?path=workspace/import-me.txt'], ['PUT', 'content'], ['DELETE', 'entry']]) {
+        const response = await fetch(`${baseUrl}/api/file-manager/${path}`, { method });
+        expect(response.status).toBe(403);
+      }
+    } finally {
+      roles = ['ADMIN'];
+    }
   });
 
   it('lists zip entries as a nested tree', async () => {

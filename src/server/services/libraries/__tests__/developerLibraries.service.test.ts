@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CORE_LIBRARY_PACKAGES } from '../../../../core/packages/developerLibraries';
 import {
   createDeveloperLibrariesService,
@@ -112,7 +112,9 @@ describe('DeveloperLibrariesService', () => {
     });
     const result = await service.install('xlsx', '^0.18.5');
     expect(result.ok).toBe(true);
-    expect(calls[0]?.slice(0, 2)).toEqual(['install', 'xlsx@^0.18.5']);
+    expect(calls[0]?.[0]).toBe('install');
+    expect(calls[0]).toContain('--ignore-scripts');
+    expect(calls[0]?.slice(-2)).toEqual(['--', 'xlsx@^0.18.5']);
     if (result.ok) {
       expect(result.library.core).toBe(false);
       expect(result.library.name).toBe('xlsx');
@@ -131,6 +133,45 @@ describe('DeveloperLibrariesService', () => {
     expect(env.npm_config_cache).toBe(cacheDir);
     expect(env.HOME).toBe('/opt/appendo');
     expect(fs.existsSync(cacheDir)).toBe(true);
+  });
+
+  it('gives npm no secrets of the server and never lets it run scripts (#327 P1)', () => {
+    const projectRoot = makeRoot();
+    roots.push(projectRoot);
+    vi.stubEnv('APPENDO_TEST_SECRET', 'secret');
+    vi.stubEnv('HTTPS_PROXY', 'http://proxy.example:8080');
+    const env = developerLibrariesNpmEnv(path.join(projectRoot, 'packages-storage', 'libs'));
+    vi.unstubAllEnvs();
+    expect(env.APPENDO_TEST_SECRET).toBeUndefined();
+    expect(env.HTTPS_PROXY).toBe('http://proxy.example:8080');
+    expect(env.npm_config_ignore_scripts).toBe('true');
+  });
+
+  it.each(['git+https://host.example/x.git', 'https://host.example/x.tgz', 'file:../x', 'npm:other@1.0.0', 'latest', 'user/repo'])(
+    'refuses %s as a library version (#327 P1)',
+    async (range) => {
+      const projectRoot = makeRoot();
+      roots.push(projectRoot);
+      const runNpm = vi.fn(async () => ({ ok: true as const, stdout: '' }));
+      const service = createDeveloperLibrariesService({ projectRoot, runNpm });
+      expect(await service.install('xlsx', range)).toMatchObject({ ok: false, statusCode: 400 });
+      expect((await service.satisfy([{ name: 'xlsx', versionRange: range }])).ok).toBe(false);
+      expect(await service.install('--global')).toMatchObject({ ok: false, statusCode: 400 });
+      expect(runNpm).not.toHaveBeenCalled();
+    },
+  );
+
+  it('names the version each library would get', async () => {
+    const projectRoot = makeRoot();
+    roots.push(projectRoot);
+    const service = createDeveloperLibrariesService({
+      projectRoot,
+      runNpm: async (args) => (args.at(-2) === 'xlsx@^0.18.0'
+        ? { ok: true, stdout: '["0.18.5", "0.18.10"]' }
+        : { ok: false, error: 'offline' }),
+    });
+    const versions = await service.resolveVersions([{ name: 'xlsx', versionRange: '^0.18.0' }, { name: 'lodash' }]);
+    expect([...versions]).toEqual([['xlsx', '0.18.10'], ['lodash', null]]);
   });
 
   it('satisfies core library declarations without npm', async () => {
@@ -248,7 +289,8 @@ describe('DeveloperLibrariesService', () => {
     });
     const result = await service.satisfy([{ name: 'lodash', versionRange: '^4.17.21' }]);
     expect(result.ok).toBe(true);
-    expect(calls[0]?.slice(0, 2)).toEqual(['install', 'lodash@^4.17.21']);
+    expect(calls[0]?.[0]).toBe('install');
+    expect(calls[0]?.at(-1)).toBe('lodash@^4.17.21');
   });
 
   it('prunes unreferenced developer libraries from libs', async () => {
@@ -285,7 +327,7 @@ describe('DeveloperLibrariesService', () => {
     expect(service.list().some((row) => row.name === 'xlsx')).toBe(true);
 
     await service.pruneUnreferencedLibraries(['xlsx']);
-    expect(calls.some((args) => args[0] === 'uninstall' && args[1] === 'xlsx')).toBe(true);
+    expect(calls.some((args) => args[0] === 'uninstall' && args.at(-1) === 'xlsx')).toBe(true);
     expect(service.list().some((row) => row.name === 'xlsx')).toBe(false);
   });
 });

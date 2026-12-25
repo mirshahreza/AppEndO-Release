@@ -208,7 +208,7 @@ describe('entityFunctionAccess.service catalog', () => {
         accessControl: {
           accessMode: 'specific',
           allowRoles: [],
-          allowUsers: ['dev@example.com'],
+          allowUsers: ['2'],
           denyRoles: [],
           denyUsers: [],
         },

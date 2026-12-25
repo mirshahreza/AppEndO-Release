@@ -75,6 +75,7 @@ export type UserTableActionHandlers = {
   onEditFunctionAccess: (user: UserRecord) => void;
   onStartChangePassword: (user: UserRecord) => void;
   onStartResetPassword: (user: UserRecord) => void;
+  onStartResetSecondFactor: (user: UserRecord) => void;
   onToggleLocked: (user: UserRecord) => void;
   onLoginAs: (user: UserRecord) => void;
   onRequestDelete: (user: UserRecord) => void;

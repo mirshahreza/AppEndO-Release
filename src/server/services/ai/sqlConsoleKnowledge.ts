@@ -145,7 +145,7 @@ export const checkSql = async (input: {
   knownObjects: ReadonlySet<string>;
 }): Promise<SqlCheck> => {
   const sql = input.sql.trim().replace(/;+\s*$/, '');
-  const rule = validateExecuteDataSourceSql(sql, { allowWrite: input.allowWrite });
+  const rule = validateExecuteDataSourceSql(sql, input.dialect, { allowWrite: input.allowWrite });
   if (!rule.ok) return { ok: false, checked: 'none', errors: [rule.reason], unknownTables: [] };
 
   const errors: string[] = [];
@@ -168,9 +168,7 @@ export const checkSql = async (input: {
     }
   }
 
-  const isRoutineCall = /^\s*(call|exec|execute)\b/i.test(sql);
-  const isRead = validateExecuteDataSourceSql(sql, { allowWrite: false }).ok && !isRoutineCall;
-  const explain = isRead ? explainSqlFor(input.dialect, sql) : null;
+  const explain = rule.mode === 'read' ? explainSqlFor(input.dialect, sql) : null;
   if (explain) {
     try {
       await input.dataSourcesService.executeDataSourceQuery({ dataSourceId: input.dataSourceId, sql: explain });

@@ -40,13 +40,17 @@ const PUBLIC_RULES: readonly PublicApiRule[] = [
 const INTERNAL_LIMIT_RULES: readonly RateLimitedInternalApiRule[] = [...CORE_RATE_LIMITED_INTERNAL_API_RULES, ...VERTICAL_RATE_LIMITED_INTERNAL_API_RULES];
 
 const SESSION_MARKERS = /\b(requireAuth|adminOnly|adminGuard|requireRole|requireAdminOrDeveloper|requireAdmin\w*|createBuiltInRouteGuard|requireOptionalProductAuthOrApiKey|require\w+Access)\b/;
+/** Guards that ask for a role; a file's own `const adminOnly = requireRole(…)` counts by its name. */
+const ROLE_GUARD = String.raw`requireRole\(|requireAdminOrDeveloper\b|requireBuilderStudioAccess\b|createBuiltInRouteGuard\((?!\s*'authenticated')`;
+const ROLE_ALIAS = new RegExp(String.raw`\bconst\s+(\w+)\s*=\s*(?:${ROLE_GUARD})`, 'g');
+const SESSION_ALIAS = /\bconst\s+(\w+)\s*=\s*requireAuth\b/g;
 const OPTIONAL_MARKERS = /\b(optionalAuth|attachAuthIfPresent|tryAttachAuth)\b/;
 
 export type InventoryRoute = {
   method: string;
   path: string;
-  /** What the route itself checks: `session`, `optional`, or `none` (the guard decides). */
-  routeCheck: 'session' | 'optional' | 'none';
+  /** What the route itself checks: `role`, `session`, `optional`, or `none` (the guard decides). */
+  routeCheck: 'role' | 'session' | 'optional' | 'none';
   exposure: 'public' | 'internal';
   rule: string;
   group: string;
@@ -79,11 +83,27 @@ const middlewareText = (args: string): string => {
   return cut >= 0 ? args.slice(0, cut) : args;
 };
 
-const checkOf = (text: string): InventoryRoute['routeCheck'] => {
-  if (SESSION_MARKERS.test(text)) return 'session';
+type GuardMarkers = { role: RegExp; session: RegExp };
+
+/** Guard names of one file: the shared ones and the file's own constants for them. */
+const guardMarkersOf = (source: string): GuardMarkers => {
+  const withAliases = (base: string, alias: RegExp) => new RegExp([
+    base,
+    ...[...source.matchAll(alias)].map((match) => String.raw`\b${match[1]}\b`),
+  ].join('|'));
+  return { role: withAliases(ROLE_GUARD, ROLE_ALIAS), session: withAliases(SESSION_MARKERS.source, SESSION_ALIAS) };
+};
+
+const checkOf = (text: string, markers: GuardMarkers): InventoryRoute['routeCheck'] => {
+  if (markers.role.test(text)) return 'role';
+  if (markers.session.test(text)) return 'session';
   if (OPTIONAL_MARKERS.test(text)) return 'optional';
   return 'none';
 };
+
+const strictestCheck = (...checks: InventoryRoute['routeCheck'][]): InventoryRoute['routeCheck'] => (
+  (['role', 'session', 'optional'] as const).find((check) => checks.includes(check)) ?? 'none'
+);
 
 const joinPath = (prefix: string, sub: string): string => {
   const joined = `${prefix.replace(/\/+$/, '')}/${sub.replace(/^\/+/, '')}`.replace(/\/+$/, '');
@@ -95,6 +115,7 @@ type Mount = { prefix: string; check: InventoryRoute['routeCheck'] };
 type FileScan = {
   file: string;
   source: string;
+  markers: GuardMarkers;
   routerVars: Set<string>;
   mounts: Map<string, Mount[]>;
   /** register function name → its router parameter name. */
@@ -105,6 +126,7 @@ type FileScan = {
 
 const scanFile = (file: string): FileScan => {
   const source = fs.readFileSync(file, 'utf8');
+  const markers = guardMarkersOf(source);
   const routerVars = new Set<string>();
   for (const m of source.matchAll(/\b(?:const|let)\s+(\w+)\s*=\s*(?:express\.)?Router\s*\(/g)) routerVars.add(m[1]);
   const mounts = new Map<string, Mount[]>();
@@ -114,14 +136,14 @@ const scanFile = (file: string): FileScan => {
     const last = parts[parts.length - 1]?.replace(/\)+$/, '');
     if (!last || !routerVars.has(last)) continue;
     const list = mounts.get(last) ?? [];
-    list.push({ prefix: m[2], check: checkOf(parts.slice(1, -1).join(',')) });
+    list.push({ prefix: m[2], check: checkOf(parts.slice(1, -1).join(','), markers) });
     mounts.set(last, list);
   }
   const registerFns = new Map<string, string>();
   for (const m of source.matchAll(/export\s+(?:const|function)\s+(register\w+)\s*=?\s*\(\s*(\w+)\s*:\s*Router/g)) registerFns.set(m[1], m[2]);
   const registerCalls: FileScan['registerCalls'] = [];
   for (const m of source.matchAll(/\b(register\w+Routes)\(\s*(\w+)\s*\)/g)) registerCalls.push({ fn: m[1], routerVar: m[2] });
-  return { file, source, routerVars, mounts, registerFns, registerCalls };
+  return { file, source, markers, routerVars, mounts, registerFns, registerCalls };
 };
 
 const classify = (method: string, apiPath: string): Pick<InventoryRoute, 'exposure' | 'rule' | 'group'> => {
@@ -151,12 +173,28 @@ const applyLazyRouteSliceRegisterMounts = (scans: FileScan[], registerMounts: Ma
     const routerMiddleware = [...scan.source.matchAll(new RegExp(`\\b${routerVar}\\.use\\(([^)]+)\\)`, 'g'))]
       .map((match) => match[1] ?? '')
       .join(',');
-    const mountCheck = checkOf(routerMiddleware);
+    const mountCheck = checkOf(routerMiddleware, scan.markers);
 
     for (const match of scan.source.matchAll(/registerExport:\s*'([^']+)'/g)) {
       registerMounts.set(match[1], [{ prefix, check: mountCheck }]);
     }
   }
+};
+
+/** `app.post(SOME_PATH, …)`: the path is a constant of the server code. */
+const serverPathConstants = (): Map<string, string> => {
+  const constants = new Map<string, string>();
+  const visit = (dir: string): void => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) visit(full);
+      else if (entry.name.endsWith('.ts')) {
+        for (const m of fs.readFileSync(full, 'utf8').matchAll(/export const ([A-Z][A-Z0-9_]*) = '(\/api\/[^']*)'/g)) constants.set(m[1], m[2]);
+      }
+    }
+  };
+  visit(path.join(REPO_ROOT, 'src', 'server'));
+  return constants;
 };
 
 const listExistingRouteFiles = (): string[] => {
@@ -181,6 +219,7 @@ export function collectApiRoutes(): InventoryRoute[] {
 
   const routes: InventoryRoute[] = [];
   const seen = new Set<string>();
+  let pathConstants: Map<string, string> | undefined;
   const add = (method: string, apiPath: string, check: InventoryRoute['routeCheck'], file: string) => {
     const key = `${method} ${apiPath}`;
     if (seen.has(key)) return;
@@ -194,17 +233,31 @@ export function collectApiRoutes(): InventoryRoute[] {
       const mounts = registerMounts.get(fn);
       if (mounts) paramMounts.set(param, mounts);
     }
+    for (const m of scan.source.matchAll(/\bapp\.(get|post|put|patch|delete|all)\(\s*([A-Z][A-Z0-9_]*)\s*,/g)) {
+      pathConstants ??= serverPathConstants();
+      const apiPath = pathConstants.get(m[2]);
+      if (!apiPath) throw new Error(`${scan.file}: the path constant ${m[2]} was not found.`);
+      add(m[1].toUpperCase(), apiPath, checkOf(middlewareText(callArgs(scan.source, (m.index ?? 0) + m[0].indexOf('('))), scan.markers), scan.file);
+    }
+    // `router.route('/x').get(a).put(b)` names the path once, before its verbs.
+    for (const m of scan.source.matchAll(/\b(\w+)\.route\(\s*'([^']*)'\s*\)((?:\s*\.(?:get|post|put|patch|delete|all)\([^()]*\))+)/g)) {
+      const [, target, subPath, chain] = m;
+      for (const [, verb, args] of chain.matchAll(/\.(\w+)\(([^()]*)\)/g)) {
+        for (const mount of scan.mounts.get(target) ?? paramMounts.get(target) ?? []) {
+          add(verb.toUpperCase(), joinPath(mount.prefix, subPath), strictestCheck(mount.check, checkOf(args, scan.markers)), scan.file);
+        }
+      }
+    }
     for (const m of scan.source.matchAll(/\b(\w+)\.(get|post|put|patch|delete|all)\(\s*(['"`])([^'"`]*)\3/g)) {
       const [, target, verb, , subPath] = m;
       if (subPath.includes('${')) continue;
       const args = callArgs(scan.source, (m.index ?? 0) + m[0].indexOf('('));
-      const ownCheck = checkOf(middlewareText(args.slice(args.indexOf(subPath) + subPath.length)));
+      const ownCheck = checkOf(middlewareText(args.slice(args.indexOf(subPath) + subPath.length)), scan.markers);
       const method = verb.toUpperCase();
       const mounts = scan.mounts.get(target) ?? paramMounts.get(target);
       if (mounts) {
         for (const mount of mounts) {
-          const check = mount.check === 'session' || ownCheck === 'session' ? 'session' : (ownCheck === 'optional' || mount.check === 'optional' ? 'optional' : 'none');
-          add(method, joinPath(mount.prefix, subPath), check, scan.file);
+          add(method, joinPath(mount.prefix, subPath), strictestCheck(mount.check, ownCheck), scan.file);
         }
       } else if (subPath.toLowerCase().startsWith('/api')) {
         add(method, subPath, ownCheck, scan.file);
@@ -228,8 +281,9 @@ export function renderInventory(): string {
     '',
     '- **Exposure** comes from `src/server/config/apiExposure.ts` and the verticals\' rule lists. Anything',
     '  without a public rule is `internal`: the API exposure guard answers 401 without a session.',
-    '- **Route check** is what the route itself also checks: `session` (requireAuth, a role guard, an',
-    '  API-key check), `optional` (reads a session if present) or `none`.',
+    '- **Route check** is what the route itself also checks: `role` (a role guard), `session`',
+    '  (requireAuth, an API-key check), `optional` (reads a session if present) or `none`. An internal',
+    '  route without `role` has its reason in `scripts/ci/__tests__/routeAuthorization.guard.test.ts`.',
     '- **Group** is the rate-limit group (public routes, and internal routes with a per-user limit).',
     '- Not listed (dynamic, labeled where they live): package API manifest entries (`auth: "public"`),',
     '  server functions and Data API (edge API) routes whose access control is public. They are',

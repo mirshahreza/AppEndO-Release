@@ -84,12 +84,15 @@ const DEFINITION = {
 
 vi.mock('../edgeApiStore', () => ({
   getEdgeApiDefinitionById: vi.fn((id: string) => (id === DEFINITION.id ? DEFINITION : null)),
+  getSharedEdgeApiDefinitionById: vi.fn((id: string) => (id === DEFINITION.id ? DEFINITION : null)),
   listEdgeApiDefinitions: vi.fn(() => [DEFINITION]),
 }));
 
 vi.mock('../edgeModelStore', () => ({
   getEdgeModelById: vi.fn((id: string) => (id === MODEL.id ? MODEL : null)),
+  getSharedEdgeModelById: vi.fn((id: string) => (id === MODEL.id ? MODEL : null)),
   listEdgeModels: vi.fn(() => [MODEL]),
+  openSharedEdgeModels: vi.fn(() => ({ get: (id: string) => (id === MODEL.id ? MODEL : null), position: () => 0 })),
 }));
 
 vi.mock('../sequelize/associationRegistry', () => ({

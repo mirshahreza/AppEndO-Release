@@ -19,6 +19,9 @@ import {
 
 const PERSIST_DEBOUNCE_MS = 450;
 
+const sidebarPreferenceKey = (collapsed: boolean, expandedGroups: Iterable<string>): string =>
+  JSON.stringify([collapsed, [...expandedGroups].sort()]);
+
 /**
  * Loads appearance session after login and persists sidebar / nav-group overrides.
  */
@@ -39,7 +42,8 @@ export const UserShellExperienceBridge = () => {
     isAuthenticated && !isLoginPath(pathname),
   );
 
-  const skipNextPersistRef = useRef(false);
+  /** What the server holds; null until the session is loaded, so defaults never overwrite it. */
+  const savedPreferenceKeyRef = useRef<string | null>(null);
   const persistTimerRef = useRef<number | null>(null);
   const hydratedUserIdRef = useRef<number | null>(null);
   const appliedSessionRef = useRef<AppearanceSessionResponse | null>(null);
@@ -48,6 +52,7 @@ export const UserShellExperienceBridge = () => {
     if (isLoginPath(pathname)) {
       hydratedUserIdRef.current = null;
       appliedSessionRef.current = null;
+      savedPreferenceKeyRef.current = null;
     }
   }, [pathname]);
 
@@ -56,19 +61,23 @@ export const UserShellExperienceBridge = () => {
       return;
     }
 
-    if (sessionQuery.data) {
-      if (appliedSessionRef.current === sessionQuery.data) {
+    const session = sessionQuery.data as AppearanceSessionResponse | undefined;
+    if (session) {
+      if (appliedSessionRef.current === session) {
         return;
       }
-      appliedSessionRef.current = sessionQuery.data;
-      skipNextPersistRef.current = hydratedUserIdRef.current !== currentUser.id;
-      applySession(sessionQuery.data);
-      const savedColorMode = (sessionQuery.data as AppearanceSessionResponse).userExperience?.colorMode;
+      appliedSessionRef.current = session;
+      savedPreferenceKeyRef.current = sidebarPreferenceKey(
+        session.effective.sidebarCollapsed,
+        session.effective.navExpandedGroups,
+      );
+      applySession(session);
+      const savedColorMode = session.userExperience?.colorMode;
       if (savedColorMode) {
         setColorModePreference(savedColorMode);
       }
-      persistSidebarCollapsed(sessionQuery.data.effective.sidebarCollapsed);
-      persistExpandedNavGroups(new Set(sessionQuery.data.effective.navExpandedGroups));
+      persistSidebarCollapsed(session.effective.sidebarCollapsed);
+      persistExpandedNavGroups(new Set(session.effective.navExpandedGroups));
       hydratedUserIdRef.current = currentUser.id;
       return;
     }
@@ -76,7 +85,7 @@ export const UserShellExperienceBridge = () => {
     if (sessionQuery.isError && hydratedUserIdRef.current !== currentUser.id) {
       const fallbackCollapsed = readStoredSidebarCollapsed() ?? false;
       const fallbackGroups = readStoredExpandedNavGroups() ?? new Set<string>();
-      skipNextPersistRef.current = true;
+      savedPreferenceKeyRef.current = sidebarPreferenceKey(fallbackCollapsed, fallbackGroups);
       appliedSessionRef.current = null;
       applySession({
         success: true,
@@ -123,27 +132,31 @@ export const UserShellExperienceBridge = () => {
       return undefined;
     }
 
-    if (skipNextPersistRef.current) {
-      skipNextPersistRef.current = false;
-      persistSidebarCollapsed(sidebarCollapsed);
-      persistExpandedNavGroups(navExpandedGroups);
+    if (savedPreferenceKeyRef.current === null) {
       return undefined;
     }
 
     persistSidebarCollapsed(sidebarCollapsed);
     persistExpandedNavGroups(navExpandedGroups);
 
-    if (persistTimerRef.current !== null) {
-      window.clearTimeout(persistTimerRef.current);
+    const preferenceKey = sidebarPreferenceKey(sidebarCollapsed, navExpandedGroups);
+    if (savedPreferenceKeyRef.current === preferenceKey) {
+      return undefined;
     }
 
     persistTimerRef.current = window.setTimeout(() => {
       persistTimerRef.current = null;
+      savedPreferenceKeyRef.current = preferenceKey;
       void saveUserShellExperience({
         version: 1,
         sidebarCollapsed,
         navExpandedGroups: [...navExpandedGroups],
-      }).catch(() => undefined);
+      }).catch(() => {
+        // Not saved: the next change is sent even when it returns to the value before this one.
+        if (savedPreferenceKeyRef.current === preferenceKey) {
+          savedPreferenceKeyRef.current = '';
+        }
+      });
     }, PERSIST_DEBOUNCE_MS);
 
     return () => {

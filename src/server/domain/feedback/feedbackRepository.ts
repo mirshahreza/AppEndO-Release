@@ -554,18 +554,37 @@ export const feedbackRepository = {
   },
 
   /** Messages of the given kinds; with `afterMessageId`, only those with a larger id. */
-  async countMessages(input: {
-    feedbackId: IdInput;
-    kinds: string[];
-    afterMessageId?: IdInput | null;
-  }): Promise<number> {
-    return models().message.count({
+  /**
+   * Messages newer than the user's read cursor, per ticket and kind, in one query. Key: ticket id as a
+   * string; a ticket or kind without any is left out.
+   */
+  async countUnreadMessagesByKind(
+    feedbackIds: IdInput[],
+    userId: IdInput,
+    kinds: string[],
+  ): Promise<Map<string, Record<string, number>>> {
+    const result = new Map<string, Record<string, number>>();
+    if (feedbackIds.length === 0) return result;
+    const message = models().message;
+    const sequelize = getControlPlaneSequelize();
+    const outer = sequelize.getQueryInterface().quoteIdentifier(message.name);
+    const lastRead = `COALESCE((SELECT MAX(c.last_read_message_id) FROM base_app_feedback_read_cursors c
+      WHERE c.feedback_id = ${outer}.feedback_id AND c.user_id = ${sequelize.escape(idParam(userId))}), 0)`;
+    const rows = await message.findAll({
+      attributes: ['feedbackId', 'kind', [fn('COUNT', literal('*')), 'unread']],
       where: {
-        feedbackId: idParam(input.feedbackId),
-        kind: { [Op.in]: input.kinds },
-        ...(input.afterMessageId ? { id: { [Op.gt]: idParam(input.afterMessageId) } } : {}),
+        feedbackId: { [Op.in]: feedbackIds.map(idParam) },
+        kind: { [Op.in]: kinds },
+        id: { [Op.gt]: literal(lastRead) },
       },
-    });
+      group: ['feedback_id', 'kind'],
+      raw: true,
+    }) as unknown as Array<{ feedbackId: string | number; kind: string; unread: number }>;
+    for (const row of rows) {
+      const key = String(row.feedbackId);
+      result.set(key, { ...result.get(key), [row.kind]: Number(row.unread) });
+    }
+    return result;
   },
 
   /** Read cursors of one user. Key: ticket id as a string. */

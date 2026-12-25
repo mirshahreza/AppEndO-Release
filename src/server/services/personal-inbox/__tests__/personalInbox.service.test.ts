@@ -15,9 +15,17 @@ vi.mock('../personalInboxCorrespondenceEnrich', () => ({
   enrichPersonalInboxCorrespondence: vi.fn(async (_userId: number, items: unknown[]) => items),
 }));
 
-vi.mock('../../../domain/workflow/engine/workItemInboxService', () => ({
-  listWorkItemInbox: vi.fn(),
-}));
+vi.mock('../../../domain/workflow/engine/workItemInboxService', () => {
+  const listWorkItemInbox = vi.fn();
+  return {
+    listWorkItemInbox,
+    listActiveWorkItemInbox: async (actor: unknown) => ({
+      assigned: await listWorkItemInbox('MINE_ASSIGNED', actor),
+      claimed: await listWorkItemInbox('MINE_CLAIMED', actor),
+      claimable: await listWorkItemInbox('AVAILABLE_TO_CLAIM', actor),
+    }),
+  };
+});
 
 vi.mock('../personalInboxAttachmentCounts', () => ({
   enrichPersonalInboxAttachmentCounts: vi.fn(async (items: unknown[]) => items),

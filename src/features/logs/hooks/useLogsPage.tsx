@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   fetchLogDetail,
   useLogViewerSettingsQuery,
+  useLogsInfiniteQuery,
   useLogsListQuery,
 } from '../../../shared/api/queries/logs';
 import { mapGridQueryToLogsListQuery } from '../../../shared/api/contracts/logs/listQuery';
@@ -113,7 +114,6 @@ export function useLogsPage() {
   });
 
   const [page, setPage] = useState(1);
-  const [visibleCount, setVisibleCount] = useState(pageSize);
   const [selectedLog, setSelectedLog] = useState<LogDetailItem | null>(null);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [failedDetailId, setFailedDetailId] = useState<number | null>(null);
@@ -190,23 +190,20 @@ export function useLogsPage() {
   useEffect(() => {
     pageCursorsRef.current = new Map();
     setPage(1);
-    setVisibleCount(pageSize);
   }, [filterActive, includeArchived, listMode, pageSize, where, query.sort, query.filters]);
 
+  const isInfinite = listMode === 'infinite';
   const listParams = useMemo(() => {
-    const params = mapGridQueryToLogsListQuery(
-      query,
-      listMode === 'infinite' ? visibleCount : pageSize,
-    );
+    const params = mapGridQueryToLogsListQuery(query, pageSize);
     const sortColumn = query.sort?.columnId;
     const keysetIdDesc = (!sortColumn || sortColumn === 'id') && query.sort?.direction !== 'asc';
-    if (keysetIdDesc && listMode !== 'infinite' && page > 1) {
+    if (keysetIdDesc && !isInfinite && page > 1) {
       const beforeId = pageCursorsRef.current.get(page);
       if (beforeId) {
         params.beforeId = beforeId;
       }
     } else {
-      params.offset = listMode === 'infinite' ? 0 : (page - 1) * pageSize;
+      params.offset = isInfinite ? 0 : (page - 1) * pageSize;
     }
     if (filterActive) {
       params.where = serializeListWhereTree(where);
@@ -215,11 +212,19 @@ export function useLogsPage() {
       params.includeArchived = true;
     }
     return params;
-  }, [filterActive, includeArchived, listMode, page, pageSize, query, visibleCount, where]);
+  }, [filterActive, includeArchived, isInfinite, page, pageSize, query, where]);
 
-  const logsQuery = useLogsListQuery(listParams);
+  const pagedQuery = useLogsListQuery(listParams, !isInfinite);
+  const infiniteQuery = useLogsInfiniteQuery(listParams, isInfinite);
+  const logsQuery = isInfinite ? infiniteQuery : pagedQuery;
+  const infinitePages = infiniteQuery.data?.pages;
+  const firstPage = isInfinite ? infinitePages?.[0] : pagedQuery.data;
 
-  const logs = logsQuery.data?.items ?? [];
+  const logs = useMemo(() => {
+    if (!isInfinite) return pagedQuery.data?.items ?? [];
+    // Pages read by offset shift when a new row arrives: keep each row once.
+    return [...new Map((infinitePages ?? []).flatMap((item) => item.items).map((item) => [item.id, item])).values()];
+  }, [infinitePages, isInfinite, pagedQuery.data]);
   useEffect(() => {
     const last = logs[logs.length - 1];
     if (!last || typeof last.id !== 'number') {
@@ -227,7 +232,7 @@ export function useLogsPage() {
     }
     pageCursorsRef.current.set(page + 1, last.id);
   }, [logs, page]);
-  const totalCount = logsQuery.data?.totalCount ?? logs.length;
+  const totalCount = firstPage?.totalCount ?? logs.length;
   const totalPages = Math.max(1, Math.ceil(Math.max(totalCount, 1) / pageSize));
   const safePage = Math.min(page, totalPages);
   const pageNumbers = useMemo(() => {
@@ -239,16 +244,18 @@ export function useLogsPage() {
     }
     return pages;
   }, [safePage, totalPages]);
-  const visibleInfiniteCount = Math.min(visibleCount, totalCount);
-  const hasMore = listMode === 'infinite' && visibleInfiniteCount < totalCount;
+  const visibleInfiniteCount = Math.min(logs.length, totalCount);
+  const { fetchNextPage, isFetching: isFetchingInfinite } = infiniteQuery;
+  const hasMore = isInfinite && infiniteQuery.hasNextPage;
   const handleScrollEnd = useCallback((event: React.UIEvent<HTMLDivElement>) => {
-    if (listMode !== 'infinite' || !hasMore) return;
+    if (!hasMore || isFetchingInfinite) return;
     const element = event.currentTarget;
     const remaining = element.scrollHeight - element.scrollTop - element.clientHeight;
     if (remaining <= 48) {
-      setVisibleCount((current) => current + pageSize);
+      // Scroll events come faster than renders: do not restart a page that is already on its way.
+      void fetchNextPage({ cancelRefetch: false });
     }
-  }, [hasMore, listMode, pageSize]);
+  }, [fetchNextPage, hasMore, isFetchingInfinite]);
 
   const onGridScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
     handleScrollEnd(event);
@@ -281,7 +288,8 @@ export function useLogsPage() {
     hasMore,
     handleScrollEnd,
   };
-  const isLoading = logsQuery.isFetching;
+  // Reading the next page must not swap the grid for the loading state: that jumps back to the top.
+  const isLoading = logsQuery.isFetching && !infiniteQuery.isFetchingNextPage;
   const isError = logsQuery.isError;
   const loadError = isError
     ? formatQueryError(logsQuery.error, t(operationsKey('logs.loadFailed')))
@@ -294,10 +302,10 @@ export function useLogsPage() {
   }, [settingsQuery.data, setVisibleLevels]);
 
   useEffect(() => {
-    if (logsQuery.data?.archiveUnavailable) {
+    if (firstPage?.archiveUnavailable) {
       setArchiveToast(t(operationsKey('logs.archiveUnavailable')));
     }
-  }, [logsQuery.data?.archiveUnavailable, t]);
+  }, [firstPage?.archiveUnavailable, t]);
 
   useEffect(() => {
     if (!archiveToast) return;

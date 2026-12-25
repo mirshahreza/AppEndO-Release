@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Check, Square } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { ChatCodeBlock } from './ChatCodeBlock';
@@ -330,6 +330,67 @@ type ChatMarkdownProps = {
   renderLink?: ChatMarkdownLinkRenderer;
 };
 
+type MarkdownBlockViewProps = Pick<ChatMarkdownProps, 'renderLink' | 'diffAgainst'> & {
+  block: MarkdownBlock;
+  index: number;
+  tone: ChatMarkdownTone;
+};
+
+const isSameBlock = (a: MarkdownBlock, b: MarkdownBlock): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/** While an answer streams, the text is split again each time but only the changed block (the last) renders. */
+const MarkdownBlockView = memo(({ block, index, tone, renderLink, diffAgainst }: MarkdownBlockViewProps) => {
+  const key = `md-block-${index}`;
+  const styles = getMarkdownToneStyles(tone);
+  const inlineOptions: InlineOptions = { tone, renderLink };
+  if (block.type === 'heading') {
+    const headingClass = block.level === 1
+      ? cn('text-sm font-bold', styles.heading1)
+      : block.level === 2
+        ? cn('mt-1 text-xs font-bold uppercase tracking-wide', styles.heading2)
+        : block.level === 3
+          ? cn('mt-1 text-xs font-semibold', styles.heading3)
+          : cn('text-xs font-medium', styles.headingDefault);
+    return (
+      <div dir={block.dir} className={headingClass}>
+        {renderInlineMarkdown(block.text, key, inlineOptions)}
+      </div>
+    );
+  }
+  if (block.type === 'code') {
+    return (
+      <ChatCodeBlock
+        code={block.code}
+        language={block.language}
+        diffAgainst={diffAgainst}
+      />
+    );
+  }
+  if (block.type === 'list') {
+    const hasCheckboxes = block.items.some((item) => item.checked !== undefined);
+    return (
+      <ul
+        dir={block.dir}
+        className={cn(
+          'space-y-1.5 text-xs',
+          styles.list,
+          !hasCheckboxes && 'list-disc ps-5',
+        )}
+      >
+        {block.items.map((item, itemIndex) => renderListItem(item, `${key}-item-${itemIndex}`, inlineOptions))}
+      </ul>
+    );
+  }
+  return renderParagraph(block.text, key, inlineOptions, block.dir);
+}, (previous, next) => (
+  previous.index === next.index
+  && previous.tone === next.tone
+  && previous.renderLink === next.renderLink
+  && previous.diffAgainst === next.diffAgainst
+  && isSameBlock(previous.block, next.block)
+));
+MarkdownBlockView.displayName = 'MarkdownBlockView';
+
 export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({
   content,
   className,
@@ -339,8 +400,6 @@ export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({
   renderLink,
 }) => {
   const blocks = useMemo(() => splitMarkdownBlocks(content), [content]);
-  const styles = getMarkdownToneStyles(tone);
-  const inlineOptions: InlineOptions = { tone, renderLink };
 
   if (!blocks.length) {
     return null;
@@ -348,50 +407,16 @@ export const ChatMarkdown: React.FC<ChatMarkdownProps> = ({
 
   return (
     <div dir={dir} className={cn('flex min-w-0 max-w-full flex-col gap-3 select-text', className)}>
-      {blocks.map((block, index) => {
-        const key = `md-block-${index}`;
-        if (block.type === 'heading') {
-          const headingClass = block.level === 1
-            ? cn('text-sm font-bold', styles.heading1)
-            : block.level === 2
-              ? cn('mt-1 text-xs font-bold uppercase tracking-wide', styles.heading2)
-              : block.level === 3
-                ? cn('mt-1 text-xs font-semibold', styles.heading3)
-                : cn('text-xs font-medium', styles.headingDefault);
-          return (
-            <div key={key} dir={block.dir} className={headingClass}>
-              {renderInlineMarkdown(block.text, key, inlineOptions)}
-            </div>
-          );
-        }
-        if (block.type === 'code') {
-          return (
-            <ChatCodeBlock
-              key={key}
-              code={block.code}
-              language={block.language}
-              diffAgainst={diffAgainst}
-            />
-          );
-        }
-        if (block.type === 'list') {
-          const hasCheckboxes = block.items.some((item) => item.checked !== undefined);
-          return (
-            <ul
-              key={key}
-              dir={block.dir}
-              className={cn(
-                'space-y-1.5 text-xs',
-                styles.list,
-                !hasCheckboxes && 'list-disc ps-5',
-              )}
-            >
-              {block.items.map((item, itemIndex) => renderListItem(item, `${key}-item-${itemIndex}`, inlineOptions))}
-            </ul>
-          );
-        }
-        return renderParagraph(block.text, key, inlineOptions, block.dir);
-      })}
+      {blocks.map((block, index) => (
+        <MarkdownBlockView
+          key={`md-block-${index}`}
+          block={block}
+          index={index}
+          tone={tone}
+          renderLink={renderLink}
+          diffAgainst={diffAgainst}
+        />
+      ))}
     </div>
   );
 };

@@ -1,7 +1,8 @@
 import { toId, fromId } from '../workflowDbValues';
 import { WorkflowDomainError, isWorkflowDomainError } from '../errors';
 import { canonicalJsonFingerprint } from '../canonicalJson';
-import { emitTraceAutoRevision } from './traceEmission';
+import { emitTraceAutoRevision, emitTracesAutoRevision } from './traceEmission';
+import { signalEngineWork } from './engineWakeSignal';
 import { readControlPlaneProvider } from '../../users/userQueryHelpers';
 import { revertRunningNodeToReadyAfterCreationFailure } from '../workflowNodeInstanceRepository';
 import { parkDeadLetterInTx } from '../workflowDeadLetterRepository';
@@ -56,6 +57,7 @@ type ResolveEdgeTargetInput = {
  * inbox correlation).
  */
 export async function resolveEdgeTarget(tx: Tx, input: ResolveEdgeTargetInput): Promise<void> {
+  signalEngineWork(tx);
   if (!input.targetIsJoin) {
     const targetUpdate = await updateRows(
       getWorkflowNodeInstanceModel(),
@@ -267,6 +269,27 @@ export async function resolveEdgeTarget(tx: Tx, input: ResolveEdgeTargetInput): 
   }
 }
 
+async function emitWaitsCancelled(
+  tx: Tx,
+  workflowInstanceId: number,
+  waits: ReadonlyArray<{ id: string; waitType: string; stateVersion: number; owningNodeInstanceId: string }>,
+  winnerReason: string,
+): Promise<void> {
+  const owningNodes = await getWorkflowNodeInstanceModel().findAll({
+    where: { id: { [Op.in]: [...new Set(waits.map((wait) => wait.owningNodeInstanceId))] } },
+    attributes: ['id', 'semanticNodeKey'],
+    raw: true,
+    transaction: tx,
+  });
+  const nodeKeyById = new Map(owningNodes.map((node) => [String(node.id), node.semanticNodeKey]));
+  await emitTracesAutoRevision(tx, workflowInstanceId, waits.map((wait) => ({
+    nodeInstanceId: fromId(wait.owningNodeInstanceId),
+    traceType: 'WAIT_CANCELLED' as const,
+    actorType: 'SYSTEM' as const,
+    corePayload: { waitId: String(wait.id), waitType: wait.waitType, priorWaitVersion: wait.stateVersion, winnerReason, owningNodeKey: nodeKeyById.get(String(wait.owningNodeInstanceId)) ?? 'UNKNOWN' },
+  })));
+}
+
 /**
  * Shared helper — cancels every `ACTIVE` `WorkflowWait` owned by one of `nodeInstanceIds` and emits
  * one `WAIT_CANCELLED` trace row per wait actually cancelled (doc 03 section 29: "wait type, prior
@@ -291,21 +314,7 @@ async function cancelActiveWaitsWithTrace(tx: Tx, workflowInstanceId: number, no
     { id: { [Op.in]: toCancel.map((w) => w.id) } },
     tx,
   );
-  for (const wait of toCancel) {
-    const owningNode = await getWorkflowNodeInstanceModel().findOne({
-      where: { id: wait.owningNodeInstanceId },
-      attributes: ['semanticNodeKey'],
-      raw: true,
-      transaction: tx,
-    });
-    await emitTraceAutoRevision(tx, {
-      workflowInstanceId,
-      nodeInstanceId: fromId(wait.owningNodeInstanceId),
-      traceType: 'WAIT_CANCELLED',
-      actorType: 'SYSTEM',
-      corePayload: { waitId: String(wait.id), waitType: wait.waitType, priorWaitVersion: wait.stateVersion, winnerReason, owningNodeKey: owningNode?.semanticNodeKey ?? 'UNKNOWN' },
-    });
-  }
+  await emitWaitsCancelled(tx, workflowInstanceId, toCancel, winnerReason);
 }
 
 /** Instance-wide sibling of `cancelActiveWaitsWithTrace` above — every remaining bulk-cancellation sweep (`applyCancelInstanceContinuation`, `applyFailInstanceContinuation`, `applyAttemptUnhandledFailureContinuation`, `cancelInstanceAndDescendantsInTx`) cancels every `ACTIVE` wait for the whole instance, not a specific node subset. */
@@ -323,21 +332,7 @@ export async function cancelAllActiveWaitsForInstanceWithTrace(tx: Tx, workflowI
     { id: { [Op.in]: toCancel.map((w) => w.id) } },
     tx,
   );
-  for (const wait of toCancel) {
-    const owningNode = await getWorkflowNodeInstanceModel().findOne({
-      where: { id: wait.owningNodeInstanceId },
-      attributes: ['semanticNodeKey'],
-      raw: true,
-      transaction: tx,
-    });
-    await emitTraceAutoRevision(tx, {
-      workflowInstanceId,
-      nodeInstanceId: fromId(wait.owningNodeInstanceId),
-      traceType: 'WAIT_CANCELLED',
-      actorType: 'SYSTEM',
-      corePayload: { waitId: String(wait.id), waitType: wait.waitType, priorWaitVersion: wait.stateVersion, winnerReason, owningNodeKey: owningNode?.semanticNodeKey ?? 'UNKNOWN' },
-    });
-  }
+  await emitWaitsCancelled(tx, workflowInstanceId, toCancel, winnerReason);
 }
 
 type SelectEdgeApplyInput = {
@@ -469,15 +464,12 @@ export async function closeActiveWorkItemsInTx(tx: Tx, workflowInstanceId: numbe
       workItemStateVersionAfter: w.stateVersion + 1,
     })), tx);
 
-  for (const w of active) {
-    await emitTraceAutoRevision(tx, {
-      workflowInstanceId,
-      nodeInstanceId: fromId(w.nodeInstanceId),
-      traceType: 'WORK_ITEM_CANCELLED',
-      actorType: 'SYSTEM',
-      corePayload: { workItemId: String(w.id), workItemType: w.workItemType, transitionType: 'CANCEL', actorType: 'SYSTEM', resultingWorkItemStateVersion: w.stateVersion + 1 },
-    });
-  }
+  await emitTracesAutoRevision(tx, workflowInstanceId, active.map((w) => ({
+    nodeInstanceId: fromId(w.nodeInstanceId),
+    traceType: 'WORK_ITEM_CANCELLED' as const,
+    actorType: 'SYSTEM' as const,
+    corePayload: { workItemId: String(w.id), workItemType: w.workItemType, transitionType: 'CANCEL', actorType: 'SYSTEM', resultingWorkItemStateVersion: w.stateVersion + 1 },
+  })));
 }
 
 /**
@@ -762,6 +754,7 @@ export async function applyStartParallelContinuation(input: ApplyStartParallelIn
       corePayload: { nodeKey: input.splitNodeKey, joinGroupKey: input.splitNodeKey, splitNodeKey: input.splitNodeKey, joinNodeKey: input.joinNodeKey },
     });
 
+    signalEngineWork(tx);
     for (const branch of input.branches) {
       const token = await createRow(
         getWorkflowBranchTokenModel(),

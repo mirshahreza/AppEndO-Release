@@ -21,9 +21,17 @@ vi.mock('../../../domain/personal-inbox/personalInboxFolder.repository', () => (
   },
 }));
 
-vi.mock('../../../domain/workflow/engine/workItemInboxService', () => ({
-  listWorkItemInbox: vi.fn(),
-}));
+vi.mock('../../../domain/workflow/engine/workItemInboxService', () => {
+  const listWorkItemInbox = vi.fn();
+  return {
+    listWorkItemInbox,
+    listActiveWorkItemInbox: async (actor: unknown) => ({
+      assigned: await listWorkItemInbox('MINE_ASSIGNED', actor),
+      claimed: await listWorkItemInbox('MINE_CLAIMED', actor),
+      claimable: await listWorkItemInbox('AVAILABLE_TO_CLAIM', actor),
+    }),
+  };
+});
 
 vi.mock('../../notifications/userNotification.service', () => ({
   listUserNotifications: vi.fn(),

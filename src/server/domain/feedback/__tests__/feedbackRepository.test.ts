@@ -205,10 +205,21 @@ describe('feedbackRepository on sqlite', () => {
       feedbackId: ticket.id, kind: 'INTERNAL', body: 'secret', authorUserId: 2n,
     });
 
-    expect(await feedbackRepository.countMessages({ feedbackId: ticket.id, kinds: ['STAFF', 'SUBMITTER'] })).toBe(2);
-    expect(await feedbackRepository.countMessages({
-      feedbackId: ticket.id, kinds: ['STAFF', 'SUBMITTER'], afterMessageId: first.id,
-    })).toBe(1);
+    const other = await createTicket();
+    await feedbackRepository.createMessage({ feedbackId: other.id, kind: 'SUBMITTER', body: 'other', authorUserId: 1n });
+    const silent = await createTicket();
+    const unread = () => feedbackRepository.countUnreadMessagesByKind([ticket.id, other.id, silent.id], 2n, ['STAFF', 'SUBMITTER']);
+    expect(Object.fromEntries(await unread())).toEqual({
+      [String(ticket.id)]: { STAFF: 1, SUBMITTER: 1 },
+      [String(other.id)]: { SUBMITTER: 1 },
+    });
+    await feedbackRepository.upsertReadCursor({ feedbackId: ticket.id, userId: 2n, lastReadMessageId: first.id });
+    // Another user's cursor does not count.
+    await feedbackRepository.upsertReadCursor({ feedbackId: other.id, userId: 1n, lastReadMessageId: 999n });
+    expect(Object.fromEntries(await unread())).toEqual({
+      [String(ticket.id)]: { STAFF: 1 },
+      [String(other.id)]: { SUBMITTER: 1 },
+    });
     expect(await feedbackRepository.findLatestMessageIdByKinds(ticket.id, ['STAFF'])).toBe(staff.id);
 
     const latest = await feedbackRepository.findLatestPublicMessages([ticket.id]);

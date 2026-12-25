@@ -89,7 +89,8 @@ export async function allocateNextTraceSequenceNumber(workflowInstanceId: number
  * concurrent CAS collision on `nextTraceSequenceNumber` inside the same transaction cannot happen;
  * `MAX_ALLOCATION_ATTEMPTS` retries remain as a defensive bound, matching the non-tx sibling.
  */
-export async function allocateNextTraceSequenceNumberInTx(tx: WorkflowTransaction, workflowInstanceId: number): Promise<number> {
+/** Allocates `count` consecutive numbers with one update and returns the first. */
+export async function allocateNextTraceSequenceNumberInTx(tx: WorkflowTransaction, workflowInstanceId: number, count = 1): Promise<number> {
   const id = toId(workflowInstanceId);
   for (let attempt = 0; attempt < MAX_ALLOCATION_ATTEMPTS; attempt += 1) {
     const current = await findRowOrThrow(getWorkflowInstanceModel(), {
@@ -100,7 +101,7 @@ export async function allocateNextTraceSequenceNumberInTx(tx: WorkflowTransactio
     const allocated = current.nextTraceSequenceNumber;
     const result = await updateRows(
       getWorkflowInstanceModel(),
-      { nextTraceSequenceNumber: incrementColumn('next_trace_sequence_number') },
+      { nextTraceSequenceNumber: incrementColumn('next_trace_sequence_number', count) },
       { id, nextTraceSequenceNumber: allocated },
       tx,
     );

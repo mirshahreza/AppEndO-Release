@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   buildLogDetailFallback,
   mapLogViewerSettings,
@@ -23,6 +23,7 @@ type LogDetailResponse = ApiMutationResponse & {
 const logsQueryKeys = {
   all: ['logs'] as const,
   list: (params: LogsListParams) => [...logsQueryKeys.all, 'list', params] as const,
+  infinite: (params: LogsListParams) => [...logsQueryKeys.all, 'infinite', params] as const,
   viewerSettings: () => [...logsQueryKeys.all, 'viewer-settings'] as const,
 };
 
@@ -138,10 +139,40 @@ export function useLogViewerSettingsQuery() {
   });
 }
 
-export function useLogsListQuery(params: LogsListParams) {
+type LogsPagePosition = { beforeId?: number; offset?: number };
+
+/**
+ * Where the next page of the endless list starts, or undefined at the end. Newest-first pages
+ * continue after the last id; any other order, and archived rows, continue by offset.
+ */
+export function nextLogsPagePosition(params: LogsListParams, pages: ReadonlyArray<{ items: LogSummaryItem[]; totalCount: number }>): LogsPagePosition | undefined {
+  const lastPage = pages[pages.length - 1];
+  const loaded = pages.reduce((sum, page) => sum + page.items.length, 0);
+  if (!lastPage?.items.length || loaded >= (pages[0]?.totalCount ?? 0)) return undefined;
+  const newestFirst = (!params.sortBy || params.sortBy === 'id') && params.sortDir !== 'asc' && !params.includeArchived;
+  const lastId = lastPage.items[lastPage.items.length - 1]?.id;
+  return newestFirst && typeof lastId === 'number' ? { beforeId: lastId } : { offset: loaded };
+}
+
+/** The endless list: each step reads only the next page. */
+export function useLogsInfiniteQuery(params: LogsListParams, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: logsQueryKeys.infinite(params),
+    queryFn: ({ pageParam, signal }) => fetchLogsList({ ...params, ...pageParam }, signal),
+    initialPageParam: {} as LogsPagePosition,
+    getNextPageParam: (_lastPage, pages) => nextLogsPagePosition(params, pages),
+    enabled,
+    staleTime: RECORDS_LIST_QUERY_OPTIONS.staleTime,
+    gcTime: RECORDS_LIST_QUERY_OPTIONS.gcTime,
+    refetchOnWindowFocus: RECORDS_LIST_QUERY_OPTIONS.refetchOnWindowFocus,
+  });
+}
+
+export function useLogsListQuery(params: LogsListParams, enabled = true) {
   return useQuery({
     queryKey: logsQueryKeys.list(params),
     queryFn: ({ signal }) => fetchLogsList(params, signal),
+    enabled,
     ...RECORDS_LIST_QUERY_OPTIONS,
   });
 }

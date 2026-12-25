@@ -21,8 +21,10 @@ import { isLoginPath, LOGIN_ACCENT_THEME } from '../shared/theme/accentThemePref
 type AccentThemeContextValue = {
   accentHex: string;
   source: AccentPaletteSource;
+  /** The last accent the user picked in this tab; null until they pick one. Only this is saved to the account. */
+  userChoice: AccentThemeState | null;
   setAccentColor: (hex: string, source: AccentPaletteSource) => void;
-  applyAccentThemeState: (state: AccentThemeState) => void;
+  applyAccentThemeState: (state: AccentThemeState) => AccentThemeState;
   applyAccentThemeVisual: (state: AccentThemeState) => void;
   resetAccentColor: () => void;
 };
@@ -43,6 +45,8 @@ export const AccentThemeProvider = ({ children }: { children: ReactNode }) => {
   const [accentHex, setAccentHex] = useState(initialAccentTheme.hex);
   const [source, setSource] = useState<AccentPaletteSource>(initialAccentTheme.source);
 
+  const [userChoice, setUserChoice] = useState<AccentThemeState | null>(null);
+
   const applyAccentThemeVisual = useCallback((state: AccentThemeState): AccentThemeState => {
     const preserveExact = state.source === 'fluent' || state.source === 'material';
     const tokens = applyAccentThemeToDocument(state.hex, preserveExact);
@@ -55,10 +59,11 @@ export const AccentThemeProvider = ({ children }: { children: ReactNode }) => {
   const applyAccentThemeState = useCallback((state: AccentThemeState) => {
     const nextState = applyAccentThemeVisual(state);
     persistAccentTheme(nextState);
+    return nextState;
   }, [applyAccentThemeVisual]);
 
   const setAccentColor = useCallback((hex: string, nextSource: AccentPaletteSource) => {
-    applyAccentThemeState({ hex, source: nextSource });
+    setUserChoice(applyAccentThemeState({ hex, source: nextSource }));
   }, [applyAccentThemeState]);
 
   const resetAccentColor = useCallback(() => {
@@ -69,12 +74,13 @@ export const AccentThemeProvider = ({ children }: { children: ReactNode }) => {
     () => ({
       accentHex,
       source,
+      userChoice,
       setAccentColor,
       applyAccentThemeState,
       applyAccentThemeVisual,
       resetAccentColor,
     }),
-    [accentHex, applyAccentThemeState, applyAccentThemeVisual, resetAccentColor, setAccentColor, source],
+    [accentHex, applyAccentThemeState, applyAccentThemeVisual, resetAccentColor, setAccentColor, source, userChoice],
   );
 
   return <AccentThemeContext.Provider value={value}>{children}</AccentThemeContext.Provider>;

@@ -66,6 +66,32 @@ const patchMssqlStringParameterTypes = (): void => {
   proto[PATCH_FLAG] = true;
 };
 
+type SequelizeParamType = { type: { name?: string }; typeOptions: Record<string, unknown>; value: unknown };
+type SequelizeMssqlQueryPrototype = {
+  getSQLTypeFromJsType: (value: unknown, types: unknown) => SequelizeParamType;
+  [PATCH_FLAG]?: boolean;
+};
+
+/** The same pin for Sequelize, which hands its bind parameters to tedious itself and never goes through `mssql.Request`. */
+const patchSequelizeStringParameterTypes = (sequelize: Sequelize): void => {
+  const dialect = (sequelize as unknown as { dialect?: { Query?: { prototype: SequelizeMssqlQueryPrototype } } }).dialect;
+  const proto = dialect?.Query?.prototype;
+  if (!proto?.getSQLTypeFromJsType || proto[PATCH_FLAG]) {
+    return;
+  }
+  const original = proto.getSQLTypeFromJsType;
+  proto.getSQLTypeFromJsType = function getSQLTypeFromJsType(value, types) {
+    const result = original.call(this, value, types);
+    // A longer string keeps no length: tedious then declares it NVARCHAR(MAX).
+    const short = value === null || (typeof value === 'string' && value.length <= 4000);
+    if (short && result.type.name === 'NVarChar') {
+      return { ...result, typeOptions: { ...result.typeOptions, length: 4000 } };
+    }
+    return result;
+  };
+  proto[PATCH_FLAG] = true;
+};
+
 type OpenJsonRewrite = {
   sql: string;
   replacements: Record<string, unknown>;
@@ -167,6 +193,7 @@ export const installMssqlPlanCacheGuards = (sequelize: Sequelize): void => {
     return;
   }
   patchMssqlStringParameterTypes();
+  patchSequelizeStringParameterTypes(sequelize);
   const host = sequelize as Sequelize & { [PATCH_FLAG]?: boolean };
   if (host[PATCH_FLAG]) {
     return;

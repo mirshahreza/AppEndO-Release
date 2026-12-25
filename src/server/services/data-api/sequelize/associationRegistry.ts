@@ -1,6 +1,6 @@
 import type { ModelCtor } from 'sequelize';
 import type { EdgeModelAssociation, EdgeModelDefinition } from '../../../../shared/api/contracts/data-api';
-import { listEdgeModels } from '../edgeModelStore';
+import { openSharedEdgeModels } from '../edgeModelStore';
 
 const associationNeighborIds = (association: EdgeModelAssociation): string[] => {
   if (association.kind === 'belongsToMany') {
@@ -93,13 +93,14 @@ export const registerModelAssociations = (
 export const loadAssociationContext = (
   rootModelId: string,
 ): { defs: EdgeModelDefinition[]; modelIds: Set<string> } => {
-  const all = listEdgeModels();
-  const root = all.find((item) => item.id === rootModelId);
+  const shared = openSharedEdgeModels();
+  const root = shared.get(rootModelId);
   if (!root) {
     return { defs: [], modelIds: new Set() };
   }
 
   const modelIds = new Set<string>([root.id]);
+  const defs = [root];
   const queue = root.associations.flatMap((item) => associationNeighborIds(item));
 
   while (queue.length > 0) {
@@ -108,14 +109,15 @@ export const loadAssociationContext = (
       continue;
     }
     modelIds.add(nextId);
-    const def = all.find((item) => item.id === nextId);
+    const def = shared.get(nextId);
     if (def) {
+      defs.push(def);
       queue.push(...def.associations.flatMap((item) => associationNeighborIds(item)));
     }
   }
 
   return {
-    defs: all.filter((item) => modelIds.has(item.id)),
+    defs: defs.sort((a, b) => shared.position(a.id) - shared.position(b.id)),
     modelIds,
   };
 };

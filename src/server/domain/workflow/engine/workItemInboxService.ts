@@ -11,8 +11,8 @@ import type { WorkItemStatus } from '../transitions';
  *
  * Repository Reality Audit / documented scope boundary: `assignmentEvidenceJson` is stored as
  * portable `TEXT` (not a native/indexable JSON column — this schema targets Postgres/MSSQL/soon
- * MySQL/SQLite portably), so bucket membership by assignee/role is filtered in application code
- * after a status-scoped DB read, not a SQL `WHERE` predicate. This is the same "broad read, filter
+ * MySQL/SQLite portably), so bucket membership by assignee/role is decided in application code;
+ * the DB read is only narrowed by status and a text match on the evidence. This is the same "broad read, filter
  * in memory" shape `dueTimerScannerService.ts`/`recoveryService.ts` already use for business logic
  * that isn't a plain indexable column. The doc 09 section 4 authorized-scope filter (excluding
  * items outside the actor's authorized scope regardless of assignment match) is NOT implemented —
@@ -48,6 +48,16 @@ function parseEvidence(workItem: WorkItemRecord): AssignmentEvidence | undefined
   return workItem.assignmentEvidenceJson ? (JSON.parse(workItem.assignmentEvidenceJson) as AssignmentEvidence) : undefined;
 }
 
+function isAssignedToUser(workItem: WorkItemRecord, actor: WorkItemInboxActor): boolean {
+  const evidence = parseEvidence(workItem);
+  return evidence?.resolvedType === 'USER' && evidence.resolvedUserId === actor.userId;
+}
+
+function isOfferedToRole(workItem: WorkItemRecord, actor: WorkItemInboxActor): boolean {
+  const evidence = parseEvidence(workItem);
+  return evidence?.resolvedType === 'ROLE' && evidence.resolvedRoleId !== undefined && actor.roles.includes(evidence.resolvedRoleId);
+}
+
 const DEFAULT_RECENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 function toInboxItem(workItem: WorkItemRecord): WorkItemInboxItem {
@@ -77,29 +87,36 @@ function applyFilters(items: WorkItemRecord[], filters?: WorkItemInboxFilters): 
   });
 }
 
+/** The three active buckets of one actor, for the personal inbox: reads the open Work Items once. */
+export async function listActiveWorkItemInbox(actor: WorkItemInboxActor): Promise<{ assigned: WorkItemInboxItem[]; claimed: WorkItemInboxItem[]; claimable: WorkItemInboxItem[] }> {
+  const [open, claimed] = await Promise.all([
+    listWorkItemsByStatuses(['OPEN'], { assignedTo: { userId: actor.userId, roles: actor.roles } }),
+    listWorkItemsByStatuses(['CLAIMED'], { claimedByUserId: actor.userId }),
+  ]);
+  return {
+    assigned: open.filter((w) => isAssignedToUser(w, actor)).map(toInboxItem),
+    claimed: claimed.map(toInboxItem),
+    claimable: open.filter((w) => isOfferedToRole(w, actor)).map(toInboxItem),
+  };
+}
+
 export async function listWorkItemInbox(bucket: WorkItemInboxBucket, actor: WorkItemInboxActor, filters?: WorkItemInboxFilters, recentWindowMs = DEFAULT_RECENT_WINDOW_MS): Promise<WorkItemInboxItem[]> {
   let candidates: WorkItemRecord[];
 
   switch (bucket) {
     case 'MINE_ASSIGNED': {
-      const open = await listWorkItemsByStatuses(['OPEN']);
-      candidates = open.filter((w) => {
-        const evidence = parseEvidence(w);
-        return evidence?.resolvedType === 'USER' && evidence.resolvedUserId === actor.userId;
-      });
+      const open = await listWorkItemsByStatuses(['OPEN'], { assignedTo: { userId: actor.userId } });
+      candidates = open.filter((w) => isAssignedToUser(w, actor));
       break;
     }
     case 'MINE_CLAIMED': {
-      const claimed = await listWorkItemsByStatuses(['CLAIMED']);
-      candidates = claimed.filter((w) => w.claimedByUserId === actor.userId);
+      candidates = await listWorkItemsByStatuses(['CLAIMED'], { claimedByUserId: actor.userId });
       break;
     }
     case 'AVAILABLE_TO_CLAIM': {
-      const open = await listWorkItemsByStatuses(['OPEN']);
-      candidates = open.filter((w) => {
-        const evidence = parseEvidence(w);
-        return evidence?.resolvedType === 'ROLE' && evidence.resolvedRoleId !== undefined && actor.roles.includes(evidence.resolvedRoleId);
-      });
+      if (actor.roles.length === 0) return [];
+      const open = await listWorkItemsByStatuses(['OPEN'], { assignedTo: { roles: actor.roles } });
+      candidates = open.filter((w) => isOfferedToRole(w, actor));
       break;
     }
     case 'MINE_RECENT': {

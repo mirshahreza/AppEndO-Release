@@ -18,9 +18,9 @@ const info: ReleaseInfoPayload = {
   commitSha: 'abcdef1234',
 };
 
-const renderPanel = (product: boolean) => render(
+const renderPanel = (product: boolean, payload = info) => render(
   <CultureProvider cultureId="us">
-    <AboutReleaseInfoPanel info={info} onOpenChangelog={() => undefined} verticalProductReleaseContext={product} />
+    <AboutReleaseInfoPanel info={payload} verticalProductReleaseContext={product} />
   </CultureProvider>,
 );
 
@@ -41,5 +41,13 @@ describe('AboutReleaseInfoPanel', () => {
     renderPanel(false);
     expect(screen.getByText('AppEndO standards')).toBeInTheDocument();
     expect(screen.getByText('abcdef12')).toBeInTheDocument();
+  });
+
+  it('shows the product package only when there is one', () => {
+    renderPanel(false);
+    expect(screen.getByText('v0.3.34')).toBeInTheDocument();
+    cleanup();
+    renderPanel(false, { ...info, verticalProductPackageVersion: '' });
+    expect(screen.queryByText('Product package')).not.toBeInTheDocument();
   });
 });

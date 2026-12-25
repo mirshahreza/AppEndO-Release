@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Loader2, RefreshCw, X } from 'lucide-react';
+import { RefreshCw, X } from 'lucide-react';
 import { useOptionalCultureT } from '../core/culture/CultureContext';
 import { getPublicPortalExtension } from '../app/platform/clientVerticalExtension';
 import { AppEndLogo } from './AppEndLogo';
@@ -16,12 +16,10 @@ import {
 import { AppButton } from '../shared/ui/AppButton';
 import { cn } from '../lib/utils';
 import { useReleaseChangelogQuery, useReleaseInfoQuery } from '../shared/api/queries/releaseInfo';
-import { AboutReleaseInfoPanel } from './about/AboutReleaseInfoPanel';
-import {
-  BORDER_DEFAULT_CLASS,
-  TEXT_MUTED_CLASS,
-  TEXT_STRONG_CLASS,
-} from '../shared/ui/neutralTones';
+import { AboutDialogFooter } from './about/AboutDialogFooter';
+import { AboutReleaseInfoPanel, AboutReleaseInfoSkeleton } from './about/AboutReleaseInfoPanel';
+import { TEXT_SECONDARY_CLASS, TEXT_STRONG_CLASS } from '../shared/ui/neutralTones';
+import { TYPE_BODY_CLASS, TYPE_PAGE_TITLE_CLASS } from '../shared/ui/typographyRoles';
 
 /** Release notes render Markdown, which brings the rich-text library; load it when they open. */
 const AboutChangelogDialog = lazy(async () => ({
@@ -83,24 +81,10 @@ export const AboutAppModal = ({
         ariaLabel={headline}
         shellOrbitBorder
         shellClassName="overflow-hidden p-0"
-        shellWidthClassName="w-[662px] max-w-[calc(100vw-32px)]"
+        shellWidthClassName="w-[480px] max-w-[calc(100vw-32px)]"
       >
-        <DialogBody gradient={false} outerClassName="!mx-0 min-h-0 flex-1 overflow-y-auto" innerClassName="!p-0">
-          <div className={`relative overflow-hidden border-b ${BORDER_DEFAULT_CLASS}`}>
-            <div
-              aria-hidden
-              className="pointer-events-none absolute -left-10 -top-10 h-28 w-28 rounded-full bg-emerald-glow-a22 blur-3xl"
-            />
-            <div
-              aria-hidden
-              className="pointer-events-none absolute -right-8 top-0 h-24 w-24 rounded-full bg-indigo-glow-a16 blur-3xl"
-            />
-            <div className="header-line-pattern relative bg-gradient-to-br from-primary-subtle/85 via-white to-white px-8 py-6">
-              <div className="flex justify-center">
-                <AppEndLogo src={brand?.logoUrl} alt={brand?.title} />
-              </div>
-            </div>
-            {/* Outside the pattern box: that box makes every direct child position: relative. */}
+        <div className="flex min-h-0 flex-1 flex-col" {...(showVerticalProductPackage ? { dir: 'rtl', lang: 'ar' } : {})}>
+          <DialogBody gradient={false} outerClassName="!mx-0 min-h-0 flex-1 overflow-y-auto" innerClassName="!p-0">
             <div className="absolute end-3 top-3 z-[2]">
               <AppButton
                 closeIcon
@@ -112,45 +96,43 @@ export const AboutAppModal = ({
                 <X className="h-4 w-4" />
               </AppButton>
             </div>
-          </div>
 
-          <div
-            className={cn('space-y-5 bg-surface-elevated p-6 sm:p-8', showVerticalProductPackage && 'text-start')}
-            dir={showVerticalProductPackage ? 'rtl' : undefined}
-            lang={showVerticalProductPackage ? 'ar' : undefined}
-          >
-            <div className="space-y-2">
-              <h3 className={`text-xl font-bold ${TEXT_STRONG_CLASS}`}>{headline}</h3>
-              <p className={`text-sm leading-relaxed whitespace-pre-wrap ${TEXT_MUTED_CLASS}`}>{body}</p>
-            </div>
-
-            {releaseInfoFailed ? (
-              <div className="flex flex-wrap items-center gap-2" role="alert">
-                <p className="text-xs font-semibold text-rose-600">{t('about.releaseInfoFailed')}</p>
-                <AppButton
-                  intent="utility"
-                  size="sm"
-                  disabled={releaseInfoQuery.isFetching}
-                  onClick={() => { void releaseInfoQuery.refetch(); }}
-                >
-                  <RefreshCw className={cn('h-3.5 w-3.5', releaseInfoQuery.isFetching && 'animate-spin')} aria-hidden />
-                  {t('errors.retry')}
-                </AppButton>
+            <div className="space-y-6 bg-gradient-to-b from-primary-subtle/60 to-transparent to-40% px-6 pb-6 pt-10 sm:px-8">
+              <div className="flex flex-col items-center text-center">
+                <AppEndLogo src={brand?.logoUrl} alt={brand?.title} />
+                <h3 className={cn('mt-6 text-balance', TYPE_PAGE_TITLE_CLASS, TEXT_STRONG_CLASS)}>{headline}</h3>
+                <p className={cn('mt-2 whitespace-pre-wrap text-pretty leading-relaxed', TYPE_BODY_CLASS, TEXT_SECONDARY_CLASS)}>{body}</p>
               </div>
-            ) : !releaseInfoQuery.data ? (
-              <p className={`flex items-center gap-2 text-sm ${TEXT_MUTED_CLASS}`} role="status">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                {t('about.release.loading')}
-              </p>
-            ) : (
-              <AboutReleaseInfoPanel
-                info={releaseInfoQuery.data}
-                verticalProductReleaseContext={showVerticalProductPackage}
-                onOpenChangelog={() => setChangelogOpen(true)}
-              />
-            )}
-          </div>
-        </DialogBody>
+
+              {releaseInfoFailed ? (
+                <div className="flex flex-wrap items-center justify-center gap-2" role="alert">
+                  <p className="text-sm text-rose-600">{t('about.releaseInfoFailed')}</p>
+                  <AppButton
+                    intent="utility"
+                    size="sm"
+                    disabled={releaseInfoQuery.isFetching}
+                    onClick={() => { void releaseInfoQuery.refetch(); }}
+                  >
+                    <RefreshCw className={cn('h-3.5 w-3.5', releaseInfoQuery.isFetching && 'animate-spin')} aria-hidden />
+                    {t('errors.retry')}
+                  </AppButton>
+                </div>
+              ) : !releaseInfoQuery.data ? (
+                <AboutReleaseInfoSkeleton />
+              ) : (
+                <AboutReleaseInfoPanel
+                  info={releaseInfoQuery.data}
+                  verticalProductReleaseContext={showVerticalProductPackage}
+                />
+              )}
+            </div>
+          </DialogBody>
+          <AboutDialogFooter
+            info={releaseInfoFailed ? undefined : releaseInfoQuery.data}
+            verticalProductReleaseContext={showVerticalProductPackage}
+            onOpenChangelog={() => setChangelogOpen(true)}
+          />
+        </div>
       </AppDialogShell>
 
       {changelogOpen ? (

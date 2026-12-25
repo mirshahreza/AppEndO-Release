@@ -5,6 +5,7 @@ import { getWorkflowInstanceById, transitionWorkflowInstanceStatus } from '../wo
 import { getNodeInstanceById, listNodeInstancesForInstance, reclaimStaleRunningNode } from '../workflowNodeInstanceRepository';
 import { getLatestAttemptForNode, listAttemptsForNode, transitionAttemptStatus } from '../workflowExecutionAttemptRepository';
 import { emitTraceAutoRevision } from './traceEmission';
+import { signalEngineWork } from './engineWakeSignal';
 import { applyCancelInstanceContinuation } from './continuationApply';
 import { dispatchClaimedNode, type DispatchResult } from './dispatchService';
 import type { WorkflowInstanceRecord, WorkflowNodeInstanceRecord, WorkflowExecutionAttemptRecord } from '../types';
@@ -44,12 +45,15 @@ export async function resumeInstance(instanceId: number, expectedStateVersion: n
   await getControlPlaneSequelize().transaction(async (tx) => {
     await emitTraceAutoRevision(tx, { workflowInstanceId: instanceId, traceType: 'INSTANCE_RESUMED', actorType: 'SYSTEM', corePayload: {} });
   });
+  signalEngineWork();
   return result;
 }
 
 /** Doc 05 section 9 / doc 06 section 18 — cancels the instance and every reachable non-terminal node/attempt. */
 export async function cancelInstance(instanceId: number, expectedStateVersion: number): Promise<void> {
   await applyCancelInstanceContinuation({ workflowInstanceId: instanceId, expectedInstanceStateVersion: expectedStateVersion });
+  // A parent waiting on this instance as its subflow goes on from the next tick.
+  signalEngineWork();
 }
 
 /**
@@ -69,6 +73,7 @@ export async function retryEligibleNodeNow(nodeInstanceId: number, expectedState
   if (result.count === 0) {
     throw new WorkflowDomainError('WF_EXEC_STALE_STATE_VERSION', 'WorkflowNodeInstance is not RETRYING at the expected version — operator retry only accelerates an already-scheduled retry.', { nodeInstanceId, expectedStateVersion });
   }
+  signalEngineWork();
   return (await getNodeInstanceById(nodeInstanceId))!;
 }
 

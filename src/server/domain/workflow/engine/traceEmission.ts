@@ -1,5 +1,5 @@
 import { fromId, toId } from '../workflowDbValues';
-import { appendTraceInTx } from '../workflowTraceRepository';
+import { appendTraceInTx, appendTracesInTx } from '../workflowTraceRepository';
 import type { WorkflowTraceType, WorkflowTracePayloadMapV1 } from '../traceTypes';
 import type { WorkflowActorType, WorkItemEscalationActorType } from '../types';
 import type { Tx } from './txTypes';
@@ -91,4 +91,18 @@ export async function emitTraceAutoRevision<T extends WorkflowTraceType>(tx: Tx,
     dataClassification: input.dataClassification,
     diagnosticPayloadJson: input.diagnosticPayloadJson,
   });
+}
+
+/** `emitTraceAutoRevision` for several traces of one instance: the same rows in the same order, but a fixed number of statements. */
+export async function emitTracesAutoRevision<T extends WorkflowTraceType>(
+  tx: Tx,
+  workflowInstanceId: number,
+  inputs: ReadonlyArray<Omit<EmitTraceAutoRevisionInput<T>, 'workflowInstanceId'>>,
+): Promise<void> {
+  if (inputs.length === 0) return;
+  const workflowRevisionId = String(await resolveWorkflowRevisionIdInTx(tx, workflowInstanceId));
+  await appendTracesInTx(tx, workflowInstanceId, inputs.map(({ corePayload, ...input }) => ({
+    ...input,
+    coreEvidenceJson: JSON.stringify({ ...corePayload, workflowRevisionId }),
+  })));
 }

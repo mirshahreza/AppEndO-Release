@@ -12,7 +12,7 @@ export type LogDbPersistenceSettings = DbBatchSettings & {
 
 export const DEFAULT_DB_BATCH_SETTINGS: Required<DbBatchSettings> = {
   batchSize: 50,
-  flushIntervalMs: 100,
+  flushIntervalMs: 1000,
   maxQueueSize: 5000,
 };
 

@@ -20,6 +20,14 @@ type EdgeSequelizeInflight = {
 
 const sequelizeInflight = new Map<string, EdgeSequelizeInflight>();
 
+type ModelGraph = { defs: EdgeModelDefinition[]; models: Map<string, ModelCtor<Model>> };
+
+/**
+ * Built model graphs per connection. A graph is used again only for the very same definition objects:
+ * the store hands out a new object when a model file changes, so an edited model is rebuilt.
+ */
+const modelGraphs = new WeakMap<Sequelize, Map<string, ModelGraph>>();
+
 export const listOpenEdgeSequelize = (): Sequelize[] => [...sequelizeCache.values()];
 
 export class EdgeSequelizeFactory {
@@ -116,6 +124,24 @@ export class EdgeSequelizeFactory {
   }
 
   buildModelGraph(defs: EdgeModelDefinition[]): Map<string, ModelCtor<Model>> {
+    const sequelize = sequelizeCache.get(defs[0]?.dataSourceId ?? '');
+    const sameConnection = sequelize && defs.every((def) => sequelizeCache.get(def.dataSourceId) === sequelize);
+    if (!sameConnection) return this.createModelGraph(defs);
+
+    let graphs = modelGraphs.get(sequelize);
+    if (!graphs) {
+      graphs = new Map();
+      modelGraphs.set(sequelize, graphs);
+    }
+    const key = defs.map((def) => def.id).join('|');
+    const cached = graphs.get(key);
+    if (cached && cached.defs.every((def, index) => def === defs[index])) return cached.models;
+    const models = this.createModelGraph(defs);
+    graphs.set(key, { defs: [...defs], models });
+    return models;
+  }
+
+  private createModelGraph(defs: EdgeModelDefinition[]): Map<string, ModelCtor<Model>> {
     const models = new Map<string, ModelCtor<Model>>();
     for (const def of defs) {
       models.set(def.id, this.buildModel(def));

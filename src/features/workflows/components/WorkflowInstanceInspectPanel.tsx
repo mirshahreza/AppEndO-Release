@@ -67,7 +67,7 @@ export const WorkflowInstanceInspectPanel: React.FC<{
   useEffect(() => {
     if (!isLiveInstance) return;
     const intervalId = setInterval(() => {
-      void load();
+      if (!document.hidden) void load();
     }, 1500);
     return () => clearInterval(intervalId);
   }, [isLiveInstance, load]);

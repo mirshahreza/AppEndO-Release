@@ -3,7 +3,7 @@ import type { ManagedFunctionExecutionRecord } from '../services/server-function
 import { DataApiExecutor } from '../services/data-api/dataApiExecutor';
 import { isHttpError } from '../errors/HttpError';
 import type { StoredDataSource } from '../db/dataSourcesStore';
-import { getEdgeApiDefinitionById } from '../services/data-api/edgeApiStore';
+import { getSharedEdgeApiDefinitionById } from '../services/data-api/edgeApiStore';
 import {
   finalizeDataApiRuntime,
   prepareDataApiRuntime,
@@ -64,7 +64,7 @@ export const createDataApiExecutorRunner = (
       return;
     }
 
-    const definition = getEdgeApiDefinitionById(definitionId);
+    const definition = getSharedEdgeApiDefinitionById(definitionId);
     if (!definition) {
       res.status(500).json({
         success: false,

@@ -120,7 +120,7 @@ describe('AboutAppModal portal brand', () => {
     );
 
     expect(await screen.findByText('private-vertical/v0.0.26')).toBeInTheDocument();
-    expect(screen.getByText('Version details')).toBeInTheDocument();
+    expect(screen.getByLabelText('Version details')).toBeInTheDocument();
     expect(screen.getByText('v0.3.34')).toHaveAttribute('dir', 'ltr');
   });
 

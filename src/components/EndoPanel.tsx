@@ -19,7 +19,7 @@ import {
     X
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCultureT, useOptionalCulture } from '../core/culture/CultureContext';
 import { useBuilderAreaOpen } from '../shared/hooks/useBuilderAreaOpen';
@@ -217,9 +217,9 @@ import {
     ChatHistoryDeleteConfirmModal,
     ChatHistoryPanel,
 } from './endo-panel/ChatHistoryPanel';
-import {
-    ChatMessageRow,
-} from './endo-panel/ChatMessageRow';
+import { ChatMessageRow } from './endo-panel/ChatMessageRow';
+import { EndoPanelMessageRow, type EndoPanelRowActions } from './endo-panel/EndoPanelMessageRow';
+import { createTextDeltaBuffer } from './endo-panel/textDeltaBuffer';
 import { useEndoPanelLayout } from './endo-panel/useEndoPanelLayout';
 import { principalMayUseRawData } from '../shared/api/contracts/ai/rawDataAccess';
 ChatMessageRow.displayName = 'ChatMessageRow';
@@ -459,10 +459,16 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
     () => estimateCurrentTokens(messages, input, pendingAttachments),
     [messages, input, pendingAttachments],
   );
-  const chatImageGallery = useMemo(
-    () => collectChatImageGallery(messages),
-    [messages],
-  );
+  const chatImageGalleryRef = useRef<ReturnType<typeof collectChatImageGallery>>([]);
+  const chatImageGallery = useMemo(() => {
+    // The same images keep the same list: every message row receives it.
+    const next = collectChatImageGallery(messages);
+    const current = chatImageGalleryRef.current;
+    const same = next.length === current.length
+      && next.every((item, index) => item.src === current[index]!.src && item.alt === current[index]!.alt);
+    if (!same) chatImageGalleryRef.current = next;
+    return chatImageGalleryRef.current;
+  }, [messages]);
   useEffect(() => {
     activeSessionIdRef.current = activeSessionId;
   }, [activeSessionId]);
@@ -1386,6 +1392,17 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
 
     let finalMessages = newMessages;
     let responseText = '';
+    const textDeltas = createTextDeltaBuffer((text) => {
+      applyPinnedTurnUpdate(messagesRef, setMessages, userMessageIndex, userTurnSnapshot, (prefix) => (
+        updateTurnAssistantMessage(prefix, (last) => ({
+          ...last,
+          // Without a thinking line the steps keep their identity, so the text already shown does not render again.
+          ...(useAgentStream && last.agentThinking ? { toolSteps: archiveAgentThinkingIntoSteps(last.toolSteps, last.agentThinking) } : {}),
+          agentThinking: undefined,
+          content: (last.content || '') + text,
+        }))
+      ));
+    });
 
     const finalizeTurnMessages = (turnMessages: ChatMessage[]) => (
       enrichAskModeAssistantWithAgentSuggestion(turnMessages, {
@@ -1453,6 +1470,12 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
           {
             signal: turnAbort.signal,
             onEvent: (event) => {
+              if (event.type === 'text_delta') {
+                responseText += event.text;
+                textDeltas.push(event.text);
+                return;
+              }
+              textDeltas.flush();
               if (event.type === 'run_started') {
                 agentRunIdRef.current = event.runId;
               } else if (event.type === 'turn_profile') {
@@ -1699,16 +1722,6 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                 setAgentMcpWarnings((current) => (
                   current.includes(warningText) ? current : [...current, warningText]
                 ));
-              } else if (event.type === 'text_delta') {
-                responseText += event.text;
-                applyPinnedTurnUpdate(messagesRef, setMessages, userMessageIndex, userTurnSnapshot, (prefix) => (
-                  updateTurnAssistantMessage(prefix, (last) => ({
-                    ...last,
-                    toolSteps: archiveAgentThinkingIntoSteps(last.toolSteps, last.agentThinking),
-                    agentThinking: undefined,
-                    content: (last.content || '') + event.text,
-                  }))
-                ));
               } else if (event.type === 'done') {
                 turnTelemetry = {
                   tokensEstimate: event.tokensEstimate,
@@ -1734,6 +1747,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
           },
         );
 
+        textDeltas.flush();
         responseText = result.text || responseText;
         const liveAssistant = messagesRef.current[userMessageIndex + 1];
         const liveToolSteps = liveAssistant?.role === 'assistant'
@@ -1780,16 +1794,11 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
           {
             onDelta: (delta) => {
               responseText += delta;
-              applyPinnedTurnUpdate(messagesRef, setMessages, userMessageIndex, userTurnSnapshot, (prefix) => (
-                updateTurnAssistantMessage(prefix, (last) => ({
-                  ...last,
-                  content: responseText,
-                  agentThinking: undefined,
-                }))
-              ));
+              textDeltas.push(delta);
             },
           },
         );
+        textDeltas.flush();
         responseText = result.text || responseText;
         finalMessages = finalizeTurnMessages([...newMessages, { role: 'assistant', content: responseText }]);
         const persistedMessages = commitPinnedTurnToRef(
@@ -1856,6 +1865,7 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
       }
     } catch (error: unknown) {
       // #31 — a turn the user stopped keeps what it produced and is marked stopped, not failed.
+      textDeltas.flush();
       const stopped = turnAbort.signal.aborted;
       const message = error instanceof Error ? error.message : 'Request failed.';
       const turnEnd: Pick<ChatMessage, 'connectionError' | 'stoppedByUser'> = stopped
@@ -2445,6 +2455,45 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
     }
   }, [activeModelId, messages, persistChatSession]);
 
+  // The rows get one unchanging object; each call goes to the handlers of the latest render.
+  const rowHandlersRef = useRef<EndoPanelRowActions | null>(null);
+  useLayoutEffect(() => {
+    rowHandlersRef.current = {
+      onEdit: handleEditMessage,
+      onConfirmAction: setChatEditConfirm,
+      onVibeConfirm: (messageIndex) => {
+        const message = messages[messageIndex];
+        if (message?.vibeProposal) void handleVibeApply(message.vibeProposal, { messageIndex, engineeringRouting: message.engineeringRouting });
+      },
+      onVibeReject: (messageIndex, reasonTag) => {
+        const proposal = messages[messageIndex]?.vibeProposal;
+        if (proposal) handleVibeReject(proposal, reasonTag);
+      },
+      onRevertProposalZone: handleRevertProposalZone,
+      onDesignerHandoff: handleDesignerHandoff,
+      onApproveSemanticPlan: (bindingId, messageIndex) => { void handleSemanticPlanApproval(bindingId, messageIndex); },
+      onRepairRevisionExecute: (messageIndex) => { void handleRepairRevisionExecute(messageIndex); },
+      onContinueAgentTurn: handleContinueAgentTurn,
+      onClarifyingReply: handleClarifyingReply,
+      onOpenFormOffer: handleOpenFormOffer,
+      onStartGrantedTask: handleStartGrantedTask,
+    };
+  });
+  const rowActions = useMemo<EndoPanelRowActions>(() => ({
+    onEdit: (...args) => rowHandlersRef.current?.onEdit(...args),
+    onConfirmAction: (...args) => rowHandlersRef.current?.onConfirmAction(...args),
+    onVibeConfirm: (...args) => rowHandlersRef.current?.onVibeConfirm(...args),
+    onVibeReject: (...args) => rowHandlersRef.current?.onVibeReject(...args),
+    onRevertProposalZone: (...args) => rowHandlersRef.current?.onRevertProposalZone(...args),
+    onDesignerHandoff: (...args) => rowHandlersRef.current?.onDesignerHandoff(...args),
+    onApproveSemanticPlan: (...args) => rowHandlersRef.current?.onApproveSemanticPlan(...args),
+    onRepairRevisionExecute: (...args) => rowHandlersRef.current?.onRepairRevisionExecute(...args),
+    onContinueAgentTurn: () => rowHandlersRef.current?.onContinueAgentTurn(),
+    onClarifyingReply: (...args) => rowHandlersRef.current?.onClarifyingReply(...args),
+    onOpenFormOffer: (...args) => rowHandlersRef.current?.onOpenFormOffer(...args),
+    onStartGrantedTask: async (...args) => { await rowHandlersRef.current?.onStartGrantedTask(...args); },
+  }), []);
+
   return (
     <EndoDisplayNameContext.Provider value={endoDisplayName}>
     <AnimatePresence>
@@ -2901,47 +2950,26 @@ export const EndoPanel = ({ isOpen, onClose, pageContext }: EndoPanelProps) => {
                 className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto p-4 relative pointer-events-auto select-text', AI_PANEL_BODY_SURFACE_CLASS)}
                 renderMessage={(idx) => {
                   const msg = messages[idx];
+                  const tokenUsage = msg.role === 'assistant' && !(idx === messages.length - 1 && isProcessing)
+                    ? (msg.tokenUsage ?? estimateAssistantTurnTokenUsage(messages, idx))
+                    : null;
                   return (
-                    <ChatMessageRow
+                    <EndoPanelMessageRow
                       key={`msg-${idx}-${msg.role}-${msg.attachments?.map((attachment) => attachment.fileId).join(',') ?? ''}`}
                       message={msg}
                       messageIndex={idx}
                       isLastMessage={idx === messages.length - 1}
                       isProcessing={isProcessing}
                       galleryImages={chatImageGallery}
-                      turnTokenUsage={
-                        msg.role === 'assistant' && !(idx === messages.length - 1 && isProcessing)
-                          ? (msg.tokenUsage ?? estimateAssistantTurnTokenUsage(messages, idx))
-                          : null
-                      }
-                      turnTelemetry={msg.role === 'assistant' ? msg.turnTelemetry : undefined}
+                      inputTokens={tokenUsage?.inputTokens}
+                      outputTokens={tokenUsage?.outputTokens}
                       userAvatar={userAvatar}
-                      onEdit={handleEditMessage}
-                      onConfirmAction={setChatEditConfirm}
-                      onVibeConfirm={msg.vibeProposal && !msg.vibeApplied
-                        ? () => { void handleVibeApply(msg.vibeProposal!, { messageIndex: idx, engineeringRouting: msg.engineeringRouting }); }
-                        : undefined}
-                      onVibeReject={msg.vibeProposal
-                        ? (reasonTag) => { handleVibeReject(msg.vibeProposal!, reasonTag); }
-                        : undefined}
-                      onRevertProposalZone={msg.vibeProposal
-                        ? (changeSetId, zone) => { handleRevertProposalZone(idx, changeSetId, zone); }
-                        : undefined}
-                      onDesignerHandoff={clientComponentsOpen ? handleDesignerHandoff : undefined}
-                      onApproveSemanticPlan={(bindingId, messageIndex) => {
-                        void handleSemanticPlanApproval(bindingId, messageIndex);
-                      }}
-                      onRepairRevisionExecute={(messageIndex) => {
-                        void handleRepairRevisionExecute(messageIndex);
-                      }}
+                      canHandOffToDesigner={clientComponentsOpen}
+                      actions={rowActions}
                       vibeApplyBusy={vibeApplyBusy}
                       vibeApplyingProposalId={vibeApplyingProposalId}
                       planApprovalBusy={planApprovalBusy}
                       repairExecuteBusy={repairExecuteBusy}
-                      onContinueAgentTurn={handleContinueAgentTurn}
-                      onClarifyingReply={handleClarifyingReply}
-                      onOpenFormOffer={handleOpenFormOffer}
-                      onStartGrantedTask={handleStartGrantedTask}
                       verifiedQueryQuestion={
                         mayVerifyQueries && msg.role === 'assistant' && messages[idx - 1]?.role === 'user'
                           ? sanitizeUserMessageForUi({ role: 'user', content: messages[idx - 1]!.content }).content

@@ -23,6 +23,7 @@ import {
   updateChatSession,
 } from '../../domain/ai/chatHistoryRepository';
 import {
+  clampAgentCapabilityScope,
   clampSessionAgentCapabilityScope,
   resolveDefaultAgentCapabilityScope,
   resolveEffectiveMcpAccessForUser,
@@ -59,18 +60,6 @@ const clampSessionDetailForUser = async (
   ),
 });
 
-const clampSessionSummaryForActor = async (
-  session: AiChatSessionSummary,
-  actor: ActorContext,
-): Promise<AiChatSessionSummary> => ({
-  ...session,
-  agentCapabilityScope: await clampSessionAgentCapabilityScope(
-    actor.userId,
-    session.agentCapabilityScope,
-    { fallbackRole: actor.role, ...resolveMcpAccessOptions() },
-  ),
-});
-
 const resolveInitialAgentCapabilityScope = async (
   actor: ActorContext,
   requested?: AiAgentCapabilityScope,
@@ -102,7 +91,9 @@ export class AiChatHistoryService {
     }
 
     const items = await listChatSessionsForUser(userId);
-    const clamped = await Promise.all(items.map((item) => clampSessionSummaryForActor(item, actor)));
+    if (items.length === 0) return { body: { success: true as const, items } };
+    const access = await resolveEffectiveMcpAccessForUser(actor.userId, { fallbackRole: actor.role, ...resolveMcpAccessOptions() });
+    const clamped = items.map((item) => ({ ...item, agentCapabilityScope: clampAgentCapabilityScope(item.agentCapabilityScope, access) }));
     return { body: { success: true as const, items: clamped } };
   }
 

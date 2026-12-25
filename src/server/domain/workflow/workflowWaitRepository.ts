@@ -111,10 +111,14 @@ export async function getWaitByChildInstance(childInstanceId: number): Promise<W
   return row ? mapWorkflowWaitRecord(row) : undefined;
 }
 
-/** Subflow Continuation Scanner source query (doc 05 section 31, doc 06 section 10) — every ACTIVE SUBFLOW wait, global like the Due Timer Scanner. */
-export async function listActiveSubflowWaits(): Promise<WorkflowWaitRecord[]> {
+/** Subflow Continuation Scanner source query (doc 05 section 31, doc 06 section 10) — every ACTIVE SUBFLOW wait whose child instance has ended, global like the Due Timer Scanner. */
+export async function listEndedSubflowWaits(): Promise<WorkflowWaitRecord[]> {
   const rows = await getWorkflowWaitModel().findAll({
-    where: { status: 'ACTIVE', waitType: 'SUBFLOW' },
+    where: {
+      status: 'ACTIVE',
+      waitType: 'SUBFLOW',
+      childInstanceId: { [Op.in]: literal("(SELECT id FROM base_workflow_instances WHERE status IN ('SUCCEEDED', 'FAILED', 'CANCELLED'))") },
+    },
     order: [
       ['createdAt', 'ASC'],
       ['id', 'ASC'],
@@ -161,6 +165,32 @@ export async function listExpiredEventTimeoutWaits(now: Date): Promise<WorkflowW
     raw: true,
   });
   return rows.map(mapWorkflowWaitRecord);
+}
+
+/**
+ * When the next timer or event timeout falls due; null when none is planned. Overdue waits are left
+ * out: the scanners take those on every tick, and the ones of a SUSPENDED instance stay overdue.
+ */
+export async function findNextWaitDueAt(now = new Date()): Promise<Date | null> {
+  const waits = getWorkflowWaitModel();
+  const [timer, eventTimeout] = await Promise.all([
+    waits.findOne({
+      where: { status: 'ACTIVE', waitType: 'TIMER', dueAt: { [Op.gt]: now } },
+      attributes: ['dueAt'],
+      order: [['dueAt', 'ASC']],
+      raw: true,
+    }),
+    waits.findOne({
+      where: { status: 'ACTIVE', waitType: 'EVENT', timeoutAt: { [Op.gt]: now } },
+      attributes: ['timeoutAt'],
+      order: [['timeoutAt', 'ASC']],
+      raw: true,
+    }),
+  ]);
+  const times = [timer?.dueAt, eventTimeout?.timeoutAt]
+    .filter((value): value is Date => value != null)
+    .map((value) => new Date(value).getTime());
+  return times.length > 0 ? new Date(Math.min(...times)) : null;
 }
 
 /** Event correlator candidate query (doc 06 section 9, doc 11 section 8) — every ACTIVE EVENT wait matching `(eventName, correlationValueHash)`, owned by a RUNNING instance, ordered deterministically by creation time then ID ("one event satisfies at most one deterministically ordered wait"). */

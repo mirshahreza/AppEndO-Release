@@ -709,7 +709,7 @@ export const CrudSet: React.FC<CrudSetProps> = ({
     if (!autoRefreshOn || !crudSetAutoRefreshEnabled(spec) || !onRefresh) {
       return undefined;
     }
-    const timer = window.setInterval(() => onRefresh(), crudSetAutoRefreshSeconds(spec) * 1000);
+    const timer = window.setInterval(() => { if (!document.hidden) onRefresh(); }, crudSetAutoRefreshSeconds(spec) * 1000);
     return () => window.clearInterval(timer);
   }, [autoRefreshOn, onRefresh, spec.autoRefresh?.enabled, spec.autoRefresh?.seconds, spec.refresh]);
 

@@ -295,7 +295,7 @@ import {
 } from './designerDataExport';
 import { DesignerRuntimeToolbarFieldFiltersModeToggle } from './DesignerRuntimeCatalogGridPrimitives';
 import type { DesignerBindingDefinitions, DesignerDocument, DesignerNode } from './types';
-import { mergeClassNames, readBoolean, readString, wrapDesignerChildSlot } from './runtimeShared';
+import { mergeClassNames, readBoolean, readString, resolveRuntimeNodeClassName, wrapDesignerChildSlot } from './runtimeShared';
 import type { RuntimeRenderMode, RuntimeRenderOptions } from './runtimeTypes';
 
 /** Legacy auto-table card chrome — must not wrap page toolbar (Users / Records parity). */
@@ -1025,6 +1025,31 @@ export const resolveComposedToolbarFieldFiltersModeToggle = (
     }
   }
   return null;
+};
+
+const DISPLAY_AT_VARIANT_PATTERN = /:!?(?:block|flex|grid|contents|table|flow-root|inline(?:-\w+)?)!?$/;
+
+/**
+ * Pages may keep a permanently hidden node inside the grid (for example a field-filter toggle that
+ * the toolbar already shows). Such a node must not reserve the children row's bottom margin.
+ */
+export const gridHasVisibleChildNode = (
+  gridNode: DesignerNode,
+  document: DesignerDocument | undefined,
+): boolean => {
+  const childIds = gridNode.children ?? [];
+  if (!document?.nodes || childIds.length === 0) {
+    return true;
+  }
+  return childIds.some((childId) => {
+    const child = document.nodes[childId];
+    if (!child) {
+      return true;
+    }
+    const tokens = resolveRuntimeNodeClassName(child).split(/\s+/);
+    return !tokens.some((token) => token === 'hidden' || token === '!hidden' || token === 'hidden!')
+      || tokens.some((token) => DISPLAY_AT_VARIANT_PATTERN.test(token));
+  });
 };
 
 /**
@@ -2927,6 +2952,9 @@ export const DesignerRuntimeAppTableGrid: React.FC<DesignerRuntimeAppTableGridPr
     && options.mode !== 'design'
     && keyedRows.length >= GRID_VIRTUALIZE_ROW_THRESHOLD;
   const hasChildren = React.Children.count(options.children) > 0;
+  const childrenRowClassName = options.mode === 'design' || gridHasVisibleChildNode(node, previewDocument)
+    ? 'mb-2 shrink-0 empty:hidden'
+    : 'shrink-0 empty:hidden';
 
   const applyImageFixFilters = React.useCallback((filters: VerticalMemberImageFixListFilterState) => {
     const patches = {
@@ -3228,7 +3256,7 @@ export const DesignerRuntimeAppTableGrid: React.FC<DesignerRuntimeAppTableGridPr
       data-designer-component={APP_TABLE_GRID_PALETTE_ITEM_ID}
     >
       {hasChildren ? (
-        <div className="mb-2 shrink-0 empty:hidden">
+        <div className={childrenRowClassName}>
           {wrapDesignerChildSlot(options.children, options.mode)}
         </div>
       ) : null}
@@ -3261,7 +3289,7 @@ export const DesignerRuntimeAppTableGrid: React.FC<DesignerRuntimeAppTableGridPr
         style={shellStyle}
       >
         {hasChildren ? (
-          <div className="mb-2 shrink-0 empty:hidden">
+          <div className={childrenRowClassName}>
             {wrapDesignerChildSlot(options.children, options.mode)}
           </div>
         ) : null}

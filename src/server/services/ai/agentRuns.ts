@@ -225,7 +225,7 @@ const openRunHandle = async (
   // Heartbeat: shows the run is alive, and picks up a Stop (the user's or an admin's) from another process.
   const heartbeat = setInterval(() => {
     void (async () => {
-      const row = await runModel().findOne({ where: { runKey: runId } });
+      const row = await runModel().findOne({ where: { runKey: runId }, attributes: ['cancelRequestedAt'] });
       if (row?.cancelRequestedAt) live.controller.abort();
       else if (stopThatHolds(await readActiveAgentStops(), live.work)) stopLiveRun(live);
       await runModel().update({ heartbeatAt: new Date() }, { where: { runKey: runId } });

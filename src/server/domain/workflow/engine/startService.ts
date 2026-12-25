@@ -5,6 +5,7 @@ import { getWorkflowRevisionById } from '../workflowRevisionRepository';
 import { getWorkflowDefinitionById } from '../workflowDefinitionRepository';
 import { getWorkflowInstanceById } from '../workflowInstanceRepository';
 import { listNodeInstancesForInstance } from '../workflowNodeInstanceRepository';
+import { signalEngineWork } from './engineWakeSignal';
 import { emitTraceAutoRevision } from './traceEmission';
 import type { Tx } from './continuationApply';
 import type { WorkflowModel, JsonValue } from '../awm/types';
@@ -148,6 +149,7 @@ export async function startWorkflowInstanceInTx(
   if (targetUpdate.count !== 1) {
     throw new WorkflowDomainError('WF_EXEC_ENGINE_INVARIANT', 'Failed to ready the start-target node occurrence during atomic Start.', { targetNodeKey });
   }
+  signalEngineWork(tx);
   await emitTraceAutoRevision(tx, {
     workflowInstanceId: instanceId,
     traceType: 'NODE_READY',
@@ -202,7 +204,5 @@ export async function startWorkflowInstance(input: StartWorkflowInstanceInput): 
 
   const instance = (await getWorkflowInstanceById(instanceId))!;
   const nodeInstances = await listNodeInstancesForInstance(instanceId);
-  const { wakeWorkflowEngineWorker } = await import('./workflowEngineWorker');
-  wakeWorkflowEngineWorker();
   return { instance, nodeInstances };
 }

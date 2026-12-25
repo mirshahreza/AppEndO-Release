@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../../contexts/AuthContext';
 import { feedbackApi } from '../../../shared/feedback/feedbackApi';
 import type { FeedbackInboxBucket, FeedbackTicketDto } from '../../../shared/api/contracts/feedback/types';
 import { useFeedbackPolicy } from '../../../shared/feedback/useFeedbackPolicy';
+import { useVisibilityAwareRefetchInterval } from '../../../shared/lib/useDocumentVisibility';
+
+const FEEDBACK_WIDGET_POLL_MS = 60_000;
+const FEEDBACK_WIDGET_PREVIEW_LIMIT = 5;
 
 type DashboardFeedbackRow = {
   item: FeedbackTicketDto;
   inMine: boolean;
   inInbox: boolean;
 };
+
+const EMPTY_ROWS: DashboardFeedbackRow[] = [];
 
 const mergeDashboardFeedbackRows = (
   mine: FeedbackTicketDto[],
@@ -40,63 +47,34 @@ const mergeDashboardFeedbackRows = (
   );
 };
 
+/** Shared by the widget and the dashboard's empty-widget check: one request and one timer for both. */
 export function useFeedbackDashboardWidget() {
   const { showOnDashboard } = useFeedbackPolicy();
   const { currentUser } = useAuth();
-  const previewLimit = 5;
+  const pollInterval = useVisibilityAwareRefetchInterval(FEEDBACK_WIDGET_POLL_MS);
 
   const isAdmin = Boolean(currentUser?.roles?.includes('ADMIN') || currentUser?.role === 'ADMIN');
+  const staffInboxBucket: FeedbackInboxBucket | null = currentUser
+    ? (isAdmin ? 'UNASSIGNED' : 'ASSIGNED_TO_ME')
+    : null;
 
-  const [rows, setRows] = useState<DashboardFeedbackRow[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isError, setIsError] = useState(false);
-
-  const staffInboxBucket = useMemo((): FeedbackInboxBucket | null => {
-    if (!currentUser) return null;
-    if (isAdmin) return 'UNASSIGNED';
-    return 'ASSIGNED_TO_ME';
-  }, [currentUser, isAdmin]);
-
-  const load = useCallback(async (options?: { background?: boolean }) => {
-    if (!showOnDashboard) {
-      setRows([]);
-      return;
-    }
-    if (!options?.background) {
-      setIsLoading(true);
-    }
-    setIsError(false);
-    try {
-      const minePromise = feedbackApi.listMine({ page: 1, pageSize: previewLimit });
-      const inboxPromise = staffInboxBucket
-        ? feedbackApi.listInbox(staffInboxBucket, previewLimit).catch(() => ({ items: [], total: 0 }))
-        : Promise.resolve({ items: [], total: 0 });
-      const [mineResult, inboxResult] = await Promise.all([minePromise, inboxPromise]);
-      setRows(mergeDashboardFeedbackRows(mineResult.items, inboxResult.items));
-    } catch {
-      setIsError(true);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [previewLimit, showOnDashboard, staffInboxBucket]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  useEffect(() => {
-    const onFocus = () => {
-      void load({ background: true });
-    };
-    const intervalId = window.setInterval(() => {
-      void load({ background: true });
-    }, 60_000);
-    window.addEventListener('focus', onFocus);
-    return () => {
-      window.removeEventListener('focus', onFocus);
-      window.clearInterval(intervalId);
-    };
-  }, [load]);
+  const query = useQuery({
+    queryKey: ['dashboard', 'feedback', currentUser?.id ?? null, staffInboxBucket],
+    queryFn: async () => {
+      const [mine, inbox] = await Promise.all([
+        feedbackApi.listMine({ page: 1, pageSize: FEEDBACK_WIDGET_PREVIEW_LIMIT }),
+        staffInboxBucket
+          ? feedbackApi.listInbox(staffInboxBucket, { limit: FEEDBACK_WIDGET_PREVIEW_LIMIT }).catch(() => ({ items: [] }))
+          : { items: [] },
+      ]);
+      return mergeDashboardFeedbackRows(mine.items, inbox.items);
+    },
+    enabled: showOnDashboard,
+    staleTime: 20_000,
+    refetchInterval: pollInterval,
+    refetchOnWindowFocus: true,
+  });
+  const rows = showOnDashboard ? query.data ?? EMPTY_ROWS : EMPTY_ROWS;
 
   const attentionCount = useMemo(
     () => rows.reduce((sum, row) => {
@@ -114,9 +92,8 @@ export function useFeedbackDashboardWidget() {
   return {
     rows,
     attentionCount,
-    isLoading,
-    isError,
+    isLoading: query.isLoading,
+    isError: query.isError,
     enabled: showOnDashboard,
-    refresh: load,
   };
 }

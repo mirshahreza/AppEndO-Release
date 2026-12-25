@@ -7,12 +7,12 @@ import type {
   PivotSpec,
 } from '../../../shared/api/contracts/data-api';
 import type { StoredDataSource } from '../../db/dataSourcesStore';
-import { getEdgeApiDefinitionById } from './edgeApiStore';
+import { getSharedEdgeApiDefinitionById } from './edgeApiStore';
 import {
   applyBinaryPreviewToRows,
   extendAttributesForBinaryPreview,
 } from './dataApiBinaryPreview';
-import { getEdgeModelById, listEdgeModels } from './edgeModelStore';
+import { getSharedEdgeModelById, listEdgeModels } from './edgeModelStore';
 import {
   buildIncludeOptionsFromOperation,
   buildQueryAttributes,
@@ -277,7 +277,7 @@ export class DataApiExecutor {
   }
 
   private resolveDefinitionRecord(definitionId: string, skipPublishCheck = false): EdgeApiDefinition {
-    const definition = getEdgeApiDefinitionById(definitionId);
+    const definition = getSharedEdgeApiDefinitionById(definitionId);
     if (!definition) {
       throw new Error('Data API definition was not found.');
     }
@@ -294,7 +294,7 @@ export class DataApiExecutor {
     skipPublishCheck = false,
   ): { definition: EdgeApiDefinition; model: EdgeModelDefinition; operation: EdgeApiOperation } {
     const definition = this.resolveDefinitionRecord(definitionId, skipPublishCheck);
-    const model = getEdgeModelById(definition.edgeModelId);
+    const model = getSharedEdgeModelById(definition.edgeModelId);
     if (!model) {
       throw new Error('Edge model for Data API was not found.');
     }
@@ -341,7 +341,7 @@ export class DataApiExecutor {
       context.edgeApiDefinitionId,
       context.skipPublishCheck,
     );
-    const model = getEdgeModelById(definition.edgeModelId);
+    const model = getSharedEdgeModelById(definition.edgeModelId);
     if (!model) {
       throw new Error('Edge model for Data API was not found.');
     }
@@ -503,7 +503,7 @@ export class DataApiExecutor {
           if (modelGraph.has(modelId)) {
             return modelGraph.get(modelId);
           }
-          const targetDef = getEdgeModelById(modelId);
+          const targetDef = getSharedEdgeModelById(modelId);
           if (!targetDef || targetDef.dataSourceId !== model.dataSourceId) {
             return undefined;
           }

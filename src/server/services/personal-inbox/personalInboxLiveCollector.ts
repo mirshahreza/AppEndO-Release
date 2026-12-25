@@ -1,9 +1,10 @@
 import type { AuthRequestContext } from '../../middleware/auth.middleware';
-import { listWorkItemInbox } from '../../domain/workflow/engine/workItemInboxService';
+import { listActiveWorkItemInbox } from '../../domain/workflow/engine/workItemInboxService';
 import { listUserNotifications } from '../notifications/userNotification.service';
 import type { PersonalInboxItem } from '../../../shared/api/contracts/personal-inbox/types';
 import { studioRouteRemainderFromHref } from '../../../shared/lib/studioRelativeHref';
-import type { FeedbackService } from '../feedback/feedback.service';
+import { FeedbackServiceError, type FeedbackService } from '../feedback/feedback.service';
+import { logger } from '../../../core/logging/Logger';
 import type { FeedbackTicketDto } from '../../../shared/api/contracts/feedback/types';
 import { buildPersonalInboxFeedbackFocusHref } from '../../../shared/lib/personalInboxFeedbackDeepLink';
 import { filterPersonalInboxItemsForFolderScope } from './personalInboxItemActions.service';
@@ -175,10 +176,8 @@ export async function collectPersonalInboxItemsUnfiltered(
   const actor = { userId: auth.userId, roles: auth.roles ?? [] };
   const seenKeys = await personalInboxSeenRepository.listSeenItemKeys(auth.userId);
 
-  const [assigned, claimed, claimable, notifications, directMessages] = await Promise.all([
-    listWorkItemInbox('MINE_ASSIGNED', actor),
-    listWorkItemInbox('MINE_CLAIMED', actor),
-    listWorkItemInbox('AVAILABLE_TO_CLAIM', actor),
+  const [{ assigned, claimed, claimable }, notifications, directMessages] = await Promise.all([
+    listActiveWorkItemInbox(actor),
     listUserNotifications(auth.userId, { take: 40 }),
     collectPersonalInboxDirectMessageItems(auth.userId),
   ]);
@@ -198,12 +197,15 @@ export async function collectPersonalInboxItemsUnfiltered(
   const staffBuckets = ['ASSIGNED_TO_ME', 'MY_ROLE_QUEUE'] as const;
   for (const bucket of staffBuckets) {
     try {
-      const result = await feedbackService.listAdmin(auth, bucket, 40);
+      const result = await feedbackService.listAdmin(auth, { bucket, limit: 40 });
       for (const ticket of result.items) {
         feedbackById.set(ticket.id, mapFeedback(ticket, auth, seenKeys));
       }
-    } catch {
-      // Bucket not allowed for this actor — skip.
+    } catch (error) {
+      // Bucket not allowed for this actor — skip. Anything else must be visible, but not empty the whole inbox.
+      if (!(error instanceof FeedbackServiceError && error.code === 'FEEDBACK_FORBIDDEN')) {
+        logger.error('PersonalInbox', `Reading the feedback bucket ${bucket} failed: ${error instanceof Error ? error.message : String(error)}`, { bucket });
+      }
     }
   }
   const feedbackItems = [...feedbackById.values()];

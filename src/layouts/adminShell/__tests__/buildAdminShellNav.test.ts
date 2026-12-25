@@ -12,6 +12,10 @@ import {
   resolveAdminShellHeaderContext,
 } from '../buildAdminShellNav';
 import type { AdminShellNavGroup } from '../types';
+import {
+  registerClientVerticalExtension,
+  type SoftNavigationExtension,
+} from '../../../app/platform/clientVerticalExtension';
 
 const STUDIO_MOUNT_PREFIX = '/studio';
 
@@ -907,7 +911,27 @@ describe('member dossier shell nav highlight', () => {
 
   const membersAllItem = membersAllNavGroups[0]!.items[0]!;
 
-  it('highlights members-all on the list route only', () => {
+  // Runs before the next test registers an extension; a registration cannot be taken back.
+  it('keeps the list item highlighted on nested routes when no vertical names its record pages', () => {
+    expect(
+      isAdminShellNavItemActive(membersAllNavGroups, membersAllItem, '/iq/private-vertical/members-all/view/42'),
+    ).toBe(true);
+  });
+
+  it('highlights members-all on the list route only when the vertical names its record pages', () => {
+    const isRecordDetailPath = (pathname: string) => /\/members-all\/(view|edit)\//.test(pathname);
+    const softNavigation: SoftNavigationExtension = {
+      isPortalPath: () => true,
+      isPortalListPath: (pathname) => !isRecordDetailPath(pathname),
+      isRecordDetailPath,
+      isPortalSoftNavigation: () => false,
+      isRecordDetailSoftNavigation: () => false,
+      resolveOutletKey: () => null,
+      resolveFormattedRevealResetKey: () => null,
+      shouldWarmParallelBundles: () => false,
+    };
+    registerClientVerticalExtension({ softNavigation });
+
     expect(
       isAdminShellNavItemActive(membersAllNavGroups, membersAllItem, '/iq/private-vertical/members-all'),
     ).toBe(true);

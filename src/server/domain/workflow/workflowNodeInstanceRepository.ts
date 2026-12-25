@@ -2,7 +2,7 @@ import { toId, fromId, toIsoString, toNullableId } from './workflowDbValues';
 import { WorkflowDomainError } from './errors';
 import { nextWorkflowNodeInstanceStatus, type WorkflowNodeInstanceCommand, type WorkflowNodeInstanceStatus } from './transitions';
 import type { WorkflowNodeInstanceRecord } from './types';
-import { Op } from 'sequelize';
+import { literal, Op } from 'sequelize';
 import { createRow, createRows, incrementColumn, updateRows } from '../../db/controlPlaneTableModel';
 import { getWorkflowNodeInstanceModel } from './workflowSequelizeModels';
 
@@ -121,6 +121,33 @@ export async function listClaimableNodeInstanceIds(limit = 50): Promise<number[]
     raw: true,
   });
   return rows.map((r) => fromId(r.id));
+}
+
+/** Whether the engine has a node to dispatch now, in a RUNNING instance. The worker asks this between idle ticks. */
+export async function hasClaimableNodeInstance(now = new Date()): Promise<boolean> {
+  const row = await getWorkflowNodeInstanceModel().findOne({
+    where: {
+      [Op.or]: [
+        { status: 'READY' },
+        { status: 'RETRYING', [Op.or]: [{ nextEligibleAt: null }, { nextEligibleAt: { [Op.lte]: now } }] },
+      ],
+      workflowInstanceId: { [Op.in]: literal("(SELECT id FROM base_workflow_instances WHERE status = 'RUNNING')") },
+    },
+    attributes: ['id'],
+    raw: true,
+  });
+  return row !== null;
+}
+
+/** When the next scheduled retry becomes claimable; null when none is planned. */
+export async function findNextRetryAt(now = new Date()): Promise<Date | null> {
+  const row = await getWorkflowNodeInstanceModel().findOne({
+    where: { status: 'RETRYING', nextEligibleAt: { [Op.gt]: now } },
+    attributes: ['nextEligibleAt'],
+    order: [['nextEligibleAt', 'ASC']],
+    raw: true,
+  });
+  return row?.nextEligibleAt ? new Date(row.nextEligibleAt) : null;
 }
 
 export async function listNodeInstancesForInstance(workflowInstanceId: number): Promise<WorkflowNodeInstanceRecord[]> {

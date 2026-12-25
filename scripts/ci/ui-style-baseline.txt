@@ -186,7 +186,6 @@ neutral-literal	src/app/platform/PackagePageModule.tsx	1
 neutral-literal	src/app/platform/PlatformConfigProvider.tsx	3
 neutral-literal	src/app/platform/PortalHost.tsx	1
 neutral-literal	src/app/platform/memberDossierDesignerPublishedShell.tsx	1
-neutral-literal	src/components/AboutAppModal.tsx	2
 neutral-literal	src/components/AccentColorPicker.tsx	2
 neutral-literal	src/components/AccentColorPickerPanel.tsx	13
 neutral-literal	src/components/EndoPanel.tsx	17

@@ -1,97 +1,111 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { Check, Copy, ScrollText } from 'lucide-react';
+import React from 'react';
+import { CalendarDays, GitCommitHorizontal, Package, ShieldCheck, Tag, type LucideIcon } from 'lucide-react';
 import { useOptionalCultureT } from '../../core/culture/CultureContext';
-import { AppButton } from '../../shared/ui/AppButton';
 import type { ReleaseInfoPayload } from '../../shared/api/contracts/releaseInfo/types';
 import {
   formatBuildDateDisplay,
-  formatReleaseInfoClipboardText,
   resolveDisplayedReleaseTag,
   shortCommitSha,
 } from '../../shared/lib/releaseInfo/releaseInfoFormat';
 import { cn } from '../../lib/utils';
+import { UiSkeleton } from '../../shared/ui/UiSkeleton';
 import {
   BORDER_DEFAULT_CLASS,
-  TEXT_MUTED_CLASS,
+  DIVIDE_SUBTLE_CLASS,
+  SURFACE_BG_CLASS,
+  TEXT_SECONDARY_CLASS,
   TEXT_STRONG_CLASS,
 } from '../../shared/ui/neutralTones';
+import { TYPE_BODY_CLASS } from '../../shared/ui/typographyRoles';
 
 type AboutReleaseInfoPanelProps = {
   info: ReleaseInfoPayload;
-  className?: string;
-  onOpenChangelog: () => void;
   /** Installed product: Release shows its package tag; the platform name and the commit are not shown. */
   verticalProductReleaseContext?: boolean;
 };
 
+const LIST_CLASS = cn('divide-y overflow-hidden rounded-lg border text-start', BORDER_DEFAULT_CLASS, DIVIDE_SUBTLE_CLASS, SURFACE_BG_CLASS);
+const ROW_CLASS = 'flex min-h-10 items-center justify-between gap-4 px-3 py-2';
+
 type RowProps = {
+  icon: LucideIcon;
+  iconClassName: string;
   label: string;
   value: string;
-  mono?: boolean;
 };
 
-const InfoRow: React.FC<RowProps> = ({ label, value, mono = true }) => (
-  <div className="grid grid-cols-[minmax(0,7.5rem)_1fr] gap-x-3 gap-y-0.5 items-baseline sm:grid-cols-[minmax(0,9rem)_1fr]">
-    <dt className={cn('text-xs font-semibold', TEXT_MUTED_CLASS)}>{label}</dt>
-    <dd className={cn('text-xs break-all', TEXT_STRONG_CLASS, mono && 'font-mono tabular-nums')}><bdi dir="ltr">{value}</bdi></dd>
+const InfoRow: React.FC<RowProps> = ({ icon: Icon, iconClassName, label, value }) => (
+  <div className={ROW_CLASS}>
+    <dt className={cn('flex shrink-0 items-center gap-2', TYPE_BODY_CLASS, TEXT_SECONDARY_CLASS)}>
+      <Icon className={cn('h-4 w-4 shrink-0', iconClassName)} aria-hidden />
+      {label}
+    </dt>
+    <dd className={cn('min-w-0 break-words text-end text-sm font-semibold tabular-nums', TEXT_STRONG_CLASS)}>
+      <bdi dir="ltr">{value}</bdi>
+    </dd>
   </div>
 );
 
 export const AboutReleaseInfoPanel: React.FC<AboutReleaseInfoPanelProps> = ({
   info,
-  className,
-  onOpenChangelog,
   verticalProductReleaseContext = false,
 }) => {
   const t = useOptionalCultureT();
-  const [copied, setCopied] = useState(false);
-  const copyText = useMemo(
-    () => formatReleaseInfoClipboardText(info, { verticalProductContext: verticalProductReleaseContext }),
-    [info, verticalProductReleaseContext],
-  );
-  const releaseDisplay = resolveDisplayedReleaseTag(info, verticalProductReleaseContext);
-
-  const handleCopy = useCallback(async () => {
-    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return;
-    try {
-      await navigator.clipboard.writeText(copyText);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // clipboard may be denied
-    }
-  }, [copyText]);
-
-  const verticalProductPackage = info.verticalProductPackageVersion?.trim();
+  const productPackageVersion = info.verticalProductPackageVersion?.trim();
 
   return (
-    <div
-      className={cn('space-y-3 border-t pt-4 text-start', BORDER_DEFAULT_CLASS, className)}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className={cn('text-xs font-semibold', TEXT_MUTED_CLASS)}>{t('about.release.title')}</h4>
-        <div className="flex flex-wrap items-center gap-2">
-          <AppButton intent="secondary" size="sm" onClick={onOpenChangelog}>
-            <ScrollText className="h-3.5 w-3.5" aria-hidden />
-            {t('about.changelog.title')}
-          </AppButton>
-          <AppButton intent="secondary" size="sm" onClick={() => void handleCopy()}>
-            <span className="inline-flex items-center gap-1.5">
-              {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
-              {copied ? t('about.release.copied') : t('about.release.copy')}
-            </span>
-          </AppButton>
+    <dl aria-label={t('about.release.title')} className={LIST_CLASS}>
+      <InfoRow
+        icon={Tag}
+        iconClassName="text-indigo-600"
+        label={t('about.release.release')}
+        value={resolveDisplayedReleaseTag(info, verticalProductReleaseContext)}
+      />
+      {/* A bare platform has no product package, so there is nothing to show. */}
+      {productPackageVersion ? (
+        <InfoRow
+          icon={Package}
+          iconClassName="text-violet-600"
+          label={t('about.release.package')}
+          value={`v${productPackageVersion}`}
+        />
+      ) : null}
+      <InfoRow
+        icon={ShieldCheck}
+        iconClassName="text-emerald-600"
+        label={t(verticalProductReleaseContext ? 'about.release.productStandards' : 'about.release.standards')}
+        value={`v${info.standardsVersion}`}
+      />
+      <InfoRow
+        icon={CalendarDays}
+        iconClassName="text-amber-600"
+        label={t('about.release.buildDate')}
+        value={formatBuildDateDisplay(info.buildDateUtc)}
+      />
+      {verticalProductReleaseContext ? null : (
+        <InfoRow
+          icon={GitCommitHorizontal}
+          iconClassName="text-cyan-600"
+          label={t('about.release.commit')}
+          value={shortCommitSha(info.commitSha)}
+        />
+      )}
+    </dl>
+  );
+};
+
+/** Same height as the four usual rows, so the dialog does not jump when the details arrive. */
+export const AboutReleaseInfoSkeleton: React.FC = () => {
+  const t = useOptionalCultureT();
+  return (
+    <div role="status" className={LIST_CLASS}>
+      <span className="sr-only">{t('about.release.loading')}</span>
+      {[0, 1, 2, 3].map((row) => (
+        <div key={row} className={ROW_CLASS} aria-hidden>
+          <UiSkeleton className="h-4 w-28 rounded-sm" />
+          <UiSkeleton className="h-4 w-20 rounded-sm" />
         </div>
-      </div>
-      <dl className="space-y-2.5">
-        <InfoRow label={t('about.release.release')} value={releaseDisplay} />
-        <InfoRow label={t('about.release.package')} value={verticalProductPackage ? `v${verticalProductPackage}` : '—'} />
-        <InfoRow label={t(verticalProductReleaseContext ? 'about.release.productStandards' : 'about.release.standards')} value={`v${info.standardsVersion}`} />
-        <InfoRow label={t('about.release.buildDate')} value={formatBuildDateDisplay(info.buildDateUtc)} mono={false} />
-        {verticalProductReleaseContext ? null : (
-          <InfoRow label={t('about.release.commit')} value={shortCommitSha(info.commitSha)} />
-        )}
-      </dl>
+      ))}
     </div>
   );
 };

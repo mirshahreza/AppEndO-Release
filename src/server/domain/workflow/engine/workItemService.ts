@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { loadUserRoles, loadUserIdsWithRole } from '../../users/userQueryHelpers';
 import { WorkflowDomainError } from '../errors';
-import { getWorkItemById, getWorkItemByNodeInstance, countWorkItemsForDefinitionNode, listActiveWorkItems, listWorkItemsByInstance } from '../workItemRepository';
+import { getWorkItemById, getWorkItemByNodeInstance, countWorkItemsForDefinitionNode, listWorkItemsByInstance, listWorkItemsByStatuses } from '../workItemRepository';
 import { getNodeInstanceById, getNodeInstanceByOccurrence, createAdHocRunningNodeInstance } from '../workflowNodeInstanceRepository';
 import { getWorkflowInstanceById } from '../workflowInstanceRepository';
 import { getWorkflowRevisionById } from '../workflowRevisionRepository';
@@ -133,12 +133,16 @@ export async function resolveShortestQueueAssignment(roleId: string): Promise<Pr
     };
   }
 
-  const activeItems = await listActiveWorkItems();
-  const queueDepth = (userId: number): number => activeItems.filter((item) => {
-    if (item.claimedByUserId === userId) return true;
-    const evidence = item.assignmentEvidenceJson ? (JSON.parse(item.assignmentEvidenceJson) as { resolvedType?: string; resolvedUserId?: number }) : undefined;
-    return evidence?.resolvedType === 'USER' && evidence.resolvedUserId === userId;
-  }).length;
+  // Each active Work Item counts once for whoever claimed it and once for whoever it is assigned to.
+  const depthByUser = new Map<number, number>();
+  for (const item of await listWorkItemsByStatuses(['OPEN', 'CLAIMED'])) {
+    const evidence = parseEvidence(item);
+    const users = new Set([item.claimedByUserId, evidence?.resolvedType === 'USER' ? evidence.resolvedUserId : null]);
+    for (const userId of users) {
+      if (userId != null) depthByUser.set(userId, (depthByUser.get(userId) ?? 0) + 1);
+    }
+  }
+  const queueDepth = (userId: number): number => depthByUser.get(userId) ?? 0;
 
   const chosenUserId = candidateUserIds.reduce((best, current) => {
     const currentDepth = queueDepth(current);

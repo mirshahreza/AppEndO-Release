@@ -176,25 +176,24 @@ const buildMineListWhere = (
 type TicketWithRelations = FeedbackTicketRow & {
   submitterUser?: { username: string } | null;
   assigneeUser?: { username: string } | null;
-  readCursors?: Array<{ lastReadMessageId: bigint | null }>;
   messages?: Array<{ body: string; kind?: string }>;
   voteCount?: number;
   viewerHasVoted?: boolean;
 };
 
 /**
- * Loads the related data: submitter / assignee usernames, optionally the
- * latest non-INTERNAL message and the viewer's read cursor.
+ * Loads the related data: submitter / assignee usernames and, optionally, the
+ * latest non-INTERNAL message.
  */
 const attachTicketRelations = async (
   rows: FeedbackTicketRow[],
-  options: { latestPublicMessage?: boolean; readCursorUserId?: number; viewerUserId?: number },
+  options: { latestPublicMessage?: boolean; viewerUserId?: number },
 ): Promise<TicketWithRelations[]> => {
   if (rows.length === 0) return [];
   const ticketIds = rows.map((row) => row.id);
   const userIds = rows.flatMap((row) => [row.submitterUserId, row.assigneeUserId])
     .filter((id): id is bigint => id !== null);
-  const [usernames, voteCounts, votedIds, latestMessages, cursors] = await Promise.all([
+  const [usernames, voteCounts, votedIds, latestMessages] = await Promise.all([
     feedbackRepository.findUsernames(userIds),
     feedbackRepository.countVotesByFeedbackIds(ticketIds),
     options.viewerUserId !== undefined
@@ -202,9 +201,6 @@ const attachTicketRelations = async (
       : Promise.resolve(new Set<string>()),
     options.latestPublicMessage
       ? feedbackRepository.findLatestPublicMessages(ticketIds)
-      : Promise.resolve(null),
-    options.readCursorUserId !== undefined
-      ? feedbackRepository.findReadCursors(ticketIds, BigInt(options.readCursorUserId))
       : Promise.resolve(null),
   ]);
   const userOf = (id: bigint | null) => {
@@ -224,10 +220,6 @@ const attachTicketRelations = async (
     if (latestMessages) {
       const latest = latestMessages.get(key);
       withRelations.messages = latest ? [{ body: latest.body, kind: latest.kind }] : [];
-    }
-    if (cursors) {
-      const cursor = cursors.get(key);
-      withRelations.readCursors = cursor ? [cursor] : [];
     }
     return withRelations;
   });
@@ -533,12 +525,14 @@ export class FeedbackService {
     ]);
     const rows = await attachTicketRelations(ticketRows, {
       latestPublicMessage: true,
-      readCursorUserId: auth.userId,
       viewerUserId: auth.userId,
     });
 
-    const labelMap = await buildFeedbackLabelMap(rows.map((row) => row.type));
-    const items = await Promise.all(rows.map((row) => this.mapTicketRow(row, auth, labelMap)));
+    const [labelMap, unreadCounts] = await Promise.all([
+      buildFeedbackLabelMap(rows.map((row) => row.type)),
+      this.countUnreadForRows(rows, auth),
+    ]);
+    const items = rows.map((row) => this.mapTicketRow(row, labelMap, unreadCounts.get(String(row.id))));
     return { items, total, page, pageSize };
   }
 
@@ -590,18 +584,16 @@ export class FeedbackService {
       ];
     }
 
-    const ticketRows = await feedbackRepository.findTickets({
-      filter: where,
-      orderBy: 'lastMessageAt',
-      limit,
-    });
-    const rows = await attachTicketRelations(ticketRows, {
-      readCursorUserId: auth.userId,
-      viewerUserId: auth.userId,
-    });
-    const total = await feedbackRepository.countTickets(where);
-    const labelMap = await buildFeedbackLabelMap(rows.map((row) => row.type));
-    const items = await Promise.all(rows.map((row) => this.mapTicketRow(row, auth, labelMap)));
+    const [ticketRows, total] = await Promise.all([
+      feedbackRepository.findTickets({ filter: where, orderBy: 'lastMessageAt', limit }),
+      feedbackRepository.countTickets(where),
+    ]);
+    const rows = await attachTicketRelations(ticketRows, { viewerUserId: auth.userId });
+    const [labelMap, unreadCounts] = await Promise.all([
+      buildFeedbackLabelMap(rows.map((row) => row.type)),
+      this.countUnreadForRows(rows, auth),
+    ]);
+    const items = rows.map((row) => this.mapTicketRow(row, labelMap, unreadCounts.get(String(row.id))));
     return { items, total };
   }
 
@@ -653,10 +645,11 @@ export class FeedbackService {
         rows.map((row) => row.submitterUserId).filter((id): id is bigint => id !== null),
       ),
     ]);
-    const items = await Promise.all(rows.map(async (row) => this.toPageCommentDto(
-      await this.mapTicketRow(row, auth, labelMap),
+    // A page comment carries no unread count, so none is read.
+    const items = rows.map((row) => this.toPageCommentDto(
+      this.mapTicketRow(row, labelMap),
       { inbox, displayNames },
-    )));
+    ));
     return { items, total };
   }
 
@@ -745,7 +738,7 @@ export class FeedbackService {
     }
     const [row] = await attachTicketRelations(
       [ticketRow],
-      auth ? { readCursorUserId: auth.userId, viewerUserId: auth.userId } : {},
+      auth ? { viewerUserId: auth.userId } : {},
     );
 
     const includeInternal = isAdmin(auth) || this.canRespond(row, auth);
@@ -769,7 +762,8 @@ export class FeedbackService {
     }));
 
     const labelMap = await buildFeedbackLabelMap([row.type]);
-    const ticket = await this.mapTicketRow(row, auth, labelMap);
+    const unreadCount = auth ? (await this.countUnreadForRows([row], auth)).get(String(row.id)) : 0;
+    const ticket = this.mapTicketRow(row, labelMap, unreadCount);
     return { ...ticket, messages };
   }
 
@@ -1156,8 +1150,8 @@ export class FeedbackService {
     }
     const rows = await attachTicketRelations(candidates, { latestPublicMessage: true });
     const labelMap = await buildFeedbackLabelMap(rows.map((candidate) => candidate.type));
-    // No viewer: unread counts do not matter here and would cost a query per candidate.
-    return Promise.all(rows.map((candidate) => this.mapTicketRow(candidate, undefined, labelMap)));
+    // No viewer: unread counts do not matter here.
+    return rows.map((candidate) => this.mapTicketRow(candidate, labelMap));
   }
 
   private assertFeedbackEnabled(): void {
@@ -1256,7 +1250,7 @@ export class FeedbackService {
       attachments: mapAttachmentRows(attachmentRows.filter((attachment) => attachment.messageId === message.id)),
       createdAt: message.createdAt.toISOString(),
     }));
-    const ticket = await this.mapTicketRow(row, auth, labelMap);
+    const ticket = this.mapTicketRow(row, labelMap);
     return this.toPageCommentDto({ ...ticket, messages }, { inbox, displayNames });
   }
 
@@ -1293,7 +1287,7 @@ export class FeedbackService {
     throw new FeedbackServiceError('FEEDBACK_FORBIDDEN', 403, 'Access denied.');
   }
 
-  private async mapTicketRow(
+  private mapTicketRow(
     row: {
       id: bigint;
       type: string;
@@ -1322,17 +1316,13 @@ export class FeedbackService {
       updatedAt: Date | null;
       submitterUser?: { username: string } | null;
       assigneeUser?: { username: string } | null;
-      readCursors?: Array<{ lastReadMessageId: bigint | null }>;
       messages?: Array<{ body: string; kind?: string }>;
       voteCount?: number;
       viewerHasVoted?: boolean;
     },
-    auth: AuthRequestContext | undefined,
     labelMap: Map<string, string>,
-  ): Promise<FeedbackTicketDto> {
-    const unreadCount = auth
-      ? await this.countUnread(row, auth, row.readCursors?.[0]?.lastReadMessageId ?? null)
-      : 0;
+    unreadCount = 0,
+  ): FeedbackTicketDto {
 
     const anonymousContact = parseJson<FeedbackAnonymousContact>(row.anonymousContactJson);
     const submitterDisplayName = row.submitterUser?.username
@@ -1375,18 +1365,20 @@ export class FeedbackService {
     };
   }
 
-  private async countUnread(
-    row: { id: bigint; submitterUserId: bigint | null },
+  /** Unread messages of the viewer per ticket: a submitter counts staff replies only, anyone else both sides. */
+  private async countUnreadForRows(
+    rows: Array<{ id: bigint; submitterUserId: bigint | null }>,
     auth: AuthRequestContext,
-    lastReadMessageId: bigint | null,
-  ): Promise<number> {
-    const kinds: Array<'STAFF' | 'SUBMITTER'> = this.isSubmitter(row, auth)
-      ? ['STAFF']
-      : ['STAFF', 'SUBMITTER'];
-    return feedbackRepository.countMessages({
-      feedbackId: row.id,
-      kinds,
-      afterMessageId: lastReadMessageId,
-    });
+  ): Promise<Map<string, number>> {
+    const byKind = await feedbackRepository.countUnreadMessagesByKind(
+      rows.map((row) => row.id),
+      BigInt(auth.userId),
+      ['STAFF', 'SUBMITTER'],
+    );
+    return new Map(rows.map((row) => {
+      const counts = byKind.get(String(row.id));
+      const fromSubmitter = this.isSubmitter(row, auth) ? 0 : counts?.SUBMITTER ?? 0;
+      return [String(row.id), (counts?.STAFF ?? 0) + fromSubmitter];
+    }));
   }
 }

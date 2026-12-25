@@ -17,6 +17,7 @@ import {
   edgeModelDefinitionSchema,
   type EdgeModelDefinition,
 } from '../../../shared/api/contracts/data-api';
+import { createParsedFileCache } from './parsedFileCache';
 import { markRuntimeOperationsDirty } from '../api-catalog/runtimeOperationsFreshness';
 
 type EdgeModelIndexEntry = {
@@ -64,11 +65,7 @@ const indexSignature = (index: EdgeModelIndex): string => JSON.stringify({
   models: index.models,
 });
 
-const readIndexAt = (indexPath: string): EdgeModelIndex => {
-  if (!fs.existsSync(indexPath)) {
-    return makeEmptyIndex();
-  }
-
+const indexCache = createParsedFileCache<EdgeModelIndex>((indexPath) => {
   try {
     const parsed = JSON.parse(fs.readFileSync(indexPath, 'utf8')) as EdgeModelIndex;
     return {
@@ -79,7 +76,9 @@ const readIndexAt = (indexPath: string): EdgeModelIndex => {
   } catch {
     return makeEmptyIndex();
   }
-};
+});
+
+const readIndexAt = (indexPath: string): EdgeModelIndex => indexCache.get(indexPath) ?? makeEmptyIndex();
 
 const writeIndexAt = (indexPath: string, index: EdgeModelIndex): void => {
   const previous = readIndexAt(indexPath);
@@ -91,6 +90,7 @@ const writeIndexAt = (indexPath: string, index: EdgeModelIndex): void => {
     updatedAt: new Date().toISOString(),
   };
   atomicWriteText(indexPath, JSON.stringify(next, null, 2), runtimeDirs.workspaceTemp);
+  indexCache.forget(indexPath);
 };
 
 const readTrackedIndex = (): EdgeModelIndex => readIndexAt(EDGE_MODELS_INDEX_PATH);
@@ -110,12 +110,7 @@ export const ensureEdgeModelStoreDirs = (): void => {
   ]);
 };
 
-const readModelFile = (layer: EdgeModelLayer, fileName: string): EdgeModelDefinition | null => {
-  const filePath = modelFilePath(layer, fileName);
-  if (!fs.existsSync(filePath)) {
-    return null;
-  }
-
+const modelCache = createParsedFileCache<EdgeModelDefinition>((filePath) => {
   try {
     const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, unknown>;
     // Drop retired labels.description if present in older runtime files.
@@ -128,14 +123,16 @@ const readModelFile = (layer: EdgeModelLayer, fileName: string): EdgeModelDefini
   } catch {
     return null;
   }
-};
+});
+
+const readModelFile = (layer: EdgeModelLayer, fileName: string): EdgeModelDefinition | null => (
+  modelCache.get(modelFilePath(layer, fileName))
+);
 
 const writeModelFile = (layer: EdgeModelLayer, fileName: string, model: EdgeModelDefinition): void => {
-  atomicWriteText(
-    modelFilePath(layer, fileName),
-    JSON.stringify(model, null, 2),
-    runtimeDirs.workspaceTemp,
-  );
+  const filePath = modelFilePath(layer, fileName);
+  atomicWriteText(filePath, JSON.stringify(model, null, 2), runtimeDirs.workspaceTemp);
+  modelCache.forget(filePath);
 };
 
 const layerHasId = (index: EdgeModelIndex, id: string): boolean => (
@@ -167,28 +164,54 @@ const findLocatedEntry = (id: string): { layer: EdgeModelLayer; entry: EdgeModel
   return null;
 };
 
-export const listEdgeModels = (): EdgeModelDefinition[] => {
-  ensureEdgeModelStoreDirs();
+const listModelEntries = (): Array<{ layer: EdgeModelLayer; entry: EdgeModelIndexEntry }> => {
   const tracked = readTrackedIndex();
   const overlay = readOverlayIndex();
   const seen = new Set(tracked.models.map((item) => item.id));
-  const entries: Array<{ layer: EdgeModelLayer; entry: EdgeModelIndexEntry }> = [
+  return [
     ...tracked.models.map((entry) => ({ layer: 'tracked' as const, entry })),
     ...overlay.models
       .filter((entry) => !seen.has(entry.id))
       .map((entry) => ({ layer: 'overlay' as const, entry })),
   ];
-  return entries
+};
+
+export const listEdgeModels = (): EdgeModelDefinition[] => {
+  ensureEdgeModelStoreDirs();
+  return listModelEntries()
     .map(({ layer, entry }) => readModelFile(layer, entry.fileName))
-    .filter((model): model is EdgeModelDefinition => Boolean(model));
+    .filter((model): model is EdgeModelDefinition => Boolean(model))
+    .map((model) => structuredClone(model));
+};
+
+/**
+ * Request path: a reader over the models as they are now, without a copy. It touches only the models
+ * asked for. The objects are shared and stay the same until the file changes; do not change them.
+ */
+export const openSharedEdgeModels = (): {
+  get: (id: string) => EdgeModelDefinition | null;
+  /** Position in the `listEdgeModels` order. */
+  position: (id: string) => number;
+} => {
+  const entryById = new Map(listModelEntries().map((item, position) => [item.entry.id, { ...item, position }]));
+  return {
+    get: (id) => {
+      const located = entryById.get(id);
+      return located ? readModelFile(located.layer, located.entry.fileName) : null;
+    },
+    position: (id) => entryById.get(id)?.position ?? -1,
+  };
+};
+
+/** Request path: `getEdgeModelById` without a copy. The object is shared; do not change it. */
+export const getSharedEdgeModelById = (id: string): EdgeModelDefinition | null => {
+  const located = findLocatedEntry(id);
+  return located ? readModelFile(located.layer, located.entry.fileName) : null;
 };
 
 export const getEdgeModelById = (id: string): EdgeModelDefinition | null => {
-  const located = findLocatedEntry(id);
-  if (!located) {
-    return null;
-  }
-  return readModelFile(located.layer, located.entry.fileName);
+  const model = getSharedEdgeModelById(id);
+  return model ? structuredClone(model) : null;
 };
 
 export const saveEdgeModel = (model: EdgeModelDefinition): EdgeModelDefinition => {

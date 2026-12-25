@@ -1,13 +1,13 @@
 import { getWorkflowInstanceById } from '../workflowInstanceRepository';
-import { getWorkflowRevisionById } from '../workflowRevisionRepository';
+import { getWorkflowRevisionModelById } from './revisionModelCache';
 import { getNodeInstanceById } from '../workflowNodeInstanceRepository';
-import { listActiveSubflowWaits } from '../workflowWaitRepository';
+import { listEndedSubflowWaits } from '../workflowWaitRepository';
 import { loadNodeOutputsForInstance, parseJsonOrNull, parseVariables, buildEvaluationContext } from './evaluationContext';
 import { applyOutputAssignments, outgoingEdgesOf } from './nodeExecution';
 import { resolveJoinTargetInfo } from './parallelResolution';
 import { applySubflowSuccessContinuation, applySubflowUnhandledFailureContinuation } from './subflowContinuationApply';
 import { isWorkflowDomainError } from '../errors';
-import type { WorkflowModel, SubflowNodeDefinition, JsonValue } from '../awm/types';
+import type { SubflowNodeDefinition, JsonValue } from '../awm/types';
 
 /**
  * Subflow Continuation Scanner (doc 05 section 31, doc 06 section 10) — "Child completion satisfies
@@ -29,10 +29,10 @@ const RACE_CODES = new Set(['WF_EXEC_WAIT_NOT_ACTIVE', 'WF_EXEC_STALE_STATE_VERS
 type SubflowScanSummary = { scanned: number; satisfiedParents: number; failedParents: number; skipped: number };
 
 export async function scanAndApplySubflowResults(): Promise<SubflowScanSummary> {
-  const activeWaits = await listActiveSubflowWaits();
+  const endedWaits = await listEndedSubflowWaits();
   const summary: SubflowScanSummary = { scanned: 0, satisfiedParents: 0, failedParents: 0, skipped: 0 };
 
-  for (const wait of activeWaits) {
+  for (const wait of endedWaits) {
     if (wait.childInstanceId == null) continue;
     const child = await getWorkflowInstanceById(wait.childInstanceId);
     if (!child) continue;
@@ -49,9 +49,8 @@ export async function scanAndApplySubflowResults(): Promise<SubflowScanSummary> 
       continue;
     }
 
-    const revision = await getWorkflowRevisionById(parentInstance.workflowRevisionId);
-    if (!revision) continue;
-    const model = JSON.parse(revision.definitionJson) as WorkflowModel;
+    const model = await getWorkflowRevisionModelById(parentInstance.workflowRevisionId);
+    if (!model) continue;
     const nodeDef = model.nodes.find((n) => n.key === parentNode.semanticNodeKey) as SubflowNodeDefinition | undefined;
     if (!nodeDef || nodeDef.kind !== 'SUBFLOW') continue;
 

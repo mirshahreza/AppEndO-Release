@@ -55,9 +55,8 @@ export function isPluginRuntimeEnabled(packageId: string): boolean {
 export function getEnabledInstalledVersionsMap(): Map<string, string> {
   const out = new Map<string, string>();
   for (const packageId of getInstalledPluginIds()) {
-    if (!isPluginRuntimeEnabled(packageId)) continue;
     const st = readInstallStateV1(packageId);
-    if (st?.activeVersion) {
+    if (st?.status === 'installed' && st.activeVersion && st.enabled !== false) {
       out.set(packageId, st.activeVersion);
     }
   }

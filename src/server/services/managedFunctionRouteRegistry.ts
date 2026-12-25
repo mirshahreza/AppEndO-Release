@@ -1,3 +1,4 @@
+import { BoundedCache, MAX_CACHED_ROUTE_MATCHES } from '../utils/boundedCache';
 import {
   isPublicFunctionAccessControl,
   parseFunctionAccessControl,
@@ -138,7 +139,7 @@ const resolveEntryAccessControl = (entry: ManagedFunctionRouteEntry): FunctionAc
 
 export class ManagedFunctionRouteRegistry {
   /** L1 resolve cache: `${METHOD}:${path}` → match or null */
-  private resolveCache = new Map<string, ManagedFunctionRouteMatch | null>();
+  private resolveCache = new BoundedCache<ManagedFunctionRouteMatch | null>(MAX_CACHED_ROUTE_MATCHES);
 
   private entries: ManagedFunctionRouteEntry[] = [];
 

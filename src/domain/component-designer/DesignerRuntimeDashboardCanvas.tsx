@@ -210,7 +210,7 @@ const DesignerRuntimeDashboardCanvasBody: React.FC<DesignerRuntimeDashboardCanva
   const [refreshNonce, setRefreshNonce] = React.useState(0);
   React.useEffect(() => {
     const timer = window.setInterval(() => {
-      setRefreshNonce((value) => value + 1);
+      if (!document.hidden) setRefreshNonce((value) => value + 1);
     }, 5 * 60 * 1000);
     return () => window.clearInterval(timer);
   }, []);

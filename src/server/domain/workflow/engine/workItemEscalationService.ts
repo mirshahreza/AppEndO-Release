@@ -1,9 +1,9 @@
 import { WorkflowDomainError, isWorkflowDomainError } from '../errors';
-import { listActiveWorkItems, getWorkItemById } from '../workItemRepository';
+import { getWorkItemById, listEscalationCandidates, listRevisionIdsWithActiveWorkItems } from '../workItemRepository';
 import { getNodeInstanceById } from '../workflowNodeInstanceRepository';
 import { getWorkflowInstanceById } from '../workflowInstanceRepository';
-import { getWorkflowRevisionById } from '../workflowRevisionRepository';
-import { countEscalationExecutions } from '../workItemEscalationRepository';
+import { countEscalationExecutionsOfActiveWorkItems, escalationStepId } from '../workItemEscalationRepository';
+import { getWorkflowRevisionModelsByIds } from './revisionModelCache';
 import { loadNodeOutputsForInstance, parseJsonOrNull, parseVariables, buildEvaluationContext } from './evaluationContext';
 import { evaluateMapping } from './expressionEvaluator';
 import { resolveWorkItemCompletionPlan } from './workItemService';
@@ -12,7 +12,7 @@ import { parseNotificationUserId } from '../../../services/notifications/userNot
 import { dispatchNotification, dispatchNotificationForRole } from '../../../services/notifications/notificationDispatch';
 import { getBusinessHoursCalendar } from '../workflowBusinessHoursCalendarRepository';
 import { addBusinessMilliseconds } from './businessHoursCalendar';
-import type { WorkflowModel, WorkItemNodeDefinition, WorkItemEscalationStep } from '../awm/types';
+import type { WorkflowNodeDefinition, WorkItemNodeDefinition, WorkItemEscalationStep } from '../awm/types';
 import type { WorkItemRecord, WorkflowInstanceRecord, WorkflowNodeInstanceRecord } from '../types';
 
 /**
@@ -173,11 +173,15 @@ async function runEscalationStep(
   }
 }
 
+const hasEscalationSteps = (
+  node: WorkflowNodeDefinition,
+): node is WorkItemNodeDefinition & { escalationPolicy: NonNullable<WorkItemNodeDefinition['escalationPolicy']> } =>
+  node.kind === 'WORK_ITEM' && Boolean(node.escalationPolicy?.steps.length);
+
 type EscalationScanSummary = { workItemsScanned: number; stepsExecuted: number; stepsSkipped: number };
 
 export async function scanAndRunDueEscalations(): Promise<EscalationScanSummary> {
   const now = Date.now();
-  const active = await listActiveWorkItems();
   const summary: EscalationScanSummary = { workItemsScanned: 0, stepsExecuted: 0, stepsSkipped: 0 };
 
   // HWF-2.2 — fetched at most once per scan pass, and only if some step actually opts in, so a
@@ -188,19 +192,23 @@ export async function scanAndRunDueEscalations(): Promise<EscalationScanSummary>
     return calendarPromise;
   };
 
-  for (const workItem of active) {
-    const node = await getNodeInstanceById(workItem.nodeInstanceId);
-    if (!node) continue;
-    const instance = await getWorkflowInstanceById(node.workflowInstanceId);
-    if (!instance || instance.status !== 'RUNNING') continue;
-    const revision = await getWorkflowRevisionById(instance.workflowRevisionId);
-    if (!revision) continue;
-    const model = JSON.parse(revision.definitionJson) as WorkflowModel;
-    const nodeDef = model.nodes.find((n) => n.key === node.semanticNodeKey) as WorkItemNodeDefinition | undefined;
-    if (!nodeDef || nodeDef.kind !== 'WORK_ITEM' || !nodeDef.escalationPolicy?.steps.length) continue;
+  // A definition without an escalation policy costs nothing per Work Item: its items are never read.
+  const models = await getWorkflowRevisionModelsByIds(await listRevisionIdsWithActiveWorkItems());
+  const escalatingRevisionIds = [...models].filter(([, model]) => model.nodes.some(hasEscalationSteps)).map(([id]) => id);
+  const candidates = await listEscalationCandidates(escalatingRevisionIds);
+
+  let executionCounts: Promise<Map<string, number>> | null = null;
+  const resolveExecutionCounts = () => {
+    if (!executionCounts) executionCounts = countEscalationExecutionsOfActiveWorkItems();
+    return executionCounts;
+  };
+
+  for (const candidate of candidates) {
+    const nodeDef = models.get(candidate.workflowRevisionId)?.nodes.find((n) => n.key === candidate.semanticNodeKey);
+    if (!nodeDef || !hasEscalationSteps(nodeDef)) continue;
     summary.workItemsScanned += 1;
 
-    const createdAtMs = workItem.createdAt ? new Date(workItem.createdAt).getTime() : now;
+    const createdAtMs = candidate.createdAt ? new Date(candidate.createdAt).getTime() : now;
     const sortedSteps = [...nodeDef.escalationPolicy.steps].sort((a, b) => a.trigger.afterMs - b.trigger.afterMs || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
     for (const step of sortedSteps) {
@@ -219,13 +227,16 @@ export async function scanAndRunDueEscalations(): Promise<EscalationScanSummary>
       }
       if (now < dueAt) continue;
 
-      const existingCount = await countEscalationExecutions(workItem.id, step.key);
+      const existingCount = (await resolveExecutionCounts()).get(escalationStepId(candidate.workItemId, step.key)) ?? 0;
       if (existingCount >= step.maxExecutions) continue;
 
       // Re-check the Work Item is still active immediately before executing — it may have been
       // closed by a concurrent claim/complete/cancel, or by an earlier step in this same pass.
-      const fresh = await getWorkItemById(workItem.id);
+      const fresh = await getWorkItemById(candidate.workItemId);
       if (!fresh || (fresh.status !== 'OPEN' && fresh.status !== 'CLAIMED')) break;
+      const node = await getNodeInstanceById(candidate.nodeInstanceId);
+      const instance = await getWorkflowInstanceById(candidate.workflowInstanceId);
+      if (!node || !instance || instance.status !== 'RUNNING') break;
 
       try {
         await runEscalationStep(fresh, node, instance, step, existingCount + 1);

@@ -3,7 +3,8 @@ import { toId, fromId, toIsoString } from './workflowDbValues';
 import { WorkflowDomainError } from './errors';
 import { nextWorkflowEventInboxStatus, type WorkflowEventInboxCommand, type WorkflowEventInboxStatus } from './transitions';
 import type { WorkflowEventInboxRecord } from './types';
-import { Op } from 'sequelize';
+import { literal, Op } from 'sequelize';
+import { getControlPlaneSequelize } from '../../db/controlPlaneSequelize';
 import { createRow, incrementColumn, updateRows } from '../../db/controlPlaneTableModel';
 import { getWorkflowEventInboxModel } from './workflowSequelizeModels';
 
@@ -116,13 +117,20 @@ export async function getInboxById(id: number): Promise<WorkflowEventInboxRecord
   return row ? mapWorkflowEventInboxRecord(row) : undefined;
 }
 
-/** Bounded-recheck sweep source query (doc 03 section 23) — every `UNMATCHED` row still within its `recheckUntil` bound and not currently claimed. */
+/** Bounded-recheck sweep source query (doc 03 section 23) — every `UNMATCHED` row still within its `recheckUntil` bound and not currently claimed. Only rows with a wait they could match now: the rest would be claimed and released again on every sweep. */
 export async function listRecheckEligibleUnmatchedInbox(now: Date): Promise<WorkflowEventInboxRecord[]> {
-  const rows = await getWorkflowEventInboxModel().findAll({
+  const inboxModel = getWorkflowEventInboxModel();
+  const inbox = getControlPlaneSequelize().getQueryInterface().quoteIdentifier(inboxModel.name);
+  const matchableNow = `EXISTS (SELECT 1 FROM base_workflow_waits w
+    INNER JOIN base_workflow_instances i ON i.id = w.workflow_instance_id
+    WHERE w.status = 'ACTIVE' AND w.wait_type IN ('EVENT', 'SUBFLOW') AND i.status = 'RUNNING'
+      AND w.event_name = ${inbox}.event_name AND w.correlation_value_hash = ${inbox}.correlation_value_hash)`;
+  const rows = await inboxModel.findAll({
     where: {
       status: 'UNMATCHED',
       recheckUntil: { [Op.gt]: now },
       [Op.or]: [{ leaseExpiresAt: null }, { leaseExpiresAt: { [Op.lte]: now } }],
+      [Op.and]: [literal(matchableNow)],
     },
     order: [
       ['receivedAt', 'ASC'],

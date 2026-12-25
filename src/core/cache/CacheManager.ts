@@ -96,7 +96,7 @@ export class CacheManager {
     return JSON.parse(JSON.stringify(this.settings)) as CacheSettings;
   }
 
-  @LogMethod({ id: 'CacheManager.get' })
+  // `get` and `set` carry no @LogMethod: it would write the whole cached value (a session, for one) to the log.
   public async get<T>(key: string): Promise<T | null> {
     if (!this.settings.isEnabled) {
       return null;
@@ -138,7 +138,6 @@ export class CacheManager {
     }
   }
 
-  @LogMethod({ id: 'CacheManager.set' })
   public async set<T>(key: string, value: T, ttlSeconds?: number): Promise<void> {
     if (!this.settings.isEnabled) {
       return;

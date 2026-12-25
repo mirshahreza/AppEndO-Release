@@ -2,6 +2,7 @@ import { toId, fromId, toIsoString } from './workflowDbValues';
 import { WorkflowDomainError } from './errors';
 import { nextWorkItemStatus, type WorkItemCommand, type WorkItemStatus } from './transitions';
 import type { WorkItemEscalationRecord, WorkItemEscalationStatus } from './types';
+import { fn, literal, Op } from 'sequelize';
 import { getControlPlaneSequelize } from '../../db/controlPlaneSequelize';
 import { createRow, findRowOrThrow, incrementColumn, updateRows } from '../../db/controlPlaneTableModel';
 import { getWorkItemEscalationModel, getWorkItemModel } from './workflowSequelizeModels';
@@ -104,8 +105,18 @@ async function getEscalationById(id: number): Promise<WorkItemEscalationRecord |
 }
 
 /** Doc 03 section 17 `maxExecutions` gating — total executions ever created for one policy step, regardless of outcome. */
-export async function countEscalationExecutions(workItemId: number, policyStepKey: string): Promise<number> {
-  return getWorkItemEscalationModel().count({ where: { workItemId: toId(workItemId), policyStepKey } });
+/** Key of one escalation step of one Work Item in `countEscalationExecutionsOfActiveWorkItems`. */
+export const escalationStepId = (workItemId: number, policyStepKey: string): string => `${workItemId}:${policyStepKey}`;
+
+/** How often each step already ran, for every active Work Item, in one query. */
+export async function countEscalationExecutionsOfActiveWorkItems(): Promise<Map<string, number>> {
+  const rows = (await getWorkItemEscalationModel().findAll({
+    attributes: ['workItemId', 'policyStepKey', [fn('COUNT', literal('*')), 'executions']],
+    where: { workItemId: { [Op.in]: literal("(SELECT id FROM base_work_items WHERE status IN ('OPEN', 'CLAIMED'))") } },
+    group: ['work_item_id', 'policy_step_key'],
+    raw: true,
+  })) as unknown as Array<{ workItemId: string; policyStepKey: string; executions: number }>;
+  return new Map(rows.map((row) => [escalationStepId(fromId(row.workItemId), row.policyStepKey), Number(row.executions)]));
 }
 
 export async function listEscalationsForWorkItem(workItemId: number): Promise<WorkItemEscalationRecord[]> {

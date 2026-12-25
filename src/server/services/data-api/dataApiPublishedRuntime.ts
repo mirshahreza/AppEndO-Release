@@ -3,7 +3,7 @@ import type { ModelCtor, Sequelize } from 'sequelize';
 import type { EdgeApiOperation } from '../../../shared/api/contracts/data-api';
 import type { EdgeModelDefinition } from '../../../shared/api/contracts/data-api';
 import type { StoredDataSource } from '../../db/dataSourcesStore';
-import { getEdgeModelById } from './edgeModelStore';
+import { getSharedEdgeModelById } from './edgeModelStore';
 import { loadAssociationContext } from './sequelize/associationRegistry';
 import type { FieldEnrichmentDeps } from './dataApiFieldEnrichment';
 import { EdgeSequelizeFactory } from './sequelize/edgeSequelizeFactory';
@@ -37,7 +37,7 @@ export const resolvePublishedEdgeModel = async (
     throw new Error('Data API published runtime is not configured.');
   }
 
-  const model = getEdgeModelById(edgeModelId);
+  const model = getSharedEdgeModelById(edgeModelId);
   if (!model) {
     throw new Error(`Edge model not found: ${edgeModelId}`);
   }
@@ -75,7 +75,7 @@ const collectJoinLookupModelDefs = (
     if (knownIds.has(enrichment.targetModelId)) {
       continue;
     }
-    const targetModel = getEdgeModelById(enrichment.targetModelId);
+    const targetModel = getSharedEdgeModelById(enrichment.targetModelId);
     if (!targetModel || targetModel.dataSourceId !== rootModel.dataSourceId) {
       continue;
     }
@@ -98,7 +98,7 @@ export const resolveFieldEnrichmentDeps = async (
     throw new Error('Data API published runtime is not configured.');
   }
 
-  const model = getEdgeModelById(edgeModelId);
+  const model = getSharedEdgeModelById(edgeModelId);
   if (!model) {
     throw new Error(`Edge model not found: ${edgeModelId}`);
   }

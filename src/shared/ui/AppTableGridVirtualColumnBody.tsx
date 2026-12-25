@@ -22,6 +22,9 @@ type AppTableGridVirtualColumnBodyProps<TRow> = {
   chrome?: AppTableGridChrome;
 };
 
+/** Rows drawn before the scroll area has a measured height; the virtual window replaces them at once. */
+const MAX_UNMEASURED_ROWS = 50;
+
 export function AppTableGridVirtualColumnBody<TRow>({
   scrollRef,
   columns,
@@ -53,7 +56,7 @@ export function AppTableGridVirtualColumnBody<TRow>({
   if (displayRows.length > 0 && (virtualRows.length === 0 || scrollHeight < 1)) {
     return (
       <>
-        {displayRows.map((row, index) => (
+        {displayRows.slice(0, MAX_UNMEASURED_ROWS).map((row, index) => (
           <AppTableGridRow
             key={getRowKey(row)}
             row={row}

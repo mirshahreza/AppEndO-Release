@@ -12,7 +12,7 @@ vi.mock('../dataApiRuntimePolicy', () => ({
 }));
 
 vi.mock('../edgeApiStore', () => ({
-  getEdgeApiDefinitionById: vi.fn(() => ({
+  getSharedEdgeApiDefinitionById: vi.fn(() => ({
     id: 'ea_test',
     edgeModelId: 'em_test',
     status: 'published',
@@ -34,7 +34,7 @@ vi.mock('../edgeApiStore', () => ({
 }));
 
 vi.mock('../edgeModelStore', () => ({
-  getEdgeModelById: vi.fn(() => ({
+  getSharedEdgeModelById: vi.fn(() => ({
     id: 'em_test',
     dataSourceId: 'ds_test',
     primaryKey: 'id',
@@ -60,6 +60,7 @@ vi.mock('../edgeModelStore', () => ({
     ],
   })),
   listEdgeModels: vi.fn(() => []),
+  getEdgeModelById: vi.fn(() => null),
 }));
 
 vi.mock('../sequelize/associationRegistry', () => ({

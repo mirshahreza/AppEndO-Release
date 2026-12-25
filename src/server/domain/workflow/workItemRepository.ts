@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import { literal, Op } from 'sequelize';
 import { getControlPlaneSequelize } from '../../db/controlPlaneSequelize';
 import { createRow, incrementColumn, updateRows } from '../../db/controlPlaneTableModel';
-import { getWorkItemModel, type WorkItemAttributes } from './workflowSequelizeModels';
+import { getWorkflowInstanceModel, getWorkflowNodeInstanceModel, getWorkItemModel, type WorkItemAttributes } from './workflowSequelizeModels';
 
 type CreateWorkItemInput = z.infer<typeof createWorkItemInputSchema>;
 
@@ -99,10 +99,69 @@ export async function listWorkItemsByInstance(workflowInstanceId: number): Promi
   return rows.map(mapWorkItemRecord);
 }
 
-/** Escalation Scanner source query (doc 07 section 5) — every `OPEN`/`CLAIMED` Work Item across every instance, global like the Due Timer Scanner and Recovery Scanner. */
-export async function listActiveWorkItems(): Promise<WorkItemRecord[]> {
-  const rows = await getWorkItemModel().findAll({ where: { status: { [Op.in]: ['OPEN', 'CLAIMED'] } }, raw: true });
-  return rows.map(mapWorkItemRecord);
+export type EscalationCandidate = {
+  workItemId: number;
+  nodeInstanceId: number;
+  workflowInstanceId: number;
+  semanticNodeKey: string;
+  workflowRevisionId: number;
+  createdAt: string | null;
+};
+
+const ACTIVE_WORK_ITEM_SQL = "status IN ('OPEN', 'CLAIMED')";
+
+/** Escalation Scanner, step 1: the revisions that RUNNING instances with an active Work Item are on. */
+export async function listRevisionIdsWithActiveWorkItems(): Promise<number[]> {
+  const rows = await getWorkflowInstanceModel().findAll({
+    attributes: ['workflowRevisionId'],
+    where: {
+      status: 'RUNNING',
+      id: { [Op.in]: literal(`(SELECT workflow_instance_id FROM base_work_items WHERE ${ACTIVE_WORK_ITEM_SQL})`) },
+    },
+    group: ['workflow_revision_id'],
+    raw: true,
+  });
+  return rows.map((row) => fromId(row.workflowRevisionId));
+}
+
+/** Escalation Scanner, step 2: the active Work Items of RUNNING instances on these revisions, without their JSON columns. */
+export async function listEscalationCandidates(revisionIds: readonly number[]): Promise<EscalationCandidate[]> {
+  if (revisionIds.length === 0) return [];
+  const instances = await getWorkflowInstanceModel().findAll({
+    attributes: ['id', 'workflowRevisionId'],
+    where: {
+      status: 'RUNNING',
+      workflowRevisionId: { [Op.in]: revisionIds.map(toId) },
+      id: { [Op.in]: literal(`(SELECT workflow_instance_id FROM base_work_items WHERE ${ACTIVE_WORK_ITEM_SQL})`) },
+    },
+    raw: true,
+  });
+  const revisionByInstance = new Map(instances.map((row) => [String(row.id), fromId(row.workflowRevisionId)]));
+  const items = await getWorkItemModel().findAll({
+    attributes: ['id', 'nodeInstanceId', 'workflowInstanceId', 'createdAt'],
+    where: { status: { [Op.in]: ['OPEN', 'CLAIMED'] } },
+    order: [['id', 'ASC']],
+    raw: true,
+  });
+  const nodes = await getWorkflowNodeInstanceModel().findAll({
+    attributes: ['id', 'semanticNodeKey'],
+    where: { id: { [Op.in]: literal(`(SELECT node_instance_id FROM base_work_items WHERE ${ACTIVE_WORK_ITEM_SQL})`) } },
+    raw: true,
+  });
+  const nodeKeyById = new Map(nodes.map((row) => [String(row.id), row.semanticNodeKey]));
+  return items.flatMap((item) => {
+    const workflowRevisionId = revisionByInstance.get(String(item.workflowInstanceId));
+    const semanticNodeKey = nodeKeyById.get(String(item.nodeInstanceId));
+    if (workflowRevisionId === undefined || semanticNodeKey === undefined) return [];
+    return [{
+      workItemId: fromId(item.id),
+      nodeInstanceId: fromId(item.nodeInstanceId),
+      workflowInstanceId: fromId(item.workflowInstanceId),
+      semanticNodeKey,
+      workflowRevisionId,
+      createdAt: toIsoString(item.createdAt),
+    }];
+  });
 }
 
 /**
@@ -172,6 +231,16 @@ const INBOX_LIST_ATTRIBUTES = [
 ] as const satisfies ReadonlyArray<keyof WorkItemAttributes>;
 
 /**
+ * LIKE patterns for evidence that may name this user or one of these roles. They only narrow the
+ * read: a pattern can match too much (user 7 and 70), never too little, so the caller still checks
+ * the parsed evidence. Characters with a meaning in LIKE become "any one character".
+ */
+const assignmentEvidencePatterns = (assignedTo: { userId?: number; roles?: readonly string[] }) => [
+  ...(assignedTo.userId !== undefined ? [`"resolvedUserId":${assignedTo.userId}`] : []),
+  ...(assignedTo.roles ?? []).map((role) => `"resolvedRoleId":${JSON.stringify(role)}`),
+].map((text) => ({ [Op.like]: `%${text.replace(/[[\]\\%]/g, '_')}%` }));
+
+/**
  * Work Item Inbox bucket source queries (doc 07 section 10). `assignmentEvidenceJson` is stored as
  * portable `TEXT`, not a native/indexable JSON column, so assignee/role bucket membership is
  * filtered in application code after a status-scoped read — see `workItemInboxService.ts`'s module
@@ -182,7 +251,7 @@ const INBOX_LIST_ATTRIBUTES = [
  */
 export async function listWorkItemsByStatuses(
   statuses: readonly WorkItemStatus[],
-  options?: { completedAtGte?: Date; take?: number },
+  options?: { completedAtGte?: Date; take?: number; claimedByUserId?: number; assignedTo?: { userId?: number; roles?: readonly string[] } },
 ): Promise<WorkItemRecord[]> {
   const rows = await getWorkItemModel().findAll({
     where: {
@@ -190,6 +259,8 @@ export async function listWorkItemsByStatuses(
       ...(options?.completedAtGte
         ? { completedAt: { [Op.gte]: options.completedAtGte } }
         : {}),
+      ...(options?.claimedByUserId !== undefined ? { claimedByUserId: toId(options.claimedByUserId) } : {}),
+      ...(options?.assignedTo ? { assignmentEvidenceJson: { [Op.or]: assignmentEvidencePatterns(options.assignedTo) } } : {}),
     },
     attributes: [...INBOX_LIST_ATTRIBUTES],
     order: [['priority', 'DESC'], ['createdAt', 'ASC'], ['id', 'ASC']],

@@ -115,6 +115,8 @@ export const enqueueRetentionJob = async (input: EnqueueRetentionJobInput): Prom
     attemptCount: 0,
     maxAttempts: 1,
   });
+  const { wakeJobWorker } = await import('../../services/jobs/jobWorker.service');
+  wakeJobWorker();
   return fromDbId(row.get('id'));
 };
 
@@ -324,6 +326,8 @@ export const enqueueDbEnrichmentJob = async (input: EnqueueDbEnrichmentJobInput)
     maxAttempts: 1, // a half-finished enrichment isn't safely retryable without dedup logic — a fresh manual run is the retry path.
   });
 
+  const { wakeJobWorker } = await import('../../services/jobs/jobWorker.service');
+  wakeJobWorker();
   return fromDbId(row.get('id'));
 };
 
@@ -335,6 +339,11 @@ export const findActiveJobByCronSlot = async (
   return jobs.find((row) => row.status === 'pending' || row.status === 'running');
 };
 
+/** One metadata entry exactly as `JSON.stringify` wrote it; characters with a meaning in LIKE match any one character. */
+const payloadMetadataPattern = (key: 'scheduledTaskId' | 'cronSlot', value: string) => (
+  { [Op.like]: `%${JSON.stringify({ [key]: value }).slice(1, -1).replace(/[[\]\\%]/g, '_')}%` }
+);
+
 /** Any job for this scheduled task + cron slot, including completed or failed ones. */
 export const listJobsForCronSlot = async (
   scheduledTaskId: string,
@@ -343,7 +352,7 @@ export const listJobsForCronSlot = async (
   const rows = await getJobModel().findAll({
     where: {
       jobType: 'edge_function',
-      payloadJson: { [Op.substring]: scheduledTaskId },
+      payloadJson: { [Op.and]: [payloadMetadataPattern('scheduledTaskId', scheduledTaskId), payloadMetadataPattern('cronSlot', cronSlot)] },
     },
     order: [['id', 'ASC']],
     limit: 500,
@@ -673,9 +682,9 @@ export const getJobById = async (jobId: number): Promise<JobRecord | undefined> 
 
 export const findLastJobForScheduledTask = async (scheduledTaskId: string): Promise<JobRecord | undefined> => {
   const rows = await getJobModel().findAll({
-    where: { jobType: 'edge_function' },
-    order: [['createdAt', 'DESC']],
-    limit: 200,
+    where: { jobType: 'edge_function', payloadJson: payloadMetadataPattern('scheduledTaskId', scheduledTaskId) },
+    order: [['id', 'DESC']],
+    limit: 20,
     raw: true,
   });
 

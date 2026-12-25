@@ -3,7 +3,7 @@ import type { WorkflowTransaction } from './workflowDbValues';
 import { allocateNextTraceSequenceNumber, allocateNextTraceSequenceNumberInTx } from './monotonicAllocation';
 import type { WorkflowTraceRecord, WorkflowActorType, WorkItemEscalationActorType } from './types';
 import type { WorkflowTraceType } from './traceTypes';
-import { createRow } from '../../db/controlPlaneTableModel';
+import { createRow, createRows } from '../../db/controlPlaneTableModel';
 import { getWorkflowTraceModel } from './workflowSequelizeModels';
 
 const mapWorkflowTraceRecord = (row: {
@@ -88,6 +88,31 @@ export async function appendTraceInTx(tx: WorkflowTransaction, input: AppendTrac
     tx,
   );
   return mapWorkflowTraceRecord(row);
+}
+
+/** Appends the traces of one instance in the given order, with one allocation and one insert however many there are. */
+export async function appendTracesInTx(
+  tx: WorkflowTransaction,
+  workflowInstanceId: number,
+  inputs: ReadonlyArray<Omit<AppendTraceInput, 'workflowInstanceId'>>,
+): Promise<void> {
+  if (inputs.length === 0) return;
+  const first = await allocateNextTraceSequenceNumberInTx(tx, workflowInstanceId, inputs.length);
+  await createRows(
+    getWorkflowTraceModel(),
+    inputs.map((input, index) => ({
+      workflowInstanceId: toId(workflowInstanceId),
+      nodeInstanceId: input.nodeInstanceId != null ? toId(input.nodeInstanceId) : null,
+      sequenceNumber: first + index,
+      traceType: input.traceType,
+      actorType: input.actorType,
+      actorId: input.actorId != null ? toId(input.actorId) : null,
+      coreEvidenceJson: input.coreEvidenceJson,
+      diagnosticPayloadJson: input.diagnosticPayloadJson ?? null,
+      dataClassification: input.dataClassification ?? 'INTERNAL',
+    })),
+    tx,
+  );
 }
 
 /** Proof ordering is `sequenceNumber ASC` only — never timestamps (doc 03 section 29). */

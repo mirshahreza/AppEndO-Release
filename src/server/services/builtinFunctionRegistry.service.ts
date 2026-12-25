@@ -1,3 +1,4 @@
+import { BoundedCache, MAX_CACHED_ROUTE_MATCHES } from '../utils/boundedCache';
 import { BUILTIN_AUTHENTICATED_ACCESS_CONTROL, INITIAL_FUNCTIONS } from '../../shared/api/contracts/server-functions/initialFunctions';
 import {
   isPublicFunctionAccessControl,
@@ -164,7 +165,7 @@ const overridesById = (): Map<string, BuiltinFunctionMetadataOverride> => {
 };
 
 class BuiltinFunctionRegistry {
-  private resolveCache = new Map<string, BuiltinFunctionRouteMatch | null>();
+  private resolveCache = new BoundedCache<BuiltinFunctionRouteMatch | null>(MAX_CACHED_ROUTE_MATCHES);
 
   private entries: BuiltinFunctionRouteEntry[] = [];
 

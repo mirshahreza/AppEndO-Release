@@ -13,7 +13,7 @@
     "databaseProvider": "sqlserver",
     "disableHmr": false,
     "hmrPort": 0,
-    "logLevel": "debug",
+    "logLevel": "info",
     "nodeName": "clone-oss",
     "capabilities": ["service", "platform", "worker"]
   },

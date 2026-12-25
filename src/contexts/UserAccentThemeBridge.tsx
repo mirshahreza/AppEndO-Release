@@ -28,11 +28,10 @@ export const UserAccentThemeBridge = () => {
   const { pathname } = useLocation();
   const { isAuthenticated, currentUser } = useAuth();
   const { clientContext, patchClientContext } = useClientContext();
-  const { accentHex, source, applyAccentThemeState, applyAccentThemeVisual } = useAccentTheme();
+  const { accentHex, userChoice, applyAccentThemeState, applyAccentThemeVisual } = useAccentTheme();
 
   const hydratedUserIdRef = useRef<number | null>(null);
-  const skipNextPersistRef = useRef(false);
-  const persistTimerRef = useRef<number | null>(null);
+  const handledChoiceRef = useRef(userChoice);
   const awaitingStudioDefaultRef = useRef(false);
   const studioThemeQuery = usePortalThemeQuery(STUDIO_PORTAL_SEGMENT, {
     enabled: isAuthenticated && !isLoginPath(pathname),
@@ -43,7 +42,6 @@ export const UserAccentThemeBridge = () => {
     if (isLoginPath(pathname)) {
       hydratedUserIdRef.current = null;
       resetAccentThemeDefinitionIdCache();
-      skipNextPersistRef.current = true;
       applyAccentThemeVisual(LOGIN_ACCENT_THEME);
       return;
     }
@@ -60,7 +58,6 @@ export const UserAccentThemeBridge = () => {
 
     const preference = parseAccentThemePreference(clientContext[ACCENT_THEME_CONTEXT_KEY]);
     if (preference) {
-      skipNextPersistRef.current = true;
       applyAccentThemeState(preference);
     }
     awaitingStudioDefaultRef.current = !preference;
@@ -76,43 +73,31 @@ export const UserAccentThemeBridge = () => {
     if (studioDefaultAccentHex.toUpperCase() === accentHex.toUpperCase()) {
       return;
     }
-    skipNextPersistRef.current = true;
     applyAccentThemeVisual({ hex: studioDefaultAccentHex, source: 'default' });
   }, [accentHex, applyAccentThemeVisual, studioDefaultAccentHex]);
 
+  const currentUserId = currentUser?.id ?? null;
   useEffect(() => {
-    if (!isAuthenticated || !currentUser) {
+    // A choice made while signed out belongs to nobody's account.
+    if (!isAuthenticated || currentUserId === null) {
+      handledChoiceRef.current = userChoice;
+      return undefined;
+    }
+    if (!userChoice || handledChoiceRef.current === userChoice) {
       return undefined;
     }
 
-    if (skipNextPersistRef.current) {
-      skipNextPersistRef.current = false;
-      return undefined;
-    }
-
-    if (persistTimerRef.current !== null) {
-      window.clearTimeout(persistTimerRef.current);
-    }
-
-    persistTimerRef.current = window.setTimeout(() => {
-      persistTimerRef.current = null;
+    const timerId = window.setTimeout(() => {
+      handledChoiceRef.current = userChoice;
       void (async () => {
-        const saved = await persistUserAccentTheme({ hex: accentHex, source });
+        const saved = await persistUserAccentTheme(userChoice);
         if (saved) {
-          patchClientContext({
-            [ACCENT_THEME_CONTEXT_KEY]: accentThemeToAttributeValue({ hex: accentHex, source }),
-          });
+          patchClientContext({ [ACCENT_THEME_CONTEXT_KEY]: accentThemeToAttributeValue(userChoice) });
         }
       })();
     }, PERSIST_DEBOUNCE_MS);
-
-    return () => {
-      if (persistTimerRef.current !== null) {
-        window.clearTimeout(persistTimerRef.current);
-        persistTimerRef.current = null;
-      }
-    };
-  }, [accentHex, currentUser, isAuthenticated, patchClientContext, source]);
+    return () => window.clearTimeout(timerId);
+  }, [currentUserId, isAuthenticated, patchClientContext, userChoice]);
 
   return null;
 };

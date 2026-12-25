@@ -10,6 +10,7 @@ import {
   materializeReleaseWorktree,
   PUBLIC_EXPORT_DEFAULT_REF,
   PUBLIC_EXPORT_REPO,
+  sourceRevision,
 } from './publicExport';
 import { buildAgentKit } from '../../../scripts/release-cut/agentKit';
 import { bundleDbRunner, bundleDbTask } from './artifact';
@@ -135,10 +136,30 @@ function copyTree(from: string, to: string): void {
   });
 }
 
+/**
+ * What `/api/ready` and About say of this build. The date is the commit's, not the clock's: packing one commit twice
+ * gives the same tarball, so the published file can be compared with the one tried before.
+ */
+export function platformReleaseInfo(sourceRoot: string, version: string): Record<string, string> {
+  const revision = sourceRevision(sourceRoot);
+  const known = /^[0-9a-f]{40}$/.test(revision);
+  const date = known ? spawnSync('git', ['-C', sourceRoot, 'show', '-s', '--format=%ct', revision], { encoding: 'utf8' }) : null;
+  const seconds = date?.status === 0 ? Number(date.stdout.trim()) : 0;
+  return {
+    releaseTag: `release/v${version}`,
+    platformVersion: version,
+    buildDateUtc: seconds > 0 ? new Date(seconds * 1000).toISOString() : '',
+    commitSha: known ? revision : '',
+  };
+}
+
 export function stagePlatformPackage(sourceRoot: string, dest: string, version: string): void {
   fs.rmSync(dest, { recursive: true, force: true });
   fs.mkdirSync(dest, { recursive: true });
   copyTree(path.join(sourceRoot, 'dist'), path.join(dest, 'dist'));
+  // The built copy still names the last release.
+  fs.mkdirSync(path.join(dest, 'dist'), { recursive: true });
+  writeJsonFile(path.join(dest, 'dist', 'release-info.json'), platformReleaseInfo(sourceRoot, version));
   // Registry defaults the server copies into a fresh workspace (resolvePlatformRegistryDefaultsRoot).
   copyTree(path.join(sourceRoot, 'src/config/platform-registry'), path.join(dest, 'config/platform-registry'));
   copyTree(path.join(sourceRoot, 'prisma'), path.join(dest, 'prisma'));

@@ -8,6 +8,7 @@ import {
   githubFetch,
   nextPatchVersion,
   nextPlatformVersion,
+  platformReleaseInfo,
   platformTarballUrl,
   rewritePackageManifest,
   stagePlatformPackage,
@@ -172,6 +173,7 @@ describe('publish platform', () => {
     } }));
     fs.mkdirSync(path.join(source, 'dist'), { recursive: true });
     fs.writeFileSync(path.join(source, 'dist/server.cjs'), 'start\n');
+    fs.writeFileSync(path.join(source, 'dist/release-info.json'), JSON.stringify({ platformVersion: '0.0.24', releaseTag: 'release/v0.0.24' }));
     fs.mkdirSync(path.join(source, 'dist/notes'), { recursive: true });
     fs.writeFileSync(path.join(source, 'dist/notes/leak.txt'), 'see package-staging/AppEndO-Pkg-Shop\n');
     expect(() => stagePlatformPackage(source, path.join(root, 'stage'), '0.0.25')).toThrow(/leak check failed/);
@@ -179,11 +181,20 @@ describe('publish platform', () => {
     const stage = path.join(root, 'stage-ok');
     stagePlatformPackage(source, stage, '0.0.25');
     expect(fs.existsSync(path.join(stage, 'bin/appendo-platform.mjs'))).toBe(true);
+    expect(JSON.parse(fs.readFileSync(path.join(stage, 'dist/release-info.json'), 'utf8')))
+      .toEqual({ releaseTag: 'release/v0.0.25', platformVersion: '0.0.25', buildDateUtc: '', commitSha: '' });
     // The server requires an aliased package by its alias; without it the published platform does not start.
     expect((JSON.parse(fs.readFileSync(path.join(stage, 'package.json'), 'utf8')) as { dependencies: unknown }).dependencies)
       .toEqual({ esbuild: '^0.28.2', 'typescript-api': 'npm:typescript@~6.0.3' });
     expect(fs.existsSync(path.join(stage, 'host/appendo-host.d.ts'))).toBe(true);
     expect(fs.existsSync(path.join(stage, 'src'))).toBe(false);
     fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('names the commit of the source and its date, the same on every run', () => {
+    const info = platformReleaseInfo(path.resolve(__dirname, '../../..'), '0.0.25');
+    expect(info.commitSha).toMatch(/^[0-9a-f]{40}$/);
+    expect(new Date(info.buildDateUtc!).toISOString()).toBe(info.buildDateUtc);
+    expect(platformReleaseInfo(path.resolve(__dirname, '../../..'), '0.0.25')).toEqual(info);
   });
 });

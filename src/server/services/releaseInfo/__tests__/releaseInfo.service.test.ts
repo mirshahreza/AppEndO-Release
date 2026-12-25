@@ -85,4 +85,25 @@ describe('ReleaseInfoService', () => {
     expect(changelog.sections).toHaveLength(1);
     expect(changelog.sections[0].version).toBe('0.0.5');
   });
+
+  it('names the installed @appendo/platform when the working folder has no release info', () => {
+    const platform = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-installed-'));
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-cwd-'));
+    tempRoots.push(platform, cwd);
+    fs.mkdirSync(path.join(platform, 'dist'));
+    fs.writeFileSync(path.join(platform, 'package.json'), JSON.stringify({ name: '@appendo/platform', version: '0.0.57' }));
+    const file = path.join(platform, 'dist', 'release-info.json');
+    const entry = process.argv[1]!;
+    process.argv[1] = path.join(platform, 'dist', 'server.cjs');
+    try {
+      fs.writeFileSync(file, JSON.stringify({ releaseTag: 'release/v0.0.57', platformVersion: '0.0.57', buildDateUtc: '2026-12-25T00:00:00.000Z', commitSha: 'abc' }));
+      expect(new ReleaseInfoService(cwd).getReleaseInfo())
+        .toMatchObject({ releaseTag: 'release/v0.0.57', platformVersion: '0.0.57', commitSha: 'abc', buildDateUtc: '2026-12-25T00:00:00.000Z' });
+      // A file of another release does not describe this one.
+      fs.writeFileSync(file, JSON.stringify({ platformVersion: '0.0.55', commitSha: 'old' }));
+      expect(new ReleaseInfoService(cwd).getReleaseInfo()).toMatchObject({ releaseTag: 'release/v0.0.57', commitSha: '00000000' });
+    } finally {
+      process.argv[1] = entry;
+    }
+  });
 });

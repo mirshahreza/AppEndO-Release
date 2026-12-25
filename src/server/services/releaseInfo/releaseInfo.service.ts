@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { PROJECT_STANDARDS } from '../../../config/projectStandards';
 import type { ReleaseChangelogPayload, ReleaseInfoPayload } from '../../../shared/api/contracts/releaseInfo/types';
 import { parseChangelogMarkdown } from '../../../shared/lib/releaseInfo/parseChangelogMarkdown';
-import { readReleaseVersionsFile, resolveRepoRoot } from '../../../shared/lib/releaseInfo/readReleaseVersions';
+import { findInstalledPlatformPackage, readReleaseVersionsFile, resolveRepoRoot } from '../../../shared/lib/releaseInfo/readReleaseVersions';
 import { buildPackagePortalSegmentOwnerMap, listDeploymentAppliedRecords } from '../../../core/packages/PackageFileStore';
 import { isVerticalAppDeploymentApplied } from '../../../shared/api/contracts/package-manifest/deploymentApplied';
 import { getEnabledInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
@@ -61,8 +61,7 @@ function normalizeReleaseInfoFile(raw: Record<string, string>): ReleaseInfoFile 
   };
 }
 
-function readReleaseInfoFile(repoRoot: string): ReleaseInfoFile | null {
-  const filePath = path.join(repoRoot, 'public', 'release-info.json');
+function readReleaseInfoFile(filePath: string): ReleaseInfoFile | null {
   if (!fs.existsSync(filePath)) return null;
   try {
     const raw = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, unknown>;
@@ -78,6 +77,16 @@ function readReleaseInfoFile(repoRoot: string): ReleaseInfoFile | null {
   } catch {
     return null;
   }
+}
+
+/** A platform started from the @appendo/platform tarball has no public/ folder: its build is described in dist/. */
+function readInstalledPlatformReleaseInfo(): ReleaseInfoFile | null {
+  const installed = findInstalledPlatformPackage();
+  if (!installed) return null;
+  const file = readReleaseInfoFile(path.join(installed.dir, 'dist', 'release-info.json'));
+  return file?.platformVersion === installed.version
+    ? file
+    : normalizeReleaseInfoFile({ platformVersion: installed.version });
 }
 
 function fallbackReleaseInfo(repoRoot: string): ReleaseInfoFile {
@@ -119,7 +128,9 @@ export class ReleaseInfoService {
   }
 
   getReleaseInfo(): ReleaseInfoPayload {
-    const file = readReleaseInfoFile(this.repoRoot) ?? fallbackReleaseInfo(this.repoRoot);
+    const file = readReleaseInfoFile(path.join(this.repoRoot, 'public', 'release-info.json'))
+      ?? readInstalledPlatformReleaseInfo()
+      ?? fallbackReleaseInfo(this.repoRoot);
     return toPayload(file, this.repoRoot);
   }
 

@@ -70,10 +70,10 @@ function readReleaseInfoPlatformVersion(repoRoot: string): string | null {
 }
 
 /**
- * The version of the installed @appendo/platform tarball the server runs from: the package.json named
+ * The installed @appendo/platform tarball the server runs from: the folder of the package.json named
  * @appendo/platform above the running server bundle (dist/server.cjs). Null when running from a checkout.
  */
-export function readInstalledPlatformPackageVersion(entryScript = process.argv[1]): string | null {
+export function findInstalledPlatformPackage(entryScript = process.argv[1]): { dir: string; version: string } | null {
   if (!entryScript) return null;
   let dir = path.dirname(path.resolve(entryScript));
   for (let depth = 0; depth < 4; depth += 1) {
@@ -81,7 +81,8 @@ export function readInstalledPlatformPackageVersion(entryScript = process.argv[1
     if (fs.existsSync(pkgPath)) {
       try {
         const parsed = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { name?: string; version?: string };
-        if (parsed.name === '@appendo/platform') return String(parsed.version ?? '').trim() || null;
+        const version = String(parsed.version ?? '').trim();
+        if (parsed.name === '@appendo/platform' && version) return { dir, version };
       } catch {
         return null;
       }
@@ -92,6 +93,10 @@ export function readInstalledPlatformPackageVersion(entryScript = process.argv[1
     dir = parent;
   }
   return null;
+}
+
+export function readInstalledPlatformPackageVersion(entryScript = process.argv[1]): string | null {
+  return findInstalledPlatformPackage(entryScript)?.version ?? null;
 }
 
 /** Running platform semver for package install gates (independent of process.chdir for storage tests). */

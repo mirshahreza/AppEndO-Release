@@ -5,6 +5,7 @@ import { emitTraceAutoRevision, emitTracesAutoRevision } from './traceEmission';
 import { signalEngineWork } from './engineWakeSignal';
 import { readControlPlaneProvider } from '../../users/userQueryHelpers';
 import { revertRunningNodeToReadyAfterCreationFailure } from '../workflowNodeInstanceRepository';
+import { resolvedAssigneeOf } from '../workItemRepository';
 import { parkDeadLetterInTx } from '../workflowDeadLetterRepository';
 import type { JsonValue } from '../awm/types';
 import type { Tx as SharedTx } from './txTypes';
@@ -211,61 +212,60 @@ export async function resolveEdgeTarget(tx: Tx, input: ResolveEdgeTargetInput): 
         splitNodeKey: token.splitNodeKey,
         status: 'ACTIVE',
       },
+      attributes: ['id'],
+      order: [['id', 'ASC']],
       raw: true,
       transaction: tx,
     });
-    let anySiblingCancelled = false;
-    for (const sibling of siblingTokens) {
-      await updateRows(
-        getWorkflowBranchTokenModel(),
-        { status: 'CANCELLED', terminalAt: new Date(), stateVersion: incrementColumn('state_version') },
-        { id: sibling.id, status: 'ACTIVE' },
-        tx,
-      );
+    if (siblingTokens.length === 0) return;
+    const siblingTokenIds = siblingTokens.map((sibling) => sibling.id);
+    await updateRows(
+      getWorkflowBranchTokenModel(),
+      { status: 'CANCELLED', terminalAt: new Date(), stateVersion: incrementColumn('state_version') },
+      { id: { [Op.in]: siblingTokenIds }, status: 'ACTIVE' },
+      tx,
+    );
 
-      const siblingNodes = await getWorkflowNodeInstanceModel().findAll({
-        where: {
-          workflowInstanceId: toId(input.workflowInstanceId),
-          branchTokenId: sibling.id,
-          status: { [Op.in]: [...NON_TERMINAL_NODE_STATUSES] },
-        },
-        attributes: ['id'],
-        raw: true,
-        transaction: tx,
-      });
-      const siblingNodeIds = siblingNodes.map((n) => n.id);
-      if (siblingNodeIds.length === 0) continue;
-      anySiblingCancelled = true;
+    const siblingNodes = await getWorkflowNodeInstanceModel().findAll({
+      where: {
+        workflowInstanceId: toId(input.workflowInstanceId),
+        branchTokenId: { [Op.in]: siblingTokenIds },
+        status: { [Op.in]: [...NON_TERMINAL_NODE_STATUSES] },
+      },
+      attributes: ['id'],
+      order: [['branchTokenId', 'ASC'], ['id', 'ASC']],
+      raw: true,
+      transaction: tx,
+    });
+    if (siblingNodes.length === 0) return;
+    const siblingNodeIds = siblingNodes.map((n) => n.id);
 
-      await updateRows(
-        getWorkflowNodeInstanceModel(),
-        {
-          status: 'CANCELLED',
-          leaseOwnerId: null,
-          leaseExpiresAt: null,
-          nextEligibleAt: null,
-          stateVersion: incrementColumn('state_version'),
-        },
-        { id: { [Op.in]: siblingNodeIds } },
-        tx,
-      );
-      await cancelActiveWaitsWithTrace(tx, input.workflowInstanceId, siblingNodeIds);
-      await updateRows(
-        getWorkflowExecutionAttemptModel(),
-        { status: 'CANCELLED', completedAt: new Date(), stateVersion: incrementColumn('state_version') },
-        { nodeInstanceId: { [Op.in]: siblingNodeIds }, status: 'STARTED' },
-        tx,
-      );
-    }
-    if (anySiblingCancelled) {
-      await emitTraceAutoRevision(tx, {
-        workflowInstanceId: input.workflowInstanceId,
-        nodeInstanceId: fromId(joinNode.id),
-        traceType: 'PARALLEL_SIBLINGS_CANCELLED',
-        actorType: 'SYSTEM',
-        corePayload: { nodeKey: input.targetNodeKey, joinGroupKey: token.splitNodeKey, splitNodeKey: token.splitNodeKey, joinNodeKey: input.targetNodeKey },
-      });
-    }
+    await updateRows(
+      getWorkflowNodeInstanceModel(),
+      {
+        status: 'CANCELLED',
+        leaseOwnerId: null,
+        leaseExpiresAt: null,
+        nextEligibleAt: null,
+        stateVersion: incrementColumn('state_version'),
+      },
+      { id: { [Op.in]: siblingNodeIds } },
+      tx,
+    );
+    await cancelActiveWaitsWithTrace(tx, input.workflowInstanceId, siblingNodeIds);
+    await updateRows(
+      getWorkflowExecutionAttemptModel(),
+      { status: 'CANCELLED', completedAt: new Date(), stateVersion: incrementColumn('state_version') },
+      { nodeInstanceId: { [Op.in]: siblingNodeIds }, status: 'STARTED' },
+      tx,
+    );
+    await emitTraceAutoRevision(tx, {
+      workflowInstanceId: input.workflowInstanceId,
+      nodeInstanceId: fromId(joinNode.id),
+      traceType: 'PARALLEL_SIBLINGS_CANCELLED',
+      actorType: 'SYSTEM',
+      corePayload: { nodeKey: input.targetNodeKey, joinGroupKey: token.splitNodeKey, splitNodeKey: token.splitNodeKey, joinNodeKey: input.targetNodeKey },
+    });
   }
 }
 
@@ -308,6 +308,9 @@ async function cancelActiveWaitsWithTrace(tx: Tx, workflowInstanceId: number, no
     transaction: tx,
   });
   if (toCancel.length === 0) return;
+  // The traces follow the order of the nodes given.
+  const place = new Map(nodeInstanceIds.map((id, index) => [String(id), index]));
+  toCancel.sort((a, b) => (place.get(String(a.owningNodeInstanceId)) ?? 0) - (place.get(String(b.owningNodeInstanceId)) ?? 0));
   await updateRows(
     getWorkflowWaitModel(),
     { status: 'CANCELLED', stateVersion: incrementColumn('state_version') },
@@ -496,10 +499,17 @@ export async function cascadeCancelChildInstances(tx: Tx, workflowInstanceId: nu
     raw: true,
     transaction: tx,
   });
-  for (const wait of subflowWaits) {
-    if (wait.childInstanceId == null) continue;
-    await cancelInstanceAndDescendantsInTx(tx, fromId(wait.childInstanceId));
-  }
+  const childIds = subflowWaits.flatMap((wait) => (wait.childInstanceId == null ? [] : [wait.childInstanceId]));
+  if (childIds.length === 0) return;
+  // A parent that looped has a finished child per round; only the running ones need statements of their own.
+  const activeChildren = await getWorkflowInstanceModel().findAll({
+    where: { id: { [Op.in]: childIds }, status: { [Op.in]: ['CREATED', 'RUNNING', 'SUSPENDED'] } },
+    attributes: ['id'],
+    order: [['id', 'ASC']],
+    raw: true,
+    transaction: tx,
+  });
+  for (const child of activeChildren) await cancelInstanceAndDescendantsInTx(tx, fromId(child.id));
 }
 
 /** p-99/WFT-9 — exported for `subflowContinuationApply.ts`'s Cancel Region continuation, which needs
@@ -755,6 +765,7 @@ export async function applyStartParallelContinuation(input: ApplyStartParallelIn
     });
 
     signalEngineWork(tx);
+    const readyTraces: Parameters<typeof emitTracesAutoRevision<'NODE_READY'>>[2][number][] = [];
     for (const branch of input.branches) {
       const token = await createRow(
         getWorkflowBranchTokenModel(),
@@ -786,13 +797,13 @@ export async function applyStartParallelContinuation(input: ApplyStartParallelIn
       if (targetUpdate.count === 0) {
         throw new WorkflowDomainError('WF_EXEC_ENGINE_INVARIANT', `Branch target "${branch.toNodeKey}" is not PENDING.`, { targetNodeKey: branch.toNodeKey });
       }
-      await emitTraceAutoRevision(tx, {
-        workflowInstanceId: input.workflowInstanceId,
+      readyTraces.push({
         traceType: 'NODE_READY',
         actorType: 'SYSTEM',
         corePayload: { nodeKey: branch.toNodeKey, edgeKey: branch.edgeKey, branchTokenId: String(token.id) },
       });
     }
+    await emitTracesAutoRevision(tx, input.workflowInstanceId, readyTraces);
   });
 }
 
@@ -1024,6 +1035,7 @@ export async function applyCreateWorkItemContinuation(input: ApplyCreateWorkItem
           status: 'OPEN',
           assignmentStrategy: input.assignmentStrategy,
           assignmentEvidenceJson: input.assignmentEvidenceJson,
+          ...resolvedAssigneeOf(input.assignmentEvidenceJson),
           priority: input.priority,
           allowedOutcomesJson: input.allowedOutcomesJson,
           inputJson: input.inputJson,

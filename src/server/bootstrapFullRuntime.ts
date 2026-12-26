@@ -293,6 +293,7 @@ export async function mountFullServerRoutes(
   });
 
   if (!listenCriticalRoutesMounted) {
+    routeHost.use('/api', pageProfileRequestMiddleware);
     mountAuthRoutes(routeHost);
     mountBootRoutes(routeHost, { settingsPath });
     mountReleaseInfoRoutes(routeHost);
@@ -303,8 +304,6 @@ export async function mountFullServerRoutes(
   }
 
   mountFeedbackRoutes(routeHost, settingsPath);
-
-  routeHost.use('/api', pageProfileRequestMiddleware);
 
   routeHost.use('/api', createNodeCapabilityMiddleware(capabilities));
 

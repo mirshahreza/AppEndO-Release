@@ -1,20 +1,15 @@
-import { listWorkItemsByStatuses } from '../workItemRepository';
+import { countInboxWorkItems, listInboxWorkItems, type WorkItemInboxQuery, type WorkItemInboxRow } from '../workItemRepository';
 import { WorkflowDomainError } from '../errors';
-import type { WorkItemRecord } from '../types';
 import type { WorkItemStatus } from '../transitions';
 
 /**
  * Work Item Inbox (doc 07 section 10) — the four canonical buckets, default ordering (`priority
- * DESC, createdAt ASC, id ASC`, already applied by `listWorkItemsByStatuses`'s `orderBy`), and the
+ * DESC, createdAt ASC, id ASC`, already applied by `listInboxWorkItems`'s `orderBy`), and the
  * "claimed item disappears from AVAILABLE_TO_CLAIM" behavior (a plain consequence of querying
  * live `OPEN` status, not a second visibility flag).
  *
- * Repository Reality Audit / documented scope boundary: `assignmentEvidenceJson` is stored as
- * portable `TEXT` (not a native/indexable JSON column — this schema targets Postgres/MSSQL/soon
- * MySQL/SQLite portably), so bucket membership by assignee/role is decided in application code;
- * the DB read is only narrowed by status and a text match on the evidence. This is the same "broad read, filter
- * in memory" shape `dueTimerScannerService.ts`/`recoveryService.ts` already use for business logic
- * that isn't a plain indexable column. The doc 09 section 4 authorized-scope filter (excluding
+ * Buckets, filters and pages are decided in SQL: the assignee in `assignmentEvidenceJson` is repeated in the
+ * indexed columns `resolved_user_id` / `resolved_role_id` (#326). The doc 09 section 4 authorized-scope filter (excluding
  * items outside the actor's authorized scope regardless of assignment match) is NOT implemented —
  * no authorization/scope primitive exists yet in this repository (same documented gap as every
  * operational command since Slice 5); callers must apply that filter themselves once doc09
@@ -42,25 +37,9 @@ type WorkItemInboxItem = {
   allowedOutcomes: string[];
 };
 
-type AssignmentEvidence = { resolvedType: 'USER' | 'ROLE'; resolvedUserId?: number; resolvedRoleId?: string };
-
-function parseEvidence(workItem: WorkItemRecord): AssignmentEvidence | undefined {
-  return workItem.assignmentEvidenceJson ? (JSON.parse(workItem.assignmentEvidenceJson) as AssignmentEvidence) : undefined;
-}
-
-function isAssignedToUser(workItem: WorkItemRecord, actor: WorkItemInboxActor): boolean {
-  const evidence = parseEvidence(workItem);
-  return evidence?.resolvedType === 'USER' && evidence.resolvedUserId === actor.userId;
-}
-
-function isOfferedToRole(workItem: WorkItemRecord, actor: WorkItemInboxActor): boolean {
-  const evidence = parseEvidence(workItem);
-  return evidence?.resolvedType === 'ROLE' && evidence.resolvedRoleId !== undefined && actor.roles.includes(evidence.resolvedRoleId);
-}
-
 const DEFAULT_RECENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-function toInboxItem(workItem: WorkItemRecord): WorkItemInboxItem {
+function toInboxItem(workItem: WorkItemInboxRow): WorkItemInboxItem {
   return {
     id: workItem.id,
     workItemType: workItem.workItemType,
@@ -76,69 +55,59 @@ function toInboxItem(workItem: WorkItemRecord): WorkItemInboxItem {
   };
 }
 
-function applyFilters(items: WorkItemRecord[], filters?: WorkItemInboxFilters): WorkItemRecord[] {
-  if (!filters) return items;
-  return items.filter((w) => {
-    if (filters.workItemType !== undefined && w.workItemType !== filters.workItemType) return false;
-    if (filters.priorityMin !== undefined && w.priority < filters.priorityMin) return false;
-    if (filters.priorityMax !== undefined && w.priority > filters.priorityMax) return false;
-    if (filters.overdueOnly && (!w.dueAt || new Date(w.dueAt).getTime() >= Date.now())) return false;
-    return true;
-  });
-}
-
-/** The three active buckets of one actor, for the personal inbox: reads the open Work Items once. */
-export async function listActiveWorkItemInbox(actor: WorkItemInboxActor): Promise<{ assigned: WorkItemInboxItem[]; claimed: WorkItemInboxItem[]; claimable: WorkItemInboxItem[] }> {
-  const [open, claimed] = await Promise.all([
-    listWorkItemsByStatuses(['OPEN'], { assignedTo: { userId: actor.userId, roles: actor.roles } }),
-    listWorkItemsByStatuses(['CLAIMED'], { claimedByUserId: actor.userId }),
-  ]);
-  return {
-    assigned: open.filter((w) => isAssignedToUser(w, actor)).map(toInboxItem),
-    claimed: claimed.map(toInboxItem),
-    claimable: open.filter((w) => isOfferedToRole(w, actor)).map(toInboxItem),
+/** The rows of one bucket, or null when the actor cannot have any. */
+function bucketQuery(bucket: WorkItemInboxBucket, actor: WorkItemInboxActor, filters: WorkItemInboxFilters = {}, recentWindowMs = DEFAULT_RECENT_WINDOW_MS): WorkItemInboxQuery | null {
+  const filter = {
+    workItemType: filters.workItemType,
+    priorityMin: Number.isFinite(filters.priorityMin) ? filters.priorityMin : undefined,
+    priorityMax: Number.isFinite(filters.priorityMax) ? filters.priorityMax : undefined,
+    dueBefore: filters.overdueOnly ? new Date() : undefined,
   };
-}
-
-export async function listWorkItemInbox(bucket: WorkItemInboxBucket, actor: WorkItemInboxActor, filters?: WorkItemInboxFilters, recentWindowMs = DEFAULT_RECENT_WINDOW_MS): Promise<WorkItemInboxItem[]> {
-  let candidates: WorkItemRecord[];
-
   switch (bucket) {
-    case 'MINE_ASSIGNED': {
-      const open = await listWorkItemsByStatuses(['OPEN'], { assignedTo: { userId: actor.userId } });
-      candidates = open.filter((w) => isAssignedToUser(w, actor));
-      break;
-    }
-    case 'MINE_CLAIMED': {
-      candidates = await listWorkItemsByStatuses(['CLAIMED'], { claimedByUserId: actor.userId });
-      break;
-    }
-    case 'AVAILABLE_TO_CLAIM': {
-      if (actor.roles.length === 0) return [];
-      const open = await listWorkItemsByStatuses(['OPEN'], { assignedTo: { roles: actor.roles } });
-      candidates = open.filter((w) => isOfferedToRole(w, actor));
-      break;
-    }
-    case 'MINE_RECENT': {
-      const cutoffMs = Date.now() - recentWindowMs;
-      const recent = await listWorkItemsByStatuses(['COMPLETED', 'CANCELLED'], {
-        completedAtGte: new Date(cutoffMs),
-        take: 500,
-      });
-      candidates = recent.filter((w) => {
-        const involved = w.claimedByUserId === actor.userId || (() => {
-          const evidence = parseEvidence(w);
-          return evidence?.resolvedType === 'USER' && evidence.resolvedUserId === actor.userId;
-        })();
-        return involved;
-      });
-      break;
-    }
+    case 'MINE_ASSIGNED':
+      return { ...filter, statuses: ['OPEN'], assignedToUserId: actor.userId };
+    case 'MINE_CLAIMED':
+      return { ...filter, statuses: ['CLAIMED'], claimedByUserId: actor.userId };
+    case 'AVAILABLE_TO_CLAIM':
+      return actor.roles.length === 0 ? null : { ...filter, statuses: ['OPEN'], offeredToRoles: actor.roles };
+    case 'MINE_RECENT':
+      return { ...filter, statuses: ['COMPLETED', 'CANCELLED'], involvedUserId: actor.userId, completedSince: new Date(Date.now() - recentWindowMs) };
     default: {
       const exhaustive: never = bucket;
       throw new WorkflowDomainError('WF_EXEC_ENGINE_INVARIANT', `Unknown Work Item Inbox bucket: ${JSON.stringify(exhaustive)}`, {});
     }
   }
+}
 
-  return applyFilters(candidates, filters).map(toInboxItem);
+/** The three active buckets of one actor, for the personal inbox. */
+export async function listActiveWorkItemInbox(actor: WorkItemInboxActor): Promise<{ assigned: WorkItemInboxItem[]; claimed: WorkItemInboxItem[]; claimable: WorkItemInboxItem[] }> {
+  const [assigned, claimed, claimable] = await Promise.all([
+    listWorkItemInbox('MINE_ASSIGNED', actor),
+    listWorkItemInbox('MINE_CLAIMED', actor),
+    listWorkItemInbox('AVAILABLE_TO_CLAIM', actor),
+  ]);
+  return { assigned, claimed, claimable };
+}
+
+export async function listWorkItemInbox(
+  bucket: WorkItemInboxBucket,
+  actor: WorkItemInboxActor,
+  filters?: WorkItemInboxFilters,
+  recentWindowMs?: number,
+): Promise<WorkItemInboxItem[]> {
+  const query = bucketQuery(bucket, actor, filters, recentWindowMs);
+  return query ? (await listInboxWorkItems(query)).map(toInboxItem) : [];
+}
+
+/** One page of a bucket, with the size of the whole bucket under the same filters. */
+export async function pageWorkItemInbox(
+  bucket: WorkItemInboxBucket,
+  actor: WorkItemInboxActor,
+  filters: WorkItemInboxFilters,
+  page: { offset: number; limit: number },
+): Promise<{ items: WorkItemInboxItem[]; total: number }> {
+  const query = bucketQuery(bucket, actor, filters);
+  if (!query) return { items: [], total: 0 };
+  const [rows, total] = await Promise.all([listInboxWorkItems(query, page), countInboxWorkItems(query)]);
+  return { items: rows.map(toInboxItem), total };
 }

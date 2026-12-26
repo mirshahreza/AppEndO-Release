@@ -11,7 +11,7 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 
 | Path | Count |
 | --- | --- |
-| Numbered changes (`changes/*.sql`) | 31 |
+| Numbered changes (`changes/*.sql`) | 36 |
 | App files with Sequelize `sync` (alter at boot) | 19 |
 | App files with `CREATE TABLE` | 7 |
 | App files with `ALTER TABLE` | 9 |
@@ -119,3 +119,8 @@ schema, and the app runs no DDL at boot. Rows under *Inside the app* are what st
 - `changes/0038_base_api_call_log_mcp_client.sql`
 - `changes/0039_base_ai_scheduled_actions_calendar.sql`
 - `changes/0040_auth_throttles_and_second_factor.sql`
+- `changes/0041_base_work_items_assignee.sql`
+- `changes/0042_base_jobs_schedule_slot.sql`
+- `changes/0043_base_jobs_list_payload.sql`
+- `changes/0044_wait_child_and_job_type_indexes.sql`
+- `changes/0045_unique_ignores_empty_values.sql`

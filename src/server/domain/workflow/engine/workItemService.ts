@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { loadUserRoles, loadUserIdsWithRole } from '../../users/userQueryHelpers';
 import { WorkflowDomainError } from '../errors';
-import { getWorkItemById, getWorkItemByNodeInstance, countWorkItemsForDefinitionNode, listWorkItemsByInstance, listWorkItemsByStatuses } from '../workItemRepository';
+import { getWorkItemById, getWorkItemByNodeInstance, countActiveWorkItemsOfUsers, countWorkItemsForDefinitionNode, listWorkItemsByInstance } from '../workItemRepository';
 import { getNodeInstanceById, getNodeInstanceByOccurrence, createAdHocRunningNodeInstance } from '../workflowNodeInstanceRepository';
 import { getWorkflowInstanceById } from '../workflowInstanceRepository';
 import { getWorkflowRevisionById } from '../workflowRevisionRepository';
@@ -133,15 +133,7 @@ export async function resolveShortestQueueAssignment(roleId: string): Promise<Pr
     };
   }
 
-  // Each active Work Item counts once for whoever claimed it and once for whoever it is assigned to.
-  const depthByUser = new Map<number, number>();
-  for (const item of await listWorkItemsByStatuses(['OPEN', 'CLAIMED'])) {
-    const evidence = parseEvidence(item);
-    const users = new Set([item.claimedByUserId, evidence?.resolvedType === 'USER' ? evidence.resolvedUserId : null]);
-    for (const userId of users) {
-      if (userId != null) depthByUser.set(userId, (depthByUser.get(userId) ?? 0) + 1);
-    }
-  }
+  const depthByUser = await countActiveWorkItemsOfUsers(candidateUserIds);
   const queueDepth = (userId: number): number => depthByUser.get(userId) ?? 0;
 
   const chosenUserId = candidateUserIds.reduce((best, current) => {

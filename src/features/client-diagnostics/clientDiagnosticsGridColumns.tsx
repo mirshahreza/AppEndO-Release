@@ -10,25 +10,29 @@ import {
 } from '../../shared/ui/neutralTones';
 
 type FreezeReport = { route: string; durationMs: number; name: string; at: string };
+type PageSpeedReport = { route: string; visits: number; lcpMs: number | null; inpMs: number | null; cls: number | null; at: string };
 type ServerErrorReport = { status: number; path: string; message: string; at: string };
 
 export type ClientDiagnosticsBody = {
   success?: boolean;
   freezes?: FreezeReport[];
   serverErrors?: ServerErrorReport[];
+  pageSpeed?: PageSpeedReport[];
 };
 
-/** One row per report: a main-thread freeze in a browser, or a 5xx answer from the server. */
+/** One row per main-thread freeze in a browser and per 5xx answer of the server, and one per route with its page speed. */
 export type ClientDiagnosticsRow = {
   key: string;
-  kind: 'freeze' | 'serverError';
+  kind: 'freeze' | 'serverError' | 'pageSpeed';
   at: string;
   where: string;
   measure: string;
   detail: string;
+  /** Page speed only: the number of visits it is made from. */
+  visits?: number;
 };
 
-/** Merges both report lists into one list, newest first. */
+/** Merges the report lists into one list, newest first. */
 export function toClientDiagnosticsRows(body: ClientDiagnosticsBody | null): ClientDiagnosticsRow[] {
   const freezes = (body?.freezes ?? []).map((row, index): ClientDiagnosticsRow => ({
     key: `freeze-${row.at}-${index}`,
@@ -46,12 +50,26 @@ export function toClientDiagnosticsRows(body: ClientDiagnosticsBody | null): Cli
     measure: String(row.status),
     detail: row.message,
   }));
-  return [...freezes, ...serverErrors].sort((a, b) => b.at.localeCompare(a.at));
+  const pageSpeed = (body?.pageSpeed ?? []).map((row): ClientDiagnosticsRow => ({
+    key: `speed-${row.route}`,
+    kind: 'pageSpeed',
+    at: row.at,
+    where: row.route,
+    measure: [
+      row.lcpMs === null ? '' : `LCP ${row.lcpMs} ms`,
+      row.inpMs === null ? '' : `INP ${row.inpMs} ms`,
+      row.cls === null ? '' : `CLS ${row.cls}`,
+    ].filter(Boolean).join(' · '),
+    detail: '',
+    visits: row.visits,
+  }));
+  return [...freezes, ...serverErrors, ...pageSpeed].sort((a, b) => b.at.localeCompare(a.at));
 }
 
 const KIND_CLASS: Record<ClientDiagnosticsRow['kind'], string> = {
   freeze: 'border-amber-200 bg-amber-50 text-amber-700',
   serverError: 'border-rose-200 bg-rose-50 text-rose-700',
+  pageSpeed: 'border-sky-200 bg-sky-50 text-sky-700',
 };
 
 const EmptyValue: React.FC = () => <span className={TEXT_SUBTLE_CLASS}>—</span>;
@@ -100,7 +118,7 @@ export function createClientDiagnosticsGridColumns(t: TranslationFn): AppTableGr
     {
       id: 'measure',
       label: t('clientDiagnostics.list.measure'),
-      width: 140,
+      width: 260,
       headerClassName: 'text-end pe-4',
       cellClassName: `text-end pe-4 font-mono text-xs tabular-nums ${TEXT_DEFAULT_CLASS}`,
       card: { role: 'field', label: t('clientDiagnostics.list.measure') },
@@ -114,7 +132,9 @@ export function createClientDiagnosticsGridColumns(t: TranslationFn): AppTableGr
       minWidth: 200,
       cellClassName: TEXT_SECONDARY_CLASS,
       card: { role: 'field', label: t('clientDiagnostics.list.detail') },
-      renderCell: (row) => <LtrText value={row.detail} />,
+      renderCell: (row) => (row.visits === undefined
+        ? <LtrText value={row.detail} />
+        : t('clientDiagnostics.detail.visits').replace('{count}', String(row.visits))),
       sort: false,
       filter: false,
     },

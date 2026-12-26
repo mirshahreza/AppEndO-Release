@@ -34,7 +34,7 @@ Workflow engine code passes a Sequelize `Transaction` as `Tx` (`workflowDbValues
 2. **Every provider:** `ensureControlPlaneOwnedTables` (`controlPlaneOwnedTables.ts`) creates each table in `CONTROL_PLANE_TABLE_MODELS` that is missing, with the indexes and foreign keys listed in `controlPlaneTableConstraints.ts` (same names as the baseline). It never alters an existing table. On SQLite the foreign keys go inline in `CREATE TABLE`, because adding one later rebuilds the table.
 3. Runtime patches and the reference seed. Raw SQL in the patches goes through `executeControlPlaneSql` / `queryControlPlaneSql` (`controlPlaneRawSql.ts`).
 
-A new column or index on a table that already exists ships as a numbered `changes/*.sql` file, and the model, `controlPlaneTableConstraints.ts` and the column snapshot change in the same PR. `controlPlaneOwnedTables.test.ts` builds the whole schema on SQLite and checks the listed indexes and foreign keys.
+A new column or index on a table that already exists ships as a numbered `changes/*.sql` file, and the model, `controlPlaneTableConstraints.ts` and the column snapshot change in the same PR. `changes/` runs only on SQL Server: for PostgreSQL, MySQL and SQLite add the columns in a runtime patch with `addMissingColumns` (`controlPlaneOwnedTables.ts`; example `controlPlaneScheduleAssigneePatches.ts`) and raise `CONTROL_PLANE_RUNTIME_PATCHES_VERSION`. `controlPlaneOwnedTables.test.ts` builds the whole schema on SQLite and checks the listed indexes and foreign keys.
 
 **IDs:** `data.control-plane.table-models`
 

@@ -14,11 +14,11 @@ import {
   AttachmentTooLargeError,
   TooManyAttachmentsError,
 } from '../domain/workflow/workItemAttachmentRepository';
-import { listWorkItemInbox, type WorkItemInboxBucket } from '../domain/workflow/engine/workItemInboxService';
+import { pageWorkItemInbox, type WorkItemInboxBucket } from '../domain/workflow/engine/workItemInboxService';
 import { isActorEligibleForWorkItem, claimWorkItem, completeWorkItem, reassignWorkItem, resolveWorkItemFormConfig, forwardWorkItem, attachAdHocWorkItem } from '../domain/workflow/engine/workItemService';
 import { loadUserRoles } from '../domain/users/userQueryHelpers';
 import type { JsonValue } from '../domain/workflow/awm/types';
-import { handleWorkflowError, handleTransportError, paginateArray, resolvePageSize } from './workflowTransportSupport';
+import { handleWorkflowError, handleTransportError, nextPageCursor, resolveCursorOffset, resolvePageSize } from './workflowTransportSupport';
 import { readAssistantDispatchMark } from '../domain/client-context/assistantDispatchMark';
 import { driveEndoApprovalInstance, isEndoApprovalWorkItem } from '../services/ai/endoApprovalRecords';
 
@@ -35,7 +35,7 @@ type UploadedFile = { originalname: string; mimetype: string; buffer: Buffer };
  * authorization (documented in `reassignWorkItem`'s own module comment).
  */
 export class WorkflowWorkItemsController {
-  /** Doc 07 section 10 — four canonical buckets, deterministic default ordering (already applied by the repository), cursor-paginated per doc 10 section 3. `titleText`/`summaryText` only — `inputJson`/`outputJson` are never exposed by `listWorkItemInbox`'s projection. */
+  /** Doc 07 section 10 — four canonical buckets, deterministic default ordering (already applied by the repository), cursor-paginated per doc 10 section 3. `titleText`/`summaryText` only — `inputJson`/`outputJson` are never exposed by `pageWorkItemInbox`'s projection. */
   listInbox = asyncHandler(async (req: Request, res: Response) => {
     const bucket = req.query.bucket as WorkItemInboxBucket;
     if (!INBOX_BUCKETS.includes(bucket)) {
@@ -51,9 +51,11 @@ export class WorkflowWorkItemsController {
       priorityMax: req.query.priorityMax !== undefined ? Number(req.query.priorityMax) : undefined,
       overdueOnly: req.query.overdueOnly === 'true',
     };
-    const all = await listWorkItemInbox(bucket, { userId, roles }, filters);
-    const page = paginateArray(all, req.query.cursor, pageSize);
-    res.json({ success: true, items: page.items, nextCursor: page.nextCursor, total: all.length });
+    const offset = resolveCursorOffset(req.query.cursor);
+    const { items, total } = await pageWorkItemInbox(bucket, { userId, roles }, filters, { offset, limit: pageSize });
+    // An empty page past the end (rows left the bucket since the last page) has no next page.
+    const nextCursor = items.length > 0 ? nextPageCursor(offset + items.length, total) : null;
+    res.json({ success: true, items, nextCursor, total });
   }, 'Failed to list Work Item Inbox.', { onError: handleTransportError });
 
   /** Doc 07 section 2 — "candidate membership and actor eligibility are revalidated at query" — a caller outside the item's authorized candidates/claimant gets 403, not the raw record. */

@@ -25,6 +25,9 @@ ID: `api.exposure.default-internal`
   `src/server/bootstrap.ts` right after the base middleware). Internal + no valid session → 401,
   the same body as `requireAuth`. The session gate in `bootstrapFullRuntime.ts` uses the same
   classifier (`resolveApiExposure`), so the two never disagree.
+- The JSON body is read after that check: 5 MB, more only on the routes of `LARGE_JSON_ROUTES`, at most
+  500,000 values (`MAX_JSON_VALUES`), UTF-8 and not compressed. One request may not hold the server for a
+  second; `src/server/__tests__/eventLoopStall.test.ts` measures it.
 - Trusted IPs and API keys only affect rate limits. They never open an internal API.
 - nginx (optional second layer): `tools/appendo-cli/server/nginx-api-exposure-http.conf`
   (http context) and `nginx-api-exposure.conf` (server block). They forward the client IP, keep

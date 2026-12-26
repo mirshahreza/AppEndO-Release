@@ -464,7 +464,14 @@ wait_ready() { # port version [slot]
     fi
     if curl -fsS --max-time 3 "http://127.0.0.1:${port}/api/ready" 2>/dev/null | grep -q '"status":"ready"'; then
       curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:${port}/" || { log "smoke check (GET /) failed on :${port}"; return 1; }
-      local got; got="$(curl -fsS --max-time 3 "http://127.0.0.1:${port}/api/about" | "${NODE_BIN}" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).version||"")}catch{}})')"
+      # A slot that just started can be busy and answer late: no answer is asked again, a wrong version fails at once.
+      local got="" try
+      for ((try = 1; try <= 5; try += 1)); do
+        got="$(curl -fsS --max-time 5 "http://127.0.0.1:${port}/api/about" | "${NODE_BIN}" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).version||"")}catch{}})')" || true
+        [[ -z "${got}" ]] || break
+        log "no version from /api/about on :${port} yet (try ${try} of 5)"
+        [[ "${try}" == 5 ]] || sleep 2
+      done
       [[ "${got}" == "${want}" ]] || { log "version on :${port} is '${got}', expected '${want}'"; return 1; }
       return 0
     fi

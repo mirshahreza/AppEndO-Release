@@ -1,7 +1,7 @@
 import type { Express } from 'express';
 import type { Pool } from 'pg';
 import type { NodeCapability } from '../../shared/nodeCapabilities';
-import { recordFreeze, readClientDiagnostics } from '../diagnostics/clientDiagnosticsStore';
+import { recordFreeze, recordPageSpeed, readClientDiagnostics } from '../diagnostics/clientDiagnosticsStore';
 import { evaluateNodeReadiness } from '../services/nodeReadiness.service';
 import { mountAboutRoute } from './about.routes';
 import { requireAdminOrDeveloper, requireAuth } from '../middleware/auth.middleware';
@@ -9,7 +9,7 @@ import { mountCspReportRoute } from './cspReport.routes';
 
 function mountClientDiagnosticsRoute(app: Express): void {
   app.post('/api/client-diagnostics', (req, res) => {
-    const body = req.body as { route?: unknown; durationMs?: unknown; name?: unknown } | undefined;
+    const body = req.body as { route?: unknown; durationMs?: unknown; name?: unknown; visits?: unknown } | undefined;
     const durationMs = Number(body?.durationMs);
     if (Number.isFinite(durationMs) && durationMs >= 2_000) {
       recordFreeze({
@@ -19,6 +19,7 @@ function mountClientDiagnosticsRoute(app: Express): void {
         at: new Date().toISOString(),
       });
     }
+    recordPageSpeed(body?.visits);
     res.json({ success: true });
   });
   app.get('/api/client-diagnostics', requireAuth, requireAdminOrDeveloper, (_req, res) => {

@@ -1,3 +1,4 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { FILE_MANAGER_ZIP_LIMITS, openZipWithinLimits } from '../../../core/archive/zipLimits';
 import { DOCUMENT_MAX_TEXT_CHARS, EXCEL_MIME_TYPE, PDF_MIME_TYPE, WORD_MIME_TYPE } from '../../../shared/api/contracts/documents/types';
 import { PdfReadError, readPdfText, type PdfFailure } from './pdfText';
@@ -12,6 +13,10 @@ import { readXlsx, XlsxReadError, type XlsxFailure } from './xlsxReader';
 export class DocumentUnreadableError extends Error {}
 
 const MAX_UNPACKED_BYTES = 30 * 1024 * 1024;
+/** More than the text that is kept, because blank lines are taken out afterwards. */
+const MAX_WORD_CHARS = DOCUMENT_MAX_TEXT_CHARS * 2;
+/** After this many tags the other requests get a turn (#327): one file can hold millions. */
+const WORD_TAGS_PER_TURN = 20_000;
 
 export type DocumentText = { text: string; isCut: boolean };
 
@@ -28,13 +33,24 @@ const decodeXml = (value: string): string => value.replace(/&(#x[0-9a-f]+|#\d+|\
 });
 
 /** Reads `word/document.xml` in one pass. Deleted text of tracked changes is `w:delText`, so it is left out. */
-const wordText = (xml: string): string => {
+const wordText = async (xml: string): Promise<DocumentText> => {
   const out: string[] = [];
   let line = '';
   let heading = '';
   const cells: string[][] = [];
+  let length = 0;
+  let tags = 0;
+  let isCut = false;
   // No part of the pattern runs past the next `<`, so an unclosed tag cannot make it scan the rest each time.
   for (const [token, style, text] of xml.matchAll(/<w:pStyle w:val="([^"<]*)"[^<>]*>|<w:t(?: [^<>]*)?>([^<]*)<\/w:t>|<w:tab\/>|<w:br(?: [^<>]*)?\/>|<\/w:p>|<w:tr[ >]|<\/w:tc>|<\/w:tr>/g)) {
+    tags += 1;
+    if (tags % WORD_TAGS_PER_TURN === 0) await nextTurn();
+    length += (text?.length ?? 0) + 1;
+    if (length > MAX_WORD_CHARS) {
+      isCut = true;
+      if (text !== undefined) line += decodeXml(text.slice(0, MAX_WORD_CHARS));
+      break;
+    }
     if (style !== undefined) {
       const level = /^(?:heading|title)\s*([1-6])?$/i.exec(style);
       heading = level ? `${'#'.repeat(Number(level[1] ?? 1))} ` : '';
@@ -61,7 +77,8 @@ const wordText = (xml: string): string => {
     }
   }
   if (line.trim()) out.push(line);
-  return out.join('\n');
+  const result = cut(out.join('\n'));
+  return { text: result.text, isCut: result.isCut || isCut };
 };
 
 /** A `|` inside a cell is written as in Markdown, so the columns stay apart. */
@@ -124,7 +141,7 @@ export const readDocumentText = async (bytes: Buffer, mimeType: string): Promise
     if (!main) throw new DocumentUnreadableError('This is not a Word file.');
     // Only this part is unpacked, and never past the size it declares.
     if (main.header.size > MAX_UNPACKED_BYTES) throw new DocumentUnreadableError('The file could not be read: it is too large.');
-    return cut(wordText(main.getData().toString('utf8')));
+    return await wordText(main.getData().toString('utf8'));
   } catch (error) {
     if (error instanceof DocumentUnreadableError) throw error;
     throw new DocumentUnreadableError('The file could not be read: it is damaged, protected by a password, or too large.');

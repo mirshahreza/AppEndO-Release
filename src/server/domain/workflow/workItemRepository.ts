@@ -4,10 +4,58 @@ import { nextWorkItemStatus, type WorkItemCommand, type WorkItemStatus } from '.
 import type { WorkItemRecord } from './types';
 import { createWorkItemInputSchema } from './schemas';
 import type { z } from 'zod';
-import { literal, Op } from 'sequelize';
+import { col, literal, Op, type WhereOptions } from 'sequelize';
 import { getControlPlaneSequelize } from '../../db/controlPlaneSequelize';
-import { createRow, incrementColumn, updateRows } from '../../db/controlPlaneTableModel';
+import { countRowsBy, createRow, incrementColumn, updateRows } from '../../db/controlPlaneTableModel';
 import { getWorkflowInstanceModel, getWorkflowNodeInstanceModel, getWorkItemModel, type WorkItemAttributes } from './workflowSequelizeModels';
+
+/**
+ * The `resolved_*` columns for this assignment evidence (doc 03 section 8): the user of a USER assignment or the role of
+ * a ROLE assignment. Every write of `assignmentEvidenceJson` writes them too; the Inbox filters on them.
+ */
+export const resolvedAssigneeOf = (evidenceJson: string | null | undefined): Pick<WorkItemAttributes, 'resolvedUserId' | 'resolvedRoleId'> => {
+  let evidence: { resolvedType?: unknown; resolvedUserId?: unknown; resolvedRoleId?: unknown } | null = null;
+  try {
+    evidence = evidenceJson ? JSON.parse(evidenceJson) : null;
+  } catch {
+    // Unreadable evidence names nobody.
+  }
+  const userId = evidence?.resolvedType === 'USER' ? evidence.resolvedUserId : null;
+  const roleId = evidence?.resolvedType === 'ROLE' ? evidence.resolvedRoleId : null;
+  return {
+    resolvedUserId: typeof userId === 'number' && Number.isInteger(userId) ? toId(userId) : null,
+    resolvedRoleId: typeof roleId === 'string' && roleId ? roleId : null,
+  };
+};
+
+const ASSIGNEE_FILL_BATCH = 500;
+
+/** Fills the assignee columns of Work Items a version without them wrote: of every one, or only of the active ones. */
+export async function fillWorkItemAssignees(options: { activeOnly?: boolean } = {}): Promise<void> {
+  for (let lastId = '0'; ;) {
+    const rows = await getWorkItemModel().findAll({
+      attributes: ['id', 'assignmentEvidenceJson'],
+      where: {
+        id: { [Op.gt]: lastId },
+        resolvedUserId: null,
+        resolvedRoleId: null,
+        assignmentEvidenceJson: { [Op.ne]: null },
+        ...(options.activeOnly ? { status: { [Op.in]: ['OPEN', 'CLAIMED'] } } : {}),
+      },
+      order: [['id', 'ASC']],
+      limit: ASSIGNEE_FILL_BATCH,
+      raw: true,
+    });
+    for (const row of rows) {
+      const assignee = resolvedAssigneeOf(row.assignmentEvidenceJson);
+      if (assignee.resolvedUserId === null && assignee.resolvedRoleId === null) continue;
+      // Only while nobody reassigned it in the meantime.
+      await updateRows(getWorkItemModel(), assignee, { id: row.id, resolvedUserId: null, resolvedRoleId: null });
+    }
+    if (rows.length < ASSIGNEE_FILL_BATCH) return;
+    lastId = String(rows[rows.length - 1]!.id);
+  }
+}
 
 type CreateWorkItemInput = z.infer<typeof createWorkItemInputSchema>;
 
@@ -73,6 +121,7 @@ export async function createWorkItem(input: CreateWorkItemInput): Promise<WorkIt
     status: 'OPEN',
     assignmentStrategy: parsed.assignmentStrategy ?? null,
     assignmentEvidenceJson: parsed.assignmentEvidenceJson ?? null,
+    ...resolvedAssigneeOf(parsed.assignmentEvidenceJson),
     priority: parsed.priority,
     allowedOutcomesJson: parsed.allowedOutcomesJson,
     inputJson: parsed.inputJson,
@@ -208,73 +257,103 @@ export async function countWorkItemsForDefinitionNode(workflowDefinitionId: numb
 /** Inbox projection — omit input/output JSON blobs (doc 07 §10 bounded projection). */
 const INBOX_LIST_ATTRIBUTES = [
   'id',
-  'workflowInstanceId',
-  'nodeInstanceId',
   'workItemType',
   'status',
-  'assignmentStrategy',
-  'assignmentEvidenceJson',
-  'claimedByUserId',
   'priority',
   'allowedOutcomesJson',
-  'outcome',
   'titleText',
   'summaryText',
   'dueAt',
   'followUpAt',
   'approvalGroupKey',
-  'claimedAt',
-  'completedAt',
-  'stateVersion',
   'createdAt',
-  'updatedAt',
 ] as const satisfies ReadonlyArray<keyof WorkItemAttributes>;
 
-/**
- * LIKE patterns for evidence that may name this user or one of these roles. They only narrow the
- * read: a pattern can match too much (user 7 and 70), never too little, so the caller still checks
- * the parsed evidence. Characters with a meaning in LIKE become "any one character".
- */
-const assignmentEvidencePatterns = (assignedTo: { userId?: number; roles?: readonly string[] }) => [
-  ...(assignedTo.userId !== undefined ? [`"resolvedUserId":${assignedTo.userId}`] : []),
-  ...(assignedTo.roles ?? []).map((role) => `"resolvedRoleId":${JSON.stringify(role)}`),
-].map((text) => ({ [Op.like]: `%${text.replace(/[[\]\\%]/g, '_')}%` }));
+export type WorkItemInboxQuery = {
+  statuses: readonly WorkItemStatus[];
+  /** Assigned to this user. */
+  assignedToUserId?: number;
+  /** Offered to one of these roles. */
+  offeredToRoles?: readonly string[];
+  claimedByUserId?: number;
+  /** Claimed by this user or assigned to them. */
+  involvedUserId?: number;
+  completedSince?: Date;
+  workItemType?: string;
+  priorityMin?: number;
+  priorityMax?: number;
+  dueBefore?: Date;
+};
 
-/**
- * Work Item Inbox bucket source queries (doc 07 section 10). `assignmentEvidenceJson` is stored as
- * portable `TEXT`, not a native/indexable JSON column, so assignee/role bucket membership is
- * filtered in application code after a status-scoped read — see `workItemInboxService.ts`'s module
- * doc comment. Default ordering is applied here (`priority DESC, createdAt ASC, id ASC`).
- *
- * Optional `completedAtGte` bounds COMPLETED/CANCELLED scans (MINE_RECENT) so the query does not
- * grow into a full historical table read.
- */
-export async function listWorkItemsByStatuses(
-  statuses: readonly WorkItemStatus[],
-  options?: { completedAtGte?: Date; take?: number; claimedByUserId?: number; assignedTo?: { userId?: number; roles?: readonly string[] } },
-): Promise<WorkItemRecord[]> {
+export type WorkItemInboxRow = Pick<
+  WorkItemRecord,
+  'id' | 'workItemType' | 'status' | 'priority' | 'allowedOutcomesJson' | 'titleText' | 'summaryText' | 'dueAt' | 'followUpAt' | 'approvalGroupKey' | 'createdAt'
+>;
+
+const inboxWhere = (query: WorkItemInboxQuery): WhereOptions<WorkItemAttributes> => {
+  const priority = {
+    ...(query.priorityMin !== undefined ? { [Op.gte]: query.priorityMin } : {}),
+    ...(query.priorityMax !== undefined ? { [Op.lte]: query.priorityMax } : {}),
+  };
+  return {
+    status: { [Op.in]: [...query.statuses] },
+    ...(query.assignedToUserId !== undefined ? { resolvedUserId: toId(query.assignedToUserId) } : {}),
+    ...(query.offeredToRoles ? { resolvedRoleId: { [Op.in]: [...query.offeredToRoles] } } : {}),
+    ...(query.claimedByUserId !== undefined ? { claimedByUserId: toId(query.claimedByUserId) } : {}),
+    ...(query.involvedUserId !== undefined
+      ? { [Op.or]: [{ claimedByUserId: toId(query.involvedUserId) }, { resolvedUserId: toId(query.involvedUserId) }] }
+      : {}),
+    ...(query.completedSince ? { completedAt: { [Op.gte]: query.completedSince } } : {}),
+    ...(query.workItemType !== undefined ? { workItemType: query.workItemType } : {}),
+    ...(query.priorityMin !== undefined || query.priorityMax !== undefined ? { priority } : {}),
+    ...(query.dueBefore ? { dueAt: { [Op.lt]: query.dueBefore } } : {}),
+  };
+};
+
+/** Work Item Inbox bucket source query (doc 07 section 10), in the default order `priority DESC, createdAt ASC, id ASC`. */
+export async function listInboxWorkItems(query: WorkItemInboxQuery, page?: { offset: number; limit: number }): Promise<WorkItemInboxRow[]> {
   const rows = await getWorkItemModel().findAll({
-    where: {
-      status: { [Op.in]: [...statuses] },
-      ...(options?.completedAtGte
-        ? { completedAt: { [Op.gte]: options.completedAtGte } }
-        : {}),
-      ...(options?.claimedByUserId !== undefined ? { claimedByUserId: toId(options.claimedByUserId) } : {}),
-      ...(options?.assignedTo ? { assignmentEvidenceJson: { [Op.or]: assignmentEvidencePatterns(options.assignedTo) } } : {}),
-    },
+    where: inboxWhere(query),
     attributes: [...INBOX_LIST_ATTRIBUTES],
     order: [['priority', 'DESC'], ['createdAt', 'ASC'], ['id', 'ASC']],
-    ...(options?.take != null ? { limit: options.take } : {}),
+    ...(page ?? {}),
     raw: true,
   });
-  return rows.map((row) =>
-    mapWorkItemRecord({
-      ...row,
-      inputJson: '{}',
-      outputSchemaJson: null,
-      outputJson: null,
+  return rows.map((row) => ({
+    id: fromId(row.id),
+    workItemType: row.workItemType,
+    status: row.status as WorkItemStatus,
+    priority: row.priority,
+    allowedOutcomesJson: row.allowedOutcomesJson,
+    titleText: row.titleText,
+    summaryText: row.summaryText,
+    dueAt: toIsoString(row.dueAt),
+    followUpAt: toIsoString(row.followUpAt),
+    approvalGroupKey: row.approvalGroupKey,
+    createdAt: toIsoString(row.createdAt),
+  }));
+}
+
+export async function countInboxWorkItems(query: WorkItemInboxQuery): Promise<number> {
+  return getWorkItemModel().count({ where: inboxWhere(query) });
+}
+
+/**
+ * WFV2-21 — the number of active Work Items of each of these users. An item counts once for whoever claimed it and once
+ * for whoever it is assigned to.
+ */
+export async function countActiveWorkItemsOfUsers(userIds: readonly number[]): Promise<Map<number, number>> {
+  const ids = userIds.map(toId);
+  const active = { status: { [Op.in]: ['OPEN', 'CLAIMED'] } };
+  const [claimed, assigned] = await Promise.all([
+    countRowsBy(getWorkItemModel(), 'claimedByUserId', { ...active, claimedByUserId: { [Op.in]: ids } }),
+    countRowsBy(getWorkItemModel(), 'resolvedUserId', {
+      ...active,
+      resolvedUserId: { [Op.in]: ids },
+      [Op.or]: [{ claimedByUserId: null }, { claimedByUserId: { [Op.ne]: col('resolved_user_id') } }],
     }),
-  );
+  ]);
+  return new Map(userIds.map((userId) => [userId, (claimed.get(toId(userId)) ?? 0) + (assigned.get(toId(userId)) ?? 0)]));
 }
 
 /** CAS status transition — guard from transitions.ts. Claim additionally requires OPEN + expected version (eligible expected-version claim, doc 03 section 15). */

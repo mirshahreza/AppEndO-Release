@@ -32,12 +32,6 @@ export type JobListResponse = {
   stats: JobStats;
 };
 
-export type JobStreamSnapshot = {
-  type: 'snapshot';
-  items: JobRecord[];
-  stats: JobStats;
-};
-
 export type EnqueueJobPayload = {
   functionId: string;
   title?: string;

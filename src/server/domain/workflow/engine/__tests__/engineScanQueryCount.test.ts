@@ -13,10 +13,10 @@ vi.mock('../../../../db/controlPlaneSequelize', async (original) => ({
 import { ensureControlPlaneOwnedTables } from '../../../../db/controlPlaneOwnedTables';
 import { createControlPlaneSequelize } from '../../../../db/controlPlaneSequelize';
 import {
-  getWorkflowDefinitionModel, getWorkflowInstanceModel, getWorkflowNodeInstanceModel, getWorkflowRevisionModel,
+  getWorkflowBranchTokenModel, getWorkflowDefinitionModel, getWorkflowInstanceModel, getWorkflowNodeInstanceModel, getWorkflowRevisionModel,
   getWorkflowTraceModel, getWorkflowWaitModel, getWorkItemEscalationModel, getWorkItemModel, getWorkItemTransitionModel,
 } from '../../workflowSequelizeModels';
-import { cancelAllActiveWaitsForInstanceWithTrace, closeActiveWorkItemsInTx } from '../continuationApply';
+import { cancelAllActiveWaitsForInstanceWithTrace, cascadeCancelChildInstances, closeActiveWorkItemsInTx, resolveEdgeTarget } from '../continuationApply';
 import { scanAndRunDueEscalations } from '../workItemEscalationService';
 
 /** The number of statements must not depend on the number of rows (issue #326). */
@@ -123,5 +123,63 @@ describe('workflow engine statement counts', () => {
     expect(JSON.parse(traces[199]!.coreEvidenceJson)).toMatchObject({ winnerReason: 'test', owningNodeKey: 'approve99', waitType: 'EVENT' });
     const instance = await getWorkflowInstanceModel().findOne({ where: { id: String(many) }, raw: true });
     expect(instance!.nextTraceSequenceNumber).toBe(first + 200);
+  });
+
+  it('cancels 1 and 50 sibling branches with the same number of statements, traces in branch order', async () => {
+    const seedBranches = async (siblings: number) => {
+      const id = String(await seed(siblings + 2));
+      const rows = await getWorkflowNodeInstanceModel().findAll({ where: { workflowInstanceId: id }, order: [['id', 'ASC']], raw: true });
+      const join = rows.pop()!;
+      await getWorkflowNodeInstanceModel().update({ status: 'PENDING' }, { where: { id: join.id } });
+      await getWorkflowWaitModel().destroy({ where: { owningNodeInstanceId: join.id } });
+      const tokens: string[] = [];
+      // Tokens are made from the last node to the first, so node order and branch order differ.
+      for (const row of [...rows].reverse()) {
+        const token = await getWorkflowBranchTokenModel().create({
+          workflowInstanceId: id, splitNodeKey: 's', joinNodeKey: join.semanticNodeKey, branchEdgeKey: row.semanticNodeKey, status: 'ACTIVE',
+        } as never);
+        tokens.push(String(token.get('id')));
+        await getWorkflowNodeInstanceModel().update({ branchTokenId: String(token.get('id')) }, { where: { id: row.id } });
+      }
+      return { id, join, arriving: tokens[0]!, siblingKeys: rows.slice(0, -1).map((row) => row.semanticNodeKey).reverse() };
+    };
+    const arrive = ({ id, join, arriving }: Awaited<ReturnType<typeof seedBranches>>) => inTx((tx) => resolveEdgeTarget(tx, {
+      workflowInstanceId: Number(id), edgeKey: 'e', targetNodeKey: join.semanticNodeKey, targetIsJoin: true,
+      join: { mode: 'ANY', cancelRemaining: true }, sourceBranchTokenId: Number(arriving),
+    }));
+    const one = await seedBranches(1);
+    const many = await seedBranches(50);
+    const forOne = await count(() => arrive(one));
+    expect(await count(() => arrive(many))).toBe(forOne);
+
+    const traces = await getWorkflowTraceModel().findAll({ where: { workflowInstanceId: many.id }, order: [['sequenceNumber', 'ASC']], raw: true });
+    const cancelled = traces.filter((row) => row.traceType === 'WAIT_CANCELLED').map((row) => JSON.parse(row.coreEvidenceJson).owningNodeKey);
+    expect(cancelled).toEqual(many.siblingKeys);
+    expect(traces.at(-1)!.traceType).toBe('PARALLEL_SIBLINGS_CANCELLED');
+    expect(await getWorkflowBranchTokenModel().count({ where: { workflowInstanceId: many.id, status: 'CANCELLED' } })).toBe(50);
+    expect(await getWorkflowNodeInstanceModel().count({ where: { workflowInstanceId: many.id, status: 'CANCELLED' } })).toBe(50);
+  });
+
+  it('spends no statement on the finished children of a cancelled parent', async () => {
+    const parentOf = async (finished: number) => {
+      const parent = await seed(finished + 1);
+      const waits = await getWorkflowWaitModel().findAll({ where: { workflowInstanceId: String(parent) }, raw: true });
+      const parentRow = await getWorkflowInstanceModel().findOne({ where: { id: String(parent) }, raw: true });
+      const children: string[] = [];
+      for (const [index, wait] of waits.entries()) {
+        const child = await getWorkflowInstanceModel().create({
+          workflowRevisionId: parentRow!.workflowRevisionId, status: index === 0 ? 'RUNNING' : 'SUCCEEDED', contextJson: '{}', inputJson: '{}', startedByType: 'WORKFLOW',
+        } as never);
+        children.push(String(child.get('id')));
+        await getWorkflowWaitModel().update({ waitType: 'SUBFLOW', childInstanceId: String(child.get('id')) }, { where: { id: wait.id } });
+      }
+      return { parent, children };
+    };
+    const few = await parentOf(1);
+    const many = await parentOf(40);
+    const forFew = await count(() => inTx((tx) => cascadeCancelChildInstances(tx, few.parent)));
+    expect(await count(() => inTx((tx) => cascadeCancelChildInstances(tx, many.parent)))).toBe(forFew);
+    const statuses = await getWorkflowInstanceModel().findAll({ where: { id: many.children }, attributes: ['status'], order: [['id', 'ASC']], raw: true });
+    expect(statuses.map((row) => row.status)).toEqual(['CANCELLED', ...Array(40).fill('SUCCEEDED')]);
   });
 });

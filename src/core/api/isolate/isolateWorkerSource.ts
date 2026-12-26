@@ -119,6 +119,12 @@ const regexMatch = (pattern, text, options) => {
 const SCHEMA_CACHE_MAX = 50;
 const schemaCache = new Map();
 
+const canonicalJson = (value) => JSON.stringify(value, (_key, item) => (
+  item && typeof item === 'object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : item
+)) ?? 'undefined';
+
 const compileSchema = (schema) => {
   const patterns = [];
   const regExp = Object.assign((pattern) => {
@@ -130,6 +136,15 @@ const compileSchema = (schema) => {
   try {
     const ajv = new Ajv({ strict: false, allErrors: true, code: { regExp } });
     addFormats(ajv);
+    // Ajv compares every item with every other.
+    ajv.removeKeyword('uniqueItems');
+    ajv.addKeyword({
+      keyword: 'uniqueItems',
+      type: 'array',
+      schemaType: 'boolean',
+      validate: (isUnique, items) => !isUnique || new Set(items.map(canonicalJson)).size === items.length,
+      error: { message: 'must NOT have duplicate items' },
+    });
     return { validate: ajv.compile(schema), dispose };
   } catch (error) {
     dispose();

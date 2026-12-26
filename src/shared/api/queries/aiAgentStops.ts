@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiDelete, apiGet, apiPost } from '../client';
 import type { AgentStop, AgentStopInput, AgentStopList } from '../contracts/ai/agentStop';
+import { DEFAULT_LIST_SEARCH_DEBOUNCE_MS, useDebouncedValue } from '../../lib/useDebouncedValue';
 import { fetchUsersList } from './users';
 
 /** #203 — the emergency stop of the assistant (Settings → AI Models → Emergency stop). */
@@ -22,13 +23,16 @@ export const useAgentStopsQuery = () => useQuery({
 export type AgentStopUser = { id: string; username: string };
 
 /** The users that match what the admin typed. */
-export const useAgentStopUsersQuery = (search: string, enabled: boolean) => useQuery({
-  queryKey: [...aiAgentStopsQueryKeys.all, 'users', search],
-  queryFn: async ({ signal }): Promise<AgentStopUser[]> => (
-    (await fetchUsersList({ search: search || undefined, page: 1, pageSize: 20 }, signal)).items.map((user) => ({ id: String(user.id), username: user.username }))
-  ),
-  enabled,
-});
+export const useAgentStopUsersQuery = (search: string, enabled: boolean) => {
+  const debouncedSearch = useDebouncedValue(search, DEFAULT_LIST_SEARCH_DEBOUNCE_MS);
+  return useQuery({
+    queryKey: [...aiAgentStopsQueryKeys.all, 'users', debouncedSearch],
+    queryFn: async ({ signal }): Promise<AgentStopUser[]> => (
+      (await fetchUsersList({ search: debouncedSearch || undefined, page: 1, pageSize: 20 }, signal)).items.map((user) => ({ id: String(user.id), username: user.username }))
+    ),
+    enabled,
+  });
+};
 
 export function useStopAgentsMutation() {
   const queryClient = useQueryClient();

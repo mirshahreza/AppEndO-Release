@@ -12,6 +12,11 @@ export type ControlPlaneIndex = {
   name: string;
   columns: readonly string[];
   unique: boolean;
+  /**
+   * Only rows with a value in this column are in the index (`changes/*.sql` uses the same filter). SQL Server needs it on
+   * a unique index, because it treats NULLs as equal; the other databases never compare NULLs, so they get a plain index.
+   */
+  whereNotNull?: string;
 };
 
 export type ControlPlaneForeignKey = {
@@ -469,6 +474,9 @@ export const CONTROL_PLANE_TABLE_CONSTRAINTS: Readonly<Record<string, ControlPla
     indexes: [
       { name: 'idx_jobs_status_created', columns: ['status', 'created_at DESC'], unique: false },
       { name: 'idx_jobs_created_at', columns: ['created_at DESC'], unique: false },
+      { name: 'idx_jobs_scheduled_task', columns: ['scheduled_task_id', 'id'], unique: false },
+      { name: 'idx_jobs_type_started', columns: ['job_type', 'started_at'], unique: false },
+      { name: 'uq_jobs_scheduled_task_slot', columns: ['scheduled_task_id', 'cron_slot'], unique: true, whereNotNull: 'cron_slot' },
     ],
     foreignKeys: [],
   },
@@ -893,7 +901,7 @@ export const CONTROL_PLANE_TABLE_CONSTRAINTS: Readonly<Record<string, ControlPla
   base_users: {
     indexes: [
       { name: 'base_users_username_key', columns: ['username'], unique: true },
-      { name: 'base_users_email_key', columns: ['email'], unique: true },
+      { name: 'base_users_email_key', columns: ['email'], unique: true, whereNotNull: 'email' },
       { name: 'idx_base_users_created_at', columns: ['created_at'], unique: false },
       { name: 'idx_base_users_locked', columns: ['locked'], unique: false },
     ],
@@ -1026,6 +1034,8 @@ export const CONTROL_PLANE_TABLE_CONSTRAINTS: Readonly<Record<string, ControlPla
       { name: 'idx_base_work_items_status_created_escalation_scan', columns: ['status', 'created_at'], unique: false },
       { name: 'idx_base_work_items_claimed_by_status', columns: ['claimed_by_user_id', 'status'], unique: false },
       { name: 'idx_base_work_items_instance', columns: ['workflow_instance_id'], unique: false },
+      { name: 'idx_base_work_items_resolved_user_inbox', columns: ['resolved_user_id', 'status', 'priority DESC', 'created_at', 'id'], unique: false },
+      { name: 'idx_base_work_items_resolved_role_inbox', columns: ['resolved_role_id', 'status', 'priority DESC', 'created_at', 'id'], unique: false },
       { name: 'idx_base_work_items_approval_group', columns: ['approval_group_key'], unique: false },
     ],
     foreignKeys: [
@@ -1332,9 +1342,10 @@ export const CONTROL_PLANE_TABLE_CONSTRAINTS: Readonly<Record<string, ControlPla
   base_workflow_waits: {
     indexes: [
       { name: 'base_workflow_waits_owning_node_instance_id_key', columns: ['owning_node_instance_id'], unique: true },
-      { name: 'base_workflow_waits_work_item_id_key', columns: ['work_item_id'], unique: true },
+      { name: 'base_workflow_waits_work_item_id_key', columns: ['work_item_id'], unique: true, whereNotNull: 'work_item_id' },
       { name: 'idx_base_workflow_waits_status_due', columns: ['status', 'due_at'], unique: false },
       { name: 'idx_base_workflow_waits_event_correlation', columns: ['event_name', 'correlation_value_hash', 'status'], unique: false },
+      { name: 'idx_base_workflow_waits_child_instance', columns: ['child_instance_id'], unique: false },
       { name: 'idx_base_workflow_waits_instance', columns: ['workflow_instance_id'], unique: false },
     ],
     foreignKeys: [

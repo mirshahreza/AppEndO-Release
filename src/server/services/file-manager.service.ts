@@ -21,6 +21,7 @@ import type {
   FileManagerZipUploadSkipped,
   FileManagerSearchResult,
 } from '../../shared/api/contracts/file-manager/types';
+import { packZip } from '../../core/archive/packZip';
 import { buildFileManagerArchiveBuffer } from '../domain/file-manager/buildArchive';
 import { listFileManagerStorageRoots } from '../domain/file-manager/fileManagerStorageRootService';
 import { activeNodeHasFeature } from './node/activeNode';
@@ -1129,7 +1130,7 @@ export class FileManagerService {
 
   private async persistZipArchive(zip: AdmZip, absolutePath: string): Promise<ServiceResult<{ path: string }>> {
     try {
-      await fsp.writeFile(absolutePath, zip.toBuffer());
+      await fsp.writeFile(absolutePath, await packZip(zip));
       return { ok: true, body: { path: absolutePath } };
     } catch {
       return { ok: false, status: 500, error: 'Failed to save zip archive.' };

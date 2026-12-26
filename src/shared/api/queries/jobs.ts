@@ -4,7 +4,6 @@ import type {
   EnqueueJobPayload,
   JobListResponse,
   JobRecord,
-  JobStreamSnapshot,
 } from '../contracts/jobs/types';
 import { useVisibilityAwareRefetchInterval } from '../../lib/useDocumentVisibility';
 
@@ -112,31 +111,3 @@ export function useRetryJobMutation() {
     },
   });
 }
-
-type JobStreamHandlers = {
-  onSnapshot: (snapshot: JobStreamSnapshot) => void;
-  onError?: () => void;
-};
-
-const connectJobStream = (handlers: JobStreamHandlers): (() => void) => {
-  const source = new EventSource('/api/jobs/stream', { withCredentials: true });
-
-  source.onmessage = (event) => {
-    try {
-      const payload = JSON.parse(event.data) as JobStreamSnapshot;
-      if (payload?.type === 'snapshot') {
-        handlers.onSnapshot(payload);
-      }
-    } catch {
-      handlers.onError?.();
-    }
-  };
-
-  source.onerror = () => {
-    handlers.onError?.();
-  };
-
-  return () => {
-    source.close();
-  };
-};

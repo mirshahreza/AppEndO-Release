@@ -4,7 +4,7 @@ import { executeControlPlaneSql, queryControlPlaneSql } from './controlPlaneRawS
 const MARKER_TABLE = 'base_control_plane_boot_markers';
 
 /** Bump when SQL Server unicode/index patches or profile/enrichment DDL change. */
-export const CONTROL_PLANE_RUNTIME_PATCHES_VERSION = '8';
+export const CONTROL_PLANE_RUNTIME_PATCHES_VERSION = '12';
 
 /** Bump when any Sequelize feature model in ensureControlPlaneFeatureTables changes. */
 export const CONTROL_PLANE_SEQUELIZE_FEATURE_SCHEMA_VERSION = '20';

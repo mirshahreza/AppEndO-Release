@@ -108,6 +108,7 @@ npm run appendo -- stop-release private-vertical                # stop that loca
   steps wait for `db --contract`, and run only when the live app's archive lists them. No backups, no SQL Server settings.
 - **app**: refused when the database is behind the archive's minimum; the idle slot gets the release, must answer
   `/api/ready`, `GET /` and `/api/about` with the new version, then the switch moves and the old slot stops at once.
+  When `/api/about` gives no version (a busy slot just after its start), it is asked up to five times; a wrong version fails at once.
   Background workers run only in the live slot. A failing new slot is stopped and the old one keeps serving — no
   rollback, fix forward with a new release. `--maintenance` stops the old slot first and shows the maintenance page.
 - **Slot units** listen on 127.0.0.1 only and run in a systemd sandbox (`NoNewPrivileges`, `PrivateTmp`,

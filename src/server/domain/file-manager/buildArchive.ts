@@ -1,6 +1,7 @@
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
+import { packZip } from '../../../core/archive/packZip';
 import type { FileManagerScope } from '../../../shared/api/contracts/file-manager/types';
 import {
   isFileManagerHiddenEntryName,
@@ -117,9 +118,8 @@ export async function buildFileManagerArchiveBuffer(
 
   const zip = new AdmZip();
   for (const add of adds) {
-    zip.addLocalFile(add.absolutePath, path.posix.dirname(add.zipEntryPath) === '.'
-      ? ''
-      : path.posix.dirname(add.zipEntryPath));
+    // The stat keeps the file's time and permissions.
+    zip.addFile(add.zipEntryPath, await fsp.readFile(add.absolutePath), '', await fsp.stat(add.absolutePath) as never);
   }
 
   const first = trimmedPaths[0]!;
@@ -128,5 +128,5 @@ export async function buildFileManagerArchiveBuffer(
     ? `${baseName}.zip`
     : 'file-manager-selection.zip';
 
-  return { ok: true, buffer: zip.toBuffer(), downloadName };
+  return { ok: true, buffer: await packZip(zip), downloadName };
 }

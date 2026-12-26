@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { redactSecretsInText, sanitizeClientPayloadForLog } from '../httpLogging';
+import { redactSecretsInText, sanitizeClientPayloadForLog, sanitizeRequestPayloadForLog } from '../httpLogging';
 import { redactLogRow } from '../redactLogRow';
 
 const clean = (value: unknown) => sanitizeClientPayloadForLog(value).sanitized as Record<string, unknown>;
@@ -17,6 +17,13 @@ describe('secrets in request logs (#327 L10)', () => {
     const plain = { maxTokens: 4096, hasClientSecret: true, countryCode: 'IR', code: 'A1', passengerName: 'Ann', compass: 'N', state: 'open' };
     const { state: _state, ...noState } = plain;
     expect(clean(noState)).toEqual(noState);
+  });
+
+  it('logs only the first values of a very large request, and says so', () => {
+    const { sanitized, stats } = sanitizeRequestPayloadForLog({ body: Array.from({ length: 5_000 }, () => 1) });
+    expect((sanitized as { body: number[] }).body).toHaveLength(1_999);
+    expect(stats).toMatchObject({ removedExcessFields: 3_001 });
+    expect((clean({ body: Array.from({ length: 5_000 }, () => 1) }).body as number[])).toHaveLength(5_000);
   });
 
   it('masks the answer of an identity provider', () => {

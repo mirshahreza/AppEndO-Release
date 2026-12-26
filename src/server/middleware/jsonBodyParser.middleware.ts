@@ -1,4 +1,5 @@
 import express, { type ErrorRequestHandler, type Request, type RequestHandler } from 'express';
+import { countJsonValues } from '../utils/jsonValueCount';
 import { hasAdminRole } from './auth.middleware';
 
 /** Base64 pictures of a profile (2 MB) and every normal form fit in this. */
@@ -23,8 +24,26 @@ export const LARGE_JSON_ROUTES: readonly LargeJsonRoute[] = [
   { methods: ['POST'], path: /^\/api\/settings\/(transfer\/import|import\/platform)\/?$/i, limit: '20mb', isAdminOnly: true },
 ];
 
+/**
+ * The time a body costs, here and in the code that walks it, grows with its values and not with its bytes:
+ * 20 MB of very small ones held the server for seconds. A real page or import of 20 MB stays far below this.
+ */
+export const MAX_JSON_VALUES = 500_000;
+
+const refuseBody = (type: string, status: number): never => {
+  throw Object.assign(new Error(type), { type, status });
+};
+
 // No client sends a packed body; a small one could unpack to a very large text.
-const parserWithLimit = (limit: string): RequestHandler => express.json({ limit, inflate: false });
+const parserWithLimit = (limit: string): RequestHandler => express.json({
+  limit,
+  inflate: false,
+  verify: (_req, _res, body, encoding) => {
+    // JSON is UTF-8, and the count reads it as such.
+    if (encoding && !/^utf-?8$/i.test(encoding)) refuseBody('charset.unsupported', 415);
+    if (countJsonValues(body, MAX_JSON_VALUES) > MAX_JSON_VALUES) refuseBody('entity.too.many.values', 413);
+  },
+});
 
 const defaultParser = parserWithLimit(DEFAULT_JSON_BODY_LIMIT);
 const largeParsers = new Map(LARGE_JSON_ROUTES.map((route) => [route, parserWithLimit(route.limit)]));
@@ -51,6 +70,7 @@ export const createJsonBodyParserMiddleware = (): RequestHandler => (req, res, n
 
 const BODY_ERRORS: Readonly<Record<string, { status: number; error: string }>> = {
   'entity.too.large': { status: 413, error: 'Uploaded payload is too large.' },
+  'entity.too.many.values': { status: 413, error: 'The request body has too many values.' },
   'encoding.unsupported': { status: 415, error: 'Compressed request bodies are not accepted.' },
   'charset.unsupported': { status: 415, error: 'The character set of the request body is not supported.' },
   'entity.parse.failed': { status: 400, error: 'The request body is not valid JSON.' },

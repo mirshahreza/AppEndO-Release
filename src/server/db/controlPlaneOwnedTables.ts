@@ -1,4 +1,4 @@
-import { DataTypes, literal, type ModelAttributeColumnOptions, type ModelStatic, type Model, type Sequelize } from 'sequelize';
+import { DataTypes, literal, Op, type ModelAttributeColumnOptions, type ModelStatic, type Model, type Sequelize } from 'sequelize';
 import { getControlPlaneSequelize } from './controlPlaneSequelize';
 import { CONTROL_PLANE_TABLE_MODELS } from './controlPlaneTableModels';
 import {
@@ -71,19 +71,63 @@ const addForeignKey = async (sequelize: Sequelize, table: string, foreignKey: Co
   }
 };
 
+const addTableIndex = (sequelize: Sequelize, table: string, index: ControlPlaneIndex): Promise<void> =>
+  sequelize.getQueryInterface().addIndex(table, {
+    name: index.name,
+    unique: index.unique,
+    fields: indexFields(index),
+    ...(index.whereNotNull && sequelize.getDialect() === 'mssql' ? { where: { [index.whereNotNull]: { [Op.ne]: null } } } : {}),
+  });
+
+/**
+ * Adds these model columns to an existing table that lacks them, and the listed indexes that use them. A required
+ * column gets its model default in the existing rows; one without a default is added as nullable. Only for the
+ * databases `changes/*.sql` does not cover: on SQL Server a numbered change does this.
+ */
+export const addMissingColumns = async (
+  getModel: (sequelize: Sequelize) => ModelStatic<Model>,
+  columns: readonly string[],
+  sequelize: Sequelize = getControlPlaneSequelize(),
+): Promise<void> => {
+  if (sequelize.getDialect() === 'mssql') return;
+  const queryInterface = sequelize.getQueryInterface();
+  const model = getModel(sequelize);
+  const table = tableNameOf(model);
+  if (!(await queryInterface.tableExists(table))) return;
+  const existing = await queryInterface.describeTable(table);
+  for (const [key, attribute] of Object.entries(model.getAttributes())) {
+    const column = attribute.field ?? key;
+    if (columns.includes(column) && !(column in existing)) {
+      const required = attribute.allowNull === false && attribute.defaultValue !== undefined;
+      await queryInterface.addColumn(table, column, {
+        type: attribute.type,
+        allowNull: !required,
+        ...(required ? { defaultValue: attribute.defaultValue } : {}),
+      });
+    }
+  }
+  const indexNames = new Set(((await queryInterface.showIndex(table)) as Array<{ name: string }>).map((index) => index.name));
+  for (const index of CONTROL_PLANE_TABLE_CONSTRAINTS[table]!.indexes) {
+    if (!indexNames.has(index.name) && index.columns.some((column) => columns.includes(column.split(' ')[0]!))) {
+      await addTableIndex(sequelize, table, index);
+    }
+  }
+};
+
 /**
  * Creates the control-plane tables of {@link CONTROL_PLANE_TABLE_MODELS} that are missing, with their
  * indexes and foreign keys. An existing table is left as it is: schema changes to it go through
- * `changes/*.sql`. Returns the tables it created.
+ * `changes/*.sql`. Returns the tables it created. A runtime patch passes only the models it needs.
  */
 export const ensureControlPlaneOwnedTables = async (
   sequelize: Sequelize = getControlPlaneSequelize(),
+  models: ReadonlyArray<(sequelize: Sequelize) => ModelStatic<Model>> = CONTROL_PLANE_TABLE_MODELS,
 ): Promise<string[]> => {
   const queryInterface = sequelize.getQueryInterface();
   const inlineForeignKeys = sequelize.getDialect() === 'sqlite';
   const created: string[] = [];
 
-  for (const getModel of CONTROL_PLANE_TABLE_MODELS) {
+  for (const getModel of models) {
     const model = getModel(sequelize);
     const table = tableNameOf(model);
     if (await queryInterface.tableExists(table)) {
@@ -94,9 +138,7 @@ export const ensureControlPlaneOwnedTables = async (
       throw new Error(`No constraints are listed for control-plane table ${table}.`);
     }
     await queryInterface.createTable(table, createTableAttributes(model, constraints.foreignKeys, inlineForeignKeys));
-    for (const index of constraints.indexes) {
-      await queryInterface.addIndex(table, { name: index.name, unique: index.unique, fields: indexFields(index) });
-    }
+    for (const index of constraints.indexes) await addTableIndex(sequelize, table, index);
     created.push(table);
   }
 

@@ -4,6 +4,7 @@ import { readControlPlaneDatabaseSettings } from './controlPlaneDatabase';
 import { parseSqlServerConnectionUrl } from './sqlServerControlPlaneUrl';
 import { isVerticalProductRuntimeEnabled } from '../verticals/serverVerticalImportBridge';
 import { readInstallSettings } from './installSettingsStore';
+import { ensureAuthSecuritySchema } from './controlPlaneAuthSchemaPatches';
 import { ensureDbEnrichmentRunProgressLogColumn } from './controlPlaneEnrichmentSchemaPatches';
 import {
   CONTROL_PLANE_BOOT_MARKER_KEYS,
@@ -15,6 +16,7 @@ import { ensureUserProfileLegalEntityColumns, ensureNationalCodeCheckDropped } f
 import { ensureSqlServerPerformanceIndexes } from './controlPlaneSqlServerIndexes';
 import { ensureSqlServerUnicodeTextColumns } from './controlPlaneSqlServerUnicode';
 import { ensureSampleMockSchema } from './ensureSampleMockSchema';
+import { ensureScheduleAndAssigneeColumns } from './controlPlaneScheduleAssigneePatches';
 import { ensureVerticalCoursesActivitiesSchema } from '../verticals/serverVerticalImportBridge';
 import { ensureVerticalGeoResponsibilitySchema } from '../verticals/serverVerticalImportBridge';
 import { ensureVerticalMemberDossierSatellitesSchema } from '../verticals/serverVerticalImportBridge';
@@ -66,6 +68,8 @@ export const ensureControlPlaneRuntimePatches = async (
   await ensureUserProfileLegalEntityColumns(provider);
   await ensureDbEnrichmentRunProgressLogColumn(provider);
   await ensureNationalCodeCheckDropped(provider);
+  await ensureScheduleAndAssigneeColumns(provider);
+  await ensureAuthSecuritySchema(provider);
   if (shouldRunVerticalProductRuntimePatches()) {
     await ensureVerticalNakhebinPhoneSchema(provider);
     await ensureVerticalMembersSelfRegistrationSchema();

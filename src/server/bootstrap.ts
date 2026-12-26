@@ -29,7 +29,7 @@ import { attachPackageWebSockets } from './services/package-runtime/packageWebSo
 import { disposePackageServerModules } from './services/package-runtime/packageServerModuleRuntime.service';
 import {
   resolveHttpMethodLogId,
-  sanitizeClientPayloadForLog,
+  sanitizeRequestPayloadForLog,
 } from './utils/httpLogging';
 import { resolveClientDistPath } from './utils/clientDistPath';
 import { startDevViteChild, type DevViteChild } from './utils/devViteChild';
@@ -132,7 +132,7 @@ export async function startServer() {
     const { readSettingsObject } = await import('./config/settingsFile');
     applyBaseMiddleware(app, {
       resolveHttpMethodLogId,
-      sanitizeClientPayloadForLog,
+      sanitizeClientPayloadForLog: sanitizeRequestPayloadForLog,
       // Issue #290: classify every /api request, block internal ones without a session, rate-limit public ones.
       apiGuard: createApiExposureGuard({
         rules: installedApiExposureRules(),

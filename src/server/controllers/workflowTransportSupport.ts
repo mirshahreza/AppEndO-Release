@@ -98,19 +98,23 @@ export function resolvePageSize(raw: unknown): number {
 
 /** Slices a stably-ordered array by an opaque position cursor. A cursor issued against one ordering is invalid against another only because callers must always pass the same deterministic ordering they paginated from — not enforced here since ordering identity is the caller's responsibility (doc 07 section 10 / repository `orderBy`). */
 export function paginateArray<T>(items: readonly T[], cursorParam: unknown, pageSize: number): CursorPage<T> {
-  let start = 0;
-  if (typeof cursorParam === 'string' && cursorParam.length > 0) {
-    const decoded = decodeCursor(cursorParam);
-    if (decoded === null) {
-      throw Object.assign(new Error('Invalid or tampered pagination cursor.'), { workflowTransportBadRequest: true });
-    }
-    start = decoded;
-  }
+  const start = resolveCursorOffset(cursorParam);
   const page = items.slice(start, start + pageSize);
-  const end = start + page.length;
-  const nextCursor = end < items.length ? encodeCursor(end) : null;
-  return { items: page, nextCursor };
+  return { items: page, nextCursor: nextPageCursor(start + page.length, items.length) };
 }
+
+/** The position a cursor points at; 0 without a cursor. For lists that are paged in SQL. */
+export function resolveCursorOffset(cursorParam: unknown): number {
+  if (typeof cursorParam !== 'string' || cursorParam.length === 0) return 0;
+  const decoded = decodeCursor(cursorParam);
+  if (decoded === null) {
+    throw Object.assign(new Error('Invalid or tampered pagination cursor.'), { workflowTransportBadRequest: true });
+  }
+  return decoded;
+}
+
+/** The cursor of the page after `end` rows, or null on the last page. */
+export const nextPageCursor = (end: number, total: number): string | null => (end < total ? encodeCursor(end) : null);
 
 /**
  * Adapter so `paginateArray`'s thrown plain Error (malformed cursor/pageSize) still renders through

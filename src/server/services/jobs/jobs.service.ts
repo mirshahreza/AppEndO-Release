@@ -5,7 +5,6 @@ import {
   enqueueAgentTaskJob,
   enqueueServerFunctionJob,
   getJobById,
-  listActiveJobs,
   listRecentJobs,
   parseAgentTaskJobPayload,
   requestJobCancel,
@@ -251,20 +250,6 @@ export class JobsService {
         body: { success: false as const, error: message },
       };
     }
-  }
-
-  async streamSnapshot() {
-    const items = await listActiveJobs(100);
-    const pendingCount = await countJobsByStatus('pending');
-    const runningCount = await countJobsByStatus('running');
-
-    return {
-      items,
-      stats: {
-        pending: pendingCount,
-        running: runningCount,
-      },
-    };
   }
 
   parseStatusFilter(raw: unknown) {

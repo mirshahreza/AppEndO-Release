@@ -2,9 +2,11 @@ import { logger } from '../../../core/logging/Logger';
 import {
   enqueueScheduledCronJob,
   enqueueServerFunctionJob,
+  fillJobScheduleColumns,
   findJobByCronSlot,
   findLastJobForScheduledTask,
 } from '../../domain/jobs/jobRepository';
+import { fillWorkItemAssignees } from '../../domain/workflow/workItemRepository';
 import {
   getSchedulerSettingsFromFile,
   saveSchedulerSettingsToFile,
@@ -246,6 +248,21 @@ export class SchedulerService {
   }
 }
 
+const UPGRADE_FILL_TICKS = 3;
+const UPGRADE_FILL_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
+let upgradeFillsDone = 0;
+
+/**
+ * During a release the previous version keeps writing jobs and Work Items until the traffic moves, after the database
+ * change ran. Its rows lack the columns the scheduler and the Inbox read (#326), so the first ticks fill them.
+ */
+const fillRowsOfPreviousVersion = async (): Promise<void> => {
+  if (upgradeFillsDone >= UPGRADE_FILL_TICKS) return;
+  await fillJobScheduleColumns(new Date(Date.now() - UPGRADE_FILL_WINDOW_MS));
+  await fillWorkItemAssignees({ activeOnly: true });
+  upgradeFillsDone += 1;
+};
+
 export const startSchedulerTicker = (service: SchedulerService, tickIntervalSec: number): void => {
   if (schedulerTimer) return;
 
@@ -255,6 +272,7 @@ export const startSchedulerTicker = (service: SchedulerService, tickIntervalSec:
     if (schedulerRunning) return;
     schedulerRunning = true;
     try {
+      await fillRowsOfPreviousVersion();
       await service.evaluateDueTasks();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

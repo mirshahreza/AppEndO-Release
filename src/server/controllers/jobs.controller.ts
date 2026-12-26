@@ -3,8 +3,6 @@ import type { JobsService } from '../services/jobs/jobs.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { resolveRequestAssistantAudience } from '../utils/assistantAudience';
 
-const STREAM_POLL_INTERVAL_MS = 1500;
-
 export class JobsController {
   constructor(private readonly jobsService: JobsService) {}
 
@@ -17,30 +15,6 @@ export class JobsController {
     );
     res.json(result.body);
   }, 'Failed to list jobs.');
-
-  stream = asyncHandler(async (req: Request, res: Response) => {
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-    res.flushHeaders?.();
-
-    const sendSnapshot = async () => {
-      const snapshot = await this.jobsService.streamSnapshot();
-      res.write(`data: ${JSON.stringify({ type: 'snapshot', ...snapshot })}\n\n`);
-    };
-
-    await sendSnapshot();
-
-    const interval = setInterval(() => {
-      void sendSnapshot().catch(() => {
-        clearInterval(interval);
-      });
-    }, STREAM_POLL_INTERVAL_MS);
-
-    req.on('close', () => {
-      clearInterval(interval);
-    });
-  }, 'Failed to stream jobs.');
 
   enqueue = asyncHandler(async (req: Request, res: Response) => {
     const functionId = typeof req.body?.functionId === 'string' ? req.body.functionId.trim() : '';

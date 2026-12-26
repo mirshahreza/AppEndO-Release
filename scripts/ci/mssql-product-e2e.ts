@@ -237,6 +237,15 @@ async function main(): Promise<void> {
     });
     ciNotifyUserId = Number(created.get('id'));
   }
+  // Any number of users may have no email; an email is still unique. Not through the API: that would create the
+  // dashboard count table, which the schema baseline check run on this database does not know.
+  const createUser = (username: string, email: string | null) => users.create({ username, email, passwordHash: '-' });
+  await createUser('ci_no_email_1', null);
+  await createUser('ci_no_email_2', null);
+  await createUser('ci_email_1', 'ci-same@example.com');
+  if (await createUser('ci_email_2', 'ci-same@example.com').then(() => true, () => false)) {
+    throw new Error('A second user with the same email was accepted.');
+  }
   await app.initializeAppSettingsCache(adminId);
   const platformSeeds = app.readPlatformBlobSeedsFromExample();
   platformSeeds.security = {

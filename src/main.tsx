@@ -14,6 +14,7 @@ import './index.css';
 import { bootstrapAccentTheme } from './contexts/AccentThemeContext';
 import { PwaManager } from './components/PwaManager';
 import { installFreezeWatchdog } from './shared/lib/freezeWatchdog';
+import { installPageSpeedReporter } from './shared/lib/pageSpeedReporter';
 
 bootstrapAccentTheme();
 if (import.meta.env.DEV && typeof sessionStorage !== 'undefined') {
@@ -49,6 +50,7 @@ const setupGlobalScrollActivityState = (): void => {
 
 setupGlobalScrollActivityState();
 installFreezeWatchdog();
+installPageSpeedReporter();
 
 // A package's client code (portal, shell identity, grid cells) must be registered before the first
 // render (#163). The build target has no top-level await, so render once the boot modules ran.

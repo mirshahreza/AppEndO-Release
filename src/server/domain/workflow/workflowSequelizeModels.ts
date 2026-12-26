@@ -430,6 +430,9 @@ export type WorkItemAttributes = {
   dueAt: Date | null;
   followUpAt: Date | null;
   approvalGroupKey: string | null;
+  /** The assignee in `assignmentEvidenceJson`, as columns: written together with it (`resolvedAssigneeOf`). */
+  resolvedUserId: string | null;
+  resolvedRoleId: string | null;
 };
 
 export const getWorkItemModel = (
@@ -460,6 +463,8 @@ export const getWorkItemModel = (
     dueAt: { type: DataTypes.DATE, allowNull: true, field: 'due_at' },
     followUpAt: { type: DataTypes.DATE, allowNull: true, field: 'follow_up_at' },
     approvalGroupKey: { type: DataTypes.STRING(1000), allowNull: true, field: 'approval_group_key' },
+    resolvedUserId: { type: DataTypes.BIGINT, allowNull: true, field: 'resolved_user_id' },
+    resolvedRoleId: { type: DataTypes.STRING(1000), allowNull: true, field: 'resolved_role_id' },
   });
 
 export type WorkItemAttachmentAttributes = {

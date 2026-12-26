@@ -38,6 +38,24 @@ describe('controlPlaneTableConstraints', () => {
   });
 });
 
+describe('unique indexes on SQL Server', () => {
+  // It counts NULLs as equal, so a unique index over a nullable column needs a filter, or one row may lack the value.
+  const ALWAYS_FILLED = new Set(['uq_api_connections_family_grantee_env']);
+
+  it('leave rows without a value out', () => {
+    const snapshot = JSON.parse(fs.readFileSync('changes/baseline/0000_baseline.snapshot.json', 'utf8')) as {
+      tables: Array<{ columns: Array<{ name: string; nullable: boolean }>; indexes: Array<{ name: string; unique: boolean; keys: string[]; filter: string | null }> }>;
+    };
+    const wrong = snapshot.tables.flatMap(({ columns, indexes }) => {
+      const nullable = new Set(columns.filter((column) => column.nullable).map((column) => column.name));
+      return indexes
+        .filter((index) => index.unique && !index.filter && index.keys.some((key) => nullable.has(key.split(' ')[0]!)))
+        .map((index) => index.name);
+    });
+    expect(wrong.filter((name) => !ALWAYS_FILLED.has(name))).toEqual([]);
+  });
+});
+
 describe('ensureControlPlaneOwnedTables (SQLite)', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-owned-tables-'));
   const sequelize = createControlPlaneSequelize({

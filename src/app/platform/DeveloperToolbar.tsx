@@ -20,6 +20,7 @@ import {
   resolveStudioMountPathPrefix,
 } from '../../features/component-designer/lib/designerDraftPath';
 import { STUDIO_PORTAL_SEGMENT } from '../../shared/api/contracts/platform/mountConstants';
+import { DEFAULT_LIST_SEARCH_DEBOUNCE_MS, useDebouncedValue } from '../../shared/lib/useDebouncedValue';
 import { useBuilderAreaOpen } from '../../shared/hooks/useBuilderAreaOpen';
 import { useOptionalPortal } from './PortalContext';
 
@@ -65,8 +66,9 @@ export const DeveloperToolbar: React.FC = () => {
   const canUseToolbar = isAdmin && !isStudioShell && Boolean(settingsQuery.data?.developerToolbar);
 
   const rolesQuery = useRolesListQuery({ enabled: canUseToolbar });
+  const debouncedUserSearch = useDebouncedValue(userSearch, DEFAULT_LIST_SEARCH_DEBOUNCE_MS);
   const usersQuery = useUsersListQuery(
-    { search: userSearch || undefined, pageSize: 20 },
+    { search: debouncedUserSearch || undefined, pageSize: 20 },
     { enabled: canUseToolbar && isImpersonatePanelOpen && actorMode === 'user' },
   );
   const startImpersonationMutation = useStartImpersonationMutation();

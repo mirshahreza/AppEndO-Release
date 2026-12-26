@@ -8,7 +8,6 @@ vi.mock('../../../domain/jobs/jobRepository', () => ({
   countJobsByStatus: vi.fn(),
   enqueueServerFunctionJob: vi.fn(),
   getJobById: vi.fn(),
-  listActiveJobs: vi.fn(),
   listRecentJobs: vi.fn(),
   parseAgentTaskJobPayload: vi.fn(),
   requestJobCancel: vi.fn(async () => ({ id: 1, status: 'cancelled' })),

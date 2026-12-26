@@ -1,0 +1,770 @@
+{
+  "generatedAt": "2026-12-25T20:58:37.819Z",
+  "runs": 20,
+  "SIMPLE": {
+    "compilations": 211,
+    "batches": 1100,
+    "plans": 137,
+    "singleUsePlans": 90,
+    "singleUseKb": 32320,
+    "eventLoopDelayMaxMs": 48,
+    "eventLoopDelayMedianOfSecondsMs": 33,
+    "endpoints": [
+      {
+        "name": "boot",
+        "path": "/api/boot",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 3,
+        "p50Ms": 3,
+        "p95Ms": 5,
+        "p99Ms": 7,
+        "queriesP50": 0,
+        "dbMsP50": 0,
+        "maxBytes": 58070
+      },
+      {
+        "name": "health",
+        "path": "/api/health",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 1,
+        "p50Ms": 1,
+        "p95Ms": 1,
+        "p99Ms": 1,
+        "queriesP50": -1,
+        "dbMsP50": -1,
+        "maxBytes": 82
+      },
+      {
+        "name": "dashboard-summary",
+        "path": "/api/dashboard/summary",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 2,
+        "p50Ms": 2,
+        "p95Ms": 3,
+        "p99Ms": 3,
+        "queriesP50": 0,
+        "dbMsP50": 0,
+        "maxBytes": 2905
+      },
+      {
+        "name": "my-chats",
+        "path": "/api/ai/chats",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 3,
+        "p50Ms": 3,
+        "p95Ms": 3,
+        "p99Ms": 3,
+        "queriesP50": 1,
+        "dbMsP50": 1,
+        "maxBytes": 27
+      },
+      {
+        "name": "profile",
+        "path": "/api/profile",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 3,
+        "p50Ms": 3,
+        "p95Ms": 4,
+        "p99Ms": 4,
+        "queriesP50": 2,
+        "dbMsP50": 1,
+        "maxBytes": 559
+      },
+      {
+        "name": "install-status",
+        "path": "/api/install/status",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 1,
+        "p50Ms": 1,
+        "p95Ms": 2,
+        "p99Ms": 2,
+        "queriesP50": 0,
+        "dbMsP50": 0,
+        "maxBytes": 117
+      },
+      {
+        "name": "auth-me",
+        "path": "/api/auth/me",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 9,
+        "p50Ms": 8,
+        "p95Ms": 11,
+        "p99Ms": 14,
+        "queriesP50": 12,
+        "dbMsP50": 14,
+        "maxBytes": 638
+      },
+      {
+        "name": "feedback-mine",
+        "path": "/api/feedback/mine",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 8,
+        "p50Ms": 7,
+        "p95Ms": 9,
+        "p99Ms": 10,
+        "queriesP50": 8,
+        "dbMsP50": 7,
+        "maxBytes": 14116
+      },
+      {
+        "name": "feedback-inbox",
+        "path": "/api/feedback/inbox",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 8,
+        "p50Ms": 8,
+        "p95Ms": 10,
+        "p99Ms": 12,
+        "queriesP50": 7,
+        "dbMsP50": 6,
+        "maxBytes": 35178
+      },
+      {
+        "name": "personal-inbox",
+        "path": "/api/personal-inbox",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 12,
+        "p50Ms": 11,
+        "p95Ms": 14,
+        "p99Ms": 16,
+        "queriesP50": 6,
+        "dbMsP50": 5,
+        "maxBytes": 15485
+      },
+      {
+        "name": "work-items-mine",
+        "path": "/api/workflow-work-items/inbox?bucket=MINE_ASSIGNED",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 5,
+        "p50Ms": 5,
+        "p95Ms": 6,
+        "p99Ms": 7,
+        "queriesP50": 2,
+        "dbMsP50": 3,
+        "maxBytes": 12702
+      },
+      {
+        "name": "jobs",
+        "path": "/api/jobs",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 6,
+        "p50Ms": 6,
+        "p95Ms": 7,
+        "p99Ms": 8,
+        "queriesP50": 3,
+        "dbMsP50": 2,
+        "maxBytes": 49445
+      },
+      {
+        "name": "users",
+        "path": "/api/users",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 1,
+        "p50Ms": 1,
+        "p95Ms": 2,
+        "p99Ms": 2,
+        "queriesP50": 0,
+        "dbMsP50": 0,
+        "maxBytes": 985
+      },
+      {
+        "name": "notifications",
+        "path": "/api/notifications",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 2,
+        "p50Ms": 2,
+        "p95Ms": 3,
+        "p99Ms": 3,
+        "queriesP50": 1,
+        "dbMsP50": 1,
+        "maxBytes": 27
+      },
+      {
+        "name": "data-api-list",
+        "path": "/api/perf/jobs",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 5,
+        "p50Ms": 5,
+        "p95Ms": 6,
+        "p99Ms": 7,
+        "queriesP50": 2,
+        "dbMsP50": 2,
+        "maxBytes": 825
+      }
+    ],
+    "topQueries": [
+      {
+        "executions": "22",
+        "totalMs": 43,
+        "maxMs": 2,
+        "avgReads": 29,
+        "plans": 1,
+        "text": "SELECT [id], [user_id] AS [userId], [item_key] AS [itemKey], [kind], [origin], [origin_detail] AS [originDetail], [title], [summary], [surfaced_at] AS [surfacedAt], [attention], [href], [ref_type] AS [refType], [ref_id] AS [refId], [created_at] AS [createdAt], [updated_at] AS [updatedAt] FROM [base_personal_inbox_projection_items] AS [BasePersonalInboxProjectionItem] WHERE [BasePersonalInboxProjec"
+      },
+      {
+        "executions": "22",
+        "totalMs": 29,
+        "maxMs": 2,
+        "avgReads": 44,
+        "plans": 1,
+        "text": "SELECT [id], [work_item_type] AS [workItemType], [status], [priority], [allowed_outcomes_json] AS [allowedOutcomesJson], [title_text] AS [titleText], [summary_text] AS [summaryText], [due_at] AS [dueAt], [follow_up_at] AS [followUpAt], [approval_group_key] AS [approvalGroupKey], [created_at] AS [createdAt] FROM [base_work_items] AS [WorkItem] WHERE [WorkItem].[status] IN (N'OPEN') AND [WorkItem].["
+      },
+      {
+        "executions": "22",
+        "totalMs": 24,
+        "maxMs": 2,
+        "avgReads": 9,
+        "plans": 1,
+        "text": "SELECT [id], [type], [status], [priority], [surface_kind] AS [surfaceKind], [surface_key] AS [surfaceKey], [title], [submitted_at] AS [submittedAt], [submitter_user_id] AS [submitterUserId], [anonymous_contact_json] AS [anonymousContactJson], [assignee_user_id] AS [assigneeUserId], [assignee_role_name] AS [assigneeRoleName], [routing_rule_id] AS [routingRuleId], [routed_at] AS [routedAt], [manuall"
+      },
+      {
+        "executions": "47",
+        "totalMs": 23,
+        "maxMs": 1,
+        "avgReads": 160,
+        "plans": 47,
+        "text": "INSERT INTO base_logs_app (\n  actor, call_success, failure_reason, duration_ms, level, context, message,\n  message_size, has_meta, meta_json, meta_size, created_at\n)\nSELECT actor, call_success, failure_reason, duration_ms, level, context, message,\n  message_size, has_meta, meta_json, meta_size, TRY_CONVERT(datetime2, created_at)\nFROM OPENJSON(N'[{\"actor\":\"perf-admin@example.com\",\"callSuccess\":1,\"f"
+      },
+      {
+        "executions": "41",
+        "totalMs": 21,
+        "maxMs": 2,
+        "avgReads": 279,
+        "plans": 41,
+        "text": "INSERT INTO [base_personal_inbox_projection_items] ([user_id],[item_key],[kind],[origin],[origin_detail],[title],[summary],[surfaced_at],[attention],[href],[ref_type],[ref_id],[created_at],[updated_at]) OUTPUT INSERTED.[id],INSERTED.[user_id],INSERTED.[item_key],INSERTED.[kind],INSERTED.[origin],INSERTED.[origin_detail],INSERTED.[title],INSERTED.[summary],INSERTED.[surfaced_at],INSERTED.[attention"
+      },
+      {
+        "executions": "23",
+        "totalMs": 19,
+        "maxMs": 1,
+        "avgReads": 9,
+        "plans": 2,
+        "text": "SELECT [id], [type], [status], [priority], [surface_kind] AS [surfaceKind], [surface_key] AS [surfaceKey], [title], [submitted_at] AS [submittedAt], [submitter_user_id] AS [submitterUserId], [anonymous_contact_json] AS [anonymousContactJson], [assignee_user_id] AS [assigneeUserId], [assignee_role_name] AS [assigneeRoleName], [routing_rule_id] AS [routingRuleId], [routed_at] AS [routedAt], [manuall"
+      },
+      {
+        "executions": "45",
+        "totalMs": 9,
+        "maxMs": 0,
+        "avgReads": 4,
+        "plans": 1,
+        "text": "(@idsJson nvarchar(4000))SELECT id, title FROM base_info WHERE id IN (SELECT CAST([value] AS NVARCHAR(4000)) FROM OPENJSON(@idsJson))"
+      },
+      {
+        "executions": "22",
+        "totalMs": 9,
+        "maxMs": 0,
+        "avgReads": 216,
+        "plans": 1,
+        "text": "SELECT [id], [job_type] AS [jobType], [status], [progress], [progress_message] AS [progressMessage], [list_payload_json] AS [listPayloadJson], [error_message] AS [errorMessage], [cancel_requested] AS [cancelRequested], [attempt_count] AS [attemptCount], [max_attempts] AS [maxAttempts], [queued_at] AS [queuedAt], [started_at] AS [startedAt], [finished_at] AS [finishedAt], [created_at] AS [createdAt"
+      },
+      {
+        "executions": "22",
+        "totalMs": 8,
+        "maxMs": 0,
+        "avgReads": 11,
+        "plans": 1,
+        "text": "SELECT count(*) AS [count] FROM [base_jobs] AS [BaseJobs]"
+      },
+      {
+        "executions": "22",
+        "totalMs": 7,
+        "maxMs": 0,
+        "avgReads": 6,
+        "plans": 1,
+        "text": "(@1 int)SELECT COUNT(*) [count] FROM [base_personal_inbox_projection_items] [BasePersonalInboxProjectionItem] WHERE [BasePersonalInboxProjectionItem].[user_id]=@1"
+      },
+      {
+        "executions": "1",
+        "totalMs": 4,
+        "maxMs": 4,
+        "avgReads": 252,
+        "plans": 1,
+        "text": "SELECT [id], [job_type] AS [jobType], [status], [progress], [progress_message] AS [progressMessage], [list_payload_json] AS [listPayloadJson], [error_message] AS [errorMessage], [cancel_requested] AS [cancelRequested], [attempt_count] AS [attemptCount], [max_attempts] AS [maxAttempts], [queued_at] AS [queuedAt], [started_at] AS [startedAt], [finished_at] AS [finishedAt], [created_at] AS [createdAt"
+      },
+      {
+        "executions": "45",
+        "totalMs": 3,
+        "maxMs": 0,
+        "avgReads": 2,
+        "plans": 1,
+        "text": "(@idsJson nvarchar(4000))SELECT id, username FROM base_users WHERE id IN (SELECT CAST([value] AS NVARCHAR(4000)) FROM OPENJSON(@idsJson))"
+      },
+      {
+        "executions": "22",
+        "totalMs": 3,
+        "maxMs": 0,
+        "avgReads": 3,
+        "plans": 1,
+        "text": "SELECT [id], [key], [label], [scope], [source_type] AS [sourceType], [base_info_root_id] AS [baseInfoRootId], [profile_field] AS [profileField], [data_type] AS [dataType], [cardinality], [min_selections] AS [minSelections], [max_selections] AS [maxSelections], [visibility], [is_required] AS [isRequired], [is_active] AS [isActive], [view_order] AS [viewOrder], [user_editable] AS [userEditable], [us"
+      },
+      {
+        "executions": "1",
+        "totalMs": 3,
+        "maxMs": 3,
+        "avgReads": 0,
+        "plans": 1,
+        "text": "(@1 nvarchar(4000))SELECT SUM([tokens_estimate]) [sum] FROM [base_ai_agent_traces] [BaseAiAgentTrace] WHERE [BaseAiAgentTrace].[created_at]>=@1"
+      },
+      {
+        "executions": "22",
+        "totalMs": 2,
+        "maxMs": 0,
+        "avgReads": 6,
+        "plans": 1,
+        "text": "SELECT count(*) AS [count] FROM [base_work_items] AS [WorkItem] WHERE [WorkItem].[status] IN (N'OPEN') AND [WorkItem].[resolved_user_id] = N'1000000'"
+      },
+      {
+        "executions": "22",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 0,
+        "plans": 1,
+        "text": "SELECT [id], [user_id] AS [userId], [title], [model_id] AS [modelId], [message_count] AS [messageCount], [total_input_tokens] AS [totalInputTokens], [total_output_tokens] AS [totalOutputTokens], [agent_capability_scope_json] AS [agentCapabilityScopeJson], [context_history_summary] AS [contextHistorySummary], [deleted_at] AS [deletedAt], [created_at] AS [createdAt], [updated_at] AS [updatedAt] FROM"
+      },
+      {
+        "executions": "22",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 3,
+        "plans": 1,
+        "text": "SELECT [id], [status] FROM [base_jobs] AS [BaseJobs] ORDER BY [BaseJobs].[id] OFFSET 0 ROWS FETCH NEXT 20 ROWS ONLY"
+      },
+      {
+        "executions": "22",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 0,
+        "plans": 1,
+        "text": "SELECT [feedback_id] AS [feedbackId], [kind], COUNT(*) AS [unread] FROM [base_app_feedback_messages] AS [BaseAppFeedbackMessage] WHERE [BaseAppFeedbackMessage].[kind] IN (N'STAFF', N'SUBMITTER') AND [BaseAppFeedbackMessage].[id] > COALESCE((SELECT MAX(c.last_read_message_id) FROM base_app_feedback_read_cursors c\n      WHERE c.feedback_id = [BaseAppFeedbackMessage].feedback_id AND c.user_id = N'100"
+      },
+      {
+        "executions": "1",
+        "totalMs": 1,
+        "maxMs": 1,
+        "avgReads": 44,
+        "plans": 1,
+        "text": "SELECT [id], [work_item_type] AS [workItemType], [status], [priority], [allowed_outcomes_json] AS [allowedOutcomesJson], [title_text] AS [titleText], [summary_text] AS [summaryText], [due_at] AS [dueAt], [follow_up_at] AS [followUpAt], [approval_group_key] AS [approvalGroupKey], [created_at] AS [createdAt] FROM [base_work_items] AS [WorkItem] WHERE [WorkItem].[status] IN (N'OPEN') AND [WorkItem].["
+      },
+      {
+        "executions": "1",
+        "totalMs": 1,
+        "maxMs": 1,
+        "avgReads": 671,
+        "plans": 1,
+        "text": "SELECT [id], [work_item_type] AS [workItemType], [status], [priority], [allowed_outcomes_json] AS [allowedOutcomesJson], [title_text] AS [titleText], [summary_text] AS [summaryText], [due_at] AS [dueAt], [follow_up_at] AS [followUpAt], [approval_group_key] AS [approvalGroupKey], [created_at] AS [createdAt] FROM [base_work_items] AS [WorkItem] WHERE [WorkItem].[status] IN (N'OPEN') AND [WorkItem].["
+      }
+    ]
+  },
+  "FORCED": {
+    "compilations": 114,
+    "batches": 1022,
+    "plans": 99,
+    "singleUsePlans": 50,
+    "singleUseKb": 6152,
+    "eventLoopDelayMaxMs": 20,
+    "eventLoopDelayMedianOfSecondsMs": 20,
+    "endpoints": [
+      {
+        "name": "boot",
+        "path": "/api/boot",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 3,
+        "p50Ms": 3,
+        "p95Ms": 4,
+        "p99Ms": 5,
+        "queriesP50": 0,
+        "dbMsP50": 0,
+        "maxBytes": 58070
+      },
+      {
+        "name": "health",
+        "path": "/api/health",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 1,
+        "p50Ms": 1,
+        "p95Ms": 1,
+        "p99Ms": 1,
+        "queriesP50": -1,
+        "dbMsP50": -1,
+        "maxBytes": 82
+      },
+      {
+        "name": "dashboard-summary",
+        "path": "/api/dashboard/summary",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 2,
+        "p50Ms": 2,
+        "p95Ms": 2,
+        "p99Ms": 3,
+        "queriesP50": 0,
+        "dbMsP50": 0,
+        "maxBytes": 2905
+      },
+      {
+        "name": "my-chats",
+        "path": "/api/ai/chats",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 2,
+        "p50Ms": 2,
+        "p95Ms": 3,
+        "p99Ms": 3,
+        "queriesP50": 1,
+        "dbMsP50": 1,
+        "maxBytes": 27
+      },
+      {
+        "name": "profile",
+        "path": "/api/profile",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 3,
+        "p50Ms": 3,
+        "p95Ms": 4,
+        "p99Ms": 5,
+        "queriesP50": 2,
+        "dbMsP50": 1,
+        "maxBytes": 559
+      },
+      {
+        "name": "install-status",
+        "path": "/api/install/status",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 1,
+        "p50Ms": 1,
+        "p95Ms": 2,
+        "p99Ms": 2,
+        "queriesP50": 0,
+        "dbMsP50": 0,
+        "maxBytes": 117
+      },
+      {
+        "name": "auth-me",
+        "path": "/api/auth/me",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 8,
+        "p50Ms": 7,
+        "p95Ms": 10,
+        "p99Ms": 11,
+        "queriesP50": 12,
+        "dbMsP50": 15,
+        "maxBytes": 638
+      },
+      {
+        "name": "feedback-mine",
+        "path": "/api/feedback/mine",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 8,
+        "p50Ms": 8,
+        "p95Ms": 9,
+        "p99Ms": 10,
+        "queriesP50": 8,
+        "dbMsP50": 8,
+        "maxBytes": 14116
+      },
+      {
+        "name": "feedback-inbox",
+        "path": "/api/feedback/inbox",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 8,
+        "p50Ms": 8,
+        "p95Ms": 10,
+        "p99Ms": 11,
+        "queriesP50": 7,
+        "dbMsP50": 7,
+        "maxBytes": 35178
+      },
+      {
+        "name": "personal-inbox",
+        "path": "/api/personal-inbox",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 11,
+        "p50Ms": 10,
+        "p95Ms": 12,
+        "p99Ms": 12,
+        "queriesP50": 6,
+        "dbMsP50": 6,
+        "maxBytes": 15485
+      },
+      {
+        "name": "work-items-mine",
+        "path": "/api/workflow-work-items/inbox?bucket=MINE_ASSIGNED",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 5,
+        "p50Ms": 5,
+        "p95Ms": 7,
+        "p99Ms": 8,
+        "queriesP50": 2,
+        "dbMsP50": 3,
+        "maxBytes": 12702
+      },
+      {
+        "name": "jobs",
+        "path": "/api/jobs",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 5,
+        "p50Ms": 5,
+        "p95Ms": 7,
+        "p99Ms": 7,
+        "queriesP50": 3,
+        "dbMsP50": 2,
+        "maxBytes": 49445
+      },
+      {
+        "name": "users",
+        "path": "/api/users",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 1,
+        "p50Ms": 1,
+        "p95Ms": 1,
+        "p99Ms": 2,
+        "queriesP50": 0,
+        "dbMsP50": 0,
+        "maxBytes": 985
+      },
+      {
+        "name": "notifications",
+        "path": "/api/notifications",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 2,
+        "p50Ms": 2,
+        "p95Ms": 2,
+        "p99Ms": 3,
+        "queriesP50": 1,
+        "dbMsP50": 0,
+        "maxBytes": 27
+      },
+      {
+        "name": "data-api-list",
+        "path": "/api/perf/jobs",
+        "runs": 20,
+        "status": 200,
+        "failed": 0,
+        "avgElapsedMs": 4,
+        "p50Ms": 4,
+        "p95Ms": 5,
+        "p99Ms": 6,
+        "queriesP50": 2,
+        "dbMsP50": 2,
+        "maxBytes": 825
+      }
+    ],
+    "topQueries": [
+      {
+        "executions": "22",
+        "totalMs": 48,
+        "maxMs": 2,
+        "avgReads": 29,
+        "plans": 1,
+        "text": "(@0 int)select [id] , [user_id] as [userId] , [item_key] as [itemKey] , [kind] , [origin] , [origin_detail] as [originDetail] , [title] , [summary] , [surfaced_at] as [surfacedAt] , [attention] , [href] , [ref_type] as [refType] , [ref_id] as [refId] , [created_at] as [createdAt] , [updated_at] as [updatedAt] from [base_personal_inbox_projection_items] as [BasePersonalInboxProjectionItem] where [B"
+      },
+      {
+        "executions": "22",
+        "totalMs": 36,
+        "maxMs": 2,
+        "avgReads": 44,
+        "plans": 1,
+        "text": "(@0 nvarchar(4000),@1 nvarchar(4000))select [id] , [work_item_type] as [workItemType] , [status] , [priority] , [allowed_outcomes_json] as [allowedOutcomesJson] , [title_text] as [titleText] , [summary_text] as [summaryText] , [due_at] as [dueAt] , [follow_up_at] as [followUpAt] , [approval_group_key] as [approvalGroupKey] , [created_at] as [createdAt] from [base_work_items] as [WorkItem] where [W"
+      },
+      {
+        "executions": "22",
+        "totalMs": 24,
+        "maxMs": 2,
+        "avgReads": 9,
+        "plans": 1,
+        "text": "(@0 nvarchar(4000))select [id] , [type] , [status] , [priority] , [surface_kind] as [surfaceKind] , [surface_key] as [surfaceKey] , [title] , [submitted_at] as [submittedAt] , [submitter_user_id] as [submitterUserId] , [anonymous_contact_json] as [anonymousContactJson] , [assignee_user_id] as [assigneeUserId] , [assignee_role_name] as [assigneeRoleName] , [routing_rule_id] as [routingRuleId] , [ro"
+      },
+      {
+        "executions": "22",
+        "totalMs": 24,
+        "maxMs": 2,
+        "avgReads": 9,
+        "plans": 1,
+        "text": "SELECT [id], [type], [status], [priority], [surface_kind] AS [surfaceKind], [surface_key] AS [surfaceKey], [title], [submitted_at] AS [submittedAt], [submitter_user_id] AS [submitterUserId], [anonymous_contact_json] AS [anonymousContactJson], [assignee_user_id] AS [assigneeUserId], [assignee_role_name] AS [assigneeRoleName], [routing_rule_id] AS [routingRuleId], [routed_at] AS [routedAt], [manuall"
+      },
+      {
+        "executions": "33",
+        "totalMs": 18,
+        "maxMs": 1,
+        "avgReads": 225,
+        "plans": 2,
+        "text": "(@0 nvarchar(max))insert into base_logs_app ( actor , call_success , failure_reason , duration_ms , level , context , message , message_size , has_meta , meta_json , meta_size , created_at ) select actor , call_success , failure_reason , duration_ms , level , context , message , message_size , has_meta , meta_json , meta_size , try_convert ( datetime2 , created_at ) from OPENJSON ( @0 ) with ( act"
+      },
+      {
+        "executions": "44",
+        "totalMs": 12,
+        "maxMs": 0,
+        "avgReads": 4,
+        "plans": 1,
+        "text": "(@idsJson nvarchar(4000))SELECT id, title FROM base_info WHERE id IN (SELECT CAST([value] AS NVARCHAR(4000)) FROM OPENJSON(@idsJson))"
+      },
+      {
+        "executions": "22",
+        "totalMs": 9,
+        "maxMs": 0,
+        "avgReads": 216,
+        "plans": 1,
+        "text": "SELECT [id], [job_type] AS [jobType], [status], [progress], [progress_message] AS [progressMessage], [list_payload_json] AS [listPayloadJson], [error_message] AS [errorMessage], [cancel_requested] AS [cancelRequested], [attempt_count] AS [attemptCount], [max_attempts] AS [maxAttempts], [queued_at] AS [queuedAt], [started_at] AS [startedAt], [finished_at] AS [finishedAt], [created_at] AS [createdAt"
+      },
+      {
+        "executions": "22",
+        "totalMs": 9,
+        "maxMs": 0,
+        "avgReads": 11,
+        "plans": 1,
+        "text": "SELECT count(*) AS [count] FROM [base_jobs] AS [BaseJobs]"
+      },
+      {
+        "executions": "44",
+        "totalMs": 4,
+        "maxMs": 0,
+        "avgReads": 2,
+        "plans": 1,
+        "text": "(@idsJson nvarchar(4000))SELECT id, username FROM base_users WHERE id IN (SELECT CAST([value] AS NVARCHAR(4000)) FROM OPENJSON(@idsJson))"
+      },
+      {
+        "executions": "22",
+        "totalMs": 3,
+        "maxMs": 0,
+        "avgReads": 3,
+        "plans": 1,
+        "text": "(@0 nvarchar(4000),@1 int,@3 nvarchar(4000),@2 nvarchar(4000))select [id] , [key] , [label] , [scope] , [source_type] as [sourceType] , [base_info_root_id] as [baseInfoRootId] , [profile_field] as [profileField] , [data_type] as [dataType] , [cardinality] , [min_selections] as [minSelections] , [max_selections] as [maxSelections] , [visibility] , [is_required] as [isRequired] , [is_active] as [isA"
+      },
+      {
+        "executions": "22",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 6,
+        "plans": 1,
+        "text": "(@0 int)select count ( * ) as [count] from [base_personal_inbox_projection_items] as [BasePersonalInboxProjectionItem] where [BasePersonalInboxProjectionItem] . [user_id] = @0"
+      },
+      {
+        "executions": "22",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 0,
+        "plans": 1,
+        "text": "(@0 nvarchar(4000))select [id] , [user_id] as [userId] , [title] , [model_id] as [modelId] , [message_count] as [messageCount] , [total_input_tokens] as [totalInputTokens] , [total_output_tokens] as [totalOutputTokens] , [agent_capability_scope_json] as [agentCapabilityScopeJson] , [context_history_summary] as [contextHistorySummary] , [deleted_at] as [deletedAt] , [created_at] as [createdAt] , [u"
+      },
+      {
+        "executions": "22",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 6,
+        "plans": 1,
+        "text": "(@0 nvarchar(4000),@1 nvarchar(4000))select count ( * ) as [count] from [base_work_items] as [WorkItem] where [WorkItem] . [status] in ( @0 ) and [WorkItem] . [resolved_user_id] = @1"
+      },
+      {
+        "executions": "22",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 3,
+        "plans": 1,
+        "text": "SELECT [id], [status] FROM [base_jobs] AS [BaseJobs] ORDER BY [BaseJobs].[id] OFFSET 0 ROWS FETCH NEXT 20 ROWS ONLY"
+      },
+      {
+        "executions": "22",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 0,
+        "plans": 1,
+        "text": "(@0 nvarchar(4000))select [profile_image_body] as [profileImageBody] , [profile_image_mime] as [profileImageMime] , [profile_image_body_xs] as [profileImageBodyXs] , [firstname] , [lastname] , [fathername] , [grandfathername] , [phone] , [nickname] , [national_code] as [nationalCode] , [birth_year] as [birthYear] , [birth_month] as [birthMonth] , [birth_day] as [birthDay] , [gender_code] as [gende"
+      },
+      {
+        "executions": "44",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 2,
+        "plans": 1,
+        "text": "(@0 nvarchar(4000))select [id] , [email] , [username] , [created_at] as [createdAt] from [base_users] as [BaseUser] where [BaseUser] . [id] = @0"
+      },
+      {
+        "executions": "22",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 0,
+        "plans": 1,
+        "text": "(@1 nvarchar(4000),@0 nvarchar(4000),@2 nvarchar(4000),@3 int,@53 nvarchar(4000),@52 nvarchar(4000),@51 nvarchar(4000),@50 nvarchar(4000),@49 nvarchar(4000),@48 nvarchar(4000),@47 nvarchar(4000),@46 nvarchar(4000),@45 nvarchar(4000),@44 nvarchar(4000),@43 nvarchar(4000),@42 nvarchar(4000),@41 nvarchar(4000),@40 nvarchar(4000),@39 nvarchar(4000),@38 nvarchar(4000),@37 nvarchar(4000),@36 nvarchar(40"
+      },
+      {
+        "executions": "22",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 0,
+        "plans": 1,
+        "text": "(@1 nvarchar(4000),@0 nvarchar(4000),@2 nvarchar(4000),@3 int,@23 nvarchar(4000),@22 nvarchar(4000),@21 nvarchar(4000),@20 nvarchar(4000),@19 nvarchar(4000),@18 nvarchar(4000),@17 nvarchar(4000),@16 nvarchar(4000),@15 nvarchar(4000),@14 nvarchar(4000),@13 nvarchar(4000),@12 nvarchar(4000),@11 nvarchar(4000),@10 nvarchar(4000),@9 nvarchar(4000),@8 nvarchar(4000),@7 nvarchar(4000),@6 nvarchar(4000),"
+      },
+      {
+        "executions": "22",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 0,
+        "plans": 1,
+        "text": "(@0 nvarchar(4000),@20 nvarchar(4000),@19 nvarchar(4000),@18 nvarchar(4000),@17 nvarchar(4000),@16 nvarchar(4000),@15 nvarchar(4000),@14 nvarchar(4000),@13 nvarchar(4000),@12 nvarchar(4000),@11 nvarchar(4000),@10 nvarchar(4000),@9 nvarchar(4000),@8 nvarchar(4000),@7 nvarchar(4000),@6 nvarchar(4000),@5 nvarchar(4000),@4 nvarchar(4000),@3 nvarchar(4000),@2 nvarchar(4000),@1 nvarchar(4000))select MAX"
+      },
+      {
+        "executions": "22",
+        "totalMs": 1,
+        "maxMs": 0,
+        "avgReads": 2,
+        "plans": 1,
+        "text": "SELECT count(*) AS [count] FROM [base_app_feedback] AS [BaseAppFeedback]"
+      }
+    ]
+  }
+}

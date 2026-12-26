@@ -19,17 +19,18 @@ export type ScopeDimensionSnapshot = {
 export async function resolveScopeDimensionSnapshots(
   userId: number,
 ): Promise<Record<string, ScopeDimensionSnapshot>> {
-  const memberships = await getScopeMembershipModel().findAll({
-    attributes: ['dimensionKey', 'nodeId'],
-    where: { userId: String(userId) },
-    raw: true,
-  });
-
-  const userRoles = await getUserRoleModel().findAll({
-    attributes: ['roleName'],
-    where: { userId: String(userId) },
-    raw: true,
-  });
+  const [memberships, userRoles] = await Promise.all([
+    getScopeMembershipModel().findAll({
+      attributes: ['dimensionKey', 'nodeId'],
+      where: { userId: String(userId) },
+      raw: true,
+    }),
+    getUserRoleModel().findAll({
+      attributes: ['roleName'],
+      where: { userId: String(userId) },
+      raw: true,
+    }),
+  ]);
   const roleNames = userRoles.map((row) => row.roleName);
   const roleMemberships = roleNames.length === 0
     ? []

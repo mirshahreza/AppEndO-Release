@@ -78,6 +78,15 @@ describe('JSON request bodies (#327 R1)', () => {
     expect(parsed).not.toHaveBeenCalled();
   });
 
+  it('refuses more values than any real body has, and counts none inside texts', async () => {
+    const list = (count: number) => JSON.stringify({ text: 'x', list: Array.from({ length: count }, () => 1) });
+    expect(await post('/api/public/x', list(499_000))).toMatchObject({ status: 200 });
+    expect(await post('/api/public/x', list(500_001))).toEqual({ status: 413, body: { success: false, error: 'The request body has too many values.' } });
+    const text = ',[{\\"'.repeat(200_000);
+    expect(await post('/api/public/x', JSON.stringify({ text }))).toEqual({ status: 200, body: { length: text.length } });
+    expect(await post('/api/public/x', new Uint8Array(Buffer.from('{}', 'utf16le')), { 'content-type': 'application/json; charset=utf-16le' })).toMatchObject({ status: 415 });
+  });
+
   it('leaves multipart bodies to the upload code', async () => {
     expect(await post('/api/public/x', '--b--', { 'content-type': 'multipart/form-data; boundary=b' })).toEqual({ status: 200, body: { length: null } });
   });

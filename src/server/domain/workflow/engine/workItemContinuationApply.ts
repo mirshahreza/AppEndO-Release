@@ -2,6 +2,7 @@ import { toId, fromId } from '../workflowDbValues';
 import { WorkflowDomainError } from '../errors';
 import { canonicalJsonFingerprint } from '../canonicalJson';
 import { nextWorkItemStatus, type WorkItemStatus } from '../transitions';
+import { resolvedAssigneeOf } from '../workItemRepository';
 import { emitTraceAutoRevision } from './traceEmission';
 import { resolveEdgeTarget, closeActiveWorkItemsInTx, cancelAllActiveWaitsForInstanceWithTrace, NON_TERMINAL_NODE_STATUSES, type EdgeTargetJoin } from './continuationApply';
 import type { JsonValue } from '../awm/types';
@@ -123,6 +124,7 @@ export async function applyWorkItemReassignment(input: ApplyWorkItemReassignment
         status: nextStatus,
         assignmentStrategy: input.newAssignmentStrategy,
         assignmentEvidenceJson: input.newAssignmentEvidenceJson,
+        ...resolvedAssigneeOf(input.newAssignmentEvidenceJson),
         claimedByUserId: nextStatus === 'OPEN' ? null : undefined,
         claimedAt: nextStatus === 'OPEN' ? null : undefined,
         stateVersion: incrementColumn('state_version'),
@@ -448,6 +450,7 @@ export async function applyEscalationReassign(input: ApplyEscalationReassignInpu
       {
         assignmentStrategy: 'EXPRESSION',
         assignmentEvidenceJson: input.newAssignmentEvidenceJson,
+        ...resolvedAssigneeOf(input.newAssignmentEvidenceJson),
         stateVersion: incrementColumn('state_version'),
       },
       { id: toId(input.workItemId), stateVersion: input.expectedWorkItemStateVersion },

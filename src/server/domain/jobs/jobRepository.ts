@@ -8,8 +8,7 @@ import type {
   JobStatus,
   ServerFunctionJobEnvelope,
 } from './jobTypes';
-import { resolveCronSlotEnqueueRace } from './cronSlotEnqueue';
-import { Op, literal } from 'sequelize';
+import { Op, UniqueConstraintError, literal } from 'sequelize';
 import { fromDbDate, fromDbId, fromDbIdOrNull, toDbBigint } from '../../db/controlPlaneDbValues';
 import { getJobModel, type JobAttributes } from './jobSequelizeModel';
 import { parseAssistantAudienceScope } from '../../../shared/api/contracts/ai/assistantAudience';
@@ -75,7 +74,13 @@ const findJobRowById = async (jobId: number) => {
   return row ? mapJobRecord(row) : undefined;
 };
 
-export const enqueueServerFunctionJob = async (input: EnqueueServerFunctionJobInput): Promise<number> => {
+/** Task ids are at most 64 characters (`validateScheduledTaskPayload`); anything else is not a task of the scheduler. */
+const scheduledTaskIdOf = (metadata: EnqueueServerFunctionJobInput['metadata'] | undefined): string | null => {
+  const taskId: unknown = metadata?.scheduledTaskId;
+  return typeof taskId === 'string' && taskId.length > 0 && taskId.length <= 64 ? taskId : null;
+};
+
+const insertServerFunctionJob = async (input: EnqueueServerFunctionJobInput, cronSlot: string | null): Promise<number> => {
   const payloadJson = buildServerFunctionJobPayload(input);
   const actor = input.createdBy !== undefined && input.createdBy !== null ? toDbBigint(input.createdBy) : null;
 
@@ -83,7 +88,9 @@ export const enqueueServerFunctionJob = async (input: EnqueueServerFunctionJobIn
     jobType: 'edge_function',
     status: 'pending',
     progress: 0,
-    payloadJson,
+    ...payloadColumns(payloadJson),
+    scheduledTaskId: scheduledTaskIdOf(input.metadata),
+    cronSlot,
     createdBy: actor,
     updatedBy: actor,
     queuedAt: new Date(),
@@ -95,6 +102,10 @@ export const enqueueServerFunctionJob = async (input: EnqueueServerFunctionJobIn
   wakeJobWorker();
   return fromDbId(row.get('id'));
 };
+
+export const enqueueServerFunctionJob = (input: EnqueueServerFunctionJobInput): Promise<number> => (
+  insertServerFunctionJob(input, null)
+);
 
 type EnqueueRetentionJobInput = {
   jobType: 'log_retention' | 'record_event_retention';
@@ -108,7 +119,7 @@ export const enqueueRetentionJob = async (input: EnqueueRetentionJobInput): Prom
     jobType: input.jobType,
     status: 'pending',
     progress: 0,
-    payloadJson: JSON.stringify({ dryRun: Boolean(input.dryRun) }),
+    ...payloadColumns(JSON.stringify({ dryRun: Boolean(input.dryRun) })),
     createdBy: actor,
     updatedBy: actor,
     queuedAt: new Date(),
@@ -119,6 +130,15 @@ export const enqueueRetentionJob = async (input: EnqueueRetentionJobInput): Prom
   wakeJobWorker();
   return fromDbId(row.get('id'));
 };
+
+/** Whether a retention job of this type was enqueued at or after `since`, whatever came of it. */
+export const hasRetentionJobSince = async (jobType: EnqueueRetentionJobInput['jobType'], since: Date): Promise<boolean> => (
+  await getJobModel().findOne({
+    attributes: ['id'],
+    where: { jobType, createdAt: { [Op.gte]: since } },
+    raw: true,
+  }) !== null
+);
 
 /** V5 Phase P11 § V5-21 — same envelope-build/parse pattern as `buildServerFunctionJobPayload`. */
 export const buildAgentTaskJobPayload = (input: EnqueueAgentTaskJobInput & Pick<AgentTaskJobEnvelope, 'resumeRunId'>): string => {
@@ -216,7 +236,7 @@ const createAgentTaskJobRow = async (payloadJson: string, actorUserId: number): 
     jobType: 'agent_task',
     status: 'pending',
     progress: 0,
-    payloadJson,
+    ...payloadColumns(payloadJson),
     createdBy: actor,
     updatedBy: actor,
     queuedAt: new Date(),
@@ -320,7 +340,7 @@ export const enqueueDbEnrichmentJob = async (input: EnqueueDbEnrichmentJobInput)
     jobType: 'db_enrichment',
     status: 'pending',
     progress: 0,
-    payloadJson,
+    ...payloadColumns(payloadJson),
     createdBy: actor,
     updatedBy: actor,
     queuedAt: new Date(),
@@ -333,75 +353,73 @@ export const enqueueDbEnrichmentJob = async (input: EnqueueDbEnrichmentJobInput)
   return fromDbId(row.get('id'));
 };
 
-export const findActiveJobByCronSlot = async (
-  scheduledTaskId: string,
-  cronSlot: string,
-): Promise<JobRecord | undefined> => {
-  const jobs = await listJobsForCronSlot(scheduledTaskId, cronSlot);
-  return jobs.find((row) => row.status === 'pending' || row.status === 'running');
-};
-
-/** One metadata entry exactly as `JSON.stringify` wrote it; characters with a meaning in LIKE match any one character. */
-const payloadMetadataPattern = (key: 'scheduledTaskId' | 'cronSlot', value: string) => (
-  { [Op.like]: `%${JSON.stringify({ [key]: value }).slice(1, -1).replace(/[[\]\\%]/g, '_')}%` }
-);
-
-/** Any job for this scheduled task + cron slot, including completed or failed ones. */
-export const listJobsForCronSlot = async (
-  scheduledTaskId: string,
-  cronSlot: string,
-): Promise<JobRecord[]> => {
-  const rows = await getJobModel().findAll({
-    where: {
-      jobType: 'edge_function',
-      payloadJson: { [Op.and]: [payloadMetadataPattern('scheduledTaskId', scheduledTaskId), payloadMetadataPattern('cronSlot', cronSlot)] },
-    },
-    order: [['id', 'ASC']],
-    limit: 500,
-    raw: true,
-  });
-
-  return rows
-    .map(mapJobRecord)
-    .filter((row) => {
-      const envelope = parseServerFunctionJobPayload(row.payload_json);
-      return envelope?.metadata.scheduledTaskId === scheduledTaskId
-        && envelope?.metadata.cronSlot === cronSlot;
-    });
-};
-
+/** The job enqueued for this scheduled task and cron slot, whatever its status. */
 export const findJobByCronSlot = async (
   scheduledTaskId: string,
   cronSlot: string,
 ): Promise<JobRecord | undefined> => {
-  const jobs = await listJobsForCronSlot(scheduledTaskId, cronSlot);
-  return jobs[0];
+  const row = await getJobModel().findOne({ where: { scheduledTaskId, cronSlot }, raw: true });
+  return row ? mapJobRecord(row) : undefined;
 };
 
 /**
- * Enqueue a scheduled-task job for a cron slot exactly once.
- * If a job for the slot already exists (any status), its id is returned.
- * If two processes insert at the same time, the lowest id is kept and pending
- * duplicates are cancelled.
+ * Enqueue a scheduled-task job for a cron slot exactly once. If a job for the slot already exists (any status), its id
+ * is returned. When two processes enqueue at the same time, the unique index refuses the second insert.
  */
 export const enqueueScheduledCronJob = async (
   input: EnqueueServerFunctionJobInput & { scheduledTaskId: string; cronSlot: string },
 ): Promise<{ jobId: number; created: boolean }> => {
-  const existing = await findJobByCronSlot(input.scheduledTaskId, input.cronSlot);
-  if (existing) {
-    return { jobId: existing.id, created: false };
+  const { scheduledTaskId, cronSlot } = input;
+  const existing = await findJobByCronSlot(scheduledTaskId, cronSlot);
+  if (existing) return { jobId: existing.id, created: false };
+  try {
+    const jobId = await insertServerFunctionJob({ ...input, metadata: { ...input.metadata, scheduledTaskId, cronSlot } }, cronSlot);
+    return { jobId, created: true };
+  } catch (error) {
+    const winner = error instanceof UniqueConstraintError ? await findJobByCronSlot(scheduledTaskId, cronSlot) : undefined;
+    if (!winner) throw error;
+    return { jobId: winner.id, created: false };
   }
+};
 
-  const jobId = await enqueueServerFunctionJob(input);
-  const jobs = await listJobsForCronSlot(input.scheduledTaskId, input.cronSlot);
-  const resolution = resolveCronSlotEnqueueRace(
-    jobId,
-    jobs.map((job) => ({ id: job.id, status: job.status })),
-  );
-  for (const cancelId of resolution.cancelIds) {
-    await markJobCancelled(cancelId, 'Duplicate scheduled slot');
+const SCHEDULE_FILL_BATCH = 500;
+
+/**
+ * Fills `scheduled_task_id` and `cron_slot` of jobs a version without these columns wrote (since `createdSince`, or
+ * all). A slot that already has a job is left empty on the later one, and so is the slot of a retry.
+ */
+export const fillJobScheduleColumns = async (createdSince?: Date): Promise<void> => {
+  const jobs = getJobModel();
+  for (let lastId = '0'; ;) {
+    const rows = await jobs.findAll({
+      attributes: ['id', 'payloadJson'],
+      where: {
+        id: { [Op.gt]: lastId },
+        jobType: 'edge_function',
+        scheduledTaskId: null,
+        payloadJson: { [Op.like]: '%"scheduledTaskId":"%' },
+        ...(createdSince ? { createdAt: { [Op.gte]: createdSince } } : {}),
+      },
+      order: [['id', 'ASC']],
+      limit: SCHEDULE_FILL_BATCH,
+      raw: true,
+    });
+    for (const row of rows) {
+      const metadata = parseServerFunctionJobPayload(row.payloadJson)?.metadata;
+      const scheduledTaskId = scheduledTaskIdOf(metadata);
+      if (!scheduledTaskId) continue;
+      const where = { id: toDbBigint(row.id) };
+      const cronSlot = metadata?.cronSlot && !metadata.retriedFromJobId ? metadata.cronSlot : null;
+      try {
+        await jobs.update({ scheduledTaskId, cronSlot }, { where });
+      } catch (error) {
+        if (!(error instanceof UniqueConstraintError)) throw error;
+        await jobs.update({ scheduledTaskId }, { where });
+      }
+    }
+    if (rows.length < SCHEDULE_FILL_BATCH) return;
+    lastId = String(rows[rows.length - 1]!.id);
   }
-  return { jobId: resolution.keepId, created: resolution.created };
 };
 
 /** Marks one pending job running; undefined when another worker took it first. */
@@ -536,14 +554,14 @@ export const failJob = async (jobId: number, errorMessage: string): Promise<void
   );
 };
 
-/** Every column except `result_json`, which list payloads never carry. */
+/** Every column except `payload_json` and `result_json`, which can be large. */
 const JOB_LIST_ATTRIBUTES = [
   'id',
   'jobType',
   'status',
   'progress',
   'progressMessage',
-  'payloadJson',
+  'listPayloadJson',
   'errorMessage',
   'cancelRequested',
   'attemptCount',
@@ -578,10 +596,10 @@ export const slimJobListPayloadJson = (raw: string | null): string | null => {
   }
 };
 
-const slimJobListRecord = (job: JobRecord): JobRecord => ({
-  ...job,
-  payload_json: slimJobListPayloadJson(job.payload_json),
-  result_json: null,
+/** The payload with its list form next to it. `{}` marks a payload with nothing for the list, unlike a job of an older version. */
+const payloadColumns = (payloadJson: string) => ({
+  payloadJson,
+  listPayloadJson: slimJobListPayloadJson(payloadJson) ?? '{}',
 });
 
 export const listRecentJobs = async (limit = 100, statusFilter?: JobStatus[]): Promise<JobRecord[]> => {
@@ -592,12 +610,22 @@ export const listRecentJobs = async (limit = 100, statusFilter?: JobStatus[]): P
     limit,
     raw: true,
   });
-  return rows.map((row) => slimJobListRecord(mapJobRecord({ ...row, resultJson: null })));
+  // Jobs an older version wrote have no list form yet.
+  const older = rows.filter((row) => row.listPayloadJson === null).map((row) => row.id);
+  const olderPayloads = older.length === 0 ? [] : await getJobModel().findAll({
+    attributes: ['id', 'payloadJson'],
+    where: { id: { [Op.in]: older } },
+    raw: true,
+  });
+  const payloadById = new Map(olderPayloads.map((row) => [String(row.id), slimJobListPayloadJson(row.payloadJson)]));
+  return rows.map((row) => mapJobRecord({
+    ...row,
+    payloadJson: row.listPayloadJson === null
+      ? payloadById.get(String(row.id)) ?? null
+      : row.listPayloadJson === '{}' ? null : row.listPayloadJson,
+    resultJson: null,
+  }));
 };
-
-export const listActiveJobs = async (limit = 50): Promise<JobRecord[]> => (
-  listRecentJobs(limit, ['pending', 'running'])
-);
 
 export const isJobCancelRequested = async (jobId: number): Promise<boolean> => {
   const row = await getJobModel().findOne({
@@ -683,19 +711,8 @@ export const getJobById = async (jobId: number): Promise<JobRecord | undefined> 
 );
 
 export const findLastJobForScheduledTask = async (scheduledTaskId: string): Promise<JobRecord | undefined> => {
-  const rows = await getJobModel().findAll({
-    where: { jobType: 'edge_function', payloadJson: payloadMetadataPattern('scheduledTaskId', scheduledTaskId) },
-    order: [['id', 'DESC']],
-    limit: 20,
-    raw: true,
-  });
-
-  return rows
-    .map(mapJobRecord)
-    .find((row) => {
-      const envelope = parseServerFunctionJobPayload(row.payload_json);
-      return envelope?.metadata.scheduledTaskId === scheduledTaskId;
-    });
+  const row = await getJobModel().findOne({ where: { scheduledTaskId }, order: [['id', 'DESC']], raw: true });
+  return row ? mapJobRecord(row) : undefined;
 };
 
 export const countJobsByStatus = async (status: JobStatus): Promise<number> => (

@@ -9,7 +9,6 @@ export const mountJobsRoutes = (app: Express): void => {
   const adminOnly = requireRole('ADMIN');
   const router = Router();
 
-  router.get('/stream', controller.stream);
   router.get('/', controller.list);
   router.post('/', controller.enqueue);
   router.get('/:id', controller.getById);

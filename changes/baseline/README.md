@@ -60,6 +60,11 @@ Regenerated in full on 2026-12-23 (116 tables) from the SQL Server e2e database:
 
 #327 added `base_auth_throttles`, `base_user_totp`, `base_user_recovery_codes`, `base_otp_challenges.attempt_count` and `base_users.token_version` (all `changes/0040`) to both files by hand, the same way.
 
+#326 added `resolved_user_id` and `resolved_role_id` to `base_work_items` (`changes/0041`) and `scheduled_task_id` and `cron_slot` to
+`base_jobs` (`changes/0042`) to both files by hand, the same way. `base_jobs.scheduled_task_id` has a case-sensitive collation, which the
+snapshot does not record: keep it when the baseline is regenerated. `base_jobs.list_payload_json` (`changes/0043`) and the two indexes of
+`changes/0044` came the same way, and so did the two unique indexes of `changes/0045`.
+
 #111 removed `changes/0002`-`0004`: they indexed tables and columns only an installed package has, and that package
 ships its own indexes in `db/install`. Their numbers stay unused. A database that already recorded them is not affected:
 the runner compares checksums only for the files it ships.

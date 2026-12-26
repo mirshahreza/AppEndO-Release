@@ -18,6 +18,25 @@ import { RE2 } from 're2-wasm';
 
 const SCHEMA_CACHE_MAX = 200;
 
+/** Equal JSON values give equal text, whatever the order of their keys. */
+const canonicalJson = (value: unknown): string => JSON.stringify(value, (_key, item: unknown) => (
+  item && typeof item === 'object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : item
+)) ?? 'undefined';
+
+/** Ajv compares every item with every other: 20,000 objects held the server for 14 seconds. */
+const useLinearUniqueItems = (ajv: Ajv): void => {
+  ajv.removeKeyword('uniqueItems');
+  ajv.addKeyword({
+    keyword: 'uniqueItems',
+    type: 'array',
+    schemaType: 'boolean',
+    validate: (isUnique: boolean, items: unknown[]) => !isUnique || new Set(items.map(canonicalJson)).size === items.length,
+    error: { message: 'must NOT have duplicate items' },
+  });
+};
+
 type CompiledSchema = { validate: ValidateFunction; dispose: () => void };
 const schemaCache = new Map<string, CompiledSchema>();
 
@@ -34,6 +53,7 @@ const compileSchema = (schema: object): CompiledSchema => {
     // One instance per schema: a shared one keeps every schema, and an `$id` of one is seen by the others.
     const ajv = new Ajv({ strict: false, allErrors: true, code: { regExp } });
     addFormats(ajv);
+    useLinearUniqueItems(ajv);
     return { validate: ajv.compile(schema), dispose };
   } catch (error) {
     dispose();

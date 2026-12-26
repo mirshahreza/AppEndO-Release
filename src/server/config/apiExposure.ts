@@ -141,7 +141,7 @@ export const CORE_PUBLIC_API_RULES: readonly PublicApiRule[] = [
   { id: 'core.feedback-subjects', methods: ['GET'], path: '/feedback/subjects', group: 'panel-bootstrap', consumers: ['panel-login', 'portal'], note: 'Feedback subjects.' },
   { id: 'core.feedback-submit', methods: ['POST'], path: '/feedback', group: 'diagnostics', consumers: ['panel-login', 'portal'], note: 'Feedback without a session.' },
   { id: 'core.feedback-attachments', methods: ['POST'], path: '/feedback/attachments', group: 'diagnostics', consumers: ['panel-login', 'portal'], note: 'Feedback attachments without a session.' },
-  { id: 'core.client-diagnostics', methods: ['POST'], path: '/client-diagnostics', group: 'diagnostics', consumers: ['panel-login', 'portal'], note: 'Freeze watchdog report. Reading the report (GET) is internal.' },
+  { id: 'core.client-diagnostics', methods: ['POST'], path: '/client-diagnostics', group: 'diagnostics', consumers: ['panel-login', 'portal'], note: 'Freeze watchdog and page speed reports. Reading the reports (GET) is internal.' },
   { id: 'core.csp-report', methods: ['POST'], path: '/csp-report', group: 'diagnostics', consumers: ['panel-login', 'portal', 'public-site'], note: 'Content-Security-Policy violation reports; the browser sends them without a session.' },
 
   // First-run install wizard (the router refuses once install is complete).

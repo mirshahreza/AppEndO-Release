@@ -21,6 +21,8 @@ export const resolveHttpMethodLogId = (req: Request): string => {
 
 const LOG_SANITIZE_MAX_TEXT_BYTES = 4096;
 const LOG_SANITIZE_MAX_DEPTH = 10;
+/** #327 — a request is logged with this many values; walking a large body took longer than reading it. */
+const LOG_REQUEST_MAX_VALUES = 2_000;
 
 const REDACTED = '[REDACTED]';
 
@@ -58,6 +60,7 @@ type PayloadSanitizeStats = {
   removedCircularFields: number;
   removedDeepFields: number;
   redactedSensitiveFields: number;
+  removedExcessFields: number;
 };
 
 const isSerializedBufferObject = (value: unknown): boolean => {
@@ -80,6 +83,7 @@ const sanitizePayloadValue = (
   stats: PayloadSanitizeStats,
   seen: WeakSet<object>,
   depth: number,
+  budget: { left: number },
 ): unknown | undefined => {
   if (value === null || value === undefined) return value;
 
@@ -124,8 +128,13 @@ const sanitizePayloadValue = (
   try {
     if (Array.isArray(value)) {
       const outputArray: unknown[] = [];
-      for (const item of value) {
-        const sanitizedItem = sanitizePayloadValue(item, stats, seen, depth + 1);
+      for (const [index, item] of value.entries()) {
+        if (budget.left <= 0) {
+          stats.removedExcessFields += value.length - index;
+          break;
+        }
+        budget.left -= 1;
+        const sanitizedItem = sanitizePayloadValue(item, stats, seen, depth + 1, budget);
         if (sanitizedItem !== undefined) {
           outputArray.push(sanitizedItem);
         }
@@ -136,13 +145,20 @@ const sanitizePayloadValue = (
     const outputObject: Record<string, unknown> = {};
     // An OAuth answer: only next to `state` is `code` a secret and not, say, a country code.
     const isOAuthAnswer = 'code' in obj && 'state' in obj;
-    for (const [key, nestedValue] of Object.entries(value as Record<string, unknown>)) {
+    const keys = Object.keys(obj);
+    for (const [index, key] of keys.entries()) {
+      if (budget.left <= 0) {
+        stats.removedExcessFields += keys.length - index;
+        break;
+      }
+      budget.left -= 1;
+      const nestedValue = (value as Record<string, unknown>)[key];
       if (isSensitiveField(key, nestedValue) || (isOAuthAnswer && (key === 'code' || key === 'state'))) {
         stats.redactedSensitiveFields += 1;
         outputObject[key] = REDACTED;
         continue;
       }
-      const sanitizedNested = sanitizePayloadValue(nestedValue, stats, seen, depth + 1);
+      const sanitizedNested = sanitizePayloadValue(nestedValue, stats, seen, depth + 1, budget);
       if (sanitizedNested !== undefined) {
         outputObject[key] = sanitizedNested;
       }
@@ -153,21 +169,24 @@ const sanitizePayloadValue = (
   }
 };
 
-export const sanitizeClientPayloadForLog = (payload: unknown) => {
+export const sanitizeClientPayloadForLog = (payload: unknown, maxValues = Number.POSITIVE_INFINITY) => {
   const stats: PayloadSanitizeStats = {
     removedBinaryFields: 0,
     removedLargeTextFields: 0,
     removedCircularFields: 0,
     removedDeepFields: 0,
     redactedSensitiveFields: 0,
+    removedExcessFields: 0,
   };
-  const sanitized = sanitizePayloadValue(payload, stats, new WeakSet<object>(), 0);
+  const sanitized = sanitizePayloadValue(payload, stats, new WeakSet<object>(), 0, { left: maxValues });
   const hasOmissions = Object.values(stats).some((count) => count > 0);
   return {
     sanitized,
     stats: hasOmissions ? stats : null,
   };
 };
+
+export const sanitizeRequestPayloadForLog = (payload: unknown) => sanitizeClientPayloadForLog(payload, LOG_REQUEST_MAX_VALUES);
 
 export const sanitizeMethodLogConfigs = (raw: unknown): Record<string, Partial<MethodLogConfig>> => {
   if (!raw || typeof raw !== 'object') return {};

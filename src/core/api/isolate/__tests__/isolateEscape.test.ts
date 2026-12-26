@@ -237,9 +237,11 @@ describe('isolate limits (#327 R6, R7)', () => {
       check({ type: 'string', pattern: '^(a+)+$' }, 'aaa').valid,
       check({ $id: 'https://example.test/x', type: 'string' }, 'x').valid,
       check({ $id: 'https://example.test/x', type: 'number' }, 'x').valid,
+      check({ type: 'array', uniqueItems: true }, [{ a: 1, b: 2 }, { b: 2, a: 1 }]).valid,
+      check({ type: 'array', uniqueItems: true }, Array.from({ length: 5000 }, (_, id) => ({ id }))).valid,
       check({ type: 'string', pattern: '^(?=a)' }, 'a').errors[0].slice(0, 14),
     ];`);
-    expect(result).toMatchObject({ ok: true, output: [false, true, true, false, 'SCHEMA_INVALID'] });
+    expect(result).toMatchObject({ ok: true, output: [false, true, true, false, false, true, 'SCHEMA_INVALID'] });
     expect(Date.now() - started).toBeLessThan(3000);
   }, 20000);
 });

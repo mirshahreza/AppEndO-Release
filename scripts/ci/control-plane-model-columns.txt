@@ -398,16 +398,19 @@ base_jobs.attempt_count NOT NULL
 base_jobs.cancel_requested NOT NULL
 base_jobs.created_at NULL
 base_jobs.created_by NULL
+base_jobs.cron_slot NULL
 base_jobs.error_message NULL
 base_jobs.finished_at NULL
 base_jobs.id NOT NULL
 base_jobs.job_type NOT NULL
+base_jobs.list_payload_json NULL
 base_jobs.max_attempts NOT NULL
 base_jobs.payload_json NULL
 base_jobs.progress NOT NULL
 base_jobs.progress_message NULL
 base_jobs.queued_at NULL
 base_jobs.result_json NULL
+base_jobs.scheduled_task_id NULL
 base_jobs.started_at NULL
 base_jobs.status NOT NULL
 base_jobs.updated_at NULL
@@ -800,6 +803,8 @@ base_work_items.outcome NULL
 base_work_items.output_json NULL
 base_work_items.output_schema_json NULL
 base_work_items.priority NOT NULL
+base_work_items.resolved_role_id NULL
+base_work_items.resolved_user_id NULL
 base_work_items.state_version NOT NULL
 base_work_items.status NOT NULL
 base_work_items.summary_text NULL

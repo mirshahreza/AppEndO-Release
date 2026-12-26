@@ -3,11 +3,13 @@
  *
  * Signed-in endpoints need a session: put the Cookie header of a signed-in admin in the environment
  * variable BENCHMARK_COOKIE. It is only sent to the server under test, never printed or written.
- * Any answer other than 2xx counts as a failure.
+ * Any answer other than 2xx counts as a failure. An admin's session also gets the number of queries and the
+ * database time of each request, from the server's page profile header.
  *
  * Usage:
  *   npm run benchmark:api
  *   npm run benchmark:api -- http://localhost:3000
+ *   npm run benchmark:api -- http://localhost:3000 --data-api /api/sales/orders
  *   npm run benchmark:api -- http://localhost:3000 --runs 20 --warmup 3 --json docs/perf/p-51-baseline-latest.json
  */
 import fs from 'fs';
@@ -20,11 +22,14 @@ const runsFlagIndex = args.indexOf('--runs');
 const runCount = runsFlagIndex >= 0 ? Math.max(1, Number(args[runsFlagIndex + 1] || 1)) : 1;
 const warmupFlagIndex = args.indexOf('--warmup');
 const warmupCount = warmupFlagIndex >= 0 ? Math.max(0, Number(args[warmupFlagIndex + 1] || 0)) : 1;
+const dataApiFlagIndex = args.indexOf('--data-api');
+const dataApiPath = dataApiFlagIndex >= 0 ? args[dataApiFlagIndex + 1] : null;
 const sessionCookie = process.env.BENCHMARK_COOKIE?.trim() || '';
 const positionalArgs = args.filter((arg, index) => {
   if (arg.startsWith('--')) return false;
   if (index > 0 && args[index - 1] === '--json') return false;
   if (index > 0 && args[index - 1] === '--runs') return false;
+  if (index > 0 && args[index - 1] === '--data-api') return false;
   if (index > 0 && args[index - 1] === '--warmup') return false;
   return true;
 });
@@ -45,11 +50,13 @@ const TARGETS: BenchmarkTarget[] = [
   { name: 'install-status', path: '/api/install/status' },
   { name: 'auth-me', path: '/api/auth/me' },
   { name: 'feedback-mine', path: '/api/feedback/mine' },
+  { name: 'feedback-inbox', path: '/api/feedback/inbox' },
   { name: 'personal-inbox', path: '/api/personal-inbox' },
   { name: 'work-items-mine', path: '/api/workflow-work-items/inbox?bucket=MINE_ASSIGNED' },
   { name: 'jobs', path: '/api/jobs' },
   { name: 'users', path: '/api/users' },
   { name: 'notifications', path: '/api/notifications' },
+  ...(dataApiPath ? [{ name: 'data-api-list', path: dataApiPath }] : []),
 ];
 
 type BenchmarkResult = {
@@ -59,14 +66,24 @@ type BenchmarkResult = {
   elapsedMs: number;
   bytes: number;
   run: number;
+  queries: number | null;
+  dbMs: number | null;
   error?: string;
+};
+
+/** Query count and database time the server measured; null for a session that may not see them. */
+const readServerPerf = (response: Response): { queries: number | null; dbMs: number | null } => {
+  const header = response.headers.get('x-appendo-server-perf');
+  if (!header) return { queries: null, dbMs: null };
+  const perf = JSON.parse(decodeURIComponent(header)) as { dbQueries: number; dbMs: number };
+  return { queries: perf.dbQueries, dbMs: perf.dbMs };
 };
 
 const measure = async (target: BenchmarkTarget, run: number): Promise<BenchmarkResult> => {
   const url = `${baseUrl}${target.path}`;
   const started = performance.now();
   const response = await fetch(url, {
-    headers: { Accept: 'application/json', ...(sessionCookie ? { Cookie: sessionCookie } : {}) },
+    headers: { Accept: 'application/json', 'x-appendo-page-profile': '1', ...(sessionCookie ? { Cookie: sessionCookie } : {}) },
   });
   const body = await response.text();
   const elapsedMs = Math.round(performance.now() - started);
@@ -78,10 +95,11 @@ const measure = async (target: BenchmarkTarget, run: number): Promise<BenchmarkR
     run,
     elapsedMs,
     bytes: Buffer.byteLength(body, 'utf8'),
+    ...readServerPerf(response),
   };
 };
 
-/** Nearest-rank percentile of a sorted list; -1 without samples. */
+/** Nearest-rank percentile of a sorted list; -1 without samples (for queries: the route does not report them). */
 const percentile = (sorted: number[], share: number): number => (
   sorted[Math.max(0, Math.ceil(sorted.length * share) - 1)] ?? -1
 );
@@ -99,6 +117,7 @@ const summarize = (results: BenchmarkResult[]) => {
   return Array.from(grouped.entries()).map(([name, rows]) => {
     // A refused request is quick: only good answers count in the times.
     const elapsed = rows.filter((row) => !isFailure(row)).map((row) => row.elapsedMs).sort((a, b) => a - b);
+    const known = (values: Array<number | null>): number[] => values.filter((value) => value !== null).sort((a, b) => a - b);
     const bytes = rows.map((row) => row.bytes);
     const avgElapsedMs = elapsed.length > 0
       ? Math.round(elapsed.reduce((sum, value) => sum + value, 0) / elapsed.length)
@@ -115,6 +134,8 @@ const summarize = (results: BenchmarkResult[]) => {
       p50Ms: percentile(elapsed, 0.5),
       p95Ms: percentile(elapsed, 0.95),
       p99Ms: percentile(elapsed, 0.99),
+      queriesP50: percentile(known(rows.map((row) => row.queries)), 0.5),
+      dbMsP50: percentile(known(rows.map((row) => row.dbMs)), 0.5),
       maxBytes,
     };
   });
@@ -142,6 +163,8 @@ const main = async () => {
           run,
           elapsedMs: -1,
           bytes: 0,
+          queries: null,
+          dbMs: null,
           error: error instanceof Error ? error.message : String(error),
         });
       }

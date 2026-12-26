@@ -13,6 +13,13 @@ describe('toClientDiagnosticsRows', () => {
     ]);
   });
 
+  it('shows one row per route with the speeds that were measured', () => {
+    const [row] = toClientDiagnosticsRows({
+      pageSpeed: [{ route: '/studio/users', visits: 3, lcpMs: null, inpMs: 80, cls: 0, at: '2026-12-20T01:00:00.000Z' }],
+    });
+    expect(row).toMatchObject({ kind: 'pageSpeed', where: '/studio/users', measure: 'INP 80 ms · CLS 0', visits: 3 });
+  });
+
   it('returns no rows for an empty or missing body', () => {
     expect(toClientDiagnosticsRows(null)).toEqual([]);
     expect(toClientDiagnosticsRows({ success: true })).toEqual([]);

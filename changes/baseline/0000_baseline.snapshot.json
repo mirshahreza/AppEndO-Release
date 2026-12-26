@@ -8505,6 +8505,30 @@
           "identity": null,
           "computed": null,
           "default": null
+        },
+        {
+          "name": "scheduled_task_id",
+          "type": "nvarchar(64)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "cron_slot",
+          "type": "nvarchar(32)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "list_payload_json",
+          "type": "nvarchar(max)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
         }
       ],
       "indexes": [
@@ -8515,6 +8539,18 @@
           "clustered": false,
           "keys": [
             "created_at DESC"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "idx_jobs_scheduled_task",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "scheduled_task_id",
+            "id"
           ],
           "includes": [],
           "filter": null
@@ -8541,6 +8577,30 @@
           ],
           "includes": [],
           "filter": null
+        },
+        {
+          "name": "idx_jobs_type_started",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "job_type",
+            "started_at"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "uq_jobs_scheduled_task_slot",
+          "kind": "index",
+          "unique": true,
+          "clustered": false,
+          "keys": [
+            "scheduled_task_id",
+            "cron_slot"
+          ],
+          "includes": [],
+          "filter": "([cron_slot] IS NOT NULL)"
         }
       ],
       "foreignKeys": [],
@@ -14142,14 +14202,14 @@
         },
         {
           "name": "base_users_email_key",
-          "kind": "unique-constraint",
+          "kind": "index",
           "unique": true,
           "clustered": false,
           "keys": [
             "email"
           ],
           "includes": [],
-          "filter": null
+          "filter": "([email] IS NOT NULL)"
         },
         {
           "name": "base_users_username_key",
@@ -15441,6 +15501,22 @@
           "identity": null,
           "computed": null,
           "default": null
+        },
+        {
+          "name": "resolved_user_id",
+          "type": "bigint",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
+        },
+        {
+          "name": "resolved_role_id",
+          "type": "nvarchar(1000)",
+          "nullable": true,
+          "identity": null,
+          "computed": null,
+          "default": null
         }
       ],
       "indexes": [
@@ -15488,6 +15564,36 @@
           "clustered": false,
           "keys": [
             "workflow_instance_id"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "idx_base_work_items_resolved_role_inbox",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "resolved_role_id",
+            "status",
+            "priority DESC",
+            "created_at",
+            "id"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
+          "name": "idx_base_work_items_resolved_user_inbox",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "resolved_user_id",
+            "status",
+            "priority DESC",
+            "created_at",
+            "id"
           ],
           "includes": [],
           "filter": null
@@ -18520,6 +18626,17 @@
       ],
       "indexes": [
         {
+          "name": "idx_base_workflow_waits_child_instance",
+          "kind": "index",
+          "unique": false,
+          "clustered": false,
+          "keys": [
+            "child_instance_id"
+          ],
+          "includes": [],
+          "filter": null
+        },
+        {
           "name": "idx_base_workflow_waits_event_correlation",
           "kind": "index",
           "unique": false,
@@ -18579,14 +18696,14 @@
         },
         {
           "name": "base_workflow_waits_work_item_id_key",
-          "kind": "unique-constraint",
+          "kind": "index",
           "unique": true,
           "clustered": false,
           "keys": [
             "work_item_id"
           ],
           "includes": [],
-          "filter": null
+          "filter": "([work_item_id] IS NOT NULL)"
         }
       ],
       "foreignKeys": [

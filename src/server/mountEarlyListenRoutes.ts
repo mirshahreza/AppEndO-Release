@@ -1,6 +1,7 @@
 import type { Express } from 'express';
 import { PROJECT_STANDARDS } from '../config/projectStandards';
 import type { FullServerRuntime } from './serverBootstrapInitialize';
+import { pageProfileRequestMiddleware } from './middleware/pageProfile.middleware';
 import { mountAuthRoutes } from './routes/auth.routes';
 import { mountBootRoutes } from './routes/boot.routes';
 import { mountPlatformRoutes } from './routes/platform.routes';
@@ -35,6 +36,8 @@ export function mountEarlyListenRoutes(app: Express, runtime: FullServerRuntime)
   });
   mountDevSessionRoute(app);
 
+  // Once, before every route it measures: a second one would count from zero again.
+  app.use('/api', pageProfileRequestMiddleware);
   mountAuthRoutes(app);
   mountBootRoutes(app, { settingsPath });
   mountReleaseInfoRoutes(app);

@@ -40,7 +40,6 @@ export const NON_OPERATION_ROUTES: readonly NonOperationRoute[] = [
   { method: '*', path: '/api/sample-mock/*', reason: 'sample', note: 'Mock data for designer previews.' },
 
   // Streams.
-  { method: 'GET', path: '/api/jobs/stream', reason: 'stream', note: 'Live job progress (SSE).' },
 
   // Files in wave-1 modules.
   { method: '*', path: '/api/workflow-work-items/:workItemId/attachments/*', reason: 'binary', note: 'Work item files.' },

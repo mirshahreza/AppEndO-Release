@@ -980,6 +980,9 @@ IF OBJECT_ID(N'dbo.base_jobs', N'U') IS NULL
     [created_by] bigint NULL,
     [updated_at] datetime2(7) NULL CONSTRAINT [base_jobs_updated_at_df] DEFAULT (getdate()),
     [updated_by] bigint NULL,
+    [scheduled_task_id] nvarchar(64) COLLATE Latin1_General_100_BIN2 NULL,
+    [cron_slot] nvarchar(32) NULL,
+    [list_payload_json] nvarchar(max) NULL,
     CONSTRAINT [base_jobs_pkey] PRIMARY KEY CLUSTERED ([id])
   );
 
@@ -1605,7 +1608,6 @@ IF OBJECT_ID(N'dbo.base_users', N'U') IS NULL
     [must_change_password] bit NOT NULL CONSTRAINT [base_users_must_change_password_df] DEFAULT ((0)),
     [token_version] int NOT NULL CONSTRAINT [base_users_token_version_df] DEFAULT ((0)),
     CONSTRAINT [base_users_pkey] PRIMARY KEY CLUSTERED ([id]),
-    CONSTRAINT [base_users_email_key] UNIQUE NONCLUSTERED ([email]),
     CONSTRAINT [base_users_username_key] UNIQUE NONCLUSTERED ([username])
   );
 
@@ -1760,6 +1762,8 @@ IF OBJECT_ID(N'dbo.base_work_items', N'U') IS NULL
     [due_at] datetime2(7) NULL,
     [follow_up_at] datetime2(7) NULL,
     [approval_group_key] nvarchar(1000) NULL,
+    [resolved_user_id] bigint NULL,
+    [resolved_role_id] nvarchar(1000) NULL,
     CONSTRAINT [base_work_items_pkey] PRIMARY KEY CLUSTERED ([id]),
     CONSTRAINT [base_work_items_node_instance_id_key] UNIQUE NONCLUSTERED ([node_instance_id])
   );
@@ -2089,8 +2093,7 @@ IF OBJECT_ID(N'dbo.base_workflow_waits', N'U') IS NULL
     [created_at] datetime2(7) NULL CONSTRAINT [base_workflow_waits_created_at_df] DEFAULT (getdate()),
     [updated_at] datetime2(7) NULL CONSTRAINT [base_workflow_waits_updated_at_df] DEFAULT (getdate()),
     CONSTRAINT [base_workflow_waits_pkey] PRIMARY KEY CLUSTERED ([id]),
-    CONSTRAINT [base_workflow_waits_owning_node_instance_id_key] UNIQUE NONCLUSTERED ([owning_node_instance_id]),
-    CONSTRAINT [base_workflow_waits_work_item_id_key] UNIQUE NONCLUSTERED ([work_item_id])
+    CONSTRAINT [base_workflow_waits_owning_node_instance_id_key] UNIQUE NONCLUSTERED ([owning_node_instance_id])
   );
 
 IF OBJECT_ID(N'dbo.base_workflow_webhook_bindings', N'U') IS NULL
@@ -2389,6 +2392,15 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_jobs') AND name = N'idx_jobs_status_created')
   CREATE NONCLUSTERED INDEX [idx_jobs_status_created] ON dbo.[base_jobs] ([status], [created_at] DESC);
 
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_jobs') AND name = N'idx_jobs_scheduled_task')
+  CREATE NONCLUSTERED INDEX [idx_jobs_scheduled_task] ON dbo.[base_jobs] ([scheduled_task_id], [id]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_jobs') AND name = N'idx_jobs_type_started')
+  CREATE NONCLUSTERED INDEX [idx_jobs_type_started] ON dbo.[base_jobs] ([job_type], [started_at]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_jobs') AND name = N'uq_jobs_scheduled_task_slot')
+  CREATE UNIQUE NONCLUSTERED INDEX [uq_jobs_scheduled_task_slot] ON dbo.[base_jobs] ([scheduled_task_id], [cron_slot]) WHERE ([cron_slot] IS NOT NULL);
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_logs_app') AND name = N'_dta_index_base_logs_app_5_503776952__K13D_K1D_2_3_4_5_6_7_8_9_10_12')
   CREATE NONCLUSTERED INDEX [_dta_index_base_logs_app_5_503776952__K13D_K1D_2_3_4_5_6_7_8_9_10_12] ON dbo.[base_logs_app] ([created_at] DESC, [id] DESC) INCLUDE ([actor], [call_success], [context], [duration_ms], [failure_reason], [has_meta], [level], [message], [message_size], [meta_size]);
 
@@ -2563,6 +2575,9 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_user_totp') AND name = N'uq_user_totp_user_id')
   CREATE UNIQUE NONCLUSTERED INDEX [uq_user_totp_user_id] ON dbo.[base_user_totp] ([user_id]);
 
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_users') AND name = N'base_users_email_key')
+  CREATE UNIQUE NONCLUSTERED INDEX [base_users_email_key] ON dbo.[base_users] ([email]) WHERE ([email] IS NOT NULL);
+
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_users') AND name = N'idx_base_users_created_at')
   CREATE NONCLUSTERED INDEX [idx_base_users_created_at] ON dbo.[base_users] ([created_at]);
 
@@ -2604,6 +2619,12 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_work_items') AND name = N'idx_base_work_items_instance')
   CREATE NONCLUSTERED INDEX [idx_base_work_items_instance] ON dbo.[base_work_items] ([workflow_instance_id]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_work_items') AND name = N'idx_base_work_items_resolved_role_inbox')
+  CREATE NONCLUSTERED INDEX [idx_base_work_items_resolved_role_inbox] ON dbo.[base_work_items] ([resolved_role_id], [status], [priority] DESC, [created_at], [id]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_work_items') AND name = N'idx_base_work_items_resolved_user_inbox')
+  CREATE NONCLUSTERED INDEX [idx_base_work_items_resolved_user_inbox] ON dbo.[base_work_items] ([resolved_user_id], [status], [priority] DESC, [created_at], [id]);
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_work_items') AND name = N'idx_base_work_items_status_created_escalation_scan')
   CREATE NONCLUSTERED INDEX [idx_base_work_items_status_created_escalation_scan] ON dbo.[base_work_items] ([status], [created_at]);
@@ -2661,6 +2682,12 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_workflow_vector_documents') AND name = N'idx_base_workflow_vector_documents_collection')
   CREATE NONCLUSTERED INDEX [idx_base_workflow_vector_documents_collection] ON dbo.[base_workflow_vector_documents] ([collection]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_workflow_waits') AND name = N'base_workflow_waits_work_item_id_key')
+  CREATE UNIQUE NONCLUSTERED INDEX [base_workflow_waits_work_item_id_key] ON dbo.[base_workflow_waits] ([work_item_id]) WHERE ([work_item_id] IS NOT NULL);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_workflow_waits') AND name = N'idx_base_workflow_waits_child_instance')
+  CREATE NONCLUSTERED INDEX [idx_base_workflow_waits_child_instance] ON dbo.[base_workflow_waits] ([child_instance_id]);
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.base_workflow_waits') AND name = N'idx_base_workflow_waits_event_correlation')
   CREATE NONCLUSTERED INDEX [idx_base_workflow_waits_event_correlation] ON dbo.[base_workflow_waits] ([event_name], [correlation_value_hash], [status]);

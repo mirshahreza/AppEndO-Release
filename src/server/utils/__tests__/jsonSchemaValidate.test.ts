@@ -47,6 +47,13 @@ describe('schemas from outside (#327 R7)', () => {
     expect(validateJsonSchema({ type: 'string', format: 'date-time' }, '2026-01-02T03:04:05Z')).toEqual({ valid: true });
   });
 
+  it('finds equal items whatever the order of their keys', () => {
+    const schema = { type: 'array', uniqueItems: true };
+    expect(validateJsonSchema(schema, [{ a: 1, b: { c: 2, d: 3 } }, { b: { d: 3, c: 2 }, a: 1 }])).toEqual({ valid: false, errors: ['/ must NOT have duplicate items'] });
+    expect(validateJsonSchema(schema, [1, '1', null, 'null', [1, 2], [2, 1], { a: 1 }, { a: '1' }])).toEqual({ valid: true });
+    expect(validateJsonSchema({ type: 'array', uniqueItems: false }, [1, 1])).toEqual({ valid: true });
+  });
+
   it('says SCHEMA_INVALID for a pattern RE2 does not have', () => {
     for (const pattern of ['^(?=a)a', '(?<!a)b', '(a)\\1']) {
       const result = validateJsonSchema({ type: 'string', pattern }, 'a');

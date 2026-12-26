@@ -10,6 +10,8 @@ export type JobAttributes = {
   progress: number;
   progressMessage: string | null;
   payloadJson: string | null;
+  /** The payload fields the jobs list shows (`slimJobListPayloadJson`); null on jobs an older version wrote. */
+  listPayloadJson: string | null;
   resultJson: string | null;
   errorMessage: string | null;
   cancelRequested: number;
@@ -22,6 +24,10 @@ export type JobAttributes = {
   createdBy: string | null;
   updatedAt: Date | null;
   updatedBy: string | null;
+  /** The scheduled task the job ran for; set on manual runs and retries of the task too. */
+  scheduledTaskId: string | null;
+  /** The cron slot the scheduler enqueued the job for; unique per task. */
+  cronSlot: string | null;
 };
 
 type JobRow = Model<JobAttributes, Partial<JobAttributes>> & JobAttributes;
@@ -34,6 +40,7 @@ export const getJobModel = (sequelize: Sequelize = getControlPlaneSequelize()): 
     progress: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     progressMessage: { type: DataTypes.TEXT, allowNull: true, field: 'progress_message' },
     payloadJson: { type: DataTypes.TEXT, allowNull: true, field: 'payload_json' },
+    listPayloadJson: { type: DataTypes.TEXT, allowNull: true, field: 'list_payload_json' },
     resultJson: { type: DataTypes.TEXT, allowNull: true, field: 'result_json' },
     errorMessage: { type: DataTypes.TEXT, allowNull: true, field: 'error_message' },
     cancelRequested: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0, field: 'cancel_requested' },
@@ -46,4 +53,6 @@ export const getJobModel = (sequelize: Sequelize = getControlPlaneSequelize()): 
     createdBy: { type: DataTypes.BIGINT, allowNull: true, field: 'created_by' },
     updatedAt: { type: DataTypes.DATE, allowNull: true, defaultValue: DataTypes.NOW, field: 'updated_at' },
     updatedBy: { type: DataTypes.BIGINT, allowNull: true, field: 'updated_by' },
+    scheduledTaskId: { type: DataTypes.STRING(64), allowNull: true, field: 'scheduled_task_id' },
+    cronSlot: { type: DataTypes.STRING(32), allowNull: true, field: 'cron_slot' },
   });

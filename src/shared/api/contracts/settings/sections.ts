@@ -26,6 +26,7 @@ const SERVER_FUNCTIONS_FIELDS = [
 const LOGS_FIELDS = [
   'logRetentionDays',
   'logRetention',
+  'dataRetention',
   'logViewerLimit',
   'logDbPersistMinLevel',
   'logDbBatchSize',

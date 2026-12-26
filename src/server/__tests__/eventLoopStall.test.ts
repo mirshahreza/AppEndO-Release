@@ -59,6 +59,8 @@ describe('one request does not hold the event loop (#327, wave 2)', () => {
       },
     });
     app.post('/api/files', uploadArray('files', 3, { maxFileBytes: MB }), (_req, res) => { res.json({}); });
+    // A failed request also writes its body to the log.
+    app.post('/api/public/fails', (_req, res) => { res.status(400).json({}); });
     app.use((_req, res) => { res.json({}); });
     await new Promise<void>((resolve) => { server = app.listen(0, '127.0.0.1', () => resolve()); });
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -104,6 +106,7 @@ describe('one request does not hold the event loop (#327, wave 2)', () => {
     const manyKeys = (count: number) => `{${Array.from({ length: count }, (_, index) => `"k${index}":{}`).join(',')}}`;
     const read = manyKeys(240_000);
     expect(await longestStall(async () => { expect(await post('/api/public/x', read)).toBe(200); })).toBeLessThan(MAX_STALL_MS);
+    expect(await longestStall(async () => { expect(await post('/api/public/fails', read)).toBe(400); })).toBeLessThan(MAX_STALL_MS);
     const refused = manyKeys(1_300_000);
     expect(refused.length).toBeLessThan(20 * MB);
     expect(await longestStall(async () => { expect(await post('/api/component-designer/drafts', refused)).toBe(413); })).toBeLessThan(MAX_STALL_MS);

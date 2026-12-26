@@ -3,7 +3,7 @@ import type { WorkflowTransaction } from './workflowDbValues';
 import { toId } from './workflowDbValues';
 import { Op } from 'sequelize';
 import { deleteRows, updateRows } from '../../db/controlPlaneTableModel';
-import { getWorkItemEscalationModel, getWorkItemModel, getWorkItemTransitionModel, getWorkflowBranchTokenModel, getWorkflowDefinitionModel, getWorkflowDesignerViewModel, getWorkflowExecutionAttemptModel, getWorkflowInstanceModel, getWorkflowJoinArrivalModel, getWorkflowNodeInstanceModel, getWorkflowRevisionModel, getWorkflowSimulationRunModel, getWorkflowTraceModel, getWorkflowValidationReportModel, getWorkflowWaitModel } from './workflowSequelizeModels';
+import { getWorkItemEscalationModel, getWorkItemModel, getWorkItemTransitionModel, getWorkflowBranchTokenModel, getWorkflowDeadLetterModel, getWorkflowDefinitionModel, getWorkflowDesignerViewModel, getWorkflowExecutionAttemptModel, getWorkflowInstanceModel, getWorkflowJoinArrivalModel, getWorkflowNodeInstanceModel, getWorkflowRevisionModel, getWorkflowSimulationRunModel, getWorkflowTraceModel, getWorkflowValidationReportModel, getWorkflowWaitModel } from './workflowSequelizeModels';
 
 /** SQL Server UNIQUE allows only one NULL in `base_workflow_waits.work_item_id` — update and delete waits one id at a time, never in bulk. */
 async function deleteWorkflowWaitsForCascade(
@@ -87,6 +87,7 @@ export async function deleteWorkflowInstancesCascade(
   }
   await deleteRows(getWorkItemModel(), { workflowInstanceId: { [Op.in]: instanceIdList } }, tx);
 
+  await deleteRows(getWorkflowDeadLetterModel(), { workflowInstanceId: { [Op.in]: instanceIdList } }, tx);
   if (nodeIds.length > 0) {
     await deleteRows(getWorkflowExecutionAttemptModel(), { nodeInstanceId: { [Op.in]: nodeIds } }, tx);
   }

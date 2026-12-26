@@ -1,4 +1,4 @@
-import { Op, type Sequelize, type WhereOptions } from 'sequelize';
+import { Op, type Model, type ModelStatic, type Sequelize, type WhereOptions } from 'sequelize';
 import path from 'node:path';
 import { HttpError } from '../../errors/HttpError';
 import { getControlPlaneSequelize } from '../../db/controlPlaneSequelize';
@@ -33,6 +33,7 @@ import { GzipJsonlWriter } from './jsonlWriter';
 import { loadLogRetentionSettings } from './retentionSettings';
 
 export const LOG_RETENTION_JOB_TYPE = 'log_retention';
+export const DATA_RETENTION_JOB_TYPE = 'data_retention';
 export const RECORD_EVENT_RETENTION_JOB_TYPE = 'record_event_retention';
 const RECORD_EVENT_PURGE_JOB_TYPE = 'record_event_purge';
 
@@ -105,9 +106,9 @@ const assertAuthPolicy = (policy: RetentionPolicy): void => {
   }
 };
 
-const requireDestination = async (
+export const requireDestination = async (
   policy: RetentionPolicy,
-  deps: RetentionExecutorDeps,
+  deps: Pick<RetentionExecutorDeps, 'archiveSequelize' | 'jsonDirectory'>,
 ): Promise<{ archiveSequelize?: Sequelize; jsonDirectory?: string }> => {
   if (policy.action !== 'offload') {
     return {};
@@ -130,6 +131,13 @@ const requireDestination = async (
     return { jsonDirectory: directory };
   }
   throw new Error('Archive destination is not configured.');
+};
+
+/** Skips rows an interrupted run already copied. SQL Server has no `ignoreDuplicates`. */
+export const insertMissingArchiveRows = async <M extends Model>(model: ModelStatic<M>, rows: ReadonlyArray<{ id: string | number }>): Promise<void> => {
+  const present = await model.findAll({ attributes: ['id'], where: { id: { [Op.in]: rows.map((row) => row.id) } } as WhereOptions, raw: true });
+  const ids = new Set((present as unknown as Array<{ id: string | number }>).map((row) => String(row.id)));
+  await model.bulkCreate(rows.filter((row) => !ids.has(String(row.id))) as never[]);
 };
 
 const copyAndDelete = async <T extends { id: number }>(input: {
@@ -222,7 +230,7 @@ const runAppLogs = async (
         destroy: (ids) => hot.destroy({ where: { id: { [Op.in]: ids } } }),
         bulkCreate: Archive
           ? async (payload) => {
-            await Archive.bulkCreate(payload as never[], { ignoreDuplicates: true });
+            await insertMissingArchiveRows(Archive, payload);
           }
           : undefined,
         destCount: Archive
@@ -280,7 +288,7 @@ const runAuthAudit = async (
         destroy: (ids) => hot.destroy({ where: { id: { [Op.in]: ids } } }),
         bulkCreate: Archive
           ? async (payload) => {
-            await Archive.bulkCreate(payload as never[], { ignoreDuplicates: true });
+            await insertMissingArchiveRows(Archive, payload);
           }
           : undefined,
         destCount: Archive
@@ -389,7 +397,7 @@ const runRecordEvents = async (
         destroy: (ids) => Model.destroy({ where: { id: { [Op.in]: ids } } }),
         bulkCreate: Archive
           ? async (payload) => {
-            await Archive.bulkCreate(payload as never[], { ignoreDuplicates: true });
+            await insertMissingArchiveRows(Archive, payload);
           }
           : undefined,
         destCount: Archive
@@ -475,7 +483,7 @@ const runUserMessageDispatches = async (
         destroy: (ids) => Model.destroy({ where: { id: { [Op.in]: ids } } }),
         bulkCreate: Archive
           ? async (payload) => {
-            await Archive.bulkCreate(payload as never[], { ignoreDuplicates: true });
+            await insertMissingArchiveRows(Archive, payload);
           }
           : undefined,
         destCount: Archive

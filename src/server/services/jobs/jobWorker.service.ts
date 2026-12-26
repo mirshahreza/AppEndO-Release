@@ -326,6 +326,19 @@ const processRetentionJob = async (job: JobRecord) => {
   }
 };
 
+const processDataRetentionJob = async (job: JobRecord) => {
+  const { executeDataRetention } = await import('../../domain/retention/dataRetentionExecutor');
+  try {
+    const result = await executeDataRetention(job.id);
+    await completeJob(job.id, result);
+    logger.info('JobWorker', `Job #${job.id} completed (${job.job_type}).`, result);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Data retention job failed.';
+    await failJob(job.id, message);
+    logger.error('JobWorker', `Job #${job.id} failed: ${message}`, { jobId: job.id });
+  }
+};
+
 const processRecordEventPurgeJob = async (job: JobRecord) => {
   await processRetentionJob({ ...job, job_type: 'record_event_retention' });
 };
@@ -363,6 +376,8 @@ const runJob = async (job: JobRecord, deps: JobWorkerDeps): Promise<void> => {
       await processRecordEventPurgeJob(job);
     } else if (job.job_type === 'record_event_retention' || job.job_type === 'log_retention') {
       await processRetentionJob(job);
+    } else if (job.job_type === 'data_retention') {
+      await processDataRetentionJob(job);
     } else if (job.job_type === 'record_event_integrity') {
       await processRecordEventIntegrityJob(job);
     } else {

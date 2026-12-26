@@ -8,6 +8,7 @@ import { forbiddenTermsFor, packageOrder, requireProduct, type Catalog, type Pro
 import { minimumChanges, readSteps, stepsForProduct, validateSteps } from './schemaSteps';
 import { formatSecretHits, scanTree } from './secretScan';
 import { CliError, git, readJsonFile, writeJsonFile } from './util';
+import { signRelease } from './releaseSignature';
 import { prepareBuildSource } from './buildSource';
 import { stageRepoFiles, stageWorkspaceSync, trackedFiles } from './workspaceSync';
 import { writeMaintenancePage } from './maintenancePage';
@@ -271,6 +272,9 @@ export async function buildArtifact(o: BuildOptions): Promise<BuildResult> {
   const full: ArtifactInfo = { ...info, hash, builtAt: new Date().toISOString() };
   writeJsonFile(path.join(stage, 'appendo-artifact.json'), full);
   fs.copyFileSync(path.join(stage, 'appendo-artifact.json'), path.join(stage, 'app', 'appendo-artifact.json'));
+  log(signRelease(stage, hash, o.env ?? process.env)
+    ? 'release signed'
+    : 'WARNING: this release is not signed (no release key on this machine: appendo release-key new)');
   const archive = path.join(o.outDir, `${product.id}-${full.version}-${hash.slice(0, 12)}.tar.gz`);
   const tar = gnuTar(env);
   runPlain(tar.cmd, [...tar.args, '--sort=name', '--owner=0', '--group=0', '--mtime=@0', '-czf', archive, '-C', stage, '.'], o.repo, tar.env);

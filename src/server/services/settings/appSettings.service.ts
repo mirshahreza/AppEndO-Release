@@ -1,6 +1,7 @@
 import { logger } from '../../../core/logging/Logger';
 import type { LoggingSettings } from '../../../core/logging/PinoRuntime';
 import { DEFAULT_SETTINGS } from '../../../shared/api/contracts/settings/constants';
+import { parseDataRetentionSettings } from '../../../shared/api/contracts/settings/dataRetention';
 import {
   AUTH_AUDIT_DISCARD_MESSAGE,
   isAuthAuditDiscard,
@@ -83,6 +84,7 @@ export async function saveAppSettings(
     nextPayload.logRetention = parsed;
     nextPayload.logRetentionDays = parsed.appLogs.olderThanDays ?? DEFAULT_SETTINGS.logRetentionDays;
   }
+  if ('dataRetention' in nextPayload) nextPayload.dataRetention = parseDataRetentionSettings(nextPayload.dataRetention);
   const actorId = actor?.userId ?? null;
   const saved = await mergeCachedFlatSettings(nextPayload, actorId);
   applyAppSettingsRuntimeEffects();

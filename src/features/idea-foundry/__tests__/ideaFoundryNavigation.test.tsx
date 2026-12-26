@@ -51,6 +51,7 @@ const listItem: ProductIdeaListItem = {
   updatedAt: '2026-08-28T00:00:00.000Z',
   updatedBy: 1,
   updatedByUsername: 'admin',
+  canEdit: true,
 };
 
 const record: ProductIdeaRecord = listItem;

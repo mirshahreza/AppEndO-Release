@@ -8,6 +8,10 @@ import { PwaManager } from '../components/PwaManager';
 import { CultureProvider } from '../core/culture/CultureContext';
 import { bootstrapCultureRegistry } from '../core/culture/CultureRegistry';
 
+vi.mock('../contexts/AuthContext', async (original) => ({
+  ...(await original<typeof import('../contexts/AuthContext')>()),
+  useAuth: () => ({ currentUser: null }),
+}));
 vi.mock('../shared/api/queries/pwa', async () => {
   const actual = await vi.importActual<typeof import('../shared/api/queries/pwa')>('../shared/api/queries/pwa');
   return {

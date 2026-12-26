@@ -39,6 +39,10 @@ export function pushBuilt(options: { product: ProductFile; stageDir: string; ver
   g(work, ['remote', 'set-url', 'origin', remote]);
   g(work, ['config', 'user.name', 'appendo release']);
   g(work, ['config', 'user.email', 'appendo-release@users.noreply.github.com']);
+  // The server checks a signature over the exact bytes, so git must not change line endings here.
+  g(work, ['config', 'core.autocrlf', 'false']);
+  fs.mkdirSync(path.join(work, '.git', 'info'), { recursive: true });
+  fs.writeFileSync(path.join(work, '.git', 'info', 'attributes'), '* -text\n');
   const fetched = g(work, ['fetch', '-q', '--tags', '--force', 'origin', 'main'], true).ok;
   if (fetched) g(work, ['checkout', '-q', '-B', 'main', 'origin/main']);
   const tag = releaseTag(product.id, part, version);

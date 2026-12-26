@@ -1,4 +1,5 @@
 import type { PwaSettings } from './pwa';
+import type { DataRetentionSettings } from './dataRetention';
 import type { LogRetentionSettings } from './retention';
 
 export interface AppSettings {
@@ -13,6 +14,7 @@ export interface AppSettings {
   dataApiListCacheDefaultTtlMs: number;
   logRetentionDays: number;
   logRetention: LogRetentionSettings;
+  dataRetention: DataRetentionSettings;
   logViewerLimit: number;
   logDbPersistMinLevel: 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
   logDbBatchSize: number;

@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
 import Form from '@rjsf/core';
-import validator from '@rjsf/validator-ajv8';
 import type { RJSFSchema } from '@rjsf/utils';
 import {
   normalizeWorkItemPayloadRoot,
   parseWorkItemJsonPayload,
 } from '../lib/workItemSchemaUtils';
+import { workItemFormValidator } from '../lib/workItemFormValidator';
 import './DynamicWorkItemForm.css';
 
 type WorkItemPayloadReadViewProps = {
@@ -51,7 +51,7 @@ export const WorkItemPayloadReadView: React.FC<WorkItemPayloadReadViewProps> = (
       <Form
         schema={viewModel.schema}
         formData={viewModel.formData}
-        validator={validator}
+        validator={workItemFormValidator}
         readonly
         disabled
       >

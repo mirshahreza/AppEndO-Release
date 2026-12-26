@@ -45,6 +45,39 @@ database time can be more than the request time.
   this load. It stays off; turning it on for a customer is the owner's decision.
 - The costliest queries of the run (Query Store, in the JSON) take 2 ms or less each.
 
+## READ_COMMITTED_SNAPSHOT
+
+Eight readers at once (jobs, feedback inbox, `/api/auth/me`) while another connection keeps changing 100 work items,
+100 jobs and 50 tickets in transactions of 100 ms. Two rounds each, 6 seconds a round:
+
+| | OFF (SQL Server's default) | ON |
+|---|---|---|
+| Requests answered | 924 and 912 | 1,997 and 1,993 |
+| p50 / p95 ms | 25 / 138 and 25 / 133 | 24 / 30 and 24 / 30 |
+| Without the writer, p50 / p95 ms | 26 / 31 | not measured |
+
+Does the code rely on read locks? Checked with the real functions, with it off and on:
+
+- 200 waiting jobs and 8 workers: each job was claimed once in both modes. A claim is an UPDATE that repeats its condition.
+- 50 parallel joins whose 4 branches arrive at the same moment: every join became ready once in both modes. With it off
+  this needed 180 retries after deadlocks, with it on none. The engine itself does not retry a deadlock; the test did.
+- The other lease and state changes of the engine repeat the expected state version in the UPDATE (read, not measured).
+
+It is not turned on by the platform. Turning it on for an installation is the owner's decision; the row versions use
+space in tempdb, which was not measured.
+
+## Scrolling in the browser
+
+Chrome trace with the processor slowed 4 times: six short scrolls on a page, total time of style recalculation. Marking
+the whole document as "scrolling" restyled every element; now only the scrolled area is marked.
+
+| Page | Elements | Mark on the document, ms | No mark, ms | Mark on the scrolled area, ms |
+|---|---|---|---|---|
+| Jobs | 1,851 | 9,489 and 12,953 | 4,770 and 4,831 | 4,868 and 4,838 |
+| Base components | 4,604 | 17,453 and 16,169 | 6,262 and 6,774 | 6,224 and 6,607 |
+
+The rest of the style time does not come from this mark and was not looked into.
+
 ## Indexes
 
 Page reads of the query each index was proposed for, with 100,000 waits and node instances, 50,000 jobs, 20,000 tickets

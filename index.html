@@ -265,6 +265,8 @@
       }
     </style>
     <script>
+      /* zod compiles object checks from text unless told not to; the content policy has no 'unsafe-eval' (#327). */
+      globalThis.__zod_globalConfig = { jitless: true };
       /* Boot path: on /login the relative ?return= path, so the splash shows the portal the user came
          from, never the platform logo (#318). Mirrors brandPathnameForLocation in portalBrandCache.ts. */
       (function () {

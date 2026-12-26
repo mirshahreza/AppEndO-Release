@@ -16,6 +16,7 @@ const info: ReleaseInfoPayload = {
   standardsVersion: '1.70.82',
   buildDateUtc: '2026-11-24T06:00:00.000Z',
   commitSha: 'abcdef1234',
+  details: { runningPlatformVersion: '0.0.58', packages: [{ id: 'sample-shop', name: 'Sample shop', version: '1.2.3' }] },
 };
 
 const renderPanel = (product: boolean, payload = info) => render(
@@ -43,11 +44,12 @@ describe('AboutReleaseInfoPanel', () => {
     expect(screen.getByText('abcdef12')).toBeInTheDocument();
   });
 
-  it('shows the product package only when there is one', () => {
+  it('lists the installed packages only when there are some', () => {
     renderPanel(false);
-    expect(screen.getByText('v0.3.34')).toBeInTheDocument();
+    expect(screen.getByText('v1.2.3')).toBeInTheDocument();
     cleanup();
-    renderPanel(false, { ...info, verticalProductPackageVersion: '' });
-    expect(screen.queryByText('Product package')).not.toBeInTheDocument();
+    renderPanel(false, { ...info, details: { runningPlatformVersion: null, packages: [] } });
+    expect(screen.queryByText('Installed packages')).not.toBeInTheDocument();
+    expect(screen.queryByText('Platform version')).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,8 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { RefreshCw, X } from 'lucide-react';
+import { hasRequiredRole } from '../app/guards/roleAccess';
+import { useAuth } from '../contexts/AuthContext';
 import { useOptionalCultureT } from '../core/culture/CultureContext';
 import { getPublicPortalExtension } from '../app/platform/clientVerticalExtension';
 import { AppEndLogo } from './AppEndLogo';
@@ -30,7 +32,7 @@ interface AboutAppModalProps {
   open: boolean;
   onClose: () => void;
   brand?: ResolvedPortalBrand | null;
-  /** When true, show private-vertical package version (auto-detected from `/private-vertical/` URL when omitted). */
+  /** When true, use the installed product's own About text (auto-detected from `/private-vertical/` URL when omitted). */
   showVerticalProductPackageVersion?: boolean;
 }
 
@@ -42,13 +44,16 @@ export const AboutAppModal = ({
 }: AboutAppModalProps) => {
   const t = useOptionalCultureT();
   const { pathname } = useLocation();
+  const { currentUser } = useAuth();
+  // Versions, build details and release notes are technical: other users see the logo, name and description.
+  const canSeeTechnicalInfo = hasRequiredRole(currentUser, ['ADMIN', 'DEVELOPER']);
   const publicPortal = getPublicPortalExtension();
   const showVerticalProductPackage = Boolean(publicPortal)
     && (showVerticalProductPackageVersion ?? publicPortal?.pathnameHasPortalSegment(pathname) ?? false);
   const [changelogOpen, setChangelogOpen] = useState(false);
 
-  const releaseInfoQuery = useReleaseInfoQuery(open);
-  const changelogQuery = useReleaseChangelogQuery(changelogOpen);
+  const releaseInfoQuery = useReleaseInfoQuery(open && canSeeTechnicalInfo);
+  const changelogQuery = useReleaseChangelogQuery(changelogOpen && canSeeTechnicalInfo);
 
   const verticalProductAboutTitleKey = 'vertical.selfReg.portal.aboutTitle';
   const verticalProductAboutBodyKey = 'vertical.selfReg.portal.aboutBody';
@@ -104,7 +109,7 @@ export const AboutAppModal = ({
                 <p className={cn('mt-2 whitespace-pre-wrap text-pretty leading-relaxed', TYPE_BODY_CLASS, TEXT_SECONDARY_CLASS)}>{body}</p>
               </div>
 
-              {releaseInfoFailed ? (
+              {!canSeeTechnicalInfo ? null : releaseInfoFailed ? (
                 <div className="flex flex-wrap items-center justify-center gap-2" role="alert">
                   <p className="text-sm text-rose-600">{t('about.releaseInfoFailed')}</p>
                   <AppButton
@@ -127,15 +132,17 @@ export const AboutAppModal = ({
               )}
             </div>
           </DialogBody>
-          <AboutDialogFooter
-            info={releaseInfoFailed ? undefined : releaseInfoQuery.data}
-            verticalProductReleaseContext={showVerticalProductPackage}
-            onOpenChangelog={() => setChangelogOpen(true)}
-          />
+          {canSeeTechnicalInfo ? (
+            <AboutDialogFooter
+              info={releaseInfoFailed ? undefined : releaseInfoQuery.data}
+              verticalProductReleaseContext={showVerticalProductPackage}
+              onOpenChangelog={() => setChangelogOpen(true)}
+            />
+          ) : null}
         </div>
       </AppDialogShell>
 
-      {changelogOpen ? (
+      {changelogOpen && canSeeTechnicalInfo ? (
         <Suspense fallback={null}>
           <AboutChangelogDialog
             open

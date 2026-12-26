@@ -18,7 +18,13 @@ import {
   parseIdeaTeamPerson,
   resolveIdeaIconRef,
 } from '../../../shared/api/contracts/idea-foundry/types';
-import { createProductIdea, getProductIdea, listProductIdeas, updateProductIdea } from '../../domain/idea-foundry/ideaFoundryRepository';
+import {
+  createProductIdea,
+  getProductIdea,
+  listProductIdeas,
+  updateProductIdea,
+  type StoredProductIdea,
+} from '../../domain/idea-foundry/ideaFoundryRepository';
 import {
   findIdeaPackageHome,
   findIdeaPackageSection,
@@ -171,10 +177,19 @@ const resolveTeam = async (
   return { decisionMaker, collaborators };
 };
 
+/** #327: everyone signed in reads the board; only the creator, the idea's own team and ADMIN change an idea. */
+const canEditIdea = (
+  actor: ActorContext,
+  idea: Pick<StoredProductIdea, 'createdBy' | 'decisionMaker' | 'collaborators'>,
+): boolean => actor.isAdmin
+  || idea.createdBy === actor.userId
+  || idea.decisionMaker?.userId === actor.userId
+  || idea.collaborators.some((person) => person.userId === actor.userId);
+
 const withLivePackageIcon = (
-  item: ProductIdeaRecord,
+  item: StoredProductIdea,
   homes: IdeaPackageHome[],
-): ProductIdeaRecord => {
+): StoredProductIdea => {
   if (item.targetKind !== 'existing-package' || !item.packageId) {
     return { ...item, icon: resolveIdeaIconRef(item.icon) };
   }
@@ -182,12 +197,18 @@ const withLivePackageIcon = (
   return { ...item, icon: resolveIdeaIconRef(home?.icon ?? item.icon) };
 };
 
+const toRecord = (
+  actor: ActorContext,
+  item: StoredProductIdea,
+  homes: IdeaPackageHome[],
+): ProductIdeaRecord => ({ ...withLivePackageIcon(item, homes), canEdit: canEditIdea(actor, item) });
+
 export class IdeaFoundryService {
   async list(actor: ActorContext) {
     requireActor(actor);
     const homes = listIdeaPackageHomes();
     const items = await listProductIdeas();
-    return items.map((item) => withLivePackageIcon(item, homes));
+    return items.map((item) => toRecord(actor, item, homes));
   }
 
   async get(actor: ActorContext, id: string) {
@@ -197,7 +218,7 @@ export class IdeaFoundryService {
       throw new HttpError(404, 'Idea not found.');
     }
     const homes = listIdeaPackageHomes();
-    return withLivePackageIcon(await getProductIdea(ideaId), homes);
+    return toRecord(actor, await getProductIdea(ideaId), homes);
   }
 
   async listHomes(actor: ActorContext): Promise<IdeaPackageHome[]> {
@@ -211,11 +232,11 @@ export class IdeaFoundryService {
     const parsed = parseWritePayload(payload, homes);
     const team = await resolveTeam(actorUserId, parsed.decisionMakerDraft, parsed.collaboratorDraft);
     const { decisionMakerDraft: _draft, collaboratorDraft: _collab, ...rest } = parsed;
-    return createProductIdea({
+    return toRecord(actor, await createProductIdea({
       ...rest,
       ...team,
       actorUserId,
-    });
+    }), homes);
   }
 
   async update(actor: ActorContext, id: string, payload: Record<string, unknown>): Promise<ProductIdeaRecord> {
@@ -225,11 +246,14 @@ export class IdeaFoundryService {
       throw new HttpError(404, 'Idea not found.');
     }
     const existing = await getProductIdea(ideaId);
+    if (!canEditIdea(actor, existing)) {
+      throw new HttpError(403, 'Only the creator of this idea, its team or an administrator can change it.');
+    }
     const homes = listIdeaPackageHomes();
     const parsed = parseWritePayload(payload, homes, { maturity: existing.maturity });
     const team = await resolveTeam(actorUserId, parsed.decisionMakerDraft, parsed.collaboratorDraft);
     const { decisionMakerDraft: _draft, collaboratorDraft: _collab, ...rest } = parsed;
-    return withLivePackageIcon(await updateProductIdea({
+    return toRecord(actor, await updateProductIdea({
       ...rest,
       ...team,
       id: existing.id,

@@ -8,6 +8,12 @@ import {
 import { LOG_LEVELS, LOG_LEVEL_SETTINGS_FIELD } from '../../../../shared/api/contracts/logs/constants';
 import type { LogLevel } from '../../../../shared/api/contracts/logs/types';
 import {
+  DATA_RETENTION_FIELDS,
+  DEFAULT_DATA_RETENTION,
+  dataRetentionDayOptions,
+  type DataRetentionSettings,
+} from '../../../../shared/api/contracts/settings/dataRetention';
+import {
   resolveSharedRetentionDays,
   resolveSharedRetentionOffload,
   RETENTION_DAY_OPTIONS,
@@ -114,6 +120,16 @@ const retentionDaysOptions = (
     <option value="180">{t('settings.forms.common.days', { count: 180 })}</option>
   </>
 );
+
+const DATA_RETENTION_LABEL_KEYS: Record<keyof DataRetentionSettings, string> = {
+  jobsDoneDays: 'settings.forms.logs.dataRetention.jobsDone',
+  jobsFailedDays: 'settings.forms.logs.dataRetention.jobsFailed',
+  notificationsReadDays: 'settings.forms.logs.dataRetention.notificationsRead',
+  notificationsUnreadDays: 'settings.forms.logs.dataRetention.notificationsUnread',
+  apiCallsDays: 'settings.forms.logs.dataRetention.apiCalls',
+  workflowsDoneDays: 'settings.forms.logs.dataRetention.workflowsDone',
+  workflowsFailedDays: 'settings.forms.logs.dataRetention.workflowsFailed',
+};
 
 const RETENTION_SELECT_MIN = {
   age: 'w-full',
@@ -355,6 +371,36 @@ export const LogsSettingsFields: React.FC<LogsSettingsFieldsProps> = ({ page }) 
           <SettingsField label={t('settings.forms.logs.retention.destination')}>
             {destinationPicker}
           </SettingsField>
+        </div>
+      </SettingsFormGroup>
+
+      <SettingsFormGroup
+        title={t('settings.forms.logs.dataRetention.title')}
+        sectionId="logs"
+        titleInfo={t('settings.forms.logs.dataRetention.info')}
+      >
+        <div className={SETTINGS_FORM_TWO_COL_GRID_GAP_CLASS}>
+          {DATA_RETENTION_FIELDS.map((field) => (
+            <SettingsField key={field} label={t(DATA_RETENTION_LABEL_KEYS[field])}>
+              <RetentionCellSelect
+                ariaLabel={t(DATA_RETENTION_LABEL_KEYS[field])}
+                minWidthClass={RETENTION_SELECT_MIN.age}
+                value={String(page.draftSettings.dataRetention[field])}
+                onChange={(value) => page.setDraftSettings((prev) => ({
+                  ...prev,
+                  dataRetention: { ...prev.dataRetention, [field]: Number(value) },
+                }))}
+              >
+                {dataRetentionDayOptions(field).map((days) => (
+                  <option key={days} value={String(days)}>
+                    {days === 0
+                      ? t('settings.forms.logs.dataRetention.forever')
+                      : t(days === DEFAULT_DATA_RETENTION[field] ? 'settings.forms.common.daysDefault' : 'settings.forms.common.days', { count: days })}
+                  </option>
+                ))}
+              </RetentionCellSelect>
+            </SettingsField>
+          ))}
         </div>
       </SettingsFormGroup>
     </>

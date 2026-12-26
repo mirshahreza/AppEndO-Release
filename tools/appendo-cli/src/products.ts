@@ -114,6 +114,11 @@ export const productFileSchema = z.object({
     /** Older single-app units that must not start at boot next to the slots; setup --apply disables them (never stops one). */
     /** Links made in every new slot, like the old deploy-release.sh: `path` -> `target` (relative); `ifExists`: only when the target exists. */
     links: z.array(z.object({ path: z.string().regex(SAFE_REL), target: z.string().regex(SAFE_REL), ifExists: z.boolean().default(false) })).default([]),
+    /**
+     * Public keys (Ed25519, SPKI DER base64) a release must be signed with; `appendo release-key new` prints one.
+     * While the list is empty the server takes unsigned releases and warns (#327 D5).
+     */
+    releaseKeys: z.array(z.string().regex(/^MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=$/)).default([]),
     legacyUnits: z.array(z.string().regex(/^[\w@.-]+\.service$/)).default([]),
   }).optional(),
   /**

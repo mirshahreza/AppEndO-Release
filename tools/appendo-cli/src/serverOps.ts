@@ -44,6 +44,7 @@ export function serverEnvFile(product: ProductFile): string {
     PROXY: s.proxy,
     PERSISTENT: s.persistent.join(' '),
     GIT_REMOTE: s.gitRemote ?? '',
+    ...(s.releaseKeys.length > 0 ? { RELEASE_PUBLIC_KEYS: s.releaseKeys.join(' ') } : {}),
     ...(s.nginxUpstream ? { NGINX_UPSTREAM: s.nginxUpstream.file, NGINX_UPSTREAM_FORMAT: s.nginxUpstream.format } : {}),
     ...(s.liveLink ? { LIVE_LINK: s.liveLink } : {}),
     ...(s.legacyUnits.length > 0 ? { LEGACY_UNITS: s.legacyUnits.join(' ') } : {}),

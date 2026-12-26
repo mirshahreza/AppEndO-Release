@@ -40,7 +40,7 @@ export const collectInlineScriptHashes = (html: string): string[] => {
 
 export const buildFullCsp = (scriptHashes: readonly string[]): string => [
   "default-src 'self'",
-  ["script-src 'self' 'unsafe-eval' blob:", ...scriptHashes].join(' '),
+  ["script-src 'self' blob:", ...scriptHashes].join(' '),
   "script-src-attr 'none'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",

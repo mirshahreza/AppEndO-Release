@@ -5,12 +5,17 @@ import { cleanup, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { apiGet } from '../../shared/api/client';
 import { AboutAppModal } from '../AboutAppModal';
 import { CultureProvider } from '../../core/culture/CultureContext';
 import { bootstrapCultureRegistry } from '../../core/culture/CultureRegistry';
 import { DEFAULT_PORTAL_ABOUT_BODY, DEFAULT_PORTAL_ABOUT_TITLE } from '../../shared/api/contracts/platform/portalBrand';
 import { PROJECT_STANDARDS } from '../../config/projectStandards';
 import { ensurePackageCultureOverlays } from '../../core/culture/embeddedTranslationBundles';
+
+const session = vi.hoisted(() => ({ user: null as { id: number; email: string; role: string; roles: string[] } | null }));
+const signInAs = (role: string) => { session.user = { id: 1, email: 'user@example.com', role, roles: [role] }; };
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: session.user }) }));
 
 vi.mock('../../shared/api/client', () => ({
   apiGet: vi.fn(async (path: string) => {
@@ -24,6 +29,7 @@ vi.mock('../../shared/api/client', () => ({
           standardsVersion: PROJECT_STANDARDS.version,
           buildDateUtc: '2026-11-24T06:00:00.000Z',
           commitSha: 'abcdef12',
+          details: { runningPlatformVersion: '0.0.58', packages: [{ id: 'sample-shop', name: 'Sample shop', version: '1.2.3' }] },
         },
         response: new Response(),
       };
@@ -54,6 +60,8 @@ const renderAbout = (ui: React.ReactElement) => {
 describe('AboutAppModal portal brand', () => {
   beforeEach(() => {
     bootstrapCultureRegistry();
+    vi.mocked(apiGet).mockClear();
+    signInAs('ADMIN');
   });
 
   afterEach(() => {
@@ -76,8 +84,9 @@ describe('AboutAppModal portal brand', () => {
     // No invented version values while the details load.
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(screen.queryByText('release/v0.0.0')).not.toBeInTheDocument();
-    expect(await screen.findByText('Release')).toBeInTheDocument();
-    expect(screen.getByText('Product package')).toBeInTheDocument();
+    expect(await screen.findByText('Platform version')).toBeInTheDocument();
+    expect(screen.getByText('Installed packages')).toBeInTheDocument();
+    expect(screen.getByText('Sample shop')).toBeInTheDocument();
     expect(screen.getByText('AppEndO standards')).toBeInTheDocument();
     expect(screen.getByText('Build date')).toBeInTheDocument();
     expect(screen.getByText('Commit')).toBeInTheDocument();
@@ -107,7 +116,7 @@ describe('AboutAppModal portal brand', () => {
     expect(screen.queryByText('https://github.com/append-os/appendo')).not.toBeInTheDocument();
   });
 
-  it('shows private-vertical package version in the version details', async () => {
+  it('shows the installed packages and never the install number', async () => {
     renderAbout(
       <CultureProvider cultureId="us">
         <AboutAppModal
@@ -119,9 +128,10 @@ describe('AboutAppModal portal brand', () => {
       </CultureProvider>,
     );
 
-    expect(await screen.findByText('private-vertical/v0.0.26')).toBeInTheDocument();
+    expect(await screen.findByText('v1.2.3')).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByText('v0.0.58')).toBeInTheDocument();
+    expect(screen.queryByText(/0\.0\.26/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Version details')).toBeInTheDocument();
-    expect(screen.getByText('v0.3.34')).toHaveAttribute('dir', 'ltr');
   });
 
   it('uses culture About copy and RTL for private-vertical public while version values stay LTR', async () => {
@@ -147,6 +157,28 @@ describe('AboutAppModal portal brand', () => {
     expect(screen.queryByText(/electronic identity system/i)).not.toBeInTheDocument();
     const content = screen.getByText(/نظام هويتي الإلكتروني/).closest('[dir="rtl"]');
     expect(content).not.toBeNull();
-    expect(screen.getByText(`v${PROJECT_STANDARDS.version}`)).toHaveAttribute('dir', 'ltr');
+    expect(await screen.findByText(`v${PROJECT_STANDARDS.version}`)).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('shows the technical details to a developer', async () => {
+    signInAs('DEVELOPER');
+    renderAbout(
+      <CultureProvider cultureId="us"><AboutAppModal open onClose={() => undefined} /></CultureProvider>,
+    );
+    expect(await screen.findByText('Installed packages')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Release notes' })).toBeInTheDocument();
+  });
+
+  it.each([['a visitor', null], ['an ordinary user', 'USER']])('shows only the name and description to %s', (_name, role) => {
+    session.user = null;
+    if (role) signInAs(role);
+    renderAbout(
+      <CultureProvider cultureId="us"><AboutAppModal open onClose={() => undefined} /></CultureProvider>,
+    );
+    expect(screen.getByText(DEFAULT_PORTAL_ABOUT_TITLE)).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Release notes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy version details' })).not.toBeInTheDocument();
+    expect(apiGet).not.toHaveBeenCalled();
   });
 });

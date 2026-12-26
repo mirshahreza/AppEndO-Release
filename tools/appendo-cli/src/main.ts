@@ -60,6 +60,7 @@ const HELP = `appendo <command>
                        dry-run plan for one part: three-part version, tag vX.Y.Z, that part's checks only.
                        Platform checklist includes sync-all and export-public. Does not create a tag or a GitHub Release.
                        Versions are not approved.
+  release-key new [--out <file>]            make the key that signs releases (outside git) and print its public key
   release <product|platform> <env> [db|app] [--plan] [--yes] [--contract] [--maintenance]
           [--via ssh] [--resume] [--cancel-git-runs] [--run-local | --no-run-local]
                        plan, then build, deliver, db, app; after an app release it asks
@@ -123,6 +124,10 @@ const commands: Record<string, () => Promise<Handler>> = {
   catalog: async () => {
     const { catalogCommand } = await import('./commands/catalog');
     return (args) => catalogCommand(args);
+  },
+  'release-key': async () => {
+    const { releaseKeyCommand } = await import('./commands/catalog');
+    return async (args) => releaseKeyCommand(args);
   },
   'release-part': async () => {
     const { partReleaseCommand } = await import('./commands/partRelease');

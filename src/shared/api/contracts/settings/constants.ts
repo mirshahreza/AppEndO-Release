@@ -1,5 +1,6 @@
 import type { AppSettings } from './types';
 import { DEFAULT_PWA_SETTINGS } from './pwa';
+import { DEFAULT_DATA_RETENTION } from './dataRetention';
 import { parseLogRetentionSettings } from './retention';
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -12,6 +13,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   dataApiListCacheDefaultTtlMs: 60_000,
   logRetentionDays: 30,
   logRetention: parseLogRetentionSettings(undefined, 30),
+  dataRetention: { ...DEFAULT_DATA_RETENTION },
   logViewerLimit: 1000,
   logDbPersistMinLevel: 'INFO',
   logDbBatchSize: 50,

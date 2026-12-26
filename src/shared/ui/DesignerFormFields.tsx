@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useMemo, useState } from 'react';
 import type { OnMount } from '@monaco-editor/react';
 import { Calendar, DateField, DatePicker, I18nProvider, Label, TimeField } from '@heroui/react';
 import { CalendarDays } from 'lucide-react';
+import { evaluateDesignerExpressionSource } from '../../domain/component-designer/designerExpressionEvaluator';
 import { cn } from '../../lib/utils';
 import { useMonacoTheme } from '../theme/colorMode';
 import { useOptionalCultureT } from '../../core/culture/CultureContext';
@@ -774,8 +775,7 @@ const evaluateCalculatorExpression = (expression: string, decimalPlaces: number)
   }
 
   try {
-    // eslint-disable-next-line no-new-func
-    const result = Function(`"use strict"; return (${sanitized});`)();
+    const result = evaluateDesignerExpressionSource(sanitized, {});
     if (typeof result !== 'number' || !Number.isFinite(result)) {
       return trimmed;
     }

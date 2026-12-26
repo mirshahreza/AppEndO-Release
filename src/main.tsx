@@ -30,22 +30,21 @@ const setupGlobalScrollActivityState = (): void => {
     return;
   }
 
-  let clearTimer: number | undefined;
+  // Only the scrolled area is marked: a mark on the document makes the browser restyle every element (#326).
+  const clearTimers = new WeakMap<Element, number>();
 
-  const markScrolling = (): void => {
-    document.documentElement.classList.add('is-scrolling');
-    if (clearTimer !== undefined) {
-      window.clearTimeout(clearTimer);
-    }
-    clearTimer = window.setTimeout(() => {
-      document.documentElement.classList.remove('is-scrolling');
-      clearTimer = undefined;
-    }, 180);
+  const markScrolling = (event: Event): void => {
+    const area = event.target instanceof Element ? event.target : document.documentElement;
+    const pending = clearTimers.get(area);
+    if (pending === undefined) area.setAttribute('data-scrolling', '');
+    else window.clearTimeout(pending);
+    clearTimers.set(area, window.setTimeout(() => {
+      area.removeAttribute('data-scrolling');
+      clearTimers.delete(area);
+    }, 180));
   };
 
   window.addEventListener('scroll', markScrolling, { capture: true, passive: true });
-  window.addEventListener('wheel', markScrolling, { passive: true });
-  window.addEventListener('touchmove', markScrolling, { passive: true });
 };
 
 setupGlobalScrollActivityState();

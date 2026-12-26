@@ -523,7 +523,7 @@ export const STUDIO_BUILDER_OPERATIONS: OperationDefinition[] = [
     input: NO_INPUT,
     output: {
       fields: [
-        { name: 'items', description: 'Ideas: id, title, description, importance, scale, maturity (defining, cooking-idea, in-production, ready-to-use), targetKind, packageTitle, sectionTitle, decisionMaker, collaborators, models, createdAt, updatedAt.' },
+        { name: 'items', description: 'Ideas: id, title, description, importance, scale, maturity (defining, cooking-idea, in-production, ready-to-use), targetKind, packageTitle, sectionTitle, decisionMaker, collaborators, models, createdAt, updatedAt, canEdit (whether the signed-in user may change the idea).' },
       ],
     },
     risk: 'read',

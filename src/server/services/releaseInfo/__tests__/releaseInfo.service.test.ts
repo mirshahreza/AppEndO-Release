@@ -7,8 +7,11 @@ import { ReleaseInfoService } from '../releaseInfo.service';
 const installed = vi.hoisted(() => ({ versions: new Map<string, string>(), portals: new Map<string, string>() }));
 vi.mock('../../../domain/package-domain/installStateRepository', () => ({
   getEnabledInstalledVersionsMap: () => installed.versions,
+  getInstalledVersionsMap: () => installed.versions,
 }));
 vi.mock('../../../../core/packages/PackageFileStore', () => ({
+  buildPackageDisplayNameMap: () => new Map([['some-product', 'A product']]),
+  resolvePackageDisplayName: (id: string, names: Map<string, string>) => names.get(id) ?? id,
   buildPackagePortalSegmentOwnerMap: () => installed.portals,
   listDeploymentAppliedRecords: () => [],
 }));
@@ -76,6 +79,20 @@ describe('ReleaseInfoService', () => {
     installed.portals.set('off', 'a-disabled-product');
     installed.portals.set('shop', 'some-product');
     expect(new ReleaseInfoService(miniRepo()).getReleaseInfo().verticalProductPackageVersion).toBe('1.2.3');
+  });
+
+  it('gives the running platform version, not the install number of release-info.json, and the installed packages', () => {
+    installed.versions.set('some-product', '1.2.3');
+    installed.versions.set('Zebra', '9.9.9');
+    const root = miniRepo();
+    fs.writeFileSync(path.join(root, 'scripts', 'release-cut', 'releaseCutVersions.json'), JSON.stringify({ platform: '0.0.58', packages: {} }));
+    expect(new ReleaseInfoService(root).getDetails()).toEqual({
+      runningPlatformVersion: '0.0.58',
+      packages: [
+        { id: 'some-product', name: 'A product', version: '1.2.3' },
+        { id: 'Zebra', name: 'Zebra', version: '9.9.9' },
+      ],
+    });
   });
 
   it('parses changelog sections', () => {

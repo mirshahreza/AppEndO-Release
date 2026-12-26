@@ -42,6 +42,7 @@ SLOT_COPY="${SLOT_COPY:-}"         # folders each slot keeps its own copy of (co
 LINKS="${LINKS:-}"                 # slot links: path=target, trailing ? = only when the target exists
 OVERLAY_DIR="${OVERLAY_DIR:-}"     # precompiled package UI in the release (merged into OVERLAY_INTO of the slot)
 OVERLAY_INTO="${OVERLAY_INTO:-packages-storage}"
+RELEASE_PUBLIC_KEYS="${RELEASE_PUBLIC_KEYS:-}" # keys a release must be signed with; empty: not checked
 LEGACY_UNITS="${LEGACY_UNITS:-}"   # older single-app units: disabled at setup (never started next to the slots)
 
 log() { printf '%s [appendo-server %s] %s\n' "$(date -u '+%FT%TZ')" "${PRODUCT}" "$*" >&2; }
@@ -261,16 +262,80 @@ UNIT
   echo "setup applied"
 }
 
+# ---------- release signature (#327 D5) ----------
+# With RELEASE_PUBLIC_KEYS in appendo-server.env, only a release signed with one of those keys is used. The check runs
+# from this installed script on the unpacked files, before the release may replace the script, touch the database or a slot.
+verify_release() { # unpacked release-dir expected-hash-prefix
+  if [[ -z "${RELEASE_PUBLIC_KEYS}" ]]; then
+    log "WARNING: releases are not checked for a signature (server.releaseKeys in the product file is empty)"; return 0
+  fi
+  "${NODE_BIN}" - "$1" "${RELEASE_PUBLIC_KEYS}" "$2" <<'NODE' >&2 || return 1
+const crypto = require('crypto'), fs = require('fs'), path = require('path');
+const [root, keys, wanted] = process.argv.slice(2);
+const stop = (why) => { console.error('release signature: ' + why); process.exit(1); };
+try {
+  const info = JSON.parse(fs.readFileSync(path.join(root, 'appendo-artifact.json'), 'utf8'));
+  // The build hashes the release while hash and builtAt are still empty, before it adds these files.
+  const blank = JSON.stringify({ ...info, hash: '', builtAt: '' }, null, 2) + '\n';
+  const added = new Set(['appendo-artifact.sig.json', 'app/appendo-artifact.json']);
+  const h = crypto.createHash('sha256');
+  const walk = (rel) => {
+    for (const name of fs.readdirSync(path.join(root, rel)).sort()) {
+      const r = rel ? rel + '/' + name : name;
+      if (r === '.github' || added.has(r)) continue; // .github: the Built repo's workflows, not used on the server
+      const st = fs.lstatSync(path.join(root, r));
+      if (st.isDirectory()) walk(r);
+      else if (!st.isFile()) stop(r + ' is not a regular file');
+      else h.update(r + '\0').update(r === 'appendo-artifact.json' ? blank : fs.readFileSync(path.join(root, r))).update('\0');
+    }
+  };
+  walk('');
+  const hash = h.digest('hex');
+  if (hash !== info.hash) stop('the files are not the ones that were built');
+  if (!hash.startsWith(wanted)) stop('this is another release than its name says');
+  const copy = path.join(root, 'app', 'appendo-artifact.json');
+  if (fs.existsSync(copy) && !fs.readFileSync(copy).equals(fs.readFileSync(path.join(root, 'appendo-artifact.json')))) stop('app/appendo-artifact.json was changed');
+  const file = path.join(root, 'appendo-artifact.sig.json');
+  if (!fs.existsSync(file)) stop('the release is not signed');
+  const { schema, signatures } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (schema !== 'appendo-release-signature' || !Array.isArray(signatures)) stop('the signature file is not readable');
+  const signed = Buffer.from('appendo-release/v1\n' + hash + '\n', 'utf8');
+  const ok = keys.split(/\s+/).filter(Boolean).some((text) => {
+    const key = crypto.createPublicKey({ key: Buffer.from(text, 'base64'), format: 'der', type: 'spki' });
+    return key.asymmetricKeyType === 'ed25519'
+      && signatures.some((s) => crypto.verify(null, signed, key, Buffer.from(String(s && s.signature), 'base64')));
+  });
+  if (!ok) stop('the release is not signed with a key this server trusts');
+  console.error('release signature: ok (' + info.version + ')');
+} catch (error) { stop(error.message); }
+NODE
+}
+# Later steps add node_modules to the release folder, so the result is kept here instead of checked again.
+verified_mark() { echo "${STATE}/verified/$(basename "$1")"; }
+accept_release() { # unpacked tmp-dir final-dir
+  if ! verify_release "$1" "$(basename "$2")"; then rm -rf "$1"; die "release refused; nothing was changed"; fi
+  rm -rf "$2"; mv "$1" "$2"
+  if [[ -n "${RELEASE_PUBLIC_KEYS}" ]]; then mkdir -p "${STATE}/verified"; : > "$(verified_mark "$2")"; fi
+}
+is_accepted() { # release-dir — unpacked before, and checked if this server checks
+  [[ -f "$1/appendo-artifact.json" ]] && { [[ -z "${RELEASE_PUBLIC_KEYS}" ]] || [[ -f "$(verified_mark "$1")" ]]; }
+}
+require_accepted() { # release-dir, before db and app
+  local dir; dir="$(readlink -f "$1")"
+  [[ "$(dirname "${dir}")" == "$(readlink -f "${DEPLOY_ROOT}/releases")" ]] || [[ -z "${RELEASE_PUBLIC_KEYS}" ]] || die "$1 is not a release folder of this server"
+  is_accepted "${dir}" || die "$1 was not checked for a signature; deliver the release again"
+}
+
 # ---------- releases ----------
 cmd_unpack() {
   local archive="$1" expected="${2:-}" hash dir
   if [[ -n "${expected}" && "$(sha256sum < "${archive}" | cut -c1-64)" != "${expected}" ]]; then die "$(basename "${archive}") is not the file that was built (sha256 differs)"; fi
   hash="$(basename "${archive}" .tar.gz)"; hash="${hash##*-}"
   dir="${DEPLOY_ROOT}/releases/${hash}"
-  if [[ ! -f "${dir}/appendo-artifact.json" ]]; then
+  if ! is_accepted "${dir}"; then
     rm -rf "${dir}.tmp"; mkdir -p "${dir}.tmp"
     tar -xzf "${archive}" -C "${dir}.tmp"
-    rm -rf "${dir}"; mv "${dir}.tmp" "${dir}"
+    accept_release "${dir}.tmp" "${dir}"
   fi
   echo "${dir}"
 }
@@ -284,10 +349,10 @@ cmd_fetch_git() {
   hash="$(json_get "${cache}/appendo-artifact.json" hash)"
   [[ -n "${hash}" ]] || die "${tag} has no appendo-artifact.json"
   dir="${DEPLOY_ROOT}/releases/${hash:0:12}"
-  if [[ ! -f "${dir}/appendo-artifact.json" ]]; then
+  if ! is_accepted "${dir}"; then
     rm -rf "${dir}.tmp"; mkdir -p "${dir}.tmp"
     git -C "${cache}" archive "${tag}" | tar -x -C "${dir}.tmp"
-    rm -rf "${dir}"; mv "${dir}.tmp" "${dir}"
+    accept_release "${dir}.tmp" "${dir}"
   fi
   echo "${dir}"
 }
@@ -659,8 +724,8 @@ case "${cmd}" in
   lock-status) for n in db app; do mkdir -p "${STATE}"; exec {f}>"${STATE}/${n}.lock"; if flock -n "${f}"; then echo "${n} free"; else echo "${n} busy"; fi; done;;
   unpack) cmd_unpack "${1:?archive}" "${2:-}";;
   fetch-git) cmd_fetch_git "${1:?tag}";;
-  db) rel="${1:?release dir}"; shift; parse_common "$@"; with_lock db do_db "${rel}" "${CONTRACT}" "${BY}" "${VIA}";;
-  app) rel="${1:?release dir}"; shift; parse_common "$@"; with_lock app do_app "${rel}" "${MAINT}" "${BY}" "${VIA}";;
+  db) rel="${1:?release dir}"; shift; parse_common "$@"; require_accepted "${rel}"; with_lock db do_db "${rel}" "${CONTRACT}" "${BY}" "${VIA}";;
+  app) rel="${1:?release dir}"; shift; parse_common "$@"; require_accepted "${rel}"; with_lock app do_app "${rel}" "${MAINT}" "${BY}" "${VIA}";;
   sync-workspace) sync_workspace "${1:?release dir}" "${2:?slot}";;
   slot-extras) if [[ -n "${2:-}" ]]; then copy_slot_dirs "$2" "${1:?slot dir}"; fi; apply_package_overlay "${1:?slot dir}"; install_links "${1}";;
   db-tasks) load_secrets_env; run_db_tasks "${1:?release dir}";;

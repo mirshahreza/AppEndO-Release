@@ -2,12 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { PROJECT_STANDARDS } from '../../../config/projectStandards';
-import type { ReleaseChangelogPayload, ReleaseInfoPayload } from '../../../shared/api/contracts/releaseInfo/types';
+import type { ReleaseChangelogPayload, ReleaseInfoDetails, ReleaseInfoPayload } from '../../../shared/api/contracts/releaseInfo/types';
 import { parseChangelogMarkdown } from '../../../shared/lib/releaseInfo/parseChangelogMarkdown';
-import { findInstalledPlatformPackage, readReleaseVersionsFile, resolveRepoRoot } from '../../../shared/lib/releaseInfo/readReleaseVersions';
-import { buildPackagePortalSegmentOwnerMap, listDeploymentAppliedRecords } from '../../../core/packages/PackageFileStore';
+import { findInstalledPlatformPackage, readReleaseVersionsFile, resolveAppRepoRoot, resolveRepoRoot } from '../../../shared/lib/releaseInfo/readReleaseVersions';
+import { buildPackageDisplayNameMap, buildPackagePortalSegmentOwnerMap, listDeploymentAppliedRecords, resolvePackageDisplayName } from '../../../core/packages/PackageFileStore';
 import { isVerticalAppDeploymentApplied } from '../../../shared/api/contracts/package-manifest/deploymentApplied';
-import { getEnabledInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
+import { getEnabledInstalledVersionsMap, getInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
 
 type ReleaseInfoFile = {
   releaseTag: string;
@@ -132,6 +132,20 @@ export class ReleaseInfoService {
       ?? readInstalledPlatformReleaseInfo()
       ?? fallbackReleaseInfo(this.repoRoot);
     return toPayload(file, this.repoRoot);
+  }
+
+  /** Never reads release-info.json: a product deploy may write its own install number there. */
+  getDetails(): ReleaseInfoDetails {
+    const names = buildPackageDisplayNameMap();
+    return {
+      runningPlatformVersion: findInstalledPlatformPackage()?.version
+        ?? readReleaseVersionsFile(this.repoRoot)?.platform
+        ?? readReleaseVersionsFile(resolveAppRepoRoot())?.platform
+        ?? null,
+      packages: [...getInstalledVersionsMap()]
+        .map(([id, version]) => ({ id, name: resolvePackageDisplayName(id, names), version }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    };
   }
 
   getChangelog(): ReleaseChangelogPayload {

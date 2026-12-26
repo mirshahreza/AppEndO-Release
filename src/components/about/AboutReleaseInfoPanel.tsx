@@ -1,10 +1,9 @@
-import React from 'react';
-import { CalendarDays, GitCommitHorizontal, Package, ShieldCheck, Tag, type LucideIcon } from 'lucide-react';
+import React, { useId } from 'react';
+import { CalendarDays, GitCommitHorizontal, Layers, Package, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { useOptionalCultureT } from '../../core/culture/CultureContext';
 import type { ReleaseInfoPayload } from '../../shared/api/contracts/releaseInfo/types';
 import {
   formatBuildDateDisplay,
-  resolveDisplayedReleaseTag,
   shortCommitSha,
 } from '../../shared/lib/releaseInfo/releaseInfoFormat';
 import { cn } from '../../lib/utils';
@@ -16,11 +15,11 @@ import {
   TEXT_SECONDARY_CLASS,
   TEXT_STRONG_CLASS,
 } from '../../shared/ui/neutralTones';
-import { TYPE_BODY_CLASS } from '../../shared/ui/typographyRoles';
+import { TYPE_BODY_CLASS, TYPE_SECTION_TITLE_CLASS } from '../../shared/ui/typographyRoles';
 
 type AboutReleaseInfoPanelProps = {
   info: ReleaseInfoPayload;
-  /** Installed product: Release shows its package tag; the platform name and the commit are not shown. */
+  /** Installed product: the platform name and the commit are not shown. */
   verticalProductReleaseContext?: boolean;
 };
 
@@ -36,11 +35,11 @@ type RowProps = {
 
 const InfoRow: React.FC<RowProps> = ({ icon: Icon, iconClassName, label, value }) => (
   <div className={ROW_CLASS}>
-    <dt className={cn('flex shrink-0 items-center gap-2', TYPE_BODY_CLASS, TEXT_SECONDARY_CLASS)}>
+    <dt className={cn('flex min-w-0 items-center gap-2 break-words', TYPE_BODY_CLASS, TEXT_SECONDARY_CLASS)}>
       <Icon className={cn('h-4 w-4 shrink-0', iconClassName)} aria-hidden />
       {label}
     </dt>
-    <dd className={cn('min-w-0 break-words text-end text-sm font-semibold tabular-nums', TEXT_STRONG_CLASS)}>
+    <dd className={cn('shrink-0 text-end text-sm font-semibold tabular-nums', TEXT_STRONG_CLASS)}>
       <bdi dir="ltr">{value}</bdi>
     </dd>
   </div>
@@ -51,46 +50,62 @@ export const AboutReleaseInfoPanel: React.FC<AboutReleaseInfoPanelProps> = ({
   verticalProductReleaseContext = false,
 }) => {
   const t = useOptionalCultureT();
-  const productPackageVersion = info.verticalProductPackageVersion?.trim();
+  const packagesTitleId = useId();
+  const platformVersion = info.details?.runningPlatformVersion;
+  const packages = info.details?.packages ?? [];
 
   return (
-    <dl aria-label={t('about.release.title')} className={LIST_CLASS}>
-      <InfoRow
-        icon={Tag}
-        iconClassName="text-indigo-600"
-        label={t('about.release.release')}
-        value={resolveDisplayedReleaseTag(info, verticalProductReleaseContext)}
-      />
-      {/* A bare platform has no product package, so there is nothing to show. */}
-      {productPackageVersion ? (
-        <InfoRow
-          icon={Package}
-          iconClassName="text-violet-600"
-          label={t('about.release.package')}
-          value={`v${productPackageVersion}`}
-        />
+    <div className="space-y-4">
+      {/* A bare platform has no package, so there is nothing to show. */}
+      {packages.length > 0 ? (
+        <section className="space-y-2">
+          <h4 id={packagesTitleId} className={cn('text-start', TYPE_SECTION_TITLE_CLASS, TEXT_STRONG_CLASS)}>
+            {t('about.packages.title')}
+          </h4>
+          <dl aria-labelledby={packagesTitleId} className={LIST_CLASS}>
+            {packages.map((item) => (
+              <InfoRow
+                key={item.id}
+                icon={Package}
+                iconClassName="text-violet-600"
+                label={item.name}
+                value={`v${item.version}`}
+              />
+            ))}
+          </dl>
+        </section>
       ) : null}
-      <InfoRow
-        icon={ShieldCheck}
-        iconClassName="text-emerald-600"
-        label={t(verticalProductReleaseContext ? 'about.release.productStandards' : 'about.release.standards')}
-        value={`v${info.standardsVersion}`}
-      />
-      <InfoRow
-        icon={CalendarDays}
-        iconClassName="text-amber-600"
-        label={t('about.release.buildDate')}
-        value={formatBuildDateDisplay(info.buildDateUtc)}
-      />
-      {verticalProductReleaseContext ? null : (
+      <dl aria-label={t('about.release.title')} className={LIST_CLASS}>
+        {platformVersion ? (
+          <InfoRow
+            icon={Layers}
+            iconClassName="text-indigo-600"
+            label={t('about.release.platform')}
+            value={`v${platformVersion}`}
+          />
+        ) : null}
         <InfoRow
-          icon={GitCommitHorizontal}
-          iconClassName="text-cyan-600"
-          label={t('about.release.commit')}
-          value={shortCommitSha(info.commitSha)}
+          icon={ShieldCheck}
+          iconClassName="text-emerald-600"
+          label={t(verticalProductReleaseContext ? 'about.release.productStandards' : 'about.release.standards')}
+          value={`v${info.standardsVersion}`}
         />
-      )}
-    </dl>
+        <InfoRow
+          icon={CalendarDays}
+          iconClassName="text-amber-600"
+          label={t('about.release.buildDate')}
+          value={formatBuildDateDisplay(info.buildDateUtc)}
+        />
+        {verticalProductReleaseContext ? null : (
+          <InfoRow
+            icon={GitCommitHorizontal}
+            iconClassName="text-cyan-600"
+            label={t('about.release.commit')}
+            value={shortCommitSha(info.commitSha)}
+          />
+        )}
+      </dl>
+    </div>
   );
 };
 

@@ -12,6 +12,7 @@ import {
   type CatalogDeps,
 } from '../catalogRepo';
 import { fetchReleaseTags, PLATFORM_TARBALL_REPO } from '../publishPlatform';
+import { defaultReleaseKeyFile } from '../releaseSignature';
 import { CliError, flagString, git, type Args } from '../util';
 
 export type CatalogCommandDeps = CatalogDeps & { tags?: string[] };
@@ -38,14 +39,29 @@ function isInsideGit(dir: string): boolean {
   }
 }
 
-function newKey(args: Args, env: NodeJS.ProcessEnv, log: (line: string) => void): number {
-  const file = path.resolve(flagString(args, 'out') ?? defaultCatalogKeyFile(env));
+function writeNewKey(args: Args, defaultFile: string, log: (line: string) => void): CatalogPublicKey {
+  const file = path.resolve(flagString(args, 'out') ?? defaultFile);
   if (fs.existsSync(file)) throw new CliError(`${file} already exists. A key is never overwritten.`);
   if (isInsideGit(path.dirname(file))) throw new CliError('The private key must be outside every git repository.');
   const key = generateCatalogKey();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, key.privateKeyPem, { mode: 0o600, flag: 'wx' });
   log(`Private key: ${file}`);
+  return key;
+}
+
+/** `appendo release-key new`: the key for release archives (#327 D5), apart from the catalog key. */
+export function releaseKeyCommand(args: Args, env: NodeJS.ProcessEnv = process.env, log: (line: string) => void = console.log): number {
+  if (args.positional[0] !== 'new') throw new CliError('Usage: appendo release-key new [--out <file>]');
+  const key = writeNewKey(args, defaultReleaseKeyFile(env), log);
+  log('Keep a copy in a safe place: a server that trusts this key takes no release without it.');
+  log('Add this to server.releaseKeys in the product file, then run: appendo server setup <product> <env> --apply');
+  log(`  "${key.publicKey}"`);
+  return 0;
+}
+
+function newKey(args: Args, env: NodeJS.ProcessEnv, log: (line: string) => void): number {
+  const key = writeNewKey(args, defaultCatalogKeyFile(env), log);
   log('Keep a copy in a safe place: without it no later catalog can be published to servers that trust this key.');
   log('Add this entry to src/core/packages/packageCatalogTrustedKeys.ts and release the platform:');
   log(`  { keyId: '${key.keyId}', publicKey: '${key.publicKey}' },`);

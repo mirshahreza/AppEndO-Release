@@ -108,7 +108,7 @@ export const enqueueServerFunctionJob = (input: EnqueueServerFunctionJobInput): 
 );
 
 type EnqueueRetentionJobInput = {
-  jobType: 'log_retention' | 'record_event_retention';
+  jobType: 'log_retention' | 'record_event_retention' | 'data_retention';
   dryRun: boolean;
   createdBy?: number | null;
 };

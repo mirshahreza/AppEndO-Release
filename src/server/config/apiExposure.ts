@@ -129,7 +129,7 @@ export const CORE_PUBLIC_API_RULES: readonly PublicApiRule[] = [
 
   // What the SPA needs before anyone signs in (login page, portal shell).
   { id: 'core.boot', methods: ['GET'], path: '/boot', group: 'panel-bootstrap', consumers: ['panel-login', 'portal'], note: 'Boot payload; optional session.' },
-  { id: 'core.release-info', methods: ['GET'], path: '/release-info/**', group: 'panel-bootstrap', consumers: ['panel-login'], note: 'Version shown on the login page.' },
+  { id: 'core.release-info', methods: ['GET'], path: '/release-info/**', group: 'panel-bootstrap', consumers: ['panel-login'], note: 'Version details of the About dialog; its package list only for ADMIN or DEVELOPER.' },
   { id: 'core.pwa-config', methods: ['GET'], path: '/pwa/config', group: 'panel-bootstrap', consumers: ['panel-login', 'portal', 'mobile-app'], note: 'PWA manifest data.' },
   { id: 'core.pwa-portal-name', methods: ['GET'], path: '/pwa/portal-name/:segment', group: 'panel-bootstrap', consumers: ['panel-login', 'portal', 'mobile-app'], note: 'Name of one enabled portal for the install prompt; never lists portals.' },
   { id: 'core.pwa-icon', methods: ['GET'], path: '/pwa/icons/:slot/file', group: 'media', consumers: ['panel-login', 'portal', 'mobile-app'], note: 'PWA icons.' },

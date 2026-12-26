@@ -63,6 +63,7 @@ const idea: ProductIdeaRecord = {
   updatedAt: '2026-08-28T00:00:00.000Z',
   updatedBy: 1,
   updatedByUsername: 'admin',
+  canEdit: true,
 };
 
 const renderView = (
@@ -96,6 +97,18 @@ describe('IdeaFoundryView', () => {
     expect(button).toBeInTheDocument();
     fireEvent.click(button);
     expect(onReconfigure).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the idea without any edit control to someone who may not change it', () => {
+    const onSaveTitle = vi.fn();
+    renderView({ idea: { ...idea, canEdit: false }, onSaveTitle });
+
+    expect(screen.getByText('Guest scans a barcode.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reconfigure' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument();
+    fireEvent.doubleClick(screen.getByTestId('idea-foundry-view-title'));
+    expect(screen.queryByLabelText('Idea title')).not.toBeInTheDocument();
+    expect(onSaveTitle).not.toHaveBeenCalled();
   });
 
   it('puts the title and unlabeled stage chip in the content header', () => {

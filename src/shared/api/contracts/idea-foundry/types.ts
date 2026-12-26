@@ -66,6 +66,8 @@ export type ProductIdeaRecord = {
   updatedAt: string;
   updatedBy: number | null;
   updatedByUsername: string | null;
+  /** Whether the signed-in user may change this idea. Set by the server for each request. */
+  canEdit: boolean;
 };
 
 export type ProductIdeaListItem = ProductIdeaRecord;

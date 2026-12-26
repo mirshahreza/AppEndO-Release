@@ -86,8 +86,9 @@ const MARKDOWN_FIELDS: Record<IdeaMarkdownField, {
 
 const IdeaHeaderTitle: React.FC<{
   title: string;
+  canEdit: boolean;
   onSave: (value: string) => void;
-}> = ({ title, onSave }) => {
+}> = ({ title, canEdit, onSave }) => {
   const t = useOptionalCultureT();
   const [draft, setDraft] = useState<string | null>(null);
   const editingRef = useRef(false);
@@ -143,6 +144,22 @@ const IdeaHeaderTitle: React.FC<{
     );
   }
 
+  if (!canEdit) {
+    return (
+      <span
+        dir="auto"
+        data-testid="idea-foundry-view-title"
+        className={cn(
+          'min-w-0 max-w-full flex-1 truncate text-start text-lg font-bold tracking-tight leading-none',
+          TEXT_STRONG_CLASS,
+        )}
+        title={title}
+      >
+        {title}
+      </span>
+    );
+  }
+
   return (
     <button
       type="button"
@@ -192,9 +209,10 @@ const EditMarkdownButton: React.FC<{
 const ClickableMarkdown: React.FC<{
   field: IdeaMarkdownField;
   content: string;
+  canEdit: boolean;
   onEdit: () => void;
   className?: string;
-}> = ({ field, content, onEdit, className }) => {
+}> = ({ field, content, canEdit, onEdit, className }) => {
   const t = useOptionalCultureT();
   const copy = MARKDOWN_FIELDS[field];
   const open = (event: React.MouseEvent | React.KeyboardEvent) => {
@@ -203,6 +221,21 @@ const ClickableMarkdown: React.FC<{
     }
     onEdit();
   };
+
+  const preview = (
+    <MarkdownPreview
+      content={content}
+      emptyFallback={(
+        <span className={EMPTY_MARKDOWN_CLASS}>
+          <span className={cn('text-xs font-semibold', TEXT_SECONDARY_CLASS)}>{t(copy.emptyLabel)}</span>
+        </span>
+      )}
+    />
+  );
+
+  if (!canEdit) {
+    return <div dir="auto" className={cn('w-full min-w-0 px-1 py-1 text-start', className)}>{preview}</div>;
+  }
 
   return (
     <div
@@ -219,14 +252,7 @@ const ClickableMarkdown: React.FC<{
         }
       }}
     >
-      <MarkdownPreview
-        content={content}
-        emptyFallback={(
-          <span className={EMPTY_MARKDOWN_CLASS}>
-            <span className={cn('text-xs font-semibold', TEXT_SECONDARY_CLASS)}>{t(copy.emptyLabel)}</span>
-          </span>
-        )}
-      />
+      {preview}
     </div>
   );
 };
@@ -240,6 +266,7 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
 }) => {
   const t = useOptionalCultureT();
   const chrome = resolveIdeaCardChrome(idea);
+  const { canEdit } = idea;
   const [editingField, setEditingField] = useState<IdeaMarkdownField | null>(null);
   const editingCopy = editingField ? MARKDOWN_FIELDS[editingField] : null;
   const { containerRef, split } = useInspectorRailSplit(WORKSPACE_SPLIT_PANEL_KEYS.ideaFoundryInspector);
@@ -263,6 +290,7 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
             </span>
             <IdeaHeaderTitle
               title={idea.title}
+              canEdit={canEdit}
               onSave={onSaveTitle}
             />
             <span className={cn('shrink-0', chrome.maturityChipClass)} aria-label={t('ideaFoundry.filter.stage')}>
@@ -271,18 +299,20 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
           </div>
         </div>
         <div className={cn(PAGE_TOOLBAR_ACTIONS_CLUSTER_CLASS, 'w-auto')}>
-          <AppButton
-            intent="secondary"
-            size="sm"
-            onClick={onReconfigure}
-            {...pageGuideLocalProps(
-              t('ideaFoundry.view.reconfigure'),
-              PAGE_GUIDE_EN['pageGuide.page.ideaFoundry.reconfigure.hint'],
-            )}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
-            <span className="max-sm:sr-only">{t('ideaFoundry.view.reconfigure')}</span>
-          </AppButton>
+          {canEdit && (
+            <AppButton
+              intent="secondary"
+              size="sm"
+              onClick={onReconfigure}
+              {...pageGuideLocalProps(
+                t('ideaFoundry.view.reconfigure'),
+                PAGE_GUIDE_EN['pageGuide.page.ideaFoundry.reconfigure.hint'],
+              )}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+              <span className="max-sm:sr-only">{t('ideaFoundry.view.reconfigure')}</span>
+            </AppButton>
+          )}
         </div>
       </div>
 
@@ -296,13 +326,14 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
               title={t('ideaFoundry.view.spark')}
               hint={t('ideaFoundry.view.sparkHint')}
               className="group"
-              headerExtra={(
+              headerExtra={canEdit && (
                 <EditMarkdownButton label={t('ideaFoundry.view.editSpark')} onClick={() => setEditingField('description')} />
               )}
             >
               <ClickableMarkdown
                 field="description"
                 content={idea.description}
+                canEdit={canEdit}
                 onEdit={() => setEditingField('description')}
               />
             </FormSection>
@@ -312,14 +343,17 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
                   <p className={cn('ps-[4px] text-xs font-semibold uppercase tracking-wider', TEXT_SECONDARY_CLASS)}>
                     {t('ideaFoundry.view.frontOffice')}
                   </p>
-                  <EditMarkdownButton
-                    label={t('ideaFoundry.view.editFrontOffice')}
-                    onClick={() => setEditingField('frontOffice')}
-                  />
+                  {canEdit && (
+                    <EditMarkdownButton
+                      label={t('ideaFoundry.view.editFrontOffice')}
+                      onClick={() => setEditingField('frontOffice')}
+                    />
+                  )}
                 </div>
                 <ClickableMarkdown
                   field="frontOffice"
                   content={idea.frontOffice}
+                  canEdit={canEdit}
                   onEdit={() => setEditingField('frontOffice')}
                   className="mt-1"
                 />
@@ -329,14 +363,17 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
                   <p className={cn('ps-[4px] text-xs font-semibold uppercase tracking-wider', TEXT_SECONDARY_CLASS)}>
                     {t('ideaFoundry.view.backOffice')}
                   </p>
-                  <EditMarkdownButton
-                    label={t('ideaFoundry.view.editBackOffice')}
-                    onClick={() => setEditingField('backOffice')}
-                  />
+                  {canEdit && (
+                    <EditMarkdownButton
+                      label={t('ideaFoundry.view.editBackOffice')}
+                      onClick={() => setEditingField('backOffice')}
+                    />
+                  )}
                 </div>
                 <ClickableMarkdown
                   field="backOffice"
                   content={idea.backOffice}
+                  canEdit={canEdit}
                   onEdit={() => setEditingField('backOffice')}
                   className="mt-1"
                 />
@@ -350,7 +387,7 @@ export const IdeaFoundryView: React.FC<IdeaFoundryViewProps> = ({
       </div>
 
       <MarkdownEditDialog
-        open={Boolean(editingField)}
+        open={canEdit && Boolean(editingField)}
         title={t(editingCopy?.dialogTitle ?? 'ideaFoundry.view.editMarkdown')}
         initialValue={editingField ? idea[editingField] : ''}
         placeholder={editingCopy ? t(editingCopy.placeholder) : undefined}

@@ -7,33 +7,14 @@ export function shortCommitSha(fullSha: string | null | undefined): string {
   return trimmed.slice(0, 8);
 }
 
-// appendo-package:private-vertical:start
-export function verticalProductPackageReleaseTag(verticalProductPackageVersion: string | null | undefined): string {
-  const trimmed = (verticalProductPackageVersion ?? '').trim();
-  return trimmed ? `private-vertical/v${trimmed}` : 'private-vertical/v0.0.0';
-}
-// appendo-package:private-vertical:end
-
-export function resolveDisplayedReleaseTag(info: ReleaseInfoPayload, verticalProductContext: boolean): string {
-  // appendo-package:private-vertical:start
-  if (verticalProductContext && info.platformVersion?.trim()) {
-    return verticalProductPackageReleaseTag(info.platformVersion);
-  }
-  // appendo-package:private-vertical:end
-  return info.releaseTag ?? '';
-}
-
 export function formatReleaseInfoClipboardText(
   info: ReleaseInfoPayload,
   options?: { verticalProductContext?: boolean },
 ): string {
   const productContext = options?.verticalProductContext === true;
-  const releaseLine = resolveDisplayedReleaseTag(info, productContext);
   const lines = [
-    `Release: ${releaseLine}`,
-    // appendo-package:private-vertical:start
-    `private-vertical package: v${info.verticalProductPackageVersion ?? ''}`,
-    // appendo-package:private-vertical:end
+    ...(info.details?.runningPlatformVersion ? [`Platform: v${info.details.runningPlatformVersion}`] : []),
+    ...(info.details?.packages ?? []).map((item) => `${item.name}: v${item.version}`),
     `${productContext ? 'Standards' : 'AppEndO Standards'}: v${info.standardsVersion ?? ''}`,
     `Build date: ${info.buildDateUtc ?? ''}`,
     ...(productContext ? [] : [`Commit: ${shortCommitSha(info.commitSha)}`]),

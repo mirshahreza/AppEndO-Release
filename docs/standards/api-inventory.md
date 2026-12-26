@@ -683,7 +683,7 @@ Totals: 851 routes, 53 public, 798 internal.
 | PUT | `/api/record-policy/policies` | role | internal |  |  | record-policy-admin.routes.ts |
 | DELETE | `/api/record-policy/policies/:id` | role | internal |  |  | record-policy-admin.routes.ts |
 | GET | `/api/record-policy/policies/:id` | role | internal |  |  | record-policy-admin.routes.ts |
-| GET | `/api/release-info` | none | public | core.release-info | panel-bootstrap | releaseInfo.routes.ts |
+| GET | `/api/release-info` | optional | public | core.release-info | panel-bootstrap | releaseInfo.routes.ts |
 | GET | `/api/release-info/changelog` | none | public | core.release-info | panel-bootstrap | releaseInfo.routes.ts |
 | GET | `/api/retention/destinations` | role | internal |  |  | retention.routes.ts |
 | POST | `/api/retention/dry-run` | role | internal |  |  | retention.routes.ts |

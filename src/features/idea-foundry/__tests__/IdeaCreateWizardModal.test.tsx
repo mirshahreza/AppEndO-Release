@@ -318,6 +318,7 @@ describe('IdeaCreateWizardModal', () => {
       updatedAt: '2026-08-28T00:00:00.000Z',
       updatedBy: 99,
       updatedByUsername: 'bea',
+      canEdit: true,
     };
 
     renderWizard({ mode: 'reconfigure', initialIdea: idea, onCreate });

@@ -31,6 +31,7 @@ const idea = (
   updatedAt: patch.updatedAt ?? '2026-01-01T00:00:00.000Z',
   updatedBy: 1,
   updatedByUsername: 'admin',
+  canEdit: true,
   ...patch,
 });
 

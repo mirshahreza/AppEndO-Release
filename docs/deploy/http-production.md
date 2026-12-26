@@ -50,5 +50,7 @@ When the log stays quiet, enforce it in `settings.json`:
 { "securityHeaders": { "csp": "enforce" } }
 ```
 
-`"report-only"` is the default. No value turns the policy off. The full policy still allows `'unsafe-eval'`: the
-spreadsheet widget (FortuneSheet) builds functions from text. Designer expressions no longer need it.
+`"report-only"` is the default. No value turns the policy off. The full policy has no `'unsafe-eval'`: designer
+expressions have their own evaluator, the build replaces the text functions of the spreadsheet widget (FortuneSheet), and
+zod runs without its compiler in the browser. `blob:` stays, because package pages are loaded as blob modules. An installed
+package whose own page code uses `eval` or `new Function` shows up in the reports.

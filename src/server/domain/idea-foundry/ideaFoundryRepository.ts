@@ -3,7 +3,6 @@ import { QueryTypes } from 'sequelize';
 import { HttpError } from '../../errors/HttpError';
 import type {
   CreateProductIdeaInput,
-  ProductIdeaListItem,
   ProductIdeaRecord,
 } from '../../../shared/api/contracts/idea-foundry/types';
 import {
@@ -78,7 +77,10 @@ const parseJson = (value: unknown): unknown => {
 
 const stringifyJson = (value: unknown): string => JSON.stringify(value);
 
-const mapRow = (row: ProductIdeaRow): Omit<ProductIdeaRecord, 'createdByUsername' | 'updatedByUsername'> => ({
+/** An idea as stored. `canEdit` depends on who asks, so the service adds it. */
+export type StoredProductIdea = Omit<ProductIdeaRecord, 'canEdit'>;
+
+const mapRow = (row: ProductIdeaRow): Omit<StoredProductIdea, 'createdByUsername' | 'updatedByUsername'> => ({
   id: row.id,
   title: row.title,
   description: row.description,
@@ -103,7 +105,7 @@ const mapRow = (row: ProductIdeaRow): Omit<ProductIdeaRecord, 'createdByUsername
   updatedBy: asUserId(row.updatedBy),
 });
 
-export async function listProductIdeas(): Promise<ProductIdeaListItem[]> {
+export async function listProductIdeas(): Promise<StoredProductIdea[]> {
   const rows = await getProductIdeaModel().findAll({
     order: [['updatedAt', 'DESC']],
   });
@@ -121,7 +123,7 @@ export async function listProductIdeas(): Promise<ProductIdeaListItem[]> {
 
 export async function createProductIdea(input: CreateProductIdeaInput & {
   actorUserId: number;
-}): Promise<ProductIdeaRecord> {
+}): Promise<StoredProductIdea> {
   const now = new Date();
   const row = await getProductIdeaModel().create({
     id: randomUUID(),
@@ -156,7 +158,7 @@ export async function createProductIdea(input: CreateProductIdeaInput & {
   };
 }
 
-export async function getProductIdea(id: string): Promise<ProductIdeaRecord> {
+export async function getProductIdea(id: string): Promise<StoredProductIdea> {
   const row = await getProductIdeaModel().findByPk(id);
   if (!row) {
     throw new HttpError(404, 'Idea not found.');
@@ -173,7 +175,7 @@ export async function getProductIdea(id: string): Promise<ProductIdeaRecord> {
 export async function updateProductIdea(input: CreateProductIdeaInput & {
   id: string;
   actorUserId: number;
-}): Promise<ProductIdeaRecord> {
+}): Promise<StoredProductIdea> {
   const row = await getProductIdeaModel().findByPk(input.id);
   if (!row) {
     throw new HttpError(404, 'Idea not found.');

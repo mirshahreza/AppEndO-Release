@@ -450,12 +450,12 @@ td[data-pinned] {
 }
 
 /* Darken a bit while user is actively scrolling. */
-html.is-scrolling *::-webkit-scrollbar-thumb,
+[data-scrolling]::-webkit-scrollbar-thumb,
 *::-webkit-scrollbar-thumb:active {
 	background-color: var(--color-ink-a24);
 }
 
-html.is-scrolling * {
+[data-scrolling] {
 	scrollbar-color: var(--color-ink-a20) transparent;
 }
 

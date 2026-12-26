@@ -32,10 +32,8 @@ import {
 import { fromDbId, toDbBigint, toDbBigintOrNull } from './controlPlaneDbValues';
 import { startsWithLiteral } from './controlPlaneTextFilters';
 import { updateOrCreateRow } from './controlPlaneTableModel';
-import type { Model, ModelStatic } from 'sequelize';
 import { Op, QueryTypes } from 'sequelize';
 import { getControlPlaneSequelize } from './controlPlaneSequelize';
-import { getHotAppLogModel, getHotAuthAuditModel } from '../domain/retention/archiveSequelizeModels';
 import { seedOrgGeoBaseInfo } from './seedOrgGeoBaseInfo';
 import { seedSampleMockCatalog } from './seedSampleMock';
 import { RECORD_CHANGE_REASON_SEED_ROWS } from '../../shared/api/contracts/record-events';
@@ -725,26 +723,12 @@ async function ensureContactMessagesView(provider: ControlPlaneDbProvider): Prom
 }
 
 
-/** Keep the newest `keep` rows by id and delete the rest. */
-const trimLogTableToNewest = async (model: ModelStatic<Model>, keep: number): Promise<void> => {
-  const boundary = await model.findOne({
-    attributes: ['id'],
-    order: [['id', 'DESC']],
-    offset: keep - 1,
-    raw: true,
-  }) as { id: unknown } | null;
-  if (!boundary) return;
-  await model.destroy({ where: { id: { [Op.lt]: String(boundary.id) } } });
-};
-
 async function cleanupStaleControlPlaneData(): Promise<void> {
   const nowMs = Date.now();
   await getAuthRefreshTokenModel().destroy({
     where: { expiresAt: { [Op.lte]: toDbBigint(nowMs) } },
   });
-
-  await trimLogTableToNewest(getHotAuthAuditModel(getControlPlaneSequelize()), 10_000);
-  await trimLogTableToNewest(getHotAppLogModel(getControlPlaneSequelize()), 50_000);
+  // Logs are not trimmed here: the daily retention job archives them by age.
 }
 
 export type ControlPlaneSeedOptions = {

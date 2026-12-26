@@ -19,6 +19,9 @@ import { ALLOWED_EXTENSIONS as WORKSPACE_ASSET_EXTENSIONS } from './services/pac
 import { requestLogPath } from './utils/requestLogPath';
 import { verticalDbInstallBlockPromise } from './verticals/serverVerticalImportBridge';
 
+/** From this duration on, a successful request keeps its details (headers, params, query, body) in the log. */
+const SLOW_REQUEST_MS = 1000;
+
 type BaseMiddlewareOptions = {
   resolveHttpMethodLogId: (req: Request) => string;
   sanitizeClientPayloadForLog: (payload: unknown) => {
@@ -138,7 +141,9 @@ export const applyBaseMiddleware = (app: Express, options: BaseMiddlewareOptions
       const callSuccess = res.statusCode < 400;
       const failureReason = callSuccess ? null : `HTTP ${res.statusCode}`;
 
-      const includeRequestPayload = logger.shouldLogMethod(methodLogId, LogLevel.DEBUG);
+      // #326: a fast, successful request keeps its row only.
+      const includeRequestPayload = (!callSuccess || durationMs >= SLOW_REQUEST_MS)
+        && logger.shouldLogMethod(methodLogId, LogLevel.DEBUG);
       const logMeta: Record<string, unknown> = {
         methodId: methodLogId,
         correlationId: req.requestId,

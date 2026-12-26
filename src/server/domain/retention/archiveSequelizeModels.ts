@@ -289,10 +289,25 @@ export const ensureHotLogTablesForTests = async (sequelize: Sequelize): Promise<
   await getHotAuthAuditModel(sequelize).sync({ force: false });
 };
 
+type ArchiveDataRow = { /** `<family>:<id of the row>` */ id: string; payloadJson: string; archivedAt: Date; archiveJobId: number };
+type ArchiveDataModel = Model<ArchiveDataRow, ArchiveDataRow> & ArchiveDataRow;
+
+/** #326 — API call log rows and whole workflow runs, one JSON document each. */
+export const getArchiveDataModel = (sequelize: Sequelize): ModelStatic<ArchiveDataModel> => (
+  sequelize.isDefined('ArchiveData')
+    ? sequelize.model('ArchiveData') as ModelStatic<ArchiveDataModel>
+    : sequelize.define<ArchiveDataModel>('ArchiveData', {
+      id: { type: DataTypes.STRING(64), primaryKey: true },
+      payloadJson: { type: sequelize.getDialect() === 'mysql' ? DataTypes.TEXT('long') : DataTypes.TEXT, allowNull: false, field: 'payload_json' },
+      ...archiveExtra,
+    }, { tableName: 'base_archive_data', timestamps: false })
+);
+
 /** Destination DB only — never call this on the operational control plane. */
 export const ensureArchiveTables = async (sequelize: Sequelize): Promise<void> => {
   await getArchiveAppLogModel(sequelize).sync();
   await getArchiveAuthAuditModel(sequelize).sync();
   await getArchiveRecordEventModel(sequelize).sync();
   await getArchiveUserMessageDispatchModel(sequelize).sync();
+  await getArchiveDataModel(sequelize).sync();
 };

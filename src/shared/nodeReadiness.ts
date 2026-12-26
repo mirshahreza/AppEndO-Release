@@ -9,7 +9,7 @@ export type NodeReadinessChecks = {
   workerQueue: ReadinessCheckStatus;
 };
 
-/** Build identity shown in /api/ready and the in-app About dialog. */
+/** Build identity in /api/ready, only for callers that may read it (`mayReadBuildIdentity`). */
 export type ReadyReleaseIdentity = {
   /** Platform release tag, for example release/v0.0.50. */
   release: string;

@@ -12,7 +12,7 @@ describe('API inventory (#290)', () => {
     const byKey = new Map(collectApiRoutes().map((route) => [`${route.method} ${route.path}`, route]));
     expect(byKey.get('POST /api/auth/login')).toMatchObject({ exposure: 'public', group: 'auth-login' });
     expect(byKey.get('GET /api/auth/sessions')).toMatchObject({ exposure: 'internal', routeCheck: 'session' });
-    expect(byKey.get('GET /api/release-info')).toMatchObject({ exposure: 'public' });
+    expect(byKey.get('GET /api/release-info')).toMatchObject({ exposure: 'internal' });
     expect(byKey.get('GET /api/client-diagnostics')).toMatchObject({ exposure: 'internal' });
     expect(byKey.get('POST /api/vertical-product/public/member/login')).toBeUndefined();
     expect(byKey.get('POST /api/vertical-product/membership/:memberId/resend-registration-sms')).toBeUndefined();

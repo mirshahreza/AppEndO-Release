@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import releaseCutVersions from '../../../../../scripts/release-cut/releaseCutVersions.json';
 import { ReleaseInfoService } from '../releaseInfo.service';
 
 const installed = vi.hoisted(() => ({ versions: new Map<string, string>(), portals: new Map<string, string>() }));
@@ -84,10 +85,8 @@ describe('ReleaseInfoService', () => {
   it('gives the running platform version, not the install number of release-info.json, and the installed packages', () => {
     installed.versions.set('some-product', '1.2.3');
     installed.versions.set('Zebra', '9.9.9');
-    const root = miniRepo();
-    fs.writeFileSync(path.join(root, 'scripts', 'release-cut', 'releaseCutVersions.json'), JSON.stringify({ platform: '0.0.58', packages: {} }));
-    expect(new ReleaseInfoService(root).getDetails()).toEqual({
-      runningPlatformVersion: '0.0.58',
+    expect(new ReleaseInfoService(miniRepo()).getDetails()).toEqual({
+      runningPlatformVersion: releaseCutVersions.platform,
       packages: [
         { id: 'some-product', name: 'A product', version: '1.2.3' },
         { id: 'Zebra', name: 'Zebra', version: '9.9.9' },

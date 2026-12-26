@@ -1,10 +1,10 @@
 import fs from 'node:fs';
-import type { Server } from 'node:http';
+import http, { type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp, createPlatformAssetStaticHandler } from '../app';
+import { createApp, createPlatformAssetStaticHandler, createSpaDistStaticHandler } from '../app';
 import { ALLOWED_EXTENSIONS } from '../services/package/packageWorkspaceAssets.service';
 
 describe('platform asset folders (#327 X3)', () => {
@@ -43,6 +43,43 @@ describe('platform asset folders (#327 X3)', () => {
     for (const name of ['page.html', 'page.HTML', 'page%2Ehtml', 'page.html/', 'code.js', 'data.json', 'doc.xml', 'noextension', 'folder.png', 'folder.png/', '%E0%A4%A', '']) {
       const response = await fetch(`${base}/${name}`);
       expect([name, response.status]).toEqual([name, 404]);
+    }
+  });
+});
+
+describe('build output folder', () => {
+  let server: Server;
+  let port = 0;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appendo-dist-'));
+
+  beforeAll(async () => {
+    fs.writeFileSync(path.join(dir, 'release-info.json'), '{"commitSha":"abc"}');
+    fs.writeFileSync(path.join(dir, 'robots.txt'), 'ok');
+    const app = createApp();
+    app.use(createSpaDistStaticHandler(dir));
+    await new Promise<void>((resolve) => { server = app.listen(0, '127.0.0.1', () => resolve()); });
+    port = (server.address() as AddressInfo).port;
+  });
+  afterAll(async () => {
+    await new Promise((resolve) => { server.close(resolve); });
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  // http.get sends the path as written; fetch would normalize it first.
+  const get = (address: string) => new Promise<{ status: number; body: string }>((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, path: address }, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+    }).on('error', reject);
+  });
+
+  it('serves its files, but not release-info.json, however its address is written', async () => {
+    expect((await get('/robots.txt')).status).toBe(200);
+    for (const address of ['/release-info.json', '/release-info.json?x=1', '/Release-Info.JSON', '/release%2Dinfo.json', '//release-info.json', '/a/../release-info.json', '/a%2F..%2Frelease-info.json', '/release-info.json/', '/a%5C..%5Crelease-info.json']) {
+      const res = await get(address);
+      expect([address, res.status]).toEqual([address, 404]);
+      expect(res.body).not.toContain('abc');
     }
   });
 });

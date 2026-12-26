@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+// Built into the server: a product slot has neither this file nor the @appendo/platform package beside it.
+import releaseCutVersions from '../../../../scripts/release-cut/releaseCutVersions.json';
 import { PROJECT_STANDARDS } from '../../../config/projectStandards';
 import type { ReleaseChangelogPayload, ReleaseInfoDetails, ReleaseInfoPayload } from '../../../shared/api/contracts/releaseInfo/types';
 import { parseChangelogMarkdown } from '../../../shared/lib/releaseInfo/parseChangelogMarkdown';
-import { findInstalledPlatformPackage, readReleaseVersionsFile, resolveAppRepoRoot, resolveRepoRoot } from '../../../shared/lib/releaseInfo/readReleaseVersions';
+import { findInstalledPlatformPackage, readReleaseVersionsFile, resolveRepoRoot } from '../../../shared/lib/releaseInfo/readReleaseVersions';
 import { buildPackageDisplayNameMap, buildPackagePortalSegmentOwnerMap, listDeploymentAppliedRecords, resolvePackageDisplayName } from '../../../core/packages/PackageFileStore';
 import { isVerticalAppDeploymentApplied } from '../../../shared/api/contracts/package-manifest/deploymentApplied';
 import { getEnabledInstalledVersionsMap, getInstalledVersionsMap } from '../../domain/package-domain/installStateRepository';
@@ -104,7 +106,7 @@ function fallbackReleaseInfo(repoRoot: string): ReleaseInfoFile {
   };
 }
 
-function toPayload(file: ReleaseInfoFile, repoRoot: string): ReleaseInfoPayload {
+function toPayload(file: ReleaseInfoFile, repoRoot: string): Omit<ReleaseInfoPayload, 'details'> {
   void repoRoot;
   const fromInstall = installedProductPackageVersion();
   return {
@@ -127,7 +129,7 @@ export class ReleaseInfoService {
     this.repoRoot = repoRoot;
   }
 
-  getReleaseInfo(): ReleaseInfoPayload {
+  getReleaseInfo(): Omit<ReleaseInfoPayload, 'details'> {
     const file = readReleaseInfoFile(path.join(this.repoRoot, 'public', 'release-info.json'))
       ?? readInstalledPlatformReleaseInfo()
       ?? fallbackReleaseInfo(this.repoRoot);
@@ -139,9 +141,7 @@ export class ReleaseInfoService {
     const names = buildPackageDisplayNameMap();
     return {
       runningPlatformVersion: findInstalledPlatformPackage()?.version
-        ?? readReleaseVersionsFile(this.repoRoot)?.platform
-        ?? readReleaseVersionsFile(resolveAppRepoRoot())?.platform
-        ?? null,
+        ?? (releaseCutVersions.platform || null),
       packages: [...getInstalledVersionsMap()]
         .map(([id, version]) => ({ id, name: resolvePackageDisplayName(id, names), version }))
         .sort((a, b) => a.name.localeCompare(b.name)),

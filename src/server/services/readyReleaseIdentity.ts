@@ -2,7 +2,7 @@ import type { ReleaseInfoPayload } from '../../shared/api/contracts/releaseInfo/
 import type { ReadyReleaseIdentity } from '../../shared/nodeReadiness';
 import { ReleaseInfoService } from './releaseInfo/releaseInfo.service';
 
-export function readyReleaseIdentityFromPayload(info: ReleaseInfoPayload): ReadyReleaseIdentity {
+export function readyReleaseIdentityFromPayload(info: Omit<ReleaseInfoPayload, 'details'>): ReadyReleaseIdentity {
   return {
     release: info.releaseTag,
     verticalProductPackage: info.verticalProductPackageVersion,

@@ -261,8 +261,28 @@ export const createPrecompressedAssetsMiddleware = (distPath: string) => (req: R
   next();
 };
 
+/** The server reads this file from disk; its version and commit are for `/api/release-info` (ADMIN, DEVELOPER). */
+const PRIVATE_DIST_FILE = 'release-info.json';
+
 /** Serve a Vite build output: content-hashed files under assets/ cached immutable, HTML never cached. */
-export const createSpaDistStaticHandler = (distPath: string) => express.static(distPath, {
+export const createSpaDistStaticHandler = (distPath: string): RequestHandler => {
+  const serveFile = createSpaDistFileHandler(distPath);
+  return (req, res, next) => {
+    let file = '';
+    try {
+      file = path.posix.basename(path.posix.normalize(decodeURIComponent(req.path).replace(/\\/g, '/'))).toLowerCase();
+    } catch {
+      // Not a valid address: the file handler refuses it.
+    }
+    if (file === PRIVATE_DIST_FILE) {
+      res.status(404).type('text/plain; charset=utf-8').send('Not found');
+      return;
+    }
+    serveFile(req, res, next);
+  };
+};
+
+const createSpaDistFileHandler = (distPath: string) => express.static(distPath, {
   setHeaders: (res, filePath) => {
     const normalized = filePath.replace(/\\/g, '/');
     if (normalized.endsWith('.html')) {

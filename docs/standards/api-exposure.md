@@ -187,5 +187,7 @@ no screen for it, and the server log names the list when it is loaded):
   even when listed. An OIDC issuer still needs https.
 - Second layer, on the host: an egress firewall for the server account, and IMDSv2 on AWS.
 
-`GET /api/about` answers only the server itself (loopback, no forwarded client), a trusted IP or a signed-in user; others get
-403, also when nginx does not include the snippet. The nginx patterns ignore case and a trailing slash, as Express does.
+`GET /api/about` answers only the server itself (loopback, no forwarded client), a trusted IP, or an ADMIN or DEVELOPER;
+others get 403. `GET /api/ready` stays public, but gives its `identity` (release, package version, build date, commit) only to
+the same callers. `GET /api/release-info` and its changelog need an ADMIN or DEVELOPER session, and `/release-info.json`
+is not served. The `/api/about` check holds also when nginx does not include the snippet. The nginx patterns ignore case and a trailing slash, as Express does.

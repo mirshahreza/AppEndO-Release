@@ -1,24 +1,31 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import express from 'express';
+import express, { type Request } from 'express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-const signedIn = vi.hoisted(() => ({ value: false }));
+const signedIn = vi.hoisted(() => ({ role: null as string | null }));
 vi.mock('../../middleware/auth.middleware', async (original) => ({
   ...(await original<typeof import('../../middleware/auth.middleware')>()),
-  tryAttachAuth: () => signedIn.value,
+  tryAttachAuth: (req: Request) => {
+    if (!signedIn.role) return false;
+    req.auth = { userId: 1, email: 'user@example.com', role: signedIn.role, roles: [signedIn.role] };
+    return true;
+  },
+}));
+vi.mock('../../services/nodeReadiness.service', () => ({
+  evaluateNodeReadiness: async () => ({ status: 'ready', nodeName: 'n', identity: { release: 'release/v1.2.3', commit: 'abc' } }),
 }));
 vi.mock('../../services/about/about.service', () => ({
   buildAboutPayload: async () => ({ product: 'demo', version: '1.2.3', commit: 'abc' }),
   sqlServerAboutProbe: () => undefined,
 }));
 
-import { mountAboutRoute } from '../about.routes';
+import { mountReadyRoute } from '../ready.routes';
 
 let server: http.Server;
 beforeAll(async () => {
   const app = express();
-  mountAboutRoute(app);
+  mountReadyRoute(app, { settingsPath: '', capabilities: [], nodeName: 'n' });
   server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
 });
@@ -50,9 +57,26 @@ describe('GET /api/about', () => {
     expect(res.body).not.toContain('1.2.3');
   });
 
-  it('answers a signed-in user from outside', async () => {
-    signedIn.value = true;
-    expect((await get({ 'x-forwarded-for': '203.0.113.9' })).status).toBe(200);
-    signedIn.value = false;
+  it.each([['ADMIN', 200], ['DEVELOPER', 200], ['USER', 403]])('answers a signed-in %s from outside with %i', async (role, status) => {
+    signedIn.role = role;
+    expect((await get({ 'x-forwarded-for': '203.0.113.9' })).status).toBe(status);
+    signedIn.role = null;
+  });
+});
+
+describe('GET /api/ready', () => {
+  it('gives the release identity to the deploy tooling and to an admin', async () => {
+    expect(JSON.parse((await get({}, '/api/ready')).body).identity.commit).toBe('abc');
+    signedIn.role = 'ADMIN';
+    expect(JSON.parse((await get({ 'x-forwarded-for': '203.0.113.9' }, '/api/ready')).body).identity.commit).toBe('abc');
+    signedIn.role = null;
+  });
+
+  it.each([null, 'USER'])('gives only the status to %s from outside', async (role) => {
+    signedIn.role = role;
+    const res = await get({ 'x-forwarded-for': '203.0.113.9' }, '/api/ready');
+    signedIn.role = null;
+    expect(res.status).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ status: 'ready', nodeName: 'n' });
   });
 });

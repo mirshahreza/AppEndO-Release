@@ -5,6 +5,7 @@ import { recordFreeze, recordPageSpeed, readClientDiagnostics } from '../diagnos
 import { evaluateNodeReadiness } from '../services/nodeReadiness.service';
 import { mountAboutRoute } from './about.routes';
 import { requireAdminOrDeveloper, requireAuth } from '../middleware/auth.middleware';
+import { mayReadBuildIdentity } from '../middleware/buildIdentityAccess';
 import { mountCspReportRoute } from './cspReport.routes';
 
 function mountClientDiagnosticsRoute(app: Express): void {
@@ -36,13 +37,14 @@ export function mountReadyRoute(
     nodeName: string;
   },
 ): void {
-  app.get('/api/ready', async (_req, res) => {
-    const report = await evaluateNodeReadiness({
+  app.get('/api/ready', async (req, res) => {
+    const { identity, ...status } = await evaluateNodeReadiness({
       pool: input.pool,
       settingsPath: input.settingsPath,
       capabilities: input.capabilities,
       nodeName: input.nodeName,
     });
+    const report = identity && mayReadBuildIdentity(req) ? { ...status, identity } : status;
     if (report.status === 'ready') {
       res.json(report);
       return;

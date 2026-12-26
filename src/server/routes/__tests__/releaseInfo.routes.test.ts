@@ -6,9 +6,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 const session = vi.hoisted(() => ({ role: null as string | null }));
 vi.mock('../../middleware/auth.middleware', async (original) => ({
   ...(await original<typeof import('../../middleware/auth.middleware')>()),
-  optionalAuth: (req: Request, _res: Response, next: NextFunction) => {
-    if (session.role) req.auth = { userId: 1, email: 'user@example.com', role: session.role, roles: [session.role] };
+  requireAuth: (req: Request, res: Response, next: NextFunction) => {
+    if (!session.role) { res.status(401).json({ success: false }); return; }
+    req.auth = { userId: 1, email: 'user@example.com', role: session.role, roles: [session.role] };
     next();
+  },
+  requireAdminOrDeveloper: (req: Request, res: Response, next: NextFunction) => {
+    if (['ADMIN', 'DEVELOPER'].includes(req.auth!.role)) next();
+    else res.status(403).json({ success: false });
   },
 }));
 vi.mock('../../services/releaseInfo/releaseInfo.service', () => ({
@@ -30,20 +35,23 @@ beforeAll(async () => {
 });
 afterAll(() => server.close());
 
-const read = async (role: string | null) => {
+const read = (role: string | null, path: string) => {
   session.role = role;
-  const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/release-info`);
-  return await res.json() as { platformVersion: string; details?: unknown };
+  return fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`);
 };
 
-describe('GET /api/release-info', () => {
-  it.each(['ADMIN', 'DEVELOPER'])('gives the installed packages to %s', async (role) => {
-    expect((await read(role)).details).toMatchObject({ packages: [{ id: 'demo', version: '1.2.3' }] });
+describe('release info', () => {
+  it.each(['ADMIN', 'DEVELOPER'])('gives versions, packages and release notes to %s', async (role) => {
+    expect(await (await read(role, '/api/release-info')).json())
+      .toMatchObject({ platformVersion: '0.0.98', details: { packages: [{ id: 'demo', version: '1.2.3' }] } });
+    expect((await read(role, '/api/release-info/changelog')).status).toBe(200);
   });
 
-  it.each([null, 'USER'])('gives no package list to %s', async (role) => {
-    const body = await read(role);
-    expect(body.platformVersion).toBe('0.0.98');
-    expect(body).not.toHaveProperty('details');
+  it.each([[null, 401], ['USER', 403]])('gives nothing to %s', async (role, status) => {
+    for (const path of ['/api/release-info', '/api/release-info/changelog']) {
+      const res = await read(role, path);
+      expect(res.status).toBe(status);
+      expect(await res.text()).not.toContain('0.0.98');
+    }
   });
 });

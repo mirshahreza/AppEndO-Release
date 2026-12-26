@@ -14,7 +14,7 @@ Every Express route found under `src/server/routes` (issue #290). Rules: [`api-e
   server functions and Data API (edge API) routes whose access control is public. They are
   public only through those labels; their rate-limit group is inferred from the path.
 
-Totals: 851 routes, 53 public, 798 internal.
+Totals: 851 routes, 51 public, 800 internal.
 
 | Method | Path | Route check | Exposure | Rule | Group | File |
 |---|---|---|---|---|---|---|
@@ -683,8 +683,8 @@ Totals: 851 routes, 53 public, 798 internal.
 | PUT | `/api/record-policy/policies` | role | internal |  |  | record-policy-admin.routes.ts |
 | DELETE | `/api/record-policy/policies/:id` | role | internal |  |  | record-policy-admin.routes.ts |
 | GET | `/api/record-policy/policies/:id` | role | internal |  |  | record-policy-admin.routes.ts |
-| GET | `/api/release-info` | optional | public | core.release-info | panel-bootstrap | releaseInfo.routes.ts |
-| GET | `/api/release-info/changelog` | none | public | core.release-info | panel-bootstrap | releaseInfo.routes.ts |
+| GET | `/api/release-info` | role | internal |  |  | releaseInfo.routes.ts |
+| GET | `/api/release-info/changelog` | role | internal |  |  | releaseInfo.routes.ts |
 | GET | `/api/retention/destinations` | role | internal |  |  | retention.routes.ts |
 | POST | `/api/retention/dry-run` | role | internal |  |  | retention.routes.ts |
 | POST | `/api/retention/run` | role | internal |  |  | retention.routes.ts |

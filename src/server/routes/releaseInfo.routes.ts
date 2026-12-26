@@ -1,10 +1,10 @@
 import type { Express } from 'express';
-import { optionalAuth } from '../middleware/auth.middleware';
+import { requireAdminOrDeveloper, requireAuth } from '../middleware/auth.middleware';
 import { ReleaseInfoController } from '../controllers/releaseInfo.controller';
 
 export const mountReleaseInfoRoutes = (app: Express): void => {
   const controller = new ReleaseInfoController();
-  // Public; an ADMIN or DEVELOPER session also gets the platform version and the installed packages.
-  app.get('/api/release-info', optionalAuth, controller.getReleaseInfo);
-  app.get('/api/release-info/changelog', controller.getChangelog);
+  // Versions, commit and release notes tell an attacker what runs here: only ADMIN and DEVELOPER read them.
+  app.get('/api/release-info', requireAuth, requireAdminOrDeveloper, controller.getReleaseInfo);
+  app.get('/api/release-info/changelog', requireAuth, requireAdminOrDeveloper, controller.getChangelog);
 };
